@@ -1,0 +1,432 @@
+import './styles.css';
+import * as THREE from 'three';
+import { SURVIVORS, type SurvivorId } from './config/characters';
+import type { ThermalPresetId } from './config/thermalPresets';
+import { AssetLoader } from './engine/AssetLoader';
+import { AudioManager } from './engine/AudioManager';
+import { NavMeshManager } from './engine/NavMeshManager';
+import { VFXPool } from './engine/ObjectPool';
+import { PhysicsWorld } from './engine/PhysicsWorld';
+import { RendererManager } from './engine/RendererManager';
+import { AIDirector, type GameModeId } from './gameplay/AIDirector';
+import { CameraController, type CameraModeId } from './gameplay/CameraController';
+import { FactionMatrix } from './gameplay/FactionMatrix';
+import { HumanSquadManager } from './gameplay/HumanSquadAI';
+import { PlayerController } from './gameplay/PlayerController';
+import { ZombieManager } from './gameplay/ZombieAI';
+import { UnifiedInput } from './input/UnifiedInput';
+import { GameHUD } from './ui/HUD';
+import { CircularMinimap } from './ui/Minimap';
+import { buildSector7Arena } from './world/Sector7Builder';
+
+type AppState = 'start' | 'deploy' | 'playing' | 'paused';
+
+async function bootstrap(): Promise<void> {
+  const viewport = document.getElementById('viewport')!;
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  const initialPreset: ThermalPresetId = isMobile ? 'cool' : 'balanced';
+
+  // 1. Core Thermal WebGPU / WebGL2 Renderer + Poly Haven HDRI
+  const rendererMgr = new RendererManager(viewport, initialPreset);
+  await rendererMgr.init();
+
+  const assets = new AssetLoader(rendererMgr.renderer);
+  await assets.initMeshopt();
+
+  let nightStorm = false;
+  await rendererMgr.loadEnvironmentHDRI(assets.resolveUrl('assets/hdri/overcast_industrial_courtyard_1k.hdr'), false);
+
+  // 2. Rapier WASM Physics + three-mesh-bvh + Sector 7 Urban Transit Yard (160m x 120m)
+  const physics = new PhysicsWorld();
+  await physics.init();
+
+  const sector = buildSector7Arena(assets, physics, rendererMgr.isWebGPURenderer);
+  rendererMgr.scene.add(sector.group);
+  physics.createPlayerCapsule(sector.playerSpawn.x, 1.0, sector.playerSpawn.z);
+
+  // 3. Pure-JS navcat NavMesh with off-mesh vault connections across Sector 7 barricades
+  const nav = new NavMeshManager();
+  nav.buildFromMeshes(sector.navMeshes, sector.vaultLinks);
+
+  // 4. Pooled VFX, Audio, Three-Way Faction Matrix, Unified Gamepad + KB/M Input
+  const vfx = new VFXPool(rendererMgr.scene);
+  const audio = new AudioManager();
+  const factions = new FactionMatrix();
+  const input = new UnifiedInput(rendererMgr.renderer.domElement);
+
+  const cameraCtrl = new CameraController(window.innerWidth / Math.max(1, window.innerHeight));
+  rendererMgr.scene.add(cameraCtrl.perspCamera);
+  cameraCtrl.setMode('elevated');
+
+  // 5. Player Controller (5 Realistic Survivors), Pooled Zombies (<=18), Pooled Purge Corps (<=8), Adaptive AI Director
+  const player = new PlayerController(rendererMgr.scene, assets, audio, vfx, factions, cameraCtrl, 'marcus');
+  const zombies = new ZombieManager(rendererMgr.scene, assets, audio, vfx, factions, nav);
+  const humans = new HumanSquadManager(rendererMgr.scene, assets, audio, vfx, factions, nav);
+  const director = new AIDirector(rendererMgr.scene, sector, zombies, humans, factions, audio, vfx);
+  const minimap = new CircularMinimap(document.getElementById('minimap-canvas') as HTMLCanvasElement, sector);
+
+  await player.loadSurvivor('marcus', sector.playerSpawn);
+
+  let appState: AppState = 'start';
+  let selectedSurvivor: SurvivorId = 'marcus';
+  let selectedMode: GameModeId = 'crossfire_sandbox';
+  let survivorIndex = 0;
+
+  // Live 3D Turntable camera positioned at Sector 7 Helipad for Survivor Selection showcase
+  const turntableOrigin = new THREE.Vector3(sector.helipadCenter.x, 0.35, sector.helipadCenter.z);
+
+  const hud = new GameHUD({
+    onAudioUnlockStart: () => {
+      audio.unlock();
+      appState = 'deploy';
+      hud.setScreen('deploy');
+      // Place active survivor on illuminated concrete helipad turntable
+      player.position.copy(turntableOrigin);
+      if (player.rigged) {
+        player.rigged.root.position.copy(turntableOrigin);
+        player.rigged.root.visible = true;
+      }
+    },
+    onSelectSurvivor: (id) => {
+      selectedSurvivor = id;
+      survivorIndex = SURVIVORS.findIndex((s) => s.id === id);
+      void player.loadSurvivor(id, turntableOrigin);
+    },
+    onSelectMode: (mode) => {
+      selectedMode = mode;
+    },
+    onToggleModule: (key, enabled) => {
+      director.modules[key] = enabled;
+    },
+    onDeploy: () => {
+      void deployMatch();
+    },
+    onResume: () => {
+      appState = 'playing';
+      hud.setScreen('playing');
+      if (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps') {
+        input.requestPointerLockSafe();
+      }
+    },
+    onReturnToMenu: () => {
+      input.exitPointerLock();
+      appState = 'deploy';
+      hud.setScreen('deploy');
+      void player.loadSurvivor(selectedSurvivor, turntableOrigin);
+    },
+    onSetThermalPreset: (preset) => {
+      rendererMgr.setPreset(preset);
+      hud.setPresetUI(preset);
+    },
+    onToggleLighting: () => {
+      nightStorm = !nightStorm;
+      hud.setLightingUI(nightStorm);
+      const url = nightStorm
+        ? assets.resolveUrl('assets/hdri/st_peters_square_night_1k.hdr')
+        : assets.resolveUrl('assets/hdri/overcast_industrial_courtyard_1k.hdr');
+      void rendererMgr.loadEnvironmentHDRI(url, nightStorm);
+    },
+    onSandboxSliders: (z, h) => {
+      director.sandboxTargetZombies = z;
+      director.sandboxTargetHumans = h;
+    },
+    onDeadzoneChange: (dz) => {
+      input.innerDeadzone = dz;
+    },
+    onSelectEnding: (id) => {
+      director.selectBranchingEnding(id);
+    },
+    onRetry: () => {
+      void deployMatch();
+    }
+  });
+
+  hud.setPresetUI(initialPreset);
+  hud.setLightingUI(false);
+
+  player.onStatusToast = (msg) => hud.showRadioMessage(msg, 3.6);
+  player.onNvgToggle = (enabled) => {
+    rendererMgr.setNightVision(enabled);
+    hud.setNightVisionUI(enabled);
+  };
+  director.onRadioMessage = (msg) => hud.showRadioMessage(msg, 5.2);
+
+  factions.onBioScannerTrigger = () => {
+    player.bioScannerFlash = 2.6;
+    audio.playBioScannerAlert();
+    hud.showRadioMessage('[AEGIS BIO-SCANNER] POSITIVE — STAGE 2 DETECTED! PURGE CORPS IN SWEEP_ALERT!', 4.2);
+  };
+
+  // Chrome 130+ Pointer Lock Esc unlock -> clean pause menu hook
+  input.setOnPointerUnlock(() => {
+    if (appState === 'playing' && (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')) {
+      appState = 'paused';
+      hud.setScreen('paused');
+    }
+  });
+
+  // Clicking canvas in FPS/TPS engages Pointer Lock cleanly on desktop
+  rendererMgr.renderer.domElement.addEventListener('click', () => {
+    if (appState === 'playing' && (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')) {
+      input.requestPointerLockSafe();
+    }
+  });
+
+  async function deployMatch(): Promise<void> {
+    audio.unlock();
+    rendererMgr.setNightVision(false);
+    hud.setNightVisionUI(false);
+
+    await player.loadSurvivor(selectedSurvivor, sector.playerSpawn);
+    player.yaw = Math.PI / 2;
+    cameraCtrl.yaw = Math.PI / 2;
+    cameraCtrl.pitch = -0.06;
+    await director.startMode(selectedMode, player);
+
+    appState = 'playing';
+    hud.setScreen('playing');
+    if (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps') {
+      input.requestPointerLockSafe();
+    }
+  }
+
+  window.addEventListener('resize', () => {
+    rendererMgr.onResize();
+    cameraCtrl.onResize(window.innerWidth, window.innerHeight);
+  });
+
+  let captureMode = false;
+  let virtualInputOverride: Partial<UnifiedInput['state']> | null = null;
+
+  // Expose live diagnostic & showcase inspection API for automated verification & gameplay capture
+  (window as unknown as Record<string, unknown>).__FALSE_POSITIVE__ = {
+    getState: () => ({
+      appState,
+      cameraMode: cameraCtrl.mode,
+      survivor: player.profile.id,
+      mode: director.mode,
+      playerPos: player.position.toArray(),
+      hp: player.hp,
+      armor: player.armor,
+      zombies: zombies.activeCount,
+      humans: humans.activeCount,
+      crossfireKills: factions.crossfireKills,
+      playerKills: factions.playerKills,
+      stats: rendererMgr.getStats(),
+      navReady: nav.ready,
+      navOffMeshLinks: nav.offMeshLinkCount
+    }),
+    unlockAudioAndOpenMenu: () => {
+      audio.unlock();
+      appState = 'deploy';
+      hud.setScreen('deploy');
+      player.position.copy(turntableOrigin);
+      if (player.rigged) {
+        player.rigged.root.position.copy(turntableOrigin);
+        player.rigged.root.visible = true;
+      }
+    },
+    selectSurvivor: async (id: SurvivorId) => {
+      selectedSurvivor = id;
+      hud.setSelectedSurvivor(id);
+      await player.loadSurvivor(id, appState === 'deploy' ? turntableOrigin : player.position);
+    },
+    deploy: async (mode: GameModeId, survivor?: SurvivorId) => {
+      if (survivor) {
+        selectedSurvivor = survivor;
+        hud.setSelectedSurvivor(survivor);
+      }
+      selectedMode = mode;
+      hud.setSelectedMode(mode);
+      await deployMatch();
+    },
+    setCameraMode: (m: CameraModeId) => {
+      cameraCtrl.setMode(m);
+      player.syncVisibilityForCamera(m);
+    },
+    setThermalPreset: (p: ThermalPresetId) => {
+      rendererMgr.setPreset(p);
+      hud.setPresetUI(p);
+    },
+    setNightStorm: async (night: boolean) => {
+      nightStorm = night;
+      hud.setLightingUI(night);
+      const url = night
+        ? assets.resolveUrl('assets/hdri/st_peters_square_night_1k.hdr')
+        : assets.resolveUrl('assets/hdri/overcast_industrial_courtyard_1k.hdr');
+      await rendererMgr.loadEnvironmentHDRI(url, night);
+    },
+    triggerExtraction: () => director.triggerExtractionClimax(player),
+    setPause: (paused: boolean) => {
+      appState = paused ? 'paused' : 'playing';
+      hud.setScreen(appState);
+    },
+    setCaptureMode: (enabled: boolean) => {
+      captureMode = enabled;
+      audio.recordEvents = enabled;
+      if (enabled) {
+        audio.eventLog = [];
+        audio.simClockSec = 0;
+      }
+    },
+    setVirtualInput: (override: Partial<UnifiedInput['state']> | null, device?: UnifiedInput['activeDevice']) => {
+      virtualInputOverride = override;
+      if (device) input.activeDevice = device;
+    },
+    getAudioEvents: () => audio.eventLog,
+    stepCaptureFrame: (dtSec: number, skipRender = false) => stepSimulationAndRender(dtSec, skipRender),
+    getAudioStream: () => audio.getAudioStream(),
+    player,
+    cameraCtrl,
+    factions,
+    vfx,
+    audio,
+    zombies,
+    humans,
+    director,
+    sector,
+    input
+  };
+
+  // =========================================================================
+  // MAIN FRAME LOOP (Thermal FPS Cap + Deterministic Step Support)
+  // =========================================================================
+  let lastPerfMs = performance.now();
+  let timeSec = 0;
+
+  function stepSimulationAndRender(dt: number, skipRender = false): void {
+    const frameDeltaMs = dt * 1000;
+    timeSec += dt;
+    audio.simClockSec += dt;
+
+    const st = input.poll(dt);
+    if (virtualInputOverride) {
+      Object.assign(st, virtualInputOverride);
+    }
+    hud.updateGamepadBanner(input.gamepadConnected, input.gamepadLabel);
+
+    if (appState === 'start') {
+      const ang = timeSec * 0.14;
+      cameraCtrl.perspCamera.fov = 38;
+      cameraCtrl.perspCamera.updateProjectionMatrix();
+      cameraCtrl.perspCamera.position.set(Math.cos(ang) * 44, 24, Math.sin(ang) * 34);
+      cameraCtrl.perspCamera.lookAt(0, 1.5, -4);
+      sector.updateVisuals(timeSec, 42, false);
+      rendererMgr.updateSunTarget(new THREE.Vector3(0, 0, 0));
+      if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs);
+      return;
+    }
+
+    if (appState === 'deploy') {
+      if (st.menuUp || st.menuLeft) {
+        survivorIndex = (survivorIndex + SURVIVORS.length - 1) % SURVIVORS.length;
+        selectedSurvivor = SURVIVORS[survivorIndex].id;
+        hud.setSelectedSurvivor(selectedSurvivor);
+        void player.loadSurvivor(selectedSurvivor, turntableOrigin);
+      } else if (st.menuDown || st.menuRight) {
+        survivorIndex = (survivorIndex + 1) % SURVIVORS.length;
+        selectedSurvivor = SURVIVORS[survivorIndex].id;
+        hud.setSelectedSurvivor(selectedSurvivor);
+        void player.loadSurvivor(selectedSurvivor, turntableOrigin);
+      } else if (st.menuConfirm) {
+        void deployMatch();
+        return;
+      }
+
+      if (player.rigged) {
+        player.rigged.root.position.copy(turntableOrigin);
+        player.rigged.root.rotation.y = timeSec * 0.72;
+        player.rigged.mixer.update(dt);
+      }
+
+      cameraCtrl.perspCamera.fov = 34;
+      cameraCtrl.perspCamera.updateProjectionMatrix();
+      cameraCtrl.perspCamera.position.set(turntableOrigin.x, turntableOrigin.y + 1.52, turntableOrigin.z + 4.15);
+      cameraCtrl.perspCamera.lookAt(turntableOrigin.x, turntableOrigin.y + 1.02, turntableOrigin.z);
+      sector.updateVisuals(timeSec, 42, false);
+      rendererMgr.updateSunTarget(turntableOrigin);
+      if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs);
+      return;
+    }
+
+    if (appState === 'paused') {
+      if (st.pauseJustPressed || st.menuBack) {
+        appState = 'playing';
+        hud.setScreen('playing');
+      }
+      if (!skipRender) rendererMgr.render(cameraCtrl.activeCamera, frameDeltaMs);
+      return;
+    }
+
+    if (st.pauseJustPressed) {
+      appState = 'paused';
+      hud.setScreen('paused');
+      input.exitPointerLock();
+      return;
+    }
+
+    const symbiosisOn = director.modules.mod_symbiosis_surge;
+    const scannerRangeMult = symbiosisOn && player.antigenMeter >= 60 ? 1.8 : 1.0;
+
+    player.update(dt, input, physics, symbiosisOn, timeSec);
+    physics.step(dt);
+    factions.update(dt);
+
+    vfx.update(
+      dt,
+      (pos, radius, intensity) => {
+        factions.emitSound(pos, radius, intensity, 'PLAYER_IMMUNE', true);
+      },
+      (blastPos) => {
+        audio.playExplosion();
+        cameraCtrl.addShake(0.32);
+        factions.emitSound(blastPos, 68, 1.8, 'PLAYER_IMMUNE', false);
+        for (let i = 0; i < factions.actors.length; i++) {
+          const a = factions.actors[i];
+          if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
+          const d = a.position.distanceTo(blastPos);
+          if (d < 8.5) {
+            a.takeDamage((1 - d / 8.5) * 260, 'PLAYER_IMMUNE', player.profile.callsign, a.position, false, 1.5);
+          }
+        }
+      }
+    );
+
+    zombies.update(dt, physics);
+    humans.update(dt, physics, timeSec, scannerRangeMult);
+    director.update(dt, player, timeSec);
+
+    if (!skipRender) {
+      rendererMgr.updateSunTarget(player.position);
+      rendererMgr.render(cameraCtrl.activeCamera, frameDeltaMs);
+      minimap.render(player, factions, director, timeSec);
+
+      hud.updateCombatHUD(
+        dt,
+        player,
+        cameraCtrl.mode,
+        st.ads,
+        factions,
+        zombies,
+        humans,
+        director,
+        rendererMgr.getStats(),
+        input
+      );
+    }
+  }
+
+  const tick = (nowMs: number) => {
+    requestAnimationFrame(tick);
+    if (captureMode) return;
+    if (!rendererMgr.shouldRenderFrame(nowMs)) return;
+
+    const frameDeltaMs = Math.min(60, Math.max(1, nowMs - lastPerfMs));
+    lastPerfMs = nowMs;
+    stepSimulationAndRender(frameDeltaMs / 1000);
+  };
+
+  requestAnimationFrame(tick);
+}
+
+void bootstrap();

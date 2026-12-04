@@ -1,0 +1,24 @@
+{
+  "name": "false-positive",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "FALSE POSITIVE — Realistic 3D Browser Survival Shooter (Vanilla Three.js WebGPU/WebGL2 + Rapier WASM + BVH + navcat)",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --host"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "navcat": "^0.4.1",
+    "three": "^0.187.0",
+    "three-mesh-bvh": "^0.10.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.2"
+  }
+}

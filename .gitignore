@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.mp4
+*.wav
+.wrangler/
+.env
+.env.local
+.DS_Store

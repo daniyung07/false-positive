@@ -1,0 +1,518 @@
+export type InputDeviceKind = 'kbm' | 'xbox' | 'playstation' | 'switch' | 'gamepad';
+
+export interface UnifiedInputState {
+  moveX: number;
+  moveY: number;
+  aimDeltaX: number;
+  aimDeltaY: number;
+  aimStickX: number;
+  aimStickY: number;
+  mouseNdcX: number;
+  mouseNdcY: number;
+  firing: boolean;
+  fireJustPressed: boolean;
+  ads: boolean;
+  sprint: boolean;
+  crouch: boolean;
+  reloadJustPressed: boolean;
+  interactJustPressed: boolean;
+  jumpJustPressed: boolean;
+  swapJustPressed: boolean;
+  flareJustPressed: boolean;
+  meleeJustPressed: boolean;
+  cameraCycleJustPressed: boolean;
+  flashlightJustPressed: boolean;
+  perkJustPressed: boolean;
+  healJustPressed: boolean;
+  pauseJustPressed: boolean;
+  mapJustPressed: boolean;
+  // Menu navigation via Gamepad D-Pad/A/B
+  menuLeft: boolean;
+  menuRight: boolean;
+  menuUp: boolean;
+  menuDown: boolean;
+  menuConfirm: boolean;
+  menuBack: boolean;
+}
+
+/**
+ * Unified W3C Standard Gamepad + Desktop Keyboard & Mouse (Pointer Lock) Input Layer.
+ * - ZERO on-screen touch buttons or virtual joysticks (blueprint invariant).
+ * - Fresh per-frame navigator.getGamepads() polling (Chromium static snapshot fix).
+ * - prevButtons[17] single-frame edge detection.
+ * - Scaled radial deadzone (inner 0.14, outer 0.95) + exponential aim curve (exp 2.2).
+ * - Trigger threshold > 0.25 for wired & binary Bluetooth triggers.
+ * - Desktop Pointer Lock ({ unadjustedMovement: true }), skipped on mobile Chrome.
+ */
+export class UnifiedInput {
+  public activeDevice: InputDeviceKind = 'kbm';
+  public gamepadConnected = false;
+  public gamepadLabel = '';
+  public pointerLocked = false;
+  public isMobileBrowser: boolean;
+
+  // User-tunable settings exposed in Pause Menu
+  public innerDeadzone = 0.14;
+  public outerDeadzone = 0.95;
+  public aimCurveExponent = 2.2;
+  public mouseSensitivity = 0.0022;
+  public gamepadSensitivity = 2.65;
+  public adsFrictionActive = false;
+
+  private canvas: HTMLCanvasElement;
+  private keys = new Set<string>();
+  private keyJustPressed = new Set<string>();
+  private mouseButtons = new Set<number>();
+  private mouseJustPressed = new Set<number>();
+  private mouseDeltaX = 0;
+  private mouseDeltaY = 0;
+  private mouseNdcX = 0;
+  private mouseNdcY = 0;
+  private wheelSwap = false;
+
+  private activePadIndex = -1;
+  private prevButtons = new Array<boolean>(18).fill(false);
+  private prevStickNav = { left: false, right: false, up: false, down: false };
+  private crouchToggled = false;
+  private onPointerUnlockCallback: (() => void) | null = null;
+
+  public readonly state: UnifiedInputState = {
+    moveX: 0,
+    moveY: 0,
+    aimDeltaX: 0,
+    aimDeltaY: 0,
+    aimStickX: 0,
+    aimStickY: 0,
+    mouseNdcX: 0,
+    mouseNdcY: 0,
+    firing: false,
+    fireJustPressed: false,
+    ads: false,
+    sprint: false,
+    crouch: false,
+    reloadJustPressed: false,
+    interactJustPressed: false,
+    jumpJustPressed: false,
+    swapJustPressed: false,
+    flareJustPressed: false,
+    meleeJustPressed: false,
+    cameraCycleJustPressed: false,
+    flashlightJustPressed: false,
+    perkJustPressed: false,
+    healJustPressed: false,
+    pauseJustPressed: false,
+    mapJustPressed: false,
+    menuLeft: false,
+    menuRight: false,
+    menuUp: false,
+    menuDown: false,
+    menuConfirm: false,
+    menuBack: false
+  };
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    this.isMobileBrowser = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    this.bindEvents();
+  }
+
+  public setOnPointerUnlock(cb: () => void): void {
+    this.onPointerUnlockCallback = cb;
+  }
+
+  public requestPointerLockSafe(): void {
+    // Blueprint rule: skip Pointer Lock on mobile Chrome (plays purely on Bluetooth/USB Gamepad)
+    if (this.isMobileBrowser) return;
+    if (document.pointerLockElement === this.canvas) return;
+    try {
+      const maybePromise = this.canvas.requestPointerLock({
+        unadjustedMovement: true
+      } as PointerLockOptions) as unknown as Promise<void> | undefined;
+      if (maybePromise && typeof maybePromise.catch === 'function') {
+        maybePromise.catch(() => {
+          try {
+            this.canvas.requestPointerLock();
+          } catch {
+            // Ignored when browser blocks lock without gesture
+          }
+        });
+      }
+    } catch {
+      try {
+        this.canvas.requestPointerLock();
+      } catch {
+        // Ignored
+      }
+    }
+  }
+
+  public exitPointerLock(): void {
+    if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+  }
+
+  private bindEvents(): void {
+    window.addEventListener('keydown', (e) => {
+      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault();
+      }
+      if (!this.keys.has(e.code)) {
+        this.keyJustPressed.add(e.code);
+      }
+      this.keys.add(e.code);
+      this.activeDevice = 'kbm';
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys.delete(e.code);
+    });
+
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this.mouseButtons.clear();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      const rect = this.canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        this.mouseNdcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        this.mouseNdcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      }
+      if (document.pointerLockElement === this.canvas) {
+        this.mouseDeltaX += e.movementX;
+        this.mouseDeltaY += e.movementY;
+        this.activeDevice = 'kbm';
+      }
+    });
+
+    window.addEventListener('mousedown', (e) => {
+      if (e.target === this.canvas) {
+        if (!this.mouseButtons.has(e.button)) {
+          this.mouseJustPressed.add(e.button);
+        }
+        this.mouseButtons.add(e.button);
+        this.activeDevice = 'kbm';
+      }
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      this.mouseButtons.delete(e.button);
+    });
+
+    window.addEventListener('contextmenu', (e) => {
+      if (e.target === this.canvas) e.preventDefault();
+    });
+
+    window.addEventListener(
+      'wheel',
+      () => {
+        if (document.pointerLockElement === this.canvas) {
+          this.wheelSwap = true;
+        }
+      },
+      { passive: true }
+    );
+
+    document.addEventListener('pointerlockchange', () => {
+      const wasLocked = this.pointerLocked;
+      this.pointerLocked = document.pointerLockElement === this.canvas;
+      if (wasLocked && !this.pointerLocked && this.onPointerUnlockCallback) {
+        this.onPointerUnlockCallback();
+      }
+    });
+
+    window.addEventListener('gamepadconnected', (e) => {
+      this.activePadIndex = e.gamepad.index;
+      this.gamepadConnected = true;
+      this.gamepadLabel = e.gamepad.id;
+      this.activeDevice = this.detectGamepadVendor(e.gamepad.id);
+    });
+
+    window.addEventListener('gamepaddisconnected', (e) => {
+      if (e.gamepad.index === this.activePadIndex) {
+        this.activePadIndex = -1;
+        this.gamepadConnected = false;
+        this.gamepadLabel = '';
+        this.activeDevice = 'kbm';
+      }
+    });
+  }
+
+  private detectGamepadVendor(id: string): InputDeviceKind {
+    const low = id.toLowerCase();
+    if (low.includes('054c') || low.includes('sony') || low.includes('dualsense') || low.includes('dualshock')) {
+      return 'playstation';
+    }
+    if (low.includes('045e') || low.includes('xbox') || low.includes('xinput') || low.includes('microsoft')) {
+      return 'xbox';
+    }
+    if (low.includes('057e') || low.includes('nintendo') || low.includes('switch') || low.includes('pro controller')) {
+      return 'switch';
+    }
+    return 'gamepad';
+  }
+
+  /**
+   * Blueprint scaled radial deadzone + exponential response curve.
+   */
+  private applyRadialStickCurve(rawX: number, rawY: number, exponent: number): [number, number] {
+    const mag = Math.hypot(rawX, rawY);
+    if (mag <= this.innerDeadzone) return [0, 0];
+    const clamped = Math.min(mag, this.outerDeadzone);
+    const norm = (clamped - this.innerDeadzone) / Math.max(0.05, this.outerDeadzone - this.innerDeadzone);
+    const curved = Math.pow(norm, exponent);
+    return [(rawX / mag) * curved, (rawY / mag) * curved];
+  }
+
+  public triggerRumble(durationMs = 80, weak = 0.25, strong = 0.45): void {
+    if (this.activePadIndex < 0) return;
+    const pads = navigator.getGamepads?.();
+    const pad = pads?.[this.activePadIndex];
+    const actuator = (pad as unknown as {
+      vibrationActuator?: { playEffect?: (type: string, params: Record<string, number>) => Promise<unknown> };
+    })?.vibrationActuator;
+    if (actuator?.playEffect) {
+      actuator
+        .playEffect('dual-rumble', {
+          startDelay: 0,
+          duration: durationMs,
+          weakMagnitude: weak,
+          strongMagnitude: strong
+        })
+        .catch(() => {});
+    }
+  }
+
+  public poll(dt: number): UnifiedInputState {
+    const s = this.state;
+
+    // Keyboard movement
+    let kbX = 0;
+    let kbY = 0;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) kbX -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) kbX += 1;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) kbY -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) kbY += 1;
+    const kbLen = Math.hypot(kbX, kbY);
+    if (kbLen > 1) {
+      kbX /= kbLen;
+      kbY /= kbLen;
+    }
+
+    if (this.keyJustPressed.has('KeyC') || this.keyJustPressed.has('ControlLeft')) {
+      this.crouchToggled = !this.crouchToggled;
+    }
+
+    let padMoveX = 0;
+    let padMoveY = 0;
+    let padAimX = 0;
+    let padAimY = 0;
+    let padFire = false;
+    let padFireEdge = false;
+    let padAds = false;
+    let padSprint = false;
+    let padReloadEdge = false;
+    let padJumpEdge = false;
+    let padCrouchEdge = false;
+    let padSwapEdge = false;
+    let padFlareEdge = false;
+    let padMeleeEdge = false;
+    let padCamEdge = false;
+    let padLightEdge = false;
+    let padPerkEdge = false;
+    let padHealEdge = false;
+    let padPauseEdge = false;
+    let padMapEdge = false;
+    let menuL = false;
+    let menuR = false;
+    let menuU = false;
+    let menuD = false;
+    let menuConfirm = false;
+    let menuBack = false;
+
+    // Fresh per-frame Chrome Gamepad snapshot poll (never cached!)
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    let pad: Gamepad | null = null;
+    if (this.activePadIndex >= 0 && pads[this.activePadIndex]) {
+      pad = pads[this.activePadIndex];
+    } else {
+      for (let i = 0; i < pads.length; i++) {
+        if (pads[i]?.connected) {
+          pad = pads[i];
+          this.activePadIndex = i;
+          this.gamepadConnected = true;
+          this.gamepadLabel = pad!.id;
+          break;
+        }
+      }
+    }
+
+    if (pad) {
+      const [lx, ly] = this.applyRadialStickCurve(pad.axes[0] ?? 0, pad.axes[1] ?? 0, 1.35);
+      const [rx, ry] = this.applyRadialStickCurve(pad.axes[2] ?? 0, pad.axes[3] ?? 0, this.aimCurveExponent);
+      padMoveX = lx;
+      padMoveY = ly;
+      padAimX = rx;
+      padAimY = ry;
+
+      const pressed = (idx: number, threshold = 0.25): boolean => {
+        const b = pad!.buttons[idx];
+        return Boolean(b && (b.pressed || b.value > threshold));
+      };
+      const edge = (idx: number, threshold = 0.25): boolean => {
+        const now = pressed(idx, threshold);
+        const was = this.prevButtons[idx] ?? false;
+        this.prevButtons[idx] = now;
+        return now && !was;
+      };
+
+      const anyPadActivity = Math.abs(lx) > 0.1 || Math.abs(ly) > 0.1 || Math.abs(rx) > 0.1 || Math.abs(ry) > 0.1 || pad.buttons.some((b) => b.pressed || b.value > 0.25);
+      if (anyPadActivity) {
+        this.activeDevice = this.detectGamepadVendor(pad.id);
+      }
+
+      // W3C Standard Gamepad Mapping (Section 8 table)
+      padJumpEdge = edge(0); // A / Cross
+      padCrouchEdge = edge(1); // B / Circle
+      padReloadEdge = edge(2); // X / Square
+      padSwapEdge = edge(3); // Y / Triangle
+      padFlareEdge = edge(4); // LB / L1
+      padMeleeEdge = edge(5); // RB / R1
+      padAds = pressed(6, 0.25); // LT / L2
+      this.prevButtons[6] = padAds;
+      padFireEdge = edge(7, 0.25); // RT / R2
+      padFire = pressed(7, 0.25);
+      padMapEdge = edge(8); // View / Share
+      padPauseEdge = edge(9); // Menu / Options
+      padSprint = pressed(10); // L3
+      this.prevButtons[10] = padSprint;
+      padCamEdge = edge(11); // R3
+      padLightEdge = edge(12); // D-Pad Up
+      padHealEdge = edge(13); // D-Pad Down
+      padPerkEdge = edge(14) || edge(15); // D-Pad Left / Right
+
+      // Menu navigation (D-Pad + Left Stick threshold edges)
+      const stickL = lx < -0.55;
+      const stickR = lx > 0.55;
+      const stickU = ly < -0.55;
+      const stickD = ly > 0.55;
+      menuL = padPerkEdge && pressed(14) ? true : stickL && !this.prevStickNav.left;
+      menuR = padPerkEdge && pressed(15) ? true : stickR && !this.prevStickNav.right;
+      menuU = padLightEdge || (stickU && !this.prevStickNav.up);
+      menuD = padHealEdge || (stickD && !this.prevStickNav.down);
+      this.prevStickNav = { left: stickL, right: stickR, up: stickU, down: stickD };
+      menuConfirm = padJumpEdge;
+      menuBack = padCrouchEdge;
+
+      if (padCrouchEdge) this.crouchToggled = !this.crouchToggled;
+    }
+
+    // Combine KB+M & Gamepad seamlessly
+    s.moveX = Math.abs(padMoveX) > Math.abs(kbX) ? padMoveX : kbX;
+    s.moveY = Math.abs(padMoveY) > Math.abs(kbY) ? padMoveY : kbY;
+
+    // ADS friction (~35% damping) applies ONLY to gamepad aiming (never mouse)
+    const padFriction = this.adsFrictionActive && (padAds || Math.abs(padAimX) > 0.01) ? 0.65 : 1.0;
+    s.aimDeltaX = this.mouseDeltaX * this.mouseSensitivity + padAimX * this.gamepadSensitivity * padFriction * dt;
+    s.aimDeltaY = this.mouseDeltaY * this.mouseSensitivity + padAimY * this.gamepadSensitivity * padFriction * dt;
+    s.aimStickX = padAimX;
+    s.aimStickY = padAimY;
+    s.mouseNdcX = this.mouseNdcX;
+    s.mouseNdcY = this.mouseNdcY;
+
+    s.firing = this.mouseButtons.has(0) || padFire;
+    s.fireJustPressed = this.mouseJustPressed.has(0) || padFireEdge;
+    s.ads = this.mouseButtons.has(2) || padAds;
+    s.sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || padSprint;
+    s.crouch = this.crouchToggled;
+
+    s.reloadJustPressed = this.keyJustPressed.has('KeyR') || padReloadEdge;
+    s.interactJustPressed = this.keyJustPressed.has('KeyE') || padReloadEdge;
+    s.jumpJustPressed = this.keyJustPressed.has('Space') || padJumpEdge;
+    s.swapJustPressed =
+      this.keyJustPressed.has('Digit1') ||
+      this.keyJustPressed.has('Digit2') ||
+      this.keyJustPressed.has('KeyQ') && false ||
+      this.wheelSwap ||
+      padSwapEdge;
+    s.flareJustPressed = this.keyJustPressed.has('KeyG') || padFlareEdge;
+    s.meleeJustPressed = this.keyJustPressed.has('KeyF') || padMeleeEdge;
+    s.cameraCycleJustPressed = this.keyJustPressed.has('KeyV') || padCamEdge;
+    s.flashlightJustPressed = this.keyJustPressed.has('KeyT') || padLightEdge;
+    s.perkJustPressed = this.keyJustPressed.has('KeyQ') || padPerkEdge;
+    s.healJustPressed = this.keyJustPressed.has('KeyH') || padHealEdge;
+    s.pauseJustPressed = this.keyJustPressed.has('KeyP') || this.keyJustPressed.has('Escape') || padPauseEdge;
+    s.mapJustPressed = this.keyJustPressed.has('Tab') || padMapEdge;
+
+    s.menuLeft = menuL || this.keyJustPressed.has('ArrowLeft');
+    s.menuRight = menuR || this.keyJustPressed.has('ArrowRight');
+    s.menuUp = menuU || this.keyJustPressed.has('ArrowUp');
+    s.menuDown = menuD || this.keyJustPressed.has('ArrowDown');
+    s.menuConfirm = menuConfirm || this.keyJustPressed.has('Enter');
+    s.menuBack = menuBack || this.keyJustPressed.has('Escape');
+
+    // Clear per-frame deltas & edges
+    this.mouseDeltaX = 0;
+    this.mouseDeltaY = 0;
+    this.wheelSwap = false;
+    this.keyJustPressed.clear();
+    this.mouseJustPressed.clear();
+
+    return s;
+  }
+
+  public getPromptLabels(): {
+    fire: string;
+    ads: string;
+    reload: string;
+    flare: string;
+    melee: string;
+    cam: string;
+    perk: string;
+    heal: string;
+    light: string;
+    pause: string;
+  } {
+    if (this.activeDevice === 'playstation') {
+      return {
+        fire: 'R2',
+        ads: 'L2',
+        reload: '□',
+        flare: 'L1',
+        melee: 'R1',
+        cam: 'R3',
+        perk: 'D-PAD ◀',
+        heal: 'D-PAD ▼',
+        light: 'D-PAD ▲',
+        pause: 'OPTIONS'
+      };
+    }
+    if (this.activeDevice === 'xbox' || this.activeDevice === 'gamepad' || this.activeDevice === 'switch') {
+      return {
+        fire: 'RT',
+        ads: 'LT',
+        reload: 'X',
+        flare: 'LB',
+        melee: 'RB',
+        cam: 'R3',
+        perk: 'D-PAD ◀',
+        heal: 'D-PAD ▼',
+        light: 'D-PAD ▲',
+        pause: 'MENU'
+      };
+    }
+    return {
+      fire: 'LMB',
+      ads: 'RMB',
+      reload: 'R',
+      flare: 'G',
+      melee: 'F',
+      cam: 'V',
+      perk: 'Q',
+      heal: 'H',
+      light: 'T',
+      pause: 'P / ESC'
+    };
+  }
+}
