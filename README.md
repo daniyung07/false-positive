@@ -1,5 +1,8 @@
 # FALSE POSITIVE — Realistic 3D Browser Survival Shooter
 
+**Play Live in Chrome (PC & Mobile Gamepad — Zero Local Build Heat):**
+https://daniyung07.github.io/false-positive/
+
 Built strictly from the **FALSE POSITIVE** Design & Engineering Blueprint for **Chrome (Desktop PC & Mobile with USB/Bluetooth Gamepad)**.
 
 ## Architecture & Engineering Stack
