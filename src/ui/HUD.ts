@@ -169,10 +169,8 @@ export class GameHUD {
   private renderDossier(id: SurvivorId): void {
     const s = SURVIVORS.find((x) => x.id === id) ?? SURVIVORS[0];
     this.dossierEl.innerHTML = `
-      <p><strong>LOADOUT:</strong> ${s.primaryWeapon.toUpperCase()} · ${s.secondaryWeapon.toUpperCase()}</p>
-      <p><strong>PASSIVE — ${s.passiveTitle}:</strong> ${s.passiveDesc}</p>
-      <p><strong>ACTIVE — ${s.activeTitle}:</strong> ${s.activeDesc}</p>
-      <p style="color:#8da0ae;"><em>${s.personalArc}</em></p>
+      <p><strong>${s.primaryWeapon.toUpperCase()}</strong> · ${s.secondaryWeapon.toUpperCase()}</p>
+      <p><strong>${s.activeTitle}</strong></p>
     `;
   }
 
@@ -183,10 +181,8 @@ export class GameHUD {
       btn.type = 'button';
       btn.className = `select-card${m.id === this.selectedMode ? ' active' : ''}`;
       btn.dataset.modeId = m.id;
-      btn.innerHTML = `
-        <div class="select-card-title">${m.title}</div>
-        <div class="select-card-sub">${m.desc}</div>
-      `;
+      const shortTitle = m.title.split('(')[0].trim();
+      btn.innerHTML = `<div class="select-card-title">${shortTitle}</div>`;
       btn.addEventListener('click', () => {
         this.setSelectedMode(m.id);
         this.cb.onSelectMode(m.id);
@@ -232,7 +228,7 @@ export class GameHUD {
     document.getElementById('btn-preset-balanced')?.classList.toggle('active', preset === 'balanced');
     const q = document.getElementById('btn-thermal-quick');
     if (q) {
-      q.textContent = preset === 'cool' ? 'THERMAL: COOL LAPTOP (45 FPS)' : 'THERMAL: BALANCED (60 FPS)';
+      q.textContent = preset === 'cool' ? 'COOL' : 'BALANCED';
       q.classList.toggle('active', preset === 'cool');
     }
   }
@@ -240,25 +236,23 @@ export class GameHUD {
   public setLightingUI(night: boolean): void {
     this.nightLighting = night;
     const btn = document.getElementById('btn-lighting-toggle');
-    if (btn) btn.textContent = night ? 'LIGHTING: NIGHT STORM' : 'LIGHTING: OVERCAST DAY';
+    if (btn) btn.textContent = night ? 'NIGHT' : 'DAY';
   }
 
   public setNightVisionUI(enabled: boolean): void {
     this.nvgOverlay.classList.toggle('active', enabled);
   }
 
-  public showRadioMessage(msg: string, durationSec = 5.5): void {
-    this.radioBar.textContent = msg;
-    this.radioBar.classList.add('visible');
-    this.radioTimer = durationSec;
+  public showRadioMessage(_msg: string, _durationSec = 0): void {
+    // Keep gameplay viewport completely clean with zero floating text popups
+    this.radioBar.classList.remove('visible');
+    this.radioTimer = 0;
   }
 
   public updateGamepadBanner(connected: boolean, label: string): void {
     const pill = document.getElementById('start-gamepad-pill');
     if (!pill) return;
-    pill.textContent = connected
-      ? `GAMEPAD ACTIVE: ${label.slice(0, 46)} · Ready for zero-touch console play`
-      : 'Press any USB / Bluetooth controller button to activate gamepad · Zero touch buttons';
+    pill.textContent = connected ? `Gamepad: ${label.slice(0, 28)}` : 'Gamepad & KB+M Ready';
   }
 
   public updateCombatHUD(
@@ -280,26 +274,27 @@ export class GameHUD {
       }
     }
 
-    // Objective & score
     const v = director.view;
-    document.getElementById('hud-mode-label')!.textContent =
-      v.mode.replace('_', ' ').toUpperCase() + (v.extractionActive ? ` · EVAC ${Math.ceil(v.extractionTimer)}s` : ` · ${v.phase.replace('_', ' ')}`);
-    document.getElementById('hud-score')!.textContent = `SCORE ${v.score}`;
-    document.getElementById('hud-obj-title')!.textContent = v.objectiveTitle;
-    document.getElementById('hud-obj-detail')!.textContent = v.objectiveDetail;
+    const shortObj = v.extractionActive
+      ? `EVAC ${Math.ceil(v.extractionTimer)}s`
+      : v.mode === 'endless_siege'
+      ? `WAVE ${v.wave}`
+      : v.mode === 'crossfire_sandbox'
+      ? 'CROSSFIRE'
+      : `DRIVES ${v.bioDrivesCollected}/${v.bioDrivesTotal}`;
+    document.getElementById('hud-obj-title')!.textContent = shortObj;
+    document.getElementById('hud-score')!.textContent = String(v.score);
 
-    // Bio-scanner alert banner
     const scanBanner = document.getElementById('hud-scanner-banner')!;
-    scanBanner.classList.toggle(
-      'active',
-      factions.purgeBlackboard.alertState === 'SWEEP_ALERT' && (player.bioScannerFlash > 0 || factions.purgeBlackboard.lastKnownFaction === 'PLAYER_IMMUNE')
-    );
+    scanBanner.classList.toggle('active', player.bioScannerFlash > 0);
 
-    // Three-Way Killfeed
+    // Compact max-2-entry killfeed that fades automatically after 4s
+    const now = performance.now();
     const kfEl = document.getElementById('hud-killfeed')!;
     let kfHtml = '';
-    for (let i = 0; i < Math.min(4, factions.killFeed.length); i++) {
+    for (let i = 0; i < Math.min(2, factions.killFeed.length); i++) {
       const k = factions.killFeed[i];
+      if (now - k.time > 4000) continue;
       const cls =
         k.killerFaction === 'PLAYER_IMMUNE'
           ? 'player'
@@ -310,7 +305,7 @@ export class GameHUD {
     }
     kfEl.innerHTML = kfHtml;
 
-    // Faction & thermal telemetry
+    // Telemetry updated cleanly inside Pause modal
     document.getElementById('cnt-zombies')!.textContent = String(zombies.activeCount);
     document.getElementById('cnt-humans')!.textContent = String(humans.activeCount);
     document.getElementById('cnt-crossfire')!.textContent = String(factions.crossfireKills);
@@ -320,16 +315,17 @@ export class GameHUD {
     dcEl.className = stats.drawCalls <= 100 ? 'ok' : 'warn';
     document.getElementById('stat-backend')!.textContent = stats.backend.startsWith('WebGPU') ? 'WebGPU' : 'WebGL2';
     document.getElementById('stat-preset')!.textContent = `${stats.presetId.toUpperCase()} ${stats.effectiveDpr}×`;
-    document.getElementById('pause-device-tag')!.textContent = `ACTIVE INPUT: ${input.activeDevice.toUpperCase()}`;
+    document.getElementById('pause-device-tag')!.textContent = input.activeDevice.toUpperCase();
 
-    // Vitals & Antigen Meter
-    const cleanName = player.profile.name
-      .replace(/^(Sgt\.|Dr\.)\s*/i, '')
-      .replace(/"[^"]+"\s*/g, '')
-      .trim()
-      .toUpperCase();
-    document.getElementById('hud-callsign')!.textContent = `${player.profile.callsign} // ${cleanName}`;
-    document.getElementById('hud-cam-badge')!.textContent = CAMERA_MODE_META[cameraMode].label;
+    // Minimal Callsign + Short Camera Tag
+    document.getElementById('hud-callsign')!.textContent = player.profile.callsign;
+    const camShort: Record<CameraModeId, string> = {
+      elevated: 'ELEVATED',
+      ortho: 'ISO',
+      tps: 'TPS',
+      fps: 'FPS'
+    };
+    document.getElementById('hud-cam-badge')!.textContent = camShort[cameraMode];
 
     const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
     const barHp = document.getElementById('bar-hp')!;
@@ -348,58 +344,52 @@ export class GameHUD {
     barAnt.classList.toggle('surge', player.antigenMeter >= 60);
     document.getElementById('num-antigen')!.textContent = `${Math.round(player.antigenMeter)}%`;
 
-    // Weapon & equipment
     const wState = player.currentWeaponState;
     const wSpec = player.currentWeaponSpec;
     document.getElementById('hud-weapon-name')!.textContent = wSpec.shortName;
     document.getElementById('hud-mag')!.textContent = String(wState.mag);
     document.getElementById('hud-reserve')!.textContent = String(wState.reserve);
     document.getElementById('hud-reload-label')!.textContent =
-      player.reloadTimer > 0 ? `RELOADING ${player.reloadTimer.toFixed(1)}s` : wSpec.suppressed ? 'SUPPRESSED · LOW NOISE' : `ACOUSTIC ${wSpec.noiseRadius}m`;
+      player.reloadTimer > 0 ? `RLD ${player.reloadTimer.toFixed(1)}s` : '';
     document.getElementById('hud-flares')!.textContent = String(player.flares);
     document.getElementById('hud-medkits')!.textContent = String(player.medkits);
     const perkEl = document.getElementById('hud-perk')!;
     if (player.perkCooldown <= 0) {
-      perkEl.textContent = 'READY';
+      perkEl.textContent = 'RDY';
       perkEl.className = 'ready';
     } else {
       perkEl.textContent = `${Math.ceil(player.perkCooldown)}s`;
       perkEl.className = '';
     }
 
-    // Dynamic Device-Aware Prompts (KB+M vs Xbox vs PlayStation)
     const p = input.getPromptLabels();
     document.getElementById('hud-controls-bar')!.innerHTML =
-      `<span><kbd>${p.fire}</kbd> FIRE</span>` +
+      `<span><kbd>${p.fire}</kbd> Fire</span>` +
       `<span><kbd>${p.ads}</kbd> ADS</span>` +
-      `<span><kbd>${p.reload}</kbd> RELOAD</span>` +
-      `<span><kbd>${p.flare}</kbd> FLARE</span>` +
-      `<span><kbd>${p.perk}</kbd> PERK</span>` +
-      `<span><kbd>${p.heal}</kbd> HEAL</span>` +
-      `<span><kbd>${p.cam}</kbd> CAM</span>` +
-      `<span><kbd>${p.pause}</kbd> PAUSE</span>`;
+      `<span><kbd>${p.reload}</kbd> Reload</span>` +
+      `<span><kbd>${p.flare}</kbd> Flare</span>` +
+      `<span><kbd>${p.perk}</kbd> Perk</span>` +
+      `<span><kbd>${p.heal}</kbd> Heal</span>` +
+      `<span><kbd>${p.cam}</kbd> Cam</span>` +
+      `<span><kbd>${p.pause}</kbd> Pause</span>`;
 
-    // Reticle & hitmarker
     const showCenterReticle = cameraMode === 'fps' || cameraMode === 'tps';
     this.reticleEl.style.display = showCenterReticle ? 'block' : 'none';
     this.reticleRing.classList.toggle('ads-holo', isAds && cameraMode === 'fps');
     this.hitmarker.style.opacity = player.hitMarkerTimer > 0 ? '1' : '0';
     this.hitmarker.classList.toggle('headshot', player.hitMarkerHeadshot);
-
-    // Damage vignette
     this.damageVignette.style.opacity = String(Math.min(1, player.damageFlash * 0.85));
 
-    // Branching Endings modal / Game Over / Victory modal
     this.endingModal.classList.toggle('visible', v.endingChoicesAvailable);
     if (v.victory || !player.alive) {
       this.gameoverModal.classList.add('visible');
-      document.getElementById('debrief-eyebrow')!.textContent = v.victory ? 'SECTOR 7 EXTRACTION COMPLETE' : 'SIGNAL LOST — SURVIVOR DOWN';
-      document.getElementById('debrief-title')!.textContent = v.victory ? v.victoryTitle : 'TERMINATED UNDER DIRECTIVE 9';
+      document.getElementById('debrief-eyebrow')!.textContent = v.victory ? 'EXTRACTED' : 'KIA';
+      document.getElementById('debrief-title')!.textContent = v.victory ? v.victoryTitle : 'TERMINATED';
       document.getElementById('debrief-summary')!.textContent = v.victory
         ? v.victorySummary
-        : `${player.profile.name} fell inside Sector 7 amidst the three-way quarantine collapse.`;
+        : `${player.profile.callsign} down in Sector 7.`;
       document.getElementById('debrief-stats')!.textContent =
-        `SCORE: ${v.score} · PLAYER KILLS: ${factions.playerKills} · 3-WAY CROSSFIRE KILLS: ${factions.crossfireKills} · BIO-DRIVES: ${v.bioDrivesCollected}/${v.bioDrivesTotal}`;
+        `SCORE ${v.score} · KILLS ${factions.playerKills} · 3-WAY ${factions.crossfireKills}`;
     } else {
       this.gameoverModal.classList.remove('visible');
     }

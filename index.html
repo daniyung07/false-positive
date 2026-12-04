@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>FALSE POSITIVE — Realistic 3D Browser Survival Shooter</title>
+    <title>FALSE POSITIVE — 3D Survival Shooter</title>
     <meta
       name="description"
-      content="FALSE POSITIVE: Realistic 3D Chrome survival shooter featuring three-way faction AI, 4 hot-swappable camera perspectives, 5 immune survivors, and unified Gamepad + KB/M controls."
+      content="FALSE POSITIVE: Realistic 3D Chrome survival shooter for PC & Mobile Gamepad."
     />
     <link
       rel="icon"
@@ -16,109 +16,77 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Rajdhani:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Rajdhani:wght@600;700&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
-    <main id="viewport" aria-label="FALSE POSITIVE 3D Tactical Arena"></main>
+    <main id="viewport" aria-label="FALSE POSITIVE 3D Arena"></main>
     <div id="nvg-overlay"></div>
     <div id="damage-vignette"></div>
 
-    <!-- Minimalist Single-Tap Audio Unlock Start Gate (Blueprint Section 8) -->
+    <!-- Minimalist Single-Tap Audio Unlock Start Screen -->
     <section id="start-gate" class="overlay-screen visible" role="dialog" aria-label="Start Game">
-      <div>
-        <div class="title-badge">KESTREL BIO-CONTAINMENT · DIRECTIVE 9 · SECTOR 7</div>
+      <div class="start-center">
+        <div class="title-badge">SECTOR 7 · DIRECTIVE 9</div>
         <h1 class="hero-title">FALSE POSITIVE</h1>
-        <p class="hero-sub">
-          Immune to the bite. Flagged <strong>POSITIVE — STAGE 2</strong> by Purge Corps bio-scanners.
-          Weaponize three-way crossfire between Infected swarms and armored human patrols across Sector 7.
-        </p>
         <button id="btn-audio-start" class="start-cta" type="button">
-          TAP OR CLICK ONCE TO ENABLE AUDIO &amp; START — THEN PLAY WITH GAMEPAD OR KB+M
+          TAP OR CLICK TO START
         </button>
         <div id="start-gamepad-pill" class="gamepad-pill">
-          Press any USB / Bluetooth controller button to activate gamepad · Zero touch buttons
+          Gamepad &amp; KB+M Ready
         </div>
       </div>
-      <div class="credit-footer">
-        Three.js WebGPU / WebGL2 · Rapier WASM · three-mesh-bvh · navcat · Powered by Poly Haven (CC0)
-      </div>
+      <div class="credit-footer">Powered by Poly Haven</div>
     </section>
 
-    <!-- 3D Live Turntable Survivor & Mode Select -->
+    <!-- Clean 3D Live Turntable Survivor & Mode Select -->
     <section id="deploy-menu" class="overlay-screen" aria-label="Survivor and Mode Selection">
       <header class="menu-header">
-        <div class="menu-brand">
-          FALSE POSITIVE <span>SECTOR 7: URBAN TRANSIT YARD (160m × 120m)</span>
-        </div>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <button id="btn-lighting-toggle" class="btn-secondary" type="button">LIGHTING: OVERCAST DAY</button>
-          <button id="btn-thermal-quick" class="btn-secondary" type="button">THERMAL: BALANCED</button>
+        <div class="menu-brand">FALSE POSITIVE</div>
+        <div class="menu-header-actions">
+          <button id="btn-lighting-toggle" class="btn-secondary" type="button">DAY</button>
+          <button id="btn-thermal-quick" class="btn-secondary" type="button">BALANCED</button>
         </div>
       </header>
 
       <div class="turntable-grid">
-        <!-- Left Column: 5 Selectable Realistic Survivors -->
         <aside class="menu-col">
-          <div class="section-label">1. Select Immune Survivor (D-Pad / Click)</div>
+          <div class="section-label">SURVIVOR</div>
           <div id="survivor-list" class="survivor-list"></div>
           <div id="survivor-dossier" class="dossier-box"></div>
         </aside>
 
-        <!-- Center Stage: Live 3D Rigged Survivor Rotating on Sector 7 Pad -->
-        <div class="center-stage-caption" id="turntable-caption">
-          LIVE 3D PBR TURNTABLE · ON-DEMAND GLB SWAP · ZERO TOUCH UI
-        </div>
+        <div></div>
 
-        <!-- Right Column: 4 Game Modes + Story Modules -->
         <aside class="menu-col">
-          <div class="section-label">2. Select Tactical Game Mode</div>
+          <div class="section-label">MODE</div>
           <div id="mode-list" class="mode-list"></div>
-          <div class="section-label" style="margin-top:6px;">3. Plug-and-Play Story Modules (JSON)</div>
+          <div class="section-label" style="margin-top:4px;">MODULES</div>
           <div id="story-module-toggles"></div>
         </aside>
       </div>
 
       <footer class="menu-footer">
-        <div style="font-family:var(--font-mono); font-size:11px; color:var(--text-muted);">
-          V / R3: Cycle 4 Cameras (Elevated 30° · Ortho Iso · TPS · FPS) · G / LB: Distraction Flare · Q / D-Pad ◀: Active Perk
-        </div>
-        <button id="btn-deploy" class="btn-primary" type="button">DEPLOY INTO SECTOR 7 ▶</button>
+        <span class="footer-hint">V / R3 Camera · G / LB Flare · Q / ◀ Perk</span>
+        <button id="btn-deploy" class="btn-primary" type="button">DEPLOY ▶</button>
       </footer>
     </section>
 
-    <!-- In-Game Minimal Peripheral HUD (Zero Touch Controls) -->
+    <!-- Ultra-Clean Minimal AAA Shooter HUD (Zero Text Clutter, Zero Touch Buttons) -->
     <section id="hud" aria-label="Combat HUD">
       <div class="hud-top-left">
-        <div class="objective-card">
-          <div class="obj-eyebrow">
-            <span id="hud-mode-label">CROSSFIRE SANDBOX</span>
-            <span id="hud-score">SCORE 0</span>
-          </div>
-          <div id="hud-obj-title" class="obj-title">SECTOR 7 CROSSFIRE</div>
-          <div id="hud-obj-detail" class="obj-detail">Lure Red Zone hordes into Yellow Zone Purge Corps barricades.</div>
-        </div>
-        <div id="hud-scanner-banner" class="scanner-banner">
-          ▲ BIO-SCANNER LOCK: POSITIVE — STAGE 2 · PURGE CORPS IN SWEEP_ALERT ▲
+        <div class="obj-pill">
+          <span id="hud-obj-title">SECTOR 7</span>
+          <span class="pill-sep">·</span>
+          <span id="hud-score">0</span>
         </div>
         <div id="hud-killfeed" class="killfeed"></div>
       </div>
 
       <div class="hud-top-right">
         <div class="minimap-wrap">
-          <canvas id="minimap-canvas" width="168" height="168"></canvas>
-        </div>
-        <div class="faction-counts">
-          <span class="fc-red">INFECTED: <strong id="cnt-zombies">0</strong>/18</span>
-          <span class="fc-yellow">PURGE: <strong id="cnt-humans">0</strong>/8</span>
-          <span class="fc-cyan">3-WAY KILLS: <strong id="cnt-crossfire">0</strong></span>
-        </div>
-        <div class="telemetry-strip">
-          <span><strong id="stat-fps">60</strong> FPS</span>
-          <span>DC <strong id="stat-dc" class="ok">0</strong>/100</span>
-          <span id="stat-backend">WebGPU</span>
-          <span id="stat-preset">BALANCED</span>
+          <canvas id="minimap-canvas" width="144" height="144"></canvas>
         </div>
       </div>
 
@@ -132,128 +100,130 @@
       <div id="radio-bar"></div>
 
       <div class="hud-bottom-left">
-        <div class="survivor-head">
-          <div id="hud-callsign" class="survivor-callsign">ZERO</div>
-          <div id="hud-cam-badge" class="survivor-tag">ELEVATED 30°</div>
+        <div class="vitals-top">
+          <span id="hud-callsign" class="callsign-mini">ZERO</span>
+          <span id="hud-scanner-banner" class="scanner-dot">● STAGE 2</span>
+          <span id="hud-cam-badge" class="cam-mini">ELEVATED</span>
         </div>
-        <div class="vital-row">
-          <span class="vital-label">HEALTH</span>
-          <div class="vital-track"><div id="bar-hp" class="vital-fill fill-hp" style="width:100%"></div></div>
-          <span id="num-hp" class="vital-num">110</span>
-        </div>
-        <div class="vital-row">
-          <span class="vital-label">ARMOR</span>
-          <div class="vital-track"><div id="bar-armor" class="vital-fill fill-armor" style="width:100%"></div></div>
-          <span id="num-armor" class="vital-num">40</span>
-        </div>
-        <div class="vital-row" id="row-antigen">
-          <span class="vital-label">ANTIGEN</span>
-          <div class="vital-track"><div id="bar-antigen" class="vital-fill fill-antigen" style="width:18%"></div></div>
-          <span id="num-antigen" class="vital-num">18%</span>
+        <div class="bars-stack">
+          <div class="bar-line">
+            <div class="vital-track"><div id="bar-hp" class="vital-fill fill-hp" style="width:100%"></div></div>
+            <span id="num-hp" class="vital-num">110</span>
+          </div>
+          <div class="bar-line">
+            <div class="vital-track slim"><div id="bar-armor" class="vital-fill fill-armor" style="width:100%"></div></div>
+            <span id="num-armor" class="vital-num muted">40</span>
+          </div>
+          <div class="bar-line" id="row-antigen">
+            <div class="vital-track slim"><div id="bar-antigen" class="vital-fill fill-antigen" style="width:18%"></div></div>
+            <span id="num-antigen" class="vital-num amber">18%</span>
+          </div>
         </div>
       </div>
 
       <div class="hud-bottom-right">
-        <div class="weapon-panel">
-          <div class="weapon-top">
-            <div>
-              <div id="hud-weapon-name" class="weapon-name">M4A1 SOPMOD</div>
-              <div id="hud-reload-label" style="font-family:var(--font-mono);font-size:10px;color:var(--accent-amber);height:13px;"></div>
-            </div>
-            <div class="ammo-readout">
-              <span id="hud-mag">30</span><span class="ammo-reserve"> / <span id="hud-reserve">150</span></span>
-            </div>
+        <div class="ammo-block">
+          <div class="weapon-row">
+            <span id="hud-weapon-name" class="weapon-mini">M4A1</span>
+            <span id="hud-reload-label" class="reload-mini"></span>
           </div>
-          <div class="equip-row">
-            <span class="equip-chip">FLARE: <strong id="hud-flares">3</strong></span>
-            <span class="equip-chip">MEDKIT: <strong id="hud-medkits">2</strong></span>
-            <span class="equip-chip">PERK: <strong id="hud-perk" class="ready">READY</strong></span>
+          <div class="ammo-readout">
+            <span id="hud-mag">30</span><span class="ammo-reserve">/<span id="hud-reserve">150</span></span>
+          </div>
+          <div class="equip-icons">
+            <span class="eq-badge" title="Flares">▲ <strong id="hud-flares">3</strong></span>
+            <span class="eq-badge" title="Medkits">+ <strong id="hud-medkits">2</strong></span>
+            <span class="eq-badge" title="Active Perk">◆ <strong id="hud-perk" class="ready">RDY</strong></span>
           </div>
         </div>
-        <div id="hud-controls-bar" class="controls-bar"></div>
       </div>
     </section>
 
-    <!-- Pause & Thermal Settings Menu -->
-    <div id="pause-modal" role="dialog" aria-label="Pause and Thermal Settings">
+    <!-- Pause, Thermal Control & Telemetry Modal -->
+    <div id="pause-modal" role="dialog" aria-label="Pause and Settings">
       <div class="modal-card">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <h2 class="modal-title">TACTICAL PAUSE &amp; THERMAL CONTROL</h2>
-          <span id="pause-device-tag" style="font-family:var(--font-mono);font-size:11px;color:var(--accent-cyan);">KB+M</span>
+        <div class="modal-head">
+          <h2 class="modal-title">PAUSED</h2>
+          <span id="pause-device-tag" class="mono-tag">KB+M</span>
         </div>
 
-        <div class="section-label">Chrome Thermal Mode (One-Click Guardrail)</div>
+        <div class="telemetry-strip">
+          <span><strong id="stat-fps">60</strong> FPS</span>
+          <span>DC <strong id="stat-dc" class="ok">0</strong>/100</span>
+          <span id="stat-backend">WebGPU</span>
+          <span id="stat-preset">BALANCED</span>
+          <span>INF <strong id="cnt-zombies">0</strong> · PRG <strong id="cnt-humans">0</strong> · 3W <strong id="cnt-crossfire">0</strong></span>
+        </div>
+
+        <div class="section-label">THERMAL MODE</div>
         <div class="preset-row">
           <button id="btn-preset-cool" class="select-card" type="button">
             <div class="select-card-title">Cool Laptop / Mobile</div>
-            <div class="select-card-sub">1.0× DPR · 45 FPS cap · 1024px shadow · low-power</div>
+            <div class="select-card-sub">1.0× DPR · 45 FPS · 1024px</div>
           </button>
           <button id="btn-preset-balanced" class="select-card active" type="button">
-            <div class="select-card-title">Balanced Tactical</div>
-            <div class="select-card-sub">1.5× DPR · 60 FPS cap · 2048px crisp shadow</div>
+            <div class="select-card-title">Balanced</div>
+            <div class="select-card-sub">1.5× DPR · 60 FPS · 2048px</div>
           </button>
         </div>
 
-        <div class="section-label">Crossfire Sandbox Live Faction Sliders</div>
+        <div class="section-label">CROSSFIRE SANDBOX</div>
         <div class="slider-row">
-          <span>INFECTED CAP (0–18)</span>
+          <span>INFECTED</span>
           <input id="slider-zombies" type="range" min="0" max="18" value="12" />
           <strong id="val-zombies">12</strong>
         </div>
         <div class="slider-row">
-          <span>PURGE CORPS CAP (0–8)</span>
+          <span>PURGE CORPS</span>
           <input id="slider-humans" type="range" min="0" max="8" value="6" />
           <strong id="val-humans">6</strong>
         </div>
-
-        <div class="section-label">Gamepad &amp; Aim Tuning</div>
         <div class="slider-row">
-          <span>RADIAL DEADZONE</span>
+          <span>DEADZONE</span>
           <input id="slider-deadzone" type="range" min="0.06" max="0.28" step="0.02" value="0.14" />
           <strong id="val-deadzone">0.14</strong>
         </div>
-        <div class="slider-row">
-          <span>ENVIRONMENT LIGHTING</span>
-          <button id="btn-pause-lighting" class="btn-secondary" type="button">SWITCH DAY / NIGHT STORM</button>
-        </div>
 
-        <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:8px;">
-          <button id="btn-to-menu" class="btn-secondary" type="button">CHANGE SURVIVOR / MODE</button>
-          <button id="btn-resume" class="btn-primary" type="button">RESUME COMBAT</button>
+        <div id="hud-controls-bar" class="controls-bar"></div>
+
+        <div class="modal-actions">
+          <button id="btn-pause-lighting" class="btn-secondary" type="button">DAY / NIGHT</button>
+          <button id="btn-to-menu" class="btn-secondary" type="button">MENU</button>
+          <button id="btn-resume" class="btn-primary" type="button">RESUME</button>
         </div>
       </div>
     </div>
 
-    <!-- Branching Rooftop Endings Modal (mod_branching_endings) -->
-    <div id="ending-modal" role="dialog" aria-label="Choose Rooftop Ending">
+    <!-- Branching Endings Modal -->
+    <div id="ending-modal" role="dialog" aria-label="Choose Ending">
       <div class="modal-card">
-        <div class="section-label">ACT III FINALE — EVAC-04 TOUCHDOWN ON EAST HELIPAD</div>
-        <h2 class="modal-title">CHOOSE YOUR SECTOR 7 ENDING</h2>
+        <div class="section-label">EVAC-04 TOUCHDOWN</div>
+        <h2 class="modal-title">CHOOSE ENDING</h2>
         <button id="btn-end-cold" class="select-card" type="button">
-          <div class="select-card-title">1. Cold Escape</div>
-          <div class="select-card-sub">Board EVAC-04 immediately and leave Sector 7 to the dawn firebombing.</div>
+          <div class="select-card-title">Cold Escape</div>
+          <div class="select-card-sub">Board EVAC-04 immediately.</div>
         </button>
         <button id="btn-end-truth" class="select-card" type="button">
-          <div class="select-card-title">2. Broadcast the Truth</div>
-          <div class="select-card-sub">Transmit Dr. Voss's encrypted immunity proof across all open channels before liftoff.</div>
+          <div class="select-card-title">Broadcast the Truth</div>
+          <div class="select-card-sub">Transmit Dr. Voss's immunity proof.</div>
         </button>
         <button id="btn-end-scorched" class="select-card" type="button">
-          <div class="select-card-title">3. Scorched Earth</div>
-          <div class="select-card-sub">Shatter Directive 9 permanently by neutralizing Commander Vance &amp; Specimen-0.</div>
+          <div class="select-card-title">Scorched Earth</div>
+          <div class="select-card-sub">Eliminate The Warden &amp; Specimen-0.</div>
         </button>
       </div>
     </div>
 
-    <!-- Victory / KIA Summary Modal -->
-    <div id="gameover-modal" role="dialog" aria-label="Mission Debrief">
+    <!-- Mission Debrief Modal -->
+    <div id="gameover-modal" role="dialog" aria-label="Debrief">
       <div class="modal-card">
-        <div id="debrief-eyebrow" class="section-label">MISSION DEBRIEF</div>
-        <h2 id="debrief-title" class="modal-title">EXTRACTION COMPLETE</h2>
-        <p id="debrief-summary" style="color:#c5d1db; line-height:1.45;"></p>
-        <div id="debrief-stats" style="font-family:var(--font-mono); font-size:12px; color:var(--accent-amber);"></div>
-        <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:8px;">
-          <button id="btn-debrief-menu" class="btn-secondary" type="button">SURVIVOR SELECT</button>
-          <button id="btn-debrief-retry" class="btn-primary" type="button">REDEPLOY SECTOR 7</button>
+        <div id="debrief-eyebrow" class="section-label">DEBRIEF</div>
+        <h2 id="debrief-title" class="modal-title">EXTRACTED</h2>
+        <p id="debrief-summary" style="color:#c5d1db;"></p>
+        <div id="debrief-stats" class="mono-tag"></div>
+        <div class="modal-actions">
+          <button id="btn-debrief-menu" class="btn-secondary" type="button">MENU</button>
+          <button id="btn-debrief-retry" class="btn-primary" type="button">REDEPLOY</button>
         </div>
       </div>
     </div>
