@@ -24,11 +24,20 @@ export class AudioManager {
   public simClockSec = 0;
   public recordEvents = false;
   public eventLog: AudioLogEvent[] = [];
+  private recordWallStartMs = 0;
 
   private logEvent(ev: Omit<AudioLogEvent, 't'>): void {
     if (this.recordEvents) {
-      this.eventLog.push({ t: this.simClockSec, ...ev });
+      if (this.recordWallStartMs === 0) this.recordWallStartMs = performance.now();
+      const tSec = (performance.now() - this.recordWallStartMs) / 1000;
+      this.eventLog.push({ t: tSec, ...ev });
     }
+  }
+
+  public resetWallClock(): void {
+    this.recordWallStartMs = performance.now();
+    this.eventLog = [];
+    this.recordEvents = true;
   }
 
   public unlock(): void {

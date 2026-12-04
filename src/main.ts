@@ -269,6 +269,9 @@ async function bootstrap(): Promise<void> {
         audio.simClockSec = 0;
       }
     },
+    startRealtimeAudioLog: () => {
+      audio.resetWallClock();
+    },
     setVirtualInput: (override: Partial<UnifiedInput['state']> | null, device?: UnifiedInput['activeDevice']) => {
       virtualInputOverride = override;
       if (device) input.activeDevice = device;

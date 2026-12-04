@@ -216,8 +216,15 @@ export class RendererManager {
     return true;
   }
 
+  private lastDrawCalls = 0;
+  private lastTriangles = 0;
+
   public render(camera: THREE.Camera, frameDeltaMs: number): void {
     this.renderer.render(this.scene, camera);
+    const renderInfo = this.renderer.info.render as unknown as { drawCalls?: number; calls: number; triangles: number };
+    const dc = typeof renderInfo.drawCalls === 'number' && renderInfo.drawCalls > 0 ? renderInfo.drawCalls : renderInfo.calls;
+    if (dc > 0) this.lastDrawCalls = dc;
+    if (renderInfo.triangles > 0) this.lastTriangles = renderInfo.triangles;
 
     // Rolling frame time + dynamic resolution scaling when frame time > 20ms
     this.rollingFrameMs = this.rollingFrameMs * 0.92 + Math.min(frameDeltaMs, 80) * 0.08;
@@ -244,14 +251,11 @@ export class RendererManager {
   }
 
   public getStats(): RendererStats {
-    const info = this.renderer.info;
-    const renderInfo = info.render as unknown as { drawCalls?: number; calls: number; triangles: number };
-    const perFrameDraws = typeof renderInfo.drawCalls === 'number' ? renderInfo.drawCalls : renderInfo.calls;
     return {
       fps: this.currentFps,
       frameTimeMs: Number(this.rollingFrameMs.toFixed(1)),
-      drawCalls: perFrameDraws,
-      triangles: renderInfo.triangles,
+      drawCalls: this.lastDrawCalls,
+      triangles: this.lastTriangles,
       backend: this.backendName,
       effectiveDpr: Number(this.renderer.getPixelRatio().toFixed(2)),
       presetId: this.preset.id,
