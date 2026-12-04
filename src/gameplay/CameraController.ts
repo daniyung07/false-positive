@@ -249,7 +249,7 @@ export class CameraController {
 
       // Smooth ADS weapon alignment for FPS viewmodel
       const vmX = THREE.MathUtils.lerp(this.fpsViewmodelAnchor.position.x, isAds ? 0.0 : 0.22 + bobX, Math.min(1, dt * 15));
-      const vmY = THREE.MathUtils.lerp(this.fpsViewmodelAnchor.position.y, isAds ? -0.145 : -0.22 + bobY * 0.6, Math.min(1, dt * 15));
+      const vmY = THREE.MathUtils.lerp(this.fpsViewmodelAnchor.position.y, isAds ? -0.198 : -0.22 + bobY * 0.6, Math.min(1, dt * 15));
       const vmZ = THREE.MathUtils.lerp(this.fpsViewmodelAnchor.position.z, isAds ? -0.34 : -0.46 + this.recoilPitch * 0.45, Math.min(1, dt * 15));
       this.fpsViewmodelAnchor.position.set(vmX, vmY, vmZ);
       this.fpsViewmodelAnchor.rotation.set(this.recoilPitch * 0.85, Math.PI, 0);
