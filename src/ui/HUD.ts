@@ -9,6 +9,7 @@ import type { HumanSquadManager } from '../gameplay/HumanSquadAI';
 import type { PlayerController } from '../gameplay/PlayerController';
 import type { ZombieManager } from '../gameplay/ZombieAI';
 import type { UnifiedInput } from '../input/UnifiedInput';
+import type { TouchVisibilityMode } from '../input/TouchControls';
 
 export interface GameModeMeta {
   id: GameModeId;
@@ -48,6 +49,7 @@ export interface HUDCallbacks {
   onResume: () => void;
   onReturnToMenu: () => void;
   onSetThermalPreset: (preset: ThermalPresetId) => void;
+  onSetTouchMode: (mode: TouchVisibilityMode) => void;
   onToggleLighting: () => void;
   onSandboxSliders: (zombies: number, humans: number) => void;
   onDeadzoneChange: (dz: number) => void;
@@ -111,6 +113,10 @@ export class GameHUD {
     });
     document.getElementById('btn-preset-cool')?.addEventListener('click', () => this.cb.onSetThermalPreset('cool'));
     document.getElementById('btn-preset-balanced')?.addEventListener('click', () => this.cb.onSetThermalPreset('balanced'));
+
+    document.getElementById('btn-touch-auto')?.addEventListener('click', () => this.cb.onSetTouchMode('auto'));
+    document.getElementById('btn-touch-on')?.addEventListener('click', () => this.cb.onSetTouchMode('on'));
+    document.getElementById('btn-touch-off')?.addEventListener('click', () => this.cb.onSetTouchMode('off'));
 
     const zSlider = document.getElementById('slider-zombies') as HTMLInputElement;
     const hSlider = document.getElementById('slider-humans') as HTMLInputElement;
@@ -233,6 +239,12 @@ export class GameHUD {
     }
   }
 
+  public setTouchModeUI(mode: TouchVisibilityMode): void {
+    document.getElementById('btn-touch-auto')?.classList.toggle('active', mode === 'auto');
+    document.getElementById('btn-touch-on')?.classList.toggle('active', mode === 'on');
+    document.getElementById('btn-touch-off')?.classList.toggle('active', mode === 'off');
+  }
+
   public setLightingUI(night: boolean): void {
     this.nightLighting = night;
     const btn = document.getElementById('btn-lighting-toggle');
@@ -252,7 +264,7 @@ export class GameHUD {
   public updateGamepadBanner(connected: boolean, label: string): void {
     const pill = document.getElementById('start-gamepad-pill');
     if (!pill) return;
-    pill.textContent = connected ? `Gamepad: ${label.slice(0, 28)}` : 'Gamepad & KB+M Ready';
+    pill.textContent = connected ? `Gamepad: ${label.slice(0, 28)}` : 'Touch · Gamepad · KB+M Ready';
   }
 
   public updateCombatHUD(

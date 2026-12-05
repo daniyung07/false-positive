@@ -15,6 +15,7 @@ import { HumanSquadManager } from './gameplay/HumanSquadAI';
 import { PlayerController } from './gameplay/PlayerController';
 import { ZombieManager } from './gameplay/ZombieAI';
 import { UnifiedInput } from './input/UnifiedInput';
+import type { TouchVisibilityMode } from './input/TouchControls';
 import { GameHUD } from './ui/HUD';
 import { CircularMinimap } from './ui/Minimap';
 import { buildSector7Arena } from './world/Sector7Builder';
@@ -117,6 +118,10 @@ async function bootstrap(): Promise<void> {
     onSetThermalPreset: (preset) => {
       rendererMgr.setPreset(preset);
       hud.setPresetUI(preset);
+    },
+    onSetTouchMode: (mode: TouchVisibilityMode) => {
+      input.touch.setVisibilityMode(mode);
+      hud.setTouchModeUI(mode);
     },
     onToggleLighting: () => {
       nightStorm = !nightStorm;
@@ -248,6 +253,11 @@ async function bootstrap(): Promise<void> {
       rendererMgr.setPreset(p);
       hud.setPresetUI(p);
     },
+    setTouchMode: (mode: TouchVisibilityMode) => {
+      input.touch.setVisibilityMode(mode);
+      hud.setTouchModeUI(mode);
+      input.touch.syncVisibility(appState === 'playing', input.gamepadConnected);
+    },
     setNightStorm: async (night: boolean) => {
       nightStorm = night;
       hud.setLightingUI(night);
@@ -301,6 +311,12 @@ async function bootstrap(): Promise<void> {
     const frameDeltaMs = dt * 1000;
     timeSec += dt;
     audio.simClockSec += dt;
+
+    input.touch.setCameraMode(cameraCtrl.mode);
+    input.touch.syncVisibility(
+      appState === 'playing' && !director.view.victory && !director.view.endingChoicesAvailable && player.alive,
+      input.gamepadConnected
+    );
 
     const st = input.poll(dt);
     if (virtualInputOverride) {
@@ -416,6 +432,7 @@ async function bootstrap(): Promise<void> {
         rendererMgr.getStats(),
         input
       );
+      input.touch.syncBadges(player.flares, player.medkits, player.perkCooldown <= 0);
     }
   }
 

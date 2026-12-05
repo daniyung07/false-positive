@@ -1,4 +1,6 @@
-export type InputDeviceKind = 'kbm' | 'xbox' | 'playstation' | 'switch' | 'gamepad';
+import { TouchControls } from './TouchControls';
+
+export type InputDeviceKind = 'kbm' | 'touch' | 'xbox' | 'playstation' | 'switch' | 'gamepad';
 
 export interface UnifiedInputState {
   moveX: number;
@@ -36,8 +38,8 @@ export interface UnifiedInputState {
 }
 
 /**
- * Unified W3C Standard Gamepad + Desktop Keyboard & Mouse (Pointer Lock) Input Layer.
- * - ZERO on-screen touch buttons or virtual joysticks (blueprint invariant).
+ * Unified W3C Standard Gamepad + Mobile Multi-Touch + Desktop Keyboard & Mouse (Pointer Lock) Input Layer.
+ * - Auto-hiding icon-only touch controls on touchscreens when no physical gamepad is connected.
  * - Fresh per-frame navigator.getGamepads() polling (Chromium static snapshot fix).
  * - prevButtons[17] single-frame edge detection.
  * - Scaled radial deadzone (inner 0.14, outer 0.95) + exponential aim curve (exp 2.2).
@@ -50,12 +52,14 @@ export class UnifiedInput {
   public gamepadLabel = '';
   public pointerLocked = false;
   public isMobileBrowser: boolean;
+  public readonly touch: TouchControls;
 
   // User-tunable settings exposed in Pause Menu
   public innerDeadzone = 0.14;
   public outerDeadzone = 0.95;
   public aimCurveExponent = 2.2;
   public mouseSensitivity = 0.0022;
+  public touchLookSensitivity = 0.0048;
   public gamepadSensitivity = 2.65;
   public adsFrictionActive = false;
 
@@ -113,6 +117,10 @@ export class UnifiedInput {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.isMobileBrowser = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    this.touch = new TouchControls();
+    if (this.isMobileBrowser && this.touch.isTouchCapable) {
+      this.activeDevice = 'touch';
+    }
     this.bindEvents();
   }
 
@@ -408,41 +416,57 @@ export class UnifiedInput {
       if (padCrouchEdge) this.crouchToggled = !this.crouchToggled;
     }
 
-    // Combine KB+M & Gamepad seamlessly
-    s.moveX = Math.abs(padMoveX) > Math.abs(kbX) ? padMoveX : kbX;
-    s.moveY = Math.abs(padMoveY) > Math.abs(kbY) ? padMoveY : kbY;
+    const t = this.touch.poll();
+    if (t.active) {
+      this.activeDevice = 'touch';
+    }
+
+    // Combine KB+M, Gamepad & Mobile Multi-Touch seamlessly
+    let mx = Math.abs(padMoveX) > Math.abs(kbX) ? padMoveX : kbX;
+    let my = Math.abs(padMoveY) > Math.abs(kbY) ? padMoveY : kbY;
+    if (Math.abs(t.moveX) > Math.abs(mx)) mx = t.moveX;
+    if (Math.abs(t.moveY) > Math.abs(my)) my = t.moveY;
+    s.moveX = mx;
+    s.moveY = my;
 
     // ADS friction (~35% damping) applies ONLY to gamepad aiming (never mouse)
     const padFriction = this.adsFrictionActive && (padAds || Math.abs(padAimX) > 0.01) ? 0.65 : 1.0;
-    s.aimDeltaX = this.mouseDeltaX * this.mouseSensitivity + padAimX * this.gamepadSensitivity * padFriction * dt;
-    s.aimDeltaY = this.mouseDeltaY * this.mouseSensitivity + padAimY * this.gamepadSensitivity * padFriction * dt;
-    s.aimStickX = padAimX;
-    s.aimStickY = padAimY;
+    s.aimDeltaX =
+      this.mouseDeltaX * this.mouseSensitivity +
+      t.aimDeltaX * this.touchLookSensitivity +
+      padAimX * this.gamepadSensitivity * padFriction * dt;
+    s.aimDeltaY =
+      this.mouseDeltaY * this.mouseSensitivity +
+      t.aimDeltaY * this.touchLookSensitivity +
+      padAimY * this.gamepadSensitivity * padFriction * dt;
+    s.aimStickX = Math.abs(padAimX) > Math.abs(t.aimStickX) ? padAimX : t.aimStickX;
+    s.aimStickY = Math.abs(padAimY) > Math.abs(t.aimStickY) ? padAimY : t.aimStickY;
     s.mouseNdcX = this.mouseNdcX;
     s.mouseNdcY = this.mouseNdcY;
 
-    s.firing = this.mouseButtons.has(0) || padFire;
-    s.fireJustPressed = this.mouseJustPressed.has(0) || padFireEdge;
-    s.ads = this.mouseButtons.has(2) || padAds;
-    s.sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || padSprint;
+    s.firing = this.mouseButtons.has(0) || padFire || t.firing;
+    s.fireJustPressed = this.mouseJustPressed.has(0) || padFireEdge || t.fireJustPressed;
+    s.ads = this.mouseButtons.has(2) || padAds || t.ads;
+    s.sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || padSprint || t.sprint;
     s.crouch = this.crouchToggled;
 
-    s.reloadJustPressed = this.keyJustPressed.has('KeyR') || padReloadEdge;
-    s.interactJustPressed = this.keyJustPressed.has('KeyE') || padReloadEdge;
-    s.jumpJustPressed = this.keyJustPressed.has('Space') || padJumpEdge;
+    s.reloadJustPressed = this.keyJustPressed.has('KeyR') || padReloadEdge || t.reloadJustPressed;
+    s.interactJustPressed = this.keyJustPressed.has('KeyE') || padReloadEdge || t.reloadJustPressed;
+    s.jumpJustPressed = this.keyJustPressed.has('Space') || padJumpEdge || t.jumpJustPressed;
     s.swapJustPressed =
       this.keyJustPressed.has('Digit1') ||
       this.keyJustPressed.has('Digit2') ||
-      this.keyJustPressed.has('KeyQ') && false ||
+      (this.keyJustPressed.has('KeyQ') && false) ||
       this.wheelSwap ||
-      padSwapEdge;
-    s.flareJustPressed = this.keyJustPressed.has('KeyG') || padFlareEdge;
+      padSwapEdge ||
+      t.swapJustPressed;
+    s.flareJustPressed = this.keyJustPressed.has('KeyG') || padFlareEdge || t.flareJustPressed;
     s.meleeJustPressed = this.keyJustPressed.has('KeyF') || padMeleeEdge;
-    s.cameraCycleJustPressed = this.keyJustPressed.has('KeyV') || padCamEdge;
+    s.cameraCycleJustPressed = this.keyJustPressed.has('KeyV') || padCamEdge || t.cameraCycleJustPressed;
     s.flashlightJustPressed = this.keyJustPressed.has('KeyT') || padLightEdge;
-    s.perkJustPressed = this.keyJustPressed.has('KeyQ') || padPerkEdge;
-    s.healJustPressed = this.keyJustPressed.has('KeyH') || padHealEdge;
-    s.pauseJustPressed = this.keyJustPressed.has('KeyP') || this.keyJustPressed.has('Escape') || padPauseEdge;
+    s.perkJustPressed = this.keyJustPressed.has('KeyQ') || padPerkEdge || t.perkJustPressed;
+    s.healJustPressed = this.keyJustPressed.has('KeyH') || padHealEdge || t.healJustPressed;
+    s.pauseJustPressed = this.keyJustPressed.has('KeyP') || this.keyJustPressed.has('Escape') || padPauseEdge || t.pauseJustPressed;
     s.mapJustPressed = this.keyJustPressed.has('Tab') || padMapEdge;
 
     s.menuLeft = menuL || this.keyJustPressed.has('ArrowLeft');
@@ -474,6 +498,20 @@ export class UnifiedInput {
     light: string;
     pause: string;
   } {
+    if (this.activeDevice === 'touch') {
+      return {
+        fire: 'FIRE+DRAG',
+        ads: 'SCOPE',
+        reload: 'RLD',
+        flare: 'FLARE',
+        melee: 'VAULT',
+        cam: 'CAM',
+        perk: 'PERK',
+        heal: 'MED',
+        light: 'AUTO',
+        pause: '❚❚'
+      };
+    }
     if (this.activeDevice === 'playstation') {
       return {
         fire: 'R2',

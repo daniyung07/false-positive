@@ -352,7 +352,7 @@ export class PlayerController {
         const az = this._moveRight.z * st.aimStickX - this._moveFwd.z * st.aimStickY;
         this.yaw = Math.atan2(ax, az);
         this.cameraCtrl.yaw = this.yaw;
-      } else if (!input.pointerLocked) {
+      } else if (!input.pointerLocked && input.activeDevice === 'kbm') {
         this._mouseNdc.set(st.mouseNdcX, st.mouseNdcY);
         this._mouseRaycaster.setFromCamera(this._mouseNdc, this.cameraCtrl.activeCamera);
         if (this._mouseRaycaster.ray.intersectPlane(this._groundPlane, this._mousePlaneHit)) {
@@ -363,22 +363,39 @@ export class PlayerController {
             this.cameraCtrl.yaw = this.yaw;
           }
         }
-      } else if (Math.abs(st.aimDeltaX) > 0.0001) {
+      } else if (Math.abs(st.aimDeltaX) > 0.0001 && input.activeDevice === 'kbm') {
         this.yaw -= st.aimDeltaX;
         this.cameraCtrl.yaw = this.yaw;
       }
       this.cameraCtrl.pitch = -0.04;
     }
 
-    this.forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).normalize();
-
-    // 6. Locomotion (WASD / Left Stick) + Sprint + Crouch + Vault/Jump
+    // 6. Locomotion (WASD / Left Stick / Touch Stick) + Sprint + Crouch + Vault/Jump
     this.cameraCtrl.getMovementBasis(this._moveFwd, this._moveRight);
     this._moveDir.set(0, 0, 0);
     this._moveDir.addScaledVector(this._moveFwd, -st.moveY);
     this._moveDir.addScaledVector(this._moveRight, st.moveX);
     const moveMag = Math.min(1, this._moveDir.length());
     if (moveMag > 0.001) this._moveDir.divideScalar(moveMag);
+
+    // On touch twin-stick (Elevated/Iso), gently face movement direction when walking without right-thumb aim
+    if (
+      (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho') &&
+      input.activeDevice === 'touch' &&
+      Math.hypot(st.aimStickX, st.aimStickY) <= 0.12 &&
+      !st.firing &&
+      !st.ads &&
+      moveMag > 0.16
+    ) {
+      const desiredYaw = Math.atan2(this._moveDir.x, this._moveDir.z);
+      let diff = desiredYaw - this.yaw;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      this.yaw += diff * Math.min(1, dt * 10);
+      this.cameraCtrl.yaw = this.yaw;
+    }
+
+    this.forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).normalize();
 
     const wantsSprint = st.sprint && moveMag > 0.25 && !st.ads && !st.crouch && this.stamina > 6;
     if (wantsSprint) {
