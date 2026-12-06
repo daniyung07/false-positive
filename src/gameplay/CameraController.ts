@@ -2,33 +2,30 @@ import * as THREE from 'three';
 import type { PhysicsWorld } from '../engine/PhysicsWorld';
 import { updateWallCutawayUniforms } from '../engine/TSLOcclusion';
 
-export type CameraModeId = 'elevated' | 'ortho' | 'tps' | 'fps';
-
-const MODE_ORDER: CameraModeId[] = ['elevated', 'ortho', 'tps', 'fps'];
+export type CameraModeId = 'tps' | 'fps' | 'elevated' | 'ortho';
 
 export const CAMERA_MODE_META: Record<CameraModeId, { label: string; spec: string }> = {
+  tps: { label: 'TPP · THIRD-PERSON', spec: '62° FOV · Over-the-Shoulder' },
+  fps: { label: 'FPP · FIRST-PERSON', spec: '75° FOV · Tactical Red-Dot ADS' },
   elevated: { label: '3D ELEVATED TELEPHOTO', spec: '30° FOV · 45° Pitch · 1.73×' },
-  ortho: { label: 'TRUE ORTHO ISOMETRIC', spec: 'Parallel Frustum · 1.00×' },
-  tps: { label: 'OVER-THE-SHOULDER TPS', spec: '58° FOV · Spring-Arm BVH' },
-  fps: { label: 'FIRST-PERSON TACTICAL', spec: '75° FOV · Holo EOTech ADS' }
+  ortho: { label: 'TRUE ORTHO ISOMETRIC', spec: 'Parallel Frustum · 1.00×' }
 };
 
 /**
- * 4-Mode Hot-Swappable Camera Controller (V / Right-Stick Click R3):
- * 1. 3D Elevated Near-Orthogonal Telephoto (Default: 30° FOV, 45° pitch, 24m distance)
- * 2. True Orthographic Isometric (Parallel rays, 35.26° isometric pitch, 1.00x foreshortening)
- * 3. Over-the-Shoulder Third-Person (58° FOV, spring-arm three-mesh-bvh wall collision + Lerp)
- * 4. First-Person Tactical (75° FOV, hides player head/body, mounts realistic FPS viewmodel)
+ * Competitive TPS / FPP Camera Controller (with optional Elevated/Ortho in Settings):
+ * 1. Over-the-Shoulder Third-Person (Default: 62° FOV, crisp CODM/Free Fire shoulder framing + BVH spring-arm)
+ * 2. First-Person Tactical (75° FOV, hides player body, realistic weapon viewmodel + holographic ADS)
+ * 3. Optional 3D Elevated Telephoto & True Orthographic Isometric selectable in Pause Settings
  */
 export class CameraController {
   public perspCamera: THREE.PerspectiveCamera;
   public orthoCamera: THREE.OrthographicCamera;
   public activeCamera: THREE.Camera;
-  public mode: CameraModeId = 'elevated';
+  public mode: CameraModeId = 'tps';
 
-  // Camera view angles (for TPS/FPS and optional orbital rotation)
-  public yaw = 0; // Radians; 0 looks along +Z, -PI/2 looks +X
-  public pitch = -0.08;
+  // Camera view angles (for TPS/FPS)
+  public yaw = 0; // Radians; 0 looks along +Z, +PI/2 looks +X
+  public pitch = -0.05;
   public recoilPitch = 0;
   public screenShake = 0;
 
@@ -36,7 +33,7 @@ export class CameraController {
   public fpsViewmodelAnchor: THREE.Group;
 
   private orthoHalfHeight = 9.2;
-  private currentTpsDist = 4.2;
+  private currentTpsDist = 3.4;
   private aspect = 16 / 9;
 
   private readonly _desiredPos = new THREE.Vector3();
@@ -49,7 +46,7 @@ export class CameraController {
 
   constructor(aspect: number) {
     this.aspect = aspect;
-    this.perspCamera = new THREE.PerspectiveCamera(30, aspect, 0.12, 260);
+    this.perspCamera = new THREE.PerspectiveCamera(62, aspect, 0.12, 260);
     this.orthoCamera = new THREE.OrthographicCamera(
       -this.orthoHalfHeight * aspect,
       this.orthoHalfHeight * aspect,
@@ -74,7 +71,7 @@ export class CameraController {
     } else {
       this.activeCamera = this.perspCamera;
       if (next === 'elevated') this.perspCamera.fov = 30;
-      else if (next === 'tps') this.perspCamera.fov = 58;
+      else if (next === 'tps') this.perspCamera.fov = 62;
       else this.perspCamera.fov = 75;
       this.perspCamera.updateProjectionMatrix();
     }
@@ -82,8 +79,8 @@ export class CameraController {
   }
 
   public cycleMode(): CameraModeId {
-    const idx = MODE_ORDER.indexOf(this.mode);
-    const next = MODE_ORDER[(idx + 1) % MODE_ORDER.length];
+    // Competitive shooter toggle: instant TPP <-> FPP swap (just like COD Mobile / PUBG Mobile)
+    const next: CameraModeId = this.mode === 'tps' ? 'fps' : 'tps';
     this.setMode(next);
     return next;
   }
@@ -130,16 +127,15 @@ export class CameraController {
     const shakeX = this.screenShake > 0.001 ? (Math.random() - 0.5) * this.screenShake * 0.25 : 0;
     const shakeY = this.screenShake > 0.001 ? (Math.random() - 0.5) * this.screenShake * 0.25 : 0;
 
-    const eyeH = crouching ? 1.12 : 1.64;
+    const eyeH = crouching ? 1.12 : 1.66;
 
     if (this.mode === 'elevated') {
-      // Blueprint spec: 30° FOV telephoto, 45° pitch, 24m distance -> 16.97m elevation & horizontal offset
+      // 30° FOV telephoto, 45° pitch, 24m distance
       const targetFov = isAds ? 26 : 30;
       if (Math.abs(this.perspCamera.fov - targetFov) > 0.05) {
         this.perspCamera.fov = THREE.MathUtils.lerp(this.perspCamera.fov, targetFov, Math.min(1, dt * 10));
         this.perspCamera.updateProjectionMatrix();
       }
-      // Subtle lead toward player aim direction
       const leadDist = isAds ? 3.4 : 1.8;
       const leadX = Math.sin(playerYaw) * leadDist;
       const leadZ = Math.cos(playerYaw) * leadDist;
@@ -156,7 +152,7 @@ export class CameraController {
 
       updateWallCutawayUniforms(playerPos, this.perspCamera.position, true);
     } else if (this.mode === 'ortho') {
-      // Blueprint spec: True Orthographic Isometric (35.26° classic isometric pitch, 1.00x parallel scale)
+      // True Orthographic Isometric
       const targetH = isAds ? 7.8 : 9.4;
       if (Math.abs(this.orthoHalfHeight - targetH) > 0.02) {
         this.orthoHalfHeight = THREE.MathUtils.lerp(this.orthoHalfHeight, targetH, Math.min(1, dt * 10));
@@ -165,7 +161,7 @@ export class CameraController {
       const leadX = Math.sin(playerYaw) * (isAds ? 2.6 : 1.4);
       const leadZ = Math.cos(playerYaw) * (isAds ? 2.6 : 1.4);
       const isoDist = 36;
-      const isoElev = isoDist * Math.tan((35.26 * Math.PI) / 180); // Classic isometric elevation
+      const isoElev = isoDist * Math.tan((35.26 * Math.PI) / 180);
 
       this._desiredPos.set(
         playerPos.x + leadX - isoDist * 0.707 + shakeX,
@@ -179,37 +175,37 @@ export class CameraController {
 
       updateWallCutawayUniforms(playerPos, this.orthoCamera.position, true);
     } else if (this.mode === 'tps') {
-      // Over-the-Shoulder Third-Person (58° FOV, spring-arm wall-collision BVH raycast + Lerp smoothing)
-      const targetFov = isAds ? 58 * adsFovMult : 58;
+      // Competitive Over-the-Shoulder TPP (COD Mobile / Free Fire framing, center reticle unobstructed)
+      const targetFov = isAds ? Math.max(40, 62 * adsFovMult) : 62;
       if (Math.abs(this.perspCamera.fov - targetFov) > 0.05) {
-        this.perspCamera.fov = THREE.MathUtils.lerp(this.perspCamera.fov, targetFov, Math.min(1, dt * 12));
+        this.perspCamera.fov = THREE.MathUtils.lerp(this.perspCamera.fov, targetFov, Math.min(1, dt * 14));
         this.perspCamera.updateProjectionMatrix();
       }
 
-      const effPitch = THREE.MathUtils.clamp(this.pitch + this.recoilPitch, -0.75, 0.85);
+      const effPitch = THREE.MathUtils.clamp(this.pitch + this.recoilPitch, -0.78, 0.88);
       this._fwd.set(
         Math.sin(this.yaw) * Math.cos(effPitch),
         Math.sin(effPitch),
         Math.cos(this.yaw) * Math.cos(effPitch)
       );
-      this._right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+      // Camera right vector (facing +Z when yaw=0 -> right is -X so character sits cleanly in lower-left)
+      this._right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
 
-      const shoulderOffset = isAds ? 0.56 : 0.68;
-      const targetDist = isAds ? 2.35 : 4.25;
+      const shoulderOffset = isAds ? 0.46 : 0.62;
+      const targetDist = isAds ? 1.85 : 3.35;
       this._pivot.set(
         playerPos.x + this._right.x * shoulderOffset,
-        playerPos.y + eyeH + 0.14,
+        playerPos.y + eyeH + 0.16,
         playerPos.z + this._right.z * shoulderOffset
       );
 
       this._rayDir.copy(this._fwd).multiplyScalar(-1).normalize();
       const wallDist = physics.raycastStatic(this._pivot, this._rayDir, targetDist);
-      const safeDist = Math.max(0.55, wallDist - 0.45);
+      const safeDist = Math.max(0.55, wallDist - 0.42);
       if (safeDist < this.currentTpsDist) {
-        // Immediate inward snap prevents clipping inside railcars or walls even for 1 frame
         this.currentTpsDist = safeDist;
       } else {
-        this.currentTpsDist = THREE.MathUtils.lerp(this.currentTpsDist, safeDist, Math.min(1, dt * 10));
+        this.currentTpsDist = THREE.MathUtils.lerp(this.currentTpsDist, safeDist, Math.min(1, dt * 12));
       }
 
       this._desiredPos.copy(this._pivot).addScaledVector(this._rayDir, this.currentTpsDist);
@@ -217,13 +213,14 @@ export class CameraController {
       this._desiredPos.y += shakeY;
       this.perspCamera.position.copy(this._desiredPos);
 
-      this._lookTarget.copy(this._pivot).addScaledVector(this._fwd, 28);
+      // Look straight downrange from the shoulder pivot -> center reticle aligns cleanly with aim axis
+      this._lookTarget.copy(this._pivot).addScaledVector(this._fwd, 45);
       this.perspCamera.lookAt(this._lookTarget);
 
       updateWallCutawayUniforms(playerPos, this.perspCamera.position, false);
     } else {
       // First-Person Tactical (75° FOV, holographic ADS zoom, realistic viewmodel bob & recoil)
-      const targetFov = isAds ? 75 * adsFovMult : 75;
+      const targetFov = isAds ? Math.max(44, 75 * adsFovMult) : 75;
       if (Math.abs(this.perspCamera.fov - targetFov) > 0.05) {
         this.perspCamera.fov = THREE.MathUtils.lerp(this.perspCamera.fov, targetFov, Math.min(1, dt * 14));
         this.perspCamera.updateProjectionMatrix();

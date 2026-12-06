@@ -59,7 +59,7 @@ export class UnifiedInput {
   public outerDeadzone = 0.95;
   public aimCurveExponent = 2.2;
   public mouseSensitivity = 0.0022;
-  public touchLookSensitivity = 0.0048;
+  public touchLookSensitivity = 0.0056;
   public gamepadSensitivity = 2.65;
   public adsFrictionActive = false;
 
@@ -419,6 +419,9 @@ export class UnifiedInput {
     const t = this.touch.poll();
     if (t.active) {
       this.activeDevice = 'touch';
+    }
+    if (t.crouchJustPressed) {
+      this.crouchToggled = !this.crouchToggled;
     }
 
     // Combine KB+M, Gamepad & Mobile Multi-Touch seamlessly

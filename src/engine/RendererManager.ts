@@ -71,8 +71,12 @@ export class RendererManager {
   }
 
   public async init(): Promise<void> {
+    const params = new URLSearchParams(window.location.search);
+    const fastRec = params.get('fastRec') === '1';
+
     // Thermal Guardrail #1: WebGPURenderer (three/webgpu) with automatic WebGL2 fallback + material-first opaque sort
     try {
+      if (fastRec) throw new Error('fastRec-webgl2');
       const gpuRenderer = new WebGPURenderer({
         antialias: true,
         powerPreference: this.preset.powerPreference
@@ -93,9 +97,11 @@ export class RendererManager {
         return (a.z ?? 0) - (b.z ?? 0);
       });
     } catch (err) {
-      console.warn('[RendererManager] WebGPURenderer unavailable, falling back to WebGL2Renderer:', err);
+      if (!fastRec) {
+        console.warn('[RendererManager] WebGPURenderer unavailable, falling back to WebGL2Renderer:', err);
+      }
       const glRenderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: !fastRec,
         powerPreference: this.preset.powerPreference
       });
       glRenderer.setOpaqueSort((a, b) => {
@@ -109,12 +115,15 @@ export class RendererManager {
       this.backendName = 'WebGL2';
     }
 
-    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.enabled = !fastRec;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+    if (fastRec) {
+      this.dynamicScale = 0.58;
+    }
     this.applyPixelRatio();
     this.renderer.setSize(this.container.clientWidth || window.innerWidth, this.container.clientHeight || window.innerHeight);
 
@@ -169,7 +178,8 @@ export class RendererManager {
 
   public setPreset(id: ThermalPresetId): void {
     this.preset = THERMAL_PRESETS[id];
-    this.dynamicScale = 1.0;
+    const fastRec = new URLSearchParams(window.location.search).get('fastRec') === '1';
+    this.dynamicScale = fastRec ? 0.55 : 1.0;
     this.applyPixelRatio();
 
     // Update shadow map budget
@@ -235,19 +245,23 @@ export class RendererManager {
       this.fpsSamples = 0;
       this.fpsTimer = 0;
 
-      if (this.rollingFrameMs > HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH && this.dynamicScale > this.preset.minDynamicScale) {
-        this.dynamicScale = Math.max(this.preset.minDynamicScale, this.dynamicScale - 0.05);
-        this.applyPixelRatio();
-      } else if (this.rollingFrameMs < HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW && this.dynamicScale < 1.0) {
-        this.dynamicScale = Math.min(1.0, this.dynamicScale + 0.05);
-        this.applyPixelRatio();
+      const fastRec = new URLSearchParams(window.location.search).get('fastRec') === '1';
+      if (!fastRec) {
+        if (this.rollingFrameMs > HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH && this.dynamicScale > this.preset.minDynamicScale) {
+          this.dynamicScale = Math.max(this.preset.minDynamicScale, this.dynamicScale - 0.05);
+          this.applyPixelRatio();
+        } else if (this.rollingFrameMs < HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW && this.dynamicScale < 1.0) {
+          this.dynamicScale = Math.min(1.0, this.dynamicScale + 0.05);
+          this.applyPixelRatio();
+        }
       }
     }
   }
 
   private applyPixelRatio(): void {
+    const fastRec = new URLSearchParams(window.location.search).get('fastRec') === '1';
     const base = Math.min(window.devicePixelRatio || 1, this.preset.maxPixelRatio);
-    this.renderer.setPixelRatio(Math.max(0.65, base * this.dynamicScale));
+    this.renderer.setPixelRatio(Math.max(fastRec ? 0.5 : 0.65, base * this.dynamicScale));
   }
 
   public getStats(): RendererStats {

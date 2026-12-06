@@ -50,6 +50,7 @@ export interface HUDCallbacks {
   onReturnToMenu: () => void;
   onSetThermalPreset: (preset: ThermalPresetId) => void;
   onSetTouchMode: (mode: TouchVisibilityMode) => void;
+  onSetCameraMode: (mode: CameraModeId) => void;
   onToggleLighting: () => void;
   onSandboxSliders: (zombies: number, humans: number) => void;
   onDeadzoneChange: (dz: number) => void;
@@ -117,6 +118,26 @@ export class GameHUD {
     document.getElementById('btn-touch-auto')?.addEventListener('click', () => this.cb.onSetTouchMode('auto'));
     document.getElementById('btn-touch-on')?.addEventListener('click', () => this.cb.onSetTouchMode('on'));
     document.getElementById('btn-touch-off')?.addEventListener('click', () => this.cb.onSetTouchMode('off'));
+
+    document.getElementById('btn-cam-tps')?.addEventListener('click', () => this.cb.onSetCameraMode('tps'));
+    document.getElementById('btn-cam-fps')?.addEventListener('click', () => this.cb.onSetCameraMode('fps'));
+    document.getElementById('btn-cam-elevated')?.addEventListener('click', () => this.cb.onSetCameraMode('elevated'));
+    document.getElementById('btn-cam-ortho')?.addEventListener('click', () => this.cb.onSetCameraMode('ortho'));
+
+    // Top-right competitive nav pills work on desktop clicks as well as touch taps
+    document.getElementById('tc-cam')?.addEventListener('click', () => {
+      if (document.body.classList.contains('touch-active')) return;
+      const cur = document.getElementById('tc-cam-label')?.textContent;
+      this.cb.onSetCameraMode(cur === 'TPP' ? 'fps' : 'tps');
+    });
+    document.getElementById('tc-fullscreen')?.addEventListener('click', () => {
+      if (document.body.classList.contains('touch-active')) return;
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      } else {
+        document.documentElement.requestFullscreen?.().catch?.(() => {});
+      }
+    });
 
     const zSlider = document.getElementById('slider-zombies') as HTMLInputElement;
     const hSlider = document.getElementById('slider-humans') as HTMLInputElement;
@@ -329,15 +350,21 @@ export class GameHUD {
     document.getElementById('stat-preset')!.textContent = `${stats.presetId.toUpperCase()} ${stats.effectiveDpr}×`;
     document.getElementById('pause-device-tag')!.textContent = input.activeDevice.toUpperCase();
 
-    // Minimal Callsign + Short Camera Tag
+    // Minimal Callsign + Short Competitive Camera Tag
     document.getElementById('hud-callsign')!.textContent = player.profile.callsign;
     const camShort: Record<CameraModeId, string> = {
-      elevated: 'ELEVATED',
-      ortho: 'ISO',
-      tps: 'TPS',
-      fps: 'FPS'
+      tps: 'TPP',
+      fps: 'FPP',
+      elevated: 'TOP',
+      ortho: 'ISO'
     };
     document.getElementById('hud-cam-badge')!.textContent = camShort[cameraMode];
+    const camPill = document.getElementById('tc-cam-label');
+    if (camPill) camPill.textContent = camShort[cameraMode];
+    document.getElementById('btn-cam-tps')?.classList.toggle('active', cameraMode === 'tps');
+    document.getElementById('btn-cam-fps')?.classList.toggle('active', cameraMode === 'fps');
+    document.getElementById('btn-cam-elevated')?.classList.toggle('active', cameraMode === 'elevated');
+    document.getElementById('btn-cam-ortho')?.classList.toggle('active', cameraMode === 'ortho');
 
     const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
     const barHp = document.getElementById('bar-hp')!;
@@ -350,7 +377,7 @@ export class GameHUD {
     document.getElementById('num-armor')!.textContent = String(Math.ceil(player.armor));
 
     const rowAntigen = document.getElementById('row-antigen')!;
-    rowAntigen.style.display = director.modules.mod_symbiosis_surge ? 'flex' : 'none';
+    rowAntigen.style.display = director.modules.mod_symbiosis_surge ? 'block' : 'none';
     const barAnt = document.getElementById('bar-antigen')!;
     barAnt.style.width = `${Math.round(player.antigenMeter)}%`;
     barAnt.classList.toggle('surge', player.antigenMeter >= 60);
@@ -377,17 +404,21 @@ export class GameHUD {
     const p = input.getPromptLabels();
     document.getElementById('hud-controls-bar')!.innerHTML =
       `<span><kbd>${p.fire}</kbd> Fire</span>` +
-      `<span><kbd>${p.ads}</kbd> ADS</span>` +
+      `<span><kbd>${p.ads}</kbd> Scope</span>` +
       `<span><kbd>${p.reload}</kbd> Reload</span>` +
       `<span><kbd>${p.flare}</kbd> Flare</span>` +
       `<span><kbd>${p.perk}</kbd> Perk</span>` +
       `<span><kbd>${p.heal}</kbd> Heal</span>` +
-      `<span><kbd>${p.cam}</kbd> Cam</span>` +
+      `<span><kbd>${p.cam}</kbd> TPP/FPP</span>` +
       `<span><kbd>${p.pause}</kbd> Pause</span>`;
 
+    // Fixed Center Competitive Crosshair (4-Tick dynamic spread + Red enemy lock + Holo ADS)
     const showCenterReticle = cameraMode === 'fps' || cameraMode === 'tps';
     this.reticleEl.style.display = showCenterReticle ? 'block' : 'none';
     this.reticleRing.classList.toggle('ads-holo', isAds && cameraMode === 'fps');
+    this.reticleRing.classList.toggle('ads-tps', isAds && cameraMode === 'tps');
+    this.reticleRing.classList.toggle('target-lock', player.aimingAtEnemy);
+    this.reticleRing.style.setProperty('--spread', `${(player.crosshairSpread * 11).toFixed(1)}px`);
     this.hitmarker.style.opacity = player.hitMarkerTimer > 0 ? '1' : '0';
     this.hitmarker.classList.toggle('headshot', player.hitMarkerHeadshot);
     this.damageVignette.style.opacity = String(Math.min(1, player.damageFlash * 0.85));

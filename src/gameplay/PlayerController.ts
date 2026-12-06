@@ -64,6 +64,16 @@ export class PlayerController {
   private currentAnim = 'Idle';
   private verticalVel = 0;
   private grounded = true;
+  private slideTimer = 0;
+  private prevCrouch = false;
+  private readonly _slideDir = new THREE.Vector3();
+
+  // Competitive shooter center-crosshair feedback
+  public aimingAtEnemy = false;
+  public crosshairSpread = 0;
+  public get isSliding(): boolean {
+    return this.slideTimer > 0;
+  }
 
   // Zero-allocation scratch vectors
   private readonly _moveFwd = new THREE.Vector3();
@@ -333,19 +343,25 @@ export class PlayerController {
       this.audio.playReload();
     }
 
-    // 5. Aiming & Orientation across all 4 camera perspectives
+    // 5. Aiming & Orientation (Fixed Center Crosshair in TPP/FPP + CODM/Free Fire Aim Assist)
     if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
-      const sensMult = st.ads ? 0.62 : 1.0;
+      const isAssistDevice = input.activeDevice !== 'kbm';
+      const frictionMult = isAssistDevice && this.aimingAtEnemy ? 0.56 : 1.0;
+      const sensMult = (st.ads ? 0.58 : 1.0) * frictionMult;
       this.cameraCtrl.yaw -= st.aimDeltaX * sensMult;
       this.cameraCtrl.pitch = THREE.MathUtils.clamp(
         this.cameraCtrl.pitch - st.aimDeltaY * sensMult,
-        -1.15,
-        1.15
+        -1.08,
+        1.08
       );
+
+      // Subtle COD Mobile / Free Fire aim magnetism when shooting, ADSing, or tracking on Touch/Gamepad
+      if (isAssistDevice && (st.firing || st.ads || Math.abs(st.aimDeltaX) > 0.0005 || Math.abs(st.aimDeltaY) > 0.0005)) {
+        this.applyCompetitiveAimAssist(dt, physics, st.firing || st.ads);
+      }
       this.yaw = this.cameraCtrl.yaw;
     } else {
-      // 3D Elevated Telephoto & True Orthographic Isometric:
-      // Twin-stick aim on Gamepad OR precise world-plane raycast under Mouse cursor!
+      // 3D Elevated Telephoto & True Orthographic Isometric
       if (Math.hypot(st.aimStickX, st.aimStickY) > 0.12) {
         this.cameraCtrl.getMovementBasis(this._moveFwd, this._moveRight);
         const ax = this._moveRight.x * st.aimStickX - this._moveFwd.x * st.aimStickY;
@@ -370,7 +386,7 @@ export class PlayerController {
       this.cameraCtrl.pitch = -0.04;
     }
 
-    // 6. Locomotion (WASD / Left Stick / Touch Stick) + Sprint + Crouch + Vault/Jump
+    // 6. Locomotion (WASD / Left Stick / Touch Stick) + Sprint + Crouch / Tactical Slide + Vault/Jump
     this.cameraCtrl.getMovementBasis(this._moveFwd, this._moveRight);
     this._moveDir.set(0, 0, 0);
     this._moveDir.addScaledVector(this._moveFwd, -st.moveY);
@@ -397,15 +413,34 @@ export class PlayerController {
 
     this.forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).normalize();
 
-    const wantsSprint = st.sprint && moveMag > 0.25 && !st.ads && !st.crouch && this.stamina > 6;
+    // CODM Tactical Slide: tapping Crouch while sprinting triggers a low-profile burst slide!
+    const crouchJustEngaged = st.crouch && !this.prevCrouch;
+    this.prevCrouch = st.crouch;
+    const wantsSprint = st.sprint && moveMag > 0.25 && !st.ads && !st.crouch && this.stamina > 6 && this.slideTimer <= 0;
+
+    if (crouchJustEngaged && st.sprint && moveMag > 0.35 && this.grounded && this.slideTimer <= 0 && this.stamina >= 12) {
+      this.slideTimer = 0.52;
+      this._slideDir.copy(this._moveDir);
+      this.stamina = Math.max(0, this.stamina - 14);
+    }
+
+    if (this.slideTimer > 0) {
+      this.slideTimer = Math.max(0, this.slideTimer - dt);
+      if (st.jumpJustPressed) {
+        // Slide-cancel jump (classic CODM movement tech!)
+        this.slideTimer = 0;
+      }
+    }
+
     if (wantsSprint) {
       this.stamina = Math.max(0, this.stamina - 22 * dt);
-    } else {
+    } else if (this.slideTimer <= 0) {
       this.stamina = Math.min(this.maxStamina, this.stamina + 18 * dt);
     }
 
     let speed = this.profile.moveSpeed;
-    if (wantsSprint) speed *= this.profile.sprintMult;
+    if (this.slideTimer > 0) speed *= this.profile.sprintMult * 1.18;
+    else if (wantsSprint) speed *= this.profile.sprintMult;
     else if (st.crouch) speed *= 0.56;
     else if (st.ads) speed *= 0.68;
 
@@ -425,14 +460,26 @@ export class PlayerController {
     }
 
     const canVault = !this.grounded || this.position.y > 0.35;
+    const moveVecX = this.slideTimer > 0 ? this._slideDir.x * speed : this._moveDir.x * speed * moveMag;
+    const moveVecZ = this.slideTimer > 0 ? this._slideDir.z * speed : this._moveDir.z * speed * moveMag;
     physics.resolveCircleMovement(
       this.position,
-      this._moveDir.x * speed * moveMag * dt,
-      this._moveDir.z * speed * moveMag * dt,
+      moveVecX * dt,
+      moveVecZ * dt,
       0.42,
       canVault
     );
     physics.syncPlayerBody(this.position);
+
+    // Dynamic competitive crosshair bloom (tightens on ADS/crouch, expands on sprint/recoil)
+    const targetSpread = st.ads
+      ? 0.15
+      : (moveMag * (wantsSprint ? 0.85 : 0.45) + this.cameraCtrl.recoilPitch * 5.2 + (st.crouch ? -0.15 : 0));
+    this.crosshairSpread = THREE.MathUtils.lerp(
+      this.crosshairSpread,
+      THREE.MathUtils.clamp(targetSpread, 0, 1.35),
+      Math.min(1, dt * 14)
+    );
 
     // Footstep acoustic emission when sprinting (suppressed during Leo's Steady Breath)
     if (wantsSprint && this.steadyBreathTimer <= 0 && Math.random() < dt * 2.4) {
@@ -470,10 +517,11 @@ export class PlayerController {
       this.audio.playReload();
     }
 
-    // 9. Gamepad ADS Reticle Friction probe (blueprint: ~35% turn damping when aiming over enemy)
-    input.adsFrictionActive = this.checkAimOverEnemy();
+    // 9. Center-Crosshair Target Detection & Aim Friction Probe
+    this.aimingAtEnemy = this.checkAimOverEnemy(physics);
+    input.adsFrictionActive = this.aimingAtEnemy;
 
-    // 10. Firing Weapon (LMB / RT > 0.25)
+    // 10. Firing Weapon (LMB / RT > 0.25 / Touch Fire)
     const triggerPulled = wSpec.automatic ? st.firing : st.fireJustPressed;
     if (triggerPulled && this.fireCooldown <= 0 && this.reloadTimer <= 0) {
       if (wState.mag > 0) {
@@ -484,7 +532,7 @@ export class PlayerController {
       }
     }
 
-    // 11. Distraction Flare Throw (G / LB)
+    // 11. Distraction Flare Throw (G / LB / Touch Flare)
     if (st.flareJustPressed && this.flares > 0) {
       this.flares--;
       this._muzzlePos.set(this.position.x, this.position.y + 1.45, this.position.z);
@@ -500,7 +548,7 @@ export class PlayerController {
       this.performMelee(input);
     }
 
-    // 13. Survivor Active Perk (Q / D-Pad Left)
+    // 13. Survivor Active Perk (Q / D-Pad Left / Touch Perk)
     if (st.perkJustPressed && this.perkCooldown <= 0) {
       this.activateSurvivorPerk(input);
     }
@@ -510,13 +558,13 @@ export class PlayerController {
       this.rigged.root.position.copy(this.position);
       this.rigged.root.rotation.y = this.yaw;
 
-      const targetAnim = moveMag < 0.12 ? 'Idle' : wantsSprint ? 'Run' : 'Walk';
+      const targetAnim = moveMag < 0.12 && this.slideTimer <= 0 ? 'Idle' : wantsSprint || this.slideTimer > 0 ? 'Run' : 'Walk';
       if (targetAnim !== this.currentAnim && this.rigged.actions[targetAnim]) {
         this.rigged.actions[this.currentAnim]?.fadeOut(0.16);
         this.rigged.actions[targetAnim].reset().fadeIn(0.16).play();
         this.currentAnim = targetAnim;
       }
-      this.rigged.mixer.update(dt * (st.crouch ? 0.72 : 1.0));
+      this.rigged.mixer.update(dt * (st.crouch || this.slideTimer > 0 ? 0.72 : 1.0));
     }
 
     // Update weapon-mounted flashlight
@@ -531,21 +579,106 @@ export class PlayerController {
       this.flashlight.target.updateMatrixWorld();
     }
 
-    // 15. Update Active 4-Mode Camera
+    // 15. Update Active Camera
     this.cameraCtrl.update(
       dt,
       this.position,
       this.yaw,
       st.ads,
       wSpec.adsFovMult,
-      st.crouch,
+      st.crouch || this.slideTimer > 0,
       physics,
       moveMag,
       timeSec
     );
   }
 
-  private checkAimOverEnemy(): boolean {
+  /**
+   * Subtle COD Mobile / Free Fire Aim Assist: gently magnetizes the fixed center crosshair
+   * onto visible enemies within a tight ~7° cone when aiming/shooting on Touch or Gamepad.
+   */
+  private applyCompetitiveAimAssist(dt: number, physics: PhysicsWorld, strongPull: boolean): void {
+    this.cameraCtrl.perspCamera.getWorldPosition(this._aimOrigin);
+    this.cameraCtrl.perspCamera.getWorldDirection(this._aimDir);
+
+    const maxAngleCos = strongPull ? 0.991 : 0.994; // ~7.7° strong / ~6.3° passive tracking
+    let bestDot = maxAngleCos;
+    let bestTarget: CombatActor | null = null;
+    let bestDist = 52;
+
+    for (let i = 0; i < this.factions.actors.length; i++) {
+      const a = this.factions.actors[i];
+      if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
+
+      const tx = a.position.x;
+      const ty = a.position.y + a.height * 0.66;
+      const tz = a.position.z;
+      this._toActor.set(tx - this._aimOrigin.x, ty - this._aimOrigin.y, tz - this._aimOrigin.z);
+      const dist = this._toActor.length();
+      if (dist < 1.6 || dist > 52) continue;
+      this._toActor.divideScalar(dist);
+
+      const dot = this._toActor.dot(this._aimDir);
+      if (dot > bestDot) {
+        // Verify clear line of sight (no pulling through brick walls or railcars!)
+        const wallDist = physics.raycastStatic(this._aimOrigin, this._toActor, dist);
+        if (wallDist >= dist - 0.5) {
+          bestDot = dot;
+          bestTarget = a;
+          bestDist = dist;
+        }
+      }
+    }
+
+    if (!bestTarget) return;
+    const dx = bestTarget.position.x - this._aimOrigin.x;
+    const dy = bestTarget.position.y + bestTarget.height * 0.66 - this._aimOrigin.y;
+    const dz = bestTarget.position.z - this._aimOrigin.z;
+    const horiz = Math.max(0.001, Math.hypot(dx, dz));
+    const desiredYaw = Math.atan2(dx, dz);
+    const desiredPitch = Math.atan2(dy, horiz);
+
+    let yawDiff = desiredYaw - this.cameraCtrl.yaw;
+    while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+    while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    const pitchDiff = desiredPitch - this.cameraCtrl.pitch;
+
+    const strength = (strongPull ? 9.5 : 4.2) * (bestDist < 12 ? 1.15 : 1.0);
+    const step = Math.min(1, dt * strength);
+    this.cameraCtrl.yaw += yawDiff * step;
+    this.cameraCtrl.pitch = THREE.MathUtils.clamp(this.cameraCtrl.pitch + pitchDiff * step, -1.08, 1.08);
+  }
+
+  private checkAimOverEnemy(physics: PhysicsWorld): boolean {
+    if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
+      this.cameraCtrl.perspCamera.getWorldPosition(this._aimOrigin);
+      this.cameraCtrl.perspCamera.getWorldDirection(this._aimDir);
+      const minProj = this.cameraCtrl.mode === 'tps' ? 2.0 : 0.4;
+      const wallDist = physics.raycastStatic(this._aimOrigin, this._aimDir, 55);
+
+      for (let i = 0; i < this.factions.actors.length; i++) {
+        const a = this.factions.actors[i];
+        if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
+        const cx = a.position.x;
+        const cy = a.position.y + a.height * 0.55;
+        const cz = a.position.z;
+        const ox = cx - this._aimOrigin.x;
+        const oy = cy - this._aimOrigin.y;
+        const oz = cz - this._aimOrigin.z;
+        const proj = ox * this._aimDir.x + oy * this._aimDir.y + oz * this._aimDir.z;
+        if (proj < minProj || proj > wallDist + 0.35 || proj > 55) continue;
+
+        const px = this._aimOrigin.x + this._aimDir.x * proj;
+        const py = this._aimOrigin.y + this._aimDir.y * proj;
+        const pz = this._aimOrigin.z + this._aimDir.z * proj;
+        const horizDist = Math.hypot(px - cx, pz - cz);
+        if (horizDist <= a.radius + 0.42 && py >= a.position.y - 0.15 && py <= a.position.y + a.height + 0.4) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     this._aimOrigin.set(this.position.x, this.position.y + 1.45, this.position.z);
     for (let i = 0; i < this.factions.actors.length; i++) {
       const a = this.factions.actors[i];
@@ -580,10 +713,18 @@ export class PlayerController {
     this.cameraCtrl.addRecoil(wSpec.recoilKick * (this.profile.id === 'marcus' ? 0.78 : 1.0));
     input.triggerRumble(wSpec.category === 'shotgun' ? 115 : 55, 0.2, wSpec.category === 'shotgun' ? 0.65 : 0.35);
 
-    // Compute ray origin & base aim direction
+    // Compute ray origin & exact fixed center-screen aim direction
     if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
       this.cameraCtrl.perspCamera.getWorldPosition(this._aimOrigin);
       this.cameraCtrl.perspCamera.getWorldDirection(this._aimDir);
+      // In TPS, step ray origin forward past the player's shoulder plane so nearby walls behind you never block center crosshair shots
+      if (this.cameraCtrl.mode === 'tps') {
+        const toPlayer =
+          (this.position.x - this._aimOrigin.x) * this._aimDir.x +
+          (this.position.z - this._aimOrigin.z) * this._aimDir.z;
+        const advance = Math.max(0, toPlayer - 0.15);
+        this._aimOrigin.addScaledVector(this._aimDir, advance);
+      }
     } else {
       this._aimOrigin.set(this.position.x, this.position.y + 1.38, this.position.z);
       this._aimDir.copy(this.forward);
@@ -640,7 +781,7 @@ export class PlayerController {
         const pz = this._aimOrigin.z + dir.z * proj;
 
         const horizDist = Math.hypot(px - cx, pz - cz);
-        const hitRadius = a.radius + (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho' ? 0.42 : 0.22);
+        const hitRadius = a.radius + (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho' ? 0.42 : 0.28);
         const withinY = py >= a.position.y - 0.15 && py <= a.position.y + a.height + 0.35;
 
         if (horizDist <= hitRadius && withinY) {

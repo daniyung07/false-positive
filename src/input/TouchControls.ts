@@ -5,6 +5,7 @@ export interface TouchInputSnapshot {
   moveX: number;
   moveY: number;
   sprint: boolean;
+  crouchJustPressed: boolean;
   aimDeltaX: number;
   aimDeltaY: number;
   aimStickX: number;
@@ -23,14 +24,15 @@ export interface TouchInputSnapshot {
 }
 
 /**
- * Ergonomic, icon-only Multi-Touch Control Layer for Mobile Chrome & Tablets.
- * - Zero text labels on gameplay screen (pure translucent glass rings & inline SVG icons).
- * - Automatically appears on touch-capable devices when no physical Gamepad is connected,
- *   and automatically hides on non-touch PCs or whenever a physical Gamepad connects.
- * - Supports simultaneous multi-touch:
- *   * Left half: Dynamic floating movement thumbstick (push > 82% auto-sprints).
- *   * Right half: Smooth look drag (TPS/FPS) + 360° twin-stick aim (Elevated/Iso).
- *   * Fire button: Hold to fire AND drag while holding to aim + shoot with one thumb!
+ * Call of Duty: Mobile / Garena Free Fire style Multi-Touch Control Layer.
+ * - Fixed center crosshair aiming: swipe anywhere on the right half (or drag while holding
+ *   the primary right Shoot button) to rotate TPP/FPP camera smoothly with speed acceleration.
+ * - Left half: floating dynamic movement joystick (push outer rim to sprint) + classic
+ *   left-side secondary Shoot button for effortless 2-thumb / 3-finger mobile gunplay.
+ * - Right cluster: large Fire+Drag button, Scope/ADS toggle, Jump/Vault, Crouch/Slide, Reload.
+ * - Bottom-center: tappable Weapon Swap bar + Flare, Medkit, Active Perk quick slots.
+ * - Top-right: crisp TPP/FPP toggle, Fullscreen toggle, and Settings/Pause icon.
+ * - Auto-hides on non-touch PCs and whenever a physical Gamepad connects.
  */
 export class TouchControls {
   public visibilityMode: TouchVisibilityMode = 'auto';
@@ -45,16 +47,19 @@ export class TouchControls {
   private aimBaseEl: HTMLElement | null;
   private aimKnobEl: HTMLElement | null;
   private fireBtnEl: HTMLElement | null;
+  private fireLeftBtnEl: HTMLElement | null;
   private adsBtnEl: HTMLElement | null;
+  private crouchBtnEl: HTMLElement | null;
   private perkBtnEl: HTMLElement | null;
   private flareBadgeEl: HTMLElement | null;
   private healBadgeEl: HTMLElement | null;
+  private camModeLabelEl: HTMLElement | null;
 
   private readonly stickMaxRadius = 52;
   private readonly aimMaxRadius = 56;
-  private readonly deadzone = 0.1;
+  private readonly deadzone = 0.08;
 
-  // Multi-touch pointer identifiers
+  // Multi-touch pointer identifiers (allows simultaneous Move + Aim + Left/Right Fire + Jump!)
   private moveTouchId: number | null = null;
   private moveOriginX = 0;
   private moveOriginY = 0;
@@ -65,11 +70,13 @@ export class TouchControls {
   private aimLastX = 0;
   private aimLastY = 0;
 
-  private fireTouchId: number | null = null;
+  private fireRightTouchId: number | null = null;
   private fireOriginX = 0;
   private fireOriginY = 0;
   private fireLastX = 0;
   private fireLastY = 0;
+
+  private fireLeftTouchId: number | null = null;
 
   // Live analog & toggle state
   private moveX = 0;
@@ -79,12 +86,12 @@ export class TouchControls {
   private aimDeltaY = 0;
   private aimStickX = 0;
   private aimStickY = 0;
-  private firing = false;
   private adsToggled = false;
   private anyActivityThisFrame = false;
 
   // Single-frame edge triggers
   private fireJustPressed = false;
+  private crouchJustPressed = false;
   private reloadJustPressed = false;
   private jumpJustPressed = false;
   private swapJustPressed = false;
@@ -95,13 +102,14 @@ export class TouchControls {
   private pauseJustPressed = false;
 
   private seenTouchEvent = false;
-  private activeCameraMode: 'elevated' | 'ortho' | 'tps' | 'fps' = 'elevated';
+  private activeCameraMode: 'tps' | 'fps' | 'elevated' | 'ortho' = 'tps';
 
   public readonly snapshot: TouchInputSnapshot = {
     active: false,
     moveX: 0,
     moveY: 0,
     sprint: false,
+    crouchJustPressed: false,
     aimDeltaX: 0,
     aimDeltaY: 0,
     aimStickX: 0,
@@ -133,16 +141,22 @@ export class TouchControls {
     this.aimBaseEl = document.getElementById('tc-aim-base');
     this.aimKnobEl = document.getElementById('tc-aim-knob');
     this.fireBtnEl = document.getElementById('tc-fire');
+    this.fireLeftBtnEl = document.getElementById('tc-fire-left');
     this.adsBtnEl = document.getElementById('tc-ads');
+    this.crouchBtnEl = document.getElementById('tc-crouch');
     this.perkBtnEl = document.getElementById('tc-perk');
     this.flareBadgeEl = document.getElementById('tc-flare-cnt');
     this.healBadgeEl = document.getElementById('tc-heal-cnt');
+    this.camModeLabelEl = document.getElementById('tc-cam-label');
 
     this.bindEvents();
   }
 
-  public setCameraMode(mode: 'elevated' | 'ortho' | 'tps' | 'fps'): void {
+  public setCameraMode(mode: 'tps' | 'fps' | 'elevated' | 'ortho'): void {
     this.activeCameraMode = mode;
+    if (this.camModeLabelEl) {
+      this.camModeLabelEl.textContent = mode === 'fps' ? 'FPP' : mode === 'tps' ? 'TPP' : mode === 'ortho' ? 'ISO' : 'TOP';
+    }
   }
 
   public setVisibilityMode(mode: TouchVisibilityMode): void {
@@ -169,18 +183,20 @@ export class TouchControls {
     }
   }
 
-  public syncBadges(flares: number, medkits: number, perkReady: boolean): void {
+  public syncBadges(flares: number, medkits: number, perkReady: boolean, crouching: boolean): void {
     if (!this.isVisible) return;
     if (this.flareBadgeEl) this.flareBadgeEl.textContent = String(flares);
     if (this.healBadgeEl) this.healBadgeEl.textContent = String(medkits);
     this.perkBtnEl?.classList.toggle('ready', perkReady);
     this.adsBtnEl?.classList.toggle('active', this.adsToggled);
+    this.crouchBtnEl?.classList.toggle('active', crouching);
   }
 
   public resetAllTouches(): void {
     this.moveTouchId = null;
     this.aimTouchId = null;
-    this.fireTouchId = null;
+    this.fireRightTouchId = null;
+    this.fireLeftTouchId = null;
     this.moveX = 0;
     this.moveY = 0;
     this.sprint = false;
@@ -188,29 +204,32 @@ export class TouchControls {
     this.aimDeltaY = 0;
     this.aimStickX = 0;
     this.aimStickY = 0;
-    this.firing = false;
     this.adsToggled = false;
     this.fireBtnEl?.classList.remove('active');
+    this.fireLeftBtnEl?.classList.remove('active');
     this.adsBtnEl?.classList.remove('active');
+    this.crouchBtnEl?.classList.remove('active');
     this.resetMoveStickVisual();
     this.resetAimStickVisual();
   }
 
   public poll(): TouchInputSnapshot {
     const s = this.snapshot;
+    const isFiring = this.fireRightTouchId !== null || this.fireLeftTouchId !== null;
     s.active =
       this.anyActivityThisFrame ||
       this.moveTouchId !== null ||
       this.aimTouchId !== null ||
-      this.fireTouchId !== null;
+      isFiring;
     s.moveX = this.moveX;
     s.moveY = this.moveY;
     s.sprint = this.sprint;
+    s.crouchJustPressed = this.crouchJustPressed;
     s.aimDeltaX = this.aimDeltaX;
     s.aimDeltaY = this.aimDeltaY;
     s.aimStickX = this.aimStickX;
     s.aimStickY = this.aimStickY;
-    s.firing = this.firing;
+    s.firing = isFiring;
     s.fireJustPressed = this.fireJustPressed;
     s.ads = this.adsToggled;
     s.reloadJustPressed = this.reloadJustPressed;
@@ -227,6 +246,7 @@ export class TouchControls {
     this.aimDeltaY = 0;
     this.anyActivityThisFrame = false;
     this.fireJustPressed = false;
+    this.crouchJustPressed = false;
     this.reloadJustPressed = false;
     this.jumpJustPressed = false;
     this.swapJustPressed = false;
@@ -237,6 +257,16 @@ export class TouchControls {
     this.pauseJustPressed = false;
 
     return s;
+  }
+
+  /**
+   * COD Mobile / Free Fire speed acceleration: micro-adjustments stay surgical,
+   * while fast flick swipes turn 180° effortlessly.
+   */
+  private accelerateDelta(ddx: number, ddy: number): [number, number] {
+    const speed = Math.hypot(ddx, ddy);
+    const boost = 1 + Math.min(0.85, speed * 0.022);
+    return [ddx * boost, ddy * boost * 0.85];
   }
 
   private bindEvents(): void {
@@ -296,7 +326,8 @@ export class TouchControls {
               const scaled = (norm - this.deadzone) / (1 - this.deadzone);
               this.moveX = nx * scaled;
               this.moveY = ny * scaled;
-              this.sprint = norm > 0.84;
+              // Sprint engages cleanly when pushing forward/diagonally near the rim
+              this.sprint = norm > 0.8 && ny < -0.25;
             }
             this.anyActivityThisFrame = true;
             this.positionStick(
@@ -330,7 +361,7 @@ export class TouchControls {
       this.leftZoneEl.addEventListener('touchcancel', endMove, { passive: true });
     }
 
-    // Right Zone — Look Drag (TPS/FPS) + Floating Twin-Stick Aim (Elevated/Iso)
+    // Right Zone — Full-Screen CODM/Free Fire Swipe-to-Look (center crosshair fixed!)
     if (this.rightZoneEl) {
       this.rightZoneEl.addEventListener(
         'touchstart',
@@ -366,23 +397,23 @@ export class TouchControls {
             this.aimLastX = t.clientX;
             this.aimLastY = t.clientY;
 
-            this.aimDeltaX += ddx;
-            this.aimDeltaY += ddy;
+            const [ax, ay] = this.accelerateDelta(ddx, ddy);
+            this.aimDeltaX += ax;
+            this.aimDeltaY += ay;
             this.anyActivityThisFrame = true;
 
-            const dx = t.clientX - this.aimOriginX;
-            const dy = t.clientY - this.aimOriginY;
-            const dist = Math.hypot(dx, dy);
-            const clamped = Math.min(dist, this.aimMaxRadius);
-            const nx = dist > 0.001 ? dx / dist : 0;
-            const ny = dist > 0.001 ? dy / dist : 0;
-            const norm = clamped / this.aimMaxRadius;
-
-            if (norm > 0.14) {
-              this.aimStickX = nx * norm;
-              this.aimStickY = ny * norm;
-            }
             if (this.activeCameraMode === 'elevated' || this.activeCameraMode === 'ortho') {
+              const dx = t.clientX - this.aimOriginX;
+              const dy = t.clientY - this.aimOriginY;
+              const dist = Math.hypot(dx, dy);
+              const clamped = Math.min(dist, this.aimMaxRadius);
+              const nx = dist > 0.001 ? dx / dist : 0;
+              const ny = dist > 0.001 ? dy / dist : 0;
+              const norm = clamped / this.aimMaxRadius;
+              if (norm > 0.14) {
+                this.aimStickX = nx * norm;
+                this.aimStickY = ny * norm;
+              }
               this.positionStick(
                 this.aimBaseEl,
                 this.aimKnobEl,
@@ -403,7 +434,7 @@ export class TouchControls {
         for (let i = 0; i < e.changedTouches.length; i++) {
           if (e.changedTouches[i].identifier === this.aimTouchId) {
             this.aimTouchId = null;
-            if (this.fireTouchId === null) {
+            if (this.fireRightTouchId === null) {
               this.aimStickX = 0;
               this.aimStickY = 0;
             }
@@ -415,7 +446,7 @@ export class TouchControls {
       this.rightZoneEl.addEventListener('touchcancel', endAim, { passive: true });
     }
 
-    // Dynamic Fire Button — Hold to fire AND drag while holding to aim simultaneously!
+    // Primary Right Fire Button (CODM/Free Fire Dynamic Shoot+Drag Aim!)
     if (this.fireBtnEl) {
       this.fireBtnEl.addEventListener(
         'touchstart',
@@ -425,12 +456,11 @@ export class TouchControls {
           e.stopPropagation();
           const t = e.changedTouches[0];
           if (!t) return;
-          this.fireTouchId = t.identifier;
+          this.fireRightTouchId = t.identifier;
           this.fireOriginX = t.clientX;
           this.fireOriginY = t.clientY;
           this.fireLastX = t.clientX;
           this.fireLastY = t.clientY;
-          this.firing = true;
           this.fireJustPressed = true;
           this.anyActivityThisFrame = true;
           this.fireBtnEl?.classList.add('active');
@@ -441,21 +471,22 @@ export class TouchControls {
       this.fireBtnEl.addEventListener(
         'touchmove',
         (e) => {
-          if (this.fireTouchId === null) return;
+          if (this.fireRightTouchId === null) return;
           e.preventDefault();
           e.stopPropagation();
           for (let i = 0; i < e.changedTouches.length; i++) {
             const t = e.changedTouches[i];
-            if (t.identifier !== this.fireTouchId) continue;
+            if (t.identifier !== this.fireRightTouchId) continue;
             const ddx = t.clientX - this.fireLastX;
             const ddy = t.clientY - this.fireLastY;
             this.fireLastX = t.clientX;
             this.fireLastY = t.clientY;
-            this.aimDeltaX += ddx;
-            this.aimDeltaY += ddy;
+            const [ax, ay] = this.accelerateDelta(ddx, ddy);
+            this.aimDeltaX += ax;
+            this.aimDeltaY += ay;
             this.anyActivityThisFrame = true;
 
-            if (this.aimTouchId === null) {
+            if (this.aimTouchId === null && (this.activeCameraMode === 'elevated' || this.activeCameraMode === 'ortho')) {
               const dx = t.clientX - this.fireOriginX;
               const dy = t.clientY - this.fireOriginY;
               const dist = Math.hypot(dx, dy);
@@ -470,12 +501,11 @@ export class TouchControls {
         { passive: false }
       );
 
-      const endFire = (e: TouchEvent) => {
-        if (this.fireTouchId === null) return;
+      const endFireR = (e: TouchEvent) => {
+        if (this.fireRightTouchId === null) return;
         for (let i = 0; i < e.changedTouches.length; i++) {
-          if (e.changedTouches[i].identifier === this.fireTouchId) {
-            this.fireTouchId = null;
-            this.firing = false;
+          if (e.changedTouches[i].identifier === this.fireRightTouchId) {
+            this.fireRightTouchId = null;
             if (this.aimTouchId === null) {
               this.aimStickX = 0;
               this.aimStickY = 0;
@@ -484,23 +514,53 @@ export class TouchControls {
           }
         }
       };
-      this.fireBtnEl.addEventListener('touchend', endFire, { passive: true });
-      this.fireBtnEl.addEventListener('touchcancel', endFire, { passive: true });
+      this.fireBtnEl.addEventListener('touchend', endFireR, { passive: true });
+      this.fireBtnEl.addEventListener('touchcancel', endFireR, { passive: true });
     }
 
-    // Crisp Icon-Only Action Buttons
+    // Left Secondary Fire Button (Classic CODM / Free Fire fixed left-thumb shoot!)
+    if (this.fireLeftBtnEl) {
+      this.fireLeftBtnEl.addEventListener(
+        'touchstart',
+        (e) => {
+          if (!this.isVisible) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const t = e.changedTouches[0];
+          if (!t) return;
+          this.fireLeftTouchId = t.identifier;
+          this.fireJustPressed = true;
+          this.anyActivityThisFrame = true;
+          this.fireLeftBtnEl?.classList.add('active');
+        },
+        { passive: false }
+      );
+      const endFireL = (e: TouchEvent) => {
+        if (this.fireLeftTouchId === null) return;
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === this.fireLeftTouchId) {
+            this.fireLeftTouchId = null;
+            this.fireLeftBtnEl?.classList.remove('active');
+          }
+        }
+      };
+      this.fireLeftBtnEl.addEventListener('touchend', endFireL, { passive: true });
+      this.fireLeftBtnEl.addEventListener('touchcancel', endFireL, { passive: true });
+    }
+
+    // Crisp CODM / Free Fire Action Buttons
     this.bindTapButton('tc-ads', () => {
       this.adsToggled = !this.adsToggled;
       this.adsBtnEl?.classList.toggle('active', this.adsToggled);
+    });
+    this.bindTapButton('tc-crouch', () => {
+      this.crouchJustPressed = true;
     });
     this.bindTapButton('tc-reload', () => {
       this.reloadJustPressed = true;
     });
     this.bindTapButton('tc-jump', () => {
       this.jumpJustPressed = true;
-    });
-    this.bindTapButton('tc-swap', () => {
-      this.swapJustPressed = true;
     });
     this.bindTapButton('tc-flare', () => {
       this.flareJustPressed = true;
@@ -517,6 +577,55 @@ export class TouchControls {
     this.bindTapButton('tc-pause', () => {
       this.pauseJustPressed = true;
     });
+    this.bindTapButton('tc-fullscreen', () => {
+      this.toggleFullscreen();
+    });
+
+    // Bottom-Center Weapon Slot Bar: tap directly to swap Primary <-> Secondary!
+    const weaponTray = document.getElementById('hud-weapon-tray');
+    if (weaponTray) {
+      const swapTap = (e: Event) => {
+        if (!this.isVisible) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.anyActivityThisFrame = true;
+        this.swapJustPressed = true;
+        weaponTray.classList.add('pressed');
+        window.setTimeout(() => weaponTray.classList.remove('pressed'), 120);
+      };
+      weaponTray.addEventListener('touchstart', swapTap, { passive: false });
+      weaponTray.addEventListener('click', () => {
+        if (!this.isVisible) return;
+        this.swapJustPressed = true;
+      });
+    }
+  }
+
+  public requestMobileFullscreen(): void {
+    if (!this.isTouchCapable) return;
+    try {
+      const docEl = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
+      if (!document.fullscreenElement) {
+        const p = docEl.requestFullscreen ? docEl.requestFullscreen() : docEl.webkitRequestFullscreen?.();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+      const orient = screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
+      orient?.lock?.('landscape')?.catch?.(() => {});
+    } catch {
+      // Safely ignored if browser disallows fullscreen or orientation lock
+    }
+  }
+
+  private toggleFullscreen(): void {
+    try {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      } else {
+        this.requestMobileFullscreen();
+      }
+    } catch {
+      // Ignored
+    }
   }
 
   private bindTapButton(id: string, onPress: () => void): void {
@@ -532,7 +641,6 @@ export class TouchControls {
       onPress();
     };
     el.addEventListener('touchstart', trigger, { passive: false });
-    // Also support click when user forces Touch Controls ON via Pause Menu on a mouse device
     el.addEventListener('mousedown', (e) => {
       if (this.visibilityMode !== 'on') return;
       trigger(e);

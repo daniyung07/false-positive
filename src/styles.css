@@ -79,28 +79,60 @@ body {
   display: block;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+/* Top-Left: Competitive Radar Minimap + Match Pill + Non-Overlapping Killfeed */
 .hud-top-left {
   position: absolute;
-  top: 14px;
-  left: 16px;
+  top: 12px;
+  left: 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.top-meta-col {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.minimap-wrap {
+  width: 118px;
+  height: 118px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: rgba(10, 14, 18, 0.7);
+  border: 1.5px solid rgba(206, 224, 238, 0.25);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.minimap-wrap canvas {
+  width: 118px;
+  height: 118px;
+  display: block;
 }
 
 .obj-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   width: fit-content;
-  background: rgba(11, 15, 19, 0.62);
-  border-left: 2px solid var(--accent-amber);
+  background: rgba(11, 15, 19, 0.68);
+  border-left: 2.5px solid var(--accent-amber);
   padding: 4px 10px;
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.09em;
   color: var(--text-main);
+  backdrop-filter: blur(4px);
 }
 .pill-sep {
   color: var(--text-muted);
@@ -113,11 +145,15 @@ body {
 }
 .killfeed-item {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 9.5px;
   padding: 2px 7px;
-  background: rgba(11, 15, 19, 0.56);
+  background: rgba(11, 15, 19, 0.62);
   border-left: 2px solid var(--text-muted);
   width: fit-content;
+  max-width: 220px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .killfeed-item.crossfire {
   border-left-color: var(--accent-amber);
@@ -128,75 +164,160 @@ body {
   color: #e3f9ff;
 }
 
+/* Top-Right: Competitive Quick Nav (TPP/FPP Switch, Fullscreen, Settings) */
 .hud-top-right {
   position: absolute;
-  top: 14px;
-  right: 16px;
+  top: 12px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  pointer-events: auto;
+  z-index: 20;
+}
+.nav-pill {
+  height: 34px;
+  min-width: 34px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(215, 230, 242, 0.28);
+  background: rgba(11, 15, 19, 0.62);
+  color: rgba(242, 247, 250, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  backdrop-filter: blur(6px);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+}
+.nav-pill svg {
+  width: 16px;
+  height: 16px;
+}
+.nav-pill:hover,
+.nav-pill.pressed {
+  background: rgba(226, 164, 59, 0.36);
+  border-color: var(--accent-amber);
+  transform: scale(0.95);
+}
+.nav-cam-pill {
+  border-color: rgba(226, 164, 59, 0.55);
+  color: #ffde9b;
+  min-width: 48px;
 }
 
-.minimap-wrap {
-  width: 144px;
-  height: 144px;
-  border-radius: 50%;
-  background: rgba(10, 14, 18, 0.66);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-}
-.minimap-wrap canvas {
-  width: 144px;
-  height: 144px;
-  display: block;
-}
-
-/* Center Reticle */
+/* Fixed Center Competitive Crosshair (COD Mobile / Free Fire 4-Tick Dynamic + Red Target Lock) */
 #reticle {
   position: absolute;
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 12;
 }
-.reticle-ring {
-  width: 20px;
-  height: 20px;
-  border: 1.5px solid rgba(235, 244, 250, 0.78);
-  border-radius: 50%;
+.reticle-cross {
+  --spread: 0px;
+  --rt-color: rgba(244, 250, 255, 0.92);
   position: relative;
-  transition: width 0.1s ease, height 0.1s ease, border-color 0.1s ease;
+  width: 48px;
+  height: 48px;
+  transition: transform 0.1s ease;
 }
-.reticle-ring.ads-holo {
-  width: 38px;
-  height: 38px;
-  border: 1.5px solid rgba(255, 70, 56, 0.88);
-  box-shadow: inset 0 0 8px rgba(255, 65, 50, 0.25);
+.reticle-cross.target-lock {
+  --rt-color: #ff3c32;
+}
+.rt-tick {
+  position: absolute;
+  background: var(--rt-color);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.85);
+  border-radius: 1px;
+  transition: background 0.08s ease;
+}
+.rt-top {
+  left: 50%;
+  top: calc(50% - 14px - var(--spread));
+  width: 2px;
+  height: 8px;
+  transform: translateX(-50%);
+}
+.rt-bottom {
+  left: 50%;
+  top: calc(50% + 6px + var(--spread));
+  width: 2px;
+  height: 8px;
+  transform: translateX(-50%);
+}
+.rt-left {
+  top: 50%;
+  left: calc(50% - 14px - var(--spread));
+  height: 2px;
+  width: 8px;
+  transform: translateY(-50%);
+}
+.rt-right {
+  top: 50%;
+  left: calc(50% + 6px + var(--spread));
+  height: 2px;
+  width: 8px;
+  transform: translateY(-50%);
 }
 .reticle-dot {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 3px;
-  height: 3px;
-  background: #ffffff;
+  width: 3.5px;
+  height: 3.5px;
+  background: var(--rt-color);
   border-radius: 50%;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
   transform: translate(-50%, -50%);
 }
-.reticle-ring.ads-holo .reticle-dot {
-  background: #ff4238;
-  width: 4px;
-  height: 4px;
+
+/* TPS Scope ADS: Tight Precision Crosshair */
+.reticle-cross.ads-tps .rt-top { top: calc(50% - 11px); height: 7px; }
+.reticle-cross.ads-tps .rt-bottom { top: calc(50% + 4px); height: 7px; }
+.reticle-cross.ads-tps .rt-left { left: calc(50% - 11px); width: 7px; }
+.reticle-cross.ads-tps .rt-right { left: calc(50% + 4px); width: 7px; }
+
+/* FPP Holographic Red-Dot ADS Ring */
+.reticle-cross.ads-holo {
+  border: 1.5px solid rgba(255, 70, 56, 0.88);
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  box-shadow: inset 0 0 10px rgba(255, 65, 50, 0.22);
 }
+.reticle-cross.ads-holo .rt-tick {
+  opacity: 0;
+}
+.reticle-cross.ads-holo .reticle-dot {
+  background: #ff4238;
+  width: 4.5px;
+  height: 4.5px;
+  box-shadow: 0 0 8px rgba(255, 66, 56, 0.95);
+}
+
 #hitmarker {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   transform: translate(-50%, -50%) rotate(45deg);
   opacity: 0;
+  transition: opacity 0.06s linear;
 }
 #hitmarker::before,
 #hitmarker::after {
   content: '';
   position: absolute;
   background: #ffffff;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
 }
 #hitmarker::before {
   top: 50%;
@@ -217,80 +338,86 @@ body {
   background: #ff3c32;
 }
 
-/* Compact 1-line transient toast (only appears briefly on action, never blocks view) */
 #radio-bar {
   position: absolute;
   top: 14px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(11, 15, 19, 0.72);
-  border: 1px solid var(--panel-border);
-  padding: 4px 12px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
-  color: #e4f2f8;
   opacity: 0;
-  transition: opacity 0.2s ease;
-  white-space: nowrap;
-  max-width: 55vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-#radio-bar.visible {
-  opacity: 1;
+  pointer-events: none;
 }
 
-/* Bottom-Left: Sleek Floating Vitals Bars (No dark card clutter) */
-.hud-bottom-left {
+/* Bottom-Center Competitive Core (PUBG Mobile / CODM / Free Fire Standard) */
+.hud-bottom-center {
   position: absolute;
-  bottom: 18px;
-  left: 18px;
-  width: 215px;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 230px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+  z-index: 18;
+}
+.vitals-compact {
+  width: 100%;
 }
 .vitals-top {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 5px;
+  gap: 6px;
+  margin-bottom: 3px;
 }
 .callsign-mini {
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
 }
 .cam-mini {
-  margin-left: auto;
   font-family: var(--font-mono);
   font-size: 9.5px;
-  color: rgba(220, 232, 240, 0.75);
+  color: rgba(226, 164, 59, 0.9);
   letter-spacing: 0.08em;
 }
 .scanner-dot {
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: 9px;
   color: var(--accent-crimson);
   display: none;
+  white-space: nowrap;
 }
 .scanner-dot.active {
   display: inline;
 }
+.vital-num {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+}
 .bars-stack {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
-.bar-line {
+.bars-stack > .vital-track {
+  flex: none;
+  width: 100%;
+  height: 7px;
+}
+.sub-bars-row {
   display: flex;
-  align-items: center;
-  gap: 7px;
+  gap: 4px;
 }
 .vital-track {
   flex: 1;
   height: 7px;
-  background: rgba(10, 14, 18, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(10, 14, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+  overflow: hidden;
 }
 .vital-track.slim {
   height: 4px;
@@ -299,64 +426,79 @@ body {
   height: 100%;
   transition: width 0.1s linear;
 }
-.fill-hp { background: var(--accent-green); }
+.fill-hp { background: linear-gradient(90deg, #27c865, #56f092); }
 .fill-hp.low { background: var(--accent-crimson); }
 .fill-armor { background: #5da9e9; }
 .fill-antigen { background: var(--accent-amber); }
 .fill-antigen.surge { background: var(--accent-crimson); }
-.vital-num {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  width: 28px;
-  text-align: right;
-}
-.vital-num.muted { color: #8ec1ec; font-size: 9.5px; }
-.vital-num.amber { color: var(--accent-amber); font-size: 9.5px; }
 
-/* Bottom-Right: Sleek Floating Ammo & Equipment Icons */
-.hud-bottom-right {
-  position: absolute;
-  bottom: 18px;
-  right: 18px;
-  text-align: right;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.92);
-}
-.weapon-row {
+/* Tappable Bottom-Center Weapon Tray (Tap to Swap Primary <-> Secondary!) */
+.weapon-tray {
+  width: 100%;
   display: flex;
-  justify-content: flex-end;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(215, 230, 242, 0.24);
+  background: rgba(11, 15, 19, 0.64);
+  color: var(--text-main);
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: none;
+  backdrop-filter: blur(5px);
+  transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+}
+.weapon-tray.pressed,
+.weapon-tray:hover {
+  border-color: var(--accent-amber);
+  background: rgba(226, 164, 59, 0.22);
+  transform: scale(0.97);
+}
+.weapon-tray-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
 }
 .weapon-mini {
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  color: #d6e2ea;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #e2ecf2;
 }
 .reload-mini {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 9px;
   color: var(--accent-amber);
+  min-height: 10px;
 }
 .ammo-readout {
   font-family: var(--font-mono);
-  font-size: 30px;
+  font-size: 20px;
   font-weight: 700;
-  line-height: 1.02;
+  line-height: 1;
+  margin-left: auto;
 }
 .ammo-reserve {
-  font-size: 14px;
-  color: #b0c0cc;
+  font-size: 11.5px;
+  color: #a9bac7;
   font-weight: 500;
 }
+.swap-glyph {
+  font-size: 13px;
+  color: var(--accent-amber);
+  opacity: 0.85;
+}
+
 .equip-icons {
   display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 4px;
+  justify-content: center;
+  gap: 12px;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 10.5px;
   color: #c5d4df;
 }
 .eq-badge .ready {
@@ -679,13 +821,19 @@ body {
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
 }
-.touch-mode-row .btn-secondary {
+.cam-mode-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.touch-mode-row .btn-secondary,
+.cam-mode-row .btn-secondary {
   padding: 6px 8px;
   text-align: center;
 }
 
 /* =====================================================================
-   AUTO-HIDING ICON-ONLY MOBILE TOUCH CONTROLS (ZERO TEXT CLUTTER)
+   CALL OF DUTY MOBILE / FREE FIRE MULTI-TOUCH CONTROLS (AUTO-HIDING)
    ===================================================================== */
 #touch-controls {
   position: fixed;
@@ -708,11 +856,11 @@ body {
 }
 .tc-zone-left {
   left: 0;
-  width: 48%;
+  width: 45%;
 }
 .tc-zone-right {
   right: 0;
-  width: 52%;
+  width: 55%;
 }
 
 /* Floating Translucent Thumbsticks */
@@ -721,28 +869,27 @@ body {
   width: 106px;
   height: 106px;
   border-radius: 50%;
-  transform: translate(-50%, -50%);
-  border: 1.5px solid rgba(230, 240, 248, 0.22);
-  background: radial-gradient(circle, rgba(16, 22, 28, 0.24) 0%, rgba(10, 14, 18, 0.08) 70%);
+  border: 1.5px solid rgba(230, 240, 248, 0.24);
+  background: radial-gradient(circle, rgba(16, 22, 28, 0.26) 0%, rgba(10, 14, 18, 0.08) 70%);
   pointer-events: none;
   transition: opacity 0.16s ease, border-color 0.14s ease;
 }
 .tc-move-base {
-  left: 26px;
-  bottom: 22px;
+  left: 28px;
+  bottom: 24px;
   top: auto;
   transform: none;
-  opacity: 0.48;
+  opacity: 0.54;
 }
 .tc-move-base.active {
   bottom: auto;
   transform: translate(-50%, -50%);
   opacity: 0.94;
-  border-color: rgba(235, 244, 250, 0.56);
+  border-color: rgba(235, 244, 250, 0.58);
 }
 .tc-move-base.sprinting {
-  border-color: rgba(226, 164, 59, 0.85);
-  box-shadow: 0 0 14px rgba(226, 164, 59, 0.28);
+  border-color: rgba(226, 164, 59, 0.9);
+  box-shadow: 0 0 16px rgba(226, 164, 59, 0.34);
 }
 .tc-aim-base {
   right: 90px;
@@ -755,7 +902,7 @@ body {
   right: auto;
   bottom: auto;
   transform: translate(-50%, -50%);
-  opacity: 0.82;
+  opacity: 0.8;
   border-color: rgba(224, 60, 50, 0.65);
 }
 
@@ -767,12 +914,12 @@ body {
   height: 42px;
   border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: rgba(238, 245, 250, 0.28);
-  border: 1.5px solid rgba(255, 255, 255, 0.55);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.38);
+  background: rgba(238, 245, 250, 0.3);
+  border: 1.5px solid rgba(255, 255, 255, 0.58);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
 }
 .tc-move-base.sprinting .tc-stick-knob {
-  background: rgba(226, 164, 59, 0.45);
+  background: rgba(226, 164, 59, 0.48);
   border-color: #f6c462;
 }
 .tc-aim-base.active .tc-stick-knob {
@@ -780,155 +927,80 @@ body {
   border-color: #ff7a70;
 }
 
-/* Top-Center Minimal Camera + Pause Pills */
-.tc-top-bar {
-  position: fixed;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 8px;
-  pointer-events: auto;
-  z-index: 18;
-}
-.tc-pill-btn {
-  width: 38px;
-  height: 32px;
-  border-radius: 999px;
-  border: 1px solid rgba(220, 232, 242, 0.28);
-  background: rgba(11, 15, 19, 0.56);
-  color: rgba(238, 244, 248, 0.86);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  touch-action: none;
-  backdrop-filter: blur(4px);
-}
-.tc-pill-btn svg {
-  width: 16px;
-  height: 16px;
-}
-.tc-pill-btn.pressed {
-  background: rgba(226, 164, 59, 0.45);
-  border-color: var(--accent-amber);
-}
-
-/* Right-Thumb Combat Button Arc (Icon-Only Translucent Glass) */
-.tc-action-cluster {
-  position: fixed;
-  right: 14px;
-  bottom: 14px;
-  width: 152px;
-  height: 172px;
-  pointer-events: none;
-  z-index: 18;
-}
+/* Base Translucent Glass Action Buttons */
 .tc-btn {
   position: absolute;
   border-radius: 50%;
-  border: 1.5px solid rgba(230, 240, 248, 0.3);
-  background: rgba(12, 16, 20, 0.46);
-  color: rgba(240, 246, 250, 0.9);
+  border: 1.5px solid rgba(232, 242, 250, 0.32);
+  background: rgba(12, 16, 20, 0.48);
+  color: rgba(242, 248, 252, 0.92);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   pointer-events: auto;
   touch-action: none;
-  backdrop-filter: blur(4px);
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(5px);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.42);
   transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
 }
 .tc-btn svg {
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
   pointer-events: none;
 }
 .tc-btn.pressed {
   transform: scale(0.92);
-  background: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.25);
   border-color: #ffffff;
 }
 
-.tc-fire {
-  width: 68px;
-  height: 68px;
-  right: 8px;
-  bottom: 12px;
-  border-color: rgba(226, 164, 59, 0.65);
-  background: radial-gradient(circle, rgba(226, 164, 59, 0.26) 0%, rgba(16, 20, 24, 0.56) 80%);
+/* Classic CODM / Free Fire Left-Side Secondary Shoot Button */
+.tc-fire-left {
+  position: fixed;
+  left: 34px;
+  bottom: 146px;
+  width: 52px;
+  height: 52px;
+  border-color: rgba(226, 164, 59, 0.62);
+  background: radial-gradient(circle, rgba(226, 164, 59, 0.24) 0%, rgba(16, 20, 24, 0.56) 80%);
   color: #ffe2a3;
+  z-index: 18;
 }
-.tc-fire svg {
-  width: 28px;
-  height: 28px;
+.tc-fire-left svg {
+  width: 22px;
+  height: 22px;
 }
-.tc-fire.active {
-  transform: scale(0.94);
+.tc-fire-left.active {
+  transform: scale(0.93);
   border-color: #ff5b4d;
-  background: radial-gradient(circle, rgba(224, 60, 50, 0.52) 0%, rgba(120, 20, 16, 0.65) 85%);
+  background: radial-gradient(circle, rgba(224, 60, 50, 0.58) 0%, rgba(120, 20, 16, 0.68) 85%);
   color: #ffffff;
   box-shadow: 0 0 18px rgba(224, 60, 50, 0.52);
 }
 
-.tc-ads {
-  width: 44px;
-  height: 44px;
-  right: 88px;
-  bottom: 12px;
-}
-.tc-ads.active {
-  border-color: var(--accent-amber);
-  background: rgba(226, 164, 59, 0.34);
-  color: #fff2cc;
-}
-.tc-reload {
-  width: 44px;
-  height: 44px;
-  right: 88px;
-  bottom: 68px;
-}
-.tc-jump {
-  width: 44px;
-  height: 44px;
-  right: 12px;
-  bottom: 92px;
-}
-.tc-swap {
-  width: 38px;
-  height: 38px;
-  right: 64px;
-  bottom: 122px;
-}
-.tc-swap svg {
-  width: 17px;
-  height: 17px;
-}
-
-/* Compact Tactical Mini-Buttons (Flare, Medkit, Active Perk) */
-.tc-mini {
+/* Tactical Mini Quick-Slots tucked cleanly left of Weapon Tray (or stacked above on portrait) */
+.tc-tactical-strip {
   position: fixed;
+  bottom: 14px;
+  left: calc(50% - 210px);
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 18;
+}
+.tc-mini {
+  position: relative;
   width: 38px;
   height: 38px;
-  bottom: 58px;
 }
 .tc-mini svg {
   width: 17px;
   height: 17px;
 }
-.tc-flare {
-  left: calc(50% - 62px);
-}
-.tc-heal {
-  left: calc(50% - 19px);
-}
-.tc-perk {
-  left: calc(50% + 24px);
-}
 .tc-perk.ready {
-  border-color: rgba(54, 215, 240, 0.72);
+  border-color: rgba(54, 215, 240, 0.78);
   color: #7eeeff;
-  box-shadow: 0 0 12px rgba(54, 215, 240, 0.25);
+  box-shadow: 0 0 12px rgba(54, 215, 240, 0.28);
 }
 .tc-count {
   position: absolute;
@@ -938,8 +1010,8 @@ body {
   height: 15px;
   padding: 0 3px;
   border-radius: 999px;
-  background: rgba(11, 15, 19, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(11, 15, 19, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
@@ -948,37 +1020,83 @@ body {
   color: #f0f6fa;
 }
 
-/* Smart HUD Repositioning when Touch Controls are Active (Zero Thumb Overlap!) */
-body.touch-active .hud-bottom-left {
-  top: 42px;
-  bottom: auto;
-  left: 12px;
-  width: 172px;
+/* Classic CODM / Free Fire Right-Thumb Combat Cluster */
+.tc-action-cluster {
+  position: fixed;
+  right: 14px;
+  bottom: 16px;
+  width: 176px;
+  height: 176px;
+  pointer-events: none;
+  z-index: 18;
 }
-body.touch-active .vitals-top {
-  gap: 5px;
-  white-space: nowrap;
+.tc-fire {
+  width: 72px;
+  height: 72px;
+  right: 18px;
+  bottom: 24px;
+  border-color: rgba(226, 164, 59, 0.76);
+  background: radial-gradient(circle, rgba(226, 164, 59, 0.32) 0%, rgba(16, 20, 24, 0.58) 80%);
+  color: #ffe6ae;
 }
-body.touch-active .scanner-dot {
-  white-space: nowrap;
+.tc-fire svg {
+  width: 30px;
+  height: 30px;
 }
-body.touch-active .hud-bottom-right {
-  bottom: 10px;
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
+.tc-fire.active {
+  transform: scale(0.94);
+  border-color: #ff5b4d;
+  background: radial-gradient(circle, rgba(224, 60, 50, 0.62) 0%, rgba(120, 20, 16, 0.7) 85%);
+  color: #ffffff;
+  box-shadow: 0 0 22px rgba(224, 60, 50, 0.56);
 }
-body.touch-active .ammo-block {
-  align-items: center;
+
+/* Scope / ADS directly upper-right / top-right arc */
+.tc-ads {
+  width: 48px;
+  height: 48px;
+  right: 12px;
+  bottom: 112px;
 }
-body.touch-active .ammo-readout {
-  font-size: 22px;
+.tc-ads.active {
+  border-color: var(--accent-amber);
+  background: rgba(226, 164, 59, 0.42);
+  color: #fff4d1;
+  box-shadow: 0 0 14px rgba(226, 164, 59, 0.35);
 }
+
+/* Jump cleanly placed upper-left of Fire (CODM/Free Fire arc) */
+.tc-jump {
+  width: 46px;
+  height: 46px;
+  right: 74px;
+  bottom: 106px;
+}
+
+/* Crouch / Tactical Slide cleanly placed left of Fire */
+.tc-crouch {
+  width: 46px;
+  height: 46px;
+  right: 104px;
+  bottom: 46px;
+}
+.tc-crouch.active {
+  border-color: var(--accent-cyan);
+  background: rgba(54, 215, 240, 0.3);
+  color: #dff9ff;
+}
+
+/* Reload tucked neatly below Crouch */
+.tc-reload {
+  width: 42px;
+  height: 42px;
+  right: 106px;
+  bottom: -2px;
+}
+
+/* Hide redundant text equipment badge line when touch tactical buttons are visible */
 body.touch-active .equip-icons {
   display: none;
-}
-body.touch-active .killfeed {
-  margin-top: 44px;
 }
 
 @media (max-width: 960px), (max-height: 500px) {
@@ -986,12 +1104,25 @@ body.touch-active .killfeed {
   .turntable-grid { grid-template-columns: 230px 1fr 230px; }
   .minimap-wrap,
   .minimap-wrap canvas {
-    width: 102px !important;
-    height: 102px !important;
+    width: 94px !important;
+    height: 94px !important;
   }
-  .hud-bottom-left { bottom: 10px; left: 12px; width: 175px; }
-  .hud-bottom-right { bottom: 10px; right: 12px; }
-  .ammo-readout { font-size: 24px; }
+  .hud-bottom-center {
+    width: 196px;
+    bottom: 8px;
+  }
+  .tc-tactical-strip {
+    left: auto;
+    right: calc(50% + 108px);
+    bottom: 10px;
+    gap: 6px;
+  }
+  .tc-fire-left {
+    left: 24px;
+    bottom: 136px;
+    width: 48px;
+    height: 48px;
+  }
   .footer-hint { display: none; }
 }
 
@@ -1020,35 +1151,35 @@ body.touch-active .killfeed {
   }
   .minimap-wrap,
   .minimap-wrap canvas {
-    width: 88px !important;
-    height: 88px !important;
+    width: 82px !important;
+    height: 82px !important;
+  }
+  .killfeed-item {
+    max-width: 135px;
+  }
+  .hud-bottom-center {
+    width: 184px;
+    bottom: 10px;
   }
   body.touch-active .tc-move-base {
-    left: 18px;
-    bottom: 28px;
+    left: 16px;
+    bottom: 92px;
     top: auto;
   }
+  body.touch-active .tc-fire-left {
+    left: 24px;
+    bottom: 212px;
+  }
   body.touch-active .tc-action-cluster {
-    right: 10px;
-    bottom: 24px;
+    right: 8px;
+    bottom: 88px;
   }
-  body.touch-active .tc-mini {
-    bottom: 204px;
-  }
-  body.touch-active .tc-flare {
+  body.touch-active .tc-tactical-strip {
     left: auto;
-    right: 112px;
-  }
-  body.touch-active .tc-heal {
-    left: auto;
-    right: 64px;
-  }
-  body.touch-active .tc-perk {
-    left: auto;
-    right: 16px;
-  }
-  body.touch-active .hud-bottom-right {
-    bottom: 12px;
+    right: 14px;
+    transform: none;
+    bottom: 276px;
   }
 }
+
 

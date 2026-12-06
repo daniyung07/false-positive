@@ -57,7 +57,7 @@ async function bootstrap(): Promise<void> {
 
   const cameraCtrl = new CameraController(window.innerWidth / Math.max(1, window.innerHeight));
   rendererMgr.scene.add(cameraCtrl.perspCamera);
-  cameraCtrl.setMode('elevated');
+  cameraCtrl.setMode('tps');
 
   // 5. Player Controller (5 Realistic Survivors), Pooled Zombies (<=18), Pooled Purge Corps (<=8), Adaptive AI Director
   const player = new PlayerController(rendererMgr.scene, assets, audio, vfx, factions, cameraCtrl, 'marcus');
@@ -79,6 +79,7 @@ async function bootstrap(): Promise<void> {
   const hud = new GameHUD({
     onAudioUnlockStart: () => {
       audio.unlock();
+      input.touch.requestMobileFullscreen();
       appState = 'deploy';
       hud.setScreen('deploy');
       // Place active survivor on illuminated concrete helipad turntable
@@ -100,6 +101,7 @@ async function bootstrap(): Promise<void> {
       director.modules[key] = enabled;
     },
     onDeploy: () => {
+      input.touch.requestMobileFullscreen();
       void deployMatch();
     },
     onResume: () => {
@@ -123,6 +125,11 @@ async function bootstrap(): Promise<void> {
       input.touch.setVisibilityMode(mode);
       hud.setTouchModeUI(mode);
     },
+    onSetCameraMode: (mode: CameraModeId) => {
+      cameraCtrl.setMode(mode);
+      player.syncVisibilityForCamera(mode);
+      input.touch.setCameraMode(mode);
+    },
     onToggleLighting: () => {
       nightStorm = !nightStorm;
       hud.setLightingUI(nightStorm);
@@ -143,6 +150,16 @@ async function bootstrap(): Promise<void> {
     },
     onRetry: () => {
       void deployMatch();
+    }
+  });
+
+  // Top-right settings gear also opens Pause when clicked with mouse on desktop
+  document.getElementById('tc-pause')?.addEventListener('click', () => {
+    if (document.body.classList.contains('touch-active')) return;
+    if (appState === 'playing') {
+      appState = 'paused';
+      hud.setScreen('paused');
+      input.exitPointerLock();
     }
   });
 
@@ -185,7 +202,7 @@ async function bootstrap(): Promise<void> {
     await player.loadSurvivor(selectedSurvivor, sector.playerSpawn);
     player.yaw = Math.PI / 2;
     cameraCtrl.yaw = Math.PI / 2;
-    cameraCtrl.pitch = -0.06;
+    cameraCtrl.pitch = -0.04;
     await director.startMode(selectedMode, player);
 
     appState = 'playing';
@@ -201,6 +218,7 @@ async function bootstrap(): Promise<void> {
   });
 
   let captureMode = false;
+  let simTimeScale = 1.0;
   let virtualInputOverride: Partial<UnifiedInput['state']> | null = null;
 
   // Expose live diagnostic & showcase inspection API for automated verification & gameplay capture
@@ -278,6 +296,9 @@ async function bootstrap(): Promise<void> {
         audio.eventLog = [];
         audio.simClockSec = 0;
       }
+    },
+    setSimTimeScale: (scale: number) => {
+      simTimeScale = Math.max(0.05, Math.min(2.0, scale));
     },
     startRealtimeAudioLog: () => {
       audio.resetWallClock();
@@ -432,7 +453,7 @@ async function bootstrap(): Promise<void> {
         rendererMgr.getStats(),
         input
       );
-      input.touch.syncBadges(player.flares, player.medkits, player.perkCooldown <= 0);
+      input.touch.syncBadges(player.flares, player.medkits, player.perkCooldown <= 0, st.crouch || player.isSliding);
     }
   }
 
@@ -443,7 +464,7 @@ async function bootstrap(): Promise<void> {
 
     const frameDeltaMs = Math.min(60, Math.max(1, nowMs - lastPerfMs));
     lastPerfMs = nowMs;
-    stepSimulationAndRender(frameDeltaMs / 1000);
+    stepSimulationAndRender((frameDeltaMs / 1000) * simTimeScale);
   };
 
   requestAnimationFrame(tick);
