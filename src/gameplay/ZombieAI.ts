@@ -32,6 +32,9 @@ export interface ZombieAgent {
   deathTimer: number;
   currentAnim: string;
   roamCenter: THREE.Vector3;
+  seedPhase: number;
+  lungeTimer: number;
+  hitFlashTimer: number;
 }
 
 /**
@@ -48,6 +51,7 @@ export class ZombieManager {
   private factions: FactionMatrix;
   private nav: NavMeshManager;
   private idCounter = 0;
+  private elapsedSec = 0;
 
   private readonly _eyeFrom = new THREE.Vector3();
   private readonly _eyeTo = new THREE.Vector3();
@@ -85,14 +89,41 @@ export class ZombieManager {
 
     const spec = ZOMBIE_SPECS[category];
     const gltf = await this.assets.loadGLTF('assets/models/soldier.glb');
+
+    // Class-distinct inhuman silhouettes (gaunt sprinters/stalkers vs hulking brutes/tyrants!)
+    const scaleVec: [number, number, number] =
+      category === 'sprinter'
+        ? [0.82, 1.04, 0.82]
+        : category === 'stalker'
+        ? [0.80, 1.08, 0.80]
+        : category === 'spitter'
+        ? [0.96, 1.02, 1.08]
+        : category === 'brute'
+        ? [1.54, 1.32, 1.46]
+        : category === 'specimen0'
+        ? [1.85, 1.66, 1.76]
+        : [0.92, 0.98, 0.92];
+
+    const zombieVariant =
+      category === 'spitter'
+        ? 'spitter'
+        : category === 'sprinter' || category === 'specimen0'
+        ? 'bloodied'
+        : category === 'stalker'
+        ? 'shadow'
+        : 'default';
+
     const rigged = this.assets.instantiateRiggedActor(gltf, {
       tint: spec.bodyTint,
-      emissive: spec.accentEmissive,
-      emissiveIntensity: spec.isBoss ? 0.14 : 0.04,
+      emissive: 0x000000,
+      emissiveIntensity: 0.0,
       scale: spec.scale,
-      roughness: 0.86,
-      metalness: 0.06,
-      castShadow: true
+      scaleVec,
+      roughness: 0.96,
+      metalness: 0.02,
+      castShadow: true,
+      isZombie: true,
+      zombieVariant
     });
     this.assets.decorateZombie(rigged, spec);
     rigged.root.position.copy(pos);
@@ -118,14 +149,17 @@ export class ZombieManager {
       investigatePos: pos.clone(),
       waypoint: pos.clone(),
       repathTimer: Math.random() * 0.4,
-      sensorTimer: Math.random() * 0.2, // Staggered 5 Hz updates
+      sensorTimer: Math.random() * 0.2,
       attackCooldown: 0.4,
       staggerTimer: 0,
       chargeTimer: 0,
       phase2Triggered: false,
       deathTimer: 0,
       currentAnim: 'Idle',
-      roamCenter: pos.clone()
+      roamCenter: pos.clone(),
+      seedPhase: Math.random() * Math.PI * 2,
+      lungeTimer: 0,
+      hitFlashTimer: 0
     };
 
     const actor: CombatActor = {
@@ -170,6 +204,7 @@ export class ZombieManager {
 
     agent.hp -= dmg;
     agent.actor.hp = Math.max(0, agent.hp);
+    agent.hitFlashTimer = 0.14;
     this.vfx.spawnBurst(hitPos, agent.spec.id === 'spitter' ? 0x62ff2e : 0x7a1216, isHeadshot ? 11 : 6, 4.6, isHeadshot ? 1.1 : 0.8);
 
     if (stagger >= 0.7 && !agent.spec.isBoss) {
@@ -204,6 +239,7 @@ export class ZombieManager {
   }
 
   public update(dt: number, physics: PhysicsWorld): void {
+    this.elapsedSec += dt;
     for (let i = this.agents.length - 1; i >= 0; i--) {
       const a = this.agents[i];
 
@@ -221,6 +257,25 @@ export class ZombieManager {
       a.attackCooldown = Math.max(0, a.attackCooldown - dt);
       a.staggerTimer = Math.max(0, a.staggerTimer - dt);
       a.chargeTimer = Math.max(0, a.chargeTimer - dt);
+      a.lungeTimer = Math.max(0, a.lungeTimer - dt);
+
+      // Brief visceral crimson bullet impact flash that cleanly resets to 0 emissive (no permanent neon glow!)
+      if (a.hitFlashTimer > 0) {
+        a.hitFlashTimer = Math.max(0, a.hitFlashTimer - dt);
+        const k = a.hitFlashTimer / 0.14;
+        for (let mIdx = 0; mIdx < a.rigged.materials.length; mIdx++) {
+          const mat = a.rigged.materials[mIdx] as THREE.MeshStandardMaterial;
+          if (mat.emissive) {
+            if (k > 0.01) {
+              mat.emissive.setHex(a.spec.id === 'spitter' ? 0x26440c : 0x5c0e0e);
+              mat.emissiveIntensity = k * 0.65;
+            } else {
+              mat.emissive.setHex(0x000000);
+              mat.emissiveIntensity = 0;
+            }
+          }
+        }
+      }
 
       // 5 Hz staggered perception pipeline (squared distance -> FOV dot -> three-mesh-bvh raycast)
       a.sensorTimer -= dt;
@@ -231,6 +286,7 @@ export class ZombieManager {
 
       if (a.staggerTimer > 0) {
         a.rigged.mixer.update(dt * 0.35);
+        this.assets.applyZombieHunchPose(a.rigged, a.spec.id, this.elapsedSec, a.seedPhase, -0.35);
         continue;
       }
 
@@ -259,6 +315,7 @@ export class ZombieManager {
           this.facePoint(a, a.targetActor.position, dt * 7);
           if (a.attackCooldown <= 0) {
             a.attackCooldown = a.spec.attackCooldown;
+            a.lungeTimer = 0.35;
             const aim = a.targetActor.position;
             const start = new THREE.Vector3(a.position.x, a.position.y + 1.5, a.position.z);
             this.vfx.spawnTracer(start, aim, 0x62ff2e, false);
@@ -272,6 +329,7 @@ export class ZombieManager {
           this.facePoint(a, a.targetActor.position, dt * 9);
           if (a.attackCooldown <= 0) {
             a.attackCooldown = a.spec.attackCooldown;
+            a.lungeTimer = 0.38;
             a.targetActor.takeDamage(
               a.spec.attackDamage,
               'INFECTED',
@@ -351,6 +409,9 @@ export class ZombieManager {
         a.currentAnim = nextAnim;
       }
       a.rigged.mixer.update(dt * (moveSpeed > 4.5 ? 1.35 : 0.95));
+      // Apply hunched clawing undead pose override every frame!
+      const lungeVal = a.lungeTimer > 0 ? Math.sin((a.lungeTimer / 0.38) * Math.PI) : 0;
+      this.assets.applyZombieHunchPose(a.rigged, a.spec.id, this.elapsedSec, a.seedPhase, lungeVal);
     }
   }
 

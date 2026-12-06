@@ -31,6 +31,8 @@ export class CameraController {
 
   // FPS viewmodel mount attached directly to perspCamera
   public fpsViewmodelAnchor: THREE.Group;
+  public fpsHipOffset = new THREE.Vector3(0.21, -0.20, -0.44);
+  public fpsAdsOffset = new THREE.Vector3(0.0, -0.096, -0.26);
 
   private orthoHalfHeight = 9.2;
   private currentTpsDist = 3.4;
@@ -46,7 +48,7 @@ export class CameraController {
 
   constructor(aspect: number) {
     this.aspect = aspect;
-    this.perspCamera = new THREE.PerspectiveCamera(62, aspect, 0.12, 260);
+    this.perspCamera = new THREE.PerspectiveCamera(62, aspect, 0.12, 380);
     this.orthoCamera = new THREE.OrthographicCamera(
       -this.orthoHalfHeight * aspect,
       this.orthoHalfHeight * aspect,
@@ -191,11 +193,11 @@ export class CameraController {
       // Camera right vector (facing +Z when yaw=0 -> right is -X so character sits cleanly in lower-left)
       this._right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
 
-      const shoulderOffset = isAds ? 0.46 : 0.62;
-      const targetDist = isAds ? 1.85 : 3.35;
+      const shoulderOffset = isAds ? 0.60 : 0.66;
+      const targetDist = isAds ? 2.25 : 3.45;
       this._pivot.set(
         playerPos.x + this._right.x * shoulderOffset,
-        playerPos.y + eyeH + 0.16,
+        playerPos.y + eyeH + 0.18,
         playerPos.z + this._right.z * shoulderOffset
       );
 
@@ -244,12 +246,24 @@ export class CameraController {
       this._lookTarget.copy(this.perspCamera.position).addScaledVector(this._fwd, 30);
       this.perspCamera.lookAt(this._lookTarget);
 
-      // Smooth ADS weapon alignment for FPS viewmodel
-      const vmX = THREE.MathUtils.lerp(this.fpsViewmodelAnchor.position.x, isAds ? 0.0 : 0.22 + bobX, Math.min(1, dt * 15));
-      const vmY = THREE.MathUtils.lerp(this.fpsViewmodelAnchor.position.y, isAds ? -0.198 : -0.22 + bobY * 0.6, Math.min(1, dt * 15));
-      const vmZ = THREE.MathUtils.lerp(this.fpsViewmodelAnchor.position.z, isAds ? -0.34 : -0.46 + this.recoilPitch * 0.45, Math.min(1, dt * 15));
+      // Smooth ADS weapon alignment directly onto the weapon's 3D holographic sight glass!
+      const vmX = THREE.MathUtils.lerp(
+        this.fpsViewmodelAnchor.position.x,
+        isAds ? this.fpsAdsOffset.x : this.fpsHipOffset.x + bobX,
+        Math.min(1, dt * 16)
+      );
+      const vmY = THREE.MathUtils.lerp(
+        this.fpsViewmodelAnchor.position.y,
+        isAds ? this.fpsAdsOffset.y : this.fpsHipOffset.y + bobY * 0.65,
+        Math.min(1, dt * 16)
+      );
+      const vmZ = THREE.MathUtils.lerp(
+        this.fpsViewmodelAnchor.position.z,
+        isAds ? this.fpsAdsOffset.z + this.recoilPitch * 0.16 : this.fpsHipOffset.z + this.recoilPitch * 0.38,
+        Math.min(1, dt * 16)
+      );
       this.fpsViewmodelAnchor.position.set(vmX, vmY, vmZ);
-      this.fpsViewmodelAnchor.rotation.set(this.recoilPitch * 0.85, Math.PI, 0);
+      this.fpsViewmodelAnchor.rotation.set(this.recoilPitch * 0.35, Math.PI, 0);
 
       updateWallCutawayUniforms(playerPos, this.perspCamera.position, false);
     }

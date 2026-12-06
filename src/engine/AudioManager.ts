@@ -23,19 +23,17 @@ export class AudioManager {
   private streamDest: MediaStreamAudioDestinationNode | null = null;
   public simClockSec = 0;
   public recordEvents = false;
+  public combatAudioEnabled = false;
   public eventLog: AudioLogEvent[] = [];
-  private recordWallStartMs = 0;
 
   private logEvent(ev: Omit<AudioLogEvent, 't'>): void {
-    if (this.recordEvents) {
-      if (this.recordWallStartMs === 0) this.recordWallStartMs = performance.now();
-      const tSec = (performance.now() - this.recordWallStartMs) / 1000;
-      this.eventLog.push({ t: tSec, ...ev });
+    if (this.recordEvents && this.combatAudioEnabled) {
+      this.eventLog.push({ t: this.simClockSec, ...ev });
     }
   }
 
   public resetWallClock(): void {
-    this.recordWallStartMs = performance.now();
+    this.simClockSec = 0;
     this.eventLog = [];
     this.recordEvents = true;
   }
@@ -108,12 +106,12 @@ export class AudioManager {
   }
 
   public playWeaponFire(weaponId: WeaponId, volumeScale = 1.0): void {
+    if (!this.combatAudioEnabled) return;
     this.logEvent({ kind: 'fire', weaponId, volume: volumeScale });
     if (!this.ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
     const now = this.ctx.currentTime;
 
     if (weaponId === 'compound_bow') {
-      // Crisp bowstring twang + arrow air zip
       const osc = this.ctx.createOscillator();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(240, now);
@@ -136,49 +134,49 @@ export class AudioManager {
 
     if (weaponId === 'benelli_m4') {
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(1400, now);
-      filter.frequency.exponentialRampToValueAtTime(160, now + 0.28);
-      gain.gain.setValueAtTime(0.72 * volumeScale, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      filter.frequency.setValueAtTime(1150, now);
+      filter.frequency.exponentialRampToValueAtTime(140, now + 0.30);
+      gain.gain.setValueAtTime(0.80 * volumeScale, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
     } else if (weaponId === 'glock17_sup') {
       filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1850, now);
-      filter.Q.value = 1.8;
-      gain.gain.setValueAtTime(0.24 * volumeScale, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      filter.frequency.setValueAtTime(1450, now);
+      filter.Q.value = 1.6;
+      gain.gain.setValueAtTime(0.26 * volumeScale, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
     } else if (weaponId === 'mp5a3') {
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1350, now);
-      filter.Q.value = 0.9;
-      gain.gain.setValueAtTime(0.38 * volumeScale, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-    } else {
-      // M4A1 SOPMOD rifle crack
       filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(2800, now);
-      filter.frequency.exponentialRampToValueAtTime(260, now + 0.18);
-      gain.gain.setValueAtTime(0.55 * volumeScale, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      filter.frequency.setValueAtTime(1550, now);
+      filter.frequency.exponentialRampToValueAtTime(220, now + 0.13);
+      gain.gain.setValueAtTime(0.42 * volumeScale, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    } else {
+      // M4A1 SOPMOD deep tactical 5.56mm rifle blast (lowpass boom + crisp snap, zero tinny snare!)
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1850, now);
+      filter.frequency.exponentialRampToValueAtTime(190, now + 0.21);
+      gain.gain.setValueAtTime(0.62 * volumeScale, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
     }
 
     noise.connect(filter);
     filter.connect(gain);
     gain.connect(this.masterGain);
     noise.start(now);
-    noise.stop(now + 0.34);
+    noise.stop(now + 0.36);
 
-    // Low chest thump
+    // Deep chest thump sub-punch
     const punch = this.ctx.createOscillator();
     punch.type = 'sine';
-    punch.frequency.setValueAtTime(weaponId === 'benelli_m4' ? 115 : 155, now);
-    punch.frequency.exponentialRampToValueAtTime(34, now + 0.11);
+    punch.frequency.setValueAtTime(weaponId === 'benelli_m4' ? 98 : 130, now);
+    punch.frequency.exponentialRampToValueAtTime(30, now + 0.13);
     const pg = this.ctx.createGain();
-    pg.gain.setValueAtTime((weaponId === 'glock17_sup' ? 0.12 : 0.42) * volumeScale, now);
-    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    pg.gain.setValueAtTime((weaponId === 'glock17_sup' ? 0.14 : 0.52) * volumeScale, now);
+    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
     punch.connect(pg);
     pg.connect(this.masterGain);
     punch.start(now);
-    punch.stop(now + 0.13);
+    punch.stop(now + 0.15);
   }
 
   public playHitMarker(headshot: boolean): void {
@@ -320,14 +318,16 @@ export class AudioManager {
     n.buffer = this.noiseBuffer;
     const f = this.ctx.createBiquadFilter();
     f.type = 'lowpass';
-    f.frequency.value = 190;
+    f.frequency.value = 92;
+    f.Q.value = 1.1;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.22, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.11, now + 0.045);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
     n.connect(f);
     f.connect(g);
     g.connect(this.masterGain);
     n.start(now);
-    n.stop(now + 0.1);
+    n.stop(now + 0.15);
   }
 }

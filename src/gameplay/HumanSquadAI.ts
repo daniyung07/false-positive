@@ -96,8 +96,8 @@ export class HumanSquadManager {
     const rigged = this.assets.instantiateRiggedActor(gltf, {
       tint: spec.armorTint,
       scale: spec.scale,
-      roughness: 0.56,
-      metalness: 0.42,
+      roughness: 0.84,
+      metalness: 0.14,
       castShadow: true
     });
     const deco = this.assets.decorateHumanEnemy(rigged, spec);
@@ -361,13 +361,27 @@ export class HumanSquadManager {
       if (a.laserLine) {
         a.laserLine.visible = true;
         const posAttr = a.laserLine.geometry.getAttribute('position') as THREE.BufferAttribute;
+        this._eyeFrom.set(a.position.x, a.position.y + 1.5, a.position.z);
+        let desiredLen = 38;
+        let localEndY = 0.2;
         if (target) {
-          const dist = Math.min(64, a.position.distanceTo(target.position));
-          const dy = target.position.y + 1.2 - (a.position.y + 1.55);
-          posAttr.setXYZ(1, 0, 1.55 + dy, dist);
+          const dist = Math.min(58, a.position.distanceTo(target.position));
+          const dy = target.position.y + 1.2 - (a.position.y + 1.5);
+          this._shotDir.set(
+            target.position.x - a.position.x,
+            dy,
+            target.position.z - a.position.z
+          ).normalize();
+          const wallDist = physics.raycastStatic(this._eyeFrom, this._shotDir, dist);
+          desiredLen = Math.min(dist, wallDist);
+          const ratio = desiredLen / Math.max(0.01, dist);
+          localEndY = 1.5 + dy * ratio;
         } else {
-          posAttr.setXYZ(1, 0, -3.5, 42);
+          this._shotDir.set(a.forward.x, -0.12, a.forward.z).normalize();
+          desiredLen = physics.raycastStatic(this._eyeFrom, this._shotDir, 38);
+          localEndY = 1.5 - desiredLen * 0.12;
         }
+        posAttr.setXYZ(1, 0, localEndY, Math.max(0.8, desiredLen));
         posAttr.needsUpdate = true;
       }
 
@@ -378,6 +392,13 @@ export class HumanSquadManager {
         a.currentAnim = nextAnim;
       }
       a.rigged.mixer.update(dt * (moved ? 0.92 : 1.0));
+      // Procedural upper-body tactical shoulder-aim pose so soldiers aim rifles forward at targets!
+      const aimPitch = target
+        ? THREE.MathUtils.clamp((target.position.y - a.position.y) / Math.max(4, a.position.distanceTo(target.position)), -0.45, 0.45)
+        : a.isPerchedSniper
+        ? -0.22
+        : 0;
+      this.assets.applyTacticalAimPose(a.rigged, aimPitch, a.fireCooldown > 0.08 ? 0.06 : 0, false);
     }
   }
 

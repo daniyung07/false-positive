@@ -7,6 +7,7 @@ import {
   type ThermalPreset,
   type ThermalPresetId
 } from '../config/thermalPresets';
+import { QuarantineAtmosphere } from '../world/SkyDome';
 
 export interface RendererStats {
   fps: number;
@@ -26,6 +27,7 @@ export class RendererManager {
   public scene: THREE.Scene;
   public sunLight: THREE.DirectionalLight;
   public hemiLight: THREE.HemisphereLight;
+  public atmosphere: QuarantineAtmosphere;
   public preset: ThermalPreset;
 
   private container: HTMLElement;
@@ -37,6 +39,7 @@ export class RendererManager {
   private lastRenderTime = 0;
   private currentEnvTex: THREE.Texture | null = null;
   private nvgMode = false;
+  private nightMode = false;
 
   private readonly _sunOffset = new THREE.Vector3(38, 56, 26);
 
@@ -45,15 +48,21 @@ export class RendererManager {
     this.preset = THERMAL_PRESETS[initialPreset];
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x161b20);
-    this.scene.fog = new THREE.FogExp2(0x1b2127, 0.0115);
+    this.scene.background = new THREE.Color(0x28323c);
+    this.scene.fog = new THREE.FogExp2(0x4b5660, 0.0078);
 
-    // Subtle overcast sky/ground ambient bounce
-    this.hemiLight = new THREE.HemisphereLight(0x8fa8be, 0x26231f, 0.72);
+    // Rich overcast sky/ground ambient bounce so shadowed walls keep architectural detail
+    this.hemiLight = new THREE.HemisphereLight(0xc2d6ea, 0x4b463e, 1.15);
     this.scene.add(this.hemiLight);
 
+    // Subtle cool opposite sky-fill bounce light (zero shadow cost, kills pure #000000 shadow sides!)
+    const bounceFill = new THREE.DirectionalLight(0x88a8c8, 0.72);
+    bounceFill.position.set(-44, 24, -36);
+    bounceFill.castShadow = false;
+    this.scene.add(bounceFill);
+
     // Thermal Guardrail #4: At most ONE shadow-casting DirectionalLight with tight frustum tracking player
-    this.sunLight = new THREE.DirectionalLight(0xdce7f2, 2.35);
+    this.sunLight = new THREE.DirectionalLight(0xfff1dc, 2.45);
     this.sunLight.position.copy(this._sunOffset);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(this.preset.shadowMapSize, this.preset.shadowMapSize);
@@ -65,19 +74,22 @@ export class RendererManager {
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
     this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.025;
+    this.sunLight.shadow.normalBias = 0.028;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
+
+    // Procedural Quarantine Sky Dome + Distant Industrial City Skyline + Storm Rain
+    this.atmosphere = new QuarantineAtmosphere(this.scene);
   }
 
   public async init(): Promise<void> {
     const params = new URLSearchParams(window.location.search);
-    const fastRec = params.get('fastRec') === '1';
-    this.fastRecActive = fastRec;
+    const hdCapture = params.get('hdRec') === '1' || params.get('fastRec') === '1';
+    this.fastRecActive = hdCapture;
 
     // Thermal Guardrail #1: WebGPURenderer (three/webgpu) with automatic WebGL2 fallback + material-first opaque sort
     try {
-      if (fastRec) throw new Error('fastRec-webgl2');
+      if (hdCapture) throw new Error('hdCapture-webgl2');
       const gpuRenderer = new WebGPURenderer({
         antialias: true,
         powerPreference: this.preset.powerPreference
@@ -98,11 +110,11 @@ export class RendererManager {
         return (a.z ?? 0) - (b.z ?? 0);
       });
     } catch (err) {
-      if (!fastRec) {
+      if (!hdCapture) {
         console.warn('[RendererManager] WebGPURenderer unavailable, falling back to WebGL2Renderer:', err);
       }
       const glRenderer = new THREE.WebGLRenderer({
-        antialias: !fastRec,
+        antialias: !hdCapture,
         powerPreference: this.preset.powerPreference
       });
       glRenderer.setOpaqueSort((a, b) => {
@@ -116,15 +128,17 @@ export class RendererManager {
       this.backendName = 'WebGL2';
     }
 
-    this.renderer.shadowMap.enabled = !fastRec;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = fastRec ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    // Preserve FULL PBR, crisp ACES Filmic tone mapping, and real dynamic shadows everywhere!
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = hdCapture ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+    if (hdCapture) {
+      this.sunLight.shadow.mapSize.set(512, 512);
+    }
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.14;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    if (fastRec) {
-      this.dynamicScale = 0.65;
-    }
+    this.dynamicScale = 1.0;
     this.applyPixelRatio();
     this.renderer.setSize(this.container.clientWidth || window.innerWidth, this.container.clientHeight || window.innerHeight);
 
@@ -138,6 +152,27 @@ export class RendererManager {
   }
 
   public async loadEnvironmentHDRI(url: string, nightMode = false): Promise<void> {
+    this.nightMode = nightMode;
+    this.atmosphere.setNightMode(nightMode);
+    // Keep SkyDome as the visible sky (NEVER put tourist buildings as scene.background!)
+    this.scene.background = new THREE.Color(nightMode ? 0x0b121c : 0x566068);
+
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.setHex(nightMode ? 0x0e1622 : 0x6c7378);
+      this.scene.fog.density = nightMode ? 0.0095 : 0.0058;
+    }
+    this.sunLight.intensity = nightMode ? (this.fastRecActive ? 1.55 : 1.35) : (this.fastRecActive ? 2.45 : 2.35);
+    this.sunLight.color.setHex(nightMode ? 0x8db2de : 0xffeed8); // Warm golden overcast sun / cold stormy moonlight
+    this.hemiLight.color.setHex(nightMode ? 0x527298 : 0xc6d8ea);
+    this.hemiLight.groundColor.setHex(nightMode ? 0x262f3c : 0x5c554c);
+    this.hemiLight.intensity = nightMode ? (this.fastRecActive ? 1.05 : 0.72) : (this.fastRecActive ? 1.48 : 1.08);
+    this.renderer.toneMappingExposure = nightMode ? 1.14 : 1.16;
+
+    if (this.fastRecActive) {
+      this.scene.environment = null;
+      return;
+    }
+
     try {
       const loader = new HDRLoader();
       const hdr = await loader.loadAsync(url);
@@ -147,33 +182,9 @@ export class RendererManager {
         this.currentEnvTex.dispose();
       }
       this.currentEnvTex = hdr;
-      this.scene.background = hdr;
-      if (this.fastRecActive) {
-        this.scene.environment = null;
-        this.scene.backgroundBlurriness = 0;
-        this.scene.backgroundIntensity = nightMode ? 0.58 : 0.96;
-        if (this.scene.fog instanceof THREE.FogExp2) {
-          this.scene.fog.color.setHex(nightMode ? 0x0c141f : 0x5d6c7a);
-          this.scene.fog.density = nightMode ? 0.012 : 0.0068;
-        }
-        this.sunLight.intensity = nightMode ? 1.85 : 2.65;
-        this.sunLight.color.setHex(nightMode ? 0x99bce8 : 0xf7faff);
-        this.hemiLight.groundColor.setHex(nightMode ? 0x1e2836 : 0x525c68);
-        this.hemiLight.intensity = nightMode ? 1.15 : 1.75;
-        return;
-      }
+      // Use HDRI strictly for physically based metallic & wet-asphalt reflections!
       this.scene.environment = hdr;
-      this.scene.backgroundBlurriness = 0.06;
-      this.scene.backgroundIntensity = nightMode ? 0.45 : 0.78;
-      this.scene.environmentIntensity = nightMode ? 0.62 : 1.15;
-      if (this.scene.fog instanceof THREE.FogExp2) {
-        this.scene.fog.color.setHex(nightMode ? 0x0c1218 : 0x4b5661);
-        this.scene.fog.density = nightMode ? 0.014 : 0.0085;
-      }
-      this.sunLight.intensity = nightMode ? 1.25 : 2.65;
-      this.sunLight.color.setHex(nightMode ? 0x8eaad0 : 0xeef3f8);
-      this.hemiLight.intensity = nightMode ? 0.5 : 0.92;
-      this.renderer.toneMappingExposure = nightMode ? 1.05 : 1.22;
+      this.scene.environmentIntensity = nightMode ? 0.52 : 1.05;
     } catch (err) {
       console.warn('[RendererManager] HDRI load failed, keeping procedural lighting:', err);
     }
@@ -182,9 +193,9 @@ export class RendererManager {
   public setNightVision(enabled: boolean): void {
     this.nvgMode = enabled;
     if (this.scene.fog instanceof THREE.FogExp2) {
-      this.scene.fog.color.setHex(enabled ? 0x0a2e14 : 0x1b2127);
+      this.scene.fog.color.setHex(enabled ? 0x0a2e14 : this.nightMode ? 0x0b121b : 0x525e68);
     }
-    this.renderer.toneMappingExposure = enabled ? 1.48 : 1.08;
+    this.renderer.toneMappingExposure = enabled ? 1.52 : this.nightMode ? 1.12 : 1.20;
   }
 
   public isNightVision(): boolean {
@@ -193,8 +204,7 @@ export class RendererManager {
 
   public setPreset(id: ThermalPresetId): void {
     this.preset = THERMAL_PRESETS[id];
-    const fastRec = new URLSearchParams(window.location.search).get('fastRec') === '1';
-    this.dynamicScale = fastRec ? 0.55 : 1.0;
+    this.dynamicScale = 1.0;
     this.applyPixelRatio();
 
     // Update shadow map budget
@@ -248,7 +258,7 @@ export class RendererManager {
 
   public render(camera: THREE.Camera, frameDeltaMs: number): void {
     if (this.fastRecActive) {
-      this.upgradeFastRecMaterials();
+      this.upgradeHdRecPhongMaterials();
     }
     this.renderer.render(this.scene, camera);
     const renderInfo = this.renderer.info.render as unknown as { drawCalls?: number; calls: number; triangles: number };
@@ -277,23 +287,35 @@ export class RendererManager {
     }
   }
 
-  private upgradeFastRecMaterials(): void {
+  private upgradeHdRecPhongMaterials(): void {
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh || !mesh.material) return;
+      // Save double CPU vertex skinning in shadow pass on distant enemies during software-VM capture
+      if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+        mesh.castShadow = false;
+      }
       const convert = (m: THREE.Material): THREE.Material => {
         if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
           const s = m as THREE.MeshStandardMaterial;
-          return new THREE.MeshLambertMaterial({
+          // Respect PBR roughness physically so matte fabric/polymer/EOTech never blows out like plastic!
+          const smooth = Math.max(0, 1 - s.roughness);
+          const specStrength = Math.min(0.42, smooth * smooth * (0.18 + s.metalness * 0.34));
+          const shininess = Math.max(6, Math.round(6 + smooth * smooth * 56));
+          return new THREE.MeshPhongMaterial({
             color: s.color,
             map: s.map,
+            specular: new THREE.Color().setScalar(specStrength),
+            shininess,
             emissive: s.emissive,
+            emissiveMap: s.emissiveMap,
             emissiveIntensity: s.emissiveIntensity,
             transparent: s.transparent,
             opacity: s.opacity,
             side: s.side,
             vertexColors: s.vertexColors,
-            fog: s.fog
+            fog: s.fog,
+            depthWrite: s.depthWrite
           });
         }
         return m;
@@ -315,7 +337,7 @@ export class RendererManager {
 
   private applyPixelRatio(): void {
     const base = Math.min(window.devicePixelRatio || 1, this.preset.maxPixelRatio);
-    this.renderer.setPixelRatio(Math.max(this.fastRecActive ? 0.5 : 0.65, base * this.dynamicScale));
+    this.renderer.setPixelRatio(this.fastRecActive ? 0.9 : Math.max(0.75, base * this.dynamicScale));
   }
 
   public getStats(): RendererStats {

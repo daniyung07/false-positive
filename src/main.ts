@@ -132,6 +132,7 @@ async function bootstrap(): Promise<void> {
     },
     onToggleLighting: () => {
       nightStorm = !nightStorm;
+      player.flashlightOn = nightStorm;
       hud.setLightingUI(nightStorm);
       const url = nightStorm
         ? assets.resolveUrl('assets/hdri/st_peters_square_night_1k.hdr')
@@ -278,6 +279,7 @@ async function bootstrap(): Promise<void> {
     },
     setNightStorm: async (night: boolean) => {
       nightStorm = night;
+      player.flashlightOn = night;
       hud.setLightingUI(night);
       const url = night
         ? assets.resolveUrl('assets/hdri/st_peters_square_night_1k.hdr')
@@ -319,7 +321,8 @@ async function bootstrap(): Promise<void> {
     humans,
     director,
     sector,
-    input
+    input,
+    physics
   };
 
   // =========================================================================
@@ -335,6 +338,7 @@ async function bootstrap(): Promise<void> {
     const frameDeltaMs = dt * 1000;
     timeSec += dt;
     audio.simClockSec += dt;
+    audio.combatAudioEnabled = appState === 'playing';
 
     input.touch.setCameraMode(cameraCtrl.mode);
     input.touch.syncVisibility(
@@ -355,6 +359,7 @@ async function bootstrap(): Promise<void> {
       cameraCtrl.perspCamera.position.set(Math.cos(ang) * 44, 24, Math.sin(ang) * 34);
       cameraCtrl.perspCamera.lookAt(0, 1.5, -4);
       sector.updateVisuals(timeSec, 42, false);
+      rendererMgr.atmosphere.update(dt, timeSec, cameraCtrl.perspCamera.position, rendererMgr.sunLight);
       rendererMgr.updateSunTarget(new THREE.Vector3(0, 0, 0));
       if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs);
       return;
@@ -380,6 +385,7 @@ async function bootstrap(): Promise<void> {
         player.rigged.root.position.copy(turntableOrigin);
         player.rigged.root.rotation.y = timeSec * 0.72;
         player.rigged.mixer.update(dt);
+        assets.applyTacticalAimPose(player.rigged, -0.04, 0, false);
       }
 
       cameraCtrl.perspCamera.fov = 34;
@@ -387,6 +393,7 @@ async function bootstrap(): Promise<void> {
       cameraCtrl.perspCamera.position.set(turntableOrigin.x, turntableOrigin.y + 1.52, turntableOrigin.z + 4.15);
       cameraCtrl.perspCamera.lookAt(turntableOrigin.x, turntableOrigin.y + 1.02, turntableOrigin.z);
       sector.updateVisuals(timeSec, 42, false);
+      rendererMgr.atmosphere.update(dt, timeSec, cameraCtrl.perspCamera.position, rendererMgr.sunLight);
       rendererMgr.updateSunTarget(turntableOrigin);
       if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs);
       return;
@@ -432,38 +439,40 @@ async function bootstrap(): Promise<void> {
             a.takeDamage((1 - d / 8.5) * 260, 'PLAYER_IMMUNE', player.profile.callsign, a.position, false, 1.5);
           }
         }
-      }
+      },
+      cameraCtrl.activeCamera.position
     );
 
     zombies.update(dt, physics);
     humans.update(dt, physics, timeSec, scannerRangeMult);
     director.update(dt, player, timeSec);
+    rendererMgr.atmosphere.update(dt, timeSec, cameraCtrl.activeCamera.position, rendererMgr.sunLight);
 
     if (!skipRender) {
-      // Zero-allocation camera frustum culling for off-screen rigged actors (massive mobile GPU & battery win)
+      // Zero-allocation camera frustum culling (keeps dying actors visible while crumpling!)
       cameraCtrl.activeCamera.updateMatrixWorld();
       cullProjMatrix.multiplyMatrices(cameraCtrl.activeCamera.projectionMatrix, cameraCtrl.activeCamera.matrixWorldInverse);
       cullFrustum.setFromProjectionMatrix(cullProjMatrix);
       for (let i = 0; i < zombies.agents.length; i++) {
         const z = zombies.agents[i];
         if (!z.rigged) continue;
-        if (!z.alive) {
+        if (!z.alive && z.deathTimer <= 0) {
           z.rigged.root.visible = false;
           continue;
         }
         cullSphere.center.set(z.position.x, z.position.y + 1.05, z.position.z);
-        cullSphere.radius = 2.1;
+        cullSphere.radius = 2.2;
         z.rigged.root.visible = cullFrustum.intersectsSphere(cullSphere);
       }
       for (let i = 0; i < humans.agents.length; i++) {
         const h = humans.agents[i];
         if (!h.rigged) continue;
-        if (!h.alive) {
+        if (!h.alive && h.deathTimer <= 0) {
           h.rigged.root.visible = false;
           continue;
         }
         cullSphere.center.set(h.position.x, h.position.y + 1.05, h.position.z);
-        cullSphere.radius = 2.1;
+        cullSphere.radius = 2.2;
         h.rigged.root.visible = cullFrustum.intersectsSphere(cullSphere);
       }
 

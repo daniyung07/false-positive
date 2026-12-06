@@ -495,24 +495,69 @@ export class AIDirector {
 
   private createPickup(kind: PickupEntity['kind'], pos: THREE.Vector3, id: string, logIndex?: number): void {
     const g = new THREE.Group();
-    const color = kind === 'biodrive' ? 0x26e8ff : kind === 'radiolog' ? 0xffb833 : 0x44e66c;
-    const mat = new THREE.MeshStandardMaterial({
-      color,
-      emissive: color,
-      emissiveIntensity: 1.4,
-      roughness: 0.25,
-      metalness: 0.6
-    });
-    const core = new THREE.Mesh(
-      kind === 'biodrive'
-        ? new THREE.OctahedronGeometry(0.46, 0)
-        : kind === 'radiolog'
-        ? new THREE.BoxGeometry(0.38, 0.52, 0.24)
-        : new THREE.BoxGeometry(0.68, 0.44, 0.52),
-      mat
+    const accentColor = kind === 'biodrive' ? 0x26e8ff : kind === 'radiolog' ? 0xffb833 : 0x52e078;
+
+    if (kind === 'supply') {
+      // Grounded military olive hardcase ammo/med crate with brushed metallic latches & subtle stencil cross
+      const caseMat = new THREE.MeshStandardMaterial({ color: 0x354231, roughness: 0.72, metalness: 0.25 });
+      const metalMat = new THREE.MeshStandardMaterial({ color: 0x1e2328, roughness: 0.42, metalness: 0.8 });
+      const crossMat = new THREE.MeshStandardMaterial({ color: 0xd9382c, emissive: 0x55120d, emissiveIntensity: 0.4, roughness: 0.5 });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.36, 0.48), caseMat);
+      body.position.y = 0.2;
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.08, 0.52), metalMat);
+      lid.position.y = 0.4;
+      const crossA = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.02, 0.06), crossMat);
+      crossA.position.y = 0.45;
+      const crossB = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 0.2), crossMat);
+      crossB.position.y = 0.45;
+      g.add(body, lid, crossA, crossB);
+    } else if (kind === 'biodrive') {
+      // Armored titanium cryo Bio-Drive canister with glowing cyan sample core
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x28323c, roughness: 0.35, metalness: 0.85 });
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: 0x26e8ff,
+        emissive: 0x16c8ee,
+        emissiveIntensity: 1.8,
+        roughness: 0.15
+      });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.25, 0.14, 10), frameMat);
+      base.position.y = 0.14;
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 10), frameMat);
+      top.position.y = 0.62;
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.38, 10), coreMat);
+      core.position.y = 0.38;
+      g.add(base, top, core);
+    } else {
+      // Rugged military field radio transceiver with whip antenna & amber LED
+      const radioMat = new THREE.MeshStandardMaterial({ color: 0x2a2f34, roughness: 0.68, metalness: 0.45 });
+      const ledMat = new THREE.MeshStandardMaterial({ color: 0xffb833, emissive: 0xff9811, emissiveIntensity: 1.8 });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.18), radioMat);
+      body.position.y = 0.24;
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.58, 6), radioMat);
+      ant.position.set(0.1, 0.68, 0);
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.04), ledMat);
+      led.position.set(0, 0.38, 0.09);
+      g.add(body, ant, led);
+    }
+
+    // Subtle thin holographic ground locator ring (readable without looking like a glowing Minecraft cube!)
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.48, 0.56, 20),
+      new THREE.MeshBasicMaterial({
+        color: accentColor,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
     );
-    g.add(core);
-    g.position.set(pos.x, 0.55, pos.z);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.04;
+    g.add(ring);
+
+    g.position.set(pos.x, 0.02, pos.z);
     this.scene.add(g);
 
     this.pickups.push({

@@ -284,21 +284,18 @@ body {
 .reticle-cross.ads-tps .rt-left { left: calc(50% - 11px); width: 7px; }
 .reticle-cross.ads-tps .rt-right { left: calc(50% + 4px); width: 7px; }
 
-/* FPP Holographic Red-Dot ADS Ring */
+/* FPP Holographic Red-Dot ADS: let the real 3D EOTech glass reticle shine cleanly without double circles! */
 .reticle-cross.ads-holo {
-  border: 1.5px solid rgba(255, 70, 56, 0.88);
-  border-radius: 50%;
-  width: 36px;
-  height: 36px;
-  box-shadow: inset 0 0 10px rgba(255, 65, 50, 0.22);
+  border: none;
+  box-shadow: none;
 }
 .reticle-cross.ads-holo .rt-tick {
   opacity: 0;
 }
 .reticle-cross.ads-holo .reticle-dot {
   background: #ff4238;
-  width: 4.5px;
-  height: 4.5px;
+  width: 3.5px;
+  height: 3.5px;
   box-shadow: 0 0 8px rgba(255, 66, 56, 0.95);
 }
 

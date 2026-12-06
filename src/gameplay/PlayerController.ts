@@ -8,6 +8,7 @@ import type { PhysicsWorld } from '../engine/PhysicsWorld';
 import type { UnifiedInput } from '../input/UnifiedInput';
 import type { CameraController } from './CameraController';
 import type { CombatActor, FactionMatrix } from './FactionMatrix';
+import { buildDetailedFpsViewmodel, type FpsWeaponRig } from './ViewmodelBuilder';
 
 export interface WeaponRuntimeState {
   id: WeaponId;
@@ -31,7 +32,7 @@ export class PlayerController {
 
   public flares = 3;
   public medkits = 2;
-  public flashlightOn = true;
+  public flashlightOn = false;
   public nvgActive = false;
   public tacticalPulseTimer = 0;
   public steadyBreathTimer = 0;
@@ -60,7 +61,7 @@ export class PlayerController {
   private cameraCtrl: CameraController;
 
   private activeWeaponWorldModel: THREE.Group | null = null;
-  private activeWeaponFpsModel: THREE.Group | null = null;
+  private activeWeaponFpsRig: FpsWeaponRig | null = null;
   private currentAnim = 'Idle';
   private verticalVel = 0;
   private grounded = true;
@@ -82,6 +83,9 @@ export class PlayerController {
   private readonly _aimOrigin = new THREE.Vector3();
   private readonly _aimDir = new THREE.Vector3();
   private readonly _muzzlePos = new THREE.Vector3();
+  private readonly _ejectPos = new THREE.Vector3();
+  private readonly _camUp = new THREE.Vector3(0, 1, 0);
+  private readonly _camRight = new THREE.Vector3();
   private readonly _hitPoint = new THREE.Vector3();
   private readonly _flareVel = new THREE.Vector3();
   private readonly _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.15);
@@ -200,8 +204,8 @@ export class PlayerController {
     this.rigged = this.assets.instantiateRiggedActor(gltf, {
       tint: this.profile.visual.armorTint,
       scale: 1.0,
-      roughness: 0.65,
-      metalness: 0.25,
+      roughness: 0.88,
+      metalness: 0.08,
       castShadow: true
     });
     this.assets.decorateSurvivorKit(this.rigged, this.profile);
@@ -217,9 +221,9 @@ export class PlayerController {
       this.activeWeaponWorldModel.parent.remove(this.activeWeaponWorldModel);
       this.assets.disposeObjectHierarchy(this.activeWeaponWorldModel);
     }
-    if (this.activeWeaponFpsModel && this.activeWeaponFpsModel.parent) {
-      this.activeWeaponFpsModel.parent.remove(this.activeWeaponFpsModel);
-      this.assets.disposeObjectHierarchy(this.activeWeaponFpsModel);
+    if (this.activeWeaponFpsRig && this.activeWeaponFpsRig.root.parent) {
+      this.activeWeaponFpsRig.root.parent.remove(this.activeWeaponFpsRig.root);
+      this.assets.disposeObjectHierarchy(this.activeWeaponFpsRig.root);
     }
 
     this.activeWeaponWorldModel = this.assets.buildWeaponModel(weaponId);
@@ -227,9 +231,10 @@ export class PlayerController {
       this.rigged.weaponSocket.add(this.activeWeaponWorldModel);
     }
 
-    this.activeWeaponFpsModel = this.assets.buildWeaponModel(weaponId);
-    this.activeWeaponFpsModel.scale.setScalar(1.0);
-    this.cameraCtrl.fpsViewmodelAnchor.add(this.activeWeaponFpsModel);
+    this.activeWeaponFpsRig = buildDetailedFpsViewmodel(weaponId, this.profile.visual.armorTint);
+    this.cameraCtrl.fpsHipOffset.copy(this.activeWeaponFpsRig.hipOffset);
+    this.cameraCtrl.fpsAdsOffset.copy(this.activeWeaponFpsRig.adsOffset);
+    this.cameraCtrl.fpsViewmodelAnchor.add(this.activeWeaponFpsRig.root);
   }
 
   public syncVisibilityForCamera(mode: CameraController['mode']): void {
@@ -553,7 +558,7 @@ export class PlayerController {
       this.activateSurvivorPerk(input);
     }
 
-    // 14. Update Rigged Survivor Animation & Flashlight
+    // 14. Update Rigged Survivor Animation, Procedural TPP Shoulder-Aim & Flashlight
     if (this.rigged) {
       this.rigged.root.position.copy(this.position);
       this.rigged.root.rotation.y = this.yaw;
@@ -565,6 +570,26 @@ export class PlayerController {
         this.currentAnim = targetAnim;
       }
       this.rigged.mixer.update(dt * (st.crouch || this.slideTimer > 0 ? 0.72 : 1.0));
+      // Raise rifle cleanly to tactical shoulder-aim stance in TPP so gun points at target instead of the floor!
+      this.assets.applyTacticalAimPose(
+        this.rigged,
+        this.cameraCtrl.pitch,
+        this.cameraCtrl.recoilPitch,
+        st.crouch || this.slideTimer > 0
+      );
+    }
+
+    // Update detailed First-Person Viewmodel (recoil kick, reload mag tilt, muzzle flash star, sway)
+    if (this.activeWeaponFpsRig) {
+      const reloadRatio = this.reloadTimer > 0 ? THREE.MathUtils.clamp(this.reloadTimer / wSpec.reloadTime, 0, 1) : 0;
+      this.activeWeaponFpsRig.update(
+        dt,
+        this.cameraCtrl.recoilPitch,
+        reloadRatio,
+        st.ads,
+        moveMag,
+        timeSec
+      );
     }
 
     // Update weapon-mounted flashlight
@@ -717,7 +742,6 @@ export class PlayerController {
     if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
       this.cameraCtrl.perspCamera.getWorldPosition(this._aimOrigin);
       this.cameraCtrl.perspCamera.getWorldDirection(this._aimDir);
-      // In TPS, step ray origin forward past the player's shoulder plane so nearby walls behind you never block center crosshair shots
       if (this.cameraCtrl.mode === 'tps') {
         const toPlayer =
           (this.position.x - this._aimOrigin.x) * this._aimDir.x +
@@ -730,17 +754,30 @@ export class PlayerController {
       this._aimDir.copy(this.forward);
     }
 
-    // Visual tracer muzzle point
-    if (this.cameraCtrl.mode === 'fps' && this.activeWeaponFpsModel) {
-      const m = this.activeWeaponFpsModel.getObjectByName('muzzle');
-      if (m) m.getWorldPosition(this._muzzlePos);
-      else this._muzzlePos.copy(this._aimOrigin).addScaledVector(this._aimDir, 0.7);
+    // Exact visual tracer muzzle & brass shell ejection coordinates
+    if (this.cameraCtrl.mode === 'fps' && this.activeWeaponFpsRig) {
+      this.activeWeaponFpsRig.triggerFlash(1.0);
+      this.activeWeaponFpsRig.muzzle.getWorldPosition(this._muzzlePos);
+      if (wSpec.id !== 'compound_bow') {
+        this.activeWeaponFpsRig.ejectionPort.getWorldPosition(this._ejectPos);
+        this._camRight.crossVectors(this._aimDir, this._camUp).normalize();
+        this.vfx.spawnShellCasing(this._ejectPos, this._camRight, this._camUp);
+      }
     } else {
-      this._muzzlePos.set(
-        this.position.x + this.forward.x * 0.72,
-        this.position.y + 1.38,
-        this.position.z + this.forward.z * 0.72
-      );
+      const worldMuzzle = this.activeWeaponWorldModel?.getObjectByName('muzzle');
+      if (worldMuzzle) {
+        worldMuzzle.getWorldPosition(this._muzzlePos);
+      } else {
+        this._muzzlePos.set(
+          this.position.x + this.forward.x * 0.78,
+          this.position.y + 1.42,
+          this.position.z + this.forward.z * 0.78
+        );
+      }
+      if (wSpec.id !== 'compound_bow') {
+        this._camRight.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+        this.vfx.spawnShellCasing(this._muzzlePos, this._camRight, this._camUp);
+      }
     }
 
     const baseSpread = (isAds ? wSpec.adsSpreadRad : wSpec.spreadRad) * (this.steadyBreathTimer > 0 ? 0.25 : 1.0);
@@ -766,7 +803,6 @@ export class PlayerController {
         const a = this.factions.actors[i];
         if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
 
-        // Closest point on ray to enemy center
         const cx = a.position.x;
         const cy = a.position.y + a.height * 0.55;
         const cz = a.position.z;
@@ -787,14 +823,12 @@ export class PlayerController {
         if (horizDist <= hitRadius && withinY) {
           bestDist = proj;
           hitActor = a;
-          // Headshot test: upper 25% of hitbox OR tight center shot in elevated/ortho ADS
           const elevatedPrecision =
             (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho') &&
             isAds &&
             horizDist < a.radius * 0.58;
           isHeadshot = py >= a.position.y + a.height * 0.74 || elevatedPrecision;
 
-          // Ballistic Shield Enforcer blocks frontal shots cleanly!
           if (a.hasFrontalShield) {
             const incomingDot = -(dir.x * a.forward.x + dir.z * a.forward.z);
             blockedByShield = incomingDot > 0.45 && !isHeadshot && wSpec.category !== 'shotgun';
@@ -805,11 +839,17 @@ export class PlayerController {
       }
 
       const endPoint = this._aimOrigin.clone().addScaledVector(dir, bestDist);
-      this.vfx.spawnTracer(this._muzzlePos, endPoint, wSpec.tracerColor, p === 0 && wSpec.muzzleFlash);
+      const showWorldFlash = p === 0 && wSpec.muzzleFlash && this.cameraCtrl.mode !== 'fps';
+      this.vfx.spawnTracer(this._muzzlePos, endPoint, wSpec.tracerColor, showWorldFlash);
+      if (p === 0 && wSpec.muzzleFlash && this.cameraCtrl.mode === 'fps') {
+        this.vfx.muzzleLight.position.copy(this._muzzlePos);
+        this.vfx.muzzleLight.color.setHex(0xffbc58);
+        this.vfx.muzzleLight.intensity = 8.5;
+      }
 
       if (hitActor) {
         if (blockedByShield) {
-          this.vfx.spawnBurst(endPoint, 0xffe488, 6, 5.5, 0.7);
+          this.vfx.spawnBurst(endPoint, 0xffd266, 7, 6.2, 0.7);
           hitActor.takeDamage(wSpec.damage * 0.12, 'PLAYER_IMMUNE', this.profile.callsign, endPoint, false, wSpec.staggerPower * 0.3);
         } else {
           let dmg = wSpec.damage;
@@ -821,7 +861,8 @@ export class PlayerController {
           if (isHeadshot) anyHeadshot = true;
         }
       } else if (wallDist < wSpec.range) {
-        this.vfx.spawnBurst(endPoint, 0xd9c9a8, 4, 3.6, 0.6);
+        this.vfx.spawnBurst(endPoint, 0xffc864, 5, 5.2, 0.65);
+        if (p < 2) this.vfx.spawnImpactDecal(endPoint, dir);
       }
     }
 
