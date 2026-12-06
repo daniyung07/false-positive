@@ -327,6 +327,9 @@ async function bootstrap(): Promise<void> {
   // =========================================================================
   let lastPerfMs = performance.now();
   let timeSec = 0;
+  const cullFrustum = new THREE.Frustum();
+  const cullProjMatrix = new THREE.Matrix4();
+  const cullSphere = new THREE.Sphere();
 
   function stepSimulationAndRender(dt: number, skipRender = false): void {
     const frameDeltaMs = dt * 1000;
@@ -437,6 +440,33 @@ async function bootstrap(): Promise<void> {
     director.update(dt, player, timeSec);
 
     if (!skipRender) {
+      // Zero-allocation camera frustum culling for off-screen rigged actors (massive mobile GPU & battery win)
+      cameraCtrl.activeCamera.updateMatrixWorld();
+      cullProjMatrix.multiplyMatrices(cameraCtrl.activeCamera.projectionMatrix, cameraCtrl.activeCamera.matrixWorldInverse);
+      cullFrustum.setFromProjectionMatrix(cullProjMatrix);
+      for (let i = 0; i < zombies.agents.length; i++) {
+        const z = zombies.agents[i];
+        if (!z.rigged) continue;
+        if (!z.alive) {
+          z.rigged.root.visible = false;
+          continue;
+        }
+        cullSphere.center.set(z.position.x, z.position.y + 1.05, z.position.z);
+        cullSphere.radius = 2.1;
+        z.rigged.root.visible = cullFrustum.intersectsSphere(cullSphere);
+      }
+      for (let i = 0; i < humans.agents.length; i++) {
+        const h = humans.agents[i];
+        if (!h.rigged) continue;
+        if (!h.alive) {
+          h.rigged.root.visible = false;
+          continue;
+        }
+        cullSphere.center.set(h.position.x, h.position.y + 1.05, h.position.z);
+        cullSphere.radius = 2.1;
+        h.rigged.root.visible = cullFrustum.intersectsSphere(cullSphere);
+      }
+
       rendererMgr.updateSunTarget(player.position);
       rendererMgr.render(cameraCtrl.activeCamera, frameDeltaMs);
       minimap.render(player, factions, director, timeSec);

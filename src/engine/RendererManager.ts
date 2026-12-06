@@ -73,6 +73,7 @@ export class RendererManager {
   public async init(): Promise<void> {
     const params = new URLSearchParams(window.location.search);
     const fastRec = params.get('fastRec') === '1';
+    this.fastRecActive = fastRec;
 
     // Thermal Guardrail #1: WebGPURenderer (three/webgpu) with automatic WebGL2 fallback + material-first opaque sort
     try {
@@ -117,12 +118,12 @@ export class RendererManager {
 
     this.renderer.shadowMap.enabled = !fastRec;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = fastRec ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     if (fastRec) {
-      this.dynamicScale = 0.58;
+      this.dynamicScale = 0.65;
     }
     this.applyPixelRatio();
     this.renderer.setSize(this.container.clientWidth || window.innerWidth, this.container.clientHeight || window.innerHeight);
@@ -146,8 +147,21 @@ export class RendererManager {
         this.currentEnvTex.dispose();
       }
       this.currentEnvTex = hdr;
-      this.scene.environment = hdr;
       this.scene.background = hdr;
+      if (this.fastRecActive) {
+        this.scene.environment = null;
+        this.scene.backgroundBlurriness = 0;
+        this.scene.backgroundIntensity = nightMode ? 0.55 : 0.92;
+        if (this.scene.fog instanceof THREE.FogExp2) {
+          this.scene.fog.color.setHex(nightMode ? 0x0c141f : 0x566473);
+          this.scene.fog.density = nightMode ? 0.013 : 0.0075;
+        }
+        this.sunLight.intensity = nightMode ? 1.55 : 2.35;
+        this.sunLight.color.setHex(nightMode ? 0x8eb0dc : 0xf4f7fa);
+        this.hemiLight.intensity = nightMode ? 0.72 : 1.15;
+        return;
+      }
+      this.scene.environment = hdr;
       this.scene.backgroundBlurriness = 0.06;
       this.scene.backgroundIntensity = nightMode ? 0.45 : 0.78;
       this.scene.environmentIntensity = nightMode ? 0.62 : 1.15;
@@ -229,7 +243,12 @@ export class RendererManager {
   private lastDrawCalls = 0;
   private lastTriangles = 0;
 
+  private fastRecActive = false;
+
   public render(camera: THREE.Camera, frameDeltaMs: number): void {
+    if (this.fastRecActive) {
+      this.upgradeFastRecMaterials();
+    }
     this.renderer.render(this.scene, camera);
     const renderInfo = this.renderer.info.render as unknown as { drawCalls?: number; calls: number; triangles: number };
     const dc = typeof renderInfo.drawCalls === 'number' && renderInfo.drawCalls > 0 ? renderInfo.drawCalls : renderInfo.calls;
@@ -245,8 +264,7 @@ export class RendererManager {
       this.fpsSamples = 0;
       this.fpsTimer = 0;
 
-      const fastRec = new URLSearchParams(window.location.search).get('fastRec') === '1';
-      if (!fastRec) {
+      if (!this.fastRecActive) {
         if (this.rollingFrameMs > HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH && this.dynamicScale > this.preset.minDynamicScale) {
           this.dynamicScale = Math.max(this.preset.minDynamicScale, this.dynamicScale - 0.05);
           this.applyPixelRatio();
@@ -258,10 +276,45 @@ export class RendererManager {
     }
   }
 
+  private upgradeFastRecMaterials(): void {
+    this.scene.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.material) return;
+      const convert = (m: THREE.Material): THREE.Material => {
+        if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+          const s = m as THREE.MeshStandardMaterial;
+          return new THREE.MeshLambertMaterial({
+            color: s.color,
+            map: s.map,
+            emissive: s.emissive,
+            emissiveIntensity: s.emissiveIntensity,
+            transparent: s.transparent,
+            opacity: s.opacity,
+            side: s.side,
+            vertexColors: s.vertexColors,
+            fog: s.fog
+          });
+        }
+        return m;
+      };
+      if (Array.isArray(mesh.material)) {
+        let changed = false;
+        const next = mesh.material.map((m) => {
+          const nm = convert(m);
+          if (nm !== m) changed = true;
+          return nm;
+        });
+        if (changed) mesh.material = next;
+      } else {
+        const nm = convert(mesh.material);
+        if (nm !== mesh.material) mesh.material = nm;
+      }
+    });
+  }
+
   private applyPixelRatio(): void {
-    const fastRec = new URLSearchParams(window.location.search).get('fastRec') === '1';
     const base = Math.min(window.devicePixelRatio || 1, this.preset.maxPixelRatio);
-    this.renderer.setPixelRatio(Math.max(fastRec ? 0.5 : 0.65, base * this.dynamicScale));
+    this.renderer.setPixelRatio(Math.max(this.fastRecActive ? 0.5 : 0.65, base * this.dynamicScale));
   }
 
   public getStats(): RendererStats {
