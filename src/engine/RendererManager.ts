@@ -151,14 +151,15 @@ export class RendererManager {
       if (this.fastRecActive) {
         this.scene.environment = null;
         this.scene.backgroundBlurriness = 0;
-        this.scene.backgroundIntensity = nightMode ? 0.55 : 0.92;
+        this.scene.backgroundIntensity = nightMode ? 0.58 : 0.96;
         if (this.scene.fog instanceof THREE.FogExp2) {
-          this.scene.fog.color.setHex(nightMode ? 0x0c141f : 0x566473);
-          this.scene.fog.density = nightMode ? 0.013 : 0.0075;
+          this.scene.fog.color.setHex(nightMode ? 0x0c141f : 0x5d6c7a);
+          this.scene.fog.density = nightMode ? 0.012 : 0.0068;
         }
-        this.sunLight.intensity = nightMode ? 1.55 : 2.35;
-        this.sunLight.color.setHex(nightMode ? 0x8eb0dc : 0xf4f7fa);
-        this.hemiLight.intensity = nightMode ? 0.72 : 1.15;
+        this.sunLight.intensity = nightMode ? 1.85 : 2.65;
+        this.sunLight.color.setHex(nightMode ? 0x99bce8 : 0xf7faff);
+        this.hemiLight.groundColor.setHex(nightMode ? 0x1e2836 : 0x525c68);
+        this.hemiLight.intensity = nightMode ? 1.15 : 1.75;
         return;
       }
       this.scene.environment = hdr;
