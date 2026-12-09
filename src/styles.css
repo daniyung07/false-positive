@@ -1132,6 +1132,12 @@ body.touch-active .interact-prompt {
   padding: 9px 18px;
   font-size: 11px;
 }
+#hud.has-low-ammo .interact-prompt {
+  bottom: 156px;
+}
+body.touch-active #hud.has-low-ammo .interact-prompt {
+  bottom: 124px;
+}
 
 @keyframes gatePulse {
   0%, 100% { box-shadow: 0 0 16px rgba(60, 224, 120, 0.42), 0 4px 16px rgba(0, 0, 0, 0.55); }
@@ -1217,6 +1223,52 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
   z-index: 18;
 }
+
+/* Concise Floating +AMMO / Pickup Toast Pill (zero clutter when idle) */
+.pickup-toast {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  backdrop-filter: blur(5px);
+  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.55);
+  animation: pickupPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pickup-toast.visible {
+  display: inline-flex;
+}
+.pickup-toast.kind-ammo {
+  background: rgba(34, 24, 6, 0.88);
+  border: 1px solid rgba(250, 204, 21, 0.88);
+  color: #fef08a;
+  box-shadow: 0 0 14px rgba(250, 204, 21, 0.34), 0 3px 12px rgba(0, 0, 0, 0.52);
+}
+.pickup-toast.kind-medkit {
+  background: rgba(8, 28, 18, 0.88);
+  border: 1px solid rgba(74, 222, 128, 0.85);
+  color: #bbf7d0;
+}
+.pickup-toast.kind-supply {
+  background: rgba(8, 22, 30, 0.88);
+  border: 1px solid rgba(54, 215, 240, 0.85);
+  color: #cffafe;
+}
+@keyframes pickupPop {
+  0% { opacity: 0; transform: translateY(6px) scale(0.92); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 .hud-buffs {
   display: flex;
   flex-wrap: wrap;
@@ -1350,6 +1402,42 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
 .fill-antigen.surge { background: var(--accent-crimson); }
 .fill-stamina { background: linear-gradient(90deg, #8ecae6, #eaf7ff); }
 .fill-stamina.low { background: var(--accent-amber); }
+
+/* Sleek Low-Ammo Guidance Pill (directly above weapon tray; zero clutter when ammo is healthy!) */
+.low-ammo-pill {
+  display: none;
+  width: max-content;
+  max-width: 390px;
+  padding: 2.5px 9px;
+  border-radius: 999px;
+  background: rgba(34, 18, 6, 0.88);
+  border: 1px solid rgba(250, 189, 47, 0.88);
+  color: #fde68a;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.34), 0 2px 10px rgba(0, 0, 0, 0.55);
+  animation: lowAmmoHintPulse 1.3s ease-in-out infinite;
+}
+.low-ammo-pill.visible {
+  display: block;
+}
+@keyframes lowAmmoHintPulse {
+  0%, 100% {
+    border-color: rgba(250, 189, 47, 0.92);
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.38), 0 2px 10px rgba(0, 0, 0, 0.55);
+  }
+  50% {
+    border-color: rgba(255, 92, 74, 0.92);
+    box-shadow: 0 0 16px rgba(255, 92, 74, 0.42), 0 2px 10px rgba(0, 0, 0, 0.55);
+  }
+}
 
 /* Tappable Bottom-Center Weapon Tray (Also independently movable/scalable in Custom HUD Editor!) */
 .weapon-tray {
@@ -1538,7 +1626,7 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
 
 .turntable-grid {
   display: grid;
-  grid-template-columns: 282px 1fr 310px;
+  grid-template-columns: 282px 1fr 356px;
   grid-template-rows: minmax(0, 1fr);
   gap: 16px;
   flex: 1 1 0;
@@ -1610,8 +1698,9 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1.5px;
   min-width: 0;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 .arena-card:hover {
   background: rgba(255, 255, 255, 0.08);
@@ -1623,21 +1712,21 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
 .arena-card-title {
   font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 .arena-card-sub {
-  font-size: 9.5px;
+  font-family: var(--font-mono);
+  font-size: 8.8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.arena-size-badge {
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  color: var(--accent-cyan);
-  opacity: 0.9;
+.arena-card.active .arena-card-sub {
+  color: #f3d8a0;
 }
 
 .menu-tooltip {
@@ -1646,8 +1735,14 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
   color: #a6b8c6;
   background: rgba(8, 12, 16, 0.56);
   border-left: 2px solid rgba(226, 164, 59, 0.52);
-  padding: 3px 6px;
+  padding: 3.5px 7px;
   min-height: 22px;
+}
+.menu-tooltip.story-note {
+  border-left-color: var(--accent-green);
+  background: rgba(10, 28, 18, 0.72);
+  color: #d6fbe4;
+  font-weight: 600;
 }
 
 .select-card {
@@ -1657,51 +1752,131 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
   text-align: left;
   color: var(--text-main);
   cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
 }
 .select-card:hover {
   background: rgba(255, 255, 255, 0.07);
 }
 .select-card.active {
   border-color: var(--accent-amber);
-  background: rgba(226, 164, 59, 0.15);
+  background: rgba(226, 164, 59, 0.16);
 }
+
+/* 4 Super-Clear Plain-English Mode Cards */
 .select-card.mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2.5px;
+  padding: 7px 9px;
+  border-radius: 3px;
+}
+.select-card.mode-card.active {
+  border-color: var(--accent-amber);
+  background: rgba(226, 164, 59, 0.17);
+  box-shadow: inset 3px 0 0 var(--accent-amber);
+}
+.mode-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
 }
-.select-card.mode-card.recommended {
-  border-color: rgba(54, 215, 240, 0.45);
+.mode-card-desc {
+  font-size: 11px;
+  line-height: 1.28;
+  color: #b5c6d3;
+  font-weight: 500;
 }
-.select-card.mode-card.active.recommended {
-  border-color: var(--accent-amber);
+.select-card.mode-card.active .mode-card-desc {
+  color: #e6f0f7;
 }
-.mode-rec-badge {
+.mode-badge {
   font-family: var(--font-mono);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.08em;
-  padding: 1.5px 5px;
+  padding: 1.5px 5.5px;
   border-radius: 3px;
-  background: rgba(54, 215, 240, 0.18);
-  border: 1px solid rgba(54, 215, 240, 0.65);
-  color: #7eeeff;
   white-space: nowrap;
   flex-shrink: 0;
 }
-.mode-rec-badge.story {
+.mode-badge.badge-story {
   background: rgba(226, 164, 59, 0.22);
-  border-color: rgba(226, 164, 59, 0.72);
-  color: #ffe29e;
+  border: 1px solid rgba(226, 164, 59, 0.78);
+  color: #ffe3a0;
 }
+.mode-badge.badge-roam {
+  background: rgba(54, 215, 240, 0.18);
+  border: 1px solid rgba(54, 215, 240, 0.68);
+  color: #82f0ff;
+}
+.mode-badge.badge-waves {
+  background: rgba(224, 60, 50, 0.2);
+  border: 1px solid rgba(240, 92, 82, 0.72);
+  color: #ffb0aa;
+}
+.mode-badge.badge-extract {
+  background: rgba(60, 224, 120, 0.18);
+  border: 1px solid rgba(60, 224, 120, 0.68);
+  color: #9bf7be;
+}
+
 .select-card-title {
   font-size: 13px;
   font-weight: 700;
+  letter-spacing: 0.04em;
 }
 .select-card-sub {
   font-size: 10px;
   color: var(--text-muted);
+}
+
+/* Collapsible Story Options Toggle (collapsed by default to keep Deploy screen instant to read!) */
+.story-options-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5.5px 9px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(182, 200, 212, 0.2);
+  border-radius: 3px;
+  color: #bfd0dc;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.story-options-toggle:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(226, 164, 59, 0.55);
+  color: var(--text-main);
+}
+.story-options-toggle.expanded {
+  border-color: rgba(226, 164, 59, 0.68);
+  background: rgba(226, 164, 59, 0.1);
+  color: #ffe2a4;
+}
+.story-options-chevron {
+  display: inline-block;
+  font-size: 11px;
+  transition: transform 0.16s ease;
+}
+.story-options-toggle.expanded .story-options-chevron {
+  transform: rotate(90deg);
+}
+.story-options-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+}
+.story-options-panel[hidden] {
+  display: none;
 }
 
 .dossier-box {
@@ -1839,6 +2014,10 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
   border-color: var(--accent-green);
   color: var(--accent-green);
 }
+.btn-secondary.preset-lite {
+  border-color: var(--accent-cyan);
+  color: #82f0ff;
+}
 
 /* Pause / Thermal / Telemetry / Aiming / Custom HUD Modal */
 #pause-modal,
@@ -1942,6 +2121,37 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 6px;
+}
+.preset-row.preset-row-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.preset-card {
+  padding: 5.5px 6px;
+  text-align: center;
+  min-width: 0;
+}
+.preset-card .select-card-title {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.preset-card .select-card-sub {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  margin-top: 1.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#btn-preset-lite.active {
+  border-color: var(--accent-cyan);
+  background: rgba(54, 215, 240, 0.16);
+}
+#btn-preset-cool.active {
+  border-color: var(--accent-green);
+  background: rgba(60, 224, 120, 0.16);
 }
 .btn-customize-hud {
   width: 100%;
@@ -2696,6 +2906,8 @@ body.hud-editing #milestone-banner,
 body.hud-editing #world-waypoint,
 body.hud-editing #damage-radar,
 body.hud-editing #interact-prompt,
+body.hud-editing #hud-low-ammo-pill,
+body.hud-editing #hud-pickup-toast,
 body.hud-editing .equip-icons {
   display: none !important;
 }
@@ -2762,7 +2974,7 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     font-size: 19px;
   }
   .turntable-grid {
-    grid-template-columns: 266px 1fr 306px;
+    grid-template-columns: 256px 1fr 336px;
     gap: 10px;
     margin: 5px 0;
   }
@@ -2834,6 +3046,21 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     bottom: 8px;
     gap: 3px;
   }
+  .pickup-toast {
+    font-size: 8.5px;
+    padding: 2px 8px;
+    max-width: 184px;
+  }
+  .low-ammo-pill {
+    width: 100%;
+    max-width: 184px;
+    white-space: normal;
+    border-radius: 6px;
+    padding: 2.5px 5px;
+    font-size: 7.5px;
+    line-height: 1.18;
+    letter-spacing: 0.03em;
+  }
   .vitals-compact {
     padding: 3px 6px 4px;
   }
@@ -2866,6 +3093,9 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     max-width: 210px;
     padding: 6px 13px;
     font-size: 10px;
+  }
+  #hud.has-low-ammo .interact-prompt {
+    bottom: 122px;
   }
   .zone-banner {
     top: 10px;
@@ -2907,14 +3137,22 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     font-size: 11.5px;
   }
   .turntable-grid {
-    grid-template-columns: 274px 1fr 314px;
+    grid-template-columns: 256px 1fr 346px;
     gap: 8px;
     margin: 4px 0;
   }
   .menu-col {
-    padding: 7px 8px;
-    gap: 4px;
+    padding: 5px 7px;
+    gap: 3px;
     max-height: 100%;
+  }
+  .nav-subsec {
+    padding: 1px 2px;
+    margin: 0;
+    gap: 2px;
+  }
+  .section-label {
+    font-size: 8.8px;
   }
   .survivor-list {
     gap: 3px;
@@ -2923,37 +3161,48 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     padding: 4px 7px;
   }
   .select-card-title {
-    font-size: 11.5px;
+    font-size: 10.6px;
   }
   .select-card-sub {
-    font-size: 9px;
+    font-size: 8.6px;
   }
   .arena-card {
-    padding: 4px 5px;
+    padding: 3px 5px;
   }
   .arena-card-title {
-    font-size: 10.5px;
+    font-size: 9.8px;
     letter-spacing: 0.02em;
   }
   .arena-card-sub {
-    font-size: 8.5px;
+    font-size: 7.6px;
   }
-  .arena-size-badge {
-    font-size: 8px;
-  }
-  /* Compact 2-column mode grid so all 5 modes fit without clipping! */
+  /* Crisp 4-card vertical stack: all 4 plain-English modes + collapsed Story Options drawer fit cleanly above fold on 844×390! */
   .mode-list {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
-  .mode-list .mode-card:first-child {
-    grid-column: 1 / -1;
+  .select-card.mode-card {
+    padding: 2.5px 6px;
+    gap: 1px;
+  }
+  .mode-card-desc {
+    font-size: 8.5px;
+    line-height: 1.13;
+  }
+  .mode-badge {
+    font-size: 7px;
+    padding: 1px 4px;
+  }
+  .story-options-toggle {
+    padding: 3px 6px;
+    font-size: 8.6px;
   }
   .menu-tooltip {
-    font-size: 9.5px;
-    padding: 2.5px 5px;
-    min-height: 18px;
+    font-size: 8.5px;
+    line-height: 1.14;
+    padding: 1.5px 5px;
+    min-height: 14px;
   }
   .dossier-box {
     padding-top: 5px;
@@ -3010,7 +3259,7 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
   }
 }
 
-/* Ultra-Short Phone Landscape (844×390): keep ASSIST: OFF/STD/HIGH + 1-TAP ADS single-row ABOVE fold! */
+/* Ultra-Short Phone Landscape (844×390): keep 3 thermal presets + ASSIST + 1-TAP ADS single-row ABOVE fold! */
 @media (max-height: 440px) {
   .modal-settings-card > .modal-head {
     padding: 6px 12px;
@@ -3021,6 +3270,20 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
   }
   .settings-col {
     gap: 4px;
+  }
+  .preset-row.preset-row-3 {
+    gap: 4px;
+  }
+  .preset-card {
+    padding: 4px 4px;
+  }
+  .preset-card .select-card-title {
+    font-size: 9.5px;
+    letter-spacing: 0.03em;
+  }
+  .preset-card .select-card-sub {
+    font-size: 7.5px;
+    margin-top: 1px;
   }
   .btn-customize-hud {
     padding: 6px 8px;

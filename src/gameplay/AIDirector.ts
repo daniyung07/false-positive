@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import storyData from '../data/storyModules.json';
 import type { HumanClassId, ZombieCategoryId } from '../config/enemies';
+import { WEAPONS } from '../config/weapons';
 import type { AudioManager } from '../engine/AudioManager';
 import type { VFXPool } from '../engine/ObjectPool';
 import type {
@@ -42,11 +43,30 @@ export interface ActiveWaypoint {
 
 type StoryVoiceRole = 'player_male' | 'player_female' | 'aegis' | 'overwatch' | 'soldier';
 
-type VoiceAudioBridge = AudioManager & {
-  speakVoiceLine?: (text: string, voiceRole: StoryVoiceRole, interrupt?: boolean) => void;
+type VoiceAudioBridge = Omit<AudioManager, 'speakVoiceLine'> & {
+  speakVoiceLine?: (
+    text: string,
+    voiceRole: StoryVoiceRole,
+    interrupt?: boolean,
+    clipId?: string
+  ) => void;
   stopVoice?: () => void;
   playRadioChirp?: (style?: 'comms' | 'aegis' | 'overwatch') => void;
 };
+
+type PlayerAmmoBridge = PlayerController & {
+  grantAmmoPack?: (fraction?: number, showToast?: boolean, toastLabel?: string) => void;
+  topUpAmmoToMin?: (minRatio: number) => void;
+  isLowAmmo?: boolean;
+};
+
+function normalizeSurvivorClipPrefix(survivorId: string): 'marcus' | 'elena' | 'leo' | 'talia' | 'jax' {
+  const lower = survivorId.toLowerCase();
+  if (lower === 'elena' || lower === 'leo' || lower === 'talia' || lower === 'jax') {
+    return lower;
+  }
+  return 'marcus';
+}
 
 function sanitizeRadioForSpeech(raw: string): string {
   return raw
@@ -221,6 +241,12 @@ export interface PickupEntity {
   collected: boolean;
   logIndex?: number;
   phase: number;
+  /** True for permanent Armory Ammo Resupply Crates that restock automatically on simulation time. */
+  isArmoryCrate?: boolean;
+  /** Remaining simulation-time seconds until an Armory Ammo Crate restocks (pauses cleanly when paused). */
+  respawnTimer?: number;
+  /** True for transient combat loot dropped by defeated enemies (recycled in-place at pool cap). */
+  isEnemyDrop?: boolean;
 }
 
 export interface DirectorStateView {
@@ -284,6 +310,9 @@ const BLACKOUT_EXTRACTION_DURATION_SEC = 45;
 const UPLINK_DURATION_SEC =
   (storyData as { uplinkDurationSec?: number }).uplinkDurationSec ?? 35;
 const MAX_RADIO_ARCHIVE = 40;
+const ARMORY_CRATE_RESPAWN_SEC = 25.0;
+const MAX_ACTIVE_ENEMY_AMMO_DROPS = 22;
+const MAX_ACTIVE_ENEMY_MEDKIT_DROPS = 12;
 // Strict Dual-Boss Extraction / Ending Climax minion caps (8Z + 4H + Specimen-0 + Commander Vance = 14 actors max -> <= 100 DC!)
 const MAX_ACTIVE_ZOMBIES_CLIMAX = 8;
 const MAX_ACTIVE_HUMANS_CLIMAX = 4;
@@ -294,7 +323,7 @@ const MAX_ACTIVE_HUMANS_CLIMAX = 4;
  * - Dedicated Arcade Modes (Endless Siege, Crossfire Warzone + Free-Roam Transit, Blackout Containment, Scavenge & Extraction)
  * - Live zero-alloc 3D Objective Waypoints (`getActiveWaypoint`) & Milestone Banners (`onMilestoneBanner`)
  * - Interactive world Terminals, Breakers, Signal Jammers, Relays, Helipad Extraction Flare, and Illuminated East Transit Gates
- * - Spoken radio/intercom & solo survivor internal monologue audio beats with leak-free timer cleanup.
+ * - Guaranteed Purge Corps ammo drops, adaptive Infected drops, 25s respawning Armory Ammo Crates & Edge Neural TTS voice cues.
  */
 export class AIDirector {
   public mode: GameModeId = 'story_campaign';
@@ -345,6 +374,8 @@ export class AIDirector {
   private elapsedSec = 0;
   private crateDropCounter = 0;
   private waveSupplyCounter = 0;
+  private enemyDropCounter = 0;
+  private readonly lootDroppedIds = new Set<string>();
 
   // Multi-chapter finite Halo campaign, transit gate & personalized narrative state
   private storyStage2Spawned = false;
@@ -372,6 +403,7 @@ export class AIDirector {
 
   // Zero-allocation scratch vectors, interactable prompt, active 3D waypoint & InstancedMesh pickup transform buffers
   private readonly _spawnPos = new THREE.Vector3();
+  private readonly _dropPos = new THREE.Vector3();
   private readonly _flareOrigin = new THREE.Vector3();
   private readonly _flareVel = new THREE.Vector3();
   private readonly _convoyDropOffset = new THREE.Vector3();
@@ -426,7 +458,7 @@ export class AIDirector {
     this.zombies = zombies;
     this.humans = humans;
     this.factions = factions;
-    this.audio = audio as VoiceAudioBridge;
+    this.audio = audio as unknown as VoiceAudioBridge;
     this.vfx = vfx;
 
     this.activeChapter = this.chapterForArena(arena.id);
@@ -441,6 +473,7 @@ export class AIDirector {
       if (spec.id === 'specimen0' && this.view.extractionActive) {
         this.finaleSpecimenKilled = true;
       }
+      this.processNewlyDeadZombies();
     };
     this.humans.onHumanKilled = (spec, killerFaction) => {
       if (killerFaction === 'PLAYER_IMMUNE') {
@@ -451,6 +484,7 @@ export class AIDirector {
       if (spec.id === 'warden' && this.view.extractionActive) {
         this.finaleWardenKilled = true;
       }
+      this.processNewlyDeadHumans();
     };
     this.zombies.onBossPhase2 = (bossPos) => {
       if (this.finaleBossesEliminated || this.view.endingChoicesAvailable || this.view.victory) return;
@@ -486,7 +520,9 @@ export class AIDirector {
       this.emitRadio(
         `[PURGE RADIO · VANCE] Smoke deployed at ${stageLabel} armor — hold your fire lanes and terminate!`,
         'COMMANDER VANCE',
-        true
+        true,
+        false,
+        'warden_reinforce'
       );
       this.vfx.spawnShockwaveRing(pos, 7.5, 0xffaa28, 0.55);
       this.factions.emitSound(pos, 42, 1.4, 'PURGE_CORPS', false);
@@ -718,7 +754,8 @@ export class AIDirector {
     rawMsg: string,
     explicitSender?: string,
     speak = true,
-    interrupt = false
+    interrupt = false,
+    clipId?: string
   ): void {
     let sender = explicitSender ?? 'COMMS';
     const tagMatch = rawMsg.match(/^\[([^\]]+)\]/);
@@ -744,7 +781,7 @@ export class AIDirector {
       const cleanSpeech = sanitizeRadioForSpeech(rawMsg);
       if (cleanSpeech) {
         if (typeof this.audio.speakVoiceLine === 'function') {
-          this.audio.speakVoiceLine(cleanSpeech, voiceRole, interrupt);
+          this.audio.speakVoiceLine(cleanSpeech, voiceRole, interrupt, clipId);
         } else {
           const chirp = resolveChirpStyle(voiceRole);
           if (chirp) this.audio.playRadioChirp?.(chirp);
@@ -756,12 +793,180 @@ export class AIDirector {
     }
   }
 
+  private isPlayerLowAmmo(player: PlayerController | null): boolean {
+    if (!player) return false;
+    const bridge = player as PlayerAmmoBridge;
+    if (typeof bridge.isLowAmmo === 'boolean') {
+      return bridge.isLowAmmo;
+    }
+    const w = player.weapons[player.activeSlot];
+    const spec = w ? WEAPONS[w.id] : undefined;
+    if (!w || !spec) return false;
+    const totalMax = spec.magSize + spec.maxReserve;
+    return totalMax > 0 && w.mag + w.reserve < totalMax * 0.25;
+  }
+
+  private topUpPlayerAmmo(minRatio = 0.75): void {
+    const p = this.lastPlayerRef as PlayerAmmoBridge | null;
+    if (!p) return;
+    if (typeof p.topUpAmmoToMin === 'function') {
+      p.topUpAmmoToMin(minRatio);
+      return;
+    }
+    for (let i = 0; i < p.weapons.length; i++) {
+      const w = p.weapons[i];
+      const spec = WEAPONS[w.id];
+      if (!spec) continue;
+      const minRes = Math.ceil(spec.maxReserve * minRatio);
+      if (w.reserve < minRes) w.reserve = minRes;
+      if (w.mag < spec.magSize) w.mag = spec.magSize;
+    }
+  }
+
+  /**
+   * Spawns a glowing enemy drop ('ammo' or 'medkit') inside our existing 5 InstancedMeshes (0 extra DC!),
+   * reusing collected drop slots or recycling the oldest active drop when at pool cap.
+   */
+  private spawnEnemyDrop(kind: 'ammo' | 'medkit', worldPos: THREE.Vector3): void {
+    this.getOrCreateSharedAssets();
+    const x = this.clampX(worldPos.x);
+    const z = this.clampZ(worldPos.z);
+    const baseY = this.arena.getGroundHeight(x, z);
+    const maxActive = kind === 'ammo' ? MAX_ACTIVE_ENEMY_AMMO_DROPS : MAX_ACTIVE_ENEMY_MEDKIT_DROPS;
+
+    // 1. Prefer reusing an already-collected enemy drop slot in-place (zero heap growth!)
+    let recycleSlot: PickupEntity | null = null;
+    let oldestActiveSlot: PickupEntity | null = null;
+    let activeCount = 0;
+    for (let i = 0; i < this.pickups.length; i++) {
+      const p = this.pickups[i];
+      if (!p.isEnemyDrop || p.kind !== kind) continue;
+      if (p.collected) {
+        if (!recycleSlot) recycleSlot = p;
+      } else {
+        activeCount++;
+        if (!oldestActiveSlot) oldestActiveSlot = p;
+      }
+    }
+
+    const target = recycleSlot ?? (activeCount >= maxActive ? oldestActiveSlot : null);
+    if (target) {
+      target.pos.set(x, baseY, z);
+      target.baseY = baseY;
+      target.collected = false;
+      target.phase = (++this.enemyDropCounter) * 0.75;
+    } else {
+      this._dropPos.set(x, baseY, z);
+      const ent = this.createPickup(kind, this._dropPos, `enemy_drop_${kind}_${++this.enemyDropCounter}`);
+      ent.isEnemyDrop = true;
+    }
+    this.syncPickupInstances(this.elapsedSec);
+  }
+
+  /**
+   * 100% of killed Purge Corps soldiers drop a glowing yellow AMMO PACK at their exact death spot
+   * (Commander Vance also drops a bonus Trauma Medkit!).
+   */
+  private processNewlyDeadHumans(): void {
+    const list = this.humans.agents;
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      if (a.alive || a.deathTimer <= 0 || this.lootDroppedIds.has(a.id)) continue;
+      this.lootDroppedIds.add(a.id);
+      this.spawnEnemyDrop('ammo', a.position);
+      if (a.spec.isBoss) {
+        this._dropPos.set(a.position.x + 0.95, a.position.y, a.position.z);
+        this.spawnEnemyDrop('medkit', this._dropPos);
+      }
+    }
+  }
+
+  /**
+   * Infected drop rules:
+   * - 100% for Armored Brutes, Bio-Spitters, and Specimen-0 (Boss drops BOTH Ammo + Medkit!)
+   * - 85% for standard Infected whenever player is low on ammo (35% otherwise)
+   */
+  private processNewlyDeadZombies(): void {
+    const list = this.zombies.agents;
+    const player = this.lastPlayerRef;
+    const lowAmmo = this.isPlayerLowAmmo(player);
+    const lowHp = Boolean(player && player.hp < player.maxHp * 0.6);
+
+    for (let i = 0; i < list.length; i++) {
+      const a = list[i];
+      if (a.alive || a.deathTimer <= 0 || this.lootDroppedIds.has(a.id)) continue;
+      this.lootDroppedIds.add(a.id);
+
+      if (a.spec.isBoss) {
+        this.spawnEnemyDrop('ammo', a.position);
+        this._dropPos.set(a.position.x + 1.0, a.position.y, a.position.z);
+        this.spawnEnemyDrop('medkit', this._dropPos);
+        continue;
+      }
+
+      const isPriority = a.spec.id === 'brute' || a.spec.id === 'spitter';
+      const dropChance = isPriority ? 1.0 : lowAmmo ? 0.85 : 0.35;
+      if (Math.random() <= dropChance) {
+        const dropKind: 'ammo' | 'medkit' = lowAmmo
+          ? Math.random() < 0.88
+            ? 'ammo'
+            : 'medkit'
+          : lowHp
+          ? Math.random() < 0.55
+            ? 'medkit'
+            : 'ammo'
+          : Math.random() < 0.72
+          ? 'ammo'
+          : 'medkit';
+        this.spawnEnemyDrop(dropKind, a.position);
+      }
+    }
+  }
+
+  /**
+   * Spawns 2 permanent glowing Armory Ammo Resupply Crates (near Player Spawn Annex & Central Hub)
+   * on EVERY arena and EVERY mode; each restocks automatically 25s after pickup in simulation time.
+   */
+  private spawnArenaArmoryCrates(): void {
+    let coords: Array<[number, number]>;
+    if (this.arena.id === 'ward5') {
+      coords = [
+        [-37.5, 2.5], // West Observation Annex right ahead of spawn
+        [-2.0, 7.2]   // Central Glass Nurse Station hub south corridor
+      ];
+    } else if (this.arena.id === 'sector7') {
+      coords = [
+        [-39.0, -4.5], // West Annex Staging beside entry
+        [1.5, 1.0]     // Central Switchyard main EVAC lane
+      ];
+    } else if (this.arena.id === 'sektor9') {
+      coords = [
+        [-50.5, 3.5], // West Loading Bay right ahead of spawn
+        [-5.0, 0.0]   // Central Turbine Hall directly under overhead crane
+      ];
+    } else {
+      coords = [
+        [this.clampX(this.arena.playerSpawn.x + 3.5), this.clampZ(this.arena.playerSpawn.z + 2.5)],
+        [0, 0]
+      ];
+    }
+
+    for (let i = 0; i < coords.length; i++) {
+      const [ax, az] = coords[i];
+      this._dropPos.set(ax, this.arena.getGroundHeight(ax, az), az);
+      const crate = this.createPickup('ammo', this._dropPos, `armory_crate_${i}`);
+      crate.isArmoryCrate = true;
+      crate.respawnTimer = 0;
+    }
+  }
+
   public reset(): void {
     this.runGeneration++;
     this.waveSpawning = false;
     this.clearAllTimers();
     this.audio.stopVoice?.();
     this.clearPickups();
+    this.lootDroppedIds.clear();
     this.setConvoyBeaconVisible(false);
     this.convoySprinters.length = 0;
     this.convoySprintersSpawned = false;
@@ -1318,7 +1523,11 @@ export class AIDirector {
     }
   }
 
-  private unlockTransitGateWithFeedback(radioMsg: string, sender = 'DR. VOSS · RADIO'): void {
+  private unlockTransitGateWithFeedback(
+    radioMsg: string,
+    sender = 'DR. VOSS · RADIO',
+    clipId = 'aegis_gate_open'
+  ): void {
     const gate = this.arena.transitGate;
     if (!gate || gate.unlocked) return;
     gate.setUnlocked(true);
@@ -1327,7 +1536,7 @@ export class AIDirector {
     this.audio.playPickup();
     this.vfx.spawnShockwaveRing(gate.position, 10.5, 0x22ff7a, 0.85);
     this.factions.emitSound(gate.position, 44, 1.3, 'PLAYER_IMMUNE', false);
-    this.emitRadio(radioMsg, sender, true, true);
+    this.emitRadio(radioMsg, sender, true, true, clipId);
   }
 
   private spawnChapter1Stage2Encounter(): void {
@@ -1445,7 +1654,8 @@ export class AIDirector {
           `[AEGIS INTERCOM] Power grid restored (${activeCount}/${total})! Extraction Helipad beacons online — sprint to the LZ!`,
           'AEGIS INTERCOM',
           true,
-          true
+          true,
+          'aegis_gate_open'
         );
       } else {
         this.view.objectiveTitle = `BLACKOUT CONTAINMENT — BREAKERS ${activeCount}/${total}`;
@@ -1500,7 +1710,8 @@ export class AIDirector {
         this.fireMilestoneBanner('NEXT LEVEL UNLOCKED', 'ENTER EAST AMBULANCE GATE → SECTOR 7', '#34d399');
         this.unlockTransitGateWithFeedback(
           '[DR. VOSS · RADIO] Lockdown broken and gate powered! The East Ambulance Gate is green and open — clear the courtyard and enter the gate into Sector 7!',
-          'DR. VOSS · RADIO'
+          'DR. VOSS · RADIO',
+          'aegis_gate_open'
         );
         this.spawnChapter1Stage3CourtyardAmbush();
       } else if (nurseDone) {
@@ -1516,7 +1727,8 @@ export class AIDirector {
           '[AEGIS INTERCOM] Nurse Console override detected! Purge breach squad entering South Triage while North Morgue containment fails!',
           'AEGIS INTERCOM',
           true,
-          true
+          true,
+          'aegis_scanner_alert'
         );
         this.spawnChapter1Stage2Encounter();
       } else {
@@ -1564,7 +1776,8 @@ export class AIDirector {
           '[DR. VOSS · RADIO] Yellow Zone Bio-Scanner Relay is offline! Reinforcements are clashing in the yard — push north into the Red Freight Depot for my Bio-Drive!',
           'DR. VOSS · RADIO',
           true,
-          true
+          true,
+          'voss_ch2'
         );
         this.spawnChapter2Stage2Reinforcements();
       }
@@ -1602,7 +1815,8 @@ export class AIDirector {
         '[EVAC-09 PILOT · RADIO] Both signal jammers are dead! Clear radar lock — sprint to the East Crane Helipad and ignite your extraction flare!',
         'EVAC-09 PILOT · RADIO',
         true,
-        true
+        true,
+        'voss_ch3'
       );
     } else {
       const remaining = northDown ? 'South Catwalk Signal Jammer' : 'North Catwalk Signal Jammer';
@@ -1631,7 +1845,8 @@ export class AIDirector {
     this.fireMilestoneBanner('NEXT LEVEL UNLOCKED', 'ENTER EAST FREIGHT SPUR → SEKTOR-9', '#34d399');
     this.unlockTransitGateWithFeedback(
       '[DR. VOSS · RADIO] Bio-Drive secured and scanner relay dead! The East Armored Freight Gate is open — enter the rail spur to advance into Sektor-9 Foundry!',
-      'DR. VOSS · RADIO'
+      'DR. VOSS · RADIO',
+      'aegis_gate_open'
     );
   }
 
@@ -1693,14 +1908,16 @@ export class AIDirector {
 
   /**
    * Continues an active Story Campaign (or Crossfire Free-Roam) seamlessly on a newly mounted arena
-   * without resetting kills, score, or radio archive!
+   * without resetting kills, score, or radio archive — and tops up ammo to >= 75% so Mission 2 & 3 never start dry!
    */
   public async advanceToChapter(
     arena: ArenaData,
     chapter: 1 | 2 | 3,
-    survivorId: string
+    survivorId: string,
+    player?: PlayerController
   ): Promise<void> {
     this.clearAllTimers();
+    if (player) this.lastPlayerRef = player;
     const savedScore = this.view.score;
     const savedLogs = this.view.radioLogsCollected;
     const savedArchive = this.view.radioArchive.slice(0, MAX_RADIO_ARCHIVE);
@@ -1710,6 +1927,9 @@ export class AIDirector {
     this.setArena(arena);
     this.reset();
     const gen = this.runGeneration;
+
+    // Guarantee >= 75% reserve ammo + topped-up magazines when advancing to Chapter 2 or Chapter 3!
+    this.topUpPlayerAmmo(0.75);
 
     this.zombies.clearAll();
     this.humans.clearAll();
@@ -1743,6 +1963,9 @@ export class AIDirector {
         ? 1
         : Math.max(1, Math.min(3, this.arena.bioDrivePoints.length || 3));
     this.view.bioDrivesTotal = bioTotal;
+
+    // Spawn 2 permanent glowing Armory Ammo Resupply Crates (restock every 25s) on EVERY arena & mode!
+    this.spawnArenaArmoryCrates();
 
     // Spawn supply caches across the active arena
     for (let i = 0; i < this.arena.supplyPoints.length; i++) {
@@ -1806,7 +2029,9 @@ export class AIDirector {
       this.emitRadio(
         '[AEGIS INTERCOM] Containment power grid offline! Night Stalkers loose in the dark — restore all 3 breakers to call Medevac extraction!',
         'AEGIS INTERCOM',
-        true
+        true,
+        false,
+        'aegis_scanner_alert'
       );
     } else if (mode === 'scavenge_extraction') {
       this.view.objectiveTitle = `SCAVENGE & EXTRACTION — 0/${bioTotal} BIO-DRIVES`;
@@ -2213,7 +2438,8 @@ export class AIDirector {
         `[MEDEVAC-05 PILOT · RADIO] Power beacons locked! Descending to Courtyard LZ — hold perimeter for ${holdDur} seconds!`,
         'MEDEVAC-05 PILOT · RADIO',
         true,
-        true
+        true,
+        'pilot_inbound'
       );
     } else if (isStory) {
       const ch3 = this.getChapterData(3);
@@ -2229,14 +2455,14 @@ export class AIDirector {
         `DEFEAT VANCE & SPECIMEN-0 OR HOLD LZ (${holdDur}s)`,
         '#ef4444'
       );
-      this.emitRadio(act3.radioCue, 'EVAC-09 PILOT · RADIO', true, true);
+      this.emitRadio(act3.radioCue, 'EVAC-09 PILOT · RADIO', true, true, 'pilot_inbound');
     } else {
       const act3 = storyData.coreSpine[2];
       this.view.objectiveTitle = 'HOLD EXTRACTION LZ — EVAC INBOUND';
       this.view.objectiveDetail = act3.objective;
       this.view.objectiveText = `EVAC HOLD ${holdDur}s`;
       this.fireMilestoneBanner('EXTRACTION FLARE LIT', `HOLD HELIPAD LZ FOR ${holdDur} SECONDS`, '#f59e0b');
-      this.emitRadio(act3.radioCue, 'EVAC-09 PILOT · RADIO', true, true);
+      this.emitRadio(act3.radioCue, 'EVAC-09 PILOT · RADIO', true, true, 'pilot_inbound');
     }
     this.view.objectiveProgress = 0;
 
@@ -2492,7 +2718,11 @@ export class AIDirector {
       this.transitCooldown = Math.max(0, this.transitCooldown - dt);
     }
 
-    // 0. Solo Survivor Personal Stakes internal monologue (fires strictly in live gameplay using live activeSurvivorId!)
+    // Fallback kill-drop sweep (catches any death path not already handled by kill callbacks -> 0 missed drops!)
+    this.processNewlyDeadHumans();
+    this.processNewlyDeadZombies();
+
+    // 0. Solo Survivor Personal Stakes internal monologue (uses survivor's own distinct Edge Neural TTS clip!)
     if (this.survivorStakesQueued && !this.survivorStakesPlayed && this.elapsedSec >= 2.2) {
       this.survivorStakesPlayed = true;
       const liveId = player.profile.id || this.activeSurvivorId;
@@ -2501,7 +2731,8 @@ export class AIDirector {
       const line = briefs[liveId];
       if (line) {
         const charNarr = this.getCharacterNarrative(liveId);
-        this.emitRadio(line, charNarr?.callsign ?? player.profile.callsign, true, false);
+        const stakeClipId = `${normalizeSurvivorClipPrefix(liveId)}_stake`;
+        this.emitRadio(line, charNarr?.callsign ?? player.profile.callsign, true, false, stakeClipId);
       }
     }
 
@@ -2558,10 +2789,23 @@ export class AIDirector {
       this.phaseTimer = 0;
     }
 
-    // 2. Collect & animate batched InstancedMesh Pickups (Supply Caches, Bio-Drives, Radio Logs, Breakable Crate Drops)
+    // 2. Tick 25s Armory Crate respawns + collect & animate batched InstancedMesh Pickups (<= 5 DC total!)
+    const pBridge = player as PlayerAmmoBridge;
     for (let i = 0; i < this.pickups.length; i++) {
       const p = this.pickups[i];
-      if (p.collected) continue;
+      if (p.collected) {
+        if (p.isArmoryCrate) {
+          const nextTimer = (p.respawnTimer ?? ARMORY_CRATE_RESPAWN_SEC) - dt;
+          if (nextTimer <= 0) {
+            p.collected = false;
+            p.respawnTimer = 0;
+            this.vfx.spawnShockwaveRing(p.pos, 3.2, 0xf2c22e, 0.5);
+          } else {
+            p.respawnTimer = nextTimer;
+          }
+        }
+        continue;
+      }
 
       const dx = p.pos.x - player.position.x;
       const dz = p.pos.z - player.position.z;
@@ -2571,8 +2815,24 @@ export class AIDirector {
         if (p.kind === 'supply') {
           player.grantSupplyPack();
           this.view.score += 100;
-        } else if (p.kind === 'ammo' || p.kind === 'medkit') {
-          player.grantCrateDrop(p.kind);
+        } else if (p.kind === 'ammo') {
+          if (p.isArmoryCrate) {
+            p.respawnTimer = ARMORY_CRATE_RESPAWN_SEC;
+          }
+          const toastLabel = p.isArmoryCrate ? '+AMMO RESUPPLIED · ARMORY CRATE' : '+AMMO RESUPPLIED';
+          if (typeof pBridge.grantAmmoPack === 'function') {
+            pBridge.grantAmmoPack(p.isArmoryCrate ? 1.0 : 0.45, true, toastLabel);
+          } else {
+            player.grantCrateDrop('ammo');
+            if (p.isArmoryCrate) {
+              player.grantCrateDrop('ammo');
+            }
+            player.onStatusToast?.(toastLabel);
+          }
+          this.vfx.spawnBurst(p.pos, 0xf2c22e, 8, 3.6, 0.8);
+          this.view.score += p.isArmoryCrate ? 50 : 75;
+        } else if (p.kind === 'medkit') {
+          player.grantCrateDrop('medkit');
           this.view.score += 75;
         } else if (p.kind === 'biodrive') {
           this.view.bioDrivesCollected++;
@@ -2593,7 +2853,9 @@ export class AIDirector {
               this.emitRadio(
                 '[DR. VOSS · RADIO] Encrypted Freight Bio-Drive secured! Now sabotage the Yellow Zone Bio-Scanner Relay to unlock the Sektor-9 Freight Gate!',
                 'DR. VOSS · RADIO',
-                true
+                true,
+                false,
+                'voss_ch2'
               );
             }
           } else {
@@ -2629,8 +2891,11 @@ export class AIDirector {
           this.view.radioLogsCollected++;
           this.view.score += 250;
           this.audio.playPickup();
-          const logText = storyData.modules.mod_ghost_broadcast.logs[p.logIndex ?? 0];
-          if (logText) this.emitRadio(logText, 'DR. VOSS · RADIO', true);
+          const logIdx = p.logIndex ?? 0;
+          const logText = storyData.modules.mod_ghost_broadcast.logs[logIdx];
+          if (logText) {
+            this.emitRadio(logText, 'DR. VOSS · RADIO', true, false, logIdx === 0 ? 'voss_log1' : undefined);
+          }
         }
       }
     }
@@ -2804,7 +3069,8 @@ export class AIDirector {
             '[EVAC-09 PILOT · RADIO] Both Commander Vance and Specimen-0 are down! Touching down on the East Crane pad — make your call!',
             'EVAC-09 PILOT · RADIO',
             true,
-            true
+            true,
+            'pilot_touchdown'
           );
           if (this.modules.mod_branching_endings) {
             this.view.endingChoicesAvailable = true;
@@ -2841,7 +3107,8 @@ export class AIDirector {
             '[EVAC-09 PILOT · RADIO] Skids down on East Crane Helipad! Get to the LZ now!',
             'EVAC-09 PILOT · RADIO',
             true,
-            true
+            true,
+            'pilot_touchdown'
           );
         }
 
@@ -2967,19 +3234,19 @@ export class AIDirector {
       metalness: 0.38
     });
 
-    // 4. Tactical Ammo Can Drop — single merged vertex-colored BufferGeometry
+    // 4. Tactical Ammo Can Drop / Armory Crate — single merged vertex-colored BufferGeometry (high-visibility golden glow!)
     const ammoGeom = mergePickupParts([
-      xformPickupGeom(new THREE.BoxGeometry(0.48, 0.28, 0.28), 0, 0.18, 0, 0, 0, 0, 0x525e41),
-      xformPickupGeom(new THREE.BoxGeometry(0.5, 0.06, 0.08), 0, 0.34, 0, 0, 0, 0, 0xe8b842),
-      xformPickupGeom(new THREE.TorusGeometry(0.46, 0.026, 6, 20), 0, 0.04, 0, Math.PI / 2, 0, 0, 0xf2c22e)
+      xformPickupGeom(new THREE.BoxGeometry(0.5, 0.3, 0.3), 0, 0.19, 0, 0, 0, 0, 0x5c6844),
+      xformPickupGeom(new THREE.BoxGeometry(0.52, 0.08, 0.12), 0, 0.36, 0, 0, 0, 0, 0xffcc38),
+      xformPickupGeom(new THREE.TorusGeometry(0.5, 0.032, 6, 20), 0, 0.04, 0, Math.PI / 2, 0, 0, 0xffd23a)
     ]);
     const ammoMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
-      emissive: 0x4f3a08,
-      emissiveIntensity: 0.32,
-      roughness: 0.54,
-      metalness: 0.42
+      emissive: 0x9c7208,
+      emissiveIntensity: 0.68,
+      roughness: 0.44,
+      metalness: 0.36
     });
 
     // 5. Trauma Medkit Drop — single merged vertex-colored BufferGeometry
@@ -3117,6 +3384,7 @@ export class AIDirector {
       this._pickupPos.set(p.pos.x, bobY, p.pos.z);
       this._pickupEuler.set(0, timeSec * 1.8 + p.phase * 0.35, 0);
       this._pickupQuat.setFromEuler(this._pickupEuler);
+      this._pickupScale.setScalar(p.isArmoryCrate ? 1.28 : 1.0);
       this._pickupMat.compose(this._pickupPos, this._pickupQuat, this._pickupScale);
 
       this.sharedAssets.instancedMeshes[p.kind].setMatrixAt(slot, this._pickupMat);

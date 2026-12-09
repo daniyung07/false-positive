@@ -1533,6 +1533,39 @@ export class AssetLoader {
         xformGeom(new THREE.CylinderGeometry(0.011, 0.011, 0.022, 8), 0, 0.114, 0.055, 0, 0, 0, BRASS),
         xformGeom(new THREE.CylinderGeometry(0.025, 0.025, 0.008, 10), 0, 0.088, 0.275, Math.PI / 2, 0, 0, LENS)
       );
+    } else if (weaponId === 'vector_45') {
+      // Iconic 1-DC merged KRISS Vector .45 ACP (tall monolithic upper, angled Super-V counterweight lower,
+      // forward-canted extended .45 stick mag, low-bore shrouded barrel & compact folding stock)
+      const VECTOR_TAN = 0x9b8a6f;
+      parts.push(
+        // Tall monolithic upper receiver + top Picatinny rail
+        xformGeom(new THREE.BoxGeometry(0.05, 0.052, 0.30), 0, 0.020, 0.05, 0, 0, 0, STEEL),
+        xformGeom(new THREE.BoxGeometry(0.026, 0.008, 0.29), 0, 0.048, 0.05, 0, 0, 0, DARK_STEEL),
+        // Signature deep angled vertical Super-V lower housing / recoil block ahead of trigger!
+        xformGeom(new THREE.BoxGeometry(0.046, 0.112, 0.128), 0, -0.048, 0.135, 0.16, 0, 0, POLYMER),
+        xformGeom(new THREE.BoxGeometry(0.052, 0.048, 0.095), 0, -0.034, 0.135, 0.16, 0, 0, VECTOR_TAN),
+        // Forward shroud & ergonomic support foregrip section (aligns cleanly with Mixamo left support hand at z~0.23!)
+        xformGeom(new THREE.BoxGeometry(0.044, 0.068, 0.115), 0, -0.020, 0.235, 0, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.BoxGeometry(0.028, 0.068, 0.036), 0, -0.068, 0.235, 0.18, 0, 0, POLYMER),
+        // Low-axis barrel + iconic rectangular CRB/Osprey shroud-suppressor
+        xformGeom(new THREE.BoxGeometry(0.036, 0.042, 0.155), 0, -0.016, 0.360, 0, 0, 0, DARK_STEEL),
+        // Left-side charging handle
+        xformGeom(new THREE.BoxGeometry(0.020, 0.016, 0.038), 0.032, 0.022, 0.155, 0, 0, 0, POLYMER),
+        // Signature extended forward-angled .45 ACP stick magazine
+        xformGeom(new THREE.BoxGeometry(0.024, 0.175, 0.040), 0, -0.172, 0.158, 0.22, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.BoxGeometry(0.028, 0.022, 0.046), 0, -0.260, 0.178, 0.22, 0, 0, POLYMER),
+        // High rear pistol grip (centered cleanly on FIREARM_SOCKET_POS right palm!) + trigger guard
+        xformGeom(new THREE.BoxGeometry(0.034, 0.104, 0.044), 0, -0.072, -0.068, -0.28, 0, 0, POLYMER),
+        xformGeom(new THREE.BoxGeometry(0.016, 0.008, 0.090), 0, -0.056, 0.015, 0, 0, 0, POLYMER),
+        // Compact KRISS folding side-hinge skeletal stock
+        xformGeom(new THREE.BoxGeometry(0.048, 0.050, 0.036), 0, 0.016, -0.115, 0, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.BoxGeometry(0.020, 0.018, 0.185), 0, 0.028, -0.210, 0, 0, 0, POLYMER),
+        xformGeom(new THREE.BoxGeometry(0.016, 0.014, 0.185), 0, -0.016, -0.210, 0.14, 0, 0, POLYMER),
+        xformGeom(new THREE.BoxGeometry(0.040, 0.102, 0.028), 0, 0.004, -0.305, 0, 0, 0, DARK_STEEL),
+        // Compact low-profile open micro-reflex red-dot sight on top rail
+        xformGeom(new THREE.BoxGeometry(0.034, 0.032, 0.056), 0, 0.068, 0.025, 0, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.BoxGeometry(0.024, 0.018, 0.010), 0, 0.071, 0.046, 0, 0, 0, LENS)
+      );
     } else {
       parts.push(
         xformGeom(new THREE.BoxGeometry(0.048, 0.068, 0.28), 0, 0.008, 0.03, 0, 0, 0, STEEL),
@@ -1576,6 +1609,8 @@ export class AssetLoader {
     const muzzleZ =
       weaponId === 'glock17_sup'
         ? 0.38
+        : weaponId === 'vector_45'
+        ? 0.44
         : weaponId === 'mp5a3'
         ? 0.45
         : weaponId === 'compound_bow'
@@ -1587,7 +1622,13 @@ export class AssetLoader {
         : 0.72;
     muzzle.position.set(
       weaponId === 'compound_bow' ? -0.02 : 0,
-      weaponId === 'compound_bow' ? 0.042 : weaponId === 'remington_700' ? 0.026 : 0.016,
+      weaponId === 'compound_bow'
+        ? 0.042
+        : weaponId === 'remington_700'
+        ? 0.026
+        : weaponId === 'vector_45'
+        ? -0.016
+        : 0.016,
       muzzleZ
     );
     g.add(muzzle);
@@ -2175,8 +2216,11 @@ export class AssetLoader {
       if (actor.shieldPivot && actor.shieldPivot.parent) {
         actor.root.updateWorldMatrix(false, false);
         actor.shieldPivot.parent.updateWorldMatrix(true, false);
-        // Actor-local (0.11, 1.10, 0.53) leaves shins <0.52m visibly exposed, clears thighs/left hand across Idle/Walk/Run, & opens right firing notch!
-        _shieldDesiredMat.makeTranslation(0.11, 1.10, 0.53).premultiply(actor.root.matrixWorld);
+        // Scale shield offset cleanly with actor scale (1.06 -> 1.16) so shins stay exposed & visor/thighs never clip!
+        const shieldRatio = THREE.MathUtils.clamp((actor.baseScale || 1.06) / 1.06, 0.92, 1.25);
+        _shieldDesiredMat
+          .makeTranslation(0.11 * shieldRatio, 1.10 * shieldRatio, 0.53 * shieldRatio)
+          .premultiply(actor.root.matrixWorld);
         _shieldParentInv.copy(actor.shieldPivot.parent.matrixWorld).invert();
         _shieldLocalMat.multiplyMatrices(_shieldParentInv, _shieldDesiredMat);
         _shieldLocalMat.decompose(_shieldPos, _shieldQuat, _shieldScale);
@@ -2185,7 +2229,7 @@ export class AssetLoader {
         actor.shieldPivot.scale.copy(_shieldScale);
       }
     } else if (isPistol && !isReloading && actor.leftArmBone && actor.leftForeArmBone) {
-      // Talia suppressed Glock-17: bring support hand cleanly under pistol grip frame instead of grabbing hot suppressor!
+      // Suppressed Glock-17 two-handed pistol hold: support hand cleanly under grip frame
       actor.leftArmBone.rotation.y += 0.60;
       actor.leftArmBone.rotation.z -= 0.40;
       actor.leftForeArmBone.rotation.z += 0.80;
@@ -2234,6 +2278,41 @@ export class AssetLoader {
           actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
         }
       }
+    }
+  }
+
+  /**
+   * Immediately parents and aligns `actor.weaponSocket` onto the correct hand bone (LeftHand for Compound Bow,
+   * RightHand for firearms) at 1:1 world-meter scale so swapping weapons (e.g. Leo Bow <-> KRISS Vector .45)
+   * never shows a 1-frame hand mismatch on turntable, pause, or live combat!
+   */
+  public syncWeaponSocket(actor: RiggedActorInstance, weaponId: WorldWeaponModelId): void {
+    if (!actor.weaponSocket) return;
+    const invScale = 1 / Math.max(0.1, actor.baseScale || 1.0);
+    actor.weaponSocket.scale.set(invScale, invScale, invScale);
+    if (weaponId === 'compound_bow' && actor.leftHandBone) {
+      if (actor.weaponSocket.parent !== actor.leftHandBone) {
+        actor.leftHandBone.add(actor.weaponSocket);
+      }
+      actor.weaponSocket.position.copy(BOW_GRIP_LOCAL_POS).multiplyScalar(invScale);
+      actor.root.updateWorldMatrix(false, false);
+      actor.leftHandBone.updateWorldMatrix(true, false);
+      actor.root.getWorldQuaternion(_bowRootWorldQ);
+      actor.leftHandBone.getWorldQuaternion(_bowHandWorldQ);
+      _bowAimEuler.set(0, 0, 0, 'YXZ');
+      _bowDesiredActorQ.setFromEuler(_bowAimEuler);
+      _bowDesiredWorldQ.copy(_bowRootWorldQ).multiply(_bowDesiredActorQ);
+      actor.weaponSocket.quaternion.copy(_bowHandWorldQ).invert().multiply(_bowDesiredWorldQ);
+    } else if (actor.rightHandBone) {
+      if (actor.weaponSocket.parent !== actor.rightHandBone) {
+        actor.rightHandBone.add(actor.weaponSocket);
+      }
+      if (weaponId === 'glock17_sup') {
+        actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invScale);
+      } else {
+        actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
+      }
+      actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
     }
   }
 

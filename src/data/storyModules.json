@@ -38,6 +38,7 @@
         {
           "atSec": 0.0,
           "speaker": "AEGIS INTERCOM",
+          "clipId": "aegis_ch1",
           "line": "Attention Ward 5. Stage-2 capillary flare detected. Directive 9 is active — sealing all bulkheads. Purge sterilization team en route."
         },
         {
@@ -56,6 +57,7 @@
       },
       "transitionTitle": "ENTERING SECTOR 7",
       "transitionSubtitle": "Mission 2 · Quarantine Rail Switchyard",
+      "transitionClipId": "voss_ch2",
       "transitionRadio": "[DR. VOSS · RADIO] Ward 5 blast gate cleared! Push east along the ambulance highway into Sector 7 Urban Transit Yard."
     },
     {
@@ -69,11 +71,13 @@
         {
           "atSec": 0.0,
           "speaker": "PURGE RADIO · INTERCEPT",
+          "clipId": "aegis_ch2",
           "line": "Intercepted Sweep-2 channel: lone Ward 5 escapee confirmed inside Sector 7 Switchyard! Lock down the East Freight Spur and sweep every rail lane!"
         },
         {
           "atSec": 3.8,
           "speaker": "DR. VOSS · RADIO",
+          "clipId": "voss_ch2",
           "line": "Over encrypted radio: Infected and Purge troopers are tearing into each other across the switchyard. Sabotage the Yellow Zone Bio-Scanner Relay and pull my Bio-Drive from the Red Freight Depot!"
         }
       ],
@@ -87,6 +91,7 @@
       },
       "transitionTitle": "ENTERING SEKTOR-9 FOUNDRY",
       "transitionSubtitle": "Mission 3 · Protocol Zero & Dawn Extraction",
+      "transitionClipId": "voss_ch3",
       "transitionRadio": "[EVAC-09 PILOT · RADIO] We copy your freight gate breach! Push into Sektor-9 Foundry and kill both catwalk signal jammers so we can drop in for extraction."
     },
     {
@@ -100,11 +105,13 @@
         {
           "atSec": 0.0,
           "speaker": "AEGIS INTERCOM · VANCE",
+          "clipId": "aegis_ch3",
           "line": "No carrier leaves Sektor-9 alive. Hold both catwalk signal jammers online until dawn firebombing wipes this valley clean!"
         },
         {
           "atSec": 3.8,
           "speaker": "EVAC-09 PILOT · RADIO",
+          "clipId": "voss_ch3",
           "line": "EVAC-09 circling overhead — our avionics are blind! Climb the steel ramps to the North and South Upper Catwalks, kill BOTH Signal Jammers, then ignite the East Crane Yard flare!"
         }
       ],
@@ -118,6 +125,7 @@
       },
       "transitionTitle": "EXTRACTION LIFT-OFF",
       "transitionSubtitle": "EVAC-09 Ascending Above Sektor-9",
+      "transitionClipId": "pilot_touchdown",
       "transitionRadio": "[EVAC-09 PILOT · RADIO] Climbing out of Sektor-9 airspace — you made it out alive. Directive 9 is over."
     }
   ],

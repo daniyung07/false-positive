@@ -131,6 +131,30 @@ function makePositionedCylinder(
   return g;
 }
 
+/**
+ * Builds an exact sloped ramp slab along the X axis whose TOP surface runs linearly from
+ * `(x0, y0)` to `(x1, y1)` (`x1 > x0`), matching `getGroundHeight(x, z)` cleanly for NavMesh & BVH.
+ */
+function makeSlopedRampX(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  centerZ: number,
+  widthZ: number,
+  thickness = 0.26
+): THREE.BufferGeometry {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = Math.hypot(dx, dy) + 0.36; // Slight overlap at both ends prevents NavMesh voxel seams
+  const angle = Math.atan2(dy, dx);
+  const g = new THREE.BoxGeometry(len, thickness, widthZ);
+  g.translate(0, -thickness * 0.5, 0);
+  g.rotateZ(angle);
+  g.translate((x0 + x1) * 0.5, (y0 + y1) * 0.5, centerZ);
+  return g;
+}
+
 function applyUniformVertexColor(geom: THREE.BufferGeometry, colorHex: number): THREE.BufferGeometry {
   const count = geom.attributes.position.count;
   const colors = new Float32Array(count * 3);
@@ -312,10 +336,10 @@ function createQuarantineSignTexture(): THREE.CanvasTexture {
 
 /**
  * Builds flagship 160m x 120m Sector 7: "Urban Transit Yard"
- * - Complete BVH & NavMesh coverage (ground, roofs, barriers, railcars, Humvees, crates, barrels, watchtower ladders).
+ * - Complete BVH & NavMesh coverage (ground, roofs, barriers, railcars, Humvees, crates, barrels, walkable watchtower ramps).
  * - Rotated OBB colliders for angled Humvees, railcars, barriers, and crates.
  * - Ultra-lean draw-call budget (~27 static DC / ~31 DC with UH-60 Black Hawk active; down from 74 / 86 DC!).
- * - Interactive destructible explosive barrels & supply crates, shootable floodlights, 60 tactical cover nodes,
+ * - Interactive destructible explosive barrels & supply crates, shootable floodlights, 60+ tactical cover nodes,
  *   dynamic minimap features, PBR aoMap/metalnessMap with uv1, and leak-free dispose().
  */
 export function buildSector7Arena(
@@ -334,7 +358,42 @@ export function buildSector7Arena(
   };
   const helipadCenter = new THREE.Vector3(58, 0.35, -2);
 
+  // Yellow Zone Watchtowers (y = 5.25m) connected to ground by wide walkable sloped steel ramps (22.8 deg slope!)
+  const WATCHTOWER_Y = 5.25;
+  const WATCHTOWER_RAMP_RUN = 12.5;
+  const WATCHTOWER_HALF_DECK = 2.5;
+  const WATCHTOWER_RAMP_HALF_W = 1.5; // 3.0m wide steel ramp deck
+  const watchtowerSpecs: Array<{ x: number; z: number; rampDir: -1 | 1 }> = [
+    { x: -2, z: 34, rampDir: -1 }, // West sloped ramp: x = -17.0 (y=0) -> x = -4.5 (y=5.25)
+    { x: 34, z: 42, rampDir: 1 }   // East sloped ramp: x = 49.0 (y=0) -> x = 36.5 (y=5.25)
+  ];
+
   const getGroundHeight = (x: number, z: number): number => {
+    // Walkable Watchtower sniper decks (y = 5.25m) & sloped steel access ramps (y = 0 <-> 5.25m)
+    for (let i = 0; i < watchtowerSpecs.length; i++) {
+      const wt = watchtowerSpecs[i];
+      if (
+        Math.abs(x - wt.x) <= WATCHTOWER_HALF_DECK + 0.04 &&
+        Math.abs(z - wt.z) <= WATCHTOWER_HALF_DECK + 0.04
+      ) {
+        return WATCHTOWER_Y;
+      }
+      if (Math.abs(z - wt.z) <= WATCHTOWER_RAMP_HALF_W + 0.04) {
+        if (wt.rampDir === -1) {
+          const topX = wt.x - WATCHTOWER_HALF_DECK;
+          const footX = topX - WATCHTOWER_RAMP_RUN;
+          if (x >= footX && x <= topX) {
+            return ((x - footX) / WATCHTOWER_RAMP_RUN) * WATCHTOWER_Y;
+          }
+        } else {
+          const topX = wt.x + WATCHTOWER_HALF_DECK;
+          const footX = topX + WATCHTOWER_RAMP_RUN;
+          if (x >= topX && x <= footX) {
+            return ((footX - x) / WATCHTOWER_RAMP_RUN) * WATCHTOWER_Y;
+          }
+        }
+      }
+    }
     // Raised concrete helipad deck (24m x 24m centered at (58, -2), top at y = 0.35m)
     if (Math.abs(x - 58) <= 12.1 && Math.abs(z + 2) <= 12.1) {
       return 0.35;
@@ -741,44 +800,158 @@ export function buildSector7Arena(
     steelParts.push(makePositionedBox(0.45, 0.55, 28, tx, 6.0, -40));
   }
 
-  // ZONE C: YELLOW ZONE — PURGE CORPS OUTPOST (Watchtowers + Access Ladders + Bunkers)
-  const watchtowerCoords: Array<[number, number]> = [
-    [-2, 34],
-    [34, 42]
-  ];
+  // ZONE C: YELLOW ZONE — PURGE CORPS OUTPOST (Watchtowers + Walkable Sloped Steel Access Ramps + Bunkers)
   const watchtowerPerches: THREE.Vector3[] = [];
-  for (const [wx, wz] of watchtowerCoords) {
-    watchtowerPerches.push(new THREE.Vector3(wx, 5.25, wz));
+  const watchtowerRampProxyParts: THREE.BufferGeometry[] = [];
+  for (const wt of watchtowerSpecs) {
+    const wx = wt.x;
+    const wz = wt.z;
+    const dir = wt.rampDir; // -1 = ramp extends West (-X), +1 = ramp extends East (+X)
+    const topX = wx + dir * WATCHTOWER_HALF_DECK;
+    const footX = topX + dir * WATCHTOWER_RAMP_RUN;
+    const x0 = Math.min(footX, topX);
+    const x1 = Math.max(footX, topX);
+    const y0 = dir === -1 ? 0 : WATCHTOWER_Y;
+    const y1 = dir === -1 ? WATCHTOWER_Y : 0;
+
+    watchtowerPerches.push(new THREE.Vector3(wx, WATCHTOWER_Y, wz));
+
+    // Ground concrete plinth + 4 full-height corner steel columns + elevated concrete sniper deck (top at y = 5.25m)
     concreteParts.push(makePositionedBox(5.2, 0.45, 5.2, wx, 0.22, wz));
     for (const [ox, oz] of [[-2.1, -2.1], [2.1, -2.1], [-2.1, 2.1], [2.1, 2.1]]) {
-      steelParts.push(makePositionedBox(0.38, 6.6, 0.38, wx + ox, 3.3, wz + oz));
+      steelParts.push(makePositionedBox(0.38, 7.85, 0.38, wx + ox, 3.925, wz + oz));
     }
-    concreteParts.push(makePositionedBox(5.0, 0.3, 5.0, wx, 5.1, wz));
-    steelParts.push(makePositionedBox(5.0, 1.05, 0.25, wx, 5.75, wz - 2.38));
-    // South parapet split to leave clean access opening at ladder top
-    steelParts.push(makePositionedBox(1.85, 1.05, 0.25, wx - 1.58, 5.75, wz + 2.38));
-    steelParts.push(makePositionedBox(1.85, 1.05, 0.25, wx + 1.58, 5.75, wz + 2.38));
-    steelParts.push(makePositionedBox(0.25, 1.05, 5.0, wx - 2.38, 5.75, wz));
-    steelParts.push(makePositionedBox(0.25, 1.05, 5.0, wx + 2.38, 5.75, wz));
-    roofParts.push(makePositionedBox(5.6, 0.25, 5.6, wx, 7.6, wz));
+    // Cross-braced lower steel bay struts under deck (visual structural framing, 0 extra DC!)
+    steelParts.push(
+      makePositionedBox(4.3, 0.22, 0.22, wx, 2.4, wz - 2.1),
+      makePositionedBox(4.3, 0.22, 0.22, wx, 2.4, wz + 2.1),
+      makePositionedBox(0.22, 0.22, 4.3, wx - dir * 2.1, 2.4, wz)
+    );
+    concreteParts.push(makePositionedBox(5.0, 0.3, 5.0, wx, WATCHTOWER_Y - 0.15, wz));
 
-    // Steel access ladder on south face (merged into steelParts -> 0 extra draw calls)
-    steelParts.push(makePositionedBox(0.08, 5.3, 0.08, wx - 0.36, 2.65, wz + 2.6));
-    steelParts.push(makePositionedBox(0.08, 5.3, 0.08, wx + 0.36, 2.65, wz + 2.6));
-    for (let rungY = 0.45; rungY <= 5.05; rungY += 0.42) {
-      steelParts.push(makePositionedBox(0.76, 0.06, 0.06, wx, rungY, wz + 2.62));
+    // Upper steel ballistic parapets (1.0m high: North, South, opposite flank solid; ramp flank cleanly open 3.0m wide!)
+    steelParts.push(makePositionedBox(5.0, 1.0, 0.24, wx, WATCHTOWER_Y + 0.5, wz - 2.38));
+    steelParts.push(makePositionedBox(5.0, 1.0, 0.24, wx, WATCHTOWER_Y + 0.5, wz + 2.38));
+    steelParts.push(makePositionedBox(0.24, 1.0, 5.0, wx - dir * 2.38, WATCHTOWER_Y + 0.5, wz));
+    // Short corner parapet returns flanking the 3.0m wide ramp entrance
+    steelParts.push(makePositionedBox(0.24, 1.0, 0.96, wx + dir * 2.38, WATCHTOWER_Y + 0.5, wz - 2.02));
+    steelParts.push(makePositionedBox(0.24, 1.0, 0.96, wx + dir * 2.38, WATCHTOWER_Y + 0.5, wz + 2.02));
+    roofParts.push(makePositionedBox(5.6, 0.25, 5.6, wx, 7.85, wz));
+
+    // Walkable sloped steel access ramp deck (3.0m wide, 22.8 deg slope -> merged into steelParts = 0 extra DC!)
+    steelParts.push(makeSlopedRampX(x0, y0, x1, y1, wz, WATCHTOWER_RAMP_HALF_W * 2, 0.24));
+    watchtowerRampProxyParts.push(makeSlopedRampX(x0, y0, x1, y1, wz, WATCHTOWER_RAMP_HALF_W * 2 + 0.08, 0.28));
+
+    // Structural trestle legs supporting the sloped steel ramp beneath
+    for (const frac of [0.34, 0.68]) {
+      const lx = footX - dir * (WATCHTOWER_RAMP_RUN * frac);
+      const ly = WATCHTOWER_Y * frac;
+      steelParts.push(
+        makePositionedBox(0.24, ly, 0.24, lx, ly * 0.5, wz - 1.42),
+        makePositionedBox(0.24, ly, 0.24, lx, ly * 0.5, wz + 1.42),
+        makePositionedBox(0.22, 0.22, 2.86, lx, ly - 0.35, wz)
+      );
     }
 
-    registerStaticCollider({ cx: wx, cy: 2.5, cz: wz, hx: 2.55, hy: 2.5, hz: 2.55 }, 'watchtower');
+    // Sloped steel side guardrails + vertical stanchion posts along BOTH ramp flanks (0 extra DC!)
+    const wallSpanStart = Math.min(footX, wx + dir * 1.65);
+    const wallSpanEnd = Math.max(footX, wx + dir * 1.65);
+    const wallLen = wallSpanEnd - wallSpanStart;
+    const wallCx = (wallSpanStart + wallSpanEnd) * 0.5;
+    for (const side of [-1, 1]) {
+      const railZ = wz + side * (WATCHTOWER_RAMP_HALF_W + 0.06);
+      // Solid sloped curb stringer + mid rail + top handrail
+      steelParts.push(
+        makeSlopedRampX(x0, y0 + 0.14, x1, y1 + 0.14, railZ, 0.14, 0.32),
+        makeSlopedRampX(x0, y0 + 0.56, x1, y1 + 0.56, railZ, 0.08, 0.08),
+        makeSlopedRampX(x0, y0 + 1.02, x1, y1 + 1.02, railZ, 0.1, 0.1)
+      );
+      for (let s = 0; s <= 5; s++) {
+        const frac = s / 5;
+        const px = footX - dir * (WATCHTOWER_RAMP_RUN * frac);
+        const py = WATCHTOWER_Y * frac;
+        steelParts.push(makePositionedBox(0.1, 1.04, 0.1, px, py + 0.52, railZ));
+      }
 
-    // Bidirectional climb off-mesh link connecting ground ladder foot <-> upper watchtower platform
-    vaultLinks.push({
-      start: [wx, 0.1, wz + 3.65],
-      end: [wx, 5.25, wz + 0.4],
-      kind: 'climb',
-      radius: 1.5
+      // Full-height ramp side guard collider overlapping inset base -> zero side leaks, zero snagging!
+      registerStaticCollider({
+        cx: wallCx,
+        cy: 3.15,
+        cz: wz + side * (WATCHTOWER_RAMP_HALF_W + 0.1),
+        hx: wallLen * 0.5,
+        hy: 3.15,
+        hz: 0.16
+      });
+      watchtowerRampProxyParts.push(
+        makeSlopedRampX(
+          x0,
+          y0 + 0.92,
+          x1,
+          y1 + 0.92,
+          wz + side * (WATCHTOWER_RAMP_HALF_W + 0.08),
+          0.2,
+          1.15
+        )
+      );
+    }
+
+    // Inset under-deck base collider (top at y = 4.40m -> 0.85m below 5.25m deck; inset 0.85m from ramp top so climbers NEVER snag!)
+    registerStaticCollider({
+      cx: wx - dir * 0.45,
+      cy: 2.2,
+      cz: wz,
+      hx: 2.1,
+      hy: 2.2,
+      hz: 2.55
+    });
+    // Corner pillar colliders sealing the two ground-level corners flanking the ramp entry
+    registerStaticCollider({ cx: wx + dir * 2.08, cy: 2.2, cz: wz - 2.08, hx: 0.46, hy: 2.2, hz: 0.48 });
+    registerStaticCollider({ cx: wx + dir * 2.08, cy: 2.2, cz: wz + 2.08, hx: 0.46, hy: 2.2, hz: 0.48 });
+
+    // Upper deck parapet colliders (active strictly at y >= 5.25m -> ground actors never hit them, climbers stay safe!)
+    registerStaticCollider({ cx: wx, cy: WATCHTOWER_Y + 0.52, cz: wz - 2.42, hx: 2.55, hy: 0.52, hz: 0.18 });
+    registerStaticCollider({ cx: wx, cy: WATCHTOWER_Y + 0.52, cz: wz + 2.42, hx: 2.55, hy: 0.52, hz: 0.18 });
+    registerStaticCollider({ cx: wx - dir * 2.42, cy: WATCHTOWER_Y + 0.52, cz: wz, hx: 0.18, hy: 0.52, hz: 2.55 });
+    registerStaticCollider({ cx: wx + dir * 2.42, cy: WATCHTOWER_Y + 0.52, cz: wz - 2.02, hx: 0.18, hy: 0.52, hz: 0.52 });
+    registerStaticCollider({ cx: wx + dir * 2.42, cy: WATCHTOWER_Y + 0.52, cz: wz + 2.02, hx: 0.18, hy: 0.52, hz: 0.52 });
+
+    // Low upper-deck parapet BVH & NavMesh edge carvers (allow shooting cleanly over parapet while fencing NavMesh!)
+    watchtowerRampProxyParts.push(
+      makePositionedBox(5.0, 0.92, 0.24, wx, WATCHTOWER_Y + 0.46, wz - 2.38),
+      makePositionedBox(5.0, 0.92, 0.24, wx, WATCHTOWER_Y + 0.46, wz + 2.38),
+      makePositionedBox(0.24, 0.92, 5.0, wx - dir * 2.38, WATCHTOWER_Y + 0.46, wz)
+    );
+
+    // Minimap watchtower footprint + gold dashed ramp connector so players immediately spot the sniper access ramp!
+    addMinimapRect({ x: wx, z: wz, w: 5.2, h: 5.2, kind: 'watchtower' });
+    minimapFeatures.push({
+      type: 'line',
+      x0: footX,
+      z0: wz,
+      x1: topX,
+      z1: wz,
+      stroke: 'rgba(242, 198, 92, 0.92)',
+      lineWidth: 2.4,
+      dashed: true
+    });
+
+    // Elevated tactical sniper cover node on top of watchtower deck facing North over the switchyard
+    coverNodes.push({
+      position: new THREE.Vector3(wx, WATCHTOWER_Y, wz - 1.45),
+      normal: new THREE.Vector3(0, 0, -1),
+      isWaistHigh: true
     });
   }
+
+  // Register unified 0-DC BVH & NavMesh proxy for both Watchtower ramps & deck parapets!
+  const watchtowerRampProxy = new THREE.Mesh(
+    mergeAndDispose(watchtowerRampProxyParts, { ensureUv1: false, nonIndexed: true })
+  );
+  watchtowerRampProxy.name = 'Sector7_WatchtowerRampProxy';
+  watchtowerRampProxy.updateMatrixWorld(true);
+  physics.registerBVHMesh(watchtowerRampProxy);
+  navMeshes.push(watchtowerRampProxy);
+  orphanProxyMeshes.push(watchtowerRampProxy);
 
   const outpostWalls: Array<[number, number, number, number, number, number]> = [
     [14, 3.2, 1.1, 16, 1.6, 48],

@@ -80,7 +80,7 @@
         <div class="menu-header-actions">
           <button id="btn-deploy-hud" class="btn-secondary btn-hud-custom" type="button">CUSTOMIZE HUD</button>
           <button id="btn-lighting-toggle" class="btn-secondary" type="button">DAY</button>
-          <button id="btn-thermal-quick" class="btn-secondary" type="button">BALANCED</button>
+          <button id="btn-thermal-quick" class="btn-secondary" type="button" title="Cycle Performance Tier: High → Mobile/Cool → Ultra-Lite">HIGH</button>
         </div>
       </header>
 
@@ -93,7 +93,7 @@
 
         <div class="turntable-spacer"></div>
 
-        <aside class="menu-col">
+        <aside class="menu-col menu-col-mission">
           <div id="nav-sec-arena" class="nav-subsec">
             <div class="section-label">ARENA</div>
             <div id="arena-list" class="arena-list"></div>
@@ -101,15 +101,25 @@
           </div>
 
           <div id="nav-sec-mode" class="nav-subsec">
-            <div class="section-label">MODE</div>
+            <div class="section-label">GAME MODE</div>
             <div id="mode-list" class="mode-list"></div>
-            <div id="mode-tooltip" class="menu-tooltip"></div>
           </div>
 
-          <div id="nav-sec-modules" class="nav-subsec">
-            <div class="section-label">MODULES</div>
-            <div id="story-module-toggles"></div>
-            <div id="module-tooltip" class="menu-tooltip"></div>
+          <div id="nav-sec-modules" class="nav-subsec modules-collapsible">
+            <button
+              id="btn-story-options-toggle"
+              class="story-options-toggle"
+              type="button"
+              aria-expanded="false"
+              aria-controls="story-options-panel"
+            >
+              <span id="story-options-label">⚙ STORY OPTIONS (5 ON)</span>
+              <span class="story-options-chevron" aria-hidden="true">▸</span>
+            </button>
+            <div id="story-options-panel" class="story-options-panel" hidden>
+              <div id="story-module-toggles"></div>
+              <div id="module-tooltip" class="menu-tooltip"></div>
+            </div>
           </div>
         </aside>
       </div>
@@ -286,8 +296,9 @@
         <span id="interact-label" class="interact-label">INTERACT</span>
       </button>
 
-      <!-- Bottom-Center Competitive Core (Active Buffs + Slim Vitals + Tappable Weapon Tray) -->
+      <!-- Bottom-Center Competitive Core (Active Buffs + Pickup Toast + Slim Vitals + Low-Ammo Hint + Weapon Tray) -->
       <div class="hud-bottom-center">
+        <div id="hud-pickup-toast" class="pickup-toast" role="status" aria-live="polite"></div>
         <div id="hud-buffs" class="hud-buffs"></div>
 
         <div class="vitals-compact">
@@ -307,6 +318,10 @@
             <span id="num-armor" class="sr-only">40</span>
             <span id="num-antigen" class="sr-only">18%</span>
           </div>
+        </div>
+
+        <div id="hud-low-ammo-pill" class="low-ammo-pill" role="status" aria-live="polite">
+          LOW AMMO — KILL SOLDIERS OR GRAB YELLOW AMMO CRATES
         </div>
 
         <button id="hud-weapon-tray" class="weapon-tray" type="button" aria-label="Swap Weapon" data-hud-label="WEAPON TRAY">
@@ -519,15 +534,19 @@
                 <button id="btn-cam-ortho" class="btn-secondary" type="button">ISO</button>
               </div>
 
-              <div class="section-label">THERMAL MODE</div>
-              <div class="preset-row">
-                <button id="btn-preset-cool" class="select-card" type="button">
-                  <div class="select-card-title">Cool Laptop / Mobile</div>
-                  <div class="select-card-sub">1.0× DPR · 45 FPS · 1024px</div>
+              <div class="section-label">PERFORMANCE / THERMAL</div>
+              <div class="preset-row preset-row-3">
+                <button id="btn-preset-lite" class="select-card preset-card" type="button">
+                  <div class="select-card-title">ULTRA-LITE</div>
+                  <div class="select-card-sub">No Shadows · 45 FPS</div>
                 </button>
-                <button id="btn-preset-balanced" class="select-card active" type="button">
-                  <div class="select-card-title">Balanced</div>
-                  <div class="select-card-sub">1.5× DPR · 60 FPS · 2048px</div>
+                <button id="btn-preset-cool" class="select-card preset-card" type="button">
+                  <div class="select-card-title">MOBILE / COOL</div>
+                  <div class="select-card-sub">1.0× · 1024 · 60 FPS</div>
+                </button>
+                <button id="btn-preset-balanced" class="select-card preset-card active" type="button">
+                  <div class="select-card-title">HIGH</div>
+                  <div class="select-card-sub">1.5× · 2048 · 60 FPS</div>
                 </button>
               </div>
 

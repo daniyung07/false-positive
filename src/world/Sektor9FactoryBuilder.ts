@@ -402,15 +402,21 @@ export function buildSektor9FactoryArena(
    * - East Crane Yard Helipad (`22m x 22m` centered at `(53, 0)`): `0.35m`.
    */
   const getGroundHeight = (x: number, z: number): number => {
+    // North Catwalk (z = -28): flat deck (±3.1m) vs ramp corridor between guardrails (±2.52m)
     if (z >= -31.1 && z <= -24.9) {
       if (x >= -26.0 && x <= 22.0) return CATWALK_Y;
-      if (x >= -37.0 && x < -26.0) return ((x + 37.0) / RAMP_RUN) * CATWALK_Y;
-      if (x > 22.0 && x <= 33.0) return ((33.0 - x) / RAMP_RUN) * CATWALK_Y;
+      if (z >= -30.52 && z <= -25.48) {
+        if (x >= -37.0 && x < -26.0) return ((x + 37.0) / RAMP_RUN) * CATWALK_Y;
+        if (x > 22.0 && x <= 33.0) return ((33.0 - x) / RAMP_RUN) * CATWALK_Y;
+      }
     }
+    // South Catwalk (z = +28): flat deck (±3.1m) vs ramp corridor between guardrails (±2.52m)
     if (z >= 24.9 && z <= 31.1) {
       if (x >= -26.0 && x <= 22.0) return CATWALK_Y;
-      if (x >= -37.0 && x < -26.0) return ((x + 37.0) / RAMP_RUN) * CATWALK_Y;
-      if (x > 22.0 && x <= 33.0) return ((33.0 - x) / RAMP_RUN) * CATWALK_Y;
+      if (z >= 25.48 && z <= 30.52) {
+        if (x >= -37.0 && x < -26.0) return ((x + 37.0) / RAMP_RUN) * CATWALK_Y;
+        if (x > 22.0 && x <= 33.0) return ((33.0 - x) / RAMP_RUN) * CATWALK_Y;
+      }
     }
     if (Math.abs(x - 53) <= 11.1 && Math.abs(z) <= 11.1) {
       return 0.35;
@@ -823,14 +829,14 @@ export function buildSektor9FactoryArena(
     catwalkDeckParts.push(makeSlopedRampX(22, CATWALK_Y, 33, 0, cz, 4.9, 0.28));
 
     // 4c. Solid industrial machinery plinth foundation beneath catwalk deck (y = 0..3.12)
-    // Visual plinth spans x = -26..22; physics collider inset to x = -25.1..21.1 & top 2.95m so ramp climbers NEVER snag!
+    // Visual plinth spans x = -26..22; physics collider inset to x = -25.1..21.1 & top 2.80m so ramp climbers NEVER snag!
     concreteParts.push(makePositionedBox(48.0, 3.12, 5.6, -2, 1.56, cz));
     registerStaticCollider({
       cx: -2,
-      cy: 1.475,
+      cy: 1.4,
       cz,
       hx: 23.1,
-      hy: 1.475,
+      hy: 1.4,
       hz: 2.9
     });
     // Structural steel ribs & machinery inspection panels along the plinth wall
@@ -887,7 +893,18 @@ export function buildSektor9FactoryArena(
           hy: 2.25,
           hz: 0.18
         });
-        catwalkRailProxyParts.push(makePositionedBox(rLen, 4.4, 0.24, rCx, 2.2, wallZ));
+        // Sloped BVH & NavMesh handrail proxy matching visual height so shots clear the ramp guardrail cleanly!
+        catwalkRailProxyParts.push(
+          makeSlopedRampX(
+            rxStart < 0 ? -37 : 22,
+            rxStart < 0 ? 1.0 : CATWALK_Y + 1.0,
+            rxStart < 0 ? -26 : 33,
+            rxStart < 0 ? CATWALK_Y + 1.0 : 1.0,
+            wallZ,
+            0.22,
+            1.08
+          )
+        );
       }
     }
 

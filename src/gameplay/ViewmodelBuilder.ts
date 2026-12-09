@@ -465,7 +465,7 @@ let cachedGunmetalTex: THREE.CanvasTexture | null = null;
 let cachedPolymerTex: THREE.CanvasTexture | null = null;
 
 /**
- * Builds a draw-call-budgeted AAA First-Person Weapon Viewmodel (`<= 5 DC` steady-state across ALL 6 weapons!):
+ * Builds a draw-call-budgeted AAA First-Person Weapon Viewmodel (`<= 5 DC` steady-state across ALL 7 weapons!):
  * - `m4a1`: Open EOTech EXPS3 holographic sight window (zero barrel/post occlusion), curved mag + bolt.
  * - `benelli_m4`: Low-profile open rear ghost-ring + bright glowing red fiber-optic front bead (receiver cleanly below sightline!).
  * - `compound_bow`: Tomb Raider / Crysis 3 canted (17° upper-left -> lower-right) left-offset skeletonized riser,
@@ -473,6 +473,7 @@ let cachedPolymerTex: THREE.CanvasTexture | null = null;
  *   brass cams, animated bowstring & carbon hunting arrow!
  * - `glock17_sup`: Sleek matte-black suppressed slide + 3-dot glowing green tritium suppressor-height iron sights!
  * - `mp5a3`: Compact curved-mag SMG with ultra-slim open micro reflex red-dot optic!
+ * - `vector_45`: Iconic angled Super-V KRISS Vector .45 ACP with low-bore shroud, extended angled stick mag & open micro red-dot!
  * - `remington_700`: Open hollow tubular sniper scope with crisp illuminated mil-dot reticle!
  * - Dynamic survivor-matched sleeves & gloves (`setAppearance`) + connected diagonal combat knife slash!
  */
@@ -870,6 +871,115 @@ export function buildDetailedFpsViewmodel(
     pushHand(new THREE.CylinderGeometry(0.028, 0.03, 0.036, 10), 0.064, -0.105, 0.115, Math.PI * 0.42, 0, -0.54, 1);
     pushHand(new THREE.CylinderGeometry(0.029, 0.039, 0.36, 10), -0.11, -0.245, -0.255, Math.PI * 0.44, 0, 0.36, 2);
     pushHand(new THREE.CylinderGeometry(0.03, 0.04, 0.36, 10), 0.16, -0.225, -0.02, Math.PI * 0.42, 0, -0.54, 2);
+  } else if (weaponId === 'vector_45') {
+    // =========================================================================
+    // KRISS VECTOR .45 ACP — Iconic Angled Super-V Recoil Housing, Low-Bore Shroud,
+    // Extended Forward-Angled .45 Stick Mag & Dead-Center Open Micro-Reflex Red-Dot!
+    // =========================================================================
+    opticY = 0.078;
+    opticZ = 0.018;
+    sightLocalX = 0;
+    sightLocalY = opticY;
+    sightLocalZ = opticZ;
+    sightAnchorParent = weaponGroup;
+    sightAnchorLocalX = sightLocalX;
+    sightAnchorLocalY = sightLocalY;
+    sightAnchorLocalZ = sightLocalZ;
+    adsZ = -0.225;
+    hipX = 0.2;
+    hipY = -0.19;
+    hipZ = -0.41;
+    muzzleZ = 0.39;
+    muzzleY = -0.022;
+
+    const VECTOR_ACCENT = 0xa99678; // Crisp two-tone Alpine-FDE tactical Super-V housing panels
+
+    staticWeaponParts.push(
+      // Tall monolithic Vector upper receiver + continuous top Picatinny rail spine
+      xf(new THREE.BoxGeometry(0.044, 0.046, 0.28), 0, 0.018, 0.03, 0, 0, 0, STEEL),
+      xf(new THREE.BoxGeometry(0.022, 0.006, 0.27), 0, 0.043, 0.035, 0, 0, 0, DARK_STEEL),
+      // Iconic deep angled vertical Super-V lower receiver housing / recoil counterweight block ahead of trigger!
+      xf(new THREE.BoxGeometry(0.042, 0.098, 0.112), 0, -0.044, 0.114, 0.15, 0, 0, POLYMER),
+      xf(new THREE.BoxGeometry(0.038, 0.064, 0.056), 0, -0.028, 0.174, 0.08, 0, 0, DARK_STEEL),
+      // Two-tone Alpine-FDE Super-V side cheek grip panels + selector housing (instantly recognizable Vector silhouette!)
+      xf(new THREE.BoxGeometry(0.046, 0.042, 0.086), 0, -0.032, 0.114, 0.15, 0, 0, VECTOR_ACCENT),
+      xf(new THREE.BoxGeometry(0.047, 0.014, 0.135), 0, 0.022, 0.095, 0, 0, 0, VECTOR_ACCENT),
+      // Angled flared magwell collar at base of Super-V lower
+      xf(new THREE.BoxGeometry(0.038, 0.024, 0.054), 0, -0.092, 0.105, 0.22, 0, 0, MATTE_BLACK),
+      // Integrated top-forward weapon light module tucked cleanly below upper rail (zero optic occlusion!)
+      xf(new THREE.CylinderGeometry(0.0095, 0.0095, 0.082, 10), 0, 0.014, 0.205, Math.PI / 2, 0, 0, DARK_STEEL),
+      // Low-bore short .45 ACP barrel + iconic rectangular CRB/Osprey-style shroud-suppressor
+      xf(new THREE.CylinderGeometry(0.011, 0.0115, 0.11, 10), 0, -0.022, 0.235, Math.PI / 2, 0, 0, DARK_STEEL),
+      xf(new THREE.BoxGeometry(0.03, 0.036, 0.135), 0, -0.024, 0.305, 0, 0, 0, MATTE_BLACK),
+      xf(new THREE.CylinderGeometry(0.0085, 0.0085, 0.016, 10), 0, -0.022, 0.376, Math.PI / 2, 0, 0, STEEL),
+      // Left-side (+wx) folding charging handle + folded low-profile micro front backup sight (strictly below optic!)
+      xf(new THREE.BoxGeometry(0.016, 0.014, 0.034), 0.028, 0.02, 0.125, 0, 0, 0, MATTE_BLACK),
+      xf(new THREE.BoxGeometry(0.018, 0.006, 0.022), 0, 0.049, 0.155, 0, 0, 0, MATTE_BLACK),
+      // High-mounted rear pistol grip + long trigger guard bridging into Super-V lower + trigger blade
+      xf(new THREE.BoxGeometry(0.03, 0.102, 0.044), 0, -0.052, -0.062, -0.26, 0, 0, POLYMER),
+      xf(new THREE.BoxGeometry(0.014, 0.006, 0.086), 0, -0.042, 0.014, 0, 0, 0, POLYMER),
+      xf(new THREE.BoxGeometry(0.005, 0.018, 0.005), 0, -0.026, -0.008, 0.26, 0, 0, MATTE_BLACK),
+      // Compact KRISS folding side-hinge skeletal stock
+      xf(new THREE.BoxGeometry(0.044, 0.046, 0.032), 0, 0.014, -0.122, 0, 0, 0, MATTE_BLACK),
+      xf(new THREE.BoxGeometry(0.018, 0.016, 0.165), 0, 0.024, -0.205, 0, 0, 0, POLYMER),
+      xf(new THREE.BoxGeometry(0.014, 0.012, 0.165), 0, -0.014, -0.205, 0.14, 0, 0, POLYMER),
+      xf(new THREE.BoxGeometry(0.036, 0.092, 0.026), 0, 0.002, -0.292, 0, 0, 0, MATTE_BLACK),
+      // Crisp Open Low-Profile MICRO-REFLEX RED-DOT OPTIC (100% symmetric ±0.013m inner window centered DEAD-ON (0, opticY, opticZ)!)
+      xf(new THREE.BoxGeometry(0.03, 0.01, 0.044), 0, 0.053, opticZ, 0, 0, 0, MATTE_BLACK),
+      xf(new THREE.BoxGeometry(0.036, 0.006, 0.036), 0, opticY - 0.016, opticZ, 0, 0, 0, DARK_STEEL),
+      xf(new THREE.BoxGeometry(0.0028, 0.0288, 0.022), -0.018, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
+      xf(new THREE.BoxGeometry(0.0028, 0.0288, 0.022), 0.018, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
+      xf(new THREE.BoxGeometry(0.0388, 0.0028, 0.022), 0, opticY + 0.0144, opticZ, 0, 0, 0, MATTE_BLACK)
+    );
+    // Low-profile top Picatinny rail teeth (stay strictly below y=0.049)
+    for (let rz = -0.08; rz <= 0.14; rz += 0.026) {
+      staticWeaponParts.push(xf(new THREE.BoxGeometry(0.02, 0.004, 0.012), 0, 0.047, rz, 0, 0, 0, MATTE_BLACK));
+    }
+
+    const vectorDotMat = new THREE.MeshBasicMaterial({
+      map: cachedMicroDotTex,
+      transparent: true,
+      opacity: 0.98,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    reticleMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.032, 0.025), vectorDotMat);
+    reticleMesh.position.set(0, opticY, opticZ);
+    reticleMesh.rotation.y = Math.PI;
+    reticleMesh.castShadow = false;
+    reticleMesh.receiveShadow = false;
+    weaponGroup.add(reticleMesh);
+
+    // Signature Forward-Angled Extended .45 ACP Stick Magazine!
+    const magGeom = mergeAndDispose([
+      xf(new THREE.BoxGeometry(0.022, 0.155, 0.036), 0, -0.155, 0.122, 0.22, 0, 0, DARK_STEEL),
+      xf(new THREE.BoxGeometry(0.026, 0.022, 0.042), 0, -0.232, 0.14, 0.22, 0, 0, MATTE_BLACK),
+      // Top brass .45 ACP cartridge visible during tactical mag swap
+      xf(new THREE.CylinderGeometry(0.0052, 0.0052, 0.024, 8), 0, -0.08, 0.105, Math.PI / 2, 0, 0, BRASS)
+    ]);
+    magazine = new THREE.Mesh(magGeom, weaponMat);
+    magazine.castShadow = false;
+    magazine.receiveShadow = false;
+    magDropDirY = -0.22;
+    magDropDirZ = 0.055;
+    weaponGroup.add(magazine);
+
+    slideBaseZ = 0.055;
+    slideOrBolt = new THREE.Mesh(xf(new THREE.BoxGeometry(0.009, 0.018, 0.052), 0, 0, 0, 0, 0, 0, STEEL), weaponMat);
+    slideOrBolt.position.set(-0.023, 0.018, slideBaseZ);
+    slideOrBolt.castShadow = false;
+    slideOrBolt.receiveShadow = false;
+    weaponGroup.add(slideOrBolt);
+
+    // Gloved tactical Vector hands (right hand high on grip, left support hand wrapping angled Super-V magwell!) + full sleeves
+    pushHand(new THREE.BoxGeometry(0.044, 0.062, 0.056), -0.006, -0.058, -0.065, -0.24, 0, 0, 0);
+    pushHand(new THREE.BoxGeometry(0.05, 0.052, 0.064), 0.012, -0.042, 0.155, 0.14, -0.18, 0, 0);
+    pushHand(new THREE.CylinderGeometry(0.011, 0.011, 0.044, 8), 0.027, 0.002, 0.155, Math.PI * 0.48, 0, -0.22, 0);
+    pushHand(new THREE.CylinderGeometry(0.027, 0.029, 0.036, 10), -0.044, -0.122, -0.145, Math.PI * 0.44, 0, 0.36, 1);
+    pushHand(new THREE.CylinderGeometry(0.028, 0.03, 0.036, 10), 0.062, -0.112, 0.075, Math.PI * 0.42, 0, -0.54, 1);
+    pushHand(new THREE.CylinderGeometry(0.029, 0.039, 0.36, 10), -0.11, -0.238, -0.255, Math.PI * 0.44, 0, 0.36, 2);
+    pushHand(new THREE.CylinderGeometry(0.03, 0.04, 0.36, 10), 0.158, -0.232, -0.055, Math.PI * 0.42, 0, -0.54, 2);
   } else if (weaponId === 'glock17_sup') {
     // =========================================================================
     // SUPPRESSED GLOCK-17 — 3-Dot Glowing Green Tritium Suppressor-Height Iron Sights!
@@ -1430,16 +1540,48 @@ export function buildDetailedFpsViewmodel(
     const hasFlash = weaponId !== 'compound_bow';
     muzzleFlash.visible = hasFlash;
     const sc =
-      (weaponId === 'benelli_m4' ? 1.62 : weaponId === 'glock17_sup' ? 0.42 : 1.24) *
+      (weaponId === 'benelli_m4'
+        ? 1.62
+        : weaponId === 'glock17_sup'
+        ? 0.42
+        : weaponId === 'vector_45'
+        ? 0.84
+        : 1.24) *
       (0.9 + Math.random() * 0.26) *
       intensity;
     muzzleFlash.scale.setScalar(sc);
     muzzleFlash.rotation.z = Math.random() * Math.PI * 2;
     muzzleLight.intensity = hasFlash
-      ? (weaponId === 'benelli_m4' ? 6.8 : weaponId === 'glock17_sup' ? 1.0 : 4.8) * intensity
+      ? (weaponId === 'benelli_m4'
+          ? 6.8
+          : weaponId === 'glock17_sup'
+          ? 1.0
+          : weaponId === 'vector_45'
+          ? 3.2
+          : 4.8) * intensity
       : 0;
-    kickZ = Math.min(0.085, kickZ + (weaponId === 'benelli_m4' ? 0.068 : weaponId === 'glock17_sup' ? 0.028 : 0.034));
-    kickRotX = Math.min(0.18, kickRotX + (weaponId === 'benelli_m4' ? 0.13 : weaponId === 'glock17_sup' ? 0.068 : 0.052));
+    kickZ = Math.min(
+      0.085,
+      kickZ +
+        (weaponId === 'benelli_m4'
+          ? 0.068
+          : weaponId === 'glock17_sup'
+          ? 0.028
+          : weaponId === 'vector_45'
+          ? 0.02
+          : 0.034)
+    );
+    kickRotX = Math.min(
+      0.18,
+      kickRotX +
+        (weaponId === 'benelli_m4'
+          ? 0.13
+          : weaponId === 'glock17_sup'
+          ? 0.068
+          : weaponId === 'vector_45'
+          ? 0.03
+          : 0.052)
+    );
     if (weaponId === 'compound_bow') {
       targetBowCharge = 0;
       currentBowCharge = 0;
@@ -1502,7 +1644,8 @@ export function buildDetailedFpsViewmodel(
         if (reloadRatio > 0.04 && reloadRatio < 0.19) {
           reloadRack = Math.sin(((reloadRatio - 0.04) / 0.15) * Math.PI) * 0.048;
         }
-        const fireTravel = kickZ * (weaponId === 'glock17_sup' ? 1.35 : 0.95);
+        const fireTravel =
+          kickZ * (weaponId === 'glock17_sup' ? 1.35 : weaponId === 'vector_45' ? 1.25 : 0.95);
         slideOrBolt.position.z = slideBaseZ + slideKickDir * (fireTravel + reloadRack);
       }
 

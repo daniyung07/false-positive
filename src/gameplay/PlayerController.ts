@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getSurvivorById, type SurvivorId, type SurvivorProfile } from '../config/characters';
+import { getEnemyHitboxByName } from '../config/enemies';
 import { computeFalloffMultiplier, WEAPONS, type WeaponId, type WeaponSpec } from '../config/weapons';
 import type { AssetLoader, RiggedActorInstance } from '../engine/AssetLoader';
 import type { AudioManager, FootstepSurface } from '../engine/AudioManager';
@@ -173,6 +174,20 @@ export class PlayerController {
   public aimingAtEnemy = false;
   public crosshairSpread = 0;
 
+  /** True ONLY when the center crosshair ray genuinely intersects an enemy's honest visual hitbox */
+  public get targetInCrosshair(): boolean {
+    return this.aimingAtEnemy;
+  }
+
+  /** True when the active weapon's combined mag + reserve drops below 25% of its max capacity */
+  public get isLowAmmo(): boolean {
+    const w = this.weapons[this.activeSlot];
+    const spec = WEAPONS[w.id];
+    const maxTotal = spec.magSize + spec.maxReserve;
+    if (maxTotal <= 0) return false;
+    return (w.mag + w.reserve) / maxTotal < 0.25;
+  }
+
   public get dead(): boolean {
     return !this.alive;
   }
@@ -233,6 +248,7 @@ export class PlayerController {
   private readonly _preAimHeadQ = new THREE.Quaternion();
   private readonly _preAimLeftArmQ = new THREE.Quaternion();
   private readonly _preAimLeftForeArmQ = new THREE.Quaternion();
+  private readonly _preAimLeftHandQ = new THREE.Quaternion();
   private readonly _preAimRightArmQ = new THREE.Quaternion();
   private readonly _preAimRightForeArmQ = new THREE.Quaternion();
   private readonly _flareVel = new THREE.Vector3();
@@ -245,7 +261,19 @@ export class PlayerController {
   private readonly _mouseRaycaster = new THREE.Raycaster();
   private readonly _mousePlaneHit = new THREE.Vector3();
   private readonly _mouseNdc = new THREE.Vector2();
-  private readonly _toActor = new THREE.Vector3();
+  private readonly _rayHitScratch: {
+    hit: boolean;
+    actor: CombatActor | null;
+    dist: number;
+    isHeadshot: boolean;
+    relY: number;
+  } = {
+    hit: false,
+    actor: null,
+    dist: 0,
+    isHeadshot: false,
+    relY: 0
+  };
   private readonly _staticHit: StaticRaycastHit = {
     hit: false,
     distance: 0,
@@ -368,7 +396,8 @@ export class PlayerController {
   }
 
   /**
-   * Configures Smart Sticky Aim Assist & Bullet Magnetism for Touch & Gamepad (NEVER affects desktop mouse!).
+   * Configures honest Halo-style reticle friction slowdown for Touch & Gamepad (NEVER affects desktop mouse,
+   * zero off-axis auto-pull, and zero invisible hitbox inflation!).
    */
   public setAimAssist(level: AimAssistLevel): void {
     this.aimAssistLevel = level;
@@ -737,6 +766,7 @@ export class PlayerController {
     this.activeWeaponWorldModel = this.assets.buildWeaponModel(weaponId);
     if (this.rigged?.weaponSocket) {
       this.rigged.weaponSocket.add(this.activeWeaponWorldModel);
+      this.assets.syncWeaponSocket(this.rigged, weaponId);
     }
 
     const appearance = getSurvivorFpsAppearance(this.profile.id, this.profile.visual.armorTint);
@@ -888,45 +918,100 @@ export class PlayerController {
     }
   }
 
-  public grantSupplyPack(): void {
+  /**
+   * Generously refills BOTH Primary and Secondary weapon reserves by `fraction` of `maxReserve`
+   * (default +45% on enemy Ammo Pack drops, +100% on Armory Crate restocks — scaled by Jax's +25% ammoYieldMult).
+   */
+  public grantAmmoPack(fraction = 0.45, showToast = true, toastLabel?: string): number {
     const mult = this.profile.ammoYieldMult;
-    for (const w of this.weapons) {
+    const clampedFrac = THREE.MathUtils.clamp(fraction, 0.05, 1.0);
+    let totalAdded = 0;
+    for (let i = 0; i < this.weapons.length; i++) {
+      const w = this.weapons[i];
       const spec = WEAPONS[w.id];
-      const add = Math.round(spec.magSize * 2 * mult);
+      const add =
+        clampedFrac >= 0.99
+          ? spec.maxReserve
+          : Math.max(1, Math.round(spec.maxReserve * clampedFrac * mult));
+      const before = w.reserve;
+      w.reserve = Math.min(spec.maxReserve, w.reserve + add);
+      totalAdded += w.reserve - before;
+    }
+    this.audio.playPickup();
+    if (showToast) {
+      this.onStatusToast?.(
+        toastLabel ?? (clampedFrac >= 0.99 ? '+ARMORY AMMO RESTOCK' : '+AMMO RESUPPLIED')
+      );
+    }
+    return totalAdded;
+  }
+
+  /**
+   * Ensures both Primary and Secondary weapons enter new Story Chapters with at least `minRatio`
+   * of max magazine & reserve capacity so players never start Mission 2 or 3 dry.
+   */
+  public topUpAmmoToMin(minRatio = 0.75): void {
+    const ratio = THREE.MathUtils.clamp(minRatio, 0, 1);
+    for (let i = 0; i < this.weapons.length; i++) {
+      const w = this.weapons[i];
+      const spec = WEAPONS[w.id];
+      const minMag = Math.min(spec.magSize, Math.max(1, Math.ceil(spec.magSize * ratio)));
+      const minReserve = Math.ceil(spec.maxReserve * ratio);
+      if (w.mag < minMag) w.mag = minMag;
+      if (w.reserve < minReserve) w.reserve = minReserve;
+    }
+  }
+
+  public grantSupplyPack(showToast = true): void {
+    const mult = this.profile.ammoYieldMult;
+    for (let i = 0; i < this.weapons.length; i++) {
+      const w = this.weapons[i];
+      const spec = WEAPONS[w.id];
+      const add = Math.max(1, Math.round(spec.maxReserve * 0.5 * mult));
       w.reserve = Math.min(spec.maxReserve, w.reserve + add);
     }
     this.flares = Math.min(5, this.flares + 1);
     this.medkits = Math.min(4, this.medkits + 1);
     this.armor = Math.min(this.maxArmor, this.armor + 25);
     this.audio.playPickup();
-    this.onStatusToast?.('SUPPLY CACHE ACQUIRED — AMMO, ARMOR, FLARE + MEDKIT');
+    if (showToast) {
+      this.onStatusToast?.('SUPPLY CACHE ACQUIRED — +50% AMMO, ARMOR, FLARE + MEDKIT');
+    }
   }
 
   /**
-   * Grants instant bonus loot dropped from a shattered wooden crate (respects survivor ammoYieldMult & healSpeedMult).
+   * Grants instant bonus loot from shattered crates, dropped enemy packs, or Armory restock crates
+   * (respects survivor ammoYieldMult & healSpeedMult).
    */
-  public grantCrateDrop(kind: 'ammo' | 'medkit'): void {
+  public grantCrateDrop(kind: 'ammo' | 'medkit', isArmoryCrate = false): void {
     if (kind === 'ammo') {
       const mult = this.profile.ammoYieldMult;
-      for (const w of this.weapons) {
+      const frac = isArmoryCrate ? 1.0 : 0.45;
+      for (let i = 0; i < this.weapons.length; i++) {
+        const w = this.weapons[i];
         const spec = WEAPONS[w.id];
-        const add = Math.max(1, Math.round(spec.magSize * 1.25 * mult));
+        const add =
+          frac >= 0.99
+            ? spec.maxReserve
+            : Math.max(1, Math.round(spec.maxReserve * frac * mult));
         w.reserve = Math.min(spec.maxReserve, w.reserve + add);
       }
       this.armor = Math.min(this.maxArmor, this.armor + 12);
       this.audio.playPickup();
-      this.onStatusToast?.('CRATE SALVAGE — BONUS AMMO & ARMOR PLATES');
+      this.onStatusToast?.(
+        isArmoryCrate ? '+ARMORY AMMO RESTOCK (100%)' : '+AMMO RESUPPLIED & ARMOR PLATES'
+      );
     } else {
       const healAmt = Math.round(35 * this.profile.healSpeedMult);
       if (this.hp < this.maxHp - 5) {
         this.hp = Math.min(this.maxHp, this.hp + healAmt);
         this.actor.hp = this.hp;
         this.audio.playPickup();
-        this.onStatusToast?.(`CRATE SALVAGE — FIELD MEDKIT (+${healAmt} HP)`);
+        this.onStatusToast?.(`FIELD MEDKIT (+${healAmt} HP)`);
       } else {
         this.medkits = Math.min(4, this.medkits + 1);
         this.audio.playPickup();
-        this.onStatusToast?.('CRATE SALVAGE — +1 TRAUMA MEDKIT STOWED');
+        this.onStatusToast?.('+1 TRAUMA MEDKIT STOWED');
       }
     }
   }
@@ -1073,21 +1158,17 @@ export class PlayerController {
     // Sync effective ADS (including 1-Tap ADS Fire!) back to UnifiedInput so its ADS Sensitivity slider governs cleanly
     input.externalAdsActive = effectiveAds;
 
-    // 5. Aiming, Optical FOV-Proportional Sensitivity, Critically-Damped Look Smoothing & Smooth Recoil Recovery
+    // 5. Aiming, Optical FOV-Proportional Sensitivity, Honest Halo Reticle Friction & Smooth Recoil Recovery
     if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
       const isAssistDevice = input.activeDevice !== 'kbm';
       const assistEnabled = isAssistDevice && this.aimAssistLevel !== 'off';
 
-      // Probe visible enemy proximity ONCE for both reticle friction & gentle tracking (zero allocations)
-      const assist = assistEnabled ? this.findAimAssistTarget(physics) : null;
+      // Honest Halo reticle friction ONLY when crosshair genuinely intersects an enemy's real visual body
+      // (ZERO magnetic auto-pull/snap toward off-axis targets and ZERO invisible air padding!)
+      this.aimingAtEnemy = this.checkAimOverEnemy(physics);
       let frictionMult = 1.0;
-      if (assistEnabled) {
-        const floorMult = this.aimAssistLevel === 'strong' ? 0.42 : 0.55;
-        if (this.aimingAtEnemy) {
-          frictionMult = floorMult;
-        } else if (assist && assist.frictionWeight > 0) {
-          frictionMult = THREE.MathUtils.lerp(1.0, floorMult, assist.frictionWeight);
-        }
+      if (assistEnabled && this.aimingAtEnemy) {
+        frictionMult = this.aimAssistLevel === 'strong' ? 0.45 : 0.55;
       }
 
       // Dynamically scale look sensitivity by tan(currentFov/2) / tan(baseFov/2) during ADS so 2.5x–3.9x optics stay rock-steady!
@@ -1111,17 +1192,6 @@ export class PlayerController {
         const applied = recStep < 0.00015 ? this.pendingRecoilPitch : recStep;
         this.cameraCtrl.addLookInput(0, -applied, -1.08, 1.08);
         this.pendingRecoilPitch = Math.max(0, this.pendingRecoilPitch - applied);
-      }
-
-      // Gentle Target Tracking on Touch / Gamepad (NEVER affects desktop mouse!)
-      const userEngaged =
-        rawFiring ||
-        effectiveAds ||
-        Math.abs(st.aimDeltaX) > 0.0004 ||
-        Math.abs(st.aimDeltaY) > 0.0004 ||
-        Math.hypot(st.moveX, st.moveY) > 0.15;
-      if (assist && assist.withinTrackCone && userEngaged) {
-        this.applyCompetitiveAimAssist(dt, assist.target, assist.dist, rawFiring || effectiveAds);
       }
 
       // Advance critically-damped 34/s look smoothing right now so this.yaw & firing have ZERO 1-frame lag!
@@ -1585,6 +1655,7 @@ export class PlayerController {
           if (this.rigged.headBone) this.rigged.headBone.quaternion.copy(this._preAimHeadQ);
           if (this.rigged.leftArmBone) this.rigged.leftArmBone.quaternion.copy(this._preAimLeftArmQ);
           if (this.rigged.leftForeArmBone) this.rigged.leftForeArmBone.quaternion.copy(this._preAimLeftForeArmQ);
+          if (this.rigged.leftHandBone) this.rigged.leftHandBone.quaternion.copy(this._preAimLeftHandQ);
           if (this.rigged.rightArmBone) this.rigged.rightArmBone.quaternion.copy(this._preAimRightArmQ);
           if (this.rigged.rightForeArmBone) this.rigged.rightForeArmBone.quaternion.copy(this._preAimRightForeArmQ);
         }
@@ -1596,6 +1667,7 @@ export class PlayerController {
         if (this.rigged.headBone) this._preAimHeadQ.copy(this.rigged.headBone.quaternion);
         if (this.rigged.leftArmBone) this._preAimLeftArmQ.copy(this.rigged.leftArmBone.quaternion);
         if (this.rigged.leftForeArmBone) this._preAimLeftForeArmQ.copy(this.rigged.leftForeArmBone.quaternion);
+        if (this.rigged.leftHandBone) this._preAimLeftHandQ.copy(this.rigged.leftHandBone.quaternion);
         if (this.rigged.rightArmBone) this._preAimRightArmQ.copy(this.rigged.rightArmBone.quaternion);
         if (this.rigged.rightForeArmBone) this._preAimRightForeArmQ.copy(this.rigged.rightForeArmBone.quaternion);
         this.hasSavedPreAimPose = true;
@@ -1759,156 +1831,235 @@ export class PlayerController {
     return 'asphalt';
   }
 
-  // Zero-allocation aim-assist query result buffer
-  private readonly _assistResult: {
-    target: CombatActor;
-    dist: number;
-    frictionWeight: number;
-    withinTrackCone: boolean;
-  } = {
-    target: null as unknown as CombatActor,
-    dist: 0,
-    frictionWeight: 0,
-    withinTrackCone: false
-  };
+  /**
+   * Computes the exact fixed center-screen aim ray origin & unit direction shared identically
+   * by both `checkAimOverEnemy()` (`targetInCrosshair`) and `fireWeapon()` (zero allocations).
+   */
+  private computeCenterAimRay(outOrigin: THREE.Vector3, outDir: THREE.Vector3): void {
+    if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
+      this.cameraCtrl.perspCamera.getWorldPosition(outOrigin);
+      this.cameraCtrl.perspCamera.getWorldDirection(outDir);
+      if (this.cameraCtrl.mode === 'tps') {
+        const toPlayer =
+          (this.position.x - outOrigin.x) * outDir.x +
+          (this.position.z - outOrigin.z) * outDir.z;
+        const advance = Math.max(0, toPlayer - 0.15);
+        outOrigin.addScaledVector(outDir, advance);
+      }
+    } else {
+      outOrigin.set(this.position.x, this.position.y + 1.38, this.position.z);
+      outDir.copy(this.forward);
+    }
+  }
 
   /**
-   * Finds the best BVH-LOS-visible hostile actor within 45m for Touch & Gamepad reticle friction
-   * and gentle target tracking (6° standard / 8.5° strong). Zero heap allocations!
+   * Exact analytic 3D ray vs finite vertical cylinder intersection (slab test: handles horizontal,
+   * elevated watchtower, and steep downward angles with zero edge cases and zero allocations).
    */
-  private findAimAssistTarget(physics: PhysicsWorld): {
-    target: CombatActor;
-    dist: number;
-    frictionWeight: number;
-    withinTrackCone: boolean;
-  } | null {
-    if (this.aimAssistLevel === 'off') return null;
-    this.cameraCtrl.perspCamera.getWorldPosition(this._aimOrigin);
-    this.cameraCtrl.perspCamera.getWorldDirection(this._aimDir);
+  private intersectVerticalCylinder(
+    ox: number,
+    oy: number,
+    oz: number,
+    dx: number,
+    dy: number,
+    dz: number,
+    cx: number,
+    cz: number,
+    yMin: number,
+    yMax: number,
+    radius: number,
+    minT: number,
+    maxT: number
+  ): number {
+    const rx = ox - cx;
+    const rz = oz - cz;
+    const a2 = dx * dx + dz * dz;
+    let tx0 = -Infinity;
+    let tx1 = Infinity;
+    if (a2 > 1e-8) {
+      const b2 = rx * dx + rz * dz;
+      const c2 = rx * rx + rz * rz - radius * radius;
+      const disc = b2 * b2 - a2 * c2;
+      if (disc < 0) return -1;
+      const sqrtD = Math.sqrt(disc);
+      tx0 = (-b2 - sqrtD) / a2;
+      tx1 = (-b2 + sqrtD) / a2;
+    } else if (rx * rx + rz * rz > radius * radius) {
+      return -1;
+    }
 
-    const isStrong = this.aimAssistLevel === 'strong';
-    // Track cone: 6.0° (standard) / 8.5° (strong); Friction cone slightly wider (7.5° / 10.5°) for silky sweep feel
-    const trackCos = isStrong ? 0.989015 : 0.994522;
-    const frictionCos = isStrong ? 0.983255 : 0.991445;
+    let ty0 = -Infinity;
+    let ty1 = Infinity;
+    if (Math.abs(dy) > 1e-8) {
+      const invDy = 1 / dy;
+      const tA = (yMin - oy) * invDy;
+      const tB = (yMax - oy) * invDy;
+      ty0 = tA < tB ? tA : tB;
+      ty1 = tA < tB ? tB : tA;
+    } else if (oy < yMin || oy > yMax) {
+      return -1;
+    }
 
-    let bestDot = frictionCos;
-    let bestTarget: CombatActor | null = null;
-    let bestDist = 45;
+    const tEnter = Math.max(tx0, ty0, minT);
+    const tExit = Math.min(tx1, ty1, maxT);
+    return tEnter <= tExit ? tEnter : -1;
+  }
+
+  /**
+   * Honest visual-matched 3-zone anatomical raycast against all living hostile actors:
+   * - Head Sphere (`headRadius` = 0.27m standard, centered at 0.87× height matching skull/helmet)
+   * - Upper Torso / Shoulders Cylinder (`torsoRadius` = 0.44m standard, [0.42..0.82]× height)
+   * - Lower Body / Legs Cylinder (`0.78× torsoRadius`, [0.00..0.45]× height, exposing Shield shins < 0.52m)
+   * ZERO invisible air padding (`mobileHitboxPadding = 0.0`) — shared identically by crosshair & bullets!
+   */
+  private intersectActorsHonest(
+    origin: THREE.Vector3,
+    dir: THREE.Vector3,
+    minT: number,
+    maxT: number,
+    isTopDown: boolean,
+    isAds: boolean
+  ): boolean {
+    const ox = origin.x;
+    const oy = origin.y;
+    const oz = origin.z;
+    const dx = dir.x;
+    const dy = dir.y;
+    const dz = dir.z;
+
+    // Non-negotiable honesty invariant: ZERO off-mesh phantom padding on mobile OR desktop!
+    const mobileHitboxPadding = 0.0;
+
+    let bestDist = maxT;
+    let hitActor: CombatActor | null = null;
+    let hitHeadshot = false;
+    let hitRelY = 0;
 
     for (let i = 0; i < this.factions.actors.length; i++) {
       const a = this.factions.actors[i];
       if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
 
-      const tx = a.position.x;
-      const ty = a.position.y + Math.min(a.height * 0.78, Math.max(1.25, a.height * 0.66));
-      const tz = a.position.z;
-      this._toActor.set(tx - this._aimOrigin.x, ty - this._aimOrigin.y, tz - this._aimOrigin.z);
-      const dist = this._toActor.length();
-      if (dist < 1.2 || dist > 45) continue;
-      this._toActor.divideScalar(dist);
+      const ax = a.position.x;
+      const ay = a.position.y;
+      const az = a.position.z;
+      const h = a.height;
 
-      const dot = this._toActor.dot(this._aimDir);
-      if (dot > bestDot) {
-        // Strict BVH LOS check: NEVER pulls or slows reticle through walls, doors, or containers!
-        const wallDist = physics.raycastStatic(this._aimOrigin, this._toActor, dist);
-        if (wallDist >= dist - 0.5) {
-          bestDot = dot;
-          bestTarget = a;
-          bestDist = dist;
+      // Exact per-archetype honest visual hitbox radii from src/config/enemies.ts
+      const dims = getEnemyHitboxByName(a.name);
+      const torsoR = (dims ? dims.torsoRadius : Math.min(0.46, a.radius * 0.92)) + mobileHitboxPadding;
+      const headR = (dims ? dims.headRadius : Math.min(0.28, a.radius * 0.56)) + mobileHitboxPadding;
+      const legR = torsoR * 0.78;
+
+      // 1. Exact Ray vs Head Sphere (centered at 0.87× height -> top matches helmet/skull cleanly!)
+      const headCy = ay + h * 0.87;
+      const mx = ox - ax;
+      const my = oy - headCy;
+      const mz = oz - az;
+      const hb = mx * dx + my * dy + mz * dz;
+      const hc = mx * mx + my * my + mz * mz - headR * headR;
+      const hDisc = hb * hb - hc;
+      let headT = -1;
+      if (hDisc >= 0) {
+        const sqrtH = Math.sqrt(hDisc);
+        let t = -hb - sqrtH;
+        if (t < minT) t = -hb + sqrtH;
+        if (t >= minT && t <= bestDist) {
+          headT = t;
         }
+      }
+
+      // 2. Exact Ray vs Upper Torso / Shoulders Cylinder ([0.42..0.82]× height)
+      const torsoT = this.intersectVerticalCylinder(
+        ox,
+        oy,
+        oz,
+        dx,
+        dy,
+        dz,
+        ax,
+        az,
+        ay + h * 0.42,
+        ay + h * 0.82,
+        torsoR,
+        minT,
+        bestDist
+      );
+
+      // 3. Exact Ray vs Lower Body / Legs Cylinder ([0.00..0.45]× height)
+      const legT = this.intersectVerticalCylinder(
+        ox,
+        oy,
+        oz,
+        dx,
+        dy,
+        dz,
+        ax,
+        az,
+        ay,
+        ay + h * 0.45,
+        legR,
+        minT,
+        bestDist
+      );
+
+      let bodyT = -1;
+      if (torsoT >= 0 && legT >= 0) {
+        bodyT = torsoT < legT ? torsoT : legT;
+      } else if (torsoT >= 0) {
+        bodyT = torsoT;
+      } else if (legT >= 0) {
+        bodyT = legT;
+      }
+
+      // Resolve closest honest zone (head wins ties within 0.08m so shoulder top doesn't steal face shots)
+      let actorT = -1;
+      let isHead = false;
+      if (headT >= 0 && (bodyT < 0 || headT <= bodyT + 0.08)) {
+        actorT = headT;
+        isHead = true;
+      } else if (bodyT >= 0) {
+        actorT = bodyT;
+        isHead = false;
+      }
+
+      if (actorT >= 0 && actorT <= bestDist) {
+        const hitX = ox + dx * actorT;
+        const hitY = oy + dy * actorT;
+        const hitZ = oz + dz * actorT;
+        if (!isHead && isTopDown && isAds) {
+          const coreDist = Math.hypot(hitX - ax, hitZ - az);
+          if (coreDist <= headR * 0.85) {
+            isHead = true;
+          }
+        }
+        bestDist = actorT;
+        hitActor = a;
+        hitHeadshot = isHead;
+        hitRelY = hitY - ay;
       }
     }
 
-    if (!bestTarget) return null;
-    this._assistResult.target = bestTarget;
-    this._assistResult.dist = bestDist;
-    this._assistResult.frictionWeight = THREE.MathUtils.clamp(
-      (bestDot - frictionCos) / Math.max(0.0001, 1 - frictionCos),
-      0,
-      1
-    );
-    this._assistResult.withinTrackCone = bestDot >= trackCos;
-    return this._assistResult;
-  }
-
-  /**
-   * Subtle COD Mobile / Free Fire Aim Assist: gently tracks enemy upper torso (+1.25m)
-   * when moving/aiming or firing/ADSing on Touch or Gamepad (NEVER interferes with desktop Mouse!).
-   */
-  private applyCompetitiveAimAssist(
-    dt: number,
-    bestTarget: CombatActor,
-    bestDist: number,
-    engagedFireOrAds: boolean
-  ): void {
-    const targetTorsoY =
-      bestTarget.position.y + Math.min(bestTarget.height * 0.78, Math.max(1.25, bestTarget.height * 0.66));
-    const dx = bestTarget.position.x - this._aimOrigin.x;
-    const dy = targetTorsoY - this._aimOrigin.y;
-    const dz = bestTarget.position.z - this._aimOrigin.z;
-    const horiz = Math.max(0.001, Math.hypot(dx, dz));
-    const desiredYaw = Math.atan2(dx, dz);
-    const desiredPitch = Math.atan2(dy, horiz);
-
-    let yawDiff = desiredYaw - this.cameraCtrl.targetYaw;
-    while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
-    while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-    const pitchDiff = desiredPitch - this.cameraCtrl.targetPitch;
-
-    const isStrong = this.aimAssistLevel === 'strong';
-    const baseStrength = engagedFireOrAds
-      ? isStrong
-        ? 11.2
-        : 8.8
-      : isStrong
-      ? 5.6
-      : 4.0;
-    const closeBoost = bestDist < 12 ? 1.18 : 1.0;
-    const step = dt > 0 ? 1 - Math.exp(-baseStrength * closeBoost * dt) : 0;
-    this.cameraCtrl.addLookInput(yawDiff * step, pitchDiff * step, -1.08, 1.08);
+    this._rayHitScratch.hit = hitActor !== null;
+    this._rayHitScratch.actor = hitActor;
+    this._rayHitScratch.dist = bestDist;
+    this._rayHitScratch.isHeadshot = hitHeadshot;
+    this._rayHitScratch.relY = hitRelY;
+    return hitActor !== null;
   }
 
   private checkAimOverEnemy(physics: PhysicsWorld): boolean {
-    if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
-      this.cameraCtrl.perspCamera.getWorldPosition(this._aimOrigin);
-      this.cameraCtrl.perspCamera.getWorldDirection(this._aimDir);
-      const minProj = this.cameraCtrl.mode === 'tps' ? 2.0 : 0.4;
-      const wallDist = physics.raycastStatic(this._aimOrigin, this._aimDir, 55);
-
-      for (let i = 0; i < this.factions.actors.length; i++) {
-        const a = this.factions.actors[i];
-        if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
-        const cx = a.position.x;
-        const cy = a.position.y + a.height * 0.55;
-        const cz = a.position.z;
-        const ox = cx - this._aimOrigin.x;
-        const oy = cy - this._aimOrigin.y;
-        const oz = cz - this._aimOrigin.z;
-        const proj = ox * this._aimDir.x + oy * this._aimDir.y + oz * this._aimDir.z;
-        if (proj < minProj || proj > wallDist + 0.35 || proj > 55) continue;
-
-        const px = this._aimOrigin.x + this._aimDir.x * proj;
-        const py = this._aimOrigin.y + this._aimDir.y * proj;
-        const pz = this._aimOrigin.z + this._aimDir.z * proj;
-        const horizDist = Math.hypot(px - cx, pz - cz);
-        if (horizDist <= a.radius + 0.42 && py >= a.position.y - 0.15 && py <= a.position.y + a.height + 0.4) {
-          return true;
-        }
-      }
-      return false;
-    }
-
-    this._aimOrigin.set(this.position.x, this.position.y + 1.45, this.position.z);
-    for (let i = 0; i < this.factions.actors.length; i++) {
-      const a = this.factions.actors[i];
-      if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
-      this._toActor.subVectors(a.position, this.position);
-      const dist = this._toActor.length();
-      if (dist > 45 || dist < 0.5) continue;
-      this._toActor.divideScalar(dist);
-      if (this._toActor.dot(this.forward) > 0.965) return true;
-    }
-    return false;
+    this.computeCenterAimRay(this._aimOrigin, this._aimDir);
+    const maxRange = this.currentWeaponSpec.range;
+    const wallDist = physics.raycastStatic(this._aimOrigin, this._aimDir, maxRange);
+    const isTopDown = this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho';
+    return this.intersectActorsHonest(
+      this._aimOrigin,
+      this._aimDir,
+      0.2,
+      wallDist,
+      isTopDown,
+      this.isAdsActive
+    );
   }
 
   private fireWeapon(
@@ -1923,7 +2074,7 @@ export class PlayerController {
     wState.mag--;
     this.fireCooldown = 60 / wSpec.fireRateRpm;
 
-    // Emit realistic weapon acoustic signature (Bow 6m, Suppressed Pistol 10m, Rifle 55m, Shotgun 62m)
+    // Emit realistic weapon acoustic signature (Bow 6m, Suppressed Pistol 10m, Vector 24m, Rifle 55m, Shotgun 62m)
     this.factions.emitSound(
       this.position,
       wSpec.noiseRadius * this.profile.noiseMult,
@@ -1954,21 +2105,8 @@ export class PlayerController {
       wSpec.category === 'shotgun' ? 0.65 : 0.35
     );
 
-    // Compute ray origin & exact fixed center-screen aim direction
-    if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
-      this.cameraCtrl.perspCamera.getWorldPosition(this._aimOrigin);
-      this.cameraCtrl.perspCamera.getWorldDirection(this._aimDir);
-      if (this.cameraCtrl.mode === 'tps') {
-        const toPlayer =
-          (this.position.x - this._aimOrigin.x) * this._aimDir.x +
-          (this.position.z - this._aimOrigin.z) * this._aimDir.z;
-        const advance = Math.max(0, toPlayer - 0.15);
-        this._aimOrigin.addScaledVector(this._aimDir, advance);
-      }
-    } else {
-      this._aimOrigin.set(this.position.x, this.position.y + 1.38, this.position.z);
-      this._aimDir.copy(this.forward);
-    }
+    // Compute exact fixed center-screen aim ray shared identically with targetInCrosshair
+    this.computeCenterAimRay(this._aimOrigin, this._aimDir);
 
     // Exact visual tracer muzzle & brass shell ejection coordinates
     if (this.cameraCtrl.mode === 'fps' && this.activeWeaponFpsRig) {
@@ -2003,15 +2141,6 @@ export class PlayerController {
       (this.steadyBreathTimer > 0 ? 0.25 : 1.0) *
       bowChargeTighten;
 
-    // Forgiving Mobile & Gamepad Hitbox Padding (+0.12m standard / +0.18m strong; 0m on desktop KBM; NEVER wall-piercing!)
-    const isAssistDevice = input.activeDevice !== 'kbm';
-    const mobileHitboxPad =
-      isAssistDevice && this.aimAssistLevel !== 'off'
-        ? this.aimAssistLevel === 'strong'
-          ? 0.18
-          : 0.12
-        : 0.0;
-
     let anyBodyHit = false;
     let anyHeadshot = false;
     let anyKill = false;
@@ -2019,18 +2148,18 @@ export class PlayerController {
     let anyShieldBlock = false;
     let anyPropHit = false;
 
+    const isTopDown = this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho';
+
     for (let p = 0; p < wSpec.pellets; p++) {
       // Zero-allocation scratch pellet ray direction!
       this._pelletDir.copy(this._aimDir);
       this._pelletDir.x += (Math.random() - 0.5) * baseSpread * 2;
       this._pelletDir.y +=
-        (Math.random() - 0.5) *
-        baseSpread *
-        (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho' ? 0.35 : 2.0);
+        (Math.random() - 0.5) * baseSpread * (isTopDown ? 0.35 : 2.0);
       this._pelletDir.z += (Math.random() - 0.5) * baseSpread * 2;
       this._pelletDir.normalize();
 
-      // 1. BVH static environment hit test FIRST (guarantees bullets & mobile padding NEVER pierce walls!)
+      // 1. BVH static environment hit test FIRST (guarantees bullets NEVER pierce walls!)
       const staticHit = physics.raycastStaticDetailed(
         this._aimOrigin,
         this._pelletDir,
@@ -2042,42 +2171,19 @@ export class PlayerController {
         this._hitPoint.copy(this._staticHit.point);
       }
 
-      let bestDist = wallDist;
-      let hitActor: CombatActor | null = null;
-      let isHeadshot = false;
-      let hitRelY = 0;
-
-      // 2. Test all hostile actors along the ray (cylindrical capsule + head/torso/shin hit zones)
-      const isTopDown = this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho';
-      for (let i = 0; i < this.factions.actors.length; i++) {
-        const a = this.factions.actors[i];
-        if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
-
-        const cx = a.position.x;
-        const cy = a.position.y + a.height * 0.55;
-        const cz = a.position.z;
-        const ox = cx - this._aimOrigin.x;
-        const oy = cy - this._aimOrigin.y;
-        const oz = cz - this._aimOrigin.z;
-        const proj = ox * this._pelletDir.x + oy * this._pelletDir.y + oz * this._pelletDir.z;
-        if (proj < 0.2 || proj > bestDist) continue;
-
-        const px = this._aimOrigin.x + this._pelletDir.x * proj;
-        const py = this._aimOrigin.y + this._pelletDir.y * proj;
-        const pz = this._aimOrigin.z + this._pelletDir.z * proj;
-
-        const horizDist = Math.hypot(px - cx, pz - cz);
-        const hitRadius = a.radius + (isTopDown ? 0.42 : 0.2 + mobileHitboxPad);
-        const withinY = py >= a.position.y - 0.15 && py <= a.position.y + a.height + 0.35;
-
-        if (horizDist <= hitRadius && withinY) {
-          bestDist = proj;
-          hitActor = a;
-          hitRelY = py - a.position.y;
-          const elevatedPrecision = isTopDown && isAds && horizDist < a.radius * 0.58;
-          isHeadshot = py >= a.position.y + a.height * 0.74 || elevatedPrecision;
-        }
-      }
+      // 2. Honest visual-matched 3-zone anatomical hit test (ZERO phantom air padding!)
+      const actorHit = this.intersectActorsHonest(
+        this._aimOrigin,
+        this._pelletDir,
+        0.2,
+        wallDist,
+        isTopDown,
+        isAds
+      );
+      const bestDist = actorHit ? this._rayHitScratch.dist : wallDist;
+      const hitActor = actorHit ? this._rayHitScratch.actor : null;
+      const isHeadshot = actorHit ? this._rayHitScratch.isHeadshot : false;
+      const hitRelY = actorHit ? this._rayHitScratch.relY : 0;
 
       // Zero-allocation scratch endpoint!
       this._endPoint.copy(this._aimOrigin).addScaledVector(this._pelletDir, bestDist);
@@ -2130,6 +2236,11 @@ export class PlayerController {
         if (killed) {
           anyKill = true;
           if (isHeadshot) anyHeadKill = true;
+          // Automatic +1 arrow recovery on Compound Bow kills within 22m so archers never run dry!
+          if (wSpec.id === 'compound_bow' && bestDist <= 22.0 && wState.reserve < wSpec.maxReserve) {
+            wState.reserve = Math.min(wSpec.maxReserve, wState.reserve + 1);
+            this.onStatusToast?.('+1 ARROW RECOVERED');
+          }
         }
         if (frontalShieldBlocked) {
           anyShieldBlock = true;

@@ -37,6 +37,10 @@ export interface ZombieSpec {
   fovCos: number;
   hearingMult: number;
   scale: number;
+  /** Visual-matched honest torso/shoulder hitbox cylinder radius (m) */
+  torsoRadius: number;
+  /** Visual-matched honest head/skull hitbox sphere radius (m) */
+  headRadius: number;
   bodyTint: number;
   accentEmissive: number;
   emissiveIntensity: number;
@@ -78,6 +82,10 @@ export interface HumanSpec {
   fovCos: number;
   noiseRadius: number;
   scale: number;
+  /** Visual-matched honest torso/shoulder hitbox cylinder radius (m) */
+  torsoRadius: number;
+  /** Visual-matched honest head/helmet hitbox sphere radius (m) */
+  headRadius: number;
   armorTint: number;
   visorColor: number;
   hasShield?: boolean;
@@ -101,7 +109,9 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     sightRange: 24,
     fovCos: 0.2,
     hearingMult: 1.0,
-    scale: 0.98,
+    scale: 1.1,
+    torsoRadius: 0.44,
+    headRadius: 0.27,
     bodyTint: 0xffffff,
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
@@ -123,7 +133,9 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     sightRange: 30,
     fovCos: 0.1,
     hearingMult: 1.35,
-    scale: 0.99,
+    scale: 1.1,
+    torsoRadius: 0.44,
+    headRadius: 0.27,
     bodyTint: 0xffffff,
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
@@ -145,7 +157,9 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     sightRange: 32,
     fovCos: 0.25,
     hearingMult: 1.0,
-    scale: 0.97,
+    scale: 1.08,
+    torsoRadius: 0.44,
+    headRadius: 0.27,
     bodyTint: 0xdaf0cf,
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
@@ -166,7 +180,9 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     sightRange: 28,
     fovCos: 0.0,
     hearingMult: 1.25,
-    scale: 0.91,
+    scale: 1.03,
+    torsoRadius: 0.42,
+    headRadius: 0.26,
     bodyTint: 0xd6dfe8,
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
@@ -188,7 +204,9 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     sightRange: 30,
     fovCos: 0.25,
     hearingMult: 1.1,
-    scale: 1.18,
+    scale: 1.24,
+    torsoRadius: 0.54,
+    headRadius: 0.31,
     bodyTint: 0xffffff,
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
@@ -212,7 +230,9 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     sightRange: 48,
     fovCos: -0.2,
     hearingMult: 1.5,
-    scale: 1.26,
+    scale: 1.3,
+    torsoRadius: 0.58,
+    headRadius: 0.34,
     bodyTint: 0xffffff,
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
@@ -242,7 +262,9 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     sightRange: 42,
     fovCos: 0.3,
     noiseRadius: 50,
-    scale: 1.02,
+    scale: 1.14,
+    torsoRadius: 0.44,
+    headRadius: 0.27,
     armorTint: 0x626b75,
     visorColor: 0xffbb22,
     scoreValue: 180
@@ -265,7 +287,9 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     sightRange: 34,
     fovCos: 0.2,
     noiseRadius: 56,
-    scale: 1.04,
+    scale: 1.15,
+    torsoRadius: 0.46,
+    headRadius: 0.28,
     armorTint: 0x856657,
     visorColor: 0xff7722,
     scoreValue: 240
@@ -288,7 +312,9 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     sightRange: 36,
     fovCos: 0.35,
     noiseRadius: 34,
-    scale: 1.06,
+    scale: 1.16,
+    torsoRadius: 0.46,
+    headRadius: 0.28,
     armorTint: 0x546478,
     visorColor: 0xffcc33,
     hasShield: true,
@@ -313,7 +339,9 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     sightRange: 74,
     fovCos: 0.45,
     noiseRadius: 68,
-    scale: 1.02,
+    scale: 1.12,
+    torsoRadius: 0.44,
+    headRadius: 0.27,
     armorTint: 0x6c7a70,
     visorColor: 0xff2222,
     hasLaserSight: true,
@@ -339,10 +367,32 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     sightRange: 56,
     fovCos: 0.1,
     noiseRadius: 68,
-    scale: 1.08,
+    scale: 1.18,
+    torsoRadius: 0.48,
+    headRadius: 0.29,
     armorTint: 0x353c48,
     visorColor: 0xff3311,
     isBoss: true,
     scoreValue: 1800
   }
 };
+
+export interface EnemyHitboxDims {
+  readonly torsoRadius: number;
+  readonly headRadius: number;
+}
+
+const ENEMY_HITBOX_BY_NAME: Record<string, EnemyHitboxDims> = {};
+for (const spec of Object.values(ZOMBIE_SPECS)) {
+  ENEMY_HITBOX_BY_NAME[spec.name] = { torsoRadius: spec.torsoRadius, headRadius: spec.headRadius };
+}
+for (const spec of Object.values(HUMAN_SPECS)) {
+  ENEMY_HITBOX_BY_NAME[spec.name] = { torsoRadius: spec.torsoRadius, headRadius: spec.headRadius };
+}
+
+/**
+ * Zero-allocation lookup for an enemy's honest visual-matched torso & head hitbox radii.
+ */
+export function getEnemyHitboxByName(name: string): EnemyHitboxDims | undefined {
+  return ENEMY_HITBOX_BY_NAME[name];
+}

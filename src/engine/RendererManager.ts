@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { PMREMGenerator as WebGPUPMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import {
+  detectMobileDevice,
+  getThermalPreset,
   HARD_PERF_LIMITS,
-  THERMAL_PRESETS,
   type ThermalPreset,
   type ThermalPresetId
 } from '../config/thermalPresets';
@@ -18,6 +19,8 @@ export interface RendererStats {
   effectiveDpr: number;
   presetId: ThermalPresetId;
   dynamicScale: number;
+  shadowsEnabled: boolean;
+  isMobileDevice: boolean;
 }
 
 const ATMOSPHERE_LIGHTING = {
@@ -65,6 +68,7 @@ export class RendererManager {
   public renderer!: WebGPURenderer | THREE.WebGLRenderer;
   public isWebGPURenderer = false;
   public backendName = 'WebGPU';
+  public readonly isMobileDevice: boolean;
   public scene: THREE.Scene;
   public sunLight: THREE.DirectionalLight;
   public hemiLight: THREE.HemisphereLight;
@@ -78,6 +82,7 @@ export class RendererManager {
   private rollingFrameMs = 16.6;
   private fpsSamples = 0;
   private fpsTimer = 0;
+  private dynScaleTimer = 0;
   private currentFps = 60;
   private lastRenderTime = 0;
   private pmremGenerator: WebGPUPMREMGenerator | THREE.PMREMGenerator | null = null;
@@ -102,9 +107,11 @@ export class RendererManager {
   private readonly _lightUp = new THREE.Vector3();
   private readonly _worldUp = new THREE.Vector3(0, 1, 0);
 
-  constructor(container: HTMLElement, initialPreset: ThermalPresetId = 'balanced') {
+  constructor(container: HTMLElement, initialPreset?: ThermalPresetId) {
     this.container = container;
-    this.preset = THERMAL_PRESETS[initialPreset];
+    this.isMobileDevice = detectMobileDevice();
+    const resolvedPreset: ThermalPresetId = initialPreset ?? (this.isMobileDevice ? 'cool' : 'balanced');
+    this.preset = getThermalPreset(resolvedPreset);
 
     // Precompute orthonormal light-space basis for exact shadow texel snapping (zero per-frame allocs)
     this._lightFwd.copy(this._sunOffset).normalize();
@@ -138,7 +145,7 @@ export class RendererManager {
       ATMOSPHERE_LIGHTING.day.sunIntensity
     );
     this.sunLight.position.copy(this._sunOffset);
-    this.sunLight.castShadow = true;
+    this.sunLight.castShadow = this.preset.shadowsEnabled;
     this.sunLight.shadow.mapSize.set(this.preset.shadowMapSize, this.preset.shadowMapSize);
     this.sunLight.shadow.camera.near = 6;
     this.sunLight.shadow.camera.far = 140;
@@ -160,12 +167,14 @@ export class RendererManager {
     const params = new URLSearchParams(window.location.search);
     const hdCapture = params.get('hdRec') === '1' || params.get('fastRec') === '1';
     this.fastRecActive = hdCapture;
+    // Disable expensive hardware MSAA on high-PPI mobile screens for major GPU bandwidth savings
+    const enableAntialias = !this.isMobileDevice;
 
     // Thermal Guardrail #1: WebGPURenderer (three/webgpu) with automatic WebGL2 fallback + material-first opaque sort
     try {
       if (hdCapture) throw new Error('hdCapture-webgl2');
       const gpuRenderer = new WebGPURenderer({
-        antialias: true,
+        antialias: enableAntialias,
         powerPreference: this.preset.powerPreference
       });
       await gpuRenderer.init();
@@ -189,7 +198,7 @@ export class RendererManager {
         console.warn('[RendererManager] WebGPURenderer unavailable, falling back to WebGL2Renderer:', err);
       }
       const glRenderer = new THREE.WebGLRenderer({
-        antialias: !hdCapture,
+        antialias: !hdCapture && enableAntialias,
         powerPreference: this.preset.powerPreference
       });
       glRenderer.setOpaqueSort((a, b) => {
@@ -209,8 +218,8 @@ export class RendererManager {
       this.renderer.info.autoReset = false;
     }
 
-    // Preserve FULL PBR, crisp ACES Filmic tone mapping, and real dynamic shadows everywhere!
-    this.renderer.shadowMap.enabled = true;
+    // Preserve FULL PBR & ACES Filmic tone mapping; toggle shadow pass cleanly from active thermal preset
+    this.renderer.shadowMap.enabled = this.preset.shadowsEnabled;
     this.renderer.shadowMap.type = hdCapture ? THREE.BasicShadowMap : THREE.PCFShadowMap;
     if (hdCapture) {
       this.sunLight.shadow.mapSize.set(512, 512);
@@ -356,11 +365,25 @@ export class RendererManager {
   }
 
   public setPreset(id: ThermalPresetId): void {
-    this.preset = THERMAL_PRESETS[id];
+    this.preset = getThermalPreset(id);
     this.dynamicScale = 1.0;
+    this.dynScaleTimer = 0;
     this.applyPixelRatio();
 
-    // Update shadow map budget
+    // Toggle shadow pass completely off in Ultra-Lite Mobile mode (~45% less mobile GPU work!)
+    this.sunLight.castShadow = this.preset.shadowsEnabled;
+    if (this.renderer) {
+      this.renderer.shadowMap.enabled = this.preset.shadowsEnabled;
+      const sm = this.renderer.shadowMap as { autoUpdate?: boolean; needsUpdate?: boolean };
+      if (typeof sm.autoUpdate === 'boolean') {
+        sm.autoUpdate = this.preset.shadowsEnabled;
+      }
+      if (typeof sm.needsUpdate === 'boolean') {
+        sm.needsUpdate = this.preset.shadowsEnabled;
+      }
+    }
+
+    // Update shadow map budget & free shadow RT VRAM immediately when disabled or resized
     const shadowSize = this.fastRecActive ? 512 : this.preset.shadowMapSize;
     this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
     const d = this.preset.shadowDistance;
@@ -378,7 +401,7 @@ export class RendererManager {
   }
 
   public setFpsCap(fps: number): void {
-    this.preset = { ...this.preset, fpsCap: fps };
+    this.preset = { ...this.preset, fpsCap: fps, targetFps: fps };
   }
 
   public onResize(): void {
@@ -389,6 +412,17 @@ export class RendererManager {
   }
 
   public updateSunTarget(playerPos: THREE.Vector3): void {
+    if (!this.sunLight.castShadow) {
+      this.sunLight.target.position.set(playerPos.x, 0, playerPos.z);
+      this.sunLight.position.set(
+        playerPos.x + this._sunOffset.x,
+        this._sunOffset.y,
+        playerPos.z + this._sunOffset.z
+      );
+      this.sunLight.target.updateMatrixWorld();
+      return;
+    }
+
     // Snap shadow camera target to exact shadow-map texel grid in light-camera space to eliminate shimmering & popping
     const shadowFrustumHalf = (this.sunLight.shadow.camera.right - this.sunLight.shadow.camera.left) * 0.5;
     const shadowMapSize = Math.max(1, this.sunLight.shadow.mapSize.x);
@@ -414,7 +448,8 @@ export class RendererManager {
 
   public shouldRenderFrame(nowMs: number): boolean {
     const minInterval = 1000 / Math.max(24, this.preset.fpsCap);
-    if (nowMs - this.lastRenderTime < minInterval - 0.8) {
+    // 2.2ms jitter cushion prevents spurious 60Hz frame drops while still capping 90/120Hz phones cleanly
+    if (nowMs - this.lastRenderTime < minInterval - 2.2) {
       return false;
     }
     this.lastRenderTime = nowMs;
@@ -465,23 +500,36 @@ export class RendererManager {
     this.lastDrawCalls = dc;
     this.lastTriangles = renderInfo.triangles;
 
-    // Rolling frame time + dynamic resolution scaling when frame time > 20ms
-    this.rollingFrameMs = this.rollingFrameMs * 0.92 + Math.min(frameDeltaMs, 80) * 0.08;
+    // Responsive rolling frame time + brisk dynamic resolution scaling
+    this.rollingFrameMs = this.rollingFrameMs * 0.86 + Math.min(frameDeltaMs, 80) * 0.14;
     this.fpsSamples++;
     this.fpsTimer += frameDeltaMs;
+    this.dynScaleTimer += frameDeltaMs;
     if (this.fpsTimer >= 500) {
       this.currentFps = Math.round((this.fpsSamples * 1000) / this.fpsTimer);
       this.fpsSamples = 0;
       this.fpsTimer = 0;
+    }
 
-      if (!this.fastRecActive) {
-        if (this.rollingFrameMs > HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH && this.dynamicScale > this.preset.minDynamicScale) {
-          this.dynamicScale = Math.max(this.preset.minDynamicScale, this.dynamicScale - 0.05);
-          this.applyPixelRatio();
-        } else if (this.rollingFrameMs < HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW && this.dynamicScale < 1.0) {
-          this.dynamicScale = Math.min(1.0, this.dynamicScale + 0.05);
-          this.applyPixelRatio();
-        }
+    if (!this.fastRecActive && this.dynScaleTimer >= 400) {
+      this.dynScaleTimer = 0;
+      // 60 FPS presets scale down briskly above 18.5ms & gently recover below 13.5ms;
+      // 45 FPS Ultra-Lite accounts for its intentional 22.2ms pacing interval so it stays crisp unless genuinely lagging
+      const isLowCap = this.preset.fpsCap < 55;
+      const highMs = isLowCap
+        ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH, (1000 / this.preset.fpsCap) * 1.18)
+        : HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH;
+      const lowMs = isLowCap
+        ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW, (1000 / this.preset.fpsCap) * 0.94)
+        : HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW;
+
+      if (this.rollingFrameMs > highMs && this.dynamicScale > this.preset.minDynamicScale) {
+        const step = this.rollingFrameMs > highMs + 7.5 ? 0.1 : 0.06;
+        this.dynamicScale = Math.max(this.preset.minDynamicScale, this.dynamicScale - step);
+        this.applyPixelRatio();
+      } else if (this.rollingFrameMs < lowMs && this.dynamicScale < 1.0) {
+        this.dynamicScale = Math.min(1.0, this.dynamicScale + 0.04);
+        this.applyPixelRatio();
       }
     }
   }
@@ -568,7 +616,11 @@ export class RendererManager {
   private applyPixelRatio(): void {
     if (!this.renderer) return;
     const base = Math.min(window.devicePixelRatio || 1, this.preset.maxPixelRatio);
-    this.renderer.setPixelRatio(this.fastRecActive ? 0.9 : Math.max(0.75, base * this.dynamicScale));
+    const minEffectiveDpr = Math.max(0.5, base * this.preset.minDynamicScale);
+    const targetDpr = this.fastRecActive ? 0.9 : Math.max(minEffectiveDpr, base * this.dynamicScale);
+    if (Math.abs(targetDpr - this.renderer.getPixelRatio()) > 0.005) {
+      this.renderer.setPixelRatio(targetDpr);
+    }
   }
 
   public getDrawCalls(): number {
@@ -584,7 +636,9 @@ export class RendererManager {
       backend: this.backendName,
       effectiveDpr: Number(this.renderer.getPixelRatio().toFixed(2)),
       presetId: this.preset.id,
-      dynamicScale: Number(this.dynamicScale.toFixed(2))
+      dynamicScale: Number(this.dynamicScale.toFixed(2)),
+      shadowsEnabled: this.preset.shadowsEnabled,
+      isMobileDevice: this.isMobileDevice
     };
   }
 

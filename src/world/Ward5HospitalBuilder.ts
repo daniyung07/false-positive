@@ -125,6 +125,54 @@ function makePositionedCylinder(
   return g;
 }
 
+/**
+ * Builds an exact sloped ramp slab along the X axis whose TOP surface runs linearly from
+ * `(x0, y0)` to `(x1, y1)` (`x1 > x0`), matching `getGroundHeight(x, z)` cleanly for NavMesh & BVH.
+ */
+function makeSlopedRampX(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  centerZ: number,
+  widthZ: number,
+  thickness = 0.26
+): THREE.BufferGeometry {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = Math.hypot(dx, dy) + 0.36;
+  const angle = Math.atan2(dy, dx);
+  const g = new THREE.BoxGeometry(len, thickness, widthZ);
+  g.translate(0, -thickness * 0.5, 0);
+  g.rotateZ(angle);
+  g.translate((x0 + x1) * 0.5, (y0 + y1) * 0.5, centerZ);
+  return g;
+}
+
+/**
+ * Builds an exact sloped ramp slab along the Z axis whose TOP surface runs linearly from
+ * `(z0, y0)` to `(z1, y1)` (`z1 > z0`), matching `getGroundHeight(x, z)` cleanly for NavMesh & BVH.
+ */
+function makeSlopedRampZ(
+  z0: number,
+  y0: number,
+  z1: number,
+  y1: number,
+  centerX: number,
+  widthX: number,
+  thickness = 0.26
+): THREE.BufferGeometry {
+  const dz = z1 - z0;
+  const dy = y1 - y0;
+  const len = Math.hypot(dz, dy) + 0.36;
+  const angle = -Math.atan2(dy, dz);
+  const g = new THREE.BoxGeometry(widthX, thickness, len);
+  g.translate(0, -thickness * 0.5, 0);
+  g.rotateX(angle);
+  g.translate(centerX, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
+  return g;
+}
+
 function applyUniformVertexColor(geom: THREE.BufferGeometry, colorHex: number): THREE.BufferGeometry {
   const count = geom.attributes.position.count;
   const colors = new Float32Array(count * 3);
@@ -410,7 +458,42 @@ export function buildWard5HospitalArena(
   };
   const helipadCenter = new THREE.Vector3(40, 0.35, 0);
 
+  // 2 Elevated South Mezzanine Overlooks (y = 3.8m) connected to ground by walkable 24.1-deg sloped steel ramps!
+  const MEZZ_Y = 3.8;
+  const MEZZ_RAMP_RUN = 8.5;
+  const MEZZ_HALF_X = 2.7; // 5.4m wide deck
+  const MEZZ_HALF_Z = 2.3; // 4.6m deep deck
+  const MEZZ_RAMP_HALF_W = 1.4; // 2.8m wide steel ramp
+  const mezzanineSpecs: Array<{ x: number; z: number; rampAxis: 'west' | 'north' }> = [
+    { x: -14, z: 33, rampAxis: 'west' }, // West ramp: x = -25.2 (y=0) -> x = -16.7 (y=3.8) along z = 33
+    { x: 14, z: 33, rampAxis: 'north' }  // North ramp: z = 22.2 (y=0) -> z = 30.7 (y=3.8) along x = 14
+  ];
+
   const getGroundHeight = (x: number, z: number): number => {
+    // Walkable South Mezzanine Overlooks (y = 3.8m) & sloped steel access ramps (y = 0 <-> 3.8m)
+    for (let i = 0; i < mezzanineSpecs.length; i++) {
+      const m = mezzanineSpecs[i];
+      if (Math.abs(x - m.x) <= MEZZ_HALF_X + 0.04 && Math.abs(z - m.z) <= MEZZ_HALF_Z + 0.04) {
+        return MEZZ_Y;
+      }
+      if (m.rampAxis === 'west') {
+        if (Math.abs(z - m.z) <= MEZZ_RAMP_HALF_W + 0.04) {
+          const topX = m.x - MEZZ_HALF_X;
+          const footX = topX - MEZZ_RAMP_RUN;
+          if (x >= footX && x <= topX) {
+            return ((x - footX) / MEZZ_RAMP_RUN) * MEZZ_Y;
+          }
+        }
+      } else {
+        if (Math.abs(x - m.x) <= MEZZ_RAMP_HALF_W + 0.04) {
+          const topZ = m.z - MEZZ_HALF_Z;
+          const footZ = topZ - MEZZ_RAMP_RUN;
+          if (z >= footZ && z <= topZ) {
+            return ((z - footZ) / MEZZ_RAMP_RUN) * MEZZ_Y;
+          }
+        }
+      }
+    }
     // Raised concrete medevac helipad (20m x 20m centered at (40, 0), top at y = 0.35m)
     if (Math.abs(x - 40) <= 10.1 && Math.abs(z) <= 10.1) {
       return 0.35;
@@ -896,43 +979,229 @@ export function buildWard5HospitalArena(
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
   }
 
-  // 2 Elevated Mezzanine Security Overlooks (y = 3.8m) with steel ladders & climb off-mesh links!
-  const mezzanineCoords: Array<[number, number]> = [
-    [-14, 33],
-    [14, 33]
-  ];
+  // 2 Elevated Mezzanine Security Overlooks (y = 3.8m) with walkable 24.1-deg sloped steel access ramps!
   const watchtowerPerches: THREE.Vector3[] = [];
-  for (const [mx, mz] of mezzanineCoords) {
-    watchtowerPerches.push(new THREE.Vector3(mx, 3.8, mz));
-    // Base pad + 4 steel support columns + concrete deck at y = 3.65m (top y = 3.8m)
+  const mezzanineRampProxyParts: THREE.BufferGeometry[] = [];
+  for (const m of mezzanineSpecs) {
+    const mx = m.x;
+    const mz = m.z;
+    watchtowerPerches.push(new THREE.Vector3(mx, MEZZ_Y, mz));
+
+    // Base pad + 4 full-height steel support columns + elevated concrete mezzanine deck (top y = 3.8m)
     concreteParts.push(makePositionedBox(5.6, 0.35, 4.8, mx, 0.175, mz));
     for (const [ox, oz] of [[-2.35, -2.0], [2.35, -2.0], [-2.35, 2.0], [2.35, 2.0]]) {
-      steelParts.push(makePositionedBox(0.32, 4.8, 0.32, mx + ox, 2.4, mz + oz));
+      steelParts.push(makePositionedBox(0.32, 6.35, 0.32, mx + ox, 3.175, mz + oz));
     }
-    concreteParts.push(makePositionedBox(5.4, 0.3, 4.6, mx, 3.65, mz));
-    // Waist-high ballistic parapet rails on North/East/West, split South rail for ladder access
-    steelParts.push(makePositionedBox(5.4, 0.98, 0.22, mx, 4.28, mz - 2.18));
-    steelParts.push(makePositionedBox(2.0, 0.98, 0.22, mx - 1.7, 4.28, mz + 2.18));
-    steelParts.push(makePositionedBox(2.0, 0.98, 0.22, mx + 1.7, 4.28, mz + 2.18));
-    steelParts.push(makePositionedBox(0.22, 0.98, 4.6, mx - 2.58, 4.28, mz));
-    steelParts.push(makePositionedBox(0.22, 0.98, 4.6, mx + 2.58, 4.28, mz));
-    roofParts.push(makePositionedBox(5.8, 0.22, 5.0, mx, 6.2, mz));
+    concreteParts.push(makePositionedBox(5.4, 0.3, 4.6, mx, MEZZ_Y - 0.15, mz));
+    roofParts.push(makePositionedBox(5.8, 0.22, 5.0, mx, 6.35, mz));
 
-    // Steel access ladder on South face
-    steelParts.push(makePositionedBox(0.08, 3.85, 0.08, mx - 0.35, 1.925, mz + 2.4));
-    steelParts.push(makePositionedBox(0.08, 3.85, 0.08, mx + 0.35, 1.925, mz + 2.4));
-    for (let rungY = 0.4; rungY <= 3.65; rungY += 0.4) {
-      steelParts.push(makePositionedBox(0.74, 0.06, 0.06, mx, rungY, mz + 2.42));
+    if (m.rampAxis === 'west') {
+      // Mezzanine 1: West ramp (-X) from x = -25.2 (y=0) -> x = -16.7 (y=3.8) along z = 33
+      const topX = mx - MEZZ_HALF_X;
+      const footX = topX - MEZZ_RAMP_RUN;
+
+      // Solid North, South, East parapets; West parapet open 2.8m wide for ramp access!
+      steelParts.push(
+        makePositionedBox(5.4, 0.98, 0.22, mx, MEZZ_Y + 0.49, mz - 2.18),
+        makePositionedBox(5.4, 0.98, 0.22, mx, MEZZ_Y + 0.49, mz + 2.18),
+        makePositionedBox(0.22, 0.98, 4.6, mx + 2.58, MEZZ_Y + 0.49, mz),
+        makePositionedBox(0.22, 0.98, 0.88, mx - 2.58, MEZZ_Y + 0.49, mz - 1.84),
+        makePositionedBox(0.22, 0.98, 0.88, mx - 2.58, MEZZ_Y + 0.49, mz + 1.84),
+        // Structural lower bay struts under deck
+        makePositionedBox(4.7, 0.2, 0.2, mx, 1.85, mz - 2.0),
+        makePositionedBox(4.7, 0.2, 0.2, mx, 1.85, mz + 2.0),
+        makePositionedBox(0.2, 0.2, 4.0, mx + 2.35, 1.85, mz)
+      );
+
+      // Sloped steel ramp deck (merged into steelParts = 0 extra DC!) + 0-DC BVH/Nav proxy slab
+      steelParts.push(makeSlopedRampX(footX, 0, topX, MEZZ_Y, mz, MEZZ_RAMP_HALF_W * 2, 0.22));
+      mezzanineRampProxyParts.push(makeSlopedRampX(footX, 0, topX, MEZZ_Y, mz, MEZZ_RAMP_HALF_W * 2 + 0.08, 0.26));
+
+      // Trestle support posts under ramp
+      for (const frac of [0.38, 0.72]) {
+        const lx = footX + MEZZ_RAMP_RUN * frac;
+        const ly = MEZZ_Y * frac;
+        steelParts.push(
+          makePositionedBox(0.2, ly, 0.2, lx, ly * 0.5, mz - 1.32),
+          makePositionedBox(0.2, ly, 0.2, lx, ly * 0.5, mz + 1.32),
+          makePositionedBox(0.18, 0.18, 2.66, lx, ly - 0.3, mz)
+        );
+      }
+
+      // Sloped steel handrails & ramp side guard walls
+      const wallStart = footX;
+      const wallEnd = topX + 0.9; // Overlaps inset under-deck collider cleanly!
+      const wallLen = wallEnd - wallStart;
+      const wallCx = (wallStart + wallEnd) * 0.5;
+      for (const side of [-1, 1]) {
+        const railZ = mz + side * (MEZZ_RAMP_HALF_W + 0.06);
+        steelParts.push(
+          makeSlopedRampX(footX, 0.14, topX, MEZZ_Y + 0.14, railZ, 0.12, 0.28),
+          makeSlopedRampX(footX, 0.54, topX, MEZZ_Y + 0.54, railZ, 0.07, 0.07),
+          makeSlopedRampX(footX, 0.98, topX, MEZZ_Y + 0.98, railZ, 0.09, 0.09)
+        );
+        for (let s = 0; s <= 4; s++) {
+          const frac = s / 4;
+          const px = footX + MEZZ_RAMP_RUN * frac;
+          const py = MEZZ_Y * frac;
+          steelParts.push(makePositionedBox(0.09, 1.0, 0.09, px, py + 0.5, railZ));
+        }
+
+        registerStaticCollider({
+          cx: wallCx,
+          cy: 2.45,
+          cz: mz + side * (MEZZ_RAMP_HALF_W + 0.1),
+          hx: wallLen * 0.5,
+          hy: 2.45,
+          hz: 0.16
+        });
+        mezzanineRampProxyParts.push(
+          makeSlopedRampX(footX, 0.9, topX, MEZZ_Y + 0.9, mz + side * (MEZZ_RAMP_HALF_W + 0.08), 0.18, 1.1)
+        );
+      }
+
+      // Inset under-deck base collider (top at 3.10m -> 0.70m below 3.80m deck; inset 0.85m from West ramp top!)
+      registerStaticCollider({ cx: mx + 0.45, cy: 1.55, cz: mz, hx: 2.3, hy: 1.55, hz: 2.35 });
+      registerStaticCollider({ cx: mx - 2.32, cy: 1.55, cz: mz - 1.95, hx: 0.42, hy: 1.55, hz: 0.42 });
+      registerStaticCollider({ cx: mx - 2.32, cy: 1.55, cz: mz + 1.95, hx: 0.42, hy: 1.55, hz: 0.42 });
+
+      // Upper deck parapet colliders (active strictly at y >= 3.8m -> clear for ground floor actors!)
+      registerStaticCollider({ cx: mx, cy: MEZZ_Y + 0.5, cz: mz - 2.22, hx: 2.75, hy: 0.5, hz: 0.16 });
+      registerStaticCollider({ cx: mx, cy: MEZZ_Y + 0.5, cz: mz + 2.22, hx: 2.75, hy: 0.5, hz: 0.16 });
+      registerStaticCollider({ cx: mx + 2.62, cy: MEZZ_Y + 0.5, cz: mz, hx: 0.16, hy: 0.5, hz: 2.35 });
+      registerStaticCollider({ cx: mx - 2.62, cy: MEZZ_Y + 0.5, cz: mz - 1.84, hx: 0.16, hy: 0.5, hz: 0.48 });
+      registerStaticCollider({ cx: mx - 2.62, cy: MEZZ_Y + 0.5, cz: mz + 1.84, hx: 0.16, hy: 0.5, hz: 0.48 });
+
+      mezzanineRampProxyParts.push(
+        makePositionedBox(5.4, 0.9, 0.22, mx, MEZZ_Y + 0.45, mz - 2.18),
+        makePositionedBox(5.4, 0.9, 0.22, mx, MEZZ_Y + 0.45, mz + 2.18),
+        makePositionedBox(0.22, 0.9, 4.6, mx + 2.58, MEZZ_Y + 0.45, mz)
+      );
+
+      addMinimapRect({ x: mx, z: mz, w: 5.5, h: 4.7, kind: 'watchtower' });
+      minimapFeatures.push({
+        type: 'line',
+        x0: footX,
+        z0: mz,
+        x1: topX,
+        z1: mz,
+        stroke: 'rgba(242, 198, 92, 0.92)',
+        lineWidth: 2.3,
+        dashed: true
+      });
+    } else {
+      // Mezzanine 2: North ramp (-Z) from z = 22.2 (y=0) -> z = 30.7 (y=3.8) along x = 14
+      const topZ = mz - MEZZ_HALF_Z;
+      const footZ = topZ - MEZZ_RAMP_RUN;
+
+      // Solid South, West, East parapets; North parapet open 2.8m wide for ramp access!
+      steelParts.push(
+        makePositionedBox(5.4, 0.98, 0.22, mx, MEZZ_Y + 0.49, mz + 2.18),
+        makePositionedBox(0.22, 0.98, 4.6, mx - 2.58, MEZZ_Y + 0.49, mz),
+        makePositionedBox(0.22, 0.98, 4.6, mx + 2.58, MEZZ_Y + 0.49, mz),
+        makePositionedBox(1.25, 0.98, 0.22, mx - 2.08, MEZZ_Y + 0.49, mz - 2.18),
+        makePositionedBox(1.25, 0.98, 0.22, mx + 2.08, MEZZ_Y + 0.49, mz - 2.18),
+        // Structural lower bay struts under deck
+        makePositionedBox(4.7, 0.2, 0.2, mx, 1.85, mz + 2.0),
+        makePositionedBox(0.2, 0.2, 4.0, mx - 2.35, 1.85, mz),
+        makePositionedBox(0.2, 0.2, 4.0, mx + 2.35, 1.85, mz)
+      );
+
+      // Sloped steel ramp deck (merged into steelParts = 0 extra DC!) + 0-DC BVH/Nav proxy slab
+      steelParts.push(makeSlopedRampZ(footZ, 0, topZ, MEZZ_Y, mx, MEZZ_RAMP_HALF_W * 2, 0.22));
+      mezzanineRampProxyParts.push(makeSlopedRampZ(footZ, 0, topZ, MEZZ_Y, mx, MEZZ_RAMP_HALF_W * 2 + 0.08, 0.26));
+
+      // Trestle support posts under ramp
+      for (const frac of [0.38, 0.72]) {
+        const lz = footZ + MEZZ_RAMP_RUN * frac;
+        const ly = MEZZ_Y * frac;
+        steelParts.push(
+          makePositionedBox(0.2, ly, 0.2, mx - 1.32, ly * 0.5, lz),
+          makePositionedBox(0.2, ly, 0.2, mx + 1.32, ly * 0.5, lz),
+          makePositionedBox(2.66, 0.18, 0.18, mx, ly - 0.3, lz)
+        );
+      }
+
+      // Sloped steel handrails & ramp side guard walls
+      const wallStart = footZ;
+      const wallEnd = topZ + 0.9; // Overlaps inset under-deck collider cleanly!
+      const wallLen = wallEnd - wallStart;
+      const wallCz = (wallStart + wallEnd) * 0.5;
+      for (const side of [-1, 1]) {
+        const railX = mx + side * (MEZZ_RAMP_HALF_W + 0.06);
+        steelParts.push(
+          makeSlopedRampZ(footZ, 0.14, topZ, MEZZ_Y + 0.14, railX, 0.12, 0.28),
+          makeSlopedRampZ(footZ, 0.54, topZ, MEZZ_Y + 0.54, railX, 0.07, 0.07),
+          makeSlopedRampZ(footZ, 0.98, topZ, MEZZ_Y + 0.98, railX, 0.09, 0.09)
+        );
+        for (let s = 0; s <= 4; s++) {
+          const frac = s / 4;
+          const pz = footZ + MEZZ_RAMP_RUN * frac;
+          const py = MEZZ_Y * frac;
+          steelParts.push(makePositionedBox(0.09, 1.0, 0.09, railX, py + 0.5, pz));
+        }
+
+        registerStaticCollider({
+          cx: mx + side * (MEZZ_RAMP_HALF_W + 0.1),
+          cy: 2.45,
+          cz: wallCz,
+          hx: 0.16,
+          hy: 2.45,
+          hz: wallLen * 0.5
+        });
+        mezzanineRampProxyParts.push(
+          makeSlopedRampZ(footZ, 0.9, topZ, MEZZ_Y + 0.9, mx + side * (MEZZ_RAMP_HALF_W + 0.08), 0.18, 1.1)
+        );
+      }
+
+      // Inset under-deck base collider (top at 3.10m -> 0.70m below 3.80m deck; inset 0.85m from North ramp top!)
+      registerStaticCollider({ cx: mx, cy: 1.55, cz: mz + 0.45, hx: 2.75, hy: 1.55, hz: 1.9 });
+      registerStaticCollider({ cx: mx - 2.32, cy: 1.55, cz: mz - 1.95, hx: 0.44, hy: 1.55, hz: 0.42 });
+      registerStaticCollider({ cx: mx + 2.32, cy: 1.55, cz: mz - 1.95, hx: 0.44, hy: 1.55, hz: 0.42 });
+
+      // Upper deck parapet colliders (active strictly at y >= 3.8m)
+      registerStaticCollider({ cx: mx, cy: MEZZ_Y + 0.5, cz: mz + 2.22, hx: 2.75, hy: 0.5, hz: 0.16 });
+      registerStaticCollider({ cx: mx - 2.62, cy: MEZZ_Y + 0.5, cz: mz, hx: 0.16, hy: 0.5, hz: 2.35 });
+      registerStaticCollider({ cx: mx + 2.62, cy: MEZZ_Y + 0.5, cz: mz, hx: 0.16, hy: 0.5, hz: 2.35 });
+      registerStaticCollider({ cx: mx - 2.08, cy: MEZZ_Y + 0.5, cz: mz - 2.22, hx: 0.65, hy: 0.5, hz: 0.16 });
+      registerStaticCollider({ cx: mx + 2.08, cy: MEZZ_Y + 0.5, cz: mz - 2.22, hx: 0.65, hy: 0.5, hz: 0.16 });
+
+      mezzanineRampProxyParts.push(
+        makePositionedBox(5.4, 0.9, 0.22, mx, MEZZ_Y + 0.45, mz + 2.18),
+        makePositionedBox(0.22, 0.9, 4.6, mx - 2.58, MEZZ_Y + 0.45, mz),
+        makePositionedBox(0.22, 0.9, 4.6, mx + 2.58, MEZZ_Y + 0.45, mz)
+      );
+
+      addMinimapRect({ x: mx, z: mz, w: 5.5, h: 4.7, kind: 'watchtower' });
+      minimapFeatures.push({
+        type: 'line',
+        x0: mx,
+        z0: footZ,
+        x1: mx,
+        z1: topZ,
+        stroke: 'rgba(242, 198, 92, 0.92)',
+        lineWidth: 2.3,
+        dashed: true
+      });
     }
 
-    registerStaticCollider({ cx: mx, cy: 1.85, cz: mz, hx: 2.75, hy: 1.85, hz: 2.35 }, 'watchtower');
-    vaultLinks.push({
-      start: [mx, 0.1, mz + 3.45],
-      end: [mx, 3.8, mz + 0.3],
-      kind: 'climb',
-      radius: 1.5
+    // Elevated sniper cover node on top of mezzanine deck
+    coverNodes.push({
+      position: new THREE.Vector3(mx, MEZZ_Y, mz - 1.15),
+      normal: new THREE.Vector3(0, 0, -1),
+      isWaistHigh: true
     });
   }
+
+  // Register unified 0-DC BVH & NavMesh proxy for both Mezzanine steel ramps & deck parapets!
+  const mezzanineRampProxy = new THREE.Mesh(
+    mergeAndDispose(mezzanineRampProxyParts, { ensureUv1: false, nonIndexed: true })
+  );
+  mezzanineRampProxy.name = 'Ward5_MezzanineRampProxy';
+  mezzanineRampProxy.updateMatrixWorld(true);
+  physics.registerBVHMesh(mezzanineRampProxy);
+  navMeshes.push(mezzanineRampProxy);
+  orphanProxyMeshes.push(mezzanineRampProxy);
 
   // =========================================================================
   // 7. ZONE E: EAST HOSPITAL FACADE & AMBULANCE COURTYARD HELIPAD (Extraction LZ)
@@ -1077,7 +1346,7 @@ export function buildWard5HospitalArena(
   // 9. INSTANCED AEGIS JERSEY BARRIERS (12 waist-high barricades, 2 DC)
   // =========================================================================
   const barrierSpecs: Array<[number, number, number]> = [
-    [-21, 22, 0.12], [-6, 23, 0], [8, 23, -0.08], [18, 22, -0.15],
+    [-21, 22, 0.12], [-6, 23, 0], [8, 23, -0.08], [19.5, 22.5, -0.15],
     [-4, 30, 0.08], [6, 31, -0.08], [-18, -21, 0.1], [14, -21, -0.12],
     [28, -9, Math.PI / 2], [28, 9, Math.PI / 2], [32, -16, 0.25], [32, 16, -0.25]
   ];
@@ -1305,7 +1574,7 @@ export function buildWard5HospitalArena(
 
   const crateCoords: Array<[number, number, number]> = [
     [-46, -12, 0.15], [-46, 12, -0.2], [-22, -36, 0.2], [2, -33, -0.1],
-    [18, -16, 0.3], [-22, 30, 0.1], [20, 32, -0.25], [34, 10, 0.2]
+    [18, -16, 0.3], [-24, 27.5, 0.1], [20, 32, -0.25], [34, 10, 0.2]
   ];
   const crateGeom = trackGeom(ensureUV1(new THREE.BoxGeometry(1.35, 0.98, 1.05)));
   const cratesInst = new THREE.InstancedMesh(crateGeom, medCrateMat, crateCoords.length);
@@ -1944,7 +2213,7 @@ export function buildWard5HospitalArena(
   const humanSpawns = [
     new THREE.Vector3(-20, 0, 26),
     new THREE.Vector3(-2, 0, 26),
-    new THREE.Vector3(15, 0, 26),
+    new THREE.Vector3(19.5, 0, 27.5),
     new THREE.Vector3(-8, 0, 39),
     new THREE.Vector3(8, 0, 39),
     new THREE.Vector3(30, 0, 22)

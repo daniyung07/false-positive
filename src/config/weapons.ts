@@ -4,6 +4,7 @@ export type WeaponId =
   | 'compound_bow'
   | 'glock17_sup'
   | 'mp5a3'
+  | 'vector_45'
   | 'remington_700';
 
 export interface WeaponSpec {
@@ -61,7 +62,7 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     fireRateRpm: 680,
     automatic: true,
     magSize: 30,
-    maxReserve: 150,
+    maxReserve: 210,
     reloadTime: 1.85,
     range: 95,
     falloffStart: 38,
@@ -93,7 +94,7 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     fireRateRpm: 115,
     automatic: false,
     magSize: 7,
-    maxReserve: 42,
+    maxReserve: 48,
     reloadTime: 2.2,
     range: 36,
     falloffStart: 14,
@@ -189,7 +190,7 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     fireRateRpm: 800,
     automatic: true,
     magSize: 30,
-    maxReserve: 180,
+    maxReserve: 210,
     reloadTime: 1.65,
     range: 68,
     falloffStart: 20,
@@ -205,6 +206,38 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     adsFovTpp: 42,
     hasMagnifiedOptic: false,
     tracerColor: 0xffe299,
+    suppressed: false,
+    muzzleFlash: true
+  },
+  vector_45: {
+    id: 'vector_45',
+    name: 'KRISS Vector .45 ACP',
+    shortName: 'KRISS VECTOR .45',
+    category: 'smg',
+    damage: 24,
+    headshotMult: 2.0,
+    pellets: 1,
+    spreadRad: 0.0262, // 1.5° hip spread
+    adsSpreadRad: 0.0061, // 0.35° razor-tight ADS spread
+    fireRateRpm: 880,
+    automatic: true,
+    magSize: 28,
+    maxReserve: 224,
+    reloadTime: 1.45,
+    range: 64,
+    falloffStart: 18,
+    falloffEnd: 58,
+    minDamageRatio: 0.44,
+    noiseRadius: 24,
+    staggerPower: 0.3,
+    recoilKick: 0.0112, // Super-V recoil mitigation (~0.32° ADS climb per shot)
+    recoilRecoveryRatio: 0.74,
+    adsRecoilMult: 0.5,
+    adsFovMult: 0.78,
+    adsFovFpp: 44,
+    adsFovTpp: 42,
+    hasMagnifiedOptic: false,
+    tracerColor: 0xffe8a6,
     suppressed: false,
     muzzleFlash: true
   },

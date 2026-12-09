@@ -15,6 +15,76 @@ import {
 } from 'three/tsl';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
+interface SkyGradientStop {
+  t: number;
+  r: number;
+  g: number;
+  b: number;
+}
+
+const NIGHT_SKY_STOPS: readonly SkyGradientStop[] = [
+  { t: 0.0, r: 6, g: 10, b: 20 },
+  { t: 0.24, r: 15, g: 23, b: 39 },
+  { t: 0.43, r: 28, g: 38, b: 56 },
+  { t: 0.495, r: 59, g: 36, b: 32 }, // Distant burning quarantine city horizon glow
+  { t: 0.55, r: 18, g: 24, b: 34 },
+  { t: 1.0, r: 8, g: 12, b: 20 }
+];
+
+const DAY_SKY_STOPS: readonly SkyGradientStop[] = [
+  { t: 0.0, r: 42, g: 60, b: 80 },
+  { t: 0.22, r: 77, g: 97, b: 115 },
+  { t: 0.4, r: 133, g: 145, b: 153 },
+  { t: 0.475, r: 191, g: 169, b: 141 }, // Warm sunlit overcast horizon break
+  { t: 0.515, r: 153, g: 146, b: 137 },
+  { t: 0.58, r: 102, g: 110, b: 117 },
+  { t: 1.0, r: 74, g: 82, b: 90 }
+];
+
+function sampleSmoothSkyGradient(
+  stops: readonly SkyGradientStop[],
+  v: number,
+  outRgb: [number, number, number]
+): void {
+  if (v <= stops[0].t) {
+    outRgb[0] = stops[0].r;
+    outRgb[1] = stops[0].g;
+    outRgb[2] = stops[0].b;
+    return;
+  }
+  const last = stops.length - 1;
+  if (v >= stops[last].t) {
+    outRgb[0] = stops[last].r;
+    outRgb[1] = stops[last].g;
+    outRgb[2] = stops[last].b;
+    return;
+  }
+  for (let i = 0; i < last; i++) {
+    const a = stops[i];
+    const b = stops[i + 1];
+    if (v >= a.t && v <= b.t) {
+      const u = (v - a.t) / (b.t - a.t);
+      // C1-continuous Hermite smoothstep eliminates Mach-band creases at gradient stop junctions
+      const s = u * u * (3 - 2 * u);
+      outRgb[0] = a.r + (b.r - a.r) * s;
+      outRgb[1] = a.g + (b.g - a.g) * s;
+      outRgb[2] = a.b + (b.b - a.b) * s;
+      return;
+    }
+  }
+}
+
+/**
+ * High-frequency Interleaved Gradient Noise (IGN) sample in [0, 1).
+ * Paired into a zero-mean Triangular-PDF (TPDF) ordered dither (±1.5 / 255) that breaks up 8-bit
+ * quantization bands smoothly without visible Bayer grid patterns.
+ */
+function interleavedGradientNoise(x: number, y: number): number {
+  const f = (0.06711056 * x + 0.00583715 * y) % 1;
+  const g = (52.9829189 * f) % 1;
+  return g < 0 ? g + 1 : g;
+}
+
 function createStormSkyTexture(night: boolean): THREE.CanvasTexture {
   const w = 2048;
   const h = 1024;
@@ -23,28 +93,9 @@ function createStormSkyTexture(night: boolean): THREE.CanvasTexture {
   c.height = h;
   const ctx = c.getContext('2d')!;
 
-  // Cinematic atmospheric sky gradient (golden-overcast Day like Division/TLOU; deep storm indigo + ember horizon Night)
-  const grad = ctx.createLinearGradient(0, 0, 0, h);
-  if (night) {
-    grad.addColorStop(0.0, '#060a14');
-    grad.addColorStop(0.24, '#0f1727');
-    grad.addColorStop(0.43, '#1c2638');
-    grad.addColorStop(0.495, '#3b2420'); // Distant burning quarantine city horizon glow
-    grad.addColorStop(0.55, '#121822');
-    grad.addColorStop(1.0, '#080c14');
-  } else {
-    grad.addColorStop(0.0, '#2a3c50');
-    grad.addColorStop(0.22, '#4d6173');
-    grad.addColorStop(0.40, '#859199');
-    grad.addColorStop(0.475, '#bfa98d'); // Warm sunlit overcast horizon break!
-    grad.addColorStop(0.515, '#999289');
-    grad.addColorStop(0.58, '#666e75');
-    grad.addColorStop(1.0, '#4a525a');
-  }
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
-
-  // Smooth multi-layered brooding storm clouds across upper hemisphere (silky non-blocky painterly puffs)
+  // 1. Render smooth multi-layered painterly storm clouds onto an alpha-only scratch canvas
+  // so base sky, sun break, and horizon glows are evaluated in pure floating-point with zero 8-bit pre-banding.
+  ctx.clearRect(0, 0, w, h);
   let seed = night ? 9123 : 4217;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
@@ -80,38 +131,145 @@ function createStormSkyTexture(night: boolean): THREE.CanvasTexture {
     }
   }
 
-  // Filtered golden sun break (day) or eerie storm moon break (night)
-  const sx = w * 0.24;
-  const sy = h * 0.30;
-  const sg = ctx.createRadialGradient(sx, sy, 14, sx, sy, 360);
-  if (night) {
-    sg.addColorStop(0.0, 'rgba(175, 212, 250, 0.42)');
-    sg.addColorStop(0.32, 'rgba(92, 132, 185, 0.18)');
-    sg.addColorStop(1.0, 'rgba(0,0,0,0)');
-  } else {
-    sg.addColorStop(0.0, 'rgba(255, 245, 218, 0.68)');
-    sg.addColorStop(0.30, 'rgba(248, 224, 185, 0.28)');
-    sg.addColorStop(1.0, 'rgba(0,0,0,0)');
-  }
-  ctx.fillStyle = sg;
-  ctx.fillRect(0, 0, w, h);
+  // 2. Float-precision atmospheric sky + periodic sun/moon halo + distant horizon ember spots + TPDF dithering (±1.5/255)
+  const img = ctx.getImageData(0, 0, w, h);
+  const data = img.data;
+  const stops = night ? NIGHT_SKY_STOPS : DAY_SKY_STOPS;
+  const rowRgb: [number, number, number] = [0, 0, 0];
 
-  // Subtle distant quarantined-city fire glow spots along horizon
-  for (let i = 0; i < 7; i++) {
-    const fx = (0.08 + i * 0.145) * w;
-    const fg = ctx.createRadialGradient(fx, h * 0.495, 10, fx, h * 0.495, 230);
-    fg.addColorStop(0, night ? 'rgba(235, 92, 26, 0.42)' : 'rgba(235, 162, 96, 0.20)');
-    fg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = fg;
-    ctx.fillRect(0, h * 0.30, w, h * 0.36);
+  const sunX = w * 0.24;
+  const sunY = h * 0.3;
+  const sunRadius = 360;
+  const sunInvR = 1 / sunRadius;
+  const sunInnerR = night ? 175 : 255;
+  const sunInnerG = night ? 212 : 245;
+  const sunInnerB = night ? 250 : 218;
+  const sunInnerA = night ? 0.42 : 0.68;
+  const sunMidR = night ? 92 : 248;
+  const sunMidG = night ? 132 : 224;
+  const sunMidB = night ? 185 : 185;
+  const sunMidA = night ? 0.18 : 0.28;
+
+  const fireCentersX = [
+    0.08 * w,
+    0.225 * w,
+    0.37 * w,
+    0.515 * w,
+    0.66 * w,
+    0.805 * w,
+    0.95 * w
+  ];
+  const fireY = h * 0.495;
+  const fireRadius = 230;
+  const fireInvR = 1 / fireRadius;
+  const fireR = 235;
+  const fireG = night ? 92 : 162;
+  const fireB = night ? 26 : 96;
+  const firePeakA = night ? 0.42 : 0.2;
+  const halfW = w * 0.5;
+
+  for (let y = 0; y < h; y++) {
+    sampleSmoothSkyGradient(stops, y / (h - 1), rowRgb);
+    const baseR = rowRgb[0];
+    const baseG = rowRgb[1];
+    const baseB = rowRgb[2];
+    const dySun = y - sunY;
+    const dySunSq = dySun * dySun;
+    const inSunBand = Math.abs(dySun) < sunRadius;
+    const dyFire = y - fireY;
+    const dyFireSq = dyFire * dyFire;
+    const inFireBand = Math.abs(dyFire) < fireRadius;
+    const rowOff = y * w * 4;
+
+    for (let x = 0; x < w; x++) {
+      const idx = rowOff + x * 4;
+      const ca = data[idx + 3] * (1 / 255);
+      const invCa = 1 - ca;
+
+      // Composite pre-rendered painterly clouds over exact floating-point sky gradient
+      let r = baseR * invCa + data[idx] * ca;
+      let g = baseG * invCa + data[idx + 1] * ca;
+      let b = baseB * invCa + data[idx + 2] * ca;
+
+      // Seamless periodic sun / storm-moon break (exact float smoothstep falloff -> 0 radial rings!)
+      if (inSunBand) {
+        let dx = Math.abs(x - sunX);
+        if (dx > halfW) dx = w - dx;
+        if (dx < sunRadius) {
+          const dist = Math.sqrt(dx * dx + dySunSq);
+          if (dist < sunRadius) {
+            const u = dist * sunInvR;
+            let sr: number;
+            let sg: number;
+            let sb: number;
+            let sa: number;
+            if (u < 0.31) {
+              const t = u / 0.31;
+              const s = t * t * (3 - 2 * t);
+              sr = sunInnerR + (sunMidR - sunInnerR) * s;
+              sg = sunInnerG + (sunMidG - sunInnerG) * s;
+              sb = sunInnerB + (sunMidB - sunInnerB) * s;
+              sa = sunInnerA + (sunMidA - sunInnerA) * s;
+            } else {
+              const t = (u - 0.31) / 0.69;
+              const fall = 1 - t * t * (3 - 2 * t);
+              sr = sunMidR;
+              sg = sunMidG;
+              sb = sunMidB;
+              sa = sunMidA * fall;
+            }
+            const invSa = 1 - sa;
+            r = r * invSa + sr * sa;
+            g = g * invSa + sg * sa;
+            b = b * invSa + sb * sa;
+          }
+        }
+      }
+
+      // Seamless periodic quarantined-city horizon fire glow spots
+      if (inFireBand) {
+        for (let fi = 0; fi < fireCentersX.length; fi++) {
+          let dx = Math.abs(x - fireCentersX[fi]);
+          if (dx > halfW) dx = w - dx;
+          if (dx >= fireRadius) continue;
+          const dist = Math.sqrt(dx * dx + dyFireSq);
+          if (dist >= fireRadius) continue;
+          const u = dist * fireInvR;
+          const fall = 1 - u * u * (3 - 2 * u);
+          const fa = firePeakA * fall;
+          const invFa = 1 - fa;
+          r = r * invFa + fireR * fa;
+          g = g * invFa + fireG * fa;
+          b = b * invFa + fireB * fa;
+        }
+      }
+
+      // Triangular-PDF ordered dithering (±1.5 / 255 in 8-bit space) eliminates 100% of sky banding
+      const n1 = interleavedGradientNoise(x, y);
+      const n2 = interleavedGradientNoise(x + 17, y + 31);
+      const dither = (n1 + n2 - 1.0) * 1.5;
+
+      const or = r + dither;
+      const og = g + dither;
+      const ob = b + dither;
+      data[idx] = or <= 0 ? 0 : or >= 255 ? 255 : (or + 0.5) | 0;
+      data[idx + 1] = og <= 0 ? 0 : og >= 255 ? 255 : (og + 0.5) | 0;
+      data[idx + 2] = ob <= 0 ? 0 : ob >= 255 ? 255 : (ob + 0.5) | 0;
+      data[idx + 3] = 255;
+    }
   }
+  ctx.putImageData(img, 0, 0);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.format = THREE.RGBAFormat;
+  tex.type = THREE.UnsignedByteType;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.generateMipmaps = false;
   tex.minFilter = THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
   return tex;
 }
 
@@ -165,10 +323,10 @@ export class QuarantineAtmosphere {
     this.group = new THREE.Group();
     this.group.name = 'QuarantineAtmosphere';
 
-    // 1. Pre-Baked High-Speed Overcast / Night Storm Sky Dome (1 ultra-fast draw call!)
+    // 1. Pre-Baked High-Speed Overcast / Night Storm Sky Dome (1 ultra-fast draw call, 48x32 prevents zenith UV pinch!)
     this.daySkyTex = createStormSkyTexture(false);
     this.nightSkyTex = createStormSkyTexture(true);
-    const skyGeom = new THREE.SphereGeometry(280, 32, 20);
+    const skyGeom = new THREE.SphereGeometry(280, 48, 32);
     this.skyMat = new THREE.MeshBasicMaterial({
       map: this.daySkyTex,
       color: 0xffffff,

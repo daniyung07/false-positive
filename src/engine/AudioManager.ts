@@ -1,10 +1,35 @@
 import type * as THREE from 'three';
 import type { WeaponId } from '../config/weapons';
+import {
+  VOICE_MANIFEST,
+  matchVoiceClipId,
+  resolveVoiceClipId,
+  type VoiceClipId,
+  type VoiceFilterStyle,
+  type VoiceManifestEntry
+} from '../data/voiceManifest';
 
-export type AudioWeaponId = WeaponId | 'remington_700';
+export { VOICE_MANIFEST, matchVoiceClipId, resolveVoiceClipId };
+export type { VoiceClipId, VoiceFilterStyle, VoiceManifestEntry };
+
+export type AudioWeaponId = WeaponId | 'remington_700' | 'vector_45';
 export type FootstepSurface = 'asphalt' | 'metal' | 'tile' | 'gravel';
 export type RadioChirpStyle = 'comms' | 'aegis' | 'overwatch';
-export type VoiceRole = 'player_male' | 'player_female' | 'aegis' | 'overwatch' | 'soldier';
+export type VoiceRole =
+  | 'player_male'
+  | 'player_female'
+  | 'aegis'
+  | 'overwatch'
+  | 'soldier'
+  | 'marcus'
+  | 'elena'
+  | 'leo'
+  | 'talia'
+  | 'jax'
+  | 'voss'
+  | 'pilot'
+  | 'purge'
+  | 'warden';
 export type SoldierBarkEvent =
   | 'spot_player'
   | 'spot_infected'
@@ -26,13 +51,21 @@ export type ZombieVocalKind =
   | 'attack_snarl'
   | 'death_rattle';
 
+export interface PlayVoiceClipOptions {
+  interrupt?: boolean;
+  sourcePos?: THREE.Vector3;
+  volumeScale?: number;
+  skipChirp?: boolean;
+}
+
 /**
- * Procedural Spatial 3D Tactical Web Audio Engine + Spoken Story Voice-Over & Soldier Comms.
+ * Procedural Spatial 3D Tactical Web Audio Engine + Pre-Baked Microsoft Edge Neural TTS Voice Studio.
  * - Unlocked via single start screen tap/click (`AudioContext.resume()`)
  * - Zero-allocation stereo panning (`StereoPannerNode`, clamped `[-0.85, 0.85]`) & inverse-distance attenuation (`1 / (1 + dist/refDist)`)
- * - 6 distinct multi-layered acoustic weapon signatures, horror formant zombie vocals, & Purge Corps combat barks
+ * - 7 distinct multi-layered acoustic weapon signatures (incl. KRISS Vector .45 ACP), horror formant zombie vocals, & spatial Edge TTS squad comms
+ * - On-demand cached Web Audio playback of 41 pre-baked Edge Neural TTS MP3 clips across 10 distinct voice actors with Clean / PA Intercom / Radio DSP chains
  * - Seamless cosine-crossfaded ambient wind loop with clean pause ducking
- * - Ring-buffered `eventLog` (capped at 200 entries) & `MediaStreamAudioDestinationNode` capture hook
+ * - Ring-buffered `eventLog` (capped at 200 entries) & `MediaStreamAudioDestinationNode` capture hook (`getCaptureStream()` / `getAudioStream()`)
  */
 export interface AudioLogEvent {
   t: number;
@@ -59,6 +92,7 @@ export interface AudioLogEvent {
     | 'voice'
     | 'soldier_bark';
   weaponId?: AudioWeaponId;
+  clipId?: VoiceClipId;
   volume?: number;
   flag?: boolean;
 }
@@ -67,41 +101,13 @@ const BASE_MASTER_GAIN = 0.42;
 const AMBIENT_WIND_GAIN = 0.06;
 const MAX_EVENT_LOG = 200;
 
-const SOLDIER_BARK_LINES: Record<SoldierBarkEvent, readonly string[]> = {
-  spot_player: [
-    'Target sighted! Positive carrier!',
-    'Hostile immune! Open fire!',
-    'Bio-scan positive! Terminate on sight!',
-    'Contact! Carrier in the open!'
-  ],
-  spot_infected: [
-    'Infected on our flank!',
-    'Swarm closing in! Light them up!',
-    'Infected contact! Hold formation!',
-    'Hostiles inbound! Suppress!'
-  ],
-  flank: [
-    'Moving to cover!',
-    'Bounding up — cover me!',
-    'Flanking target! Keep them pinned!',
-    'Sweeping last known position!'
-  ],
-  reload: [
-    'Reloading! Cover me!',
-    'Changing mag!',
-    'Dry — reloading!'
-  ],
-  man_down: [
-    'Trooper down!',
-    'Man down! Return fire!',
-    'Squad member down! Push forward!'
-  ],
-  warden_taunt: [
-    'Directive Nine — terminate!',
-    'No witnesses leave this sector!',
-    'Containment is absolute!',
-    'Purge squad — converge on target!'
-  ]
+const SOLDIER_BARK_CLIPS: Record<SoldierBarkEvent, readonly VoiceClipId[]> = {
+  spot_player: ['purge_spot_player'],
+  spot_infected: ['purge_spot_infected'],
+  flank: ['purge_flank'],
+  reload: ['purge_reload'],
+  man_down: ['purge_man_down'],
+  warden_taunt: ['warden_spawn', 'warden_overheat', 'warden_reinforce']
 };
 
 export class AudioManager {
@@ -119,8 +125,17 @@ export class AudioManager {
   private paused = false;
   private masterVolume = 1.0;
 
-  // Spoken voice-over & Purge Corps comms state
+  // Pre-baked Microsoft Edge Neural TTS cache & Web Audio voice playback state
   private voiceEnabled = true;
+  private voiceBuffers = new Map<VoiceClipId, AudioBuffer>();
+  private voicePending = new Map<VoiceClipId, Promise<AudioBuffer | null>>();
+  private radioDriveCurve: Float32Array<ArrayBuffer> | null = null;
+  private activeVoiceSource: AudioBufferSourceNode | null = null;
+  private activeVoiceGain: GainNode | null = null;
+  private activeVoicePlaying = false;
+  private voicePlaybackToken = 0;
+
+  // Last-resort browser Web Speech fallback & combat bark throttle state
   private cachedVoices: SpeechSynthesisVoice[] = [];
   private voicesBound = false;
   private pendingVoiceTimer: number | null = null;
@@ -154,7 +169,7 @@ export class AudioManager {
   public eventLog: AudioLogEvent[] = [];
 
   private logEvent(ev: Omit<AudioLogEvent, 't'>): void {
-    if (this.recordEvents && this.combatAudioEnabled) {
+    if (this.recordEvents && (this.combatAudioEnabled || ev.kind === 'voice')) {
       if (this.eventLog.length >= MAX_EVENT_LOG) {
         this.eventLog.shift();
       }
@@ -179,6 +194,7 @@ export class AudioManager {
       this.masterGain.gain.value = this.muted ? 0 : BASE_MASTER_GAIN * this.masterVolume;
       this.masterGain.connect(this.ctx.destination);
       this.createNoiseBuffers();
+      this.createRadioDriveCurve();
       this.startAmbientWind();
     }
     if (this.ctx.state === 'suspended') {
@@ -186,6 +202,19 @@ export class AudioManager {
     }
     this.bindSpeechVoices();
     this.unlocked = true;
+  }
+
+  private createRadioDriveCurve(): void {
+    if (this.radioDriveCurve) return;
+    const samples = 512;
+    const curve = new Float32Array(new ArrayBuffer(samples * 4));
+    const drive = 2.15;
+    const norm = Math.tanh(drive);
+    for (let i = 0; i < samples; i++) {
+      const x = (i * 2) / (samples - 1) - 1;
+      curve[i] = Math.tanh(x * drive) / norm;
+    }
+    this.radioDriveCurve = curve;
   }
 
   public getAudioStream(): MediaStream | null {
@@ -196,6 +225,14 @@ export class AudioManager {
       this.masterGain.connect(this.streamDest);
     }
     return this.streamDest.stream;
+  }
+
+  /**
+   * Captures ALL Web Audio output (Edge Neural TTS voices, weapon SFX, zombie vocals, and wind)
+   * via `MediaStreamAudioDestinationNode` for gameplay video recording.
+   */
+  public getCaptureStream(): MediaStream | null {
+    return this.getAudioStream();
   }
 
   public isUnlocked(): boolean {
@@ -399,11 +436,12 @@ export class AudioManager {
   }
 
   /**
-   * 6 unmistakable multi-layered procedural acoustic weapon signatures:
-   * - `m4a1`: 5.56mm supersonic crack (2.6 kHz) + mid-punch (210->58 Hz) + AR buffer spring ring (950 Hz) + urban echo tail
+   * 7 unmistakable multi-layered procedural acoustic weapon signatures:
+   * - `m4a1`: 5.56mm supersonic crack (2.65 kHz) + mid-punch (210->58 Hz) + AR buffer spring ring (950 Hz) + urban echo tail
    * - `benelli_m4`: 12-gauge chest-thumping boom (115->28 Hz) + wide 350-1200 Hz cannon wall + bolt/shell clank (+0.09s)
-   * - `mp5a3`: Fast tight 9mm roller-delayed staccato bark (780 Hz) + dry bolt slap (2.1 kHz) + ultra-short 0.065s decay
-   * - `glock17_sup`: Silenced tactical "PFFFT-CLACK!" (3.4 kHz baffle hiss + 1.8 kHz slide snap, minimal sub boom)
+   * - `mp5a3`: Fast tight 9mm roller-delayed staccato bark (920 Hz) + dry bolt slap (2.15 kHz) + ultra-short 0.068s decay
+   * - `vector_45`: Heavy subsonic .45 ACP KRISS Super-V thump (640 Hz + 142->48 Hz) + rapid 2.8 kHz mechanical bolt buzz-snap + compensated crisp tail
+   * - `glock17_sup`: Silenced tactical "PFFFT-CLACK!" (3.4 kHz baffle hiss + 1.85 kHz slide snap, minimal sub boom)
    * - `compound_bow`: Zero gunshot! Elastic bowstring twang (175->92 Hz) + aerodynamic fletching WHOOSH (900->2600 Hz)
    * - `remington_700`: Thunderous .308 whip-crack + booming sub shockwave + long urban echoing tail
    */
@@ -420,6 +458,8 @@ export class AudioManager {
         ? 9
         : weaponId === 'glock17_sup'
         ? 11
+        : weaponId === 'vector_45'
+        ? 13
         : weaponId === 'remington_700'
         ? 24
         : 16;
@@ -559,16 +599,102 @@ export class AudioManager {
       return;
     }
 
+    if (weaponId === 'vector_45') {
+      // KRISS VECTOR .45 ACP SUPER-V PDW — heavy 640 Hz subsonic .45 thump + rapid 2.8 kHz mechanical buzz-snap + clean compensated tail!
+      // 1. Heavy subsonic .45 ACP body thump (640 -> 210 Hz tight bandpass + 142 -> 48 Hz sub punch)
+      const thumpNoise = ctx.createBufferSource();
+      thumpNoise.buffer = this.noiseBuffer;
+      const tf = ctx.createBiquadFilter();
+      tf.type = 'bandpass';
+      tf.frequency.setValueAtTime(640 * jitter, now);
+      tf.frequency.exponentialRampToValueAtTime(210, now + 0.068);
+      tf.Q.value = 1.65;
+      const tg = ctx.createGain();
+      tg.gain.setValueAtTime(Math.max(0.002, 0.62 * vol), now);
+      tg.gain.exponentialRampToValueAtTime(0.001, now + 0.072);
+      thumpNoise.connect(tf);
+      tf.connect(tg);
+      tg.connect(dest);
+      thumpNoise.start(now, noiseOff, 0.085);
+
+      const sub45 = ctx.createOscillator();
+      sub45.type = 'sine';
+      sub45.frequency.setValueAtTime(142 * jitter, now);
+      sub45.frequency.exponentialRampToValueAtTime(48, now + 0.066);
+      const subG = ctx.createGain();
+      subG.gain.setValueAtTime(Math.max(0.002, 0.48 * vol), now);
+      subG.gain.exponentialRampToValueAtTime(0.001, now + 0.072);
+      sub45.connect(subG);
+      subG.connect(dest);
+      sub45.start(now);
+      sub45.stop(now + 0.078);
+
+      // 2. Signature KRISS Super-V downward-articulating high-speed bolt cycle buzz-snap (2.8 kHz rapid double pulse)
+      const buzzNoise = ctx.createBufferSource();
+      buzzNoise.buffer = this.noiseBuffer;
+      const bf = ctx.createBiquadFilter();
+      bf.type = 'bandpass';
+      bf.frequency.setValueAtTime(2800 * jitter, now + 0.005);
+      bf.frequency.exponentialRampToValueAtTime(1450, now + 0.042);
+      bf.Q.value = 3.4;
+      const bg = ctx.createGain();
+      bg.gain.setValueAtTime(Math.max(0.002, 0.42 * vol), now + 0.005);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      buzzNoise.connect(bf);
+      bf.connect(bg);
+      bg.connect(dest);
+      buzzNoise.start(now + 0.005, (noiseOff + 0.11) % 0.88, 0.052);
+
+      // Rapid 2-stroke mechanical Super-V bolt actuator chirp (t+6ms recoil stroke & t+22ms return lock)
+      for (let s = 0; s < 2; s++) {
+        const strokeT = now + (s === 0 ? 0.006 : 0.022);
+        const mech = ctx.createOscillator();
+        mech.type = 'sawtooth';
+        mech.frequency.setValueAtTime((s === 0 ? 2820 : 2460) * jitter, strokeT);
+        mech.frequency.exponentialRampToValueAtTime(s === 0 ? 1180 : 940, strokeT + 0.015);
+        const mf = ctx.createBiquadFilter();
+        mf.type = 'bandpass';
+        mf.frequency.value = 2650;
+        mf.Q.value = 2.4;
+        const mg = ctx.createGain();
+        mg.gain.setValueAtTime(Math.max(0.002, (s === 0 ? 0.17 : 0.12) * vol), strokeT);
+        mg.gain.exponentialRampToValueAtTime(0.001, strokeT + 0.018);
+        mech.connect(mf);
+        mf.connect(mg);
+        mg.connect(dest);
+        mech.start(strokeT);
+        mech.stop(strokeT + 0.022);
+      }
+
+      // 3. Clean compensated/suppressed crisp air tail (tight 0.078s decay, zero heavy rifle echo)
+      const tailT = now + 0.012;
+      const tail = ctx.createBufferSource();
+      tail.buffer = this.noiseBuffer;
+      const tailF = ctx.createBiquadFilter();
+      tailF.type = 'bandpass';
+      tailF.frequency.setValueAtTime(1420 * jitter, tailT);
+      tailF.frequency.exponentialRampToValueAtTime(480, tailT + 0.078);
+      tailF.Q.value = 1.4;
+      const tailG = ctx.createGain();
+      tailG.gain.setValueAtTime(Math.max(0.002, 0.24 * vol), tailT);
+      tailG.gain.exponentialRampToValueAtTime(0.001, tailT + 0.082);
+      tail.connect(tailF);
+      tailF.connect(tailG);
+      tailG.connect(dest);
+      tail.start(tailT, (noiseOff + 0.27) % 0.88, 0.09);
+      return;
+    }
+
     if (weaponId === 'mp5a3') {
-      // HK MP5A3 9mm ROLLER-DELAYED SMG — fast, tight, punchy dry staccato!
-      // 1. Tight 780 Hz 9mm muzzle bark with ultra-short 0.065s decay
+      // HK MP5A3 9mm ROLLER-DELAYED SMG — fast, bright, punchy dry 9mm staccato!
+      // 1. Tight 920 Hz 9mm muzzle bark with ultra-short 0.065s decay
       const bark = ctx.createBufferSource();
       bark.buffer = this.noiseBuffer;
       const bf = ctx.createBiquadFilter();
       bf.type = 'bandpass';
-      bf.frequency.setValueAtTime(820 * jitter, now);
-      bf.frequency.exponentialRampToValueAtTime(340, now + 0.065);
-      bf.Q.value = 1.35;
+      bf.frequency.setValueAtTime(920 * jitter, now);
+      bf.frequency.exponentialRampToValueAtTime(390, now + 0.065);
+      bf.Q.value = 1.4;
       const bg = ctx.createGain();
       bg.gain.setValueAtTime(Math.max(0.002, 0.56 * vol), now);
       bg.gain.exponentialRampToValueAtTime(0.001, now + 0.068);
@@ -577,7 +703,7 @@ export class AudioManager {
       bg.connect(dest);
       bark.start(now, noiseOff, 0.08);
 
-      // 2. Sharp dry roller-delayed bolt slap (2.1 kHz crisp transient)
+      // 2. Sharp dry roller-delayed bolt slap (2.15 kHz crisp transient)
       const slap = ctx.createBufferSource();
       slap.buffer = this.noiseBuffer;
       const sf = ctx.createBiquadFilter();
@@ -592,11 +718,11 @@ export class AudioManager {
       sg.connect(dest);
       slap.start(now, (noiseOff + 0.15) % 0.9, 0.042);
 
-      // 3. Compact punchy 9mm impulse (185->68 Hz, tight 0.06s)
+      // 3. Compact punchy 9mm impulse (195->74 Hz, tight 0.06s)
       const punch = ctx.createOscillator();
       punch.type = 'triangle';
-      punch.frequency.setValueAtTime(185 * jitter, now);
-      punch.frequency.exponentialRampToValueAtTime(68, now + 0.056);
+      punch.frequency.setValueAtTime(195 * jitter, now);
+      punch.frequency.exponentialRampToValueAtTime(74, now + 0.056);
       const pg = ctx.createGain();
       pg.gain.setValueAtTime(Math.max(0.002, 0.34 * vol), now);
       pg.gain.exponentialRampToValueAtTime(0.001, now + 0.062);
@@ -1855,10 +1981,20 @@ export class AudioManager {
       return null;
     };
 
-    if (role === 'player_female') {
+    if (role === 'player_female' || role === 'elena' || role === 'talia') {
       return findMatch(femaleHints) ?? pool[0] ?? null;
     }
-    if (role === 'player_male' || role === 'soldier') {
+    if (
+      role === 'player_male' ||
+      role === 'soldier' ||
+      role === 'marcus' ||
+      role === 'leo' ||
+      role === 'jax' ||
+      role === 'purge' ||
+      role === 'warden' ||
+      role === 'voss' ||
+      role === 'pilot'
+    ) {
       return findMatch(maleHints) ?? pool[0] ?? null;
     }
     if (role === 'aegis') {
@@ -1866,18 +2002,146 @@ export class AudioManager {
       const clinical = pool.find((v) => /en[-_]gb|google us|samantha|alex|daniel/i.test(`${v.lang} ${v.name}`));
       return clinical ?? pool[0] ?? null;
     }
-    // 'overwatch' (Dr. Voss / EVAC Pilot radio dispatch)
-    return findMatch(femaleHints) ?? pool[0] ?? null;
+    // 'overwatch' fallback
+    return findMatch(maleHints) ?? pool[0] ?? null;
+  }
+
+  private computeSpatialXYZ(x: number, y: number, z: number, refDist = 14): boolean {
+    const dx = x - this.listenerX;
+    const dy = y - this.listenerY;
+    const dz = z - this.listenerZ;
+    const dist = Math.hypot(dx, dy, dz);
+    const atten = 1 / (1 + dist / refDist);
+    if (atten < 0.015) {
+      this._spatialGain = 0;
+      this._spatialPan = 0;
+      this._isSpatial = true;
+      return false;
+    }
+
+    const horizDist = Math.hypot(dx, dz);
+    let pan = 0;
+    if (horizDist > 0.2) {
+      const dotRight = (dx * this.listenerRightX + dz * this.listenerRightZ) / horizDist;
+      const nearBlend = horizDist < 2.0 ? horizDist * 0.5 : 1.0;
+      pan = Math.max(-0.85, Math.min(0.85, dotRight * nearBlend));
+    }
+
+    this._spatialGain = atten;
+    this._spatialPan = pan;
+    this._isSpatial = true;
+    return true;
+  }
+
+  private resolveVoiceUrl(relativeUrl: string): string {
+    const clean = relativeUrl.replace(/^\.?\//, '');
+    return `./${clean}`;
+  }
+
+  private async loadVoiceBuffer(clipId: VoiceClipId): Promise<AudioBuffer | null> {
+    const cached = this.voiceBuffers.get(clipId);
+    if (cached) return cached;
+
+    const existing = this.voicePending.get(clipId);
+    if (existing) return existing;
+
+    if (!this.ctx) {
+      this.unlock();
+    }
+    const ctx = this.ctx;
+    const entry = VOICE_MANIFEST[clipId];
+    if (!ctx || !entry || typeof fetch !== 'function') {
+      return null;
+    }
+
+    const url = this.resolveVoiceUrl(entry.url);
+    const promise = (async (): Promise<AudioBuffer | null> => {
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) return null;
+        const arrayBuf = await resp.arrayBuffer();
+        if (!this.ctx || arrayBuf.byteLength < 128) return null;
+        const decoded = await this.ctx.decodeAudioData(arrayBuf.slice(0));
+        this.voiceBuffers.set(clipId, decoded);
+        return decoded;
+      } catch {
+        return null;
+      } finally {
+        this.voicePending.delete(clipId);
+      }
+    })();
+
+    this.voicePending.set(clipId, promise);
+    return promise;
   }
 
   /**
-   * Cancels any currently spoken or pending Web Speech synthesis line cleanly.
+   * Non-blocking preload helper for warming specific Edge Neural TTS voice clips into RAM.
+   */
+  public preloadVoiceClips(clipIds: readonly VoiceClipId[]): void {
+    for (let i = 0; i < clipIds.length; i++) {
+      const id = clipIds[i];
+      if (!this.voiceBuffers.has(id) && !this.voicePending.has(id)) {
+        void this.loadVoiceBuffer(id);
+      }
+    }
+  }
+
+  /**
+   * Returns `true` if a pre-baked Edge Neural TTS voice clip or fallback speech line is currently playing.
+   */
+  public isVoicePlaying(): boolean {
+    if (this.activeVoicePlaying) return true;
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        return Boolean(window.speechSynthesis.speaking || window.speechSynthesis.pending);
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  private stopActiveWebAudioVoice(): void {
+    const src = this.activeVoiceSource;
+    const gain = this.activeVoiceGain;
+    this.activeVoiceSource = null;
+    this.activeVoiceGain = null;
+    this.activeVoicePlaying = false;
+
+    if (src) {
+      src.onended = null;
+      try {
+        src.stop();
+      } catch {
+        // Already ended or not yet started
+      }
+      try {
+        src.disconnect();
+      } catch {
+        // Already disconnected
+      }
+    }
+    if (gain) {
+      try {
+        gain.disconnect();
+      } catch {
+        // Already disconnected
+      }
+    }
+  }
+
+  /**
+   * Immediately stops any active pre-baked Edge Neural TTS `AudioBufferSourceNode`, cancels in-flight clip loads,
+   * clears scheduled radio timers, and cancels fallback Web Speech synthesis cleanly on skip/pause/restart.
    */
   public stopVoice(): void {
+    this.voicePlaybackToken++;
     if (this.pendingVoiceTimer !== null) {
       window.clearTimeout(this.pendingVoiceTimer);
       this.pendingVoiceTimer = null;
     }
+    this.stopActiveWebAudioVoice();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -1888,20 +2152,275 @@ export class AudioManager {
   }
 
   /**
-   * Speaks a story cutscene line, internal monologue, radio dispatch, or Purge Corps callout via Web Speech API.
-   * - Automatically plays a tactical radio squelch chirp right before external radio/PA lines (`'aegis'`, `'overwatch'`, `'soldier'`).
-   * - NEVER plays a radio chirp before the player's own internal monologue (`'player_male'`, `'player_female'`).
-   * - Gracefully no-ops in headless/muted/unsupported environments and respects `masterVolume` & `voiceEnabled`.
+   * Fetches & caches a pre-baked Microsoft Edge Neural TTS MP3 on demand and plays it cleanly through Web Audio:
+   * - `'clean'`: Crystal-clear direct stereo internal character monologue (Marcus, Elena, Leo, Talia, Jax)
+   * - `'intercom'`: Facility PA bandpass (420-2800 Hz) + subtle 2-tap corridor reverb echo + PA chime
+   * - `'radio'`: Tactical walkie-talkie bandpass (500-2400 Hz) + mild soft-clip saturation + squelch chirp
+   * - Optional 3D spatial `StereoPannerNode` & inverse-distance attenuation when `sourcePos` is supplied!
+   */
+  public async playVoiceClip(
+    clipId: VoiceClipId,
+    options?: PlayVoiceClipOptions
+  ): Promise<boolean> {
+    const entry = VOICE_MANIFEST[clipId];
+    if (!entry) return false;
+
+    const interrupt = options?.interrupt ?? true;
+    const volumeScale = options?.volumeScale ?? 1.0;
+    const hasSpatialPos = Boolean(options?.sourcePos);
+    const sx = options?.sourcePos ? options.sourcePos.x : 0;
+    const sy = options?.sourcePos ? options.sourcePos.y : 0;
+    const sz = options?.sourcePos ? options.sourcePos.z : 0;
+
+    this.logEvent({ kind: 'voice', clipId, volume: volumeScale });
+    if (!this.voiceEnabled || this.muted || this.paused || this.masterVolume <= 0.01) {
+      return false;
+    }
+
+    if (!interrupt && this.isVoicePlaying()) {
+      return false;
+    }
+
+    if (hasSpatialPos && !this.computeSpatialXYZ(sx, sy, sz, 26)) {
+      return false;
+    }
+
+    if (!this.ctx || !this.masterGain) {
+      this.unlock();
+    }
+    if (!this.ctx || !this.masterGain) {
+      return false;
+    }
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume();
+    }
+
+    if (interrupt) {
+      this.stopVoice();
+    } else {
+      // Reserve voice slot against lower-priority barks while MP3 decodes
+      this.activeVoicePlaying = true;
+    }
+
+    const token = ++this.voicePlaybackToken;
+    this.activeVoicePlaying = true;
+
+    // Pre-roll PA chime or tactical radio squelch for external channels
+    let preRollSec = 0;
+    if (!options?.skipChirp && entry.filter === 'intercom') {
+      this.playRadioChirp('aegis', options?.sourcePos);
+      preRollSec = 0.075;
+    } else if (!options?.skipChirp && entry.filter === 'radio') {
+      const chirpStyle: RadioChirpStyle =
+        entry.actor === 'purge' ? 'comms' : 'overwatch';
+      this.playRadioChirp(chirpStyle, options?.sourcePos);
+      preRollSec = 0.065;
+    }
+
+    const requestedStartAt = this.ctx.currentTime + preRollSec;
+    const buffer = await this.loadVoiceBuffer(clipId);
+
+    // Abort cleanly if stopped, interrupted, paused, muted, or disposed during fetch/decode
+    if (
+      token !== this.voicePlaybackToken ||
+      !buffer ||
+      !this.ctx ||
+      !this.masterGain ||
+      !this.voiceEnabled ||
+      this.muted ||
+      this.paused ||
+      this.masterVolume <= 0.01
+    ) {
+      if (token === this.voicePlaybackToken && !this.activeVoiceSource) {
+        this.activeVoicePlaying = false;
+      }
+      return false;
+    }
+
+    // Recompute live spatial panning & attenuation at actual playback time (zero allocations)
+    let spatialGain = 1.0;
+    if (hasSpatialPos) {
+      if (!this.computeSpatialXYZ(sx, sy, sz, 26)) {
+        this.activeVoicePlaying = false;
+        return false;
+      }
+      spatialGain = this._spatialGain;
+    } else {
+      this._isSpatial = false;
+      this._spatialPan = 0;
+      this._spatialGain = 1.0;
+    }
+
+    const ctx = this.ctx;
+    const dest = this.getOutputDestination();
+    if (!dest) {
+      this.activeVoicePlaying = false;
+      return false;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+
+    const voiceGain = ctx.createGain();
+    const baseBusBoost =
+      entry.filter === 'clean' ? 1.48 : entry.filter === 'intercom' ? 1.42 : 1.38;
+    const finalGain = Math.max(0.01, Math.min(2.2, baseBusBoost * entry.gain * volumeScale * spatialGain));
+    voiceGain.gain.value = finalGain;
+    voiceGain.connect(dest);
+
+    if (entry.filter === 'intercom') {
+      // Facility PA Intercom: 420-2800 Hz bandpass + presence peak + crisp 2-tap hall reverb echo
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 420;
+      hp.Q.value = 0.85;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2800;
+      lp.Q.value = 0.95;
+
+      const peak = ctx.createBiquadFilter();
+      peak.type = 'peaking';
+      peak.frequency.value = 1650;
+      peak.Q.value = 1.1;
+      peak.gain.value = 3.5;
+
+      src.connect(hp);
+      hp.connect(lp);
+      lp.connect(peak);
+
+      // Dry PA core
+      peak.connect(voiceGain);
+
+      // Tap 1: 85ms crisp corridor reflection
+      const delay1 = ctx.createDelay(0.25);
+      delay1.delayTime.value = 0.085;
+      const echoLp1 = ctx.createBiquadFilter();
+      echoLp1.type = 'lowpass';
+      echoLp1.frequency.value = 1900;
+      const echoG1 = ctx.createGain();
+      echoG1.gain.value = 0.24;
+      peak.connect(delay1);
+      delay1.connect(echoLp1);
+      echoLp1.connect(echoG1);
+      echoG1.connect(voiceGain);
+
+      // Tap 2: 165ms distant concrete hall tail
+      const delay2 = ctx.createDelay(0.25);
+      delay2.delayTime.value = 0.165;
+      const echoLp2 = ctx.createBiquadFilter();
+      echoLp2.type = 'lowpass';
+      echoLp2.frequency.value = 1350;
+      const echoG2 = ctx.createGain();
+      echoG2.gain.value = 0.11;
+      peak.connect(delay2);
+      delay2.connect(echoLp2);
+      echoLp2.connect(echoG2);
+      echoG2.connect(voiceGain);
+    } else if (entry.filter === 'radio') {
+      // Tactical Walkie-Talkie Radio: 500-2400 Hz bandpass + mild soft-clip saturation
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 500;
+      hp.Q.value = 0.95;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 2400;
+      lp.Q.value = 1.15;
+
+      const preDrive = ctx.createGain();
+      preDrive.gain.value = 1.28;
+
+      const shaper = ctx.createWaveShaper();
+      if (!this.radioDriveCurve) this.createRadioDriveCurve();
+      shaper.curve = this.radioDriveCurve;
+      shaper.oversample = '2x';
+
+      const postLp = ctx.createBiquadFilter();
+      postLp.type = 'lowpass';
+      postLp.frequency.value = 2550;
+      postLp.Q.value = 0.8;
+
+      src.connect(hp);
+      hp.connect(lp);
+      lp.connect(preDrive);
+      preDrive.connect(shaper);
+      shaper.connect(postLp);
+      postLp.connect(voiceGain);
+    } else {
+      // Clean direct stereo internal survivor monologue (gentle 80 Hz rumble cut only)
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 80;
+      hp.Q.value = 0.7;
+      src.connect(hp);
+      hp.connect(voiceGain);
+    }
+
+    this.activeVoiceSource = src;
+    this.activeVoiceGain = voiceGain;
+    this.activeVoicePlaying = true;
+
+    src.onended = () => {
+      if (this.activeVoiceSource === src) {
+        this.activeVoiceSource = null;
+        this.activeVoiceGain = null;
+        this.activeVoicePlaying = false;
+      }
+      try {
+        src.disconnect();
+      } catch {
+        // Safe cleanup
+      }
+      if (entry.filter === 'intercom') {
+        window.setTimeout(() => {
+          try {
+            voiceGain.disconnect();
+          } catch {
+            // Already disconnected by stopVoice/dispose
+          }
+        }, 220);
+      } else {
+        try {
+          voiceGain.disconnect();
+        } catch {
+          // Safe cleanup
+        }
+      }
+    };
+
+    const startAt = Math.max(ctx.currentTime, requestedStartAt);
+    try {
+      src.start(startAt);
+      return true;
+    } catch {
+      this.stopActiveWebAudioVoice();
+      return false;
+    }
+  }
+
+  /**
+   * Speaks a story cutscene line, survivor internal monologue, PA alert, or radio dispatch.
+   * - ALWAYS resolves to pre-baked Microsoft Edge Neural TTS MP3 clips first (via explicit `clipId` or `matchVoiceClipId(text, voiceRole)`).
+   * - Falls back to browser `speechSynthesis` ONLY if an unknown dynamic string has no matching Edge TTS clip.
    */
   public speakVoiceLine(
     text: string,
     voiceRole: VoiceRole,
-    interrupt = true
+    interrupt = true,
+    clipId?: VoiceClipId | string
   ): void {
-    this.speakVoiceLineInternal(text, voiceRole, interrupt, 1.0, true);
+    const resolvedClip = resolveVoiceClipId(clipId) ?? matchVoiceClipId(text, voiceRole);
+    if (resolvedClip) {
+      void this.playVoiceClip(resolvedClip, { interrupt });
+      return;
+    }
+    this.speakVoiceLineFallback(text, voiceRole, interrupt, 1.0, true);
   }
 
-  private speakVoiceLineInternal(
+  private speakVoiceLineFallback(
     text: string,
     voiceRole: VoiceRole,
     interrupt: boolean,
@@ -1914,25 +2433,34 @@ export class AudioManager {
     this.logEvent({ kind: 'voice' });
     if (!this.voiceEnabled || this.muted || this.paused || this.masterVolume <= 0.01) return;
 
+    if (!interrupt && this.isVoicePlaying()) {
+      return;
+    }
+
     if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
       return;
     }
 
     const synth = window.speechSynthesis;
-    if (!interrupt) {
-      try {
-        if (synth.speaking || synth.pending) return;
-      } catch {
-        return;
-      }
-    } else {
+    if (interrupt) {
       this.stopVoice();
     }
 
-    const isExternalRadio = voiceRole === 'aegis' || voiceRole === 'overwatch' || voiceRole === 'soldier';
+    const isExternalRadio =
+      voiceRole === 'aegis' ||
+      voiceRole === 'overwatch' ||
+      voiceRole === 'soldier' ||
+      voiceRole === 'voss' ||
+      voiceRole === 'pilot' ||
+      voiceRole === 'purge' ||
+      voiceRole === 'warden';
     if (emitRadioChirp && isExternalRadio) {
       const chirpStyle: RadioChirpStyle =
-        voiceRole === 'aegis' ? 'aegis' : voiceRole === 'overwatch' ? 'overwatch' : 'comms';
+        voiceRole === 'aegis'
+          ? 'aegis'
+          : voiceRole === 'overwatch' || voiceRole === 'voss' || voiceRole === 'pilot'
+            ? 'overwatch'
+            : 'comms';
       this.playRadioChirp(chirpStyle);
     }
 
@@ -1947,25 +2475,24 @@ export class AudioManager {
           utter.voice = picked;
         }
 
-        if (voiceRole === 'player_male') {
+        if (voiceRole === 'player_male' || voiceRole === 'marcus' || voiceRole === 'leo' || voiceRole === 'jax') {
           utter.pitch = 0.86;
           utter.rate = 0.98;
-        } else if (voiceRole === 'player_female') {
+        } else if (voiceRole === 'player_female' || voiceRole === 'elena' || voiceRole === 'talia') {
           utter.pitch = 1.08;
           utter.rate = 1.02;
         } else if (voiceRole === 'aegis') {
           utter.pitch = 0.78;
           utter.rate = 1.12;
-        } else if (voiceRole === 'overwatch') {
+        } else if (voiceRole === 'overwatch' || voiceRole === 'voss' || voiceRole === 'pilot') {
           utter.pitch = 1.02;
           utter.rate = 1.08;
         } else {
-          // 'soldier' — crisp clipped military combat callout
           utter.pitch = 0.82;
           utter.rate = 1.16;
         }
 
-        const roleBaseVol = voiceRole === 'soldier' ? 0.64 : 0.92;
+        const roleBaseVol = voiceRole === 'soldier' || voiceRole === 'purge' ? 0.64 : 0.92;
         utter.volume = Math.max(0.05, Math.min(1.0, this.masterVolume * roleBaseVol * gainScale));
         synth.speak(utter);
       } catch {
@@ -1973,7 +2500,7 @@ export class AudioManager {
       }
     };
 
-    if (emitRadioChirp && (voiceRole === 'aegis' || voiceRole === 'overwatch')) {
+    if (emitRadioChirp && (voiceRole === 'aegis' || voiceRole === 'overwatch' || voiceRole === 'voss' || voiceRole === 'pilot')) {
       this.pendingVoiceTimer = window.setTimeout(dispatchSpeak, 85);
     } else {
       dispatchSpeak();
@@ -1981,51 +2508,58 @@ export class AudioManager {
   }
 
   /**
-   * Spatial 3D Purge Corps tactical radio-squelch burst + throttled crisp military combat callouts.
-   * Global 3.5s speech cooldown (2.2s for Commander Vance boss taunts) keeps firefights intense like Halo without voice chaos!
+   * Spatial 3D Purge Corps & Commander Vance tactical comms via real pre-baked Edge Neural TTS MP3s
+   * routed through the walkie-talkie radio bandpass + mild saturation DSP chain.
+   * Global 3.5s cooldown (2.2s for Commander Vance boss taunts) keeps firefights intense like Halo without voice chaos!
    */
   public playSoldierBark(event: SoldierBarkEvent, sourcePos?: THREE.Vector3): void {
     if (!this.combatAudioEnabled) return;
     this.logEvent({ kind: 'soldier_bark' });
     if (!this.canPlayWorldAudio()) return;
-    if (!this.computeSpatial(sourcePos, 24)) return;
+    if (!this.computeSpatial(sourcePos, 26)) return;
     const spatialGain = this._spatialGain;
     if (spatialGain < 0.08) return;
 
     const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
     // Spatialized Purge Corps walkie-talkie squelch crackle (throttled to avoid radio spam)
+    let emittedChirp = false;
     if (nowMs - this.lastSoldierChirpMs >= 900) {
       this.lastSoldierChirpMs = nowMs;
       this.playRadioChirp(event === 'warden_taunt' ? 'overwatch' : 'comms', sourcePos);
+      emittedChirp = true;
     }
 
     // Global speech cooldown (3.5s standard / 2.2s Warden boss taunt) + never interrupt active story voice-over!
     const cooldownMs = event === 'warden_taunt' ? 2200 : 3500;
     if (nowMs - this.lastSoldierBarkMs < cooldownMs) return;
-
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) return;
-      } catch {
-        return;
-      }
-    }
+    if (this.isVoicePlaying()) return;
 
     this.lastSoldierBarkMs = nowMs;
-    const pool = SOLDIER_BARK_LINES[event];
+    const pool = SOLDIER_BARK_CLIPS[event];
     const idx = this.barkCursor[event] % pool.length;
     this.barkCursor[event] = idx + 1;
-    const line = pool[idx];
-    const barkGain = Math.max(0.32, Math.min(1.0, spatialGain * 1.15));
-    this.speakVoiceLineInternal(line, 'soldier', false, barkGain, false);
+    const clipId = pool[idx];
+
+    const barkGain = Math.max(0.42, Math.min(1.1, event === 'warden_taunt' ? 0.96 : 0.78));
+    void this.playVoiceClip(clipId, {
+      interrupt: false,
+      sourcePos,
+      volumeScale: barkGain,
+      skipChirp: emittedChirp
+    });
   }
 
   /**
-   * Cleanly stops ambient audio loops, cancels active speech, disconnects nodes, and closes the Web Audio context.
+   * Cleanly stops ambient audio loops, stops active Edge TTS & speech voices, releases caches,
+   * disconnects nodes, and closes the Web Audio context.
    */
   public dispose(): void {
     this.stopVoice();
+    this.voiceBuffers.clear();
+    this.voicePending.clear();
+    this.radioDriveCurve = null;
+
     try {
       this.ambientSource?.stop();
     } catch {

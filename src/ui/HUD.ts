@@ -1,6 +1,6 @@
 import storyData from '../data/storyModules.json';
 import { SURVIVORS, type SurvivorId } from '../config/characters';
-import type { ThermalPresetId } from '../config/thermalPresets';
+import { detectMobileDevice, THERMAL_PRESETS, type ThermalPresetId } from '../config/thermalPresets';
 import { WEAPONS } from '../config/weapons';
 import type { RendererStats } from '../engine/RendererManager';
 import { ARENA_CATALOG, type ArenaId } from '../world/ArenaTypes';
@@ -20,6 +20,8 @@ export interface GameModeMeta {
   id: GameModeId;
   title: string;
   shortTitle: string;
+  badge: string;
+  badgeKind: 'story' | 'roam' | 'waves' | 'extract';
   desc: string;
   signatureArena?: ArenaId;
 }
@@ -27,36 +29,38 @@ export interface GameModeMeta {
 export const GAME_MODES: GameModeMeta[] = [
   {
     id: 'story_campaign',
-    title: 'Story Campaign (3-Chapter Journey)',
+    title: 'Story Campaign (3 Levels)',
     shortTitle: 'STORY CAMPAIGN',
-    desc: '3-Chapter continuous narrative: Ward 5 → Sector 7 → Sektor-9 with 3D intro cutscenes, character monologues & connected transit gates.'
-  },
-  {
-    id: 'blackout_containment',
-    title: 'Blackout Containment (Ward 5 Signature)',
-    shortTitle: 'BLACKOUT CONTAINMENT',
-    desc: 'Ward 5 Signature: Restore 3 emergency power breakers across dark hospital corridors under Stalker & Breacher pressure.',
-    signatureArena: 'ward5'
+    badge: '3 LEVELS',
+    badgeKind: 'story',
+    desc: 'Follow waypoints across all 3 maps. Unlock & enter the green Exit Gate to reach the next level.'
   },
   {
     id: 'crossfire_sandbox',
-    title: 'Crossfire Warzone (Sector 7 Signature)',
-    shortTitle: 'CROSSFIRE WARZONE',
-    desc: 'Sector 7 Signature: Live 3-way Infected vs. Purge Corps street war with spawn sliders & open sector transit gates.',
+    title: 'Zombie vs Human War (Free Roam)',
+    shortTitle: 'ZOMBIE vs HUMAN WAR',
+    badge: 'FREE ROAM',
+    badgeKind: 'roam',
+    desc: 'Open 3-way war: Zombies vs Purge Soldiers. Walk through open gates to explore any map.',
     signatureArena: 'sector7'
   },
   {
     id: 'endless_siege',
-    title: 'Vertical Siege (Sektor-9 Signature)',
-    shortTitle: 'VERTICAL SIEGE',
-    desc: 'Sektor-9 Signature: Multi-tier foundry wave defense across elevated catwalks with escalating boss deployments.',
+    title: 'Survival Waves (Endless)',
+    shortTitle: 'SURVIVAL WAVES',
+    badge: 'ENDLESS',
+    badgeKind: 'waves',
+    desc: 'Fight endless waves of Zombies & Soldiers. Bosses spawn every 3rd & 4th wave.',
     signatureArena: 'sektor9'
   },
   {
     id: 'scavenge_extraction',
-    title: 'Scavenge & Extraction (UH-60 LZ)',
-    shortTitle: 'SCAVENGE & EXTRACTION',
-    desc: 'Recover 3 encrypted Bio-Drives, pop the extraction flare, and hold the helipad LZ until EVAC-04 touchdown.'
+    title: 'Escape Mission (Extract)',
+    shortTitle: 'ESCAPE MISSION',
+    badge: 'EXTRACT',
+    badgeKind: 'extract',
+    desc: 'Find 3 Bio-Drives (or 3 Power Breakers in Ward 5) and survive until helicopter pickup.',
+    signatureArena: 'ward5'
   }
 ];
 
@@ -189,6 +193,7 @@ interface ExtendedPlayerHUDFields {
   adsScopeIntensity?: number;
   bowCharge?: number;
   elenaNvgActive?: boolean;
+  isLowAmmo?: boolean;
 }
 
 interface ExtendedDirectorViewHUDFields {
@@ -220,17 +225,32 @@ const CAM_SHORT: Record<CameraModeId, string> = {
   ortho: 'ISO'
 };
 
-const ARENA_SHORT_TITLES: Record<ArenaId, { title: string; sub: string }> = {
-  sector7: { title: 'SECTOR 7', sub: 'Transit Yard' },
-  ward5: { title: 'WARD 5', sub: 'Hospital' },
-  sektor9: { title: 'SEKTOR-9', sub: 'Factory' }
+const ARENA_SHORT_TITLES: Record<
+  ArenaId,
+  { title: string; sub: string; fullLabel: string; plainTip: string }
+> = {
+  ward5: {
+    title: 'WARD 5',
+    sub: 'HOSPITAL',
+    fullLabel: 'WARD 5 · HOSPITAL',
+    plainTip: 'Ward 5 · Hospital — Close-quarters corridors & 3 power breakers (110m × 90m)'
+  },
+  sector7: {
+    title: 'SECTOR 7',
+    sub: 'RAIL YARD',
+    fullLabel: 'SECTOR 7 · RAIL YARD',
+    plainTip: 'Sector 7 · Rail Yard — Open streets, sniper watchtowers & 3-way war (160m × 120m)'
+  },
+  sektor9: {
+    title: 'SEKTOR-9',
+    sub: 'FACTORY',
+    fullLabel: 'SEKTOR-9 · FACTORY',
+    plainTip: 'Sektor-9 · Factory — Elevated catwalks & extraction helipad (140m × 110m)'
+  }
 };
 
-const DEFAULT_ARENA_RECOMMENDED_MODE: Record<ArenaId, GameModeId> = {
-  ward5: 'blackout_containment',
-  sector7: 'crossfire_sandbox',
-  sektor9: 'endless_siege'
-};
+const STORY_CAMPAIGN_PROGRESSION_NOTE =
+  'Starts at Level 1 (Ward 5) → Level 2 (Sector 7) → Level 3 (Sektor-9)';
 
 function escapeHtml(text: string): string {
   return text
@@ -291,6 +311,9 @@ export class GameHUD {
   private readonly arenaTooltipEl: HTMLElement | null;
   private readonly modeListEl: HTMLElement;
   private readonly modeTooltipEl: HTMLElement | null;
+  private readonly btnStoryOptionsToggle: HTMLButtonElement | null;
+  private readonly storyOptionsLabelEl: HTMLElement | null;
+  private readonly storyOptionsPanelEl: HTMLElement | null;
   private readonly moduleTogglesEl: HTMLElement;
   private readonly moduleTooltipEl: HTMLElement | null;
   private readonly navSecSurvivor: HTMLElement | null;
@@ -302,6 +325,7 @@ export class GameHUD {
   private readonly btnLightingToggle: HTMLElement | null;
   private readonly btnPauseLighting: HTMLElement | null;
   private readonly btnThermalQuick: HTMLElement | null;
+  private readonly btnPresetLite: HTMLElement | null;
   private readonly btnPresetCool: HTMLElement | null;
   private readonly btnPresetBalanced: HTMLElement | null;
   private readonly btnTouchAuto: HTMLElement | null;
@@ -358,6 +382,8 @@ export class GameHUD {
   private readonly numAntigen: HTMLElement;
   private readonly barStamina: HTMLElement | null;
   private readonly hudBuffs: HTMLElement | null;
+  private readonly lowAmmoPillEl: HTMLElement | null;
+  private readonly pickupToastEl: HTMLElement | null;
   private readonly hudWeaponName: HTMLElement;
   private readonly hudMag: HTMLElement;
   private readonly hudReserve: HTMLElement;
@@ -393,12 +419,14 @@ export class GameHUD {
   private selectedArena: ArenaId = 'sector7';
   private selectedMode: GameModeId = 'story_campaign';
   private nightLighting = false;
-  private currentPreset: ThermalPresetId = 'balanced';
+  private currentPreset: ThermalPresetId = detectMobileDevice() ? 'cool' : 'balanced';
+  private storyOptionsExpanded = false;
   private radioSubtitlesEnabled = true;
   private voiceEnabled = true;
   private oneTapAdsEnabled = true;
   private aimAssistLevel: AimAssistLevel = 'standard';
   private radioTimer = 0;
+  private pickupToastTimer = 0;
   private zoneBannerTimer = 0;
   private zoneBannerFallbackTimeout: number | null = null;
   private milestoneBannerTimer = 0;
@@ -482,6 +510,9 @@ export class GameHUD {
   private lastWeaponName = '';
   private lastMagStr = '';
   private lastLowAmmo = false;
+  private lastPlayerLowAmmo = false;
+  private lastTrackedWeaponId = '';
+  private lastTrackedAmmoTotal = -1;
   private lastReserveStr = '';
   private lastReloadStr = '';
   private lastFlaresStr = '';
@@ -555,6 +586,9 @@ export class GameHUD {
     this.arenaTooltipEl = document.getElementById('arena-tooltip');
     this.modeListEl = document.getElementById('mode-list')!;
     this.modeTooltipEl = document.getElementById('mode-tooltip');
+    this.btnStoryOptionsToggle = document.getElementById('btn-story-options-toggle') as HTMLButtonElement | null;
+    this.storyOptionsLabelEl = document.getElementById('story-options-label');
+    this.storyOptionsPanelEl = document.getElementById('story-options-panel');
     this.moduleTogglesEl = document.getElementById('story-module-toggles')!;
     this.moduleTooltipEl = document.getElementById('module-tooltip');
     this.navSecSurvivor = document.getElementById('nav-sec-survivor');
@@ -565,6 +599,7 @@ export class GameHUD {
     this.btnLightingToggle = document.getElementById('btn-lighting-toggle');
     this.btnPauseLighting = document.getElementById('btn-pause-lighting');
     this.btnThermalQuick = document.getElementById('btn-thermal-quick');
+    this.btnPresetLite = document.getElementById('btn-preset-lite');
     this.btnPresetCool = document.getElementById('btn-preset-cool');
     this.btnPresetBalanced = document.getElementById('btn-preset-balanced');
     this.btnTouchAuto = document.getElementById('btn-touch-auto');
@@ -619,6 +654,8 @@ export class GameHUD {
     this.numAntigen = document.getElementById('num-antigen')!;
     this.barStamina = document.getElementById('bar-stamina');
     this.hudBuffs = document.getElementById('hud-buffs');
+    this.lowAmmoPillEl = document.getElementById('hud-low-ammo-pill');
+    this.pickupToastEl = document.getElementById('hud-pickup-toast');
     this.hudWeaponName = document.getElementById('hud-weapon-name')!;
     this.hudMag = document.getElementById('hud-mag')!;
     this.hudReserve = document.getElementById('hud-reserve')!;
@@ -702,11 +739,13 @@ export class GameHUD {
     this.setAimAssistUI('standard');
     this.setAdsSensitivityUI(0.55);
     this.setVoiceEnabledUI(true);
+    this.setPresetUI(this.currentPreset);
 
     this.buildSurvivorCards();
     this.buildArenaCards();
     this.buildModeCards();
     this.buildStoryModuleToggles();
+    this.setStoryOptionsExpanded(false);
     this.bindStaticButtons();
     this.renderDossier('marcus');
     this.updateDeployNavHighlight();
@@ -724,12 +763,18 @@ export class GameHUD {
     return this.hudEditor.isOpen;
   }
 
-  private getRecommendedModeForArena(arenaId: ArenaId): GameModeId {
-    const meta = ARENA_CATALOG.find((a) => a.id === arenaId);
-    if (meta && 'recommendedMode' in meta && meta.recommendedMode) {
-      return meta.recommendedMode;
+  private normalizeCardMode(mode: GameModeId): GameModeId {
+    if (mode === 'story_escape') return 'story_campaign';
+    if (mode === 'blackout_containment') return 'scavenge_extraction';
+    return mode;
+  }
+
+  private resolveEffectiveMode(cardMode: GameModeId, arena: ArenaId = this.selectedArena): GameModeId {
+    const normalized = this.normalizeCardMode(cardMode);
+    if (normalized === 'scavenge_extraction' && arena === 'ward5') {
+      return 'blackout_containment';
     }
-    return DEFAULT_ARENA_RECOMMENDED_MODE[arenaId] ?? 'crossfire_sandbox';
+    return normalized;
   }
 
   private bindStaticButtons(): void {
@@ -749,6 +794,13 @@ export class GameHUD {
     // Custom HUD Editor launchers (accessible from BOTH Deploy Menu AND Pause / Settings!)
     document.getElementById('btn-deploy-hud')?.addEventListener('click', () => this.openHudEditor());
     document.getElementById('btn-pause-hud')?.addEventListener('click', () => this.openHudEditor());
+
+    // Collapsible Story Options drawer (collapsed by default for instant 2-second Deploy clarity!)
+    this.btnStoryOptionsToggle?.addEventListener('click', () => {
+      this.navSection = 'modules';
+      this.setStoryOptionsExpanded(!this.storyOptionsExpanded);
+      this.updateDeployNavHighlight();
+    });
 
     // Cinematic Skip Button + Keyboard Space/Enter Skip
     const triggerSkip = (e: Event) => {
@@ -790,9 +842,15 @@ export class GameHUD {
     this.btnPauseLighting?.addEventListener('click', () => this.cb.onToggleLighting());
 
     this.btnThermalQuick?.addEventListener('click', () => {
-      const next: ThermalPresetId = this.currentPreset === 'balanced' ? 'cool' : 'balanced';
+      const next: ThermalPresetId =
+        this.currentPreset === 'balanced'
+          ? 'cool'
+          : this.currentPreset === 'cool'
+          ? 'lite'
+          : 'balanced';
       this.cb.onSetThermalPreset(next);
     });
+    this.btnPresetLite?.addEventListener('click', () => this.cb.onSetThermalPreset('lite'));
     this.btnPresetCool?.addEventListener('click', () => this.cb.onSetThermalPreset('cool'));
     this.btnPresetBalanced?.addEventListener('click', () => this.cb.onSetThermalPreset('balanced'));
 
@@ -980,37 +1038,60 @@ export class GameHUD {
     for (const arena of ARENA_CATALOG) {
       const compact = ARENA_SHORT_TITLES[arena.id] ?? {
         title: arena.name.split(':')[0].trim(),
-        sub: arena.subtitle
+        sub: arena.subtitle,
+        fullLabel: arena.name,
+        plainTip: `${arena.subtitle} — ${arena.sizeLabel}`
       };
-      const sizeText = arena.sizeLabel.replace(/\s+/g, '');
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `arena-card${arena.id === this.selectedArena ? ' active' : ''}`;
       btn.dataset.arenaId = arena.id;
+      btn.setAttribute('aria-label', compact.fullLabel);
+      btn.title = compact.fullLabel;
       btn.innerHTML = `
         <div class="arena-card-title">${escapeHtml(compact.title)}</div>
-        <div class="arena-card-sub">${escapeHtml(compact.sub)}</div>
-        <div class="arena-size-badge">${escapeHtml(sizeText)}</div>
+        <div class="arena-card-sub">· ${escapeHtml(compact.sub)}</div>
       `;
-      btn.addEventListener('mouseenter', () => this.setArenaTooltip(arena.id));
-      btn.addEventListener('focus', () => this.setArenaTooltip(arena.id));
-      btn.addEventListener('mouseleave', () => this.setArenaTooltip(this.selectedArena));
+      btn.addEventListener('mouseenter', () => this.setArenaTooltip(arena.id, true));
+      btn.addEventListener('focus', () => this.setArenaTooltip(arena.id, true));
+      btn.addEventListener('mouseleave', () => this.setArenaTooltip(this.selectedArena, false));
       btn.addEventListener('click', () => {
         this.navSection = 'arena';
         this.updateDeployNavHighlight();
         this.setSelectedArena(arena.id);
         this.cb.onSelectArena?.(arena.id);
+        this.syncEscapeModeForArena(arena.id);
       });
       this.arenaListEl.appendChild(btn);
     }
-    this.setArenaTooltip(this.selectedArena);
+    this.setArenaTooltip(this.selectedArena, false);
   }
 
-  private setArenaTooltip(id: ArenaId): void {
+  private syncEscapeModeForArena(arenaId: ArenaId): void {
+    if (this.normalizeCardMode(this.selectedMode) !== 'scavenge_extraction') return;
+    const effective = this.resolveEffectiveMode('scavenge_extraction', arenaId);
+    if (effective !== this.selectedMode) {
+      this.selectedMode = effective;
+      this.cb.onSelectMode(effective);
+    }
+  }
+
+  private setArenaTooltip(id: ArenaId, hovering = false): void {
     if (!this.arenaTooltipEl) return;
+    const isCampaign = this.normalizeCardMode(this.selectedMode) === 'story_campaign';
+    if (isCampaign && !hovering) {
+      this.arenaTooltipEl.textContent = STORY_CAMPAIGN_PROGRESSION_NOTE;
+      this.arenaTooltipEl.classList.add('story-note');
+      return;
+    }
+    this.arenaTooltipEl.classList.remove('story-note');
+    const compact = ARENA_SHORT_TITLES[id];
+    if (compact) {
+      this.arenaTooltipEl.textContent = compact.plainTip;
+      return;
+    }
     const meta = ARENA_CATALOG.find((a) => a.id === id) ?? ARENA_CATALOG[0];
-    const sigTitle = 'signatureModeTitle' in meta && meta.signatureModeTitle ? ` · Signature: ${meta.signatureModeTitle}` : '';
-    this.arenaTooltipEl.textContent = `${meta.subtitle} — ${meta.sizeLabel}${sigTitle}`;
+    this.arenaTooltipEl.textContent = `${meta.name} — ${meta.sizeLabel}`;
   }
 
   public setSelectedArena(id: ArenaId): void {
@@ -1020,8 +1101,7 @@ export class GameHUD {
         b.classList.toggle('active', b.dataset.arenaId === id);
       });
     }
-    this.setArenaTooltip(id);
-    this.updateModeRecommendationBadges();
+    this.setArenaTooltip(id, false);
     if (this.startBadge) {
       const short = ARENA_SHORT_TITLES[id]?.title ?? 'SECTOR 7';
       this.startBadge.textContent = `${short} · DIRECTIVE 9`;
@@ -1030,68 +1110,68 @@ export class GameHUD {
 
   private buildModeCards(): void {
     this.modeListEl.innerHTML = '';
+    const activeCardMode = this.normalizeCardMode(this.selectedMode);
     for (const m of GAME_MODES) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `select-card mode-card${m.id === this.selectedMode ? ' active' : ''}`;
+      btn.className = `select-card mode-card${m.id === activeCardMode ? ' active' : ''}`;
       btn.dataset.modeId = m.id;
       btn.innerHTML = `
-        <div class="select-card-title">${escapeHtml(m.shortTitle)}</div>
-        <span class="mode-rec-badge" style="display:none"></span>
+        <div class="mode-card-head">
+          <span class="select-card-title">${escapeHtml(m.shortTitle)}</span>
+          <span class="mode-badge badge-${m.badgeKind}">${escapeHtml(m.badge)}</span>
+        </div>
+        <div class="mode-card-desc">${escapeHtml(m.desc)}</div>
       `;
-      btn.addEventListener('mouseenter', () => this.setModeTooltip(m.id));
-      btn.addEventListener('focus', () => this.setModeTooltip(m.id));
-      btn.addEventListener('mouseleave', () => this.setModeTooltip(this.selectedMode));
       btn.addEventListener('click', () => {
         this.navSection = 'mode';
         this.updateDeployNavHighlight();
-        this.setSelectedMode(m.id);
-        this.cb.onSelectMode(m.id);
+        const effective = this.resolveEffectiveMode(m.id, this.selectedArena);
+        this.setSelectedMode(effective);
+        this.cb.onSelectMode(effective);
       });
       this.modeListEl.appendChild(btn);
     }
-    this.updateModeRecommendationBadges();
     this.setModeTooltip(this.selectedMode);
-  }
-
-  private updateModeRecommendationBadges(): void {
-    const recMode = this.getRecommendedModeForArena(this.selectedArena);
-    this.modeListEl.querySelectorAll<HTMLButtonElement>('.mode-card').forEach((btn) => {
-      const modeId = btn.dataset.modeId as GameModeId;
-      const isRec = modeId === recMode;
-      const isStory = modeId === 'story_campaign';
-      btn.classList.toggle('recommended', isRec);
-      const badge = btn.querySelector<HTMLElement>('.mode-rec-badge');
-      if (badge) {
-        if (isRec) {
-          badge.textContent = 'SIGNATURE';
-          badge.className = 'mode-rec-badge';
-          badge.style.display = 'inline-block';
-        } else if (isStory) {
-          badge.textContent = '3-ACT';
-          badge.className = 'mode-rec-badge story';
-          badge.style.display = 'inline-block';
-        } else {
-          badge.style.display = 'none';
-        }
-      }
-    });
   }
 
   private setModeTooltip(mode: GameModeId): void {
     if (!this.modeTooltipEl) return;
-    const normalized: GameModeId = mode === 'story_escape' ? 'story_campaign' : mode;
-    const meta = GAME_MODES.find((m) => m.id === normalized) ?? GAME_MODES[0];
+    const cardMode = this.normalizeCardMode(mode);
+    const meta = GAME_MODES.find((m) => m.id === cardMode) ?? GAME_MODES[0];
     this.modeTooltipEl.textContent = meta.desc;
   }
 
   public setSelectedMode(mode: GameModeId): void {
     const normalized: GameModeId = mode === 'story_escape' ? 'story_campaign' : mode;
     this.selectedMode = normalized;
+    const cardMode = this.normalizeCardMode(normalized);
     this.modeListEl.querySelectorAll<HTMLButtonElement>('.mode-card').forEach((b) => {
-      b.classList.toggle('active', b.dataset.modeId === normalized);
+      b.classList.toggle('active', b.dataset.modeId === cardMode);
     });
     this.setModeTooltip(normalized);
+    this.setArenaTooltip(this.selectedArena, false);
+  }
+
+  public setStoryOptionsExpanded(expanded: boolean): void {
+    this.storyOptionsExpanded = expanded;
+    if (this.storyOptionsPanelEl) {
+      this.storyOptionsPanelEl.hidden = !expanded;
+    }
+    if (this.btnStoryOptionsToggle) {
+      this.btnStoryOptionsToggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      this.btnStoryOptionsToggle.classList.toggle('expanded', expanded);
+    }
+  }
+
+  private updateStoryOptionsCount(): void {
+    if (!this.storyOptionsLabelEl) return;
+    let enabledCount = 0;
+    for (let i = 0; i < this.moduleRows.length; i++) {
+      const inp = this.moduleRows[i].querySelector<HTMLInputElement>('input');
+      if (inp?.checked) enabledCount++;
+    }
+    this.storyOptionsLabelEl.textContent = `⚙ STORY OPTIONS (${enabledCount} ON)`;
   }
 
   private buildStoryModuleToggles(): void {
@@ -1114,11 +1194,13 @@ export class GameHUD {
         this.navModuleIndex = i;
         this.updateDeployNavHighlight();
         this.setModuleTooltip(key);
+        this.updateStoryOptionsCount();
         this.cb.onToggleModule(key, input.checked);
       });
       this.moduleTogglesEl.appendChild(row);
       this.moduleRows.push(row);
     }
+    this.updateStoryOptionsCount();
     if (this.moduleKeys.length > 0) {
       this.setModuleTooltip(this.moduleKeys[0]);
     }
@@ -1559,6 +1641,7 @@ export class GameHUD {
         const nextArena = ARENA_CATALOG[nextIdx].id;
         this.setSelectedArena(nextArena);
         this.cb.onSelectArena?.(nextArena);
+        this.syncEscapeModeForArena(nextArena);
         handled = true;
       } else if (this.navSection === 'survivor' && st.menuRight) {
         this.navSection = 'arena';
@@ -1590,32 +1673,46 @@ export class GameHUD {
           const nextArena = ARENA_CATALOG[nextIdx].id;
           this.setSelectedArena(nextArena);
           this.cb.onSelectArena?.(nextArena);
+          this.syncEscapeModeForArena(nextArena);
         }
         handled = true;
       } else if (this.navSection === 'mode') {
-        const idx = GAME_MODES.findIndex((m) => m.id === this.selectedMode);
+        const curCard = this.normalizeCardMode(this.selectedMode);
+        const idx = Math.max(0, GAME_MODES.findIndex((m) => m.id === curCard));
         const nextIdx = (idx + dir + GAME_MODES.length) % GAME_MODES.length;
-        const nextMode = GAME_MODES[nextIdx].id;
-        this.setSelectedMode(nextMode);
-        this.cb.onSelectMode(nextMode);
+        const effectiveMode = this.resolveEffectiveMode(GAME_MODES[nextIdx].id, this.selectedArena);
+        this.setSelectedMode(effectiveMode);
+        this.cb.onSelectMode(effectiveMode);
         handled = true;
       } else if (this.navSection === 'modules' && this.moduleKeys.length > 0) {
-        this.navModuleIndex = (this.navModuleIndex + dir + this.moduleKeys.length) % this.moduleKeys.length;
-        this.setModuleTooltip(this.moduleKeys[this.navModuleIndex]);
-        this.updateDeployNavHighlight();
+        if (!this.storyOptionsExpanded) {
+          this.setStoryOptionsExpanded(true);
+        } else {
+          this.navModuleIndex = (this.navModuleIndex + dir + this.moduleKeys.length) % this.moduleKeys.length;
+          this.setModuleTooltip(this.moduleKeys[this.navModuleIndex]);
+          this.updateDeployNavHighlight();
+        }
         handled = true;
       }
     }
 
     if (st.menuConfirm) {
-      if (this.navSection === 'modules' && this.moduleRows[this.navModuleIndex]) {
-        const key = this.moduleKeys[this.navModuleIndex];
-        const input = this.moduleRows[this.navModuleIndex].querySelector<HTMLInputElement>('input');
-        if (input) {
-          input.checked = !input.checked;
-          this.cb.onToggleModule(key, input.checked);
+      if (this.navSection === 'modules') {
+        if (!this.storyOptionsExpanded) {
+          this.setStoryOptionsExpanded(true);
+          this.updateDeployNavHighlight();
+          return true;
         }
-        return true;
+        if (this.moduleRows[this.navModuleIndex]) {
+          const key = this.moduleKeys[this.navModuleIndex];
+          const input = this.moduleRows[this.navModuleIndex].querySelector<HTMLInputElement>('input');
+          if (input) {
+            input.checked = !input.checked;
+            this.updateStoryOptionsCount();
+            this.cb.onToggleModule(key, input.checked);
+          }
+          return true;
+        }
       }
       this.cb.onDeploy();
       return true;
@@ -1642,11 +1739,15 @@ export class GameHUD {
       this.setInteractPrompt(null);
       this.updateWorldWaypoint(null);
       this.setScopeVignette(0);
+      this.setLowAmmoHintVisible(false);
+      this.hidePickupToast();
     }
     if (screen === 'start' || screen === 'deploy') {
       this.updateCinematic(null);
       this.hideMilestoneBanner();
       this.resetDamageRadar();
+      this.lastTrackedWeaponId = '';
+      this.lastTrackedAmmoTotal = -1;
     }
     if (screen === 'paused') {
       this.renderCommsArchiveIfDirty();
@@ -1661,12 +1762,24 @@ export class GameHUD {
 
   public setPresetUI(preset: ThermalPresetId): void {
     this.currentPreset = preset;
+    this.btnPresetLite?.classList.toggle('active', preset === 'lite');
     this.btnPresetCool?.classList.toggle('active', preset === 'cool');
     this.btnPresetBalanced?.classList.toggle('active', preset === 'balanced');
     if (this.btnThermalQuick) {
-      this.btnThermalQuick.textContent = preset === 'cool' ? 'COOL' : 'BALANCED';
-      this.btnThermalQuick.classList.toggle('active', preset === 'cool');
+      const quickLabel = preset === 'lite' ? 'ULTRA-LITE' : preset === 'cool' ? 'COOL' : 'HIGH';
+      this.btnThermalQuick.textContent = quickLabel;
+      this.btnThermalQuick.classList.toggle('active', preset !== 'balanced');
+      this.btnThermalQuick.classList.toggle('preset-lite', preset === 'lite');
+      const presetMeta = THERMAL_PRESETS[preset];
+      if (presetMeta) {
+        this.btnThermalQuick.title = `${presetMeta.label} — ${presetMeta.description}`;
+      }
     }
+    const presetTag = preset === 'lite' ? 'ULTRA-LITE' : preset === 'cool' ? 'COOL' : 'HIGH';
+    const dprHint = THERMAL_PRESETS[preset]?.maxDpr ?? 1.0;
+    const presetStr = `${presetTag} ${dprHint.toFixed(2)}×`;
+    this.lastPresetStr = presetStr;
+    this.statPreset.textContent = presetStr;
   }
 
   public setTouchModeUI(mode: TouchVisibilityMode): void {
@@ -1765,9 +1878,38 @@ export class GameHUD {
     }
   }
 
+  private setLowAmmoHintVisible(visible: boolean): void {
+    if (visible === this.lastPlayerLowAmmo) return;
+    this.lastPlayerLowAmmo = visible;
+    this.lowAmmoPillEl?.classList.toggle('visible', visible);
+    this.hudEl.classList.toggle('has-low-ammo', visible);
+  }
+
+  /**
+   * Shows a sleek, concise floating pickup toast (`+AMMO`, `+MEDKIT`, `+SUPPLY`) right above the bottom HUD core.
+   */
+  public showPickupToast(
+    text: string,
+    kind: 'ammo' | 'medkit' | 'supply' = 'ammo',
+    durationSec = 2.0
+  ): void {
+    if (!this.pickupToastEl) return;
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    this.pickupToastEl.textContent = trimmed;
+    this.pickupToastEl.className = `pickup-toast kind-${kind} visible`;
+    this.pickupToastTimer = Math.max(0.6, durationSec);
+  }
+
+  public hidePickupToast(): void {
+    this.pickupToastTimer = 0;
+    this.pickupToastEl?.classList.remove('visible');
+  }
+
   /**
    * Shows a compact translucent radio / intel subtitle pill and logs EVERY message
    * into the Pause Modal Comms Archive (deduplicating any leading [TAG] prefixes).
+   * Concise `+AMMO` pickup notices without a narrative sender render cleanly in the dedicated pickup toast pill.
    */
   public showRadioMessage(msg: string, senderOrDuration?: string | number, durationSec?: number): void {
     const raw = (msg ?? '').trim();
@@ -1808,6 +1950,26 @@ export class GameHUD {
         leadingTagMatch = nextMatch;
       } else {
         leadingTagMatch = null;
+      }
+    }
+
+    // Route short ammo/medkit pickup toasts cleanly to the concise floating pickup pill instead of cluttering comms!
+    if (
+      (!sender || sender.toUpperCase() === 'COMMS' || sender.toUpperCase() === 'AMMO' || sender.toUpperCase() === 'LOOT') &&
+      body.length <= 48
+    ) {
+      if (
+        /(?:^\+\s*\d*\s*(?:AMMO|ARMORY|ARROWS?|ROUNDS?|SHELLS?)|\bAMMO\s+(?:RESUPPLIED|RESTOCK|PACK|CRATE|REFILL|PICKUP|FULL|TOP[\s-]?UP)\b|\+AMMO\b)/i.test(
+          body
+        )
+      ) {
+        const cleanLabel = body.startsWith('+') ? body.toUpperCase() : `+${body.toUpperCase()}`;
+        this.showPickupToast(cleanLabel, 'ammo', Math.min(2.3, Math.max(1.7, duration)));
+        return;
+      }
+      if (/^(?:\+1\s+TRAUMA\s+MEDKIT|FIELD\s+MEDKIT\b)/i.test(body)) {
+        this.showPickupToast(body.toUpperCase(), 'medkit', 1.9);
+        return;
       }
     }
 
@@ -2039,12 +2201,19 @@ export class GameHUD {
     const v = director.view as typeof director.view & ExtendedDirectorViewHUDFields;
     const dirExt = director as AIDirector & ExtendedDirectorHUDFields;
 
-    // 1. Radio subtitle ticker, District zone banner & Halo milestone banner auto-fade
+    // 1. Radio subtitle ticker, Pickup toast, District zone banner & Halo milestone banner auto-fade
     if (this.radioTimer > 0) {
       this.radioTimer -= dt;
       if (this.radioTimer <= 0) {
         this.radioTimer = 0;
         this.radioBar.classList.remove('visible');
+      }
+    }
+    if (this.pickupToastTimer > 0) {
+      this.pickupToastTimer -= dt;
+      if (this.pickupToastTimer <= 0) {
+        this.pickupToastTimer = 0;
+        this.pickupToastEl?.classList.remove('visible');
       }
     }
     if (this.zoneBannerTimer > 0) {
@@ -2079,9 +2248,9 @@ export class GameHUD {
         : v.mode === 'endless_siege'
         ? `WAVE ${v.wave}`
         : v.mode === 'crossfire_sandbox'
-        ? 'CROSSFIRE'
+        ? 'WARZONE'
         : v.mode === 'blackout_containment'
-        ? 'BLACKOUT'
+        ? 'BREAKERS'
         : `DRIVES ${v.bioDrivesCollected}/${v.bioDrivesTotal}`;
     if (shortObj !== this.lastObjTitle) {
       this.lastObjTitle = shortObj;
@@ -2211,6 +2380,9 @@ export class GameHUD {
     }
 
     // 6. Pause Telemetry & Device Controls Legend
+    if (stats.presetId !== this.currentPreset) {
+      this.setPresetUI(stats.presetId);
+    }
     if (this.currentScreen === 'paused') {
       if (zombies.activeCount !== this.lastCntZ) {
         this.lastCntZ = zombies.activeCount;
@@ -2238,7 +2410,9 @@ export class GameHUD {
         this.lastBackendStr = backendStr;
         this.statBackend.textContent = backendStr;
       }
-      const presetStr = `${stats.presetId.toUpperCase()} ${stats.effectiveDpr}×`;
+      const presetTag =
+        stats.presetId === 'lite' ? 'ULTRA-LITE' : stats.presetId === 'cool' ? 'COOL' : 'HIGH';
+      const presetStr = `${presetTag} ${stats.effectiveDpr}×`;
       if (presetStr !== this.lastPresetStr) {
         this.lastPresetStr = presetStr;
         this.statPreset.textContent = presetStr;
@@ -2358,7 +2532,7 @@ export class GameHUD {
       }
     }
 
-    // 9. Weapon Tray & Equipment Counters
+    // 9. Weapon Tray, Low-Ammo Guidance Pill, Concise +AMMO Pickup Toast & Equipment Counters
     const wState = player.currentWeaponState;
     const wSpec = player.currentWeaponSpec;
     if (wSpec.shortName !== this.lastWeaponName) {
@@ -2370,16 +2544,41 @@ export class GameHUD {
       this.lastMagStr = magStr;
       this.hudMag.textContent = magStr;
     }
-    const isLowAmmo = wState.mag === 0 || (wSpec.magSize > 1 && wState.mag <= Math.max(2, Math.ceil(wSpec.magSize * 0.25)));
-    if (isLowAmmo !== this.lastLowAmmo) {
-      this.lastLowAmmo = isLowAmmo;
-      this.hudMag.classList.toggle('low-ammo', isLowAmmo);
+    const isLowMag = wState.mag === 0 || (wSpec.magSize > 1 && wState.mag <= Math.max(2, Math.ceil(wSpec.magSize * 0.25)));
+    if (isLowMag !== this.lastLowAmmo) {
+      this.lastLowAmmo = isLowMag;
+      this.hudMag.classList.toggle('low-ammo', isLowMag);
     }
     const reserveStr = String(wState.reserve);
     if (reserveStr !== this.lastReserveStr) {
       this.lastReserveStr = reserveStr;
       this.hudReserve.textContent = reserveStr;
     }
+
+    const totalAmmoNow = wState.mag + wState.reserve;
+    const maxAmmoCapacity = Math.max(1, wSpec.magSize + wSpec.maxReserve);
+    const isPlayerLowAmmo =
+      this.currentScreen === 'playing' &&
+      !this.cinematicActive &&
+      player.alive &&
+      (typeof pExt.isLowAmmo === 'boolean'
+        ? pExt.isLowAmmo
+        : totalAmmoNow / maxAmmoCapacity < 0.25);
+    this.setLowAmmoHintVisible(isPlayerLowAmmo);
+
+    if (this.currentScreen === 'playing' && !this.cinematicActive && player.alive) {
+      const weaponKey = `${player.profile.id}:${wSpec.id}`;
+      if (weaponKey === this.lastTrackedWeaponId && this.lastTrackedAmmoTotal >= 0) {
+        const gained = totalAmmoNow - this.lastTrackedAmmoTotal;
+        if (gained > 0 && this.pickupToastTimer < 1.5) {
+          const unit = wSpec.id === 'compound_bow' ? (gained === 1 ? 'ARROW' : 'ARROWS') : 'AMMO';
+          this.showPickupToast(`+${gained} ${unit}`, 'ammo', 1.9);
+        }
+      }
+      this.lastTrackedWeaponId = weaponKey;
+      this.lastTrackedAmmoTotal = totalAmmoNow;
+    }
+
     const reloadStr = player.reloadTimer > 0 ? `RLD ${player.reloadTimer.toFixed(1)}s` : '';
     if (reloadStr !== this.lastReloadStr) {
       this.lastReloadStr = reloadStr;
