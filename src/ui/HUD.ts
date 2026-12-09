@@ -12,33 +12,51 @@ import type { PlayerController } from '../gameplay/PlayerController';
 import type { ZombieManager } from '../gameplay/ZombieAI';
 import type { UnifiedInput, UnifiedInputState } from '../input/UnifiedInput';
 import type { TouchVisibilityMode } from '../input/TouchControls';
+import { CustomHudEditor } from './CustomHudEditor';
+
+export type AimAssistLevel = 'off' | 'standard' | 'strong';
 
 export interface GameModeMeta {
   id: GameModeId;
   title: string;
+  shortTitle: string;
   desc: string;
+  signatureArena?: ArenaId;
 }
 
 export const GAME_MODES: GameModeMeta[] = [
   {
+    id: 'story_campaign',
+    title: 'Story Campaign (3-Chapter Journey)',
+    shortTitle: 'STORY CAMPAIGN',
+    desc: '3-Chapter continuous narrative: Ward 5 → Sector 7 → Sektor-9 with 3D intro cutscenes, character monologues & connected transit gates.'
+  },
+  {
+    id: 'blackout_containment',
+    title: 'Blackout Containment (Ward 5 Signature)',
+    shortTitle: 'BLACKOUT CONTAINMENT',
+    desc: 'Ward 5 Signature: Restore 3 emergency power breakers across dark hospital corridors under Stalker & Breacher pressure.',
+    signatureArena: 'ward5'
+  },
+  {
     id: 'crossfire_sandbox',
-    title: 'Crossfire Sandbox (Faction Clash)',
-    desc: 'Live Infected vs. Purge Corps street war with real-time faction spawn sliders.'
+    title: 'Crossfire Warzone (Sector 7 Signature)',
+    shortTitle: 'CROSSFIRE WARZONE',
+    desc: 'Sector 7 Signature: Live 3-way Infected vs. Purge Corps street war with spawn sliders & open sector transit gates.',
+    signatureArena: 'sector7'
   },
   {
     id: 'endless_siege',
-    title: 'Endless Siege (Wave Survival)',
-    desc: 'Hold the arena against escalating waves; Commander Vance & Specimen-0 deploy on boss waves.'
+    title: 'Vertical Siege (Sektor-9 Signature)',
+    shortTitle: 'VERTICAL SIEGE',
+    desc: 'Sektor-9 Signature: Multi-tier foundry wave defense across elevated catwalks with escalating boss deployments.',
+    signatureArena: 'sektor9'
   },
   {
     id: 'scavenge_extraction',
     title: 'Scavenge & Extraction (UH-60 LZ)',
-    desc: 'Recover 3 encrypted Bio-Drives, pop the Extraction flare, and hold until EVAC-04 touchdown.'
-  },
-  {
-    id: 'story_escape',
-    title: 'Story Escape (3-Act Campaign)',
-    desc: 'Play the 3-Act FALSE POSITIVE campaign with Dr. Voss logs, convoy dilemma, and 3 endings.'
+    shortTitle: 'SCAVENGE & EXTRACTION',
+    desc: 'Recover 3 encrypted Bio-Drives, pop the extraction flare, and hold the helipad LZ until EVAC-04 touchdown.'
   }
 ];
 
@@ -48,6 +66,24 @@ export interface CommsLogEntry {
   sender: string;
   text: string;
   timeMs: number;
+}
+
+export interface CinematicOverlayState {
+  active: boolean;
+  kind?: 'chapter_intro' | 'gate_transit' | 'ending_flyout';
+  eyebrow: string;
+  title: string;
+  subtitle?: string;
+  dialogueSpeaker?: string;
+  dialogueLine?: string;
+  progress?: number;
+  fadeAlpha?: number;
+  skippable?: boolean;
+}
+
+export interface InteractPromptState {
+  label: string;
+  kind: 'terminal' | 'gate';
 }
 
 export interface CombatHUDUpdateOptions {
@@ -79,13 +115,19 @@ export interface HUDCallbacks {
   onDeadzoneChange: (dz: number) => void;
   onSelectEnding: (id: 'cold_escape' | 'broadcast_truth' | 'scorched_earth') => void;
   onRetry: () => void;
-  // Sprint 2 optional callbacks (100% backward compatible):
+  // Optional callbacks (100% backward compatible):
   onSelectArena?: (arenaId: ArenaId) => void;
   onSensitivityChange?: (mult: number) => void;
+  onAdsSensitivityChange?: (mult: number) => void;
+  onOneTapAdsChange?: (enabled: boolean) => void;
+  onAimAssistChange?: (level: AimAssistLevel) => void;
   onMasterVolumeChange?: (vol: number) => void;
   onToggleRadioSubtitles?: (enabled: boolean) => void;
   onModalOpen?: () => void;
   onSwapWeapon?: () => void;
+  onSkipCinematic?: () => void;
+  onInteractClick?: () => void;
+  onOpenHudEditor?: (open: boolean) => void;
 }
 
 type DeployNavSection = 'survivor' | 'arena' | 'mode' | 'modules';
@@ -149,6 +191,12 @@ const ARENA_SHORT_TITLES: Record<ArenaId, { title: string; sub: string }> = {
   sektor9: { title: 'SEKTOR-9', sub: 'Factory' }
 };
 
+const DEFAULT_ARENA_RECOMMENDED_MODE: Record<ArenaId, GameModeId> = {
+  ward5: 'blackout_containment',
+  sector7: 'crossfire_sandbox',
+  sektor9: 'endless_siege'
+};
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -158,6 +206,8 @@ function escapeHtml(text: string): string {
 }
 
 export class GameHUD {
+  public readonly hudEditor: CustomHudEditor;
+
   // Cached screen & modal containers (zero getElementById during rAF!)
   private readonly startGate: HTMLElement;
   private readonly startBadge: HTMLElement | null;
@@ -169,6 +219,27 @@ export class GameHUD {
   private readonly gameoverModal: HTMLElement;
   private readonly nvgOverlay: HTMLElement;
   private readonly damageVignette: HTMLElement;
+
+  // Cached cinematic overlay refs
+  private readonly cinematicFadeEl: HTMLElement | null;
+  private readonly cinematicOverlayEl: HTMLElement | null;
+  private readonly cineEyebrowEl: HTMLElement | null;
+  private readonly cineTitleEl: HTMLElement | null;
+  private readonly cineSubtitleEl: HTMLElement | null;
+  private readonly cineDialogueBoxEl: HTMLElement | null;
+  private readonly cineSpeakerEl: HTMLElement | null;
+  private readonly cineLineEl: HTMLElement | null;
+  private readonly cineProgressFillEl: HTMLElement | null;
+  private readonly btnCineSkip: HTMLElement | null;
+
+  // Cached district zone banner & contextual interact prompt
+  private readonly zoneBannerEl: HTMLElement | null;
+  private readonly zoneBannerAccentEl: HTMLElement | null;
+  private readonly zoneBannerNameEl: HTMLElement | null;
+  private readonly zoneBannerSubEl: HTMLElement | null;
+  private readonly interactPromptEl: HTMLElement | null;
+  private readonly interactKeyEl: HTMLElement | null;
+  private readonly interactLabelEl: HTMLElement | null;
 
   // Cached deploy menu refs
   private readonly survivorListEl: HTMLElement;
@@ -194,13 +265,17 @@ export class GameHUD {
   private readonly btnTouchOn: HTMLElement | null;
   private readonly btnTouchOff: HTMLElement | null;
   private readonly btnRadioSubtitles: HTMLElement | null;
+  private readonly btnOneTapAds: HTMLElement | null;
+  private readonly btnAaOff: HTMLElement | null;
+  private readonly btnAaStd: HTMLElement | null;
+  private readonly btnAaHigh: HTMLElement | null;
   private readonly btnCamTps: HTMLElement | null;
   private readonly btnCamFps: HTMLElement | null;
   private readonly btnCamElevated: HTMLElement | null;
   private readonly btnCamOrtho: HTMLElement | null;
   private readonly tcCamLabel: HTMLElement | null;
 
-  // Cached pause telemetry & comms log
+  // Cached pause telemetry, sliders & comms log
   private readonly cntZombies: HTMLElement;
   private readonly cntHumans: HTMLElement;
   private readonly cntCrossfire: HTMLElement;
@@ -213,6 +288,8 @@ export class GameHUD {
   private readonly pauseCommsLog: HTMLElement | null;
   private readonly sliderSensitivity: HTMLInputElement | null;
   private readonly valSensitivity: HTMLElement | null;
+  private readonly sliderAdsSensitivity: HTMLInputElement | null;
+  private readonly valAdsSensitivity: HTMLElement | null;
   private readonly sliderVolume: HTMLInputElement | null;
   private readonly valVolume: HTMLElement | null;
 
@@ -275,10 +352,32 @@ export class GameHUD {
   private nightLighting = false;
   private currentPreset: ThermalPresetId = 'balanced';
   private radioSubtitlesEnabled = true;
+  private oneTapAdsEnabled = true;
+  private aimAssistLevel: AimAssistLevel = 'standard';
   private radioTimer = 0;
+  private zoneBannerTimer = 0;
+  private zoneBannerFallbackTimeout: number | null = null;
   private commsArchive: CommsLogEntry[] = [];
   private commsLogDirty = false;
   private lastInputRef: UnifiedInput | null = null;
+  private lastInteractTouchMs = 0;
+
+  // Cinematic dirty caches
+  private cinematicActive = false;
+  private cinematicSkippable = true;
+  private lastCineFadeAlpha = '';
+  private lastCineEyebrow = '';
+  private lastCineTitle = '';
+  private lastCineSubtitle = '';
+  private lastCineSpeaker = '';
+  private lastCineLine = '';
+  private lastCineProgressPct = -1;
+  private lastCineSkipVis: boolean | null = null;
+
+  // Contextual interact prompt dirty cache
+  private lastInteractVisible = false;
+  private lastInteractLabel = '';
+  private lastInteractKind: 'terminal' | 'gate' | '' = '';
 
   // Deploy menu gamepad navigation state
   private navSection: DeployNavSection = 'survivor';
@@ -339,6 +438,7 @@ export class GameHUD {
   private lastDamageArcOpacity = '';
   private lastDamageArcRot = 9999;
   private lastBossContainerVisible = false;
+  private lastBossCount = 0;
   private lastScannerActive = false;
   private lastShowReticle: boolean | null = null;
 
@@ -364,6 +464,25 @@ export class GameHUD {
     this.nvgOverlay = document.getElementById('nvg-overlay')!;
     this.damageVignette = document.getElementById('damage-vignette')!;
 
+    this.cinematicFadeEl = document.getElementById('cinematic-fade');
+    this.cinematicOverlayEl = document.getElementById('cinematic-overlay');
+    this.cineEyebrowEl = document.getElementById('cine-eyebrow');
+    this.cineTitleEl = document.getElementById('cine-title');
+    this.cineSubtitleEl = document.getElementById('cine-subtitle');
+    this.cineDialogueBoxEl = document.getElementById('cine-dialogue-box');
+    this.cineSpeakerEl = document.getElementById('cine-speaker');
+    this.cineLineEl = document.getElementById('cine-line');
+    this.cineProgressFillEl = document.getElementById('cine-progress-fill');
+    this.btnCineSkip = document.getElementById('btn-cine-skip');
+
+    this.zoneBannerEl = document.getElementById('zone-banner');
+    this.zoneBannerAccentEl = document.getElementById('zone-banner-accent');
+    this.zoneBannerNameEl = document.getElementById('zone-banner-name');
+    this.zoneBannerSubEl = document.getElementById('zone-banner-sub');
+    this.interactPromptEl = document.getElementById('interact-prompt');
+    this.interactKeyEl = document.getElementById('interact-key');
+    this.interactLabelEl = document.getElementById('interact-label');
+
     this.survivorListEl = document.getElementById('survivor-list')!;
     this.dossierEl = document.getElementById('survivor-dossier')!;
     this.arenaListEl = document.getElementById('arena-list');
@@ -386,6 +505,10 @@ export class GameHUD {
     this.btnTouchOn = document.getElementById('btn-touch-on');
     this.btnTouchOff = document.getElementById('btn-touch-off');
     this.btnRadioSubtitles = document.getElementById('btn-radio-subtitles');
+    this.btnOneTapAds = document.getElementById('btn-one-tap-ads');
+    this.btnAaOff = document.getElementById('btn-aa-off');
+    this.btnAaStd = document.getElementById('btn-aa-std');
+    this.btnAaHigh = document.getElementById('btn-aa-high');
     this.btnCamTps = document.getElementById('btn-cam-tps');
     this.btnCamFps = document.getElementById('btn-cam-fps');
     this.btnCamElevated = document.getElementById('btn-cam-elevated');
@@ -404,6 +527,8 @@ export class GameHUD {
     this.pauseCommsLog = document.getElementById('pause-comms-log');
     this.sliderSensitivity = document.getElementById('slider-sensitivity') as HTMLInputElement | null;
     this.valSensitivity = document.getElementById('val-sensitivity');
+    this.sliderAdsSensitivity = document.getElementById('slider-ads-sensitivity') as HTMLInputElement | null;
+    this.valAdsSensitivity = document.getElementById('val-ads-sensitivity');
     this.sliderVolume = document.getElementById('slider-volume') as HTMLInputElement | null;
     this.valVolume = document.getElementById('val-volume');
 
@@ -478,6 +603,24 @@ export class GameHUD {
 
     this.moduleKeys = Object.keys(storyData.modules) as StoryModuleKey[];
 
+    // Initialize interactive Custom HUD Layout Editor (auto-loads saved layout from fp_custom_hud_v1!)
+    this.hudEditor = new CustomHudEditor((open) => {
+      if (open) {
+        this.releasePointerLockForModal();
+      }
+      this.lastInputRef?.setHudEditing(open);
+      this.cb.onOpenHudEditor?.(open);
+    });
+
+    // Default 1-Tap ADS Fire ON on touch devices, OFF on non-touch desktops
+    const isTouchCapable =
+      'ontouchstart' in window ||
+      (navigator.maxTouchPoints ?? 0) > 0 ||
+      Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    this.setOneTapAdsUI(isTouchCapable);
+    this.setAimAssistUI('standard');
+    this.setAdsSensitivityUI(0.55);
+
     this.buildSurvivorCards();
     this.buildArenaCards();
     this.buildModeCards();
@@ -485,6 +628,26 @@ export class GameHUD {
     this.bindStaticButtons();
     this.renderDossier('marcus');
     this.updateDeployNavHighlight();
+  }
+
+  public openHudEditor(): void {
+    this.hudEditor.open();
+  }
+
+  public closeHudEditor(save = true): void {
+    this.hudEditor.close(save);
+  }
+
+  public isHudEditorOpen(): boolean {
+    return this.hudEditor.isOpen;
+  }
+
+  private getRecommendedModeForArena(arenaId: ArenaId): GameModeId {
+    const meta = ARENA_CATALOG.find((a) => a.id === arenaId);
+    if (meta && 'recommendedMode' in meta && meta.recommendedMode) {
+      return meta.recommendedMode;
+    }
+    return DEFAULT_ARENA_RECOMMENDED_MODE[arenaId] ?? 'crossfire_sandbox';
   }
 
   private bindStaticButtons(): void {
@@ -500,6 +663,46 @@ export class GameHUD {
     document.getElementById('btn-to-menu')?.addEventListener('click', () => this.cb.onReturnToMenu());
     document.getElementById('btn-debrief-menu')?.addEventListener('click', () => this.cb.onReturnToMenu());
     document.getElementById('btn-debrief-retry')?.addEventListener('click', () => this.cb.onRetry());
+
+    // Custom HUD Editor launchers (accessible from BOTH Deploy Menu AND Pause / Settings!)
+    document.getElementById('btn-deploy-hud')?.addEventListener('click', () => this.openHudEditor());
+    document.getElementById('btn-pause-hud')?.addEventListener('click', () => this.openHudEditor());
+
+    // Cinematic Skip Button + Keyboard Space/Enter Skip
+    const triggerSkip = (e: Event) => {
+      if (!this.cinematicActive || !this.cinematicSkippable) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.cb.onSkipCinematic?.();
+    };
+    this.btnCineSkip?.addEventListener('click', triggerSkip);
+    this.btnCineSkip?.addEventListener('touchstart', triggerSkip, { passive: false });
+    window.addEventListener('keydown', (e) => {
+      if (this.cinematicActive && this.cinematicSkippable && (e.code === 'Space' || e.code === 'Enter')) {
+        e.preventDefault();
+        this.cb.onSkipCinematic?.();
+      }
+    });
+
+    // Contextual Interact Prompt (Tappable Mobile Pill + Clickable Desktop Badge)
+    if (this.interactPromptEl) {
+      const fireInteract = (e: Event, fromTouch: boolean) => {
+        if (!this.lastInteractVisible || this.hudEditor.isOpen) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (fromTouch) {
+          this.lastInteractTouchMs = performance.now();
+        } else if (performance.now() - this.lastInteractTouchMs < 450) {
+          return;
+        }
+        this.interactPromptEl?.classList.add('pressed');
+        window.setTimeout(() => this.interactPromptEl?.classList.remove('pressed'), 120);
+        this.lastInputRef?.triggerInteract();
+        this.cb.onInteractClick?.();
+      };
+      this.interactPromptEl.addEventListener('touchstart', (e) => fireInteract(e, true), { passive: false });
+      this.interactPromptEl.addEventListener('click', (e) => fireInteract(e, false));
+    }
 
     this.btnLightingToggle?.addEventListener('click', () => this.cb.onToggleLighting());
     this.btnPauseLighting?.addEventListener('click', () => this.cb.onToggleLighting());
@@ -520,18 +723,37 @@ export class GameHUD {
       this.cb.onToggleRadioSubtitles?.(this.radioSubtitlesEnabled);
     });
 
+    this.btnOneTapAds?.addEventListener('click', () => {
+      this.setOneTapAdsUI(!this.oneTapAdsEnabled);
+      this.cb.onOneTapAdsChange?.(this.oneTapAdsEnabled);
+    });
+
+    this.btnAaOff?.addEventListener('click', () => {
+      this.setAimAssistUI('off');
+      this.cb.onAimAssistChange?.('off');
+    });
+    this.btnAaStd?.addEventListener('click', () => {
+      this.setAimAssistUI('standard');
+      this.cb.onAimAssistChange?.('standard');
+    });
+    this.btnAaHigh?.addEventListener('click', () => {
+      this.setAimAssistUI('strong');
+      this.cb.onAimAssistChange?.('strong');
+    });
+
     this.btnCamTps?.addEventListener('click', () => this.cb.onSetCameraMode('tps'));
     this.btnCamFps?.addEventListener('click', () => this.cb.onSetCameraMode('fps'));
     this.btnCamElevated?.addEventListener('click', () => this.cb.onSetCameraMode('elevated'));
     this.btnCamOrtho?.addEventListener('click', () => this.cb.onSetCameraMode('ortho'));
 
-    // Top-right competitive nav pills work reliably on desktop clicks regardless of touch-active state
-    // (TouchControls uses touchstart + preventDefault so mobile taps never synthesize a duplicate click)
+    // Top-right competitive nav pills
     document.getElementById('tc-cam')?.addEventListener('click', () => {
+      if (this.hudEditor.isOpen) return;
       const cur = this.tcCamLabel?.textContent;
       this.cb.onSetCameraMode(cur === 'TPP' ? 'fps' : 'tps');
     });
     document.getElementById('tc-fullscreen')?.addEventListener('click', () => {
+      if (this.hudEditor.isOpen) return;
       if (document.fullscreenElement) {
         document.exitFullscreen().catch(() => {});
       } else {
@@ -541,8 +763,8 @@ export class GameHUD {
       }
     });
 
-    // Optional direct callback hook on weapon tray click (TouchControls already feeds swapJustPressed!)
     document.getElementById('hud-weapon-tray')?.addEventListener('click', () => {
+      if (this.hudEditor.isOpen) return;
       this.cb.onSwapWeapon?.();
     });
 
@@ -576,6 +798,18 @@ export class GameHUD {
           this.cb.onSensitivityChange(mult);
         } else {
           this.lastInputRef?.setSensitivity(mult);
+        }
+      });
+    }
+
+    if (this.sliderAdsSensitivity) {
+      this.sliderAdsSensitivity.addEventListener('input', () => {
+        const mult = Number(this.sliderAdsSensitivity!.value);
+        if (this.valAdsSensitivity) this.valAdsSensitivity.textContent = `${mult.toFixed(2)}×`;
+        if (this.cb.onAdsSensitivityChange) {
+          this.cb.onAdsSensitivityChange(mult);
+        } else {
+          this.lastInputRef?.setAdsSensitivity(mult);
         }
       });
     }
@@ -688,7 +922,8 @@ export class GameHUD {
   private setArenaTooltip(id: ArenaId): void {
     if (!this.arenaTooltipEl) return;
     const meta = ARENA_CATALOG.find((a) => a.id === id) ?? ARENA_CATALOG[0];
-    this.arenaTooltipEl.textContent = `${meta.subtitle} — ${meta.sizeLabel}`;
+    const sigTitle = 'signatureModeTitle' in meta && meta.signatureModeTitle ? ` · Signature: ${meta.signatureModeTitle}` : '';
+    this.arenaTooltipEl.textContent = `${meta.subtitle} — ${meta.sizeLabel}${sigTitle}`;
   }
 
   public setSelectedArena(id: ArenaId): void {
@@ -699,6 +934,7 @@ export class GameHUD {
       });
     }
     this.setArenaTooltip(id);
+    this.updateModeRecommendationBadges();
     if (this.startBadge) {
       const short = ARENA_SHORT_TITLES[id]?.title ?? 'SECTOR 7';
       this.startBadge.textContent = `${short} · DIRECTIVE 9`;
@@ -710,10 +946,12 @@ export class GameHUD {
     for (const m of GAME_MODES) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `select-card${m.id === this.selectedMode ? ' active' : ''}`;
+      btn.className = `select-card mode-card${m.id === this.selectedMode ? ' active' : ''}`;
       btn.dataset.modeId = m.id;
-      const shortTitle = m.title.split('(')[0].trim();
-      btn.innerHTML = `<div class="select-card-title">${escapeHtml(shortTitle)}</div>`;
+      btn.innerHTML = `
+        <div class="select-card-title">${escapeHtml(m.shortTitle)}</div>
+        <span class="mode-rec-badge" style="display:none"></span>
+      `;
       btn.addEventListener('mouseenter', () => this.setModeTooltip(m.id));
       btn.addEventListener('focus', () => this.setModeTooltip(m.id));
       btn.addEventListener('mouseleave', () => this.setModeTooltip(this.selectedMode));
@@ -725,21 +963,48 @@ export class GameHUD {
       });
       this.modeListEl.appendChild(btn);
     }
+    this.updateModeRecommendationBadges();
     this.setModeTooltip(this.selectedMode);
+  }
+
+  private updateModeRecommendationBadges(): void {
+    const recMode = this.getRecommendedModeForArena(this.selectedArena);
+    this.modeListEl.querySelectorAll<HTMLButtonElement>('.mode-card').forEach((btn) => {
+      const modeId = btn.dataset.modeId as GameModeId;
+      const isRec = modeId === recMode;
+      const isStory = modeId === 'story_campaign';
+      btn.classList.toggle('recommended', isRec);
+      const badge = btn.querySelector<HTMLElement>('.mode-rec-badge');
+      if (badge) {
+        if (isRec) {
+          badge.textContent = 'SIGNATURE';
+          badge.className = 'mode-rec-badge';
+          badge.style.display = 'inline-block';
+        } else if (isStory) {
+          badge.textContent = '3-ACT';
+          badge.className = 'mode-rec-badge story';
+          badge.style.display = 'inline-block';
+        } else {
+          badge.style.display = 'none';
+        }
+      }
+    });
   }
 
   private setModeTooltip(mode: GameModeId): void {
     if (!this.modeTooltipEl) return;
-    const meta = GAME_MODES.find((m) => m.id === mode) ?? GAME_MODES[0];
+    const normalized: GameModeId = mode === 'story_escape' ? 'story_campaign' : mode;
+    const meta = GAME_MODES.find((m) => m.id === normalized) ?? GAME_MODES[0];
     this.modeTooltipEl.textContent = meta.desc;
   }
 
   public setSelectedMode(mode: GameModeId): void {
-    this.selectedMode = mode;
-    this.modeListEl.querySelectorAll<HTMLButtonElement>('.select-card').forEach((b) => {
-      b.classList.toggle('active', b.dataset.modeId === mode);
+    const normalized: GameModeId = mode === 'story_escape' ? 'story_campaign' : mode;
+    this.selectedMode = normalized;
+    this.modeListEl.querySelectorAll<HTMLButtonElement>('.mode-card').forEach((b) => {
+      b.classList.toggle('active', b.dataset.modeId === normalized);
     });
-    this.setModeTooltip(mode);
+    this.setModeTooltip(normalized);
   }
 
   private buildStoryModuleToggles(): void {
@@ -790,7 +1055,6 @@ export class GameHUD {
 
   /**
    * Gamepad & keyboard navigation on Start Gate (A / Start begins deployment).
-   * Note: Browser Web Audio still requires one user tap/click gesture if not unlocked yet.
    */
   public handleStartGateInput(st: UnifiedInputState): boolean {
     if (st.menuConfirm || st.menuStart) {
@@ -801,9 +1065,153 @@ export class GameHUD {
   }
 
   /**
+   * Gamepad / Keyboard Skip handling while a 3D Story Cutscene is playing.
+   */
+  public handleCinematicInput(st: UnifiedInputState): boolean {
+    if (!this.cinematicActive) return false;
+    if (this.cinematicSkippable && (st.menuConfirm || st.menuStart || st.jumpJustPressed)) {
+      this.cb.onSkipCinematic?.();
+      return true;
+    }
+    return false;
+  }
+
+  public isCinematicActive(): boolean {
+    return this.cinematicActive;
+  }
+
+  /**
+   * Updates the 3D Story Cutscene letterbox overlay, chapter title, character dialogue box,
+   * transition fade layer, and Skip button (dirty-checked for zero DOM thrash in rAF).
+   */
+  public updateCinematic(state: CinematicOverlayState | null): void {
+    const active = Boolean(state && state.active);
+    const fadeVal = state?.fadeAlpha ?? 0;
+    const fadeStr = Math.max(0, Math.min(1, fadeVal)).toFixed(3);
+    if (this.cinematicFadeEl && fadeStr !== this.lastCineFadeAlpha) {
+      this.lastCineFadeAlpha = fadeStr;
+      this.cinematicFadeEl.style.opacity = fadeStr;
+    }
+
+    if (active !== this.cinematicActive) {
+      this.cinematicActive = active;
+      this.cinematicOverlayEl?.classList.toggle('visible', active);
+      document.body.classList.toggle('cinematic-active', active);
+    }
+
+    if (!active || !state) return;
+
+    const skippable = state.skippable !== false;
+    this.cinematicSkippable = skippable;
+    if (this.btnCineSkip && skippable !== this.lastCineSkipVis) {
+      this.lastCineSkipVis = skippable;
+      this.btnCineSkip.style.display = skippable ? 'inline-flex' : 'none';
+    }
+
+    const eyebrow = state.eyebrow ?? '';
+    if (this.cineEyebrowEl && eyebrow !== this.lastCineEyebrow) {
+      this.lastCineEyebrow = eyebrow;
+      this.cineEyebrowEl.textContent = eyebrow;
+    }
+
+    const title = state.title ?? '';
+    if (this.cineTitleEl && title !== this.lastCineTitle) {
+      this.lastCineTitle = title;
+      this.cineTitleEl.textContent = title;
+    }
+
+    const subtitle = state.subtitle ?? '';
+    if (this.cineSubtitleEl && subtitle !== this.lastCineSubtitle) {
+      this.lastCineSubtitle = subtitle;
+      this.cineSubtitleEl.textContent = subtitle;
+      this.cineSubtitleEl.style.display = subtitle ? 'block' : 'none';
+    }
+
+    const speaker = (state.dialogueSpeaker ?? '').trim();
+    const line = (state.dialogueLine ?? '').trim();
+    if (speaker !== this.lastCineSpeaker || line !== this.lastCineLine) {
+      this.lastCineSpeaker = speaker;
+      this.lastCineLine = line;
+      const hasDialogue = line.length > 0;
+      this.cineDialogueBoxEl?.classList.toggle('visible', hasDialogue);
+      if (this.cineSpeakerEl) {
+        this.cineSpeakerEl.textContent = speaker ? `[${speaker.replace(/^\[|\]$/g, '')}]` : '';
+      }
+      if (this.cineLineEl) {
+        this.cineLineEl.textContent = line;
+      }
+    }
+
+    const progPct = Math.round(Math.max(0, Math.min(1, state.progress ?? 0)) * 100);
+    if (this.cineProgressFillEl && progPct !== this.lastCineProgressPct) {
+      this.lastCineProgressPct = progPct;
+      this.cineProgressFillEl.style.width = `${progPct}%`;
+    }
+  }
+
+  /**
+   * Displays the sleek top-center Named District Location Banner for 2.8s when entering a new map area.
+   */
+  public showZoneBanner(name: string, subtitle?: string, accentColor?: string): void {
+    if (!this.zoneBannerEl || !name.trim()) return;
+    if (this.zoneBannerNameEl) this.zoneBannerNameEl.textContent = name.trim();
+    if (this.zoneBannerSubEl) {
+      const sub = (subtitle ?? '').trim();
+      this.zoneBannerSubEl.textContent = sub;
+      this.zoneBannerSubEl.style.display = sub ? 'block' : 'none';
+    }
+    if (this.zoneBannerAccentEl) {
+      this.zoneBannerAccentEl.style.background = accentColor || '#e2a43b';
+    }
+    this.zoneBannerEl.classList.add('visible');
+    this.hudEl.classList.add('has-zone-banner');
+    this.zoneBannerTimer = 2.8;
+
+    if (this.zoneBannerFallbackTimeout !== null) {
+      window.clearTimeout(this.zoneBannerFallbackTimeout);
+    }
+    this.zoneBannerFallbackTimeout = window.setTimeout(() => {
+      if (this.zoneBannerTimer <= 0.05) {
+        this.zoneBannerEl?.classList.remove('visible');
+        this.hudEl.classList.remove('has-zone-banner');
+      }
+      this.zoneBannerFallbackTimeout = null;
+    }, 3100);
+  }
+
+  /**
+   * Shows or hides the Contextual Interact Prompt right above center-bottom HUD
+   * (Desktop: `[E] HACK SECURITY TERMINAL`; Mobile: tappable glowing pill button).
+   */
+  public setInteractPrompt(prompt: InteractPromptState | null): void {
+    if (!this.interactPromptEl) return;
+    const vis = Boolean(prompt && prompt.label.trim().length > 0);
+    if (vis !== this.lastInteractVisible) {
+      this.lastInteractVisible = vis;
+      this.interactPromptEl.classList.toggle('visible', vis);
+    }
+    if (!vis || !prompt) return;
+
+    const lbl = prompt.label.trim();
+    if (lbl !== this.lastInteractLabel) {
+      this.lastInteractLabel = lbl;
+      if (this.interactLabelEl) this.interactLabelEl.textContent = lbl;
+    }
+    if (prompt.kind !== this.lastInteractKind) {
+      this.lastInteractKind = prompt.kind;
+      this.interactPromptEl.classList.toggle('kind-gate', prompt.kind === 'gate');
+      this.interactPromptEl.classList.toggle('kind-terminal', prompt.kind === 'terminal');
+      if (this.interactKeyEl) {
+        this.interactKeyEl.textContent = 'E';
+      }
+    }
+  }
+
+  /**
    * Full Gamepad (D-Pad Up/Down/Left/Right + LB/RB + A + Start) & Keyboard navigation on Deploy Menu.
    */
   public handleDeployMenuInput(st: UnifiedInputState): boolean {
+    if (this.hudEditor.isOpen) return false;
     const sections: DeployNavSection[] = ['survivor', 'arena', 'mode', 'modules'];
     let handled = false;
 
@@ -899,10 +1307,16 @@ export class GameHUD {
 
   public setScreen(screen: 'start' | 'deploy' | 'playing' | 'paused'): void {
     this.currentScreen = screen;
+    if (this.hudEditor.isOpen && screen === 'playing') {
+      this.hudEditor.close(true);
+    }
     this.startGate.classList.toggle('visible', screen === 'start');
     this.deployMenu.classList.toggle('visible', screen === 'deploy');
     this.hudEl.classList.toggle('visible', screen === 'playing' || screen === 'paused');
     this.pauseModal.classList.toggle('visible', screen === 'paused');
+    if (screen !== 'playing') {
+      this.setInteractPrompt(null);
+    }
     if (screen === 'paused') {
       this.renderCommsArchiveIfDirty();
       // Force telemetry refresh on opening pause
@@ -948,6 +1362,31 @@ export class GameHUD {
     if (this.valSensitivity) this.valSensitivity.textContent = `${clamped.toFixed(2)}×`;
   }
 
+  public setAdsSensitivityUI(mult: number): void {
+    const clamped = Math.max(0.25, Math.min(1.5, mult));
+    if (this.sliderAdsSensitivity) this.sliderAdsSensitivity.value = clamped.toFixed(2);
+    if (this.valAdsSensitivity) this.valAdsSensitivity.textContent = `${clamped.toFixed(2)}×`;
+  }
+
+  public setOneTapAdsUI(enabled: boolean): void {
+    this.oneTapAdsEnabled = enabled;
+    if (this.btnOneTapAds) {
+      this.btnOneTapAds.textContent = enabled ? '1-TAP ADS: ON' : '1-TAP ADS: OFF';
+      this.btnOneTapAds.classList.toggle('active', enabled);
+    }
+  }
+
+  public setAimAssistUI(level: AimAssistLevel): void {
+    this.aimAssistLevel = level;
+    this.btnAaOff?.classList.toggle('active', level === 'off');
+    this.btnAaStd?.classList.toggle('active', level === 'standard');
+    this.btnAaHigh?.classList.toggle('active', level === 'strong');
+  }
+
+  public getAimAssistUI(): AimAssistLevel {
+    return this.aimAssistLevel;
+  }
+
   public setMasterVolumeUI(vol01: number): void {
     const pct = Math.round(Math.max(0, Math.min(1, vol01)) * 100);
     if (this.sliderVolume) this.sliderVolume.value = String(pct);
@@ -971,9 +1410,8 @@ export class GameHUD {
   }
 
   /**
-   * Shows a compact 1–2 line translucent radio / intel subtitle pill above the bottom HUD
-   * and logs EVERY message into the Pause Modal Comms Archive.
-   * Backward-compatible with both showRadioMessage(msg, durationSec) and showRadioMessage(msg, sender, durationSec).
+   * Shows a compact translucent radio / intel subtitle pill and logs EVERY message
+   * into the Pause Modal Comms Archive (deduplicating any leading [TAG] prefixes).
    */
   public showRadioMessage(msg: string, senderOrDuration?: string | number, durationSec?: number): void {
     const raw = (msg ?? '').trim();
@@ -992,13 +1430,11 @@ export class GameHUD {
       duration = durationSec;
     }
 
-    // Normalize optional wrapping brackets on explicit sender (e.g. "[ZERO]" -> "ZERO")
     const senderBracketMatch = sender.match(/^\[([^\]]+)\]$/);
     if (senderBracketMatch) {
       sender = senderBracketMatch[1].trim();
     }
 
-    // Always detect and strip leading [TAG] prefix(es) from msg so sender is NEVER duplicated
     let leadingTagMatch = body.match(/^\[([^\]]+)\]\s*(.*)$/);
     while (leadingTagMatch) {
       const tag = leadingTagMatch[1].trim();
@@ -1078,9 +1514,6 @@ export class GameHUD {
     this.pauseCommsLog.scrollTop = this.pauseCommsLog.scrollHeight;
   }
 
-  /**
-   * Manually triggers the directional red damage arc pointing toward a world-space attacker position.
-   */
   public triggerDamageDirection(worldPos: { x: number; z: number }): void {
     this.damageArcWorldX = worldPos.x;
     this.damageArcWorldZ = worldPos.z;
@@ -1170,12 +1603,20 @@ export class GameHUD {
     const v = director.view as typeof director.view & ExtendedDirectorViewHUDFields;
     const dirExt = director as AIDirector & ExtendedDirectorHUDFields;
 
-    // 1. Radio subtitle ticker auto-fade
+    // 1. Radio subtitle ticker & District zone banner auto-fade
     if (this.radioTimer > 0) {
       this.radioTimer -= dt;
       if (this.radioTimer <= 0) {
         this.radioTimer = 0;
         this.radioBar.classList.remove('visible');
+      }
+    }
+    if (this.zoneBannerTimer > 0) {
+      this.zoneBannerTimer -= dt;
+      if (this.zoneBannerTimer <= 0) {
+        this.zoneBannerTimer = 0;
+        this.zoneBannerEl?.classList.remove('visible');
+        this.hudEl.classList.remove('has-zone-banner');
       }
     }
 
@@ -1196,6 +1637,8 @@ export class GameHUD {
         ? `WAVE ${v.wave}`
         : v.mode === 'crossfire_sandbox'
         ? 'CROSSFIRE'
+        : v.mode === 'blackout_containment'
+        ? 'BLACKOUT'
         : `DRIVES ${v.bioDrivesCollected}/${v.bioDrivesTotal}`;
     if (shortObj !== this.lastObjTitle) {
       this.lastObjTitle = shortObj;
@@ -1208,7 +1651,6 @@ export class GameHUD {
       this.hudScore.textContent = scoreStr;
     }
 
-    // Objective progress (0..1); hidden cleanly in pure Crossfire Sandbox
     let objProg: number | null = options?.objectiveProgress ?? null;
     let objStyle: 'drives' | 'evac' | 'uplink' = options?.objectiveProgressStyle ?? 'drives';
     if (objProg === null) {
@@ -1222,7 +1664,7 @@ export class GameHUD {
         objProg = Math.max(0, Math.min(1, v.objectiveProgress));
         objStyle = v.activeEndingMode === 'scorched_earth' ? 'uplink' : 'drives';
       } else if (
-        (v.mode === 'scavenge_extraction' || v.mode === 'story_escape') &&
+        (v.mode === 'scavenge_extraction' || v.mode === 'story_escape' || v.mode === 'story_campaign') &&
         v.bioDrivesTotal > 0
       ) {
         objProg = Math.max(0, Math.min(1, v.bioDrivesCollected / v.bioDrivesTotal));
@@ -1242,7 +1684,12 @@ export class GameHUD {
           this.lastObjProgressPct = pct;
           this.hudObjProgressFill.style.width = `${pct}%`;
         }
-        const cls = objStyle === 'evac' ? 'obj-progress-fill evac' : objStyle === 'uplink' ? 'obj-progress-fill uplink' : 'obj-progress-fill';
+        const cls =
+          objStyle === 'evac'
+            ? 'obj-progress-fill evac'
+            : objStyle === 'uplink'
+            ? 'obj-progress-fill uplink'
+            : 'obj-progress-fill';
         if (cls !== this.lastObjProgressClass) {
           this.lastObjProgressClass = cls;
           this.hudObjProgressFill.className = cls;
@@ -1250,13 +1697,12 @@ export class GameHUD {
       }
     }
 
-    // Compact LZ Bearing + Distance once 3/3 Bio-Drives are collected or Extraction/Uplink is active
     const lzPos = options?.helipadPos ?? v.helipadPos ?? dirExt.helipadPos;
     const showLzNav = Boolean(
       lzPos &&
         (v.extractionActive ||
           uplinkActive ||
-          ((v.mode === 'scavenge_extraction' || v.mode === 'story_escape') &&
+          ((v.mode === 'scavenge_extraction' || v.mode === 'story_escape' || v.mode === 'story_campaign') &&
             v.bioDrivesTotal > 0 &&
             v.bioDrivesCollected >= v.bioDrivesTotal))
     );
@@ -1285,7 +1731,7 @@ export class GameHUD {
       }
     }
 
-    // 3. Boss Health Bars (hidden when no bosses are active)
+    // 3. Boss Health Bars (hidden when no bosses are active; updates #hud.has-boss-* for zero overlap!)
     this.updateBossBars(options?.bosses ?? factions.getActiveBosses());
 
     // 4. Bio-Scanner Stage-2 Flash
@@ -1295,7 +1741,7 @@ export class GameHUD {
       this.hudScannerBanner.classList.toggle('active', scanActive);
     }
 
-    // 5. Dirty-checked max-2-entry killfeed (zero DOM thrash when unchanged!)
+    // 5. Dirty-checked max-2-entry killfeed
     const now = performance.now();
     let kfKey = '';
     const kfLimit = Math.min(2, factions.killFeed.length);
@@ -1321,7 +1767,7 @@ export class GameHUD {
       this.hudKillfeed.innerHTML = kfHtml;
     }
 
-    // 6. Pause Telemetry & Device Controls Legend (dirty-checked; updated when paused or device changes)
+    // 6. Pause Telemetry & Device Controls Legend
     if (this.currentScreen === 'paused') {
       if (zombies.activeCount !== this.lastCntZ) {
         this.lastCntZ = zombies.activeCount;
@@ -1367,6 +1813,7 @@ export class GameHUD {
       this.hudControlsBar.innerHTML =
         `<span><kbd>${p.fire}</kbd> Fire</span>` +
         `<span><kbd>${p.ads}</kbd> Scope</span>` +
+        `<span><kbd>${p.interact}</kbd> Interact</span>` +
         `<span><kbd>${p.reload}</kbd> Reload</span>` +
         `<span><kbd>${p.melee}</kbd> Melee</span>` +
         `<span><kbd>${p.flare}</kbd> Flare</span>` +
@@ -1377,7 +1824,7 @@ export class GameHUD {
         `<span><kbd>${p.pause}</kbd> Pause</span>`;
     }
 
-    // 7. Callsign & Camera Mode Badges (dirty-checked)
+    // 7. Callsign & Camera Mode Badges
     if (player.profile.callsign !== this.lastCallsign) {
       this.lastCallsign = player.profile.callsign;
       this.hudCallsign.textContent = player.profile.callsign;
@@ -1444,7 +1891,6 @@ export class GameHUD {
       }
     }
 
-    // Active Perk / Symbiosis Buff Pills (bitmask dirty-checked!)
     if (this.hudBuffs) {
       const surgeOn = antVis && player.antigenMeter >= 60;
       const breathOn = player.steadyBreathTimer > 0;
@@ -1469,7 +1915,7 @@ export class GameHUD {
       }
     }
 
-    // 9. Weapon Tray & Equipment Counters (dirty-checked + low-ammo pulse)
+    // 9. Weapon Tray & Equipment Counters
     const wState = player.currentWeaponState;
     const wSpec = player.currentWeaponSpec;
     if (wSpec.shortName !== this.lastWeaponName) {
@@ -1515,7 +1961,7 @@ export class GameHUD {
       this.hudPerk.className = perkReady ? 'ready' : '';
     }
 
-    // 10. Fixed Center Competitive Crosshair, Bow Charge Bar & Kill-Confirm / Shield-Ricochet Hitmarker
+    // 10. Fixed Center Competitive Crosshair, Bow Charge Bar & Hitmarker
     const showCenterReticle = cameraMode === 'fps' || cameraMode === 'tps';
     if (showCenterReticle !== this.lastShowReticle) {
       this.lastShowReticle = showCenterReticle;
@@ -1552,7 +1998,6 @@ export class GameHUD {
       this.hitmarker.className = hitCls;
     }
 
-    // Bow Charge Bar (visible only when drawing Leo's Compound Bow > 0.05)
     if (this.bowChargeWrap && this.bowChargeFill) {
       const bowCharge = options?.bowCharge ?? pExt.bowCharge ?? 0;
       const showBow = bowCharge > 0.05;
@@ -1570,7 +2015,7 @@ export class GameHUD {
       }
     }
 
-    // 11. Damage Vignette & Directional Damage Arc (fades cleanly over 0.65s)
+    // 11. Damage Vignette & Directional Damage Arc
     const vigOp = Math.min(1, player.damageFlash * 0.85).toFixed(2);
     if (vigOp !== this.lastDamageVigOpacity) {
       this.lastDamageVigOpacity = vigOp;
@@ -1606,6 +2051,11 @@ export class GameHUD {
     if (hasAny !== this.lastBossContainerVisible) {
       this.lastBossContainerVisible = hasAny;
       this.bossBarsWrap.style.display = hasAny ? 'flex' : 'none';
+    }
+    if (count !== this.lastBossCount) {
+      this.lastBossCount = count;
+      this.hudEl.classList.toggle('has-boss-1', count === 1);
+      this.hudEl.classList.toggle('has-boss-2', count >= 2);
     }
     if (!hasAny) return;
 
@@ -1692,7 +2142,6 @@ export class GameHUD {
   ): void {
     if (!this.damageIndicator || !this.damageArcSvg) return;
 
-    // Auto-sync from PlayerController Sprint 2 damage fields or explicit options
     if (options?.damageWorldPos && options.damageAgeSec !== undefined) {
       this.damageArcWorldX = options.damageWorldPos.x;
       this.damageArcWorldZ = options.damageWorldPos.z;

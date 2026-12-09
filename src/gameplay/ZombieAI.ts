@@ -50,6 +50,7 @@ export interface ZombieAgent {
   roamCenter: THREE.Vector3;
   seedPhase: number;
   lungeTimer: number;
+  roarTimer: number;
   hitFlashTimer: number;
 }
 
@@ -182,7 +183,7 @@ export class ZombieManager {
     }
 
     const spec = ZOMBIE_SPECS[category];
-    const gltf = await this.assets.loadGLTF('assets/models/soldier.glb');
+    const gltf = await this.assets.loadGLTF(spec.modelUrl);
 
     // Re-check pool cap after async GLTF yield
     if (this.activeCount >= HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES) {
@@ -193,48 +194,32 @@ export class ZombieManager {
       }
     }
 
-    // Class-distinct inhuman silhouettes (gaunt sprinters/stalkers vs hulking brutes/tyrants!)
-    const scaleVec: [number, number, number] =
-      category === 'sprinter'
-        ? [0.82, 1.04, 0.82]
-        : category === 'stalker'
-        ? [0.8, 1.08, 0.8]
-        : category === 'spitter'
-        ? [0.96, 1.02, 1.08]
-        : category === 'brute'
-        ? [1.54, 1.32, 1.46]
-        : category === 'specimen0'
-        ? [1.85, 1.66, 1.76]
-        : [0.92, 0.98, 0.92];
-
-    const zombieVariant =
-      category === 'spitter'
-        ? 'spitter'
-        : category === 'sprinter' || category === 'specimen0'
-        ? 'bloodied'
-        : category === 'stalker'
-        ? 'shadow'
-        : 'default';
+    const archetype = category === 'brute' || category === 'specimen0' ? 'mutant' : 'zombie';
+    const spawnYaw = Math.random() * Math.PI * 2;
+    const seedPhase = Math.random() * Math.PI * 2;
 
     const rigged = this.assets.instantiateRiggedActor(gltf, {
       tint: spec.bodyTint,
       emissive: 0x000000,
       emissiveIntensity: 0.0,
       scale: spec.scale,
-      scaleVec,
-      roughness: 0.96,
-      metalness: 0.02,
       castShadow: Boolean(spec.isBoss),
       isZombie: true,
-      zombieVariant
+      archetype,
+      stripTinySubmeshes: !spec.isBoss,
+      modelUrl: spec.modelUrl
     });
     this.assets.decorateZombie(rigged, spec);
     rigged.root.position.copy(pos);
+    rigged.root.rotation.y = spawnYaw;
+    // Immediately advance mixer by 1 frame so freshly spawned infected NEVER stand in T-pose on frame 0 or in cutscenes!
+    rigged.mixer.update(0.016);
+    this.assets.applyZombieHunchPose(rigged, spec.id, this.elapsedSec, seedPhase, 0);
     this.scene.add(rigged.root);
 
     const id = `zom_${++this.idCounter}`;
     const position = pos.clone();
-    const forward = new THREE.Vector3(0, 0, 1);
+    const forward = new THREE.Vector3(Math.sin(spawnYaw), 0, Math.cos(spawnYaw));
 
     const agent: ZombieAgent = {
       id,
@@ -243,7 +228,7 @@ export class ZombieManager {
       actor: null as unknown as CombatActor,
       position,
       forward,
-      yaw: Math.random() * Math.PI * 2,
+      yaw: spawnYaw,
       hp: spec.maxHp,
       maxHp: spec.maxHp,
       alive: true,
@@ -274,10 +259,11 @@ export class ZombieManager {
       vaultCooldown: 0,
       phase2Triggered: false,
       deathTimer: 0,
-      currentAnim: 'Idle',
+      currentAnim: 'idle',
       roamCenter: pos.clone(),
-      seedPhase: Math.random() * Math.PI * 2,
+      seedPhase,
       lungeTimer: 0,
+      roarTimer: 0,
       hitFlashTimer: 0
     };
 
@@ -423,12 +409,14 @@ export class ZombieManager {
         }
       }
 
-      // Specimen-0 Phase 2 (< 50% HP): ignite glowing dorsal weakpoints + guaranteed 4 Rabid Sprinters!
+      // Specimen-0 Phase 2 (< 50% HP): ignite glowing dorsal weakpoints + roar + guaranteed 4 Rabid Sprinters!
       if (agent.spec.id === 'specimen0' && !agent.phase2Triggered && agent.hp < agent.maxHp * 0.5) {
         agent.phase2Triggered = true;
         agent.actor.bossPhase = 2;
         agent.actor.weakspotMultiplier = agent.spec.backWeakspotMult ?? 1.6;
         agent.actor.bossStatusLabel = 'PHASE 2 — DORSAL WEAKPOINTS EXPOSED';
+        agent.roarTimer = 1.25;
+        agent.rigged.playAction('roar', 0.10, true);
         this.igniteSpecimen0DorsalSpines(agent);
         this.audio.playInfectedRoar(true, agent.position);
         this.audio.playBossAlert();
@@ -454,11 +442,12 @@ export class ZombieManager {
       return;
     }
 
-    // Killed
+    // Killed — play real Mixamo ground-collapse death mocap!
     agent.alive = false;
     agent.actor.alive = false;
     agent.state = 'DEAD';
-    agent.deathTimer = 2.6;
+    agent.deathTimer = 3.4;
+    agent.rigged.playAction('death', 0.12, true);
     if (agent.spec.id === 'spitter' && isHeadshot) {
       // Ruptured throat sac leaves a small corrosive puddle on death
       this.vfx.spawnAcidPool(agent.position.x, agent.position.z, 1.8, 3.5);
@@ -480,11 +469,11 @@ export class ZombieManager {
           const cloned = mat.clone();
           cloned.userData = { ...cloned.userData, sharedMaterial: false };
           cloned.emissive.setHex(0xff1e38);
-          cloned.emissiveIntensity = 2.2;
+          cloned.emissiveIntensity = 2.6;
           mesh.material = cloned;
         } else {
           mat.emissive.setHex(0xff1e38);
-          mat.emissiveIntensity = 2.2;
+          mat.emissiveIntensity = 2.6;
         }
       }
     });
@@ -503,8 +492,13 @@ export class ZombieManager {
         }
         a.deathTimer -= dt;
         const groundY = physics.getGroundHeight(a.position.x, a.position.z);
-        a.rigged.root.rotation.x = THREE.MathUtils.lerp(a.rigged.root.rotation.x, -Math.PI * 0.48, Math.min(1, dt * 6));
-        a.rigged.root.position.y = THREE.MathUtils.lerp(a.rigged.root.position.y, groundY + 0.14, Math.min(1, dt * 5));
+        a.rigged.root.position.y = THREE.MathUtils.lerp(a.rigged.root.position.y, groundY, Math.min(1, dt * 10));
+        if (a.rigged.isDeadAnim) {
+          a.rigged.mixer.update(dt);
+        } else {
+          // Graceful fallback if death clip ever failed to load
+          a.rigged.root.rotation.x = THREE.MathUtils.lerp(a.rigged.root.rotation.x, -Math.PI * 0.48, Math.min(1, dt * 6));
+        }
         if (a.deathTimer <= 0) {
           this.removeAgentAt(i);
         }
@@ -525,6 +519,8 @@ export class ZombieManager {
       a.chargeTimer = Math.max(0, a.chargeTimer - dt);
       a.shockwaveCooldown = Math.max(0, a.shockwaveCooldown - dt);
       a.lungeTimer = Math.max(0, a.lungeTimer - dt);
+      const wasRoaring = a.roarTimer > 0;
+      a.roarTimer = Math.max(0, a.roarTimer - dt);
       a.stalkerDuckTimer = Math.max(0, a.stalkerDuckTimer - dt);
       a.vaultCooldown = Math.max(0, a.vaultCooldown - dt);
       a.flankSwitchTimer -= dt;
@@ -635,6 +631,8 @@ export class ZombieManager {
         if (a.chargeWindupTimer <= 0) {
           a.chargeActiveTimer = a.spec.id === 'specimen0' ? 1.45 : 1.35;
           a.chargeHitApplied = false;
+          a.roarTimer = 0;
+          a.rigged.playAction('run', 0.10, false, true);
           this.vfx.spawnBurst(a.position, 0xd48b44, 10, 5.2, 1.0);
         }
         desiredMovePos = null;
@@ -669,6 +667,7 @@ export class ZombieManager {
               a.chargeActiveTimer = 0;
               a.attackCooldown = a.spec.attackCooldown;
               a.lungeTimer = 0.42;
+              a.rigged.playAction('attack', 0.08, true);
               const impactDmg = Math.round(a.spec.attackDamage * 1.25);
               cand.takeDamage(impactDmg, 'INFECTED', a.spec.name, cand.position, false, 1.0, a.actor);
               if (cand.faction === 'PLAYER_IMMUNE') {
@@ -708,9 +707,11 @@ export class ZombieManager {
         if (a.spec.chargeSpeed && a.hasTargetLos && dist > 5.8 && dist < 17.0 && a.chargeTimer <= 0) {
           a.chargeTimer = a.spec.id === 'specimen0' ? 5.8 : 5.2;
           a.chargeWindupTimer = 0.65;
+          a.roarTimer = 0.65;
           a.state = 'CHARGE';
           const invD = 1 / Math.max(0.1, dist);
           a.chargeDir.set(dx * invD, 0, dz * invD);
+          a.rigged.playAction('roar', 0.10, true);
           this.audio.playInfectedRoar(true, a.position);
           this.vfx.spawnBurst(a.position, 0xd48b44, 8, 4.0, 0.9);
           desiredMovePos = null;
@@ -721,6 +722,7 @@ export class ZombieManager {
             if (a.attackCooldown <= 0) {
               a.attackCooldown = a.spec.attackCooldown;
               a.lungeTimer = 0.35;
+              a.rigged.playAction('attack', 0.10, true);
               this.launchSpitProjectile(a, target.position);
             }
             desiredMovePos = null;
@@ -729,6 +731,7 @@ export class ZombieManager {
             if (a.attackCooldown <= 0) {
               a.attackCooldown = a.spec.attackCooldown * 0.6;
               a.lungeTimer = 0.34;
+              a.rigged.playAction('attack', 0.08, true);
               target.takeDamage(
                 Math.round(a.spec.attackDamage * 0.65),
                 'INFECTED',
@@ -760,6 +763,7 @@ export class ZombieManager {
           if (a.attackCooldown <= 0) {
             a.attackCooldown = a.spec.attackCooldown;
             a.lungeTimer = 0.38;
+            a.rigged.playAction('attack', 0.08, true);
             const staggerVal =
               a.spec.id === 'specimen0'
                 ? 1.15
@@ -904,14 +908,14 @@ export class ZombieManager {
       a.rigged.root.rotation.y = a.yaw;
       a.forward.set(Math.sin(a.yaw), 0, Math.cos(a.yaw));
 
-      const nextAnim = !moved ? 'Idle' : moveSpeed > 3.6 ? 'Run' : 'Walk';
-      if (nextAnim !== a.currentAnim && a.rigged.actions[nextAnim]) {
-        a.rigged.actions[a.currentAnim]?.fadeOut(0.18);
-        a.rigged.actions[nextAnim].reset().fadeIn(0.18).play();
-        a.currentAnim = nextAnim;
+      const nextAnim = !moved ? 'idle' : moveSpeed > 3.2 || a.chargeActiveTimer > 0 ? 'run' : 'walk';
+      const roarJustEnded = wasRoaring && a.roarTimer <= 0;
+      if (a.roarTimer <= 0) {
+        a.rigged.playAction(nextAnim, 0.18, false, roarJustEnded);
+        a.currentAnim = a.rigged.currentActionName;
       }
-      a.rigged.mixer.update(dt * (moveSpeed > 4.5 ? 1.35 : 0.95));
-      // Apply hunched clawing undead pose override every frame!
+      a.rigged.mixer.update(dt * (a.chargeActiveTimer > 0 ? 1.3 : moveSpeed > 4.5 ? 1.2 : 1.0));
+      // Subtle additive organic head twitch / duck posture (real Mixamo mocap drives all limbs!)
       const lungeVal =
         a.lungeTimer > 0
           ? Math.sin((a.lungeTimer / 0.38) * Math.PI)
@@ -1079,6 +1083,8 @@ export class ZombieManager {
       if (a.state !== 'CHARGE') a.state = 'CHASE';
       // Rabid Sprinter aggro scream alerts nearby walkers!
       if (wasCalm && a.spec.id === 'sprinter') {
+        a.roarTimer = 0.52;
+        a.rigged.playAction('roar', 0.08, true);
         this.audio.playInfectedRoar(false, a.position);
         this.factions.emitSound(a.position, 18, 0.75, 'INFECTED');
       }
@@ -1107,6 +1113,20 @@ export class ZombieManager {
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
     a.yaw += diff * Math.min(1, lerpK);
+  }
+
+  /**
+   * Advances alive infected animation mixers & organic idle posture during cutscenes without running combat/movement.
+   */
+  public tickMixersOnly(dt: number): void {
+    this.elapsedSec += dt;
+    for (let i = 0; i < this.agents.length; i++) {
+      const a = this.agents[i];
+      if (!a.alive) continue;
+      a.rigged.root.rotation.y = a.yaw;
+      a.rigged.mixer.update(dt);
+      this.assets.applyZombieHunchPose(a.rigged, a.spec.id, this.elapsedSec, a.seedPhase, 0);
+    }
   }
 
   public clearAll(): void {

@@ -6,11 +6,16 @@ import {
   DEFAULT_ARENA_BOUNDS,
   type ArenaBounds,
   type ArenaChopper,
+  type ArenaCinematicPoints,
   type ArenaData,
   type ArenaId,
   type ArenaMeta,
+  type ArenaTerminal,
+  type ArenaTransitGate,
+  type ArenaZone,
   type CoverNode,
   type DestructibleProp,
+  type GameModeId,
   type MinimapFeature,
   type MinimapRect,
   type NavOffMeshLink,
@@ -28,11 +33,16 @@ export {
   buildSektor9FactoryArena,
   type ArenaBounds,
   type ArenaChopper,
+  type ArenaCinematicPoints,
   type ArenaData,
   type ArenaId,
   type ArenaMeta,
+  type ArenaTerminal,
+  type ArenaTransitGate,
+  type ArenaZone,
   type CoverNode,
   type DestructibleProp,
+  type GameModeId,
   type MinimapFeature,
   type MinimapRect,
   type NavOffMeshLink,
@@ -40,10 +50,17 @@ export {
 };
 
 /**
- * Looks up display metadata (name, subtitle, default lighting, accent color) for an arena ID.
+ * Looks up display metadata (name, subtitle, default lighting, accent color, chapter, signature mode) for an arena ID.
  */
 export function getArenaMeta(id: ArenaId): ArenaMeta {
   return ARENA_CATALOG.find((meta) => meta.id === id) ?? ARENA_CATALOG[0];
+}
+
+/**
+ * Resolves the canonical Story Campaign arena ID for Chapter 1 (Ward 5), Chapter 2 (Sector 7), or Chapter 3 (Sektor-9).
+ */
+export function getArenaForChapter(chapter: 1 | 2 | 3): ArenaId {
+  return ARENA_CATALOG.find((meta) => meta.chapterIndex === chapter)?.id ?? 'ward5';
 }
 
 /**

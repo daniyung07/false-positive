@@ -9,15 +9,26 @@ import { VFXPool, type WallRaycastHit } from './engine/ObjectPool';
 import { PhysicsWorld, type StaticRaycastHit } from './engine/PhysicsWorld';
 import { RendererManager } from './engine/RendererManager';
 import { clearTrackedMaterials } from './engine/TSLOcclusion';
-import { AIDirector, type BranchingEndingId, type GameModeId } from './gameplay/AIDirector';
+import {
+  AIDirector,
+  type BranchingEndingId,
+  type GameModeId,
+  type InteractablePrompt
+} from './gameplay/AIDirector';
 import { CameraController, type CameraModeId } from './gameplay/CameraController';
+import { CinematicDirector } from './gameplay/CinematicDirector';
 import { FactionMatrix } from './gameplay/FactionMatrix';
 import { HumanSquadManager } from './gameplay/HumanSquadAI';
-import { PlayerController } from './gameplay/PlayerController';
+import { PlayerController, type AimAssistLevel } from './gameplay/PlayerController';
 import { ZombieManager } from './gameplay/ZombieAI';
 import { UnifiedInput } from './input/UnifiedInput';
 import type { TouchVisibilityMode } from './input/TouchControls';
-import { GameHUD, type CombatHUDUpdateOptions } from './ui/HUD';
+import type { HudPresetId } from './ui/CustomHudEditor';
+import {
+  GameHUD,
+  type CinematicOverlayState,
+  type CombatHUDUpdateOptions
+} from './ui/HUD';
 import { CircularMinimap } from './ui/Minimap';
 import { buildArena, getArenaMeta, type ArenaData, type ArenaId } from './world/ArenaRegistry';
 
@@ -60,6 +71,13 @@ export interface FPDebugStats {
   navReady: boolean;
   navOffMeshLinks: number;
   presetId: ThermalPresetId;
+  chapter: 1 | 2 | 3;
+  currentZone: string;
+  cinematicActive: boolean;
+  transitGateUnlocked: boolean;
+  hudEditorOpen: boolean;
+  oneTapAdsFire: boolean;
+  aimAssistLevel: AimAssistLevel;
 }
 
 export interface FPDebugAPI {
@@ -74,6 +92,17 @@ export interface FPDebugAPI {
   triggerFire: () => void;
   triggerPerk: () => void;
   triggerFlare: () => void;
+  skipCinematic: () => void;
+  openHudEditor: (open: boolean) => void;
+  applyHudPreset: (preset: '2thumb' | '3finger' | '4finger' | '4claw') => void;
+  triggerInteract: () => boolean;
+  triggerChapterTransit: (arenaId: ArenaId) => void;
+  setAds: (on: boolean) => void;
+  selectWeaponSlot: (slot: 0 | 1) => void;
+  triggerReload: () => void;
+  triggerMelee: () => void;
+  getNearbyInteractable: () => InteractablePrompt | null;
+  teleportPlayer: (x: number, z: number) => void;
 }
 
 declare global {
@@ -102,6 +131,7 @@ async function bootstrap(): Promise<void> {
   const nav = new NavMeshManager();
   const vfx = new VFXPool(rendererMgr.scene);
   const audio = new AudioManager();
+  const cinematics = new CinematicDirector(audio);
   const factions = new FactionMatrix();
   const input = new UnifiedInput(rendererMgr.renderer.domElement);
 
@@ -125,6 +155,11 @@ async function bootstrap(): Promise<void> {
   const zombies = new ZombieManager(rendererMgr.scene, assets, audio, vfx, factions, nav);
   const humans = new HumanSquadManager(rendererMgr.scene, assets, audio, vfx, factions, nav);
 
+  // Default 1-Tap ADS Fire strictly from active device unless explicitly toggled in Settings
+  player.oneTapAdsFire = input.activeDevice === 'touch';
+  let oneTapAdsUserToggled = false;
+  let lastSyncedOneTapAds = player.oneTapAdsFire;
+
   // Non-shadow Deploy-Menu showcase key light (honors 1-shadow-light thermal rule; visible ONLY on deploy turntable!)
   const turntableSpotlight = new THREE.SpotLight(0xfff1dc, 18.0, 18, Math.PI * 0.24, 0.55, 1.4);
   turntableSpotlight.castShadow = false;
@@ -141,6 +176,18 @@ async function bootstrap(): Promise<void> {
   const _cullProjMatrix = new THREE.Matrix4();
   const _cullSphere = new THREE.Sphere();
   const turntableOrigin = new THREE.Vector3();
+  const _transitHoldOverlay: CinematicOverlayState = {
+    active: true,
+    kind: 'gate_transit',
+    eyebrow: 'SECTOR TRANSIT GATE · LOADING',
+    title: 'ENTERING NEXT SECTOR',
+    subtitle: '',
+    dialogueSpeaker: '',
+    dialogueLine: '',
+    progress: 1,
+    fadeAlpha: 1,
+    skippable: false
+  };
 
   const _vfxStaticHit: StaticRaycastHit = {
     hit: false,
@@ -165,14 +212,19 @@ async function bootstrap(): Promise<void> {
     return null;
   };
 
-  // App, arena, lighting, and modal state
+  // App, arena, lighting, cinematic, HUD editor, and modal state
   let appState: AppState = 'start';
   let selectedSurvivor: SurvivorId = 'marcus';
   let selectedMode: GameModeId = 'crossfire_sandbox';
   let nightStorm = false;
   let endingModalOpen = false;
   let matchEnded = false;
+  let hudEditorOpen = false;
+  let transitInProgress = false;
+  let cinematicSessionSeq = 0;
+  let debugAdsOverride: boolean | null = null;
   let turntableAngleOverride: number | null = null;
+  let deployTurntableTime = 0;
   let timeSec = 0;
 
   let activeArenaId: ArenaId = 'sector7';
@@ -196,9 +248,8 @@ async function bootstrap(): Promise<void> {
       if (appState === 'deploy' && player.rigged) {
         player.rigged.root.position.copy(turntableOrigin);
         player.rigged.root.visible = true;
-        if (turntableAngleOverride !== null) {
-          player.rigged.root.rotation.y = turntableAngleOverride;
-        }
+        const yaw = turntableAngleOverride !== null ? turntableAngleOverride : -0.18 + deployTurntableTime * 0.52;
+        player.rigged.root.rotation.set(0, yaw, 0);
       }
       rendererMgr.syncFastRecMaterials();
     });
@@ -404,13 +455,183 @@ async function bootstrap(): Promise<void> {
     player.damageDestructiblesInRadius(blastPos, 8.5, 220, activeArena);
   };
 
+  function cancelActiveCinematics(): void {
+    cinematicSessionSeq++;
+    transitInProgress = false;
+    cinematics.cancel();
+    cameraCtrl.setExternalCameraMode(false);
+    player.syncVisibilityForCamera(cameraCtrl.mode);
+    hud?.updateCinematic(cinematics.state);
+  }
+
+  function skipActiveCinematic(): void {
+    if (!cinematics.isActive()) return;
+    input.resetTransientStates();
+    cinematics.skip();
+    if (!cinematics.isActive() && transitInProgress) {
+      hud?.updateCinematic(_transitHoldOverlay);
+    } else {
+      hud?.updateCinematic(cinematics.state);
+    }
+  }
+
+  function finishCutsceneAndResumeCombat(): void {
+    cameraCtrl.setExternalCameraMode(false);
+    player.syncVisibilityForCamera(cameraCtrl.mode);
+    hud?.updateCinematic(cinematics.state);
+    input.resetTransientStates();
+    if (
+      appState === 'playing' &&
+      !endingModalOpen &&
+      !matchEnded &&
+      !hudEditorOpen &&
+      input.activeDevice === 'kbm' &&
+      (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')
+    ) {
+      input.requestPointerLockSafe();
+    }
+  }
+
+  function startChapterIntroCinematic(chapterNum: 1 | 2 | 3): void {
+    const session = ++cinematicSessionSeq;
+    input.exitPointerLock();
+    input.resetTransientStates();
+    hud?.setInteractPrompt(null);
+    cameraCtrl.setExternalCameraMode(true);
+    player.syncVisibilityForCamera(cameraCtrl.mode);
+    audio.setPaused(false);
+    cinematics.playChapterIntro(activeArena, chapterNum, selectedSurvivor, () => {
+      if (session !== cinematicSessionSeq) return;
+      finishCutsceneAndResumeCombat();
+    });
+    cinematics.update(0, cameraCtrl.perspCamera);
+    hud?.updateCinematic(cinematics.state);
+  }
+
+  function handleChapterTransit(
+    nextArenaId: ArenaId,
+    nextChapter: 1 | 2 | 3,
+    preserveStats: boolean
+  ): void {
+    if (transitInProgress) return;
+    transitInProgress = true;
+    const session = ++cinematicSessionSeq;
+    const nextMeta = getArenaMeta(nextArenaId);
+    const savedMode = director.mode;
+    const isStoryCampaign = savedMode === 'story_campaign' || savedMode === 'story_escape';
+    const savedTotalKills = preserveStats ? factions.totalKills : 0;
+    const savedPlayerKills = preserveStats ? factions.playerKills : 0;
+    const savedCrossfireKills = preserveStats ? factions.crossfireKills : 0;
+    const savedScore = preserveStats ? director.view.score : 0;
+
+    _transitHoldOverlay.title = `MOVING TO ${nextMeta.name.toUpperCase()}`;
+    _transitHoldOverlay.subtitle = nextMeta.subtitle;
+
+    input.exitPointerLock();
+    input.resetTransientStates();
+    hud?.setInteractPrompt(null);
+    cameraCtrl.setExternalCameraMode(true);
+    player.syncVisibilityForCamera(cameraCtrl.mode);
+    audio.setPaused(false);
+
+    let swapPromise: Promise<void> | null = null;
+    const runMidpointSwap = (): void => {
+      if (swapPromise || session !== cinematicSessionSeq) return;
+      swapPromise = (async () => {
+        await mountArena(nextArenaId, { force: true });
+        if (session !== cinematicSessionSeq) return;
+
+        // Place survivor cleanly at the next arena's entry spawn while preserving survivor/HP/ammo/weapons!
+        const spawnY = activeArena.getGroundHeight(activeArena.playerSpawn.x, activeArena.playerSpawn.z);
+        player.position.set(activeArena.playerSpawn.x, spawnY, activeArena.playerSpawn.z);
+        physics.createPlayerCapsule(activeArena.playerSpawn.x, spawnY + 1.0, activeArena.playerSpawn.z);
+        player.yaw = Math.PI / 2;
+        cameraCtrl.yaw = Math.PI / 2;
+        cameraCtrl.pitch = -0.04;
+        player.flashlightOn = nightStorm && !player.elenaNvgActive;
+        if (player.rigged) {
+          player.rigged.root.position.copy(player.position);
+          player.rigged.root.rotation.set(0, player.yaw, 0);
+        }
+
+        director.mode = savedMode;
+        await director.advanceToChapter(activeArena, nextChapter, selectedSurvivor);
+        if (session !== cinematicSessionSeq) return;
+
+        if (preserveStats) {
+          factions.totalKills = savedTotalKills;
+          factions.playerKills = savedPlayerKills;
+          factions.crossfireKills = savedCrossfireKills;
+          director.view.score = savedScore;
+        }
+        rendererMgr.syncFastRecMaterials();
+      })();
+    };
+
+    cinematics.playGateTransition(activeArena, nextMeta.name, runMidpointSwap, () => {
+      void (async () => {
+        if (!swapPromise) {
+          runMidpointSwap();
+        }
+        try {
+          await swapPromise;
+        } finally {
+          if (session === cinematicSessionSeq) {
+            transitInProgress = false;
+          }
+        }
+        if (session !== cinematicSessionSeq || appState !== 'playing') return;
+
+        if (isStoryCampaign) {
+          startChapterIntroCinematic(nextChapter);
+        } else {
+          finishCutsceneAndResumeCombat();
+        }
+      })();
+    });
+    cinematics.update(0, cameraCtrl.perspCamera);
+    hud?.updateCinematic(cinematics.state);
+  }
+
+  function handleHudEditorToggle(open: boolean): void {
+    hudEditorOpen = open;
+    input.setHudEditing(open);
+    if (open) {
+      input.exitPointerLock();
+      audio.setPaused(true);
+    } else {
+      input.resetTransientStates();
+      if (appState === 'playing') {
+        const pausedNow = endingModalOpen || matchEnded;
+        audio.setPaused(pausedNow);
+        if (
+          !pausedNow &&
+          !cinematics.isActive() &&
+          !transitInProgress &&
+          input.activeDevice === 'kbm' &&
+          (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')
+        ) {
+          input.requestPointerLockSafe();
+        }
+      } else if (appState === 'deploy') {
+        audio.setPaused(false);
+      }
+    }
+  }
+
   function resumeFromPause(): void {
+    if (hud?.isHudEditorOpen()) {
+      hud.closeHudEditor(true);
+    }
     appState = 'playing';
     hud?.setScreen('playing');
     audio.setPaused(endingModalOpen || matchEnded);
     if (
       !endingModalOpen &&
       !matchEnded &&
+      !hudEditorOpen &&
+      !cinematics.isActive() &&
+      !transitInProgress &&
       input.activeDevice === 'kbm' &&
       (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')
     ) {
@@ -436,6 +657,7 @@ async function bootstrap(): Promise<void> {
         matchEnded = true;
         endingModalOpen = false;
         hud?.showEndingModal(false);
+        hud?.setInteractPrompt(null);
         input.exitPointerLock();
         audio.setPaused(true);
         showGameOverModal();
@@ -445,6 +667,7 @@ async function bootstrap(): Promise<void> {
 
     if (director.view.endingChoicesAvailable && !endingModalOpen) {
       endingModalOpen = true;
+      hud?.setInteractPrompt(null);
       input.exitPointerLock();
       audio.setPaused(true);
       hud?.showEndingModal(true);
@@ -456,17 +679,20 @@ async function bootstrap(): Promise<void> {
       audio.unlock();
       audio.setPaused(false);
       input.touch.requestMobileFullscreen();
+      deployTurntableTime = 0;
       appState = 'deploy';
       hud?.setScreen('deploy');
-      // Place active survivor flush on the active arena's illuminated helipad turntable
+      // Place active survivor flush on the active arena's illuminated helipad turntable facing showcase camera (+Z)
       player.position.copy(turntableOrigin);
       if (player.rigged) {
         player.rigged.root.position.copy(turntableOrigin);
+        player.rigged.root.rotation.set(0, turntableAngleOverride ?? -0.18, 0);
         player.rigged.root.visible = true;
       }
     },
     onSelectSurvivor: (id) => {
       selectedSurvivor = id;
+      deployTurntableTime = 0;
       void loadSurvivorSafe(id, turntableOrigin);
     },
     onSelectArena: (id) => {
@@ -479,6 +705,9 @@ async function bootstrap(): Promise<void> {
       director.modules[key] = enabled;
     },
     onDeploy: () => {
+      if (hud?.isHudEditorOpen()) {
+        hud.closeHudEditor(true);
+      }
       input.touch.requestMobileFullscreen();
       void deployMatch();
     },
@@ -486,12 +715,18 @@ async function bootstrap(): Promise<void> {
       resumeFromPause();
     },
     onReturnToMenu: () => {
+      if (hud?.isHudEditorOpen()) {
+        hud.closeHudEditor(true);
+      }
+      cancelActiveCinematics();
+      debugAdsOverride = null;
       input.exitPointerLock();
       input.resetTransientStates();
       endingModalOpen = false;
       matchEnded = false;
       hud?.showEndingModal(false);
       hud?.showGameOver(false);
+      hud?.setInteractPrompt(null);
       zombies.clearAll();
       humans.clearAll();
       vfx.reset();
@@ -499,6 +734,7 @@ async function bootstrap(): Promise<void> {
       director.view.victory = false;
       director.view.endingChoicesAvailable = false;
       audio.setPaused(false);
+      deployTurntableTime = 0;
       appState = 'deploy';
       hud?.setScreen('deploy');
       void loadSurvivorSafe(selectedSurvivor, turntableOrigin);
@@ -529,11 +765,43 @@ async function bootstrap(): Promise<void> {
     onSensitivityChange: (mult) => {
       input.setSensitivity(mult);
     },
+    onAdsSensitivityChange: (mult) => {
+      input.setAdsSensitivity(mult);
+      hud?.setAdsSensitivityUI(mult);
+    },
+    onOneTapAdsChange: (enabled) => {
+      oneTapAdsUserToggled = true;
+      player.setOneTapAdsFire(enabled);
+      lastSyncedOneTapAds = enabled;
+      hud?.setOneTapAdsUI(enabled);
+    },
+    onAimAssistChange: (level) => {
+      player.setAimAssist(level);
+      hud?.setAimAssistUI(level);
+    },
     onMasterVolumeChange: (vol) => {
       audio.setMasterVolume(vol);
     },
     onModalOpen: () => {
       input.exitPointerLock();
+    },
+    onSkipCinematic: () => {
+      skipActiveCinematic();
+    },
+    onInteractClick: () => {
+      if (
+        appState === 'playing' &&
+        !cinematics.isActive() &&
+        !transitInProgress &&
+        !hudEditorOpen &&
+        !endingModalOpen &&
+        !matchEnded
+      ) {
+        director.interactAt(player.position);
+      }
+    },
+    onOpenHudEditor: (open) => {
+      handleHudEditorToggle(open);
     },
     onSelectEnding: (choiceId: BranchingEndingId) => {
       director.selectBranchingEnding(choiceId);
@@ -541,7 +809,13 @@ async function bootstrap(): Promise<void> {
       hud?.showEndingModal(false);
 
       const nowEnded = director.view.victory || !player.alive;
-      if (nowEnded) {
+      if (cinematics.isActive()) {
+        // Cold Escape triggered the UH-60 Ending Flyout cutscene — keep pointer unlocked and audio active!
+        matchEnded = false;
+        appState = 'playing';
+        hud?.setScreen('playing');
+        audio.setPaused(false);
+      } else if (nowEnded) {
         matchEnded = true;
         input.exitPointerLock();
         audio.setPaused(true);
@@ -564,8 +838,14 @@ async function bootstrap(): Promise<void> {
 
   // Top-right settings gear also opens Pause when clicked with mouse on desktop
   document.getElementById('tc-pause')?.addEventListener('click', () => {
-    if (document.body.classList.contains('touch-active')) return;
-    if (appState === 'playing' && !endingModalOpen && !matchEnded) {
+    if (document.body.classList.contains('touch-active') || hudEditorOpen) return;
+    if (
+      appState === 'playing' &&
+      !endingModalOpen &&
+      !matchEnded &&
+      !cinematics.isActive() &&
+      !transitInProgress
+    ) {
       appState = 'paused';
       hud?.setScreen('paused');
       audio.setPaused(true);
@@ -577,14 +857,47 @@ async function bootstrap(): Promise<void> {
   hud.setLightingUI(nightStorm);
   hud.setSelectedArena(activeArenaId);
   hud.setSensitivityUI(input.sensitivityMultiplier);
+  hud.setAdsSensitivityUI(input.adsSensitivityMultiplier);
+  hud.setOneTapAdsUI(player.oneTapAdsFire);
+  hud.setAimAssistUI(player.aimAssistLevel);
   hud.setMasterVolumeUI(audio.getMasterVolume());
 
+  // Wire Player, Named District Zones, Contextual Interactables, Chapter Transit, and Ending Cutscene hooks
   player.onStatusToast = (msg) => hud?.showRadioMessage(msg, 3.6);
   player.onNvgToggle = (enabled) => {
     rendererMgr.setNightVision(enabled);
     hud?.setNightVisionUI(enabled);
   };
+  player.onInteractPressed = (pos) => director.interactAt(pos);
+
   director.onRadioMessage = (msg, sender) => hud?.showRadioMessage(msg, sender, 5.2);
+  director.onZoneChange = (zone) => {
+    hud?.showZoneBanner(zone.name, zone.subtitle, zone.accentColor);
+  };
+  director.onRequestChapterTransit = (nextArenaId, nextChapter, preserveStats) => {
+    handleChapterTransit(nextArenaId, nextChapter, preserveStats);
+  };
+  director.onPlayEndingCutscene = (endingTitle, epilogue) => {
+    const session = ++cinematicSessionSeq;
+    input.exitPointerLock();
+    input.resetTransientStates();
+    endingModalOpen = false;
+    hud?.showEndingModal(false);
+    hud?.setInteractPrompt(null);
+    cameraCtrl.setExternalCameraMode(true);
+    player.syncVisibilityForCamera(cameraCtrl.mode);
+    audio.setPaused(false);
+    cinematics.playEndingFlyout(activeArena, endingTitle, epilogue, () => {
+      if (session !== cinematicSessionSeq) return;
+      cameraCtrl.setExternalCameraMode(false);
+      player.syncVisibilityForCamera(cameraCtrl.mode);
+      hud?.updateCinematic(cinematics.state);
+      director.completeEndingCutscene();
+      syncMatchAndEndingModals();
+    });
+    cinematics.update(0, cameraCtrl.perspCamera);
+    hud?.updateCinematic(cinematics.state);
+  };
 
   factions.onBioScannerTrigger = () => {
     player.bioScannerFlash = 2.6;
@@ -592,13 +905,16 @@ async function bootstrap(): Promise<void> {
     hud?.showRadioMessage('POSITIVE — STAGE 2 DETECTED! PURGE CORPS IN SWEEP_ALERT!', 'AEGIS BIO-SCANNER', 4.2);
   };
 
-  // Chrome 130+ Pointer Lock Esc unlock -> clean pause menu hook (never interrupts Ending or GameOver modals!)
+  // Chrome 130+ Pointer Lock Esc unlock -> clean pause menu hook (never interrupts Cutscenes, HUD Editor, Ending, or GameOver!)
   input.setOnPointerUnlock(() => {
     const isEnded = matchEnded || director.view.victory || !player.alive;
     if (
       appState === 'playing' &&
       !endingModalOpen &&
       !isEnded &&
+      !hudEditorOpen &&
+      !cinematics.isActive() &&
+      !transitInProgress &&
       (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')
     ) {
       appState = 'paused';
@@ -614,6 +930,9 @@ async function bootstrap(): Promise<void> {
       appState === 'playing' &&
       !endingModalOpen &&
       !isEnded &&
+      !hudEditorOpen &&
+      !cinematics.isActive() &&
+      !transitInProgress &&
       (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')
     ) {
       input.requestPointerLockSafe();
@@ -625,6 +944,8 @@ async function bootstrap(): Promise<void> {
     if (deployInProgress) return;
     deployInProgress = true;
     try {
+      cancelActiveCinematics();
+      debugAdsOverride = null;
       audio.unlock();
       audio.setPaused(false);
       input.resetTransientStates();
@@ -633,15 +954,22 @@ async function bootstrap(): Promise<void> {
       matchEnded = false;
       hud?.showEndingModal(false);
       hud?.showGameOver(false);
+      hud?.setInteractPrompt(null);
       rendererMgr.setNightVision(false);
       hud?.setNightVisionUI(false);
 
-      // Restore shattered barrels, crates, and floodlights cleanly on match retry/re-deploy
-      const arenaDamaged =
-        activeArena.destructibles.some((d) => !d.alive || d.hp < d.maxHp) ||
-        activeArena.shootableLights.some((l) => !l.alive);
-      if (arenaDamaged) {
-        await mountArena(activeArenaId, { force: true, preserveLighting: true });
+      const isStoryCampaign = selectedMode === 'story_campaign' || selectedMode === 'story_escape';
+      if (isStoryCampaign && activeArenaId !== 'ward5') {
+        // Story Campaign always auto-starts Chapter 1 on Ward 5 Quarantine Hospital
+        await switchArena('ward5');
+      } else {
+        // Restore shattered barrels, crates, and floodlights cleanly on match retry/re-deploy
+        const arenaDamaged =
+          activeArena.destructibles.some((d) => !d.alive || d.hp < d.maxHp) ||
+          activeArena.shootableLights.some((l) => !l.alive);
+        if (arenaDamaged) {
+          await mountArena(activeArenaId, { force: true, preserveLighting: true });
+        }
       }
 
       const spawnY = activeArena.getGroundHeight(activeArena.playerSpawn.x, activeArena.playerSpawn.z);
@@ -652,12 +980,19 @@ async function bootstrap(): Promise<void> {
       player.yaw = Math.PI / 2;
       cameraCtrl.yaw = Math.PI / 2;
       cameraCtrl.pitch = -0.04;
+      if (player.rigged) {
+        player.rigged.root.position.copy(player.position);
+        player.rigged.root.rotation.set(0, player.yaw, 0);
+      }
       await director.startMode(selectedMode, player);
       rendererMgr.syncFastRecMaterials();
 
       appState = 'playing';
       hud?.setScreen('playing');
-      if (input.activeDevice === 'kbm' && (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')) {
+
+      if (isStoryCampaign) {
+        startChapterIntroCinematic(1);
+      } else if (input.activeDevice === 'kbm' && (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')) {
         input.requestPointerLockSafe();
       }
     } finally {
@@ -676,7 +1011,9 @@ async function bootstrap(): Promise<void> {
   const debugPulses = {
     fire: false,
     perk: false,
-    flare: false
+    flare: false,
+    reload: false,
+    melee: false
   };
 
   // Typed QA / Playwright / Pictorial Review Inspection Hook
@@ -723,7 +1060,14 @@ async function bootstrap(): Promise<void> {
         perkCooldown: Number(player.perkCooldown.toFixed(2)),
         navReady: nav.ready,
         navOffMeshLinks: nav.offMeshLinkCount,
-        presetId: rStats.presetId
+        presetId: rStats.presetId,
+        chapter: director.view.chapter,
+        currentZone: director.currentZone?.name ?? director.view.currentZoneName ?? '',
+        cinematicActive: cinematics.isActive(),
+        transitGateUnlocked: Boolean(activeArena.transitGate?.unlocked || director.view.transitGateUnlocked),
+        hudEditorOpen: Boolean(hud?.isHudEditorOpen()),
+        oneTapAdsFire: player.oneTapAdsFire,
+        aimAssistLevel: player.aimAssistLevel
       };
     },
     selectArena: async (id: ArenaId) => {
@@ -731,6 +1075,7 @@ async function bootstrap(): Promise<void> {
     },
     selectSurvivor: async (id: SurvivorId) => {
       selectedSurvivor = id;
+      deployTurntableTime = 0;
       hud?.setSelectedSurvivor(id);
       await loadSurvivorSafe(id, appState === 'deploy' ? turntableOrigin : player.position);
     },
@@ -752,7 +1097,7 @@ async function bootstrap(): Promise<void> {
     setTurntableAngle: (rad: number | null) => {
       turntableAngleOverride = rad;
       if (rad !== null && player.rigged) {
-        player.rigged.root.rotation.y = rad;
+        player.rigged.root.rotation.set(0, rad, 0);
       }
     },
     togglePause: (open?: boolean) => {
@@ -774,6 +1119,62 @@ async function bootstrap(): Promise<void> {
     },
     triggerFlare: () => {
       debugPulses.flare = true;
+    },
+    skipCinematic: () => {
+      skipActiveCinematic();
+    },
+    openHudEditor: (open: boolean) => {
+      if (open) {
+        hud?.openHudEditor();
+      } else {
+        hud?.closeHudEditor(true);
+      }
+    },
+    applyHudPreset: (preset: '2thumb' | '3finger' | '4finger' | '4claw') => {
+      const mapped: HudPresetId = preset === '4finger' ? '4claw' : preset;
+      hud?.hudEditor.applyPreset(mapped, true);
+    },
+    triggerInteract: () => {
+      return director.interactAt(player.position);
+    },
+    triggerChapterTransit: (arenaId: ArenaId) => {
+      const nextChapter: 1 | 2 | 3 = arenaId === 'ward5' ? 1 : arenaId === 'sector7' ? 2 : 3;
+      handleChapterTransit(arenaId, nextChapter, true);
+    },
+    setAds: (on: boolean) => {
+      debugAdsOverride = on ? true : null;
+      player.isAdsActive = on;
+      input.externalAdsActive = on;
+      if (!on) {
+        input.touch.cancelAds();
+      }
+    },
+    selectWeaponSlot: (slot: 0 | 1) => {
+      player.selectWeaponSlot(slot);
+    },
+    triggerReload: () => {
+      debugPulses.reload = true;
+    },
+    triggerMelee: () => {
+      debugPulses.melee = true;
+    },
+    getNearbyInteractable: (): InteractablePrompt | null => {
+      const found = director.getNearbyInteractable(player.position);
+      return found ? { ...found } : null;
+    },
+    teleportPlayer: (x: number, z: number) => {
+      const b = activeArena.bounds;
+      const cx = THREE.MathUtils.clamp(x, b.minX + 0.5, b.maxX - 0.5);
+      const cz = THREE.MathUtils.clamp(z, b.minZ + 0.5, b.maxZ - 0.5);
+      const cy = activeArena.getGroundHeight(cx, cz);
+      player.position.set(cx, cy, cz);
+      physics.syncPlayerBody(player.position);
+      if (player.rigged) {
+        player.rigged.root.position.copy(player.position);
+      }
+      if (appState === 'playing' && !cinematics.isActive() && !transitInProgress) {
+        hud?.setInteractPrompt(director.getNearbyInteractable(player.position));
+      }
     }
   };
   window.__FP_DEBUG__ = fpDebugApi;
@@ -786,6 +1187,9 @@ async function bootstrap(): Promise<void> {
       cameraMode: cameraCtrl.mode,
       survivor: player.profile.id,
       mode: director.mode,
+      chapter: director.view.chapter,
+      currentZone: director.currentZone?.name ?? director.view.currentZoneName ?? '',
+      cinematicActive: cinematics.isActive(),
       playerPos: player.position.toArray(),
       hp: player.hp,
       armor: player.armor,
@@ -800,11 +1204,13 @@ async function bootstrap(): Promise<void> {
     unlockAudioAndOpenMenu: () => {
       audio.unlock();
       audio.setPaused(false);
+      deployTurntableTime = 0;
       appState = 'deploy';
       hud?.setScreen('deploy');
       player.position.copy(turntableOrigin);
       if (player.rigged) {
         player.rigged.root.position.copy(turntableOrigin);
+        player.rigged.root.rotation.set(0, turntableAngleOverride ?? -0.18, 0);
         player.rigged.root.visible = true;
       }
     },
@@ -813,6 +1219,7 @@ async function bootstrap(): Promise<void> {
     },
     selectSurvivor: async (id: SurvivorId) => {
       selectedSurvivor = id;
+      deployTurntableTime = 0;
       hud?.setSelectedSurvivor(id);
       await loadSurvivorSafe(id, appState === 'deploy' ? turntableOrigin : player.position);
     },
@@ -837,7 +1244,15 @@ async function bootstrap(): Promise<void> {
     setTouchMode: (mode: TouchVisibilityMode) => {
       input.touch.setVisibilityMode(mode);
       hud?.setTouchModeUI(mode);
-      input.touch.syncVisibility(appState === 'playing' && !endingModalOpen && !matchEnded, input.gamepadConnected);
+      input.touch.syncVisibility(
+        appState === 'playing' &&
+          !endingModalOpen &&
+          !matchEnded &&
+          !hudEditorOpen &&
+          !cinematics.isActive() &&
+          !transitInProgress,
+        input.gamepadConnected
+      );
     },
     setNightStorm: async (night: boolean) => {
       await applyLightingMode(night);
@@ -869,6 +1284,7 @@ async function bootstrap(): Promise<void> {
     getAudioStream: () => audio.getAudioStream(),
     player,
     cameraCtrl,
+    cinematics,
     factions,
     vfx,
     audio,
@@ -884,6 +1300,88 @@ async function bootstrap(): Promise<void> {
   });
   window.__FALSE_POSITIVE__ = legacyApi;
 
+  // Zero-allocation actor frustum + corridor distance culling helper (shared by combat and 3D cutscene rendering)
+  const ENDING_FLYOUT_MAX_Z_MINIONS = 5;
+  const ENDING_FLYOUT_MAX_H_MINIONS = 3;
+
+  function applyActorFrustumCulling(renderCam: THREE.Camera, endingFlyoutActive = false): void {
+    renderCam.updateMatrixWorld();
+    _cullProjMatrix.multiplyMatrices(renderCam.projectionMatrix, renderCam.matrixWorldInverse);
+    _cullFrustum.setFromProjectionMatrix(_cullProjMatrix);
+    const isFlyout = endingFlyoutActive;
+    const maxDistSq = isFlyout ? 38 * 38 : activeArenaId === 'ward5' ? 40 * 40 : 95 * 95;
+    const refPos = isFlyout
+      ? activeArena.helipadCenter
+      : cinematics.isActive()
+        ? renderCam.position
+        : player.position;
+    const refX = refPos.x;
+    const refZ = refPos.z;
+    let visibleFlyoutZ = 0;
+    let visibleFlyoutH = 0;
+
+    for (let i = 0; i < zombies.agents.length; i++) {
+      const z = zombies.agents[i];
+      if (!z.rigged) continue;
+      if (!z.alive && z.deathTimer <= 0) {
+        z.rigged.root.visible = false;
+        continue;
+      }
+      if (!z.spec.isBoss) {
+        if (isFlyout && (!z.alive || visibleFlyoutZ >= ENDING_FLYOUT_MAX_Z_MINIONS)) {
+          z.rigged.root.visible = false;
+          continue;
+        }
+        const dx = z.position.x - refX;
+        const dz = z.position.z - refZ;
+        if (dx * dx + dz * dz > maxDistSq) {
+          z.rigged.root.visible = false;
+          continue;
+        }
+      }
+      _cullSphere.center.set(z.position.x, z.position.y + 1.05, z.position.z);
+      _cullSphere.radius = 2.2;
+      const inView = _cullFrustum.intersectsSphere(_cullSphere);
+      z.rigged.root.visible = inView;
+      if (isFlyout && !z.spec.isBoss && inView) {
+        visibleFlyoutZ++;
+      }
+    }
+    for (let i = 0; i < humans.agents.length; i++) {
+      const h = humans.agents[i];
+      if (!h.rigged) continue;
+      if (!h.alive && h.deathTimer <= 0) {
+        h.rigged.root.visible = false;
+        if (isFlyout && h.laserLine) h.laserLine.visible = false;
+        continue;
+      }
+      if (!h.spec.isBoss) {
+        if (isFlyout && (!h.alive || visibleFlyoutH >= ENDING_FLYOUT_MAX_H_MINIONS)) {
+          h.rigged.root.visible = false;
+          if (h.laserLine) h.laserLine.visible = false;
+          continue;
+        }
+        const dx = h.position.x - refX;
+        const dz = h.position.z - refZ;
+        if (dx * dx + dz * dz > maxDistSq) {
+          h.rigged.root.visible = false;
+          if (h.laserLine) h.laserLine.visible = false;
+          continue;
+        }
+      }
+      _cullSphere.center.set(h.position.x, h.position.y + 1.05, h.position.z);
+      _cullSphere.radius = 2.2;
+      const inView = _cullFrustum.intersectsSphere(_cullSphere);
+      h.rigged.root.visible = inView;
+      if (isFlyout && !inView && h.laserLine) {
+        h.laserLine.visible = false;
+      }
+      if (isFlyout && !h.spec.isBoss && inView) {
+        visibleFlyoutH++;
+      }
+    }
+  }
+
   // =========================================================================
   // MAIN FRAME LOOP (Thermal FPS Cap + Zero Per-Frame Allocations)
   // =========================================================================
@@ -892,12 +1390,14 @@ async function bootstrap(): Promise<void> {
   function stepSimulationAndRender(dt: number, skipRender = false): void {
     const frameDeltaMs = dt * 1000;
     const nowEndedBeforeStep = matchEnded || director.view.victory || !player.alive;
-    const combatPaused = appState !== 'playing' || endingModalOpen || nowEndedBeforeStep;
+    const cinematicPlaying = cinematics.isActive() || transitInProgress;
+    const combatPaused =
+      appState !== 'playing' || endingModalOpen || nowEndedBeforeStep || hudEditorOpen || cinematicPlaying;
 
-    audio.setPaused(appState === 'paused' || endingModalOpen || nowEndedBeforeStep);
+    audio.setPaused(appState === 'paused' || hudEditorOpen || endingModalOpen || nowEndedBeforeStep);
     audio.combatAudioEnabled = !combatPaused;
 
-    if (appState !== 'paused') {
+    if (appState !== 'paused' && !hudEditorOpen) {
       timeSec += dt;
     }
     if (!combatPaused) {
@@ -905,14 +1405,21 @@ async function bootstrap(): Promise<void> {
     }
 
     input.touch.setCameraMode(cameraCtrl.mode);
-    input.touch.syncVisibility(appState === 'playing' && !endingModalOpen && !nowEndedBeforeStep, input.gamepadConnected);
+    input.touch.syncVisibility(
+      appState === 'playing' && !endingModalOpen && !nowEndedBeforeStep && !hudEditorOpen && !cinematicPlaying,
+      input.gamepadConnected
+    );
 
     const st = input.poll(dt);
     if (virtualInputOverride) {
       Object.assign(st, virtualInputOverride);
     }
+    if (debugAdsOverride === true) {
+      st.ads = true;
+    }
     if (debugPulses.fire) {
       st.firing = true;
+      st.firePressed = true;
       st.fireJustPressed = true;
       debugPulses.fire = false;
     }
@@ -923,6 +1430,14 @@ async function bootstrap(): Promise<void> {
     if (debugPulses.flare) {
       st.flareJustPressed = true;
       debugPulses.flare = false;
+    }
+    if (debugPulses.reload) {
+      st.reloadJustPressed = true;
+      debugPulses.reload = false;
+    }
+    if (debugPulses.melee) {
+      st.meleeJustPressed = true;
+      debugPulses.melee = false;
     }
 
     hud?.updateGamepadBanner(input.gamepadConnected, input.gamepadLabel);
@@ -962,10 +1477,15 @@ async function bootstrap(): Promise<void> {
         return;
       }
 
+      if (!hudEditorOpen) {
+        deployTurntableTime += dt;
+      }
       if (player.rigged) {
         player.rigged.root.position.copy(turntableOrigin);
-        player.rigged.root.rotation.y = turntableAngleOverride !== null ? turntableAngleOverride : timeSec * 0.72;
-        player.rigged.mixer.update(dt);
+        const targetYaw =
+          turntableAngleOverride !== null ? turntableAngleOverride : -0.18 + deployTurntableTime * 0.52;
+        player.rigged.root.rotation.set(0, targetYaw, 0);
+        player.rigged.mixer.update(hudEditorOpen ? 0 : dt);
         assets.applyTacticalAimPose(player.rigged, -0.04, 0, false);
       }
 
@@ -979,16 +1499,21 @@ async function bootstrap(): Promise<void> {
       cameraCtrl.perspCamera.getWorldDirection(_camForward);
       audio.setListenerPose(cameraCtrl.perspCamera.position, _camForward);
 
-      activeArena.update(dt, timeSec, rendererMgr.isNightMode());
+      activeArena.update(hudEditorOpen ? 0 : dt, timeSec, rendererMgr.isNightMode());
       activeArena.updateVisuals(timeSec, 42, false);
-      rendererMgr.atmosphere.update(dt, timeSec, cameraCtrl.perspCamera.position, rendererMgr.sunLight);
+      rendererMgr.atmosphere.update(
+        hudEditorOpen ? 0 : dt,
+        timeSec,
+        cameraCtrl.perspCamera.position,
+        rendererMgr.sunLight
+      );
       rendererMgr.updateSunTarget(turntableOrigin);
       if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs);
       return;
     }
 
     if (appState === 'paused') {
-      if (st.pauseJustPressed || st.menuBack) {
+      if (!hudEditorOpen && (st.pauseJustPressed || st.menuBack)) {
         resumeFromPause();
       }
       if (!skipRender) {
@@ -1010,8 +1535,79 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
-    // Playing state
-    if (st.pauseJustPressed && !endingModalOpen && !nowEndedBeforeStep) {
+    // Playing state — 3D Story Cutscenes / Chapter Gate Transit / Ending Flyout (combat & damage paused!)
+    if (cinematics.isActive() || transitInProgress) {
+      if (cinematics.isActive() && hud?.handleCinematicInput(st)) {
+        st.jumpJustPressed = false;
+        st.pauseJustPressed = false;
+        st.menuConfirm = false;
+        st.menuStart = false;
+      }
+
+      if (cinematics.isActive()) {
+        cameraCtrl.setExternalCameraMode(true);
+        player.syncVisibilityForCamera(cameraCtrl.mode);
+        const kindBeforeUpdate = cinematics.state.kind;
+        cinematics.update(dt, cameraCtrl.perspCamera);
+
+        if (!cinematics.isActive() && transitInProgress) {
+          hud?.updateCinematic(_transitHoldOverlay);
+        } else {
+          hud?.updateCinematic(cinematics.state);
+        }
+        hud?.setInteractPrompt(null);
+
+        cameraCtrl.perspCamera.getWorldDirection(_camForward);
+        audio.setListenerPose(cameraCtrl.perspCamera.position, _camForward);
+
+        if (player.alive && player.rigged) {
+          player.rigged.mixer.update(dt);
+          assets.applyTacticalAimPose(player.rigged, -0.04, 0, false);
+        }
+        // Advance alive zombie & human animation mixers during cutscenes so background enemies breathe/idle naturally (zero T-pose!)
+        for (let i = 0; i < zombies.agents.length; i++) {
+          const z = zombies.agents[i];
+          if (!z.alive || !z.rigged) continue;
+          z.rigged.root.rotation.y = z.yaw;
+          z.rigged.mixer.update(dt);
+          assets.applyZombieHunchPose(z.rigged, z.spec.id, timeSec, z.seedPhase, 0);
+        }
+        for (let i = 0; i < humans.agents.length; i++) {
+          const h = humans.agents[i];
+          if (!h.alive || !h.rigged) continue;
+          h.rigged.root.rotation.y = h.yaw;
+          h.rigged.mixer.update(dt);
+          assets.applyTacticalAimPose(h.rigged, h.isPerchedSniper ? -0.22 : 0, 0, false);
+        }
+        activeArena.update(dt, timeSec, rendererMgr.isNightMode());
+        if (kindBeforeUpdate !== 'ending_flyout') {
+          activeArena.updateVisuals(timeSec, director.view.chopperAltitude, director.view.extractionActive);
+        }
+        rendererMgr.atmosphere.update(dt, timeSec, cameraCtrl.perspCamera.position, rendererMgr.sunLight);
+        syncMatchAndEndingModals();
+
+        if (!skipRender) {
+          applyActorFrustumCulling(cameraCtrl.perspCamera, kindBeforeUpdate === 'ending_flyout');
+          rendererMgr.updateSunTarget(
+            kindBeforeUpdate === 'ending_flyout' ? activeArena.helipadCenter : player.position
+          );
+          rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs);
+        }
+        return;
+      }
+
+      if (transitInProgress) {
+        hud?.updateCinematic(_transitHoldOverlay);
+        hud?.setInteractPrompt(null);
+        if (!skipRender) {
+          rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs);
+        }
+        return;
+      }
+    }
+
+    // Playing state — Pause menu toggle (ignored while dragging Custom HUD controls)
+    if (!hudEditorOpen && st.pauseJustPressed && !endingModalOpen && !nowEndedBeforeStep) {
       appState = 'paused';
       hud?.setScreen('paused');
       audio.setPaused(true);
@@ -1037,13 +1633,18 @@ async function bootstrap(): Promise<void> {
     syncMatchAndEndingModals();
 
     const activeCam = cameraCtrl.activeCamera;
-    if (!endingModalOpen && !matchEnded) {
+    if (!endingModalOpen && !matchEnded && !hudEditorOpen) {
       const symbiosisOn = director.modules.mod_symbiosis_surge;
       const symbiosisSurging = symbiosisOn && player.antigenMeter >= 60;
       const playerSymbiosisRangeMult = symbiosisSurging ? 1.8 : 1.0;
       const bioScannerThroughCover = symbiosisSurging;
 
       player.update(dt, input, physics, symbiosisOn, timeSec, activeArena);
+      if (!oneTapAdsUserToggled && player.oneTapAdsFire !== lastSyncedOneTapAds) {
+        lastSyncedOneTapAds = player.oneTapAdsFire;
+        hud?.setOneTapAdsUI(player.oneTapAdsFire);
+      }
+
       physics.step(dt);
       factions.update(dt);
 
@@ -1069,50 +1670,30 @@ async function bootstrap(): Promise<void> {
       director.update(dt, player, timeSec);
       rendererMgr.atmosphere.update(dt, timeSec, postCam.position, rendererMgr.sunLight);
 
+      hud?.setInteractPrompt(
+        cinematics.isActive() || transitInProgress ? null : director.getNearbyInteractable(player.position)
+      );
+
       syncMatchAndEndingModals();
     } else {
       activeCam.getWorldDirection(_camForward);
       audio.setListenerPose(activeCam.position, _camForward);
+      hud?.setInteractPrompt(null);
     }
 
     const renderCam = cameraCtrl.activeCamera;
     if (!skipRender) {
-      // Zero-allocation camera frustum culling (keeps dying actors visible while crumpling!)
-      renderCam.updateMatrixWorld();
-      _cullProjMatrix.multiplyMatrices(renderCam.projectionMatrix, renderCam.matrixWorldInverse);
-      _cullFrustum.setFromProjectionMatrix(_cullProjMatrix);
-      for (let i = 0; i < zombies.agents.length; i++) {
-        const z = zombies.agents[i];
-        if (!z.rigged) continue;
-        if (!z.alive && z.deathTimer <= 0) {
-          z.rigged.root.visible = false;
-          continue;
-        }
-        _cullSphere.center.set(z.position.x, z.position.y + 1.05, z.position.z);
-        _cullSphere.radius = 2.2;
-        z.rigged.root.visible = _cullFrustum.intersectsSphere(_cullSphere);
-      }
-      for (let i = 0; i < humans.agents.length; i++) {
-        const h = humans.agents[i];
-        if (!h.rigged) continue;
-        if (!h.alive && h.deathTimer <= 0) {
-          h.rigged.root.visible = false;
-          continue;
-        }
-        _cullSphere.center.set(h.position.x, h.position.y + 1.05, h.position.z);
-        _cullSphere.radius = 2.2;
-        h.rigged.root.visible = _cullFrustum.intersectsSphere(_cullSphere);
-      }
+      applyActorFrustumCulling(renderCam);
 
       rendererMgr.updateSunTarget(player.position);
       rendererMgr.render(renderCam, frameDeltaMs);
       minimap.render(player, factions, director, timeSec);
 
       hud?.updateCombatHUD(
-        endingModalOpen || matchEnded ? 0 : dt,
+        endingModalOpen || matchEnded || hudEditorOpen ? 0 : dt,
         player,
         cameraCtrl.mode,
-        st.ads,
+        player.isAdsActive || st.ads,
         factions,
         zombies,
         humans,

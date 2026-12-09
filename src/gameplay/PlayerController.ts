@@ -4,12 +4,16 @@ import { computeFalloffMultiplier, WEAPONS, type WeaponId, type WeaponSpec } fro
 import type { AssetLoader, RiggedActorInstance } from '../engine/AssetLoader';
 import type { AudioManager, FootstepSurface } from '../engine/AudioManager';
 import type { VFXPool } from '../engine/ObjectPool';
-import type { PhysicsWorld, StaticRaycastHit } from '../engine/PhysicsWorld';
+import type { PhysicsWorld, StaticRaycastHit, VaultCheckResult } from '../engine/PhysicsWorld';
 import type { UnifiedInput } from '../input/UnifiedInput';
 import type { ArenaData, DestructibleProp } from '../world/ArenaTypes';
 import type { CameraController } from './CameraController';
 import type { CombatActor, FactionMatrix } from './FactionMatrix';
-import { buildDetailedFpsViewmodel, type FpsWeaponRig } from './ViewmodelBuilder';
+import {
+  buildDetailedFpsViewmodel,
+  getSurvivorFpsAppearance,
+  type FpsWeaponRig
+} from './ViewmodelBuilder';
 
 export interface WeaponRuntimeState {
   id: WeaponId;
@@ -18,10 +22,18 @@ export interface WeaponRuntimeState {
 }
 
 export type HitMarkerKind = 'none' | 'body' | 'head' | 'kill' | 'headkill' | 'shield';
+export type AimAssistLevel = 'off' | 'standard' | 'strong';
+type SurvivorAnimKey = 'idle' | 'walk' | 'run' | 'crouch' | 'reload' | 'bow' | 'death';
 
 type ExtendedInputState = UnifiedInput['state'] & {
   selectSlot0JustPressed?: boolean;
   selectSlot1JustPressed?: boolean;
+  hipFirePressed?: boolean;
+  firePressed?: boolean;
+};
+
+type RiggedWithPlayAction = RiggedActorInstance & {
+  playAction?: (name: string, fadeSec?: number, loopOnce?: boolean) => boolean;
 };
 
 export class PlayerController {
@@ -53,6 +65,13 @@ export class PlayerController {
   public fireCooldown = 0;
   public meleeCooldown = 0;
 
+  // AAA Mobile & Gamepad Aim Comfort settings (never interferes with desktop mouse!)
+  public aimAssistLevel: AimAssistLevel = 'standard';
+  /** COD Mobile 1-Tap ADS Fire: default true on touch, false on desktop KBM */
+  public oneTapAdsFire: boolean;
+  /** Effective ADS state this frame (explicit ADS OR active 1-Tap ADS Fire) */
+  public isAdsActive = false;
+
   // Authoritative hitmarker & kill-confirm / shield-ricochet telemetry for HUD
   public hitMarkerTimer = 0;
   public hitMarkerHeadshot = false;
@@ -83,13 +102,33 @@ export class PlayerController {
 
   private activeWeaponWorldModel: THREE.Group | null = null;
   private activeWeaponFpsRig: FpsWeaponRig | null = null;
-  private currentAnim = 'Idle';
+  private currentAnim = 'idle';
+  private deathAnimPlayed = false;
   private verticalVel = 0;
   private grounded = true;
   private slideTimer = 0;
   private _slideTiltSign = 1;
   private prevCrouch = false;
   private readonly _slideDir = new THREE.Vector3();
+
+  // Smooth vault & slide body posture telemetry (prevents upright running during slide/vault!)
+  private vaultTimer = 0;
+  private visualPitchLean = 0;
+  private visualRollLean = 0;
+  private visualDropY = 0;
+  private readonly _vaultInfo: VaultCheckResult = {
+    vaulting: false,
+    vaultHeight: 0,
+    barrierTopY: 0,
+    progress: 0,
+    colliderIndex: -1
+  };
+
+  // 1-Tap ADS Fire & Smooth Vertical Recoil Recovery state
+  private oneTapAdsExplicit = false;
+  private oneTapAdsReleaseTimer = 0;
+  private pendingRecoilPitch = 0;
+  private recoilRecoveryDelay = 0;
 
   // Discrete acid hazard tick timer (fixes 60 Hz acid spam -> 0.35s cadence!)
   private acidTickTimer = 0.1;
@@ -149,6 +188,13 @@ export class PlayerController {
   private readonly _camUp = new THREE.Vector3(0, 1, 0);
   private readonly _camRight = new THREE.Vector3();
   private readonly _hitPoint = new THREE.Vector3();
+  // Zero-allocation pre-aim bone pose cache so additive applyTacticalAimPose never drifts on frozen/held clips (e.g., Leo TPP Bow Hold)
+  private hasSavedPreAimPose = false;
+  private readonly _preAimSpineQ = new THREE.Quaternion();
+  private readonly _preAimSpine2Q = new THREE.Quaternion();
+  private readonly _preAimHeadQ = new THREE.Quaternion();
+  private readonly _preAimLeftArmQ = new THREE.Quaternion();
+  private readonly _preAimLeftForeArmQ = new THREE.Quaternion();
   private readonly _flareVel = new THREE.Vector3();
   private readonly _trapOrigin = new THREE.Vector3();
   private readonly _trapVel = new THREE.Vector3();
@@ -174,6 +220,8 @@ export class PlayerController {
   public onCrateDestroyed: ((pos: THREE.Vector3) => void) | null = null;
   public onBarrelExploded: ((pos: THREE.Vector3, radius: number) => void) | null = null;
   public onLightShattered: ((pos: THREE.Vector3, lightId: string) => void) | null = null;
+  /** Interactive objective hook: hack Terminals, flip Ward 5 Breakers, disable Jammers, activate Transit Gates */
+  public onInteractPressed: ((playerPos: THREE.Vector3) => boolean | void) | null = null;
 
   constructor(
     scene: THREE.Scene,
@@ -192,6 +240,10 @@ export class PlayerController {
     this.cameraCtrl = cameraCtrl;
     this.profile = getSurvivorById(survivorId);
     this.cameraCtrl.adsSpeedMultiplier = this.profile.adsSpeedMult;
+    this.oneTapAdsFire =
+      typeof navigator !== 'undefined' &&
+      (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+        (typeof window !== 'undefined' && 'ontouchstart' in window && (navigator.maxTouchPoints ?? 0) > 0));
 
     this.weapons = [
       this.createWeaponState(this.profile.primaryWeapon),
@@ -259,6 +311,8 @@ export class PlayerController {
     if (this.activeSlot === slot) return;
     this.activeSlot = slot;
     this.reloadTimer = 0;
+    this.pendingRecoilPitch = 0;
+    this.recoilRecoveryDelay = 0;
     this.resetBowDrawState();
     this.equipWeaponMeshes(this.currentWeaponState.id);
     this.audio.playReload();
@@ -269,6 +323,24 @@ export class PlayerController {
    */
   public swapWeapon(): void {
     this.selectWeaponSlot(this.activeSlot === 0 ? 1 : 0);
+  }
+
+  /**
+   * Configures Smart Sticky Aim Assist & Bullet Magnetism for Touch & Gamepad (NEVER affects desktop mouse!).
+   */
+  public setAimAssist(level: AimAssistLevel): void {
+    this.aimAssistLevel = level;
+  }
+
+  /**
+   * Configures COD Mobile "1-Tap ADS Fire" mode (automatically scopes in while holding Right Primary Fire on touch).
+   */
+  public setOneTapAdsFire(enabled: boolean): void {
+    this.oneTapAdsExplicit = true;
+    this.oneTapAdsFire = enabled;
+    if (!enabled) {
+      this.oneTapAdsReleaseTimer = 0;
+    }
   }
 
   /**
@@ -318,6 +390,84 @@ export class PlayerController {
     this.bowFullHoldTimer = 0;
     this.bowDrawAudioPlayed = false;
     this.activeWeaponFpsRig?.setBowCharge(0);
+    const bowAction =
+      this.rigged?.actions.bow ??
+      this.rigged?.actions.Bow ??
+      this.rigged?.actions.Human_BowDraw ??
+      null;
+    if (bowAction) {
+      bowAction.paused = false;
+      bowAction.timeScale = 1;
+    }
+  }
+
+  /**
+   * Drives forward-compatible Mixamo animations (`idle`, `walk`, `run`, `crouch`, `crouch_idle`, `reload`, `bow`, `death`)
+   * via `rigged.playAction` when available, with automatic fallback to legacy `Idle`/`Walk`/`Run` clips.
+   */
+  private playSurvivorAnim(
+    name: SurvivorAnimKey | 'crouch_idle',
+    fadeSec = 0.16,
+    loopOnce = false
+  ): boolean {
+    if (!this.rigged) return false;
+    if (name === this.currentAnim && !loopOnce) return true;
+
+    const rigExt = this.rigged as RiggedWithPlayAction;
+    if (typeof rigExt.playAction === 'function') {
+      const ok = rigExt.playAction(name, fadeSec, loopOnce);
+      if (ok) {
+        this.currentAnim = name;
+        return true;
+      }
+    }
+
+    // Legacy / direct action-map fallback
+    const actions = this.rigged.actions;
+    const candidates: string[] =
+      name === 'run'
+        ? ['run', 'Run', 'Human_Run']
+        : name === 'walk'
+        ? ['walk', 'Walk', 'Human_Walk']
+        : name === 'crouch_idle'
+        ? ['crouch_idle', 'Human_CrouchIdle', 'crouch', 'Crouch', 'Idle']
+        : name === 'crouch'
+        ? ['crouch', 'Crouch', 'Human_CrouchWalk', 'Walk', 'Idle']
+        : name === 'reload'
+        ? ['reload', 'Reload', 'Human_Reload', 'Idle']
+        : name === 'bow'
+        ? ['bow', 'Bow', 'Human_BowDraw', 'Idle']
+        : name === 'death'
+        ? ['death', 'Death', 'Human_Death', 'Idle']
+        : ['idle', 'Idle', 'Human_Idle'];
+
+    let nextKey: string | null = null;
+    for (let i = 0; i < candidates.length; i++) {
+      if (actions[candidates[i]]) {
+        nextKey = candidates[i];
+        break;
+      }
+    }
+    if (!nextKey) return false;
+
+    const prevAction =
+      actions[this.currentAnim] ??
+      actions[this.currentAnim.charAt(0).toUpperCase() + this.currentAnim.slice(1)];
+    const nextAction = actions[nextKey];
+    if (prevAction && prevAction !== nextAction) {
+      prevAction.fadeOut(fadeSec);
+    }
+    nextAction.reset();
+    if (loopOnce) {
+      nextAction.setLoop(THREE.LoopOnce, 1);
+      nextAction.clampWhenFinished = true;
+    } else {
+      nextAction.setLoop(THREE.LoopRepeat, Infinity);
+      nextAction.clampWhenFinished = false;
+    }
+    nextAction.fadeIn(fadeSec).play();
+    this.currentAnim = name;
+    return true;
   }
 
   /**
@@ -325,6 +475,7 @@ export class PlayerController {
    * the previous survivor's geometries & cloned materials on swap!
    */
   public async loadSurvivor(survivorId: SurvivorId, spawnPos?: THREE.Vector3): Promise<void> {
+    this.hasSavedPreAimPose = false;
     if (this.rigged) {
       this.scene.remove(this.rigged.root);
       this.assets.disposeObjectHierarchy(this.rigged.root);
@@ -345,6 +496,8 @@ export class PlayerController {
     this.medkits = this.profile.startingMedkits;
     this.antigenMeter = 18;
     this.alive = true;
+    this.deathAnimPlayed = false;
+    this.currentAnim = 'idle';
     this.reloadTimer = 0;
     this.fireCooldown = 0;
     this.meleeCooldown = 0;
@@ -358,6 +511,14 @@ export class PlayerController {
     this.staggerKickCooldown = 0;
     this._knockVel.set(0, 0, 0);
     this.slideTimer = 0;
+    this.vaultTimer = 0;
+    this.visualPitchLean = 0;
+    this.visualRollLean = 0;
+    this.visualDropY = 0;
+    this.oneTapAdsReleaseTimer = 0;
+    this.isAdsActive = false;
+    this.pendingRecoilPitch = 0;
+    this.recoilRecoveryDelay = 0;
     this.verticalVel = 0;
     this.grounded = true;
     this.hitMarkerTimer = 0;
@@ -398,7 +559,8 @@ export class PlayerController {
     const gltf = await this.assets.loadGLTF(this.profile.modelUrl);
     this.rigged = this.assets.instantiateRiggedActor(gltf, {
       tint: this.profile.visual.armorTint,
-      scale: 1.0,
+      scale: this.profile.modelScale ?? 1.0,
+      modelUrl: this.profile.modelUrl,
       roughness: 0.88,
       metalness: 0.08,
       castShadow: true
@@ -426,16 +588,28 @@ export class PlayerController {
       this.rigged.weaponSocket.add(this.activeWeaponWorldModel);
     }
 
-    this.activeWeaponFpsRig = buildDetailedFpsViewmodel(weaponId, this.profile.visual.armorTint);
+    const appearance = getSurvivorFpsAppearance(this.profile.id, this.profile.visual.armorTint);
+    const sleeveHex = this.profile.sleeveColorHex ?? this.profile.visual.sleeveColorHex ?? appearance.sleeveHex;
+    const gloveHex = this.profile.gloveColorHex ?? this.profile.visual.gloveColorHex ?? appearance.gloveHex;
+
+    this.activeWeaponFpsRig = buildDetailedFpsViewmodel(weaponId, sleeveHex, gloveHex);
+    this.activeWeaponFpsRig.setAppearance(sleeveHex, gloveHex);
     this.cameraCtrl.fpsHipOffset.copy(this.activeWeaponFpsRig.hipOffset);
     this.cameraCtrl.fpsAdsOffset.copy(this.activeWeaponFpsRig.adsOffset);
     this.cameraCtrl.fpsViewmodelAnchor.add(this.activeWeaponFpsRig.root);
+    this.syncVisibilityForCamera(this.cameraCtrl.mode);
   }
 
   public syncVisibilityForCamera(mode: CameraController['mode']): void {
-    if (!this.rigged) return;
-    // Hide third-person survivor body in FPS Tactical mode so head/collar never clips camera
-    this.rigged.root.visible = mode !== 'fps';
+    const isFps = mode === 'fps' && !this.cameraCtrl.externalCameraActive;
+    // Completely hide 3rd-person survivor body in FPS so helmet/visor/collar NEVER clips the camera!
+    if (this.rigged) {
+      this.rigged.root.visible = !isFps;
+    }
+    if (this.activeWeaponFpsRig) {
+      this.activeWeaponFpsRig.root.visible = isFps;
+    }
+    this.cameraCtrl.fpsViewmodelAnchor.visible = isFps;
   }
 
   /**
@@ -522,6 +696,10 @@ export class PlayerController {
     if (this.hp <= 0) {
       this.alive = false;
       this.actor.alive = false;
+      if (!this.deathAnimPlayed) {
+        this.deathAnimPlayed = true;
+        this.playSurvivorAnim('death', 0.14, true);
+      }
       this.factions.reportKill(attackerName, attackerFaction, this.profile.callsign, 'PLAYER_IMMUNE');
     }
   }
@@ -580,13 +758,28 @@ export class PlayerController {
     if (arena) this.activeArena = arena;
     const currentArena = arena ?? this.activeArena ?? undefined;
 
-    if (!this.alive) return;
+    // Bulletproof FPP visibility invariant EVERY frame (prevents deploy/swap leaks from clipping helmet/visor!)
+    this.syncVisibilityForCamera(this.cameraCtrl.mode);
+
+    if (!this.alive) {
+      if (this.rigged) {
+        this.rigged.mixer.update(dt);
+      }
+      return;
+    }
+
     const st = input.state as ExtendedInputState;
+
+    // Auto-track touch vs desktop default for COD Mobile 1-Tap ADS Fire unless explicitly toggled in Settings
+    if (!this.oneTapAdsExplicit) {
+      this.oneTapAdsFire = input.activeDevice === 'touch';
+    }
 
     // Decay transient feedback timers
     this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     this.meleeCooldown = Math.max(0, this.meleeCooldown - dt);
     this.perkCooldown = Math.max(0, this.perkCooldown - dt);
+    this.vaultTimer = Math.max(0, this.vaultTimer - dt);
     this.hitMarkerTimer = Math.max(0, this.hitMarkerTimer - dt);
     if (this.hitMarkerTimer <= 0) {
       this.lastHitKind = 'none';
@@ -647,28 +840,98 @@ export class PlayerController {
       this.swapWeapon();
     }
 
-    // 5. Aiming & Orientation (Fixed Center Crosshair in TPP/FPP + CODM/Free Fire Aim Assist)
+    // 4b. Interactive Objective Hook (Terminals, Ward 5 Breakers, Sektor-9 Jammers, Sector Transit Gates)
+    let interactedThisFrame = false;
+    if (st.interactJustPressed && this.onInteractPressed) {
+      interactedThisFrame = Boolean(this.onInteractPressed(this.position));
+    }
+
+    // 4c. COD Mobile "1-Tap ADS Fire" resolution (Right Fire -> auto-ADS + 0.18s release grace; Left Fire -> instant hip-fire!)
+    const rawFiring = Boolean(st.firing || st.firePressed);
+    const hipFiring = Boolean(st.hipFirePressed);
+    const rightPrimaryFiring = rawFiring && !hipFiring;
+    const allowOneTapAds =
+      this.oneTapAdsFire &&
+      input.activeDevice === 'touch' &&
+      this.reloadTimer <= 0 &&
+      !st.sprint &&
+      this.slideTimer <= 0;
+
+    if (allowOneTapAds) {
+      if (rightPrimaryFiring) {
+        this.oneTapAdsReleaseTimer = 0.18;
+      } else if (hipFiring) {
+        this.oneTapAdsReleaseTimer = 0;
+      } else if (this.oneTapAdsReleaseTimer > 0) {
+        this.oneTapAdsReleaseTimer = Math.max(0, this.oneTapAdsReleaseTimer - dt);
+      }
+    } else {
+      this.oneTapAdsReleaseTimer = 0;
+    }
+
+    const effectiveAds =
+      st.ads || (this.oneTapAdsReleaseTimer > 0 && !hipFiring && this.reloadTimer <= 0 && !st.sprint);
+    this.isAdsActive = effectiveAds;
+    // Sync effective ADS (including 1-Tap ADS Fire!) back to UnifiedInput so its ADS Sensitivity slider governs cleanly
+    input.externalAdsActive = effectiveAds;
+
+    // 5. Aiming, Smart Sticky Aim Assist (Touch/Gamepad ONLY) & Smooth Vertical Recoil Recovery
     if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
       const isAssistDevice = input.activeDevice !== 'kbm';
-      const frictionMult = isAssistDevice && this.aimingAtEnemy ? 0.56 : 1.0;
-      const sensMult = (st.ads ? 0.58 : 1.0) * frictionMult;
-      this.cameraCtrl.yaw -= st.aimDeltaX * sensMult;
+      const assistEnabled = isAssistDevice && this.aimAssistLevel !== 'off';
+
+      // Probe visible enemy proximity ONCE for both reticle friction & gentle tracking (zero allocations)
+      const assist = assistEnabled ? this.findAimAssistTarget(physics) : null;
+      let frictionMult = 1.0;
+      if (assistEnabled) {
+        const floorMult = this.aimAssistLevel === 'strong' ? 0.42 : 0.55;
+        if (this.aimingAtEnemy) {
+          frictionMult = floorMult;
+        } else if (assist && assist.frictionWeight > 0) {
+          frictionMult = THREE.MathUtils.lerp(1.0, floorMult, assist.frictionWeight);
+        }
+      }
+
+      // UnifiedInput already scales aimDelta by adsSensitivityMultiplier when s.ads || externalAdsActive
+      const sensMult = frictionMult;
+      const userYawDelta = -st.aimDeltaX * sensMult;
+      const userPitchDelta = -st.aimDeltaY * sensMult;
+
+      this.cameraCtrl.yaw += userYawDelta;
       this.cameraCtrl.pitch = THREE.MathUtils.clamp(
-        this.cameraCtrl.pitch - st.aimDeltaY * sensMult,
+        this.cameraCtrl.pitch + userPitchDelta,
         -1.08,
         1.08
       );
 
-      // Subtle COD Mobile / Free Fire aim magnetism when shooting, ADSing, or tracking on Touch/Gamepad
-      if (
-        isAssistDevice &&
-        (st.firing || st.ads || Math.abs(st.aimDeltaX) > 0.0005 || Math.abs(st.aimDeltaY) > 0.0005)
-      ) {
-        this.applyCompetitiveAimAssist(dt, physics, st.firing || st.ads);
+      // Manual downward aim pull cancels pending recoil recovery so fighting recoil never over-dips!
+      if (userPitchDelta < 0 && this.pendingRecoilPitch > 0) {
+        this.pendingRecoilPitch = Math.max(0, this.pendingRecoilPitch + userPitchDelta);
+      }
+
+      // Smooth Vertical Recoil Recovery (~65% of vertical kick recovers smoothly 0.12s after firing stops!)
+      this.recoilRecoveryDelay = Math.max(0, this.recoilRecoveryDelay - dt);
+      if (this.recoilRecoveryDelay <= 0 && this.pendingRecoilPitch > 0.0002) {
+        const recStep = this.pendingRecoilPitch * Math.min(1, dt * 9.5);
+        const applied = recStep < 0.00015 ? this.pendingRecoilPitch : recStep;
+        this.cameraCtrl.pitch = THREE.MathUtils.clamp(this.cameraCtrl.pitch - applied, -1.08, 1.08);
+        this.pendingRecoilPitch = Math.max(0, this.pendingRecoilPitch - applied);
+      }
+
+      // Gentle Target Tracking on Touch / Gamepad (NEVER affects desktop mouse!)
+      const userEngaged =
+        rawFiring ||
+        effectiveAds ||
+        Math.abs(st.aimDeltaX) > 0.0004 ||
+        Math.abs(st.aimDeltaY) > 0.0004 ||
+        Math.hypot(st.moveX, st.moveY) > 0.15;
+      if (assist && assist.withinTrackCone && userEngaged) {
+        this.applyCompetitiveAimAssist(dt, assist.target, assist.dist, rawFiring || effectiveAds);
       }
       this.yaw = this.cameraCtrl.yaw;
     } else {
       // 3D Elevated Telephoto & True Orthographic Isometric
+      this.pendingRecoilPitch = 0;
       if (Math.hypot(st.aimStickX, st.aimStickY) > 0.12) {
         this.cameraCtrl.getMovementBasis(this._moveFwd, this._moveRight);
         const ax = this._moveRight.x * st.aimStickX - this._moveFwd.x * st.aimStickY;
@@ -694,7 +957,7 @@ export class PlayerController {
       this.cameraCtrl.pitch = -0.04;
     }
 
-    // 6. Locomotion (WASD / Left Stick / Touch Stick) + Sprint + Crouch / Tactical Slide + Multi-Level Elevation
+    // 6. Locomotion (WASD / Left Stick / Touch Stick) + Sprint + Crouch / Tactical Slide + Vaulting + Elevation
     this.cameraCtrl.getMovementBasis(this._moveFwd, this._moveRight);
     this._moveDir.set(0, 0, 0);
     this._moveDir.addScaledVector(this._moveFwd, -st.moveY);
@@ -707,8 +970,8 @@ export class PlayerController {
       (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho') &&
       input.activeDevice === 'touch' &&
       Math.hypot(st.aimStickX, st.aimStickY) <= 0.12 &&
-      !st.firing &&
-      !st.ads &&
+      !rawFiring &&
+      !effectiveAds &&
       moveMag > 0.16
     ) {
       const desiredYaw = Math.atan2(this._moveDir.x, this._moveDir.z);
@@ -725,7 +988,7 @@ export class PlayerController {
     const crouchJustEngaged = st.crouch && !this.prevCrouch;
     this.prevCrouch = st.crouch;
     const wantsSprint =
-      st.sprint && moveMag > 0.25 && !st.ads && !st.crouch && this.stamina > 6 && this.slideTimer <= 0;
+      st.sprint && moveMag > 0.25 && !effectiveAds && !st.crouch && this.stamina > 6 && this.slideTimer <= 0;
 
     if (
       crouchJustEngaged &&
@@ -762,22 +1025,26 @@ export class PlayerController {
     if (this.slideTimer > 0) speed *= this.profile.sprintMult * 1.18;
     else if (wantsSprint) speed *= this.profile.sprintMult;
     else if (st.crouch) speed *= 0.56;
-    else if (st.ads) speed *= 0.68;
+    else if (effectiveAds) speed *= 0.68;
 
-    // Jump / Vault waist-high cover & Multi-Level Ground Elevation (Sector 7 Helipad / Sektor-9 Ramps & Catwalks!)
+    // Jump / Smooth Waist-High Cover Vaulting & Multi-Level Ground Elevation!
     const preGroundY = physics.getGroundHeight(this.position.x, this.position.z);
     if (st.jumpJustPressed && this.grounded) {
       this.verticalVel = 6.2;
       this.grounded = false;
     }
 
-    const canVault = !this.grounded || this.position.y > preGroundY + 0.35;
+    const canVault = !this.grounded || this.position.y > preGroundY + 0.32 || this.vaultTimer > 0;
     const moveVecX =
       (this.slideTimer > 0 ? this._slideDir.x * speed : this._moveDir.x * speed * moveMag) + this._knockVel.x;
     const moveVecZ =
       (this.slideTimer > 0 ? this._slideDir.z * speed : this._moveDir.z * speed * moveMag) + this._knockVel.z;
 
-    physics.resolveCircleMovement(this.position, moveVecX * dt, moveVecZ * dt, 0.42, canVault);
+    physics.resolveCircleMovement(this.position, moveVecX * dt, moveVecZ * dt, 0.42, canVault, this._vaultInfo);
+
+    if (this._vaultInfo.vaulting) {
+      this.vaultTimer = Math.max(this.vaultTimer, 0.24);
+    }
 
     // Exponentially damp knockback velocity cleanly
     const knockDamp = Math.max(0, 1 - dt * 11.5);
@@ -787,24 +1054,29 @@ export class PlayerController {
       this._knockVel.set(0, 0, 0);
     }
 
-    // Re-sample ground height at resolved horizontal position for smooth ramp & catwalk climbing
+    // Re-sample ground height at resolved horizontal position for smooth ramp, catwalk & vault height
     const groundY = physics.getGroundHeight(this.position.x, this.position.z);
+    const vaultFloorY = this._vaultInfo.vaulting ? Math.max(groundY, this._vaultInfo.vaultHeight) : groundY;
     if (this.grounded) {
-      const dy = groundY - this.position.y;
+      const dy = vaultFloorY - this.position.y;
       if (dy < -1.1) {
         // Stepped off elevated catwalk/ledge -> fall smoothly under gravity
         this.grounded = false;
         this.verticalVel = 0;
       } else {
-        this.position.y = THREE.MathUtils.lerp(this.position.y, groundY, Math.min(1, dt * 18));
-        if (Math.abs(this.position.y - groundY) < 0.012) {
-          this.position.y = groundY;
+        this.position.y = THREE.MathUtils.lerp(this.position.y, vaultFloorY, Math.min(1, dt * 18));
+        if (Math.abs(this.position.y - vaultFloorY) < 0.012) {
+          this.position.y = vaultFloorY;
         }
       }
     } else {
       this.verticalVel -= 18.0 * dt;
       this.position.y += this.verticalVel * dt;
-      if (this.position.y <= groundY) {
+      if (this._vaultInfo.vaulting && this.position.y < this._vaultInfo.vaultHeight) {
+        this.position.y = THREE.MathUtils.lerp(this.position.y, this._vaultInfo.vaultHeight, Math.min(1, dt * 20));
+        this.verticalVel = Math.max(this.verticalVel, 0.5);
+      }
+      if (this.position.y <= groundY && !this._vaultInfo.vaulting) {
         this.position.y = groundY;
         this.verticalVel = 0;
         this.grounded = true;
@@ -815,8 +1087,8 @@ export class PlayerController {
     physics.syncPlayerBody(this.position);
 
     // Dynamic competitive crosshair bloom (tightens on ADS/crouch/bow-draw, expands on sprint/recoil)
-    const targetSpread = st.ads
-      ? 0.15
+    const targetSpread = effectiveAds
+      ? 0.14
       : moveMag * (wantsSprint ? 0.85 : 0.45) +
         this.cameraCtrl.recoilPitch * 5.2 +
         (st.crouch ? -0.15 : 0) -
@@ -883,29 +1155,31 @@ export class PlayerController {
       if (wSpec.id === 'compound_bow') {
         this.resetBowDrawState();
       }
-    } else if (st.reloadJustPressed && wState.mag < wSpec.magSize && wState.reserve > 0) {
+    } else if (!interactedThisFrame && st.reloadJustPressed && wState.mag < wSpec.magSize && wState.reserve > 0) {
       this.reloadTimer = wSpec.reloadTime;
+      this.pendingRecoilPitch = 0;
       this.resetBowDrawState();
       this.audio.playReload();
     }
 
-    // 9. Center-Crosshair Target Detection & Aim Friction Probe
+    // 9. Center-Crosshair Target Detection (PlayerController handles unified Touch/Gamepad friction directly to avoid double-damping!)
     this.aimingAtEnemy = this.checkAimOverEnemy(physics);
-    input.adsFrictionActive = this.aimingAtEnemy;
+    input.adsFrictionActive = false;
 
     // 10. Firing Weapon & Compound Bow Draw-Charge Feel
     if (wSpec.id === 'compound_bow') {
-      this.updateCompoundBowFiring(dt, wState, wSpec, st, physics, input, currentArena);
+      this.updateCompoundBowFiring(dt, wState, wSpec, st, effectiveAds, rawFiring, physics, input, currentArena);
     } else {
       if (this.bowCharge > 0 || this.bowDrawing) {
         this.resetBowDrawState();
       }
-      const triggerPulled = wSpec.automatic ? st.firing : st.fireJustPressed;
+      const triggerPulled = wSpec.automatic ? rawFiring : st.fireJustPressed;
       if (triggerPulled && this.fireCooldown <= 0 && this.reloadTimer <= 0) {
         if (wState.mag > 0) {
-          this.fireWeapon(wState, wSpec, st.ads, physics, input, currentArena, 0);
+          this.fireWeapon(wState, wSpec, effectiveAds, physics, input, currentArena, 0);
         } else if (wState.reserve > 0) {
           this.reloadTimer = wSpec.reloadTime;
+          this.pendingRecoilPitch = 0;
           this.audio.playReload();
         }
       }
@@ -932,29 +1206,144 @@ export class PlayerController {
       this.activateSurvivorPerk(input);
     }
 
-    // 14. Update Rigged Survivor Animation, Procedural TPP Shoulder-Aim & Flashlight
+    // 14. Update Rigged Survivor Animations, Forward-Compatible `forwardSign`, Slide/Vault Posture & Flashlight
     if (this.rigged) {
-      this.rigged.root.position.copy(this.position);
-      this.rigged.root.rotation.y = this.yaw;
+      const forwardSign =
+        typeof this.rigged.root.userData.forwardSign === 'number'
+          ? this.rigged.root.userData.forwardSign
+          : 1;
+      const baseYaw = forwardSign < 0 ? this.yaw + Math.PI : this.yaw;
 
-      const targetAnim =
-        moveMag < 0.12 && this.slideTimer <= 0 ? 'Idle' : wantsSprint || this.slideTimer > 0 ? 'Run' : 'Walk';
-      if (targetAnim !== this.currentAnim && this.rigged.actions[targetAnim]) {
-        this.rigged.actions[this.currentAnim]?.fadeOut(0.16);
-        this.rigged.actions[targetAnim].reset().fadeIn(0.16).play();
-        this.currentAnim = targetAnim;
+      const isSliding = this.slideTimer > 0;
+      const isCrouching = st.crouch || isSliding;
+      const isCrouchIdle = st.crouch && !isSliding && moveMag < 0.08;
+      const isCrouchMoving = st.crouch && !isSliding && moveMag >= 0.08;
+      const isBowAiming =
+        wSpec.id === 'compound_bow' && (this.bowDrawing || this.bowCharge > 0.08 || effectiveAds);
+      const hasCrouchIdleClip = Boolean(
+        this.rigged.actions.crouch_idle || this.rigged.actions.Human_CrouchIdle
+      );
+
+      // Grounded visual posture offsets:
+      // - Tactical Slide clamped strictly to -0.06 dropY (boots NEVER sink underground!) + clean -0.22 crouch-slide tilt
+      // - Crouch walk uses armed two-handed Human_Walk + grounded -0.05 dropY + forward torso tuck via applyTacticalAimPose
+      const targetPitchLean =
+        isSliding ? -0.22 : this.vaultTimer > 0 ? 0.28 : 0;
+      const targetRollLean = isSliding ? this._slideTiltSign * 0.14 : 0;
+      const targetDropY =
+        isSliding
+          ? -0.06
+          : isCrouchMoving || (isCrouchIdle && !hasCrouchIdleClip)
+          ? -0.05
+          : 0;
+
+      const poseRate = Math.min(1, dt * 14);
+      this.visualPitchLean = THREE.MathUtils.lerp(this.visualPitchLean, targetPitchLean, poseRate);
+      this.visualRollLean = THREE.MathUtils.lerp(this.visualRollLean, targetRollLean, poseRate);
+      this.visualDropY = THREE.MathUtils.lerp(this.visualDropY, targetDropY, poseRate);
+
+      this.rigged.root.position.set(this.position.x, this.position.y + this.visualDropY, this.position.z);
+      this.rigged.root.rotation.order = 'YXZ';
+      this.rigged.root.rotation.set(this.visualPitchLean, baseYaw, this.visualRollLean);
+
+      // Never play unarmed Human_CrouchWalk (which swings an empty left hand while dragging rifles behind the hip!):
+      // drive crouch movement and tactical slide with two-handed armed Human_Walk + grounded crouch posture!
+      let desiredAnim: SurvivorAnimKey | 'crouch_idle';
+      if (this.reloadTimer > 0) {
+        desiredAnim = 'reload';
+      } else if (isBowAiming) {
+        desiredAnim = 'bow';
+      } else if (isSliding) {
+        desiredAnim = 'walk';
+      } else if (isCrouchIdle) {
+        desiredAnim = hasCrouchIdleClip ? 'crouch_idle' : 'idle';
+      } else if (isCrouchMoving) {
+        desiredAnim = 'walk';
+      } else if (moveMag < 0.12) {
+        desiredAnim = 'idle';
+      } else if (wantsSprint) {
+        desiredAnim = 'run';
+      } else {
+        desiredAnim = 'walk';
       }
-      this.rigged.mixer.update(dt * (st.crouch || this.slideTimer > 0 ? 0.72 : 1.0));
-      // Raise rifle cleanly to tactical shoulder-aim stance in TPP so gun points at target instead of the floor!
+
+      const bowAction =
+        this.rigged.actions.bow ??
+        this.rigged.actions.Bow ??
+        this.rigged.actions.Human_BowDraw ??
+        null;
+      if (desiredAnim !== 'bow' && bowAction) {
+        if (bowAction.paused) bowAction.paused = false;
+        if (bowAction.timeScale !== 1) bowAction.timeScale = 1;
+      }
+
+      this.playSurvivorAnim(desiredAnim, 0.14, false);
+
+      let mixerSpeed = 1.0;
+      if (isSliding && desiredAnim === 'walk') {
+        mixerSpeed = 0.25;
+      } else if (isCrouchMoving && desiredAnim === 'walk') {
+        mixerSpeed = 0.78;
+      } else if (desiredAnim === 'bow') {
+        mixerSpeed = 0.9;
+      }
+
+      // Clamp Leo's Human_BowDraw (0..0.48s overhead quiver reach, 0.54s nock, 0.95s cheek-anchored full draw)
+      // Keep paused = false with timeScale = 0 so weight fades advance cleanly without looping overhead.
+      if (desiredAnim === 'bow' && bowAction) {
+        const clipDur = Math.max(0.2, bowAction.getClip().duration);
+        const nockTime = clipDur * 0.54;
+        const peakDrawTime = clipDur * 0.95;
+        let targetTime: number;
+        if (this.bowCharge >= 0.78) {
+          targetTime = THREE.MathUtils.lerp(
+            clipDur * 0.92,
+            peakDrawTime,
+            THREE.MathUtils.clamp((this.bowCharge - 0.78) / 0.22, 0, 1)
+          );
+        } else if (this.bowDrawing || this.bowCharge > 0.04) {
+          const drawFrac = THREE.MathUtils.clamp(this.bowCharge / 0.78, 0, 1);
+          targetTime = THREE.MathUtils.lerp(nockTime, clipDur * 0.92, drawFrac);
+        } else if (effectiveAds && this.fireCooldown > 0) {
+          // Post-shot recovery while staying in ADS: hold nocked ready cleanly without looping overhead
+          targetTime = nockTime;
+        } else {
+          // Holding TPP ADS: hold steady full-draw aim cleanly without looping
+          targetTime = peakDrawTime;
+        }
+        bowAction.time = targetTime;
+        bowAction.paused = false;
+        bowAction.timeScale = 0;
+      }
+
+      // Restore pre-aim bone quaternions before mixer.update so Three.js PropertyMixer skipping unchanged
+      // keyframes (when clipTime is held steady) never lets additive applyTacticalAimPose accumulate drift!
+      if (this.hasSavedPreAimPose) {
+        if (this.rigged.spineBone) this.rigged.spineBone.quaternion.copy(this._preAimSpineQ);
+        if (this.rigged.spine2Bone) this.rigged.spine2Bone.quaternion.copy(this._preAimSpine2Q);
+        if (this.rigged.headBone) this.rigged.headBone.quaternion.copy(this._preAimHeadQ);
+        if (this.rigged.leftArmBone) this.rigged.leftArmBone.quaternion.copy(this._preAimLeftArmQ);
+        if (this.rigged.leftForeArmBone) this.rigged.leftForeArmBone.quaternion.copy(this._preAimLeftForeArmQ);
+      }
+
+      this.rigged.mixer.update(dt * mixerSpeed);
+
+      if (this.rigged.spineBone) this._preAimSpineQ.copy(this.rigged.spineBone.quaternion);
+      if (this.rigged.spine2Bone) this._preAimSpine2Q.copy(this.rigged.spine2Bone.quaternion);
+      if (this.rigged.headBone) this._preAimHeadQ.copy(this.rigged.headBone.quaternion);
+      if (this.rigged.leftArmBone) this._preAimLeftArmQ.copy(this.rigged.leftArmBone.quaternion);
+      if (this.rigged.leftForeArmBone) this._preAimLeftForeArmQ.copy(this.rigged.leftForeArmBone.quaternion);
+      this.hasSavedPreAimPose = true;
+
       this.assets.applyTacticalAimPose(
         this.rigged,
         this.cameraCtrl.pitch,
         this.cameraCtrl.recoilPitch,
-        st.crouch || this.slideTimer > 0
+        isCrouching
       );
     }
 
-    // Update detailed First-Person Viewmodel (recoil kick, reload mag tilt, muzzle flash star, sway, steady breath, bow charge)
+    // Update detailed First-Person Viewmodel (recoil kick, reload mag eject, muzzle flash star, sway, steady breath, bow charge)
     if (this.activeWeaponFpsRig) {
       const reloadRatio =
         this.reloadTimer > 0 ? THREE.MathUtils.clamp(this.reloadTimer / wSpec.reloadTime, 0, 1) : 0;
@@ -965,7 +1354,7 @@ export class PlayerController {
         dt,
         this.cameraCtrl.recoilPitch,
         reloadRatio,
-        st.ads,
+        effectiveAds,
         moveMag,
         timeSec,
         steadyActive
@@ -984,13 +1373,13 @@ export class PlayerController {
       this.flashlight.target.updateMatrixWorld();
     }
 
-    // 15. Update Active Camera (passing survivor adsSpeedMult!)
+    // 15. Update Active Camera (passing survivor adsSpeedMult & effectiveAds!)
     this.cameraCtrl.adsSpeedMultiplier = this.profile.adsSpeedMult;
     this.cameraCtrl.update(
       dt,
       this.position,
       this.yaw,
-      st.ads,
+      effectiveAds,
       wSpec.adsFovMult,
       st.crouch || this.slideTimer > 0,
       physics,
@@ -1002,8 +1391,9 @@ export class PlayerController {
 
   /**
    * Leo "Ghost" Compound Bow draw-charge handler:
-   * - Holding ADS smoothly pre-draws the bow string (0..1) with audio creak; tapping Fire releases immediately at current charge!
-   * - Holding Fire (hipfire or ADS) draws the bow smoothly; releasing Fire OR holding briefly past full draw fires a crisp precision arrow (up to 1.35x charge bonus!).
+   * - Holding explicit ADS pre-draws the bow string (0..1) with audio creak; tapping Fire releases immediately at current charge!
+   * - Holding Fire (hipfire, ADS, or 1-Tap ADS Fire on touch) draws the bow smoothly while zooming into the open 3-pin sight ring;
+   *   releasing Fire OR holding briefly past full draw fires a crisp precision arrow (up to 1.35x charge bonus!).
    * - Quick tap-fire still fires cleanly on release so mobile/touch ergonomics remain snappy.
    */
   private updateCompoundBowFiring(
@@ -1011,6 +1401,8 @@ export class PlayerController {
     wState: WeaponRuntimeState,
     wSpec: WeaponSpec,
     st: ExtendedInputState,
+    effectiveAds: boolean,
+    rawFiring: boolean,
     physics: PhysicsWorld,
     input: UnifiedInput,
     arena?: ArenaData
@@ -1020,7 +1412,7 @@ export class PlayerController {
     }
 
     if (wState.mag <= 0) {
-      if ((st.fireJustPressed || st.firing) && wState.reserve > 0) {
+      if ((st.fireJustPressed || rawFiring) && wState.reserve > 0) {
         this.reloadTimer = wSpec.reloadTime;
         this.audio.playReload();
       }
@@ -1030,7 +1422,7 @@ export class PlayerController {
 
     const drawRate = 1 / 0.54; // Full draw in 0.54s
 
-    // ADS pre-draw + instant shot on fire press
+    // Explicit ADS pre-draw + instant shot on fire press (does NOT short-circuit 1-Tap ADS hold-to-draw!)
     if (st.ads && !this.bowDrawing) {
       if (!this.bowDrawAudioPlayed) {
         this.audio.playBowDraw();
@@ -1045,8 +1437,8 @@ export class PlayerController {
       }
     }
 
-    // Hold-fire draw & release (works seamlessly for mouse, gamepad RT, and mobile touch FIRE+DRAG)
-    if (st.firing) {
+    // Hold-fire draw & release (works seamlessly for mouse, gamepad RT, and mobile 1-Tap ADS FIRE+DRAG)
+    if (rawFiring) {
       if (!this.bowDrawing) {
         this.bowDrawing = true;
         this.bowFullHoldTimer = 0;
@@ -1063,7 +1455,7 @@ export class PlayerController {
           // Auto-release after holding full draw briefly (great for touch/gamepad ergonomics!)
           if (this.bowFullHoldTimer >= 0.34) {
             const charge = this.bowCharge;
-            this.fireWeapon(wState, wSpec, st.ads, physics, input, arena, charge);
+            this.fireWeapon(wState, wSpec, effectiveAds, physics, input, arena, charge);
             this.resetBowDrawState();
             return;
           }
@@ -1072,12 +1464,12 @@ export class PlayerController {
     } else if (this.bowDrawing) {
       // Released trigger -> fire precision arrow at accumulated draw charge!
       const charge = this.bowCharge;
-      this.fireWeapon(wState, wSpec, st.ads, physics, input, arena, charge);
+      this.fireWeapon(wState, wSpec, effectiveAds, physics, input, arena, charge);
       this.resetBowDrawState();
       return;
     } else if (st.fireJustPressed) {
       // Crisp single-frame tap-fire (touch ergonomics / synthetic quick-tap)
-      this.fireWeapon(wState, wSpec, st.ads, physics, input, arena, Math.max(0.15, this.bowCharge));
+      this.fireWeapon(wState, wSpec, effectiveAds, physics, input, arena, Math.max(0.15, this.bowCharge));
       this.resetBowDrawState();
       return;
     } else if (!st.ads && this.bowCharge > 0) {
@@ -1101,34 +1493,57 @@ export class PlayerController {
     return 'asphalt';
   }
 
+  // Zero-allocation aim-assist query result buffer
+  private readonly _assistResult: {
+    target: CombatActor;
+    dist: number;
+    frictionWeight: number;
+    withinTrackCone: boolean;
+  } = {
+    target: null as unknown as CombatActor,
+    dist: 0,
+    frictionWeight: 0,
+    withinTrackCone: false
+  };
+
   /**
-   * Subtle COD Mobile / Free Fire Aim Assist: gently magnetizes the fixed center crosshair
-   * onto visible enemies within a tight ~7° cone when aiming/shooting on Touch or Gamepad.
+   * Finds the best BVH-LOS-visible hostile actor within 45m for Touch & Gamepad reticle friction
+   * and gentle target tracking (6° standard / 8.5° strong). Zero heap allocations!
    */
-  private applyCompetitiveAimAssist(dt: number, physics: PhysicsWorld, strongPull: boolean): void {
+  private findAimAssistTarget(physics: PhysicsWorld): {
+    target: CombatActor;
+    dist: number;
+    frictionWeight: number;
+    withinTrackCone: boolean;
+  } | null {
+    if (this.aimAssistLevel === 'off') return null;
     this.cameraCtrl.perspCamera.getWorldPosition(this._aimOrigin);
     this.cameraCtrl.perspCamera.getWorldDirection(this._aimDir);
 
-    const maxAngleCos = strongPull ? 0.991 : 0.994; // ~7.7° strong / ~6.3° passive tracking
-    let bestDot = maxAngleCos;
+    const isStrong = this.aimAssistLevel === 'strong';
+    // Track cone: 6.0° (standard) / 8.5° (strong); Friction cone slightly wider (7.5° / 10.5°) for silky sweep feel
+    const trackCos = isStrong ? 0.989015 : 0.994522;
+    const frictionCos = isStrong ? 0.983255 : 0.991445;
+
+    let bestDot = frictionCos;
     let bestTarget: CombatActor | null = null;
-    let bestDist = 52;
+    let bestDist = 45;
 
     for (let i = 0; i < this.factions.actors.length; i++) {
       const a = this.factions.actors[i];
       if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
 
       const tx = a.position.x;
-      const ty = a.position.y + a.height * 0.66;
+      const ty = a.position.y + Math.min(a.height * 0.78, Math.max(1.25, a.height * 0.66));
       const tz = a.position.z;
       this._toActor.set(tx - this._aimOrigin.x, ty - this._aimOrigin.y, tz - this._aimOrigin.z);
       const dist = this._toActor.length();
-      if (dist < 1.6 || dist > 52) continue;
+      if (dist < 1.2 || dist > 45) continue;
       this._toActor.divideScalar(dist);
 
       const dot = this._toActor.dot(this._aimDir);
       if (dot > bestDot) {
-        // Verify clear line of sight (no pulling through brick walls or railcars!)
+        // Strict BVH LOS check: NEVER pulls or slows reticle through walls, doors, or containers!
         const wallDist = physics.raycastStatic(this._aimOrigin, this._toActor, dist);
         if (wallDist >= dist - 0.5) {
           bestDot = dot;
@@ -1138,9 +1553,32 @@ export class PlayerController {
       }
     }
 
-    if (!bestTarget) return;
+    if (!bestTarget) return null;
+    this._assistResult.target = bestTarget;
+    this._assistResult.dist = bestDist;
+    this._assistResult.frictionWeight = THREE.MathUtils.clamp(
+      (bestDot - frictionCos) / Math.max(0.0001, 1 - frictionCos),
+      0,
+      1
+    );
+    this._assistResult.withinTrackCone = bestDot >= trackCos;
+    return this._assistResult;
+  }
+
+  /**
+   * Subtle COD Mobile / Free Fire Aim Assist: gently tracks enemy upper torso (+1.25m)
+   * when moving/aiming or firing/ADSing on Touch or Gamepad (NEVER interferes with desktop Mouse!).
+   */
+  private applyCompetitiveAimAssist(
+    dt: number,
+    bestTarget: CombatActor,
+    bestDist: number,
+    engagedFireOrAds: boolean
+  ): void {
+    const targetTorsoY =
+      bestTarget.position.y + Math.min(bestTarget.height * 0.78, Math.max(1.25, bestTarget.height * 0.66));
     const dx = bestTarget.position.x - this._aimOrigin.x;
-    const dy = bestTarget.position.y + bestTarget.height * 0.66 - this._aimOrigin.y;
+    const dy = targetTorsoY - this._aimOrigin.y;
     const dz = bestTarget.position.z - this._aimOrigin.z;
     const horiz = Math.max(0.001, Math.hypot(dx, dz));
     const desiredYaw = Math.atan2(dx, dz);
@@ -1151,8 +1589,16 @@ export class PlayerController {
     while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
     const pitchDiff = desiredPitch - this.cameraCtrl.pitch;
 
-    const strength = (strongPull ? 9.5 : 4.2) * (bestDist < 12 ? 1.15 : 1.0);
-    const step = Math.min(1, dt * strength);
+    const isStrong = this.aimAssistLevel === 'strong';
+    const baseStrength = engagedFireOrAds
+      ? isStrong
+        ? 11.2
+        : 8.8
+      : isStrong
+      ? 5.6
+      : 4.0;
+    const closeBoost = bestDist < 12 ? 1.18 : 1.0;
+    const step = Math.min(1, dt * baseStrength * closeBoost);
     this.cameraCtrl.yaw += yawDiff * step;
     this.cameraCtrl.pitch = THREE.MathUtils.clamp(this.cameraCtrl.pitch + pitchDiff * step, -1.08, 1.08);
   }
@@ -1220,7 +1666,20 @@ export class PlayerController {
       'PLAYER_IMMUNE'
     );
     this.audio.playWeaponFire(wSpec.id, 1.0);
-    this.cameraCtrl.addRecoil(wSpec.recoilKick * (this.profile.recoilMult ?? 1.0));
+
+    // Tactile vertical recoil climb + smooth 65% recovery after 0.12s firing pause (no permanent ceiling climb!)
+    const recoilMult = this.profile.recoilMult ?? 1.0;
+    const kickAmt = wSpec.recoilKick * recoilMult;
+    this.cameraCtrl.addRecoil(kickAmt * 0.65);
+    if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
+      const pitchKick = kickAmt * (isAds ? wSpec.adsRecoilMult : 0.72);
+      const prevPitch = this.cameraCtrl.pitch;
+      this.cameraCtrl.pitch = THREE.MathUtils.clamp(prevPitch + pitchKick, -1.08, 1.08);
+      const actualClimb = Math.max(0, this.cameraCtrl.pitch - prevPitch);
+      this.pendingRecoilPitch = Math.min(0.28, this.pendingRecoilPitch + actualClimb * wSpec.recoilRecoveryRatio);
+      this.recoilRecoveryDelay = 0.12;
+    }
+
     if (wSpec.id === 'compound_bow' && bowCharge > 0.2) {
       this.cameraCtrl.addFovPunch(-1.6 * bowCharge);
     }
@@ -1279,6 +1738,15 @@ export class PlayerController {
       (this.steadyBreathTimer > 0 ? 0.25 : 1.0) *
       bowChargeTighten;
 
+    // Forgiving Mobile & Gamepad Hitbox Padding (+0.12m standard / +0.18m strong; 0m on desktop KBM; NEVER wall-piercing!)
+    const isAssistDevice = input.activeDevice !== 'kbm';
+    const mobileHitboxPad =
+      isAssistDevice && this.aimAssistLevel !== 'off'
+        ? this.aimAssistLevel === 'strong'
+          ? 0.18
+          : 0.12
+        : 0.0;
+
     let anyBodyHit = false;
     let anyHeadshot = false;
     let anyKill = false;
@@ -1297,7 +1765,7 @@ export class PlayerController {
       this._pelletDir.z += (Math.random() - 0.5) * baseSpread * 2;
       this._pelletDir.normalize();
 
-      // 1. BVH static environment hit test (detailed hit also exposes destructibleId on proxy mesh!)
+      // 1. BVH static environment hit test FIRST (guarantees bullets & mobile padding NEVER pierce walls!)
       const staticHit = physics.raycastStaticDetailed(
         this._aimOrigin,
         this._pelletDir,
@@ -1315,6 +1783,7 @@ export class PlayerController {
       let hitRelY = 0;
 
       // 2. Test all hostile actors along the ray (cylindrical capsule + head/torso/shin hit zones)
+      const isTopDown = this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho';
       for (let i = 0; i < this.factions.actors.length; i++) {
         const a = this.factions.actors[i];
         if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
@@ -1333,18 +1802,14 @@ export class PlayerController {
         const pz = this._aimOrigin.z + this._pelletDir.z * proj;
 
         const horizDist = Math.hypot(px - cx, pz - cz);
-        const hitRadius =
-          a.radius + (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho' ? 0.42 : 0.28);
+        const hitRadius = a.radius + (isTopDown ? 0.42 : 0.2 + mobileHitboxPad);
         const withinY = py >= a.position.y - 0.15 && py <= a.position.y + a.height + 0.35;
 
         if (horizDist <= hitRadius && withinY) {
           bestDist = proj;
           hitActor = a;
           hitRelY = py - a.position.y;
-          const elevatedPrecision =
-            (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho') &&
-            isAds &&
-            horizDist < a.radius * 0.58;
+          const elevatedPrecision = isTopDown && isAds && horizDist < a.radius * 0.58;
           isHeadshot = py >= a.position.y + a.height * 0.74 || elevatedPrecision;
         }
       }
@@ -1853,6 +2318,7 @@ export class PlayerController {
   }
 
   public dispose(): void {
+    this.hasSavedPreAimPose = false;
     if (this.rigged) {
       this.scene.remove(this.rigged.root);
       this.assets.disposeObjectHierarchy(this.rigged.root);

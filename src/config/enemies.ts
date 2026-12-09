@@ -21,6 +21,8 @@ export interface ZombieSpec {
   id: ZombieCategoryId;
   name: string;
   role: string;
+  /** Dedicated realistic rigged Mixamo infected GLB (meter-scale, +Z forward) */
+  modelUrl: string;
   maxHp: number;
   speed: number;
   chargeSpeed?: number;
@@ -53,6 +55,8 @@ export interface HumanSpec {
   id: HumanClassId;
   name: string;
   role: string;
+  /** Dedicated realistic rigged Mixamo Purge Corps GLB (meter-scale, +Z forward) */
+  modelUrl: string;
   weaponId: WeaponId;
   maxHp: number;
   speed: number;
@@ -87,6 +91,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     id: 'shambler',
     name: 'Shambler',
     role: 'Relentless Swarm Walker',
+    modelUrl: 'assets/models/zombie_shambler.glb',
     maxHp: 100,
     speed: 2.1,
     attackDamage: 14,
@@ -96,8 +101,8 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     sightRange: 24,
     fovCos: 0.2,
     hearingMult: 1.0,
-    scale: 1.0,
-    bodyTint: 0xaab0a4,
+    scale: 0.98,
+    bodyTint: 0xffffff,
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
     scoreValue: 100,
@@ -108,6 +113,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     id: 'sprinter',
     name: 'Rabid Sprinter',
     role: 'High-Adrenaline Rusher',
+    modelUrl: 'assets/models/zombie_sprinter.glb',
     maxHp: 75,
     speed: 5.8,
     attackDamage: 16,
@@ -117,8 +123,8 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     sightRange: 30,
     fovCos: 0.1,
     hearingMult: 1.35,
-    scale: 0.96,
-    bodyTint: 0xb59c96,
+    scale: 0.99,
+    bodyTint: 0xffffff,
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
     scoreValue: 150,
@@ -128,6 +134,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     id: 'spitter',
     name: 'Bio-Spitter',
     role: 'Corrosive Area-Denial Mutant',
+    modelUrl: 'assets/models/zombie_spitter.glb',
     maxHp: 130,
     speed: 2.6,
     attackDamage: 18,
@@ -138,8 +145,8 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     sightRange: 32,
     fovCos: 0.25,
     hearingMult: 1.0,
-    scale: 1.04,
-    bodyTint: 0x9aa88c,
+    scale: 0.97,
+    bodyTint: 0xdaf0cf,
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
     scoreValue: 220,
@@ -149,6 +156,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     id: 'stalker',
     name: 'Night Stalker',
     role: 'Shadow Ambush Flanker',
+    modelUrl: 'assets/models/zombie_stalker.glb',
     maxHp: 110,
     speed: 4.85,
     attackDamage: 22,
@@ -158,8 +166,8 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     sightRange: 28,
     fovCos: 0.0,
     hearingMult: 1.25,
-    scale: 0.94,
-    bodyTint: 0x7a828a,
+    scale: 0.91,
+    bodyTint: 0xd6dfe8,
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
     scoreValue: 240,
@@ -169,6 +177,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     id: 'brute',
     name: 'Armored Brute',
     role: 'Siege Battering Ram',
+    modelUrl: 'assets/models/zombie_brute.glb',
     maxHp: 480,
     speed: 2.2,
     chargeSpeed: 6.5,
@@ -179,8 +188,8 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     sightRange: 30,
     fovCos: 0.25,
     hearingMult: 1.1,
-    scale: 1.35,
-    bodyTint: 0x8f887e,
+    scale: 1.18,
+    bodyTint: 0xffffff,
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
     scoreValue: 500,
@@ -192,6 +201,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     id: 'specimen0',
     name: 'Specimen-0',
     role: 'Apex Tyrant Boss',
+    modelUrl: 'assets/models/boss_specimen0.glb',
     maxHp: 1600,
     speed: 3.2,
     chargeSpeed: 7.4,
@@ -202,8 +212,8 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     sightRange: 48,
     fovCos: -0.2,
     hearingMult: 1.5,
-    scale: 1.68,
-    bodyTint: 0x8c7074,
+    scale: 1.26,
+    bodyTint: 0xffffff,
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
     scoreValue: 2000,
@@ -218,6 +228,7 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     id: 'trooper',
     name: 'CBRN Patrol Trooper',
     role: 'Tactical Squad Rifleman',
+    modelUrl: 'assets/models/marcus_swat.glb',
     weaponId: 'm4a1',
     maxHp: 110,
     speed: 3.6,
@@ -231,8 +242,8 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     sightRange: 42,
     fovCos: 0.3,
     noiseRadius: 50,
-    scale: 1.0,
-    armorTint: 0x262b30,
+    scale: 1.02,
+    armorTint: 0x626b75,
     visorColor: 0xffbb22,
     scoreValue: 180
   },
@@ -240,6 +251,7 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     id: 'breacher',
     name: 'CQB Breacher',
     role: 'Aggressive Flush Rusher',
+    modelUrl: 'assets/models/jax_eod.glb',
     weaponId: 'benelli_m4',
     maxHp: 150,
     speed: 4.3,
@@ -254,7 +266,7 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     fovCos: 0.2,
     noiseRadius: 56,
     scale: 1.04,
-    armorTint: 0x332b26,
+    armorTint: 0x856657,
     visorColor: 0xff7722,
     scoreValue: 240
   },
@@ -262,6 +274,7 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     id: 'shield',
     name: 'Ballistic Shield Enforcer',
     role: 'Armored Squad Bulwark',
+    modelUrl: 'assets/models/jax_eod.glb',
     weaponId: 'glock17_sup',
     maxHp: 180,
     speed: 2.5,
@@ -276,7 +289,7 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     fovCos: 0.35,
     noiseRadius: 34,
     scale: 1.06,
-    armorTint: 0x1f252c,
+    armorTint: 0x546478,
     visorColor: 0xffcc33,
     hasShield: true,
     scoreValue: 320
@@ -285,6 +298,7 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     id: 'watchman',
     name: 'Perimeter Watchman',
     role: 'Elevated Sniper Overwatch',
+    modelUrl: 'assets/models/leo_scout.glb',
     weaponId: 'remington_700',
     maxHp: 90,
     speed: 2.8,
@@ -299,8 +313,8 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     sightRange: 74,
     fovCos: 0.45,
     noiseRadius: 68,
-    scale: 0.98,
-    armorTint: 0x2c332d,
+    scale: 1.02,
+    armorTint: 0x6c7a70,
     visorColor: 0xff2222,
     hasLaserSight: true,
     scoreValue: 300
@@ -309,6 +323,7 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     id: 'warden',
     name: 'Commander Vance — "The Warden"',
     role: 'Purge Corps Directive-9 Boss',
+    modelUrl: 'assets/models/warden_vanguard.glb',
     weaponId: 'm4a1',
     maxHp: 750,
     speed: 3.1,
@@ -324,9 +339,9 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     sightRange: 56,
     fovCos: 0.1,
     noiseRadius: 68,
-    scale: 1.18,
-    armorTint: 0x1a1e24,
-    visorColor: 0xff4411,
+    scale: 1.08,
+    armorTint: 0x353c48,
+    visorColor: 0xff3311,
     isBoss: true,
     scoreValue: 1800
   }

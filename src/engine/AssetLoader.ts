@@ -10,6 +10,56 @@ import type { HumanSpec, ZombieSpec } from '../config/enemies';
 
 export type WorldWeaponModelId = WeaponId | 'remington_700';
 export type HitFlashVariant = 'crimson' | 'acid' | 'spark';
+export type ActorArchetype = 'human' | 'zombie' | 'mutant';
+export type ActorActionName =
+  | 'idle'
+  | 'walk'
+  | 'run'
+  | 'crouch'
+  | 'crouch_idle'
+  | 'reload'
+  | 'bow'
+  | 'attack'
+  | 'roar'
+  | 'death';
+
+export const SHARED_ANIM_PACK_URL = 'assets/models/mixamo_anims_shared.glb';
+
+/** Reference standing Hips.y (meters) of the unified Leeoo Mixamo animation donor rig */
+const CLIP_REF_HIPS_Y = 1.03;
+
+/** Calibrated ground Y offsets (in unscaled model meters) after Hips-proportional scaling */
+const MODEL_GROUND_OFFSETS: Record<string, number> = {
+  'marcus_swat.glb': 0.0,
+  'elena_breacher.glb': 0.0,
+  'leo_scout.glb': 0.0,
+  'talia_hazmat.glb': 0.0,
+  'jax_eod.glb': 0.0,
+  'warden_vanguard.glb': -0.015,
+  'zombie_shambler.glb': 0.0,
+  'zombie_sprinter.glb': 0.0,
+  'zombie_spitter.glb': 0.0,
+  'zombie_stalker.glb': 0.0,
+  'zombie_brute.glb': 0.0,
+  'boss_specimen0.glb': 0.045
+};
+
+/** Default 1:1 world-meter RightHand socket transform aligning rifle/shotgun pistol grip in palm & foregrip in LeftHand */
+const FIREARM_SOCKET_POS = new THREE.Vector3(0.048, 0.124, 0.014);
+const FIREARM_SOCKET_ROT = new THREE.Euler(-1.44, -0.04, -1.62, 'XYZ');
+
+/** Clean 1:1 world-meter RightHand socket offset for suppressed Glock-17 (keeps grip in right palm & away from suppressor) */
+const GLOCK_SOCKET_POS = new THREE.Vector3(0.048, 0.072, 0.008);
+
+/** Right firing-notch pistol offset for Ballistic Shield Enforcer (clears shield edge & viewport glass cleanly) */
+const SHIELD_GLOCK_SOCKET_POS = new THREE.Vector3(0.075, 0.125, 0.019);
+const SHIELD_GLOCK_SOCKET_ROT = new THREE.Euler(-1.127, 0.104, -1.742, 'XYZ');
+
+/** Meter-scale LeftHand socket transforms for Leo's Compound Bow (carry vs full-draw stance) */
+const BOW_CARRY_POS = new THREE.Vector3(0.01, 0.085, 0.015);
+const BOW_CARRY_ROT = new THREE.Euler(-1.55, -0.68, -3.08, 'XYZ');
+const BOW_DRAW_POS = new THREE.Vector3(0.01, 0.085, 0.015);
+const BOW_DRAW_ROT = new THREE.Euler(-1.68, 0.18, 0.86, 'XYZ');
 
 export interface PBRTextureSet {
   diff: THREE.Texture;
@@ -22,14 +72,34 @@ export interface RiggedActorInstance {
   model: THREE.Object3D;
   mixer: THREE.AnimationMixer;
   actions: Record<string, THREE.AnimationAction>;
+  /** Direct action handles preserved for backward compatibility */
+  idleAction: THREE.AnimationAction | null;
+  walkAction: THREE.AnimationAction | null;
+  runAction: THREE.AnimationAction | null;
+  activeAction: THREE.AnimationAction | null;
+  currentActionName: ActorActionName;
+  isDeadAnim: boolean;
+  /**
+   * Smoothly crossfades to a canonical action ('idle'|'walk'|'run'|'crouch'|'crouch_idle'|'reload'|'bow'|'attack'|'roar'|'death')
+   * or legacy capitalized ('Idle'|'Walk'|'Run'). One-shots ('attack'|'roar') auto-return to the active loop; 'death' clamps permanently.
+   */
+  playAction: (
+    name: ActorActionName | string,
+    fadeSec?: number,
+    loopOnce?: boolean,
+    forceInterrupt?: boolean
+  ) => boolean;
   weaponSocket: THREE.Group | null;
+  hipsBone: THREE.Bone | null;
   headBone: THREE.Bone | null;
   spineBone: THREE.Bone | null;
   spine2Bone: THREE.Bone | null;
   leftArmBone: THREE.Bone | null;
   leftForeArmBone: THREE.Bone | null;
+  leftHandBone: THREE.Bone | null;
   rightArmBone: THREE.Bone | null;
   rightForeArmBone: THREE.Bone | null;
+  rightHandBone: THREE.Bone | null;
   meshes: THREE.SkinnedMesh[];
   /** Per-instance owned materials (empty when sharing archetype materials to avoid cross-instance mutation). */
   materials: THREE.Material[];
@@ -37,18 +107,25 @@ export interface RiggedActorInstance {
   baseMaterials: THREE.Material[];
   /** Cache key per SkinnedMesh for zero-alloc hit-flash material swaps. */
   materialKeys: string[];
+  archetype: ActorArchetype;
+  modelUrl: string;
+  baseScale: number;
+  groundOffsetY: number;
   isZombie?: boolean;
   hasShield?: boolean;
+  shieldPivot?: THREE.Group;
   visorMerged?: boolean;
   sourceDiffuseMap?: THREE.Texture | null;
   hitFlashActive?: HitFlashVariant | null;
   ventMesh?: THREE.Mesh;
+  ventCoreMesh?: THREE.Mesh;
 }
 
 export interface HumanDecorationResult {
-  laserLine?: THREE.Line;
+  laserLine?: THREE.Mesh;
   shieldMesh?: THREE.Mesh;
   ventMesh?: THREE.Mesh;
+  muzzleObj?: THREE.Object3D;
 }
 
 interface TacticalArmorPalette {
@@ -63,120 +140,17 @@ interface TacticalArmorPalette {
   plateBoost: number;
 }
 
-const SURVIVOR_ARMOR_PALETTES: Record<SurvivorProfile['id'], TacticalArmorPalette> = {
-  marcus: {
-    id: 'surv_marcus',
-    armorHex: 0x6c7d5e,      // Olive-Drab / Ranger Green tactical armor
-    undersuitHex: 0x2b3324,  // Dark Ranger olive-charcoal ripstop
-    accentHex: 0xc9a24b,     // Warm tactical gold/sand stripes
-    visorHex: 0x3a9bd5,
-    visorEmissive: 1.05,
-    roughness: 0.84,
-    metalness: 0.1,
-    plateBoost: 1.12
-  },
-  elena: {
-    id: 'surv_elena',
-    armorHex: 0x425461,      // Dark CBRN Slate-Charcoal armor
-    undersuitHex: 0x1e2830,  // Sealed CBRN neoprene undersuit
-    accentHex: 0xf4c425,     // Bright hazard-yellow collar/helmet/waist stripes
-    visorHex: 0x44ff77,
-    visorEmissive: 1.15,
-    roughness: 0.78,
-    metalness: 0.16,
-    plateBoost: 1.14
-  },
-  leo: {
-    id: 'surv_leo',
-    armorHex: 0x343942,      // Stealth Recon Matte Charcoal-Black
-    undersuitHex: 0x171a20,  // Matte stealth carbon undersuit
-    accentHex: 0x82a0bc,     // Cool gunmetal-steel stealth highlights
-    visorHex: 0x77d4ff,
-    visorEmissive: 1.15,
-    roughness: 0.68,
-    metalness: 0.24,
-    plateBoost: 1.16
-  },
-  talia: {
-    id: 'surv_talia',
-    armorHex: 0xcfd9e3,      // Clinical Ivory-White / Light Bio-Lab Coat armor
-    undersuitHex: 0x1f3654,  // Deep Clinical Navy tactical vest & undersuit
-    accentHex: 0x1fb5ad,     // Clinical bio-teal medical stripes
-    visorHex: 0x2ec4b6,
-    visorEmissive: 1.1,
-    roughness: 0.76,
-    metalness: 0.08,
-    plateBoost: 1.14
-  },
-  jax: {
-    id: 'surv_jax',
-    armorHex: 0x4d4640,      // Heavy EOD Dark Graphite-Brown armor
-    undersuitHex: 0x221f1c,  // Heavy ballistic Kevlar charcoal
-    accentHex: 0xe67e22,     // Safety-orange EOD ballistic trim
-    visorHex: 0xff9f38,
-    visorEmissive: 1.15,
-    roughness: 0.8,
-    metalness: 0.18,
-    plateBoost: 1.12
-  }
-};
-
-const PURGE_ARMOR_PALETTES: Record<HumanSpec['id'], TacticalArmorPalette> = {
-  trooper: {
-    id: 'purge_trooper',
-    armorHex: 0x2f363f,
-    undersuitHex: 0x171b20,
-    accentHex: 0xe5a424,
-    visorHex: 0xffbb22,
-    visorEmissive: 1.55,
-    roughness: 0.82,
-    metalness: 0.16,
-    plateBoost: 1.1
-  },
-  breacher: {
-    id: 'purge_breacher',
-    armorHex: 0x3e322c,
-    undersuitHex: 0x1c1715,
-    accentHex: 0xe85d1e,
-    visorHex: 0xff7722,
-    visorEmissive: 1.55,
-    roughness: 0.82,
-    metalness: 0.16,
-    plateBoost: 1.12
-  },
-  shield: {
-    id: 'purge_shield',
-    armorHex: 0x242c37,
-    undersuitHex: 0x13171e,
-    accentHex: 0xd49b24,
-    visorHex: 0xffcc33,
-    visorEmissive: 1.55,
-    roughness: 0.76,
-    metalness: 0.22,
-    plateBoost: 1.14
-  },
-  watchman: {
-    id: 'purge_watchman',
-    armorHex: 0x303a32,
-    undersuitHex: 0x171c18,
-    accentHex: 0xd62424,
-    visorHex: 0xff2222,
-    visorEmissive: 1.65,
-    roughness: 0.84,
-    metalness: 0.14,
-    plateBoost: 1.1
-  },
-  warden: {
-    id: 'purge_warden',
-    armorHex: 0x232730,
-    undersuitHex: 0x12141a,
-    accentHex: 0xff4411,
-    visorHex: 0xff4411,
-    visorEmissive: 1.85,
-    roughness: 0.66,
-    metalness: 0.28,
-    plateBoost: 1.18
-  }
+/** Dark Aegis Commander armor bake specifically for Commander Vance ("The Warden") on Vanguard's armor atlas */
+const WARDEN_ARMOR_PALETTE: TacticalArmorPalette = {
+  id: 'purge_warden_v2',
+  armorHex: 0x353c48,      // Dark obsidian-gunmetal ballistic plates (preserves full scratch/panel detail!)
+  undersuitHex: 0x161920,  // Matte black Kevlar honeycomb undersuit
+  accentHex: 0xe63518,     // Incandescent Directive-9 crimson armor trim
+  visorHex: 0xff3311,
+  visorEmissive: 2.2,
+  roughness: 0.64,
+  metalness: 0.3,
+  plateBoost: 1.18
 };
 
 const _xfMat = new THREE.Matrix4();
@@ -185,6 +159,14 @@ const _xfEuler = new THREE.Euler();
 const _xfPos = new THREE.Vector3();
 const _xfScale = new THREE.Vector3();
 const _xfColor = new THREE.Color();
+
+// Zero-allocation scratch objects for keeping Shield Enforcer's ballistic shield dead-vertical in actor space
+const _shieldDesiredMat = new THREE.Matrix4();
+const _shieldParentInv = new THREE.Matrix4();
+const _shieldLocalMat = new THREE.Matrix4();
+const _shieldPos = new THREE.Vector3();
+const _shieldQuat = new THREE.Quaternion();
+const _shieldScale = new THREE.Vector3();
 
 /**
  * Transforms a primitive BufferGeometry cleanly before merging into 1 draw call.
@@ -254,6 +236,142 @@ function mergeAndDispose(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return merged;
 }
 
+/**
+ * Dequantizes a SkinnedMesh BufferGeometry into plain Float32/Uint16 attributes with optional
+ * vertex-space transform and skeleton bone index remapping so two same-material SkinnedMeshes
+ * (e.g. `marcus_swat.glb` Soldier_head_1 helmet + Soldier_body) merge losslessly into 1 draw call!
+ */
+function dequantizeSkinnedGeometry(
+  srcGeom: THREE.BufferGeometry,
+  transformMat: THREE.Matrix4 | null,
+  skinRemap: Int32Array | null
+): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  const attrNames = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'] as const;
+  for (let ai = 0; ai < attrNames.length; ai++) {
+    const name = attrNames[ai];
+    const attr = srcGeom.getAttribute(name);
+    if (!attr) continue;
+    const itemSize = attr.itemSize;
+    const count = attr.count;
+    if (name === 'skinIndex') {
+      const out = new Uint16Array(count * itemSize);
+      for (let i = 0; i < count; i++) {
+        for (let k = 0; k < itemSize; k++) {
+          const raw = Math.round(attr.getComponent(i, k));
+          out[i * itemSize + k] = skinRemap ? skinRemap[raw] : raw;
+        }
+      }
+      g.setAttribute(name, new THREE.BufferAttribute(out, itemSize));
+    } else {
+      const out = new Float32Array(count * itemSize);
+      for (let i = 0; i < count; i++) {
+        for (let k = 0; k < itemSize; k++) {
+          out[i * itemSize + k] = attr.getComponent(i, k);
+        }
+      }
+      g.setAttribute(name, new THREE.BufferAttribute(out, itemSize));
+    }
+  }
+  if (srcGeom.index) {
+    const srcIdx = srcGeom.index;
+    const outIdx = new Uint32Array(srcIdx.count);
+    for (let i = 0; i < srcIdx.count; i++) {
+      outIdx[i] = srcIdx.getX(i);
+    }
+    g.setIndex(new THREE.BufferAttribute(outIdx, 1));
+  }
+  if (transformMat) {
+    g.applyMatrix4(transformMat);
+  }
+  return g;
+}
+
+/**
+ * Merges same-material non-visor SkinnedMeshes within a cached GLTF template scene ONCE on load
+ * (e.g. merges `marcus_swat.glb`'s `Soldier_head_1` helmet into `Soldier_body` -> -1 DC per Marcus & Purge Trooper!).
+ */
+function mergeSameMaterialSkinnedMeshes(scene: THREE.Object3D): void {
+  try {
+    scene.updateMatrixWorld(true);
+    const byMat = new Map<THREE.Material, THREE.SkinnedMesh[]>();
+    scene.traverse((obj) => {
+      if (!(obj as THREE.SkinnedMesh).isSkinnedMesh) return;
+      const sm = obj as THREE.SkinnedMesh;
+      if (sm.name.toLowerCase().includes('visor')) return;
+      if (Array.isArray(sm.material) || !sm.skeleton) return;
+      const list = byMat.get(sm.material) ?? [];
+      list.push(sm);
+      byMat.set(sm.material, list);
+    });
+
+    for (const group of byMat.values()) {
+      if (group.length < 2) continue;
+      // Pick the largest mesh (most bones / triangles) as primary host
+      group.sort((a, b) => b.skeleton.bones.length - a.skeleton.bones.length);
+      const host = group[0];
+      const hostBones = host.skeleton.bones.slice();
+      const hostInverses = host.skeleton.boneInverses.map((m) => m.clone());
+      const parts: THREE.BufferGeometry[] = [dequantizeSkinnedGeometry(host.geometry, null, null)];
+      const mergedDonors: THREE.SkinnedMesh[] = [];
+
+      for (let gi = 1; gi < group.length; gi++) {
+        const donor = group[gi];
+        // Find a shared bone to compute exact quantization-space alignment matrix M
+        let sharedD = -1;
+        let sharedH = -1;
+        for (let di = 0; di < donor.skeleton.bones.length; di++) {
+          const hi = hostBones.indexOf(donor.skeleton.bones[di]);
+          if (hi >= 0) {
+            sharedD = di;
+            sharedH = hi;
+            break;
+          }
+        }
+        if (sharedD < 0 || sharedH < 0) continue;
+
+        const matM = hostInverses[sharedH].clone().invert().multiply(donor.skeleton.boneInverses[sharedD]);
+        const matMinv = matM.clone().invert();
+        const remap = new Int32Array(donor.skeleton.bones.length);
+        for (let di = 0; di < donor.skeleton.bones.length; di++) {
+          const bone = donor.skeleton.bones[di];
+          let hi = hostBones.indexOf(bone);
+          if (hi < 0) {
+            hi = hostBones.length;
+            hostBones.push(bone);
+            hostInverses.push(donor.skeleton.boneInverses[di].clone().multiply(matMinv));
+          }
+          remap[di] = hi;
+        }
+        parts.push(dequantizeSkinnedGeometry(donor.geometry, matM, remap));
+        mergedDonors.push(donor);
+      }
+
+      if (mergedDonors.length === 0) {
+        parts[0].dispose();
+        continue;
+      }
+
+      const mergedGeom = mergeGeometries(parts, false);
+      for (let i = 0; i < parts.length; i++) parts[i].dispose();
+      if (!mergedGeom) continue;
+
+      host.geometry.dispose();
+      host.geometry = mergedGeom;
+      const combinedSkel = new THREE.Skeleton(hostBones, hostInverses);
+      host.bind(combinedSkel, host.bindMatrix);
+
+      for (let i = 0; i < mergedDonors.length; i++) {
+        const donor = mergedDonors[i];
+        donor.geometry.dispose();
+        if (donor.parent) donor.parent.remove(donor);
+      }
+    }
+  } catch (err) {
+    console.warn('[AssetLoader] SkinnedMesh same-material merge skipped:', err);
+  }
+}
+
 function createWeaponSurfaceTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 128;
@@ -268,7 +386,6 @@ function createWeaponSurfaceTexture(): THREE.CanvasTexture {
     return (seed - 1) / 2147483646;
   };
 
-  // Brushed machined metal grain & subtle micro-wear (multiplies cleanly with vertexColors)
   for (let y = 0; y < 128; y += 2) {
     const v = Math.floor(196 + rand() * 34);
     ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
@@ -292,71 +409,24 @@ function createWeaponSurfaceTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createZombieSkinTexture(variant: 'default' | 'spitter' | 'bloodied' | 'shadow'): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d')!;
+function basenameOf(url: string): string {
+  const idx = url.lastIndexOf('/');
+  return idx >= 0 ? url.slice(idx + 1) : url;
+}
 
-  // Dark gritty tattered quarantine rags + necrotic mottled flesh base (high survival-horror contrast!)
-  ctx.fillStyle =
-    variant === 'shadow' ? '#252a30' : variant === 'spitter' ? '#364232' : variant === 'bloodied' ? '#3f3632' : '#3a4036';
-  ctx.fillRect(0, 0, 256, 256);
-
-  let seed = variant === 'shadow' ? 401 : variant === 'spitter' ? 709 : variant === 'bloodied' ? 919 : 211;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-
-  // Mottled necrotic flesh patches & dark soot/grime cloth tears
-  for (let i = 0; i < 160; i++) {
-    const x = rand() * 256;
-    const y = rand() * 256;
-    const r = 6 + rand() * 22;
-    const dark = rand() > 0.38;
-    ctx.fillStyle = dark
-      ? `rgba(14, 16, 14, ${(0.28 + rand() * 0.34).toFixed(2)})`
-      : `rgba(128, 134, 114, ${(0.22 + rand() * 0.26).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Deep arterial bloodstains & visceral lacerations
-  const stainCount = variant === 'bloodied' ? 54 : 28;
-  for (let i = 0; i < stainCount; i++) {
-    const x = rand() * 256;
-    const y = rand() * 256;
-    const rw = 6 + rand() * 20;
-    const rh = 8 + rand() * 30;
-    ctx.fillStyle =
-      variant === 'spitter' && i % 3 === 0
-        ? `rgba(82, 148, 38, ${(0.45 + rand() * 0.32).toFixed(2)})`
-        : `rgba(104, 14, 14, ${(0.5 + rand() * 0.36).toFixed(2)})`;
-    ctx.beginPath();
-    ctx.ellipse(x, y, rw, rh, rand() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Jagged torn cloth & scar seams
-  ctx.strokeStyle = 'rgba(12, 10, 10, 0.58)';
-  ctx.lineWidth = 2.0;
-  for (let i = 0; i < 32; i++) {
-    ctx.beginPath();
-    const x = rand() * 256;
-    const y = rand() * 256;
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + (rand() - 0.5) * 48, y + (rand() - 0.5) * 48);
-    ctx.stroke();
-  }
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(3, 3);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+function normalizeActionKey(raw: string): ActorActionName {
+  const lower = raw.toLowerCase();
+  if (lower === 'idle' || lower === 'human_idle' || lower === 'zombie_idle' || lower === 'mutant_idle') return 'idle';
+  if (lower === 'walk' || lower === 'human_walk' || lower === 'zombie_walk') return 'walk';
+  if (lower === 'run' || lower === 'human_run' || lower === 'zombie_run' || lower === 'mutant_run') return 'run';
+  if (lower === 'crouch' || lower === 'crouchwalk' || lower === 'human_crouchwalk') return 'crouch';
+  if (lower === 'crouch_idle' || lower === 'crouchidle' || lower === 'human_crouchidle') return 'crouch_idle';
+  if (lower === 'reload' || lower === 'human_reload') return 'reload';
+  if (lower === 'bow' || lower === 'bowdraw' || lower === 'human_bowdraw') return 'bow';
+  if (lower === 'attack' || lower === 'zombie_attack' || lower === 'mutant_attack') return 'attack';
+  if (lower === 'roar' || lower === 'mutant_roar') return 'roar';
+  if (lower === 'death' || lower === 'human_death' || lower === 'zombie_death') return 'death';
+  return 'idle';
 }
 
 export class AssetLoader {
@@ -366,12 +436,15 @@ export class AssetLoader {
   private cdnPrefix: string;
 
   private gltfCache = new Map<string, GLTF>();
+  private gltfPending = new Map<string, Promise<GLTF>>();
+  private gltfUrlByObj = new WeakMap<GLTF, string>();
+  private sharedAnimClips = new Map<string, THREE.AnimationClip>();
+  private sharedAnimPromise: Promise<Map<string, THREE.AnimationClip>> | null = null;
+  private adaptedClipCache = new Map<string, THREE.AnimationClip>();
+
   private pbrCache = new Map<string, PBRTextureSet>();
   private weaponGeomCache = new Map<WorldWeaponModelId, THREE.BufferGeometry>();
-  private zombieTexCache = new Map<string, THREE.CanvasTexture>();
   private tacticalTexCache = new Map<string, THREE.CanvasTexture>();
-  private mergedHumanGeomCache = new Map<GLTF, THREE.BufferGeometry>();
-  private visorEmissiveMaskTex: THREE.CanvasTexture | null = null;
 
   // Shared per-archetype materials & geometries (slashes draw calls & material state switches!)
   private archetypeMatCache = new Map<string, THREE.MeshStandardMaterial>();
@@ -382,7 +455,8 @@ export class AssetLoader {
 
   private weaponSurfaceTex: THREE.CanvasTexture;
   private sharedWeaponMat: THREE.MeshStandardMaterial;
-  private sharedLaserMat: THREE.LineBasicMaterial;
+  private sharedLaserGeom: THREE.CylinderGeometry;
+  private sharedLaserMat: THREE.MeshBasicMaterial;
   private disposed = false;
 
   constructor(renderer: WebGPURenderer | THREE.WebGLRenderer) {
@@ -409,56 +483,90 @@ export class AssetLoader {
     });
     this.sharedWeaponMat.userData.sharedMaterial = true;
 
-    this.sharedLaserMat = new THREE.LineBasicMaterial({
-      color: 0xff2424,
+    // Sleek 1-DC additive cylinder sniper beam (unit length along +Z [0..1] so scale.z = distance!)
+    this.sharedLaserGeom = new THREE.CylinderGeometry(0.008, 0.008, 1, 5, 1, true);
+    this.sharedLaserGeom.rotateX(Math.PI / 2);
+    this.sharedLaserGeom.translate(0, 0, 0.5);
+    this.sharedLaserGeom.userData.sharedGeometry = true;
+
+    this.sharedLaserMat = new THREE.MeshBasicMaterial({
+      color: 0xff2828,
       transparent: true,
-      opacity: 0.62,
-      blending: THREE.AdditiveBlending
+      opacity: 0.54,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
     });
     this.sharedLaserMat.userData.sharedMaterial = true;
   }
 
-  private getZombieSkinTexture(variant: 'default' | 'spitter' | 'bloodied' | 'shadow'): THREE.CanvasTexture {
-    let tex = this.zombieTexCache.get(variant);
-    if (!tex) {
-      tex = createZombieSkinTexture(variant);
-      this.zombieTexCache.set(variant, tex);
-    }
-    return tex;
-  }
-
   /**
-   * Shared 128x128 non-mipmapped emissive mask with pure white strictly inside the zero-overlap
-   * visor UV cell [u: 0.0625..0.125, v: 0.1875..0.25], enabling glowing visors inside the single
-   * merged human SkinnedMesh with ZERO extra visor draw calls!
+   * Loads and caches the 18-clip shared in-place Mixamo animation pack once for all 12 character rigs.
    */
-  private getVisorEmissiveMask(): THREE.CanvasTexture {
-    if (this.visorEmissiveMaskTex) return this.visorEmissiveMaskTex;
-    const size = 128;
-    const c = document.createElement('canvas');
-    c.width = size;
-    c.height = size;
-    const ctx = c.getContext('2d')!;
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(8, 24, 8, 8); // Exact [0.0625..0.125, 0.1875..0.25] UV cell (flipY = false)
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.flipY = false;
-    tex.colorSpace = THREE.NoColorSpace;
-    tex.generateMipmaps = false;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.needsUpdate = true;
-    this.visorEmissiveMaskTex = tex;
-    return tex;
+  public loadSharedAnimations(): Promise<Map<string, THREE.AnimationClip>> {
+    if (this.sharedAnimPromise) return this.sharedAnimPromise;
+    this.sharedAnimPromise = (async () => {
+      try {
+        const gltf = await this.gltfLoader.loadAsync(this.resolveUrl(SHARED_ANIM_PACK_URL));
+        this.gltfCache.set(SHARED_ANIM_PACK_URL, gltf);
+        this.gltfUrlByObj.set(gltf, SHARED_ANIM_PACK_URL);
+        for (const clip of gltf.animations) {
+          this.sharedAnimClips.set(clip.name, clip);
+        }
+      } catch (err) {
+        console.warn('[AssetLoader] Failed to load shared Mixamo animation pack:', err);
+      }
+      return this.sharedAnimClips;
+    })();
+    return this.sharedAnimPromise;
   }
 
   /**
-   * Bakes a cached 512x512 photorealistic tactical albedo map ONCE per survivor / Purge Corps class
-   * directly from `soldier.glb`'s diffuse atlas — preserving all armor scratches, panel seams, and AO
-   * while remapping tan armor plates, crimson stripes, and honeycomb undersuit to distinct tactical palettes!
+   * Adapts a shared Mixamo AnimationClip ONCE per (modelFile, clipName):
+   * 1. Filters out bone tracks missing from the target skeleton (zero Three.js PropertyBinding warnings on 37-joint Mutant!).
+   * 2. Scales Hips vertical translation proportionally to `restHipsY / CLIP_REF_HIPS_Y` so every character (1.36m Eve -> 2.13m Maw)
+   *    keeps its feet planted cleanly on y = 0 during idle, locomotion, attacks, AND full-ground death collapse!
+   */
+  private getOrAdaptSharedClip(
+    modelKey: string,
+    clipName: string,
+    restHipsY: number,
+    boneNames: Set<string>
+  ): THREE.AnimationClip | null {
+    const cacheKey = `${modelKey}::${clipName}`;
+    const cached = this.adaptedClipCache.get(cacheKey);
+    if (cached) return cached;
+
+    const src = this.sharedAnimClips.get(clipName);
+    if (!src) return null;
+
+    const cloned = src.clone();
+    const ratio = THREE.MathUtils.clamp(restHipsY / CLIP_REF_HIPS_Y, 0.55, 1.45);
+    const kept: THREE.KeyframeTrack[] = [];
+
+    for (let i = 0; i < cloned.tracks.length; i++) {
+      const tr = cloned.tracks[i];
+      const dotIdx = tr.name.indexOf('.');
+      const nodeName = dotIdx >= 0 ? tr.name.slice(0, dotIdx) : tr.name;
+      if (!boneNames.has(nodeName)) continue;
+
+      if (tr.name.endsWith('.position') && nodeName.toLowerCase().includes('hips')) {
+        const vals = tr.values;
+        for (let k = 1; k < vals.length; k += 3) {
+          vals[k] *= ratio;
+        }
+      }
+      kept.push(tr);
+    }
+
+    cloned.tracks = kept;
+    this.adaptedClipCache.set(cacheKey, cloned);
+    return cloned;
+  }
+
+  /**
+   * Bakes a cached 512x512 photorealistic dark Aegis armor albedo map for Commander Vance ("The Warden")
+   * directly from Vanguard's diffuse atlas — preserving all armor scratches, panel seams, and AO!
    */
   private getOrBakeTacticalAlbedoTexture(
     srcMap: THREE.Texture | null | undefined,
@@ -551,23 +659,6 @@ export class AssetLoader {
 
     ctx.putImageData(imgData, 0, 0);
 
-    // Paint the merged visor UV island [0.064..0.123, 0.189..0.248] with crisp actor visor color!
-    const vx = Math.floor(0.064 * size);
-    const vy = Math.floor(0.189 * size);
-    const vw = Math.ceil((0.123 - 0.064) * size);
-    const vh = Math.ceil((0.248 - 0.189) * size);
-    const vr = (palette.visorHex >> 16) & 255;
-    const vg = (palette.visorHex >> 8) & 255;
-    const vb = palette.visorHex & 255;
-    const vGrad = ctx.createLinearGradient(vx, vy, vx, vy + vh);
-    vGrad.addColorStop(
-      0,
-      `rgb(${Math.min(255, Math.round(vr * 1.15))},${Math.min(255, Math.round(vg * 1.15))},${Math.min(255, Math.round(vb * 1.15))})`
-    );
-    vGrad.addColorStop(1, `rgb(${Math.round(vr * 0.68)},${Math.round(vg * 0.68)},${Math.round(vb * 0.68)})`);
-    ctx.fillStyle = vGrad;
-    ctx.fillRect(vx, vy, vw, vh);
-
     const tex = new THREE.CanvasTexture(c);
     tex.flipY = srcMap ? srcMap.flipY : false;
     tex.wrapS = srcMap ? srcMap.wrapS : THREE.RepeatWrapping;
@@ -577,141 +668,6 @@ export class AssetLoader {
     tex.needsUpdate = true;
     this.tacticalTexCache.set(palette.id, tex);
     return tex;
-  }
-
-  /**
-   * Merges `vanguard_visor` (109 verts, 2 bones: Neck+Head) directly into `vanguard_Mesh` (7,325 verts, 49 bones)
-   * ONCE per loaded GLTF so every human actor (Player + all 8 Purge Corps troopers) renders its body AND glowing
-   * helmet visor in 1 SINGLE SkinnedMesh draw call (saving 8-9 draw calls in full firefights!).
-   */
-  private getOrCreateMergedHumanGeometry(
-    gltf: GLTF,
-    bodyMesh: THREE.SkinnedMesh,
-    visorMesh: THREE.SkinnedMesh
-  ): THREE.BufferGeometry | null {
-    const cached = this.mergedHumanGeomCache.get(gltf);
-    if (cached) return cached;
-
-    const bg = bodyMesh.geometry;
-    const vg = visorMesh.geometry;
-    const bSkel = bodyMesh.skeleton;
-    const vSkel = visorMesh.skeleton;
-    if (!bg || !vg || !bSkel || !vSkel) return null;
-
-    const boneMap: number[] = [];
-    for (let i = 0; i < vSkel.bones.length; i++) {
-      const targetName = vSkel.bones[i].name;
-      const mapped = bSkel.bones.findIndex((b) => b.name === targetName);
-      if (mapped < 0) return null;
-      boneMap.push(mapped);
-    }
-
-    const useUint8Joints = bSkel.bones.length <= 255;
-
-    const buildNormalizedPart = (
-      src: THREE.BufferGeometry,
-      remapJoints: number[] | null,
-      remapVisorUv: boolean
-    ): THREE.BufferGeometry | null => {
-      const pos = src.getAttribute('position');
-      const nor = src.getAttribute('normal');
-      const uv = src.getAttribute('uv');
-      const si = src.getAttribute('skinIndex');
-      const sw = src.getAttribute('skinWeight');
-      const idx = src.getIndex();
-      if (!pos || !nor || !uv || !si || !sw || !idx) return null;
-
-      const count = pos.count;
-      const out = new THREE.BufferGeometry();
-
-      const posArr = new Float32Array(count * 3);
-      const norArr = new Float32Array(count * 3);
-      const uvArr = new Float32Array(count * 2);
-      const swArr = new Float32Array(count * 4);
-      const siArr = useUint8Joints ? new Uint8Array(count * 4) : new Uint16Array(count * 4);
-
-      let minU = Infinity;
-      let maxU = -Infinity;
-      let minV = Infinity;
-      let maxV = -Infinity;
-      if (remapVisorUv) {
-        for (let i = 0; i < count; i++) {
-          const u = uv.getX(i);
-          const v = uv.getY(i);
-          if (u < minU) minU = u;
-          if (u > maxU) maxU = u;
-          if (v < minV) minV = v;
-          if (v > maxV) maxV = v;
-        }
-      }
-      const spanU = Math.max(0.0001, maxU - minU);
-      const spanV = Math.max(0.0001, maxV - minV);
-
-      for (let i = 0; i < count; i++) {
-        posArr[i * 3] = pos.getX(i);
-        posArr[i * 3 + 1] = pos.getY(i);
-        posArr[i * 3 + 2] = pos.getZ(i);
-
-        norArr[i * 3] = nor.getX(i);
-        norArr[i * 3 + 1] = nor.getY(i);
-        norArr[i * 3 + 2] = nor.getZ(i);
-
-        if (remapVisorUv) {
-          // Place strictly inside zero-overlap UV cell [0.0625..0.125, 0.1875..0.25] with generous texel padding
-          uvArr[i * 2] = 0.074 + ((uv.getX(i) - minU) / spanU) * 0.04;
-          uvArr[i * 2 + 1] = 0.199 + ((uv.getY(i) - minV) / spanV) * 0.04;
-        } else {
-          uvArr[i * 2] = uv.getX(i);
-          uvArr[i * 2 + 1] = uv.getY(i);
-        }
-
-        swArr[i * 4] = sw.getX(i);
-        swArr[i * 4 + 1] = sw.getY(i);
-        swArr[i * 4 + 2] = sw.getZ(i);
-        swArr[i * 4 + 3] = sw.getW(i);
-
-        const j0 = si.getX(i);
-        const j1 = si.getY(i);
-        const j2 = si.getZ(i);
-        const j3 = si.getW(i);
-        siArr[i * 4] = remapJoints ? (remapJoints[j0] ?? 0) : j0;
-        siArr[i * 4 + 1] = remapJoints ? (remapJoints[j1] ?? 0) : j1;
-        siArr[i * 4 + 2] = remapJoints ? (remapJoints[j2] ?? 0) : j2;
-        siArr[i * 4 + 3] = remapJoints ? (remapJoints[j3] ?? 0) : j3;
-      }
-
-      const idxArr = new Uint16Array(idx.count);
-      for (let i = 0; i < idx.count; i++) {
-        idxArr[i] = idx.getX(i);
-      }
-
-      out.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-      out.setAttribute('normal', new THREE.BufferAttribute(norArr, 3));
-      out.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
-      out.setAttribute('skinIndex', new THREE.BufferAttribute(siArr, 4));
-      out.setAttribute('skinWeight', new THREE.BufferAttribute(swArr, 4));
-      out.setIndex(new THREE.BufferAttribute(idxArr, 1));
-      return out;
-    };
-
-    const bodyPart = buildNormalizedPart(bg, null, false);
-    const visorPart = buildNormalizedPart(vg, boneMap, true);
-    if (!bodyPart || !visorPart) {
-      bodyPart?.dispose();
-      visorPart?.dispose();
-      return null;
-    }
-
-    const merged = mergeGeometries([bodyPart, visorPart], false);
-    bodyPart.dispose();
-    visorPart.dispose();
-    if (!merged) return null;
-
-    merged.computeBoundingBox();
-    merged.computeBoundingSphere();
-    merged.userData.sharedGeometry = true;
-    this.mergedHumanGeomCache.set(gltf, merged);
-    return merged;
   }
 
   private getOrCreateArchetypeMaterial(
@@ -734,18 +690,19 @@ export class AssetLoader {
     colorHex: number,
     emissiveIntensity: number
   ): THREE.MeshStandardMaterial {
-    const key = `visor_${colorHex}_${emissiveIntensity.toFixed(2)}`;
+    const key = `visor_${colorHex.toString(16)}_${emissiveIntensity.toFixed(2)}`;
     let mat = this.visorMatCache.get(key);
     if (!mat) {
       mat = origMat ? origMat.clone() : new THREE.MeshStandardMaterial();
       mat.map = null;
       mat.metalnessMap = null;
       mat.roughnessMap = null;
+      mat.normalMap = null;
       mat.color.setHex(colorHex);
       mat.emissive.setHex(colorHex);
       mat.emissiveIntensity = emissiveIntensity;
-      mat.roughness = 0.22;
-      mat.metalness = 0.68;
+      mat.roughness = 0.2;
+      mat.metalness = 0.72;
       mat.userData.sharedMaterial = true;
       this.visorMatCache.set(key, mat);
     }
@@ -761,7 +718,7 @@ export class AssetLoader {
     let mat = this.hitFlashMatCache.get(flashKey);
     if (!mat) {
       mat = baseMat.clone();
-      mat.emissiveMap = null; // Flash full body cleanly rather than only the visor mask
+      mat.emissiveMap = null;
       const flashHex = variant === 'acid' ? 0x3b7a14 : variant === 'spark' ? 0x8a5e18 : 0x7a1212;
       mat.emissive.setHex(flashHex);
       mat.emissiveIntensity = 0.72;
@@ -830,21 +787,22 @@ export class AssetLoader {
   }
 
   /**
-   * Pulses Commander Vance's ("The Warden") shoulder exhaust vents bright incandescent orange
+   * Pulses Commander Vance's ("The Warden") recessed thermal vent core slats incandescent molten orange
    * during his 2.6s overheating weakspot window.
    */
   public setWardenVentOverheat(actor: RiggedActorInstance, overheating: boolean): void {
-    if (!actor.ventMesh) return;
-    const mat = actor.ventMesh.material as THREE.MeshStandardMaterial;
+    const targetMesh = actor.ventCoreMesh ?? actor.ventMesh;
+    if (!targetMesh) return;
+    const mat = targetMesh.material as THREE.MeshStandardMaterial;
     if (!mat || !mat.emissive) return;
     if (overheating) {
-      mat.color.setHex(0xff8822);
-      mat.emissive.setHex(0xff4400);
-      mat.emissiveIntensity = 3.6;
+      mat.color.setHex(0xff7722);
+      mat.emissive.setHex(0xff3b00);
+      mat.emissiveIntensity = 3.2;
     } else {
-      mat.color.setHex(0x6e3522);
-      mat.emissive.setHex(0xc83208);
-      mat.emissiveIntensity = 1.1;
+      mat.color.setHex(0x4a2216);
+      mat.emissive.setHex(0x8a1e08);
+      mat.emissiveIntensity = 0.65;
     }
   }
 
@@ -870,10 +828,31 @@ export class AssetLoader {
 
   public async loadGLTF(relativePath: string): Promise<GLTF> {
     const cached = this.gltfCache.get(relativePath);
-    if (cached) return cached;
-    const gltf = await this.gltfLoader.loadAsync(this.resolveUrl(relativePath));
-    this.gltfCache.set(relativePath, gltf);
-    return gltf;
+    if (cached) {
+      if (relativePath.includes('assets/models/') && !relativePath.endsWith('mixamo_anims_shared.glb')) {
+        await this.loadSharedAnimations();
+      }
+      return cached;
+    }
+
+    let pending = this.gltfPending.get(relativePath);
+    if (!pending) {
+      const isCharacterModel =
+        relativePath.includes('assets/models/') && !relativePath.endsWith('mixamo_anims_shared.glb');
+      pending = (async () => {
+        const animPromise = isCharacterModel ? this.loadSharedAnimations() : Promise.resolve(this.sharedAnimClips);
+        const [gltf] = await Promise.all([this.gltfLoader.loadAsync(this.resolveUrl(relativePath)), animPromise]);
+        if (isCharacterModel) {
+          mergeSameMaterialSkinnedMeshes(gltf.scene);
+        }
+        this.gltfCache.set(relativePath, gltf);
+        this.gltfUrlByObj.set(gltf, relativePath);
+        this.gltfPending.delete(relativePath);
+        return gltf;
+      })();
+      this.gltfPending.set(relativePath, pending);
+    }
+    return pending;
   }
 
   public loadPBRSet(name: string, repeatX = 1, repeatY = 1): PBRTextureSet {
@@ -901,14 +880,15 @@ export class AssetLoader {
   }
 
   /**
-   * Clones a rigged Mixamo GLB via SkeletonUtils.clone() so bone bindings stay independent,
-   * shares cached per-archetype MeshStandardMaterials across actors of the same class (0 clones per spawn!),
-   * locates Mixamo upper-body bones by suffix, and compensates Mixamo's 0.01 cm root scale with a 100x socket scale.
+   * Clones a unified meter-scale (+Z forward) Mixamo GLB via SkeletonUtils.clone(),
+   * shares cached per-archetype PBR materials (0 material clones per spawn!),
+   * binds all 18 real in-place mocap clips from `mixamo_anims_shared.glb` with proportional Hips grounding,
+   * and exposes `playAction(name, fadeSec, loopOnce)` + 1:1 meter-scale `weaponSocket`.
    */
   public instantiateRiggedActor(
     gltf: GLTF,
     options: {
-      tint: number;
+      tint?: number;
       emissive?: number;
       emissiveIntensity?: number;
       scale?: number;
@@ -917,29 +897,66 @@ export class AssetLoader {
       metalness?: number;
       castShadow?: boolean;
       isZombie?: boolean;
+      archetype?: ActorArchetype;
       zombieVariant?: 'default' | 'spitter' | 'bloodied' | 'shadow';
       visorColor?: number;
       visorEmissiveIntensity?: number;
       shareMaterials?: boolean;
+      preserveOriginalTextures?: boolean;
+      stripTinySubmeshes?: boolean;
+      modelUrl?: string;
     }
   ): RiggedActorInstance {
+    const modelUrl = options.modelUrl ?? this.gltfUrlByObj.get(gltf) ?? 'unknown.glb';
+    const modelFile = basenameOf(modelUrl);
+    const groundOffsetY = MODEL_GROUND_OFFSETS[modelFile] ?? 0.0;
+    const archetype: ActorArchetype =
+      options.archetype ??
+      (options.isZombie
+        ? modelFile === 'zombie_brute.glb' || modelFile === 'boss_specimen0.glb'
+          ? 'mutant'
+          : 'zombie'
+        : 'human');
+
     const root = new THREE.Group();
+    // Unified Leeoo Mixamo rigs natively face +Z (matching Math.atan2(dx, dz) world-forward!)
+    root.userData.forwardSign = 1;
+
     const cloned = SkeletonUtils.clone(gltf.scene);
+    const baseScale = options.scale ?? 1.0;
     if (options.scaleVec) {
       cloned.scale.set(options.scaleVec[0], options.scaleVec[1], options.scaleVec[2]);
+      cloned.position.y = groundOffsetY * options.scaleVec[1];
     } else {
-      cloned.scale.setScalar(options.scale ?? 1.0);
+      cloned.scale.setScalar(baseScale);
+      cloned.position.y = groundOffsetY * baseScale;
     }
-    cloned.rotation.y = Math.PI;
     root.add(cloned);
 
+    // Pre-sum total triangle count so spawned non-boss enemies can strip tiny (<12%) cosmetic submeshes (e.g. eye/drool scraps -> -1 DC!)
+    let totalActorTris = 0;
+    if (options.stripTinySubmeshes) {
+      cloned.traverse((obj) => {
+        if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
+          const sm = obj as THREE.SkinnedMesh;
+          const idx = sm.geometry?.index;
+          const pos = sm.geometry?.getAttribute('position');
+          totalActorTris += idx ? idx.count / 3 : pos ? pos.count / 3 : 0;
+        }
+      });
+    }
+
     const shareMaterials = options.shareMaterials ?? true;
+    const preserveOrig = options.preserveOriginalTextures ?? !options.isZombie;
     const meshes: THREE.SkinnedMesh[] = [];
     const materials: THREE.Material[] = [];
     const baseMaterials: THREE.Material[] = [];
     const materialKeys: string[] = [];
+    const boneNames = new Set<string>();
 
+    let hipsBone: THREE.Bone | null = null;
     let rightHandBone: THREE.Bone | null = null;
+    let leftHandBone: THREE.Bone | null = null;
     let headBone: THREE.Bone | null = null;
     let spineBone: THREE.Bone | null = null;
     let spine2Bone: THREE.Bone | null = null;
@@ -947,21 +964,20 @@ export class AssetLoader {
     let leftForeArmBone: THREE.Bone | null = null;
     let rightArmBone: THREE.Bone | null = null;
     let rightForeArmBone: THREE.Bone | null = null;
-    let bodyMesh: THREE.SkinnedMesh | null = null;
-    let visorMesh: THREE.SkinnedMesh | null = null;
     let sourceDiffuseMap: THREE.Texture | null = null;
 
-    const rough = options.roughness ?? 0.86;
-    const metal = options.metalness ?? 0.08;
+    const tintHex = options.tint ?? 0xffffff;
     const emHex = options.emissive ?? 0x000000;
-    const emInt = options.emissive !== undefined ? (options.emissiveIntensity ?? 0.04) : 0.0;
-    const zVar = options.zombieVariant ?? 'default';
+    const emInt = options.emissive !== undefined ? (options.emissiveIntensity ?? 0.0) : 0.0;
 
     cloned.traverse((obj) => {
       if ((obj as THREE.Bone).isBone) {
         const bone = obj as THREE.Bone;
         const bn = bone.name;
+        boneNames.add(bn);
+        if (bn.endsWith('Hips') && !hipsBone) hipsBone = bone;
         if (bn.endsWith('RightHand') && !rightHandBone) rightHandBone = bone;
+        if (bn.endsWith('LeftHand') && !leftHandBone) leftHandBone = bone;
         if (bn.endsWith('Head') && !headBone) headBone = bone;
         if (bn.endsWith('Spine1') && !spineBone) spineBone = bone;
         if (bn.endsWith('Spine2') && !spine2Bone) spine2Bone = bone;
@@ -970,56 +986,76 @@ export class AssetLoader {
         if (bn.endsWith('RightArm') && !rightArmBone) rightArmBone = bone;
         if (bn.endsWith('RightForeArm') && !rightForeArmBone) rightForeArmBone = bone;
       }
+
       if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
         const sm = obj as THREE.SkinnedMesh;
-        const isVisorSubmesh = sm.name.toLowerCase().includes('visor');
-        if (isVisorSubmesh) {
-          visorMesh = sm;
-        } else if (!bodyMesh) {
-          bodyMesh = sm;
-        }
-        // Hide sleek helmet visor on zombies so they look organic/horrific and immediately save 12-18 DC!
-        if (options.isZombie && isVisorSubmesh) {
-          sm.visible = false;
-          sm.castShadow = false;
-          sm.receiveShadow = false;
-        }
+        const smLower = sm.name.toLowerCase();
+        const isVisorSubmesh = smLower.includes('visor');
+
         // Mark template geometry shared so disposeObjectHierarchy never destroys the cached GLTF geometry
         if (sm.geometry) {
           sm.geometry.userData.sharedGeometry = true;
         }
-        sm.castShadow = (options.castShadow ?? true) && !isVisorSubmesh;
-        sm.receiveShadow = !(options.isZombie && isVisorSubmesh);
-        sm.frustumCulled = false;
-        meshes.push(sm);
 
         const origMat = sm.material as THREE.MeshStandardMaterial;
+        const idx = sm.geometry?.index;
+        const pos = sm.geometry?.getAttribute('position');
+        const smTris = idx ? idx.count / 3 : pos ? pos.count / 3 : 0;
+
+        // Cull zero-opacity helper layers (Yaku 'yifu') and tiny (<12%) cosmetic enemy scraps (Parasite 76-tri BLEND layer -> -1 DC!)
+        const isZeroOpacityHelper = Boolean(origMat && origMat.transparent && origMat.opacity < 0.02);
+        const isTinyCosmeticEnemyMesh =
+          Boolean(options.stripTinySubmeshes) &&
+          totalActorTris > 0 &&
+          smTris < totalActorTris * 0.12 &&
+          !isVisorSubmesh &&
+          !smLower.includes('head') &&
+          !smLower.includes('body');
+
+        if (isZeroOpacityHelper || isTinyCosmeticEnemyMesh) {
+          sm.visible = false;
+          sm.castShadow = false;
+          sm.receiveShadow = false;
+          meshes.push(sm);
+          baseMaterials.push(origMat);
+          materialKeys.push(`${modelFile}_hidden`);
+          return;
+        }
+
         if (!isVisorSubmesh && origMat?.map && !sourceDiffuseMap) {
           sourceDiffuseMap = origMat.map;
         }
+
+        sm.castShadow = (options.castShadow ?? false) && !isVisorSubmesh;
+        sm.receiveShadow = !isVisorSubmesh;
+        sm.frustumCulled = false;
+        meshes.push(sm);
 
         let assignedMat: THREE.MeshStandardMaterial;
         let matKey: string;
 
         if (isVisorSubmesh && !options.isZombie && options.visorColor !== undefined) {
-          matKey = `visor_${options.visorColor}_${(options.visorEmissiveIntensity ?? 1.2).toFixed(2)}`;
+          matKey = `visor_${options.visorColor.toString(16)}_${(options.visorEmissiveIntensity ?? 1.8).toFixed(2)}`;
           assignedMat = this.getOrCreateVisorMaterial(
             origMat,
             options.visorColor,
-            options.visorEmissiveIntensity ?? 1.2
+            options.visorEmissiveIntensity ?? 1.8
           );
         } else if (options.isZombie) {
-          matKey = `z_${zVar}_${options.tint.toString(16)}`;
+          // Preserve each zombie GLB's genuine high-res PBR diffuse & normal maps, while clamping shiny Mixamo specular
+          // so dark-skinned Maw/Yaku/Warzombie look gritty matte horror instead of wet plastic!
+          matKey = `z_${modelFile}_${origMat?.name ?? sm.name}_${tintHex.toString(16)}`;
           const configureZombie = (m: THREE.MeshStandardMaterial) => {
-            // Gritty matte necrotic skin + tattered bloodstained quarantine cloth (ZERO neon plastic glow!)
-            m.map = this.getZombieSkinTexture(zVar);
-            m.metalnessMap = null;
-            m.roughnessMap = null;
-            m.color = new THREE.Color(options.tint);
-            m.roughness = 0.96;
-            m.metalness = 0.02;
-            m.emissive = new THREE.Color(0x000000);
-            m.emissiveIntensity = 0.0;
+            m.color.setHex(tintHex);
+            if (!m.roughnessMap) {
+              m.roughness = Math.max(m.roughness ?? 0.85, 0.86);
+              m.metalness = Math.min(m.metalness ?? 0.04, 0.06);
+            } else {
+              m.roughness = Math.max(m.roughness, 0.78);
+              m.metalness = Math.min(m.metalness, 0.12);
+            }
+            m.emissive.setHex(emHex);
+            m.emissiveIntensity = emInt;
           };
           assignedMat = shareMaterials
             ? this.getOrCreateArchetypeMaterial(origMat, matKey, configureZombie)
@@ -1029,14 +1065,17 @@ export class AssetLoader {
                 return c;
               })();
         } else {
-          matKey = `h_${sm.name}_${options.tint.toString(16)}_${rough.toFixed(2)}_${metal.toFixed(2)}_${emHex.toString(16)}_${emInt.toFixed(2)}`;
+          // Human rigs (Playable Survivors preserve natural PBR textures at 0xffffff; Purge Corps receive dark Aegis tint)
+          const effTint = preserveOrig ? 0xffffff : tintHex;
+          matKey = `h_${modelFile}_${origMat?.name ?? sm.name}_${effTint.toString(16)}_${emHex.toString(16)}`;
           const configureHuman = (m: THREE.MeshStandardMaterial) => {
-            // Matte tactical Kevlar & woven ripstop gear (no linear white lerp washout!)
-            m.color = new THREE.Color(options.tint);
-            m.emissive = new THREE.Color(emHex);
+            m.color.setHex(effTint);
+            if (!m.roughnessMap) {
+              m.roughness = Math.max(m.roughness ?? 0.75, 0.72);
+              m.metalness = Math.min(m.metalness ?? 0.1, 0.18);
+            }
+            m.emissive.setHex(emHex);
             m.emissiveIntensity = emInt;
-            m.roughness = rough;
-            m.metalness = metal;
           };
           assignedMat = shareMaterials
             ? this.getOrCreateArchetypeMaterial(origMat, matKey, configureHuman)
@@ -1056,65 +1095,213 @@ export class AssetLoader {
       }
     });
 
-    // Merge vanguard_visor into vanguard_Mesh on ALL human actors (1 SkinnedMesh DC instead of 2; saves 8-9 DC!)
-    let visorMerged = false;
-    if (!options.isZombie && bodyMesh && visorMesh) {
-      const mergedGeom = this.getOrCreateMergedHumanGeometry(gltf, bodyMesh, visorMesh);
-      if (mergedGeom) {
-        (bodyMesh as THREE.SkinnedMesh).geometry = mergedGeom;
-        (visorMesh as THREE.SkinnedMesh).visible = false;
-        (visorMesh as THREE.SkinnedMesh).castShadow = false;
-        (visorMesh as THREE.SkinnedMesh).receiveShadow = false;
-        visorMerged = true;
-      }
-    }
-
+    // True 1:1 world-meter weapon socket on RightHand (inverse-scaled by 1/baseScale so Elena 1.24x / Jax 1.07x stay 1:1!)
     let weaponSocket: THREE.Group | null = null;
     if (rightHandBone && !options.isZombie) {
+      const invScale = 1 / Math.max(0.1, baseScale);
       weaponSocket = new THREE.Group();
       weaponSocket.name = 'weaponSocket';
-      // Mixamo Character root has scale 0.01 (cm -> m), so bone local space is 100x centimeters!
-      weaponSocket.scale.setScalar(100);
-      weaponSocket.position.set(1.0, 12.0, 2.5);
-      // RightHand +Y points forward down the forearm when arm is aimed -> rotate -90 deg X so weapon +Z points straight forward!
-      weaponSocket.rotation.set(-Math.PI * 0.48, 0.04, -0.06);
+      weaponSocket.scale.setScalar(invScale);
+      weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
+      weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
       (rightHandBone as THREE.Bone).add(weaponSocket);
     }
 
+    // Bind real in-place mocap clips from `mixamo_anims_shared.glb`
     const mixer = new THREE.AnimationMixer(cloned);
     const actions: Record<string, THREE.AnimationAction> = {};
-    for (const clip of gltf.animations) {
-      actions[clip.name] = mixer.clipAction(clip);
-    }
-    if (actions.Idle) {
-      actions.Idle.play();
-    } else if (gltf.animations[0]) {
-      actions[gltf.animations[0].name].play();
+    const restHipsY = hipsBone ? (hipsBone as THREE.Bone).position.y : 0.96;
+
+    const clipPairs: Array<[ActorActionName, string, number?]> =
+      archetype === 'human'
+        ? [
+            ['idle', 'Human_Idle', 1.0],
+            ['walk', 'Human_Walk', 1.05],
+            ['run', 'Human_Run', 1.05],
+            ['crouch', 'Human_CrouchWalk', 1.0],
+            ['crouch_idle', 'Human_CrouchIdle', 1.0],
+            ['reload', 'Human_Reload', 1.35],
+            ['bow', 'Human_BowDraw', 1.15],
+            ['death', 'Human_Death', 1.50]
+          ]
+        : archetype === 'mutant'
+        ? [
+            ['idle', 'Mutant_Idle', 1.0],
+            ['walk', 'Zombie_Walk', 0.92],
+            ['run', 'Mutant_Run', 1.12],
+            ['attack', 'Mutant_Attack', 1.55],
+            ['roar', 'Mutant_Roar', 1.4],
+            ['death', 'Zombie_Death', 1.50]
+          ]
+        : [
+            ['idle', 'Zombie_Idle', 1.0],
+            ['walk', 'Zombie_Walk', 1.0],
+            ['run', 'Zombie_Run', 1.25],
+            ['attack', 'Mutant_Attack', 1.65],
+            ['roar', 'Mutant_Roar', 1.45],
+            ['death', 'Zombie_Death', 1.50]
+          ];
+
+    for (const [key, clipName, defaultTimeScale] of clipPairs) {
+      const adapted = this.getOrAdaptSharedClip(modelFile, clipName, restHipsY, boneNames);
+      if (adapted) {
+        const act = mixer.clipAction(adapted);
+        if (defaultTimeScale && defaultTimeScale !== 1.0) {
+          act.timeScale = defaultTimeScale;
+        }
+        actions[key] = act;
+      }
     }
 
-    return {
+    // Fallback to any embedded GLTF clips if shared pack hasn't loaded
+    if (Object.keys(actions).length === 0 && gltf.animations.length > 0) {
+      for (const clip of gltf.animations) {
+        actions[clip.name] = mixer.clipAction(clip);
+        actions[clip.name.toLowerCase()] = actions[clip.name];
+      }
+    }
+
+    // Backward-compatible capitalized aliases for existing callers (PlayerController, main.ts)
+    if (actions.idle) actions.Idle = actions.idle;
+    if (actions.walk) actions.Walk = actions.walk;
+    if (actions.run) actions.Run = actions.run;
+
+    let oneShotActive = false;
+    let desiredLoopAction: ActorActionName = 'idle';
+
+    const actor: RiggedActorInstance = {
       root,
       model: cloned,
       mixer,
       actions,
+      idleAction: actions.idle ?? null,
+      walkAction: actions.walk ?? null,
+      runAction: actions.run ?? null,
+      activeAction: null,
+      currentActionName: 'idle',
+      isDeadAnim: false,
+      playAction: (rawName, fadeSec, loopOnce, forceInterrupt = false) => {
+        const key = normalizeActionKey(rawName);
+        if (actor.isDeadAnim) return false;
+
+        const targetAction = actor.actions[key];
+        if (!targetAction) return false;
+
+        const isDeath = key === 'death';
+        const isOneShot = isDeath || loopOnce === true || (loopOnce === undefined && (key === 'attack' || key === 'roar'));
+
+        if (isDeath) {
+          actor.isDeadAnim = true;
+          oneShotActive = true;
+          const prev = actor.activeAction;
+          targetAction.reset();
+          targetAction.setLoop(THREE.LoopOnce, 1);
+          targetAction.clampWhenFinished = true;
+          targetAction.enabled = true;
+          if (prev && prev !== targetAction) {
+            prev.crossFadeTo(targetAction, fadeSec ?? 0.14, false);
+          }
+          targetAction.play();
+          actor.activeAction = targetAction;
+          actor.currentActionName = 'death';
+          return true;
+        }
+
+        if (isOneShot) {
+          oneShotActive = true;
+          const prev = actor.activeAction;
+          targetAction.reset();
+          targetAction.setLoop(THREE.LoopOnce, 1);
+          targetAction.clampWhenFinished = false;
+          targetAction.enabled = true;
+          if (prev && prev !== targetAction) {
+            prev.crossFadeTo(targetAction, fadeSec ?? 0.10, false);
+          }
+          targetAction.play();
+          actor.activeAction = targetAction;
+          actor.currentActionName = key;
+          return true;
+        }
+
+        // Looping locomotion / stance action
+        desiredLoopAction = key;
+        if (oneShotActive && !forceInterrupt) {
+          return false;
+        }
+        oneShotActive = false;
+
+        if (actor.activeAction === targetAction && targetAction.isRunning()) {
+          return true;
+        }
+
+        const prev = actor.activeAction;
+        targetAction.reset();
+        targetAction.setLoop(THREE.LoopRepeat, Infinity);
+        targetAction.clampWhenFinished = false;
+        targetAction.enabled = true;
+        if (prev && prev !== targetAction) {
+          prev.crossFadeTo(targetAction, fadeSec ?? 0.16, false);
+        } else {
+          targetAction.fadeIn(fadeSec ?? 0.14);
+        }
+        targetAction.play();
+        actor.activeAction = targetAction;
+        actor.currentActionName = key;
+        return true;
+      },
       weaponSocket,
+      hipsBone,
       headBone,
       spineBone,
       spine2Bone,
       leftArmBone,
       leftForeArmBone,
+      leftHandBone,
       rightArmBone,
       rightForeArmBone,
+      rightHandBone,
       meshes,
       materials,
       baseMaterials,
       materialKeys,
+      archetype,
+      modelUrl,
+      baseScale,
+      groundOffsetY,
       isZombie: options.isZombie,
       hasShield: false,
-      visorMerged,
+      visorMerged: false,
       sourceDiffuseMap,
       hitFlashActive: null
     };
+
+    // Smoothly return to desired locomotion loop when a non-death one-shot ('attack' / 'roar' / 'reload') completes
+    mixer.addEventListener('finished', (evt: { action: THREE.AnimationAction }) => {
+      if (actor.isDeadAnim) return;
+      if (evt.action === actor.activeAction) {
+        oneShotActive = false;
+        const resumeAct = actor.actions[desiredLoopAction] ?? actor.actions.idle;
+        if (resumeAct && resumeAct !== evt.action) {
+          resumeAct.reset();
+          resumeAct.setLoop(THREE.LoopRepeat, Infinity);
+          resumeAct.clampWhenFinished = false;
+          resumeAct.enabled = true;
+          evt.action.crossFadeTo(resumeAct, 0.16, false);
+          resumeAct.play();
+          actor.activeAction = resumeAct;
+          actor.currentActionName = desiredLoopAction;
+        }
+      }
+    });
+
+    // Start cleanly in idle
+    if (actor.actions.idle) {
+      actor.actions.idle.play();
+      actor.activeAction = actor.actions.idle;
+      actor.currentActionName = 'idle';
+    }
+
+    return actor;
   }
 
   /**
@@ -1125,7 +1312,6 @@ export class AssetLoader {
     const cached = this.weaponGeomCache.get(weaponId);
     if (cached) return cached;
 
-    // Realistic tactical palette (vertex-color multipliers over brushed gunmetal surface texture)
     const STEEL = 0x3b424b;
     const DARK_STEEL = 0x22272d;
     const POLYMER = 0x24282d;
@@ -1139,147 +1325,101 @@ export class AssetLoader {
     const parts: THREE.BufferGeometry[] = [];
 
     if (weaponId === 'm4a1') {
-      // M4A1 SOPMOD Carbine: forged upper/lower receiver, vented quad-rail + FDE rail covers,
-      // angled foregrip, curved 30-rd STANAG mag, SOPMOD crane stock, EOTech optic + PEQ-15, flash hider
       parts.push(
-        // Upper & lower receiver + magwell
         xformGeom(new THREE.BoxGeometry(0.056, 0.072, 0.24), 0, 0.012, 0.0, 0, 0, 0, STEEL),
         xformGeom(new THREE.BoxGeometry(0.048, 0.042, 0.16), 0, -0.036, 0.03, 0, 0, 0, DARK_STEEL),
-        // Full-length top Picatinny rail
         xformGeom(new THREE.BoxGeometry(0.028, 0.014, 0.50), 0, 0.053, 0.13, 0, 0, 0, DARK_STEEL),
-        // Quad-rail handguard + FDE side rail panels
         xformGeom(new THREE.BoxGeometry(0.052, 0.056, 0.25), 0, 0.014, 0.26, 0, 0, 0, DARK_STEEL),
         xformGeom(new THREE.BoxGeometry(0.062, 0.026, 0.21), 0, 0.012, 0.26, 0, 0, 0, FDE),
-        // PEQ-15 tactical laser module on forward top rail
         xformGeom(new THREE.BoxGeometry(0.044, 0.026, 0.085), 0.008, 0.056, 0.32, 0, 0, 0, FDE),
-        // Angled vertical foregrip
         xformGeom(new THREE.BoxGeometry(0.030, 0.088, 0.038), 0, -0.056, 0.27, 0.18, 0, 0, POLYMER),
-        // Free-float barrel + gas block + muzzle compensator
         xformGeom(new THREE.CylinderGeometry(0.011, 0.013, 0.30, 8), 0, 0.016, 0.50, Math.PI / 2, 0, 0, DARK_STEEL),
         xformGeom(new THREE.BoxGeometry(0.026, 0.044, 0.026), 0, 0.030, 0.42, 0, 0, 0, DARK_STEEL),
         xformGeom(new THREE.CylinderGeometry(0.018, 0.017, 0.085, 8), 0, 0.016, 0.67, Math.PI / 2, 0, 0, STEEL),
-        // Buffer tube + SOPMOD crane stock + rubber buttpad
         xformGeom(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 8), 0, 0.018, -0.21, Math.PI / 2, 0, 0, STEEL),
         xformGeom(new THREE.BoxGeometry(0.056, 0.112, 0.16), 0, -0.012, -0.27, 0, 0, 0, POLYMER),
         xformGeom(new THREE.BoxGeometry(0.042, 0.118, 0.024), 0, -0.014, -0.355, 0, 0, 0, DARK_STEEL),
-        // Curved 30-rd STANAG magazine (two-segment curve)
         xformGeom(new THREE.BoxGeometry(0.030, 0.10, 0.064), 0, -0.095, 0.068, 0.10, 0, 0, STEEL),
         xformGeom(new THREE.BoxGeometry(0.029, 0.095, 0.062), 0, -0.175, 0.086, 0.24, 0, 0, STEEL),
-        // Ergonomic pistol grip + trigger guard
         xformGeom(new THREE.BoxGeometry(0.032, 0.108, 0.044), 0, -0.084, -0.072, -0.30, 0, 0, POLYMER),
         xformGeom(new THREE.BoxGeometry(0.016, 0.008, 0.065), 0, -0.068, -0.01, 0, 0, 0, DARK_STEEL),
-        // EOTech EXPS holographic optic hood + sapphire window tint + rear iron sight
         xformGeom(new THREE.BoxGeometry(0.046, 0.048, 0.088), 0, 0.080, 0.03, 0, 0, 0, DARK_STEEL),
         xformGeom(new THREE.BoxGeometry(0.034, 0.030, 0.012), 0, 0.084, 0.065, 0, 0, 0, LENS),
         xformGeom(new THREE.BoxGeometry(0.026, 0.032, 0.022), 0, 0.070, -0.08, 0, 0, 0, DARK_STEEL)
       );
     } else if (weaponId === 'benelli_m4') {
-      // Benelli M4 Super 90 14": heavy receiver, top ghost-ring rail, 14" barrel + full tubular mag,
-      // barrel clamp, stand-off breacher choke, ribbed forend, 4-shell crimson/brass side saddle, M1014 stock
       parts.push(
-        // Heavy machined receiver + Picatinny rail + ghost-ring sight
         xformGeom(new THREE.BoxGeometry(0.056, 0.074, 0.26), 0, 0.006, 0.02, 0, 0, 0, STEEL),
         xformGeom(new THREE.BoxGeometry(0.026, 0.012, 0.18), 0, 0.047, 0.02, 0, 0, 0, DARK_STEEL),
         xformGeom(new THREE.BoxGeometry(0.032, 0.028, 0.026), 0, 0.058, -0.06, 0, 0, 0, DARK_STEEL),
-        // 14" heavy barrel + stand-off breacher muzzle choke + front post sight
         xformGeom(new THREE.CylinderGeometry(0.016, 0.017, 0.58, 8), 0, 0.024, 0.42, Math.PI / 2, 0, 0, DARK_STEEL),
         xformGeom(new THREE.CylinderGeometry(0.021, 0.019, 0.055, 8), 0, 0.024, 0.72, Math.PI / 2, 0, 0, STEEL),
         xformGeom(new THREE.BoxGeometry(0.016, 0.034, 0.024), 0, 0.048, 0.66, 0, 0, 0, DARK_STEEL),
-        // Under-barrel full-length tubular magazine + clamp
         xformGeom(new THREE.CylinderGeometry(0.014, 0.014, 0.50, 8), 0, -0.010, 0.39, Math.PI / 2, 0, 0, STEEL),
         xformGeom(new THREE.BoxGeometry(0.036, 0.052, 0.024), 0, 0.007, 0.56, 0, 0, 0, DARK_STEEL),
-        // Ribbed polymer forend shroud
         xformGeom(new THREE.BoxGeometry(0.054, 0.056, 0.24), 0, -0.010, 0.28, 0, 0, 0, POLYMER),
-        // 4-shell tactical side-saddle carrier on left receiver wall
         xformGeom(new THREE.BoxGeometry(0.012, 0.042, 0.115), 0.034, 0.006, 0.02, 0, 0, 0, POLYMER),
         xformGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.044, 6), 0.040, 0.008, -0.015, 0, 0, 0, SHELL_RED),
         xformGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.044, 6), 0.040, 0.008, 0.012, 0, 0, 0, SHELL_RED),
         xformGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.044, 6), 0.040, 0.008, 0.039, 0, 0, 0, SHELL_RED),
         xformGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.044, 6), 0.040, 0.008, 0.066, 0, 0, 0, SHELL_RED),
         xformGeom(new THREE.BoxGeometry(0.014, 0.014, 0.105), 0.040, 0.030, 0.025, 0, 0, 0, BRASS),
-        // Pistol grip + M1014 skeletonized telescoping stock + cheek riser + recoil pad
         xformGeom(new THREE.BoxGeometry(0.034, 0.105, 0.046), 0, -0.072, -0.10, -0.34, 0, 0, POLYMER),
         xformGeom(new THREE.CylinderGeometry(0.016, 0.016, 0.26, 8), 0, -0.004, -0.23, Math.PI / 2, 0, 0, STEEL),
         xformGeom(new THREE.BoxGeometry(0.044, 0.052, 0.14), 0, 0.014, -0.26, 0, 0, 0, POLYMER),
         xformGeom(new THREE.BoxGeometry(0.046, 0.125, 0.065), 0, -0.026, -0.35, 0.06, 0, 0, POLYMER)
       );
     } else if (weaponId === 'compound_bow') {
-      // Tactical Compound Bow: cutaway aluminum riser, ergonomic grip, forward stabilizer,
-      // split swept upper & lower carbon limbs, twin anodized eccentric cams, taut bowstring + cables,
-      // sight housing, and nocked carbon hunting arrow with broadhead & fletching!
       parts.push(
-        // Machined cutaway riser (upper & lower vertical struts + grip block)
         xformGeom(new THREE.BoxGeometry(0.032, 0.20, 0.054), 0, -0.04, 0.02, 0, 0, 0, POLYMER),
         xformGeom(new THREE.BoxGeometry(0.034, 0.18, 0.046), 0, 0.14, 0.035, 0.14, 0, 0, STEEL),
         xformGeom(new THREE.BoxGeometry(0.034, 0.18, 0.046), 0, -0.20, 0.015, -0.14, 0, 0, STEEL),
-        // Sight ring housing + arrow rest
         xformGeom(new THREE.TorusGeometry(0.032, 0.007, 6, 12), 0.032, 0.065, 0.09, 0, 0, 0, DARK_STEEL),
-        // Forward vibration stabilizer rod + weighted damper tip
         xformGeom(new THREE.CylinderGeometry(0.010, 0.012, 0.24, 8), 0, -0.085, 0.16, Math.PI / 2, 0, 0, DARK_STEEL),
         xformGeom(new THREE.CylinderGeometry(0.018, 0.018, 0.045, 8), 0, -0.085, 0.28, Math.PI / 2, 0, 0, BRASS),
-        // Split upper & lower carbon limbs (swept back)
         xformGeom(new THREE.BoxGeometry(0.012, 0.34, 0.036), -0.016, 0.34, -0.075, -0.52, 0, 0, DARK_STEEL),
         xformGeom(new THREE.BoxGeometry(0.012, 0.34, 0.036), 0.016, 0.34, -0.075, -0.52, 0, 0, DARK_STEEL),
         xformGeom(new THREE.BoxGeometry(0.012, 0.34, 0.036), -0.016, -0.38, -0.075, 0.52, 0, 0, DARK_STEEL),
         xformGeom(new THREE.BoxGeometry(0.012, 0.34, 0.036), 0.016, -0.38, -0.075, 0.52, 0, 0, DARK_STEEL),
-        // Twin anodized eccentric cams at limb tips
         xformGeom(new THREE.CylinderGeometry(0.056, 0.056, 0.022, 12), 0, 0.48, -0.16, 0, 0, Math.PI / 2, BRASS),
         xformGeom(new THREE.CylinderGeometry(0.056, 0.056, 0.022, 12), 0, -0.52, -0.16, 0, 0, Math.PI / 2, BRASS),
-        // Taut bowstring + twin power cables spanning top cam to bottom cam
         xformGeom(new THREE.CylinderGeometry(0.0035, 0.0035, 1.00, 6), 0, -0.02, -0.21, 0, 0, 0, 0xd8dce2),
         xformGeom(new THREE.CylinderGeometry(0.003, 0.003, 0.96, 6), -0.014, -0.02, -0.15, 0, 0, 0, 0x565d66),
         xformGeom(new THREE.CylinderGeometry(0.003, 0.003, 0.96, 6), 0.014, -0.02, -0.15, 0, 0, 0, 0x565d66),
-        // Nocked carbon hunting arrow + broadhead blade + cyan tactical fletching
         xformGeom(new THREE.CylinderGeometry(0.0055, 0.0055, 0.72, 6), 0.022, 0.026, 0.16, Math.PI / 2, 0, 0, 0x1e2228),
         xformGeom(new THREE.ConeGeometry(0.015, 0.058, 4), 0.022, 0.026, 0.54, Math.PI / 2, 0, 0, 0x9aa4b0),
         xformGeom(new THREE.BoxGeometry(0.028, 0.004, 0.068), 0.022, 0.026, -0.14, 0, 0, 0, FLETCH),
         xformGeom(new THREE.BoxGeometry(0.004, 0.028, 0.068), 0.022, 0.026, -0.14, 0, 0, 0, FLETCH)
       );
     } else if (weaponId === 'glock17_sup') {
-      // Suppressed Glock-17 Tactical: beveled gunmetal slide, RMR micro red-dot, polymer frame,
-      // under-rail tactical flashlight, stippled grip + extended mag, baffled cylindrical suppressor
       parts.push(
-        // Machined beveled slide + ejection cutout contrast + RMR optic hood
         xformGeom(new THREE.BoxGeometry(0.034, 0.040, 0.21), 0, 0.024, 0.06, 0, 0, 0, STEEL),
         xformGeom(new THREE.BoxGeometry(0.028, 0.024, 0.044), 0, 0.052, -0.005, 0, 0, 0, DARK_STEEL),
         xformGeom(new THREE.BoxGeometry(0.020, 0.015, 0.008), 0, 0.054, 0.012, 0, 0, 0, LENS),
-        // Polymer lower frame + under-barrel tactical weapon light
         xformGeom(new THREE.BoxGeometry(0.032, 0.024, 0.19), 0, -0.006, 0.05, 0, 0, 0, POLYMER),
         xformGeom(new THREE.CylinderGeometry(0.014, 0.014, 0.08, 8), 0, -0.026, 0.115, Math.PI / 2, 0, 0, DARK_STEEL),
-        // Angled stippled pistol grip + trigger guard + extended baseplate
         xformGeom(new THREE.BoxGeometry(0.032, 0.112, 0.046), 0, -0.066, -0.028, -0.26, 0, 0, POLYMER),
         xformGeom(new THREE.BoxGeometry(0.035, 0.020, 0.050), 0, -0.122, -0.044, -0.26, 0, 0, DARK_STEEL),
         xformGeom(new THREE.BoxGeometry(0.014, 0.007, 0.055), 0, -0.038, 0.025, 0, 0, 0, POLYMER),
-        // Threaded barrel + matte cylindrical suppressor with textured rear collar
         xformGeom(new THREE.CylinderGeometry(0.010, 0.010, 0.03, 8), 0, 0.022, 0.175, Math.PI / 2, 0, 0, BRASS),
         xformGeom(new THREE.CylinderGeometry(0.0185, 0.0185, 0.19, 10), 0, 0.022, 0.28, Math.PI / 2, 0, 0, DARK_STEEL)
       );
     } else if (weaponId === 'remington_700') {
-      // Remington 700 Scoped Bolt-Action Sniper Rifle (for Perimeter Watchman & long-range precision!)
-      // Precision fluted barrel + muzzle brake, cylindrical action + right-side bolt handle/knob,
-      // tactical OD sniper chassis stock + adjustable cheek riser, detachable .308 box mag,
-      // folded front bipod, and long magnified scope w/ turrets & sapphire objective bell!
       parts.push(
-        // Tactical sniper chassis stock (forend, action bed, buttstock, cheek riser, buttpad)
         xformGeom(new THREE.BoxGeometry(0.052, 0.064, 0.48), 0, -0.012, 0.12, 0, 0, 0, OD_CHASSIS),
         xformGeom(new THREE.BoxGeometry(0.046, 0.095, 0.26), 0, -0.026, -0.24, 0.04, 0, 0, OD_CHASSIS),
         xformGeom(new THREE.BoxGeometry(0.042, 0.032, 0.13), 0, 0.032, -0.23, 0, 0, 0, POLYMER),
         xformGeom(new THREE.BoxGeometry(0.048, 0.112, 0.024), 0, -0.032, -0.375, 0, 0, 0, DARK_STEEL),
-        // Pistol grip + detachable .308 box magazine
         xformGeom(new THREE.BoxGeometry(0.034, 0.105, 0.046), 0, -0.086, -0.08, -0.28, 0, 0, POLYMER),
         xformGeom(new THREE.BoxGeometry(0.032, 0.095, 0.086), 0, -0.080, 0.075, 0.05, 0, 0, DARK_STEEL),
-        // Cylindrical bolt-action receiver + oversized angled bolt handle & knob on right (-X in actor space)
         xformGeom(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 10), 0, 0.024, 0.04, Math.PI / 2, 0, 0, STEEL),
         xformGeom(new THREE.CylinderGeometry(0.007, 0.007, 0.065, 6), -0.034, 0.018, -0.03, 0, 0, 1.15, 0x8d959e),
         xformGeom(new THREE.SphereGeometry(0.014, 8, 6), -0.064, 0.004, -0.03, 0, 0, 0, DARK_STEEL),
-        // Long free-floating heavy fluted sniper barrel + rectangular tactical muzzle brake
         xformGeom(new THREE.CylinderGeometry(0.013, 0.017, 0.68, 10), 0, 0.026, 0.56, Math.PI / 2, 0, 0, DARK_STEEL),
         xformGeom(new THREE.BoxGeometry(0.034, 0.026, 0.080), 0, 0.026, 0.92, 0, 0, 0, STEEL),
-        // Folded tactical bipod legs tucked under forward forend
         xformGeom(new THREE.BoxGeometry(0.042, 0.024, 0.044), 0, -0.052, 0.34, 0, 0, 0, DARK_STEEL),
         xformGeom(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 6), -0.026, -0.058, 0.44, Math.PI / 2, 0, 0, DARK_STEEL),
         xformGeom(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 6), 0.026, -0.058, 0.44, Math.PI / 2, 0, 0, DARK_STEEL),
-        // Dual scope mount rings + high-magnification long sniper scope (tube, turrets, objective & ocular bells, lens)
         xformGeom(new THREE.BoxGeometry(0.026, 0.038, 0.022), 0, 0.058, -0.02, 0, 0, 0, DARK_STEEL),
         xformGeom(new THREE.BoxGeometry(0.026, 0.038, 0.022), 0, 0.058, 0.13, 0, 0, 0, DARK_STEEL),
         xformGeom(new THREE.CylinderGeometry(0.019, 0.019, 0.26, 10), 0, 0.088, 0.05, Math.PI / 2, 0, 0, DARK_STEEL),
@@ -1289,30 +1429,20 @@ export class AssetLoader {
         xformGeom(new THREE.CylinderGeometry(0.025, 0.025, 0.008, 10), 0, 0.088, 0.275, Math.PI / 2, 0, 0, LENS)
       );
     } else {
-      // HK MP5A3 Submachine Gun: stamped steel receiver, cylindrical cocking tube + angled charging handle,
-      // sloped tropical polymer handguard, tri-lug barrel + flash hider, iconic deeply curved 9mm mag,
-      // retractable A3 dual-rail wire stock, claw-mount micro reflex optic
       parts.push(
-        // Stamped steel upper receiver + cylindrical upper cocking tube + angled charging handle
         xformGeom(new THREE.BoxGeometry(0.048, 0.068, 0.28), 0, 0.008, 0.03, 0, 0, 0, STEEL),
         xformGeom(new THREE.CylinderGeometry(0.014, 0.014, 0.24, 8), 0, 0.042, 0.20, Math.PI / 2, 0, 0, DARK_STEEL),
         xformGeom(new THREE.CylinderGeometry(0.006, 0.006, 0.045, 6), 0.026, 0.048, 0.25, 0, 0, -0.75, POLYMER),
-        // Sloped tropical triangular polymer handguard
         xformGeom(new THREE.BoxGeometry(0.050, 0.052, 0.18), 0, -0.002, 0.24, -0.08, 0, 0, POLYMER),
-        // Barrel + front hooded ring sight + tri-lug flash suppressor
         xformGeom(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 8), 0, 0.010, 0.36, Math.PI / 2, 0, 0, DARK_STEEL),
         xformGeom(new THREE.TorusGeometry(0.016, 0.004, 6, 10), 0, 0.054, 0.34, 0, 0, 0, DARK_STEEL),
-        // Iconic curved 30-rd 9mm magazine (two-segment banana curve)
         xformGeom(new THREE.BoxGeometry(0.024, 0.105, 0.038), 0, -0.075, 0.105, 0.16, 0, 0, DARK_STEEL),
         xformGeom(new THREE.BoxGeometry(0.023, 0.100, 0.036), 0, -0.160, 0.132, 0.36, 0, 0, DARK_STEEL),
-        // Polymer SEF lower trigger pack + pistol grip
         xformGeom(new THREE.BoxGeometry(0.034, 0.102, 0.044), 0, -0.076, -0.068, -0.28, 0, 0, POLYMER),
-        // Retractable A3 dual-rail collapsible wire stock + rubber buttpad
         xformGeom(new THREE.BoxGeometry(0.052, 0.064, 0.042), 0, 0.008, -0.125, 0, 0, 0, DARK_STEEL),
         xformGeom(new THREE.CylinderGeometry(0.006, 0.006, 0.20, 6), -0.024, 0.014, -0.22, Math.PI / 2, 0, 0, STEEL),
         xformGeom(new THREE.CylinderGeometry(0.006, 0.006, 0.20, 6), 0.024, 0.014, -0.22, Math.PI / 2, 0, 0, STEEL),
         xformGeom(new THREE.BoxGeometry(0.042, 0.104, 0.030), 0, -0.010, -0.32, 0, 0, 0, POLYMER),
-        // Low-profile claw-mount micro reflex sight
         xformGeom(new THREE.BoxGeometry(0.034, 0.034, 0.064), 0, 0.062, 0.02, 0, 0, 0, DARK_STEEL),
         xformGeom(new THREE.BoxGeometry(0.024, 0.020, 0.010), 0, 0.065, 0.046, 0, 0, 0, LENS)
       );
@@ -1331,7 +1461,7 @@ export class AssetLoader {
     const g = new THREE.Group();
     g.name = `weapon_${weaponId}`;
     const mesh = new THREE.Mesh(this.getMergedWeaponGeometry(weaponId), this.sharedWeaponMat);
-    mesh.castShadow = false; // Hand shadows covered by actor mesh; saves shadow pass draw calls!
+    mesh.castShadow = false;
     mesh.receiveShadow = false;
     g.add(mesh);
 
@@ -1355,208 +1485,260 @@ export class AssetLoader {
   }
 
   /**
-   * Applies a cached per-archetype baked tactical armor material (distinct armor plates, undersuit,
-   * accent stripes, and glowing visor via emissiveMap on the single merged SkinnedMesh — 1 DC total!).
-   */
-  private applyTacticalArmorPalette(actor: RiggedActorInstance, palette: TacticalArmorPalette): void {
-    const bakedTex = this.getOrBakeTacticalAlbedoTexture(actor.sourceDiffuseMap, palette);
-    const visorMask = actor.visorMerged ? this.getVisorEmissiveMask() : null;
-
-    for (let i = 0; i < actor.meshes.length; i++) {
-      const sm = actor.meshes[i];
-      const isVisorSubmesh = sm.name.toLowerCase().includes('visor');
-      if (isVisorSubmesh) {
-        if (actor.visorMerged) {
-          sm.visible = false;
-          sm.castShadow = false;
-          sm.receiveShadow = false;
-        } else {
-          sm.visible = true;
-          const visorMat = this.getOrCreateVisorMaterial(
-            sm.material as THREE.MeshStandardMaterial,
-            palette.visorHex,
-            palette.visorEmissive
-          );
-          sm.material = visorMat;
-          actor.baseMaterials[i] = visorMat;
-          actor.materialKeys[i] = `visor_${palette.visorHex}_${palette.visorEmissive.toFixed(2)}`;
-        }
-        continue;
-      }
-
-      const matKey = `tac_${palette.id}_${actor.visorMerged ? 'm1' : 'm0'}_${bakedTex ? 't1' : 't0'}`;
-      const baseRef = sm.material as THREE.MeshStandardMaterial;
-      const tacMat = this.getOrCreateArchetypeMaterial(baseRef, matKey, (m) => {
-        if (bakedTex) {
-          m.map = bakedTex;
-          m.color.setHex(0xffffff);
-        } else {
-          m.color.setHex(palette.armorHex);
-        }
-        m.roughness = palette.roughness;
-        m.metalness = palette.metalness;
-        if (visorMask) {
-          m.emissive.setHex(palette.visorHex);
-          m.emissiveMap = visorMask;
-          m.emissiveIntensity = palette.visorEmissive;
-        } else {
-          m.emissive.setHex(0x000000);
-          m.emissiveMap = null;
-          m.emissiveIntensity = 0.0;
-        }
-      });
-
-      sm.material = tacMat;
-      actor.baseMaterials[i] = tacMat;
-      actor.materialKeys[i] = matKey;
-    }
-  }
-
-  /**
-   * Applies survivor-specific photorealistic tactical armor albedo + merged glowing visor,
-   * full-scale tactical kit (100x bone space compensation!), and glowing forearm bite bandage.
+   * Applies survivor calibrated scale + grounding + distinct meter-scale kit attachments
+   * while preserving each survivor GLB's genuine photorealistic PBR textures!
    */
   public decorateSurvivorKit(actor: RiggedActorInstance, profile: SurvivorProfile): void {
-    const palette = SURVIVOR_ARMOR_PALETTES[profile.id] ?? SURVIVOR_ARMOR_PALETTES.marcus;
-    this.applyTacticalArmorPalette(actor, palette);
+    // Apply exact anatomical modelScale so Eve (1.24x -> 1.69m), Jax (1.07x -> 1.83m), etc. always match!
+    const s = profile.modelScale ?? 1.0;
+    actor.baseScale = s;
+    actor.model.scale.setScalar(s);
+    actor.model.position.y = actor.groundOffsetY * s;
+
+    // Keep weaponSocket strictly 1:1 world-meter scale regardless of character modelScale (fixes Elena 1.24x oversized shotgun!)
+    if (actor.weaponSocket) {
+      const invS = 1 / Math.max(0.1, s);
+      actor.weaponSocket.scale.setScalar(invS);
+      actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invS);
+    }
+
+    // Normalize body material tint to pure 0xffffff so genuine PBR textures (Talia white hazmat + teal gloves,
+    // Marcus SWAT uniform, Elena dark leather/gold breacher, Leo matte stealth, Jax urban camo) never darken!
+    for (let i = 0; i < actor.meshes.length; i++) {
+      const sm = actor.meshes[i];
+      if (!sm.visible) continue;
+      const baseRef = sm.material as THREE.MeshStandardMaterial;
+      if (!baseRef?.isMeshStandardMaterial) continue;
+      const matKey = `surv_pbr_${profile.id}_${sm.name}_${i}`;
+      const pbrMat = this.getOrCreateArchetypeMaterial(baseRef, matKey, (m) => {
+        m.color.setHex(0xffffff);
+        if (!m.roughnessMap) {
+          m.roughness = Math.max(m.roughness ?? 0.74, 0.7);
+          m.metalness = Math.min(m.metalness ?? 0.1, 0.16);
+        }
+        // Fix Talia's Ch11_body alphaMode=BLEND export artifact causing hood forehead bleed
+        if (profile.id === 'talia' && m.transparent) {
+          m.alphaTest = 0.5;
+          m.transparent = false;
+          m.depthWrite = true;
+        }
+        m.emissive.setHex(0x000000);
+        m.emissiveIntensity = 0.0;
+      });
+      sm.material = pbrMat;
+      actor.baseMaterials[i] = pbrMat;
+      actor.materialKeys[i] = matKey;
+    }
 
     const spineBone = actor.spine2Bone;
     const leftForearm = actor.leftForeArmBone;
+    // Elena's unscaled mesh is ~0.78x Marcus's before her 1.24x modelScale -> scale local attachment dims cleanly!
+    const localUnit = profile.id === 'elena' ? 0.80 : 1.0;
 
-    // 1. Forearm Bite Scar Bandage (signature FALSE POSITIVE story hook, cached shared geometry & material!)
+    // 1. Snug Muted Dirty-Gauze Bite Bandage flush on left wrist cuff (signature FALSE POSITIVE hook, zero sleeve clipping!)
     if (leftForearm) {
-      const bandageGeom = this.getOrCreateAttachmentGeometry('survivor_bandage', () =>
-        xformGeom(new THREE.CylinderGeometry(5.8, 5.4, 14, 10), 0, 12, 0)
+      const invS = 1 / Math.max(0.1, s);
+      const wristLen = actor.leftHandBone ? actor.leftHandBone.position.y : 0.25 * localUnit;
+      const wristY = Math.max(0.06, wristLen - 0.042 * invS);
+      const bandageKey = `survivor_bandage_wrist_v2_${profile.id}`;
+      const bandageGeom = this.getOrCreateAttachmentGeometry(bandageKey, () =>
+        xformGeom(
+          new THREE.CylinderGeometry(0.036 * invS, 0.035 * invS, 0.065 * invS, 10),
+          0,
+          wristY,
+          0
+        )
       );
-      const bandageMat = this.getOrCreateAttachmentMaterial('survivor_bandage', {
-        color: 0xd8cfc2,
-        emissive: 0x991616,
-        emissiveIntensity: 0.55,
-        roughness: 0.88
+      const bandageMat = this.getOrCreateAttachmentMaterial('survivor_bandage_gauze_v2', {
+        color: 0x9e9082,
+        emissive: 0x5c0d0d,
+        emissiveIntensity: 0.08,
+        roughness: 0.92,
+        metalness: 0.0
       });
       const bandage = new THREE.Mesh(bandageGeom, bandageMat);
+      bandage.name = 'bite_bandage';
       bandage.castShadow = false;
       bandage.receiveShadow = false;
       leftForearm.add(bandage);
     }
 
-    // 2. CBRN Twin-Filter Respirator on headBone ONLY for Elena ('cbrn' kitStyle)
-    if (actor.headBone && profile.visual.kitStyle === 'cbrn') {
-      const cbrnGeom = this.getOrCreateAttachmentGeometry('survivor_cbrn_filters_v2', () =>
-        mergeAndDispose([
-          xformGeom(new THREE.CylinderGeometry(3.4, 3.4, 5.2, 8), -6.5, 4.5, 10.8, 0, 0, Math.PI * 0.35, 0x262e34),
-          xformGeom(new THREE.CylinderGeometry(3.4, 3.4, 5.2, 8), 6.5, 4.5, 10.8, 0, 0, -Math.PI * 0.35, 0x262e34),
-          xformGeom(new THREE.CylinderGeometry(3.55, 3.55, 1.3, 8), -7.4, 4.1, 10.8, 0, 0, Math.PI * 0.35, 0xf4c425),
-          xformGeom(new THREE.CylinderGeometry(3.55, 3.55, 1.3, 8), 7.4, 4.1, 10.8, 0, 0, -Math.PI * 0.35, 0xf4c425),
-          xformGeom(new THREE.BoxGeometry(7.2, 4.8, 4.4), 0, 5.0, 11.4, 0, 0, 0, 0x22282d)
-        ])
-      );
-      const cbrnMat = this.getOrCreateAttachmentMaterial('survivor_cbrn_filters_v2', {
-        color: 0xffffff,
-        vertexColors: true,
-        roughness: 0.72,
-        metalness: 0.24
-      });
-      const cbrnMesh = new THREE.Mesh(cbrnGeom, cbrnMat);
-      cbrnMesh.castShadow = false;
-      cbrnMesh.receiveShadow = false;
-      actor.headBone.add(cbrnMesh);
-    }
-
-    // 3. Slim Contoured Military Tactical Pack + IFF Accent Strip merged into 1 vertex-colored mesh!
+    // 2. Role-Distinct Meter-Scale Survivor Kit on Spine2 (1 merged vertex-colored mesh, castShadow = false!)
     if (spineBone) {
       const kitStyle = profile.visual.kitStyle;
-      const packColor =
-        kitStyle === 'recon'
-          ? 0x4b5940
-          : kitStyle === 'cbrn'
-          ? 0x2d3a44
-          : kitStyle === 'stealth'
-          ? 0x252a32
-          : kitStyle === 'medic'
-          ? 0x223650
-          : 0x3f3934;
-      const trimColor = palette.accentHex;
-
-      const packGeom = this.getOrCreateAttachmentGeometry(`survivor_pack_v2_${profile.id}`, () => {
-        const packParts: THREE.BufferGeometry[] = [
-          xformGeom(new THREE.BoxGeometry(19, 25, 7.5), 0, 8, -13.5, 0, 0, 0, packColor),
-          xformGeom(
-            new THREE.BoxGeometry(20, 7, 8.5),
-            0,
-            19,
-            -14.0,
-            0,
-            0,
-            0,
-            kitStyle === 'medic' ? 0xd6dfe8 : packColor
-          ),
-          xformGeom(new THREE.BoxGeometry(15, 9.5, 4.2), 0, 3, -18.5, 0, 0, 0, 0x24282e),
-          xformGeom(new THREE.CylinderGeometry(0.9, 1.1, 28, 6), -9.5, 23, -15, -0.12, 0, 0, 0x1b1e22),
-          // Crisp IFF accent patch merged into the exact same draw call!
-          xformGeom(new THREE.BoxGeometry(10.0, 2.8, 1.4), 0, 18.5, -18.6, 0, 0, 0, trimColor)
-        ];
-        if (kitStyle === 'cbrn') {
-          // Twin sealed CBRN tanks + high-vis hazard-yellow collar/shoulder bands!
-          packParts.push(
-            xformGeom(new THREE.CylinderGeometry(4.8, 4.8, 25, 10), -5.8, 10, -18.5, 0, 0, 0, 0x3b4852),
-            xformGeom(new THREE.CylinderGeometry(4.8, 4.8, 25, 10), 5.8, 10, -18.5, 0, 0, 0, 0x3b4852),
-            xformGeom(new THREE.CylinderGeometry(5.05, 5.05, 3.0, 10), -5.8, 17.5, -18.5, 0, 0, 0, 0xf4c425),
-            xformGeom(new THREE.CylinderGeometry(5.05, 5.05, 3.0, 10), 5.8, 17.5, -18.5, 0, 0, 0, 0xf4c425),
-            xformGeom(new THREE.BoxGeometry(5.2, 2.2, 11.5), -11.8, 19.5, -1.5, 0.12, 0, 0.2, 0xf4c425),
-            xformGeom(new THREE.BoxGeometry(5.2, 2.2, 11.5), 11.8, 19.5, -1.5, 0.12, 0, -0.2, 0xf4c425)
+      const geomKey = `survivor_kit_m_v4_${profile.id}`;
+      const kitGeom = this.getOrCreateAttachmentGeometry(geomKey, () => {
+        const parts: THREE.BufferGeometry[] = [];
+        if (kitStyle === 'recon') {
+          // Marcus: Tactical shoulder radio handset + whip antenna + compact assault pack
+          parts.push(
+            xformGeom(new THREE.BoxGeometry(0.16, 0.22, 0.068), 0, 0.04, -0.145, 0, 0, 0, 0x2c3640),
+            xformGeom(new THREE.BoxGeometry(0.14, 0.08, 0.036), 0, -0.02, -0.19, 0, 0, 0, 0x1e242a),
+            xformGeom(new THREE.BoxGeometry(0.045, 0.095, 0.035), -0.095, 0.145, -0.12, 0, 0, 0, 0x1c2024),
+            xformGeom(new THREE.CylinderGeometry(0.0045, 0.006, 0.28, 6), -0.105, 0.29, -0.125, -0.12, 0, 0.06, 0x181b1f),
+            xformGeom(new THREE.BoxGeometry(0.085, 0.022, 0.012), 0, 0.11, -0.185, 0, 0, 0, 0xc9a24b)
+          );
+        } else if (kitStyle === 'cbrn') {
+          // Elena: Compact twin CBRN containment tanks tightened flush against Eve's back!
+          const u = localUnit;
+          parts.push(
+            xformGeom(new THREE.BoxGeometry(0.13 * u, 0.18 * u, 0.030 * u), 0, 0.05 * u, -0.092 * u, 0, 0, 0, 0x252d34),
+            xformGeom(new THREE.CylinderGeometry(0.031 * u, 0.031 * u, 0.20 * u, 10), -0.040 * u, 0.055 * u, -0.122 * u, 0, 0, 0, 0x354049),
+            xformGeom(new THREE.CylinderGeometry(0.031 * u, 0.031 * u, 0.20 * u, 10), 0.040 * u, 0.055 * u, -0.122 * u, 0, 0, 0, 0x354049),
+            xformGeom(new THREE.CylinderGeometry(0.033 * u, 0.033 * u, 0.034 * u, 10), -0.040 * u, 0.108 * u, -0.122 * u, 0, 0, 0, 0xc49c24),
+            xformGeom(new THREE.CylinderGeometry(0.033 * u, 0.033 * u, 0.034 * u, 10), 0.040 * u, 0.108 * u, -0.122 * u, 0, 0, 0, 0xc49c24),
+            xformGeom(new THREE.CylinderGeometry(0.011 * u, 0.011 * u, 0.028 * u, 8), -0.040 * u, 0.165 * u, -0.122 * u, 0, 0, 0, 0x7d868e),
+            xformGeom(new THREE.CylinderGeometry(0.011 * u, 0.011 * u, 0.028 * u, 8), 0.040 * u, 0.165 * u, -0.122 * u, 0, 0, 0, 0x7d868e)
           );
         } else if (kitStyle === 'stealth') {
-          // Angled composite carbon arrow quiver + cool gunmetal shoulder strap
-          packParts.push(
-            xformGeom(new THREE.CylinderGeometry(4.0, 3.4, 44, 8), 11, 14, -17, 0, 0, -0.32, 0x2a3038),
-            xformGeom(new THREE.CylinderGeometry(4.2, 4.2, 3.2, 8), 15.2, 29, -17, 0, 0, -0.32, 0x82a0bc)
-          );
-        } else if (kitStyle === 'heavy') {
-          // Lowered EOD-9 blast collar resting cleanly on clavicles/shoulders (y = 13.5, well below amber visor!)
-          // + safety-orange ballistic trim collar & reinforced heavy EOD demolition backplate!
-          packParts.push(
-            xformGeom(new THREE.TorusGeometry(17.2, 3.5, 8, 14), 0, 13.5, -1.5, Math.PI / 2 + 0.16, 0, 0, 0x38332e),
-            xformGeom(new THREE.TorusGeometry(17.6, 1.05, 6, 14), 0, 13.4, -1.5, Math.PI / 2 + 0.16, 0, 0, 0xe67e22),
-            xformGeom(new THREE.BoxGeometry(26, 30, 10), 0, 8, -15, 0, 0, 0, packColor),
-            xformGeom(new THREE.BoxGeometry(22, 3.0, 1.6), 0, 14, -20.2, 0, 0, 0, 0xe67e22)
+          // Leo: Angled composite carbon arrow quiver + fletched carbon arrows over RIGHT shoulder (-X in Mixamo Spine2!)
+          parts.push(
+            xformGeom(new THREE.CylinderGeometry(0.038, 0.030, 0.42, 8), -0.085, 0.09, -0.145, 0, 0, 0.34, 0x20252c),
+            xformGeom(new THREE.CylinderGeometry(0.041, 0.041, 0.028, 8), -0.145, 0.26, -0.145, 0, 0, 0.34, 0x6f93b0),
+            xformGeom(new THREE.CylinderGeometry(0.0045, 0.0045, 0.12, 6), -0.16, 0.32, -0.14, 0, 0, 0.34, 0x16191e),
+            xformGeom(new THREE.CylinderGeometry(0.0045, 0.0045, 0.12, 6), -0.18, 0.31, -0.155, 0, 0, 0.34, 0x16191e),
+            xformGeom(new THREE.BoxGeometry(0.016, 0.036, 0.004), -0.175, 0.365, -0.14, 0, 0, 0.34, 0x3ba8c4),
+            xformGeom(new THREE.BoxGeometry(0.016, 0.036, 0.004), -0.195, 0.355, -0.155, 0, 0, 0.34, 0x3ba8c4)
           );
         } else if (kitStyle === 'medic') {
-          // Clinical bio-alchemist twin reagent canisters + crimson medical cross on navy/ivory medpack
-          packParts.push(
-            xformGeom(new THREE.CylinderGeometry(3.0, 3.0, 16, 8), -11, 14, -18, 0, 0, 0, 0x2ec4b6),
-            xformGeom(new THREE.CylinderGeometry(3.0, 3.0, 16, 8), 11, 14, -18, 0, 0, 0, 0x2ec4b6),
-            xformGeom(new THREE.BoxGeometry(8.5, 2.4, 1.6), 0, 11.5, -18.5, 0, 0, 0, 0xd9382c),
-            xformGeom(new THREE.BoxGeometry(2.4, 8.5, 1.6), 0, 11.5, -18.5, 0, 0, 0, 0xd9382c)
+          // Dr. Talia: Sleek muted clinical slate/ivory trauma pouch flush against back + compact teal bio-vials
+          parts.push(
+            xformGeom(new THREE.BoxGeometry(0.145, 0.185, 0.050), 0, 0.048, -0.124, 0, 0, 0, 0xb8c0c8),
+            xformGeom(new THREE.BoxGeometry(0.150, 0.048, 0.054), 0, 0.122, -0.126, 0, 0, 0, 0x3d4852),
+            xformGeom(new THREE.BoxGeometry(0.120, 0.064, 0.022), 0, -0.012, -0.154, 0, 0, 0, 0x8e99a4),
+            xformGeom(new THREE.BoxGeometry(0.056, 0.016, 0.008), 0, 0.055, -0.151, 0, 0, 0, 0x9e2a24),
+            xformGeom(new THREE.BoxGeometry(0.016, 0.056, 0.008), 0, 0.055, -0.151, 0, 0, 0, 0x9e2a24),
+            xformGeom(new THREE.CylinderGeometry(0.013, 0.013, 0.082, 8), -0.082, 0.055, -0.128, 0, 0, 0, 0x2b7e7e),
+            xformGeom(new THREE.CylinderGeometry(0.013, 0.013, 0.082, 8), 0.082, 0.055, -0.128, 0, 0, 0, 0x2b7e7e),
+            xformGeom(new THREE.CylinderGeometry(0.0145, 0.0145, 0.016, 8), -0.082, 0.100, -0.128, 0, 0, 0, 0x525c66),
+            xformGeom(new THREE.CylinderGeometry(0.0145, 0.0145, 0.016, 8), 0.082, 0.100, -0.128, 0, 0, 0, 0x525c66)
+          );
+        } else {
+          // Jax: Heavy safety-orange trimmed EOD ballistic blast collar neatly resting on upper shoulders + EOD pack
+          parts.push(
+            xformGeom(new THREE.TorusGeometry(0.155, 0.028, 8, 16), 0, 0.135, -0.015, Math.PI / 2 + 0.18, 0, 0, 0x34312d),
+            xformGeom(new THREE.TorusGeometry(0.160, 0.0085, 6, 16), 0, 0.134, -0.015, Math.PI / 2 + 0.18, 0, 0, 0xe67e22),
+            xformGeom(new THREE.BoxGeometry(0.21, 0.24, 0.082), 0, 0.05, -0.155, 0, 0, 0, 0x383532),
+            xformGeom(new THREE.BoxGeometry(0.17, 0.026, 0.014), 0, 0.11, -0.20, 0, 0, 0, 0xe67e22)
           );
         }
-        return mergeAndDispose(packParts);
+        return mergeAndDispose(parts);
       });
 
-      const packMat = this.getOrCreateAttachmentMaterial('survivor_pack_shared', {
+      const kitMat = this.getOrCreateAttachmentMaterial('survivor_kit_shared_m', {
         color: 0xffffff,
         vertexColors: true,
-        roughness: 0.86,
-        metalness: 0.1
+        roughness: 0.80,
+        metalness: 0.12
       });
-      const packMesh = new THREE.Mesh(packGeom, packMat);
-      packMesh.castShadow = false;
-      packMesh.receiveShadow = false;
-      spineBone.add(packMesh);
+      const kitMesh = new THREE.Mesh(kitGeom, kitMat);
+      kitMesh.name = `kit_${profile.id}`;
+      kitMesh.castShadow = false;
+      kitMesh.receiveShadow = false;
+      spineBone.add(kitMesh);
     }
   }
 
   /**
-   * Purge Corps tactical equipment:
-   * - Dark Aegis containment armor palette + merged glowing visor in 1 SINGLE SkinnedMesh DC!
-   * - 1-DC merged realistic weapon (`remington_700` for Watchman, `benelli_m4` for Breacher, `glock17_sup` for Shield, `m4a1` for Trooper/Warden)
-   * - Rock-solid upright Ballistic Shield mounted to `spine2Bone` (cancels combat blading yaw so it never twists during aim!)
-   * - Commander Vance twin thermal exhaust vents with controllable overheat glow
+   * Purge Corps tactical equipment (meter-scale):
+   * - Dark Aegis material tinting preserving full realistic fabric/armor texture detail (never muddy black!)
+   * - Commander Vance ("The Warden"): dark obsidian-gunmetal baked Vanguard armor + glowing crimson visor + armored thermal vents
+   * - Patrol Trooper: clean dark Aegis tint + subtle emissive amber accent (ZERO floating clipping visor mesh -> -1 DC!)
+   * - Breacher / Shield / Watchman: glowing Aegis tactical visor strip on headBone
+   * - 1-DC merged weapon in 1:1 `weaponSocket` + exact `muzzleObj` handle for Watchman sniper laser & gunfire tracers
+   * - Dead-vertical steel Ballistic Shield on `hipsBone` pivot for Shield Enforcer + right-notch pistol aim
    */
   public decorateHumanEnemy(actor: RiggedActorInstance, spec: HumanSpec): HumanDecorationResult {
-    const palette = PURGE_ARMOR_PALETTES[spec.id] ?? PURGE_ARMOR_PALETTES.trooper;
-    this.applyTacticalArmorPalette(actor, palette);
+    // 1. Apply Purge Corps class materials
+    if (spec.id === 'warden') {
+      // Commander Vance ("The Warden"): dark obsidian Aegis baked Vanguard armor + glowing crimson visor!
+      const bakedTex = this.getOrBakeTacticalAlbedoTexture(actor.sourceDiffuseMap, WARDEN_ARMOR_PALETTE);
+      for (let i = 0; i < actor.meshes.length; i++) {
+        const sm = actor.meshes[i];
+        if (!sm.visible) continue;
+        const isVisorSubmesh = sm.name.toLowerCase().includes('visor');
+        if (isVisorSubmesh) {
+          const visorMat = this.getOrCreateVisorMaterial(
+            sm.material as THREE.MeshStandardMaterial,
+            WARDEN_ARMOR_PALETTE.visorHex,
+            WARDEN_ARMOR_PALETTE.visorEmissive
+          );
+          sm.material = visorMat;
+          actor.baseMaterials[i] = visorMat;
+          actor.materialKeys[i] = 'warden_visor';
+          continue;
+        }
+        const matKey = `warden_body_${bakedTex ? 't1' : 't0'}`;
+        const bodyMat = this.getOrCreateArchetypeMaterial(sm.material as THREE.MeshStandardMaterial, matKey, (m) => {
+          if (bakedTex) {
+            m.map = bakedTex;
+            m.color.setHex(0xffffff);
+          } else {
+            m.color.setHex(WARDEN_ARMOR_PALETTE.armorHex);
+          }
+          m.roughness = WARDEN_ARMOR_PALETTE.roughness;
+          m.metalness = WARDEN_ARMOR_PALETTE.metalness;
+          m.emissive.setHex(0x000000);
+          m.emissiveIntensity = 0.0;
+        });
+        sm.material = bodyMat;
+        actor.baseMaterials[i] = bodyMat;
+        actor.materialKeys[i] = matKey;
+      }
+    } else {
+      // Non-boss Purge Corps troopers: dark Aegis tinting keeping realistic fabric & armor grain clearly visible!
+      for (let i = 0; i < actor.meshes.length; i++) {
+        const sm = actor.meshes[i];
+        if (!sm.visible) continue;
+        const origMat = sm.material as THREE.MeshStandardMaterial;
+        if (!origMat?.isMeshStandardMaterial) continue;
+        const isTrooperHead = spec.id === 'trooper' && sm.name.toLowerCase().includes('head');
+        const matKey = `purge_${spec.id}_${origMat.name || sm.name}_${spec.armorTint.toString(16)}`;
+        const purgeMat = this.getOrCreateArchetypeMaterial(origMat, matKey, (m) => {
+          m.color.setHex(spec.armorTint);
+          if (!m.roughnessMap) {
+            m.roughness = Math.max(m.roughness ?? 0.78, 0.76);
+            m.metalness = Math.min(m.metalness ?? 0.14, 0.22);
+          }
+          if (spec.id === 'trooper') {
+            // Subtle Aegis amber accent directly on goggles/armor — eliminates floating clipping visor mesh (-1 DC/trooper!)
+            m.emissive.setHex(isTrooperHead ? 0x5c3606 : 0x261704);
+            m.emissiveIntensity = isTrooperHead ? 0.22 : 0.10;
+          } else {
+            m.emissive.setHex(0x000000);
+            m.emissiveIntensity = 0.0;
+          }
+        });
+        sm.material = purgeMat;
+        actor.baseMaterials[i] = purgeMat;
+        actor.materialKeys[i] = matKey;
+      }
 
+      // Glowing Aegis tactical visor strip for Breacher / Shield / Watchman (Trooper uses built-in SWAT goggles -> 0 clip, -1 DC!)
+      if (actor.headBone && spec.id !== 'trooper') {
+        const visorGeomKey = spec.id === 'watchman' ? 'purge_visor_sniper_m' : 'purge_visor_goggle_m';
+        const visorGeom = this.getOrCreateAttachmentGeometry(visorGeomKey, () => {
+          if (spec.id === 'watchman') {
+            // Sleek crimson optical sniper rangefinder visor over right eye + goggle band
+            return mergeAndDispose([
+              xformGeom(new THREE.BoxGeometry(0.115, 0.028, 0.022), 0, 0.105, 0.108, 0, 0, 0),
+              xformGeom(new THREE.CylinderGeometry(0.015, 0.015, 0.032, 8), -0.032, 0.105, 0.122, Math.PI / 2, 0, 0)
+            ]);
+          }
+          // Contoured glowing tactical ballistic goggle visor across eyes
+          return xformGeom(new THREE.BoxGeometry(0.125, 0.034, 0.026), 0, 0.102, 0.112, 0, 0, 0);
+        });
+        const visorMat = this.getOrCreateVisorMaterial(null, spec.visorColor, 1.75);
+        const visorMesh = new THREE.Mesh(visorGeom, visorMat);
+        visorMesh.name = 'purge_visor_accent';
+        visorMesh.castShadow = false;
+        visorMesh.receiveShadow = false;
+        actor.headBone.add(visorMesh);
+      }
+    }
+
+    // 2. Equip realistic 1-DC weapon into 1:1 RightHand weaponSocket + capture muzzle Object3D
+    let muzzleObj: THREE.Object3D | undefined;
     if (actor.weaponSocket) {
       const weaponId: WorldWeaponModelId =
         spec.id === 'breacher'
@@ -1566,190 +1748,212 @@ export class AssetLoader {
           : spec.id === 'watchman'
           ? 'remington_700'
           : 'm4a1';
-      actor.weaponSocket.add(this.buildWeaponModel(weaponId));
+      const wModel = this.buildWeaponModel(weaponId);
+      actor.weaponSocket.add(wModel);
+      muzzleObj = wModel.getObjectByName('muzzle') ?? undefined;
+      if (spec.hasShield) {
+        const invS = 1 / Math.max(0.1, actor.baseScale);
+        actor.weaponSocket.position.copy(SHIELD_GLOCK_SOCKET_POS).multiplyScalar(invS);
+        actor.weaponSocket.rotation.copy(SHIELD_GLOCK_SOCKET_ROT);
+      }
     }
 
+    // 3. Ballistic Shield Enforcer: dead-vertical steel ballistic shield via hipsBone pivot (zero thigh/hand/pistol clipping!)
     let shieldMesh: THREE.Mesh | undefined;
-    if (spec.hasShield && actor.spine2Bone) {
+    const shieldParent = actor.hipsBone ?? actor.spine2Bone;
+    if (spec.hasShield && shieldParent) {
       actor.hasShield = true;
-      const shieldGeom = this.getOrCreateAttachmentGeometry('purge_ballistic_shield', () =>
+      const shieldGeom = this.getOrCreateAttachmentGeometry('purge_ballistic_shield_m', () =>
         mergeAndDispose([
-          // Main heavy ballistic steel body (58cm wide x 114cm tall; leaves lower shins exposed!)
-          xformGeom(new THREE.BoxGeometry(56, 110, 5.2), 0, 0, 0, 0, 0, 0, 0x1e242c),
+          // Main heavy ballistic steel plate (0.54m wide x 1.04m tall -> leaves lower shins <0.52m visibly exposed!)
+          xformGeom(new THREE.BoxGeometry(0.54, 1.04, 0.046), 0, 0, 0, 0, 0, 0, 0x1e242c),
           // Chamfered armored side wings
-          xformGeom(new THREE.BoxGeometry(9, 104, 4.4), -30, 0, -2.5, 0, 0.35, 0, 0x262d36),
-          xformGeom(new THREE.BoxGeometry(9, 104, 4.4), 30, 0, -2.5, 0, -0.35, 0, 0x262d36),
-          // Upper armored viewport frame + recessed dark polycarbonate glass slit
-          xformGeom(new THREE.BoxGeometry(36, 15, 6.2), 0, 34, 0.6, 0, 0, 0, 0x14181e),
-          xformGeom(new THREE.BoxGeometry(28, 8.5, 6.8), 0, 34, 0.9, 0, 0, 0, 0x2d586e),
+          xformGeom(new THREE.BoxGeometry(0.085, 0.98, 0.040), -0.29, 0, -0.024, 0, 0.35, 0, 0x262d36),
+          xformGeom(new THREE.BoxGeometry(0.085, 0.98, 0.040), 0.29, 0, -0.024, 0, -0.35, 0, 0x262d36),
+          // Recessed ballistic polycarbonate viewport frame + dark tinted glass slit
+          xformGeom(new THREE.BoxGeometry(0.34, 0.14, 0.056), 0, 0.32, 0.006, 0, 0, 0, 0x14181e),
+          xformGeom(new THREE.BoxGeometry(0.26, 0.08, 0.062), 0, 0.32, 0.009, 0, 0, 0, 0x2d586e),
           // High-visibility Aegis containment hazard accent bar across front
-          xformGeom(new THREE.BoxGeometry(46, 5.5, 1.4), 0, 18, 3.0, 0, 0, 0, 0xd49b24),
+          xformGeom(new THREE.BoxGeometry(0.44, 0.048, 0.012), 0, 0.16, 0.028, 0, 0, 0, 0xd49b24),
           // Rear horizontal forearm brace handle
-          xformGeom(new THREE.BoxGeometry(24, 5.0, 7.0), 4, 4, -5.5, 0, 0, 0, 0x2c3238)
+          xformGeom(new THREE.BoxGeometry(0.22, 0.045, 0.065), 0.04, 0.04, -0.05, 0, 0, 0, 0x2c3238)
         ])
       );
-      const shieldMat = this.getOrCreateAttachmentMaterial('purge_ballistic_shield', {
+      const shieldMat = this.getOrCreateAttachmentMaterial('purge_ballistic_shield_m', {
         color: 0xffffff,
         vertexColors: true,
         roughness: 0.46,
         metalness: 0.68
       });
+      // Zero-DC pivot keeps shield dead-vertical in actor space while letting HumanSquadAI animate shieldMesh.rotation.y on shin-stagger!
+      const shieldPivot = new THREE.Group();
+      shieldPivot.name = 'ballistic_shield_pivot';
+      const invS = 1 / Math.max(0.1, actor.baseScale);
+      shieldPivot.scale.setScalar(invS);
+      shieldPivot.position.set(0.32, 0.10, 0.32);
+      shieldPivot.rotation.set(0.24, 0.70, -0.03);
+      shieldParent.add(shieldPivot);
+      actor.shieldPivot = shieldPivot;
+
       shieldMesh = new THREE.Mesh(shieldGeom, shieldMat);
       shieldMesh.name = 'ballistic_shield';
       shieldMesh.castShadow = false;
       shieldMesh.receiveShadow = false;
-      // Spine2 bone space (+Y up, +Z forward, +X actor's left):
-      // Offset slightly left (+12 cm X) and forward (+34 cm Z), centered waist-to-chin (-18 cm Y)
-      // so lower shins stay exposed; -0.24 Y rotation cancels applyTacticalAimPose torso blading!
-      shieldMesh.position.set(12, -18, 34);
-      shieldMesh.rotation.set(0.04, -0.24, 0);
-      actor.spine2Bone.add(shieldMesh);
+      shieldMesh.position.set(0, 0, 0);
+      shieldMesh.rotation.set(0, 0, 0);
+      shieldPivot.add(shieldMesh);
     }
 
+    // 4. Commander Vance ("The Warden"): sleek armored dorsal thermal radiator manifolds + glowing core slats
     let ventMesh: THREE.Mesh | undefined;
     if (spec.isBoss && actor.spine2Bone) {
-      const ventGeom = this.getOrCreateAttachmentGeometry('warden_thermal_vents', () =>
+      const housingGeom = this.getOrCreateAttachmentGeometry('warden_vent_housing_m', () =>
         mergeAndDispose([
-          xformGeom(new THREE.CylinderGeometry(7.2, 8.2, 34, 8), -22, 24, -17, -0.14, 0, 0.16),
-          xformGeom(new THREE.CylinderGeometry(7.2, 8.2, 34, 8), 22, 24, -17, -0.14, 0, -0.16),
-          xformGeom(new THREE.BoxGeometry(38, 12, 10), 0, 14, -16)
+          // Dark gunmetal armored dorsal backpack manifold + angled twin exhaust shrouds
+          xformGeom(new THREE.BoxGeometry(0.26, 0.24, 0.095), 0, 0.05, -0.155, 0, 0, 0, 0x222730),
+          xformGeom(new THREE.BoxGeometry(0.075, 0.24, 0.085), -0.145, 0.14, -0.15, -0.14, 0, 0.16, 0x2a303a),
+          xformGeom(new THREE.BoxGeometry(0.075, 0.24, 0.085), 0.145, 0.14, -0.15, -0.14, 0, -0.16, 0x2a303a),
+          // Top exhaust cap collars
+          xformGeom(new THREE.BoxGeometry(0.088, 0.028, 0.096), -0.165, 0.265, -0.168, -0.14, 0, 0.16, 0x16191f),
+          xformGeom(new THREE.BoxGeometry(0.088, 0.028, 0.096), 0.165, 0.265, -0.168, -0.14, 0, -0.16, 0x16191f)
         ])
       );
-      // Dedicated per-boss material (only 1 Warden spawns at a time) so overheat pulse animates cleanly
-      const ventMat = new THREE.MeshStandardMaterial({
-        color: 0x6e3522,
-        emissive: 0xc83208,
-        emissiveIntensity: 1.1,
-        roughness: 0.34,
-        metalness: 0.45
+      const housingMat = this.getOrCreateAttachmentMaterial('warden_vent_housing_m', {
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 0.42,
+        metalness: 0.65
       });
-      ventMesh = new THREE.Mesh(ventGeom, ventMat);
+      const housingMesh = new THREE.Mesh(housingGeom, housingMat);
+      housingMesh.name = 'warden_vent_housing';
+      housingMesh.castShadow = false;
+      housingMesh.receiveShadow = false;
+      actor.spine2Bone.add(housingMesh);
+
+      const coreGeom = this.getOrCreateAttachmentGeometry('warden_vent_cores_m', () =>
+        mergeAndDispose([
+          // Recessed molten-orange thermal radiator grilles inside the twin exhaust manifolds
+          xformGeom(new THREE.CylinderGeometry(0.028, 0.030, 0.20, 8), -0.148, 0.145, -0.172, -0.14, 0, 0.16),
+          xformGeom(new THREE.CylinderGeometry(0.028, 0.030, 0.20, 8), 0.148, 0.145, -0.172, -0.14, 0, -0.16),
+          xformGeom(new THREE.BoxGeometry(0.16, 0.045, 0.028), 0, 0.06, -0.205, 0, 0, 0)
+        ])
+      );
+      // Dedicated per-boss emissive material (only 1 Warden spawns at a time) for smooth overheat flare animation!
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: 0x4a2216,
+        emissive: 0x8a1e08,
+        emissiveIntensity: 0.65,
+        roughness: 0.34,
+        metalness: 0.35
+      });
+      ventMesh = new THREE.Mesh(coreGeom, coreMat);
       ventMesh.name = 'warden_vents';
       ventMesh.castShadow = false;
       ventMesh.receiveShadow = false;
       actor.spine2Bone.add(ventMesh);
       actor.ventMesh = ventMesh;
+      actor.ventCoreMesh = ventMesh;
     }
 
-    let laserLine: THREE.Line | undefined;
+    let laserLine: THREE.Mesh | undefined;
     if (spec.hasLaserSight) {
-      const geom = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0, 1.5, 0.45),
-        new THREE.Vector3(0, 1.4, 28)
-      ]);
-      laserLine = new THREE.Line(geom, this.sharedLaserMat);
+      // Per-sniper cloned material so lock-on telegraph pulsing never overwrites another Watchman; geometry is shared!
+      const laserMat = this.sharedLaserMat.clone();
+      laserMat.userData.sharedMaterial = false;
+      laserLine = new THREE.Mesh(this.sharedLaserGeom, laserMat);
+      laserLine.name = 'watchman_laser_beam';
+      laserLine.castShadow = false;
+      laserLine.receiveShadow = false;
       laserLine.frustumCulled = false;
       actor.root.add(laserLine);
     }
 
-    return { laserLine, shieldMesh, ventMesh };
+    return { laserLine, shieldMesh, ventMesh, muzzleObj };
   }
 
   /**
-   * Draw-call-budgeted Infected Horror Mutations:
-   * - Basic Shamblers & Sprinters: 0 extra meshes (1 DC total per basic zombie!) — visually differentiated via
-   *   distinct bloodied/necrotic textures, gaunt scale profiles, and hunched clawing poses.
-   * - Special Infected (Spitter, Stalker, Brute, Specimen-0): strictly <= 1 extra merged mesh per actor,
-   *   sharing cached per-archetype geometry & material (0 clones per spawn, castShadow = false)!
+   * Minimal draw-call-budgeted Infected Horror Accents (meter-scale):
+   * - Shambler, Rabid Sprinter, Armored Brute: 0 extra meshes (genuine distinct Mixamo horror GLBs in 1-2 DC!)
+   * - Bio-Spitter (`Parasite_L_Starkie`): rich toxic-green corrosive sac tucked cleanly into its split ribcage maw (+1 DC; 2 DC total!)
+   * - Night Stalker (`Yaku_J_Ignite`): pale-cyan predator eyes flush in eye sockets (+1 DC; `yifu` culled -> 2 DC total!)
+   * - Specimen-0 Boss (`Maw_J_Laygo`): subtle glowing crimson dorsal spine weakpoint nodes for Phase-2 (+1 DC, 2 DC total!)
    */
   public decorateZombie(actor: RiggedActorInstance, spec: ZombieSpec): void {
-    // 0 extra meshes on basic Shamblers & Sprinters (cuts 30+ draw calls in full hordes!)
-    if (spec.id === 'shambler' || spec.id === 'sprinter') {
+    if (spec.id === 'shambler' || spec.id === 'sprinter' || spec.id === 'brute') {
       return;
     }
 
-    if (spec.id === 'spitter' && actor.headBone) {
-      const geom = this.getOrCreateAttachmentGeometry('zombie_spitter_head', () =>
+    if (spec.id === 'spitter' && actor.spine2Bone) {
+      // Rich toxic-green corrosive acid sac tucked cleanly into Parasite_L_Starkie's split ribcage maw (no ACES white-out!)
+      const geom = this.getOrCreateAttachmentGeometry('zombie_spitter_sac_v2', () =>
         mergeAndDispose([
-          // Glowing sunken lime eyes + bilobed corrosive throat sac merged into 1 single mesh!
-          xformGeom(new THREE.SphereGeometry(2.2, 6, 6), -3.8, 10.5, 11.2, 0, 0, 0, 0x9bff38),
-          xformGeom(new THREE.SphereGeometry(2.2, 6, 6), 3.8, 10.5, 11.2, 0, 0, 0, 0x9bff38),
-          xformGeom(new THREE.SphereGeometry(7.2, 10, 8), 0, -2.2, 9.8, 0, 0, 0, 0x62cc22),
-          xformGeom(new THREE.SphereGeometry(4.8, 8, 6), -4.5, -4.0, 8.2, 0, 0, 0, 0x4da81a),
-          xformGeom(new THREE.SphereGeometry(4.8, 8, 6), 4.5, -4.0, 8.2, 0, 0, 0, 0x4da81a)
+          xformGeom(new THREE.SphereGeometry(0.082, 10, 8), 0, 0.085, 0.095, 0, 0, 0, 0x5ac422),
+          xformGeom(new THREE.SphereGeometry(0.056, 8, 6), -0.052, 0.055, 0.088, 0, 0, 0, 0x429c16),
+          xformGeom(new THREE.SphereGeometry(0.056, 8, 6), 0.052, 0.055, 0.088, 0, 0, 0, 0x429c16),
+          xformGeom(new THREE.SphereGeometry(0.048, 8, 6), 0, 0.165, 0.112, 0, 0, 0, 0x78d832)
         ])
       );
-      const mat = this.getOrCreateAttachmentMaterial('zombie_spitter_head', {
+      const mat = this.getOrCreateAttachmentMaterial('zombie_spitter_sac_v2', {
         color: 0xffffff,
         vertexColors: true,
-        emissive: 0x56c81c,
-        emissiveIntensity: 1.05,
+        emissive: 0x3da814,
+        emissiveIntensity: 0.50,
         roughness: 0.28,
-        metalness: 0.05
+        metalness: 0.04
       });
       const mesh = new THREE.Mesh(geom, mat);
+      mesh.name = 'spitter_acid_sac';
       mesh.castShadow = false;
       mesh.receiveShadow = false;
-      actor.headBone.add(mesh);
+      actor.spine2Bone.add(mesh);
       return;
     }
 
     if (spec.id === 'stalker' && actor.headBone) {
-      const geom = this.getOrCreateAttachmentGeometry('zombie_stalker_head', () =>
+      // Pale-cyan predator eye pinpoints tucked cleanly inside Yaku_J_Ignite's eye sockets
+      const geom = this.getOrCreateAttachmentGeometry('zombie_stalker_eyes_v3', () =>
         mergeAndDispose([
-          // Eerie pale-cyan sunken predator eyes + gaunt swept cranial crest
-          xformGeom(new THREE.SphereGeometry(2.3, 6, 6), -3.9, 10.6, 11.4, 0, 0, 0, 0x8ce8ff),
-          xformGeom(new THREE.SphereGeometry(2.3, 6, 6), 3.9, 10.6, 11.4, 0, 0, 0, 0x8ce8ff),
-          xformGeom(new THREE.ConeGeometry(2.4, 11, 5), -5.2, 16.0, 2.0, -0.55, 0, 0.35, 0x262d34),
-          xformGeom(new THREE.ConeGeometry(2.4, 11, 5), 5.2, 16.0, 2.0, -0.55, 0, -0.35, 0x262d34)
+          xformGeom(new THREE.SphereGeometry(0.014, 6, 6), -0.031, 0.052, 0.148, 0, 0, 0, 0x8ce8ff),
+          xformGeom(new THREE.SphereGeometry(0.014, 6, 6), 0.031, 0.052, 0.148, 0, 0, 0, 0x8ce8ff)
         ])
       );
-      const mat = this.getOrCreateAttachmentMaterial('zombie_stalker_head', {
+      const mat = this.getOrCreateAttachmentMaterial('zombie_stalker_eyes_m', {
         color: 0xffffff,
         vertexColors: true,
-        emissive: 0x4ac8f0,
-        emissiveIntensity: 1.2,
-        roughness: 0.35,
-        metalness: 0.08
+        emissive: 0x58d4ff,
+        emissiveIntensity: 1.6,
+        roughness: 0.25,
+        metalness: 0.05
       });
       const mesh = new THREE.Mesh(geom, mat);
+      mesh.name = 'stalker_eyes';
       mesh.castShadow = false;
       mesh.receiveShadow = false;
       actor.headBone.add(mesh);
       return;
     }
 
-    if ((spec.id === 'brute' || spec.id === 'specimen0') && actor.spine2Bone) {
-      const isBoss = spec.id === 'specimen0';
-      const geom = this.getOrCreateAttachmentGeometry(
-        isBoss ? 'zombie_specimen0_dorsal' : 'zombie_brute_dorsal',
-        () => {
-          const boneCol = isBoss ? 0x4c1d22 : 0x453b34;
-          const veinCol = isBoss ? 0xb82228 : 0x2c2420;
-          const parts: THREE.BufferGeometry[] = [
-            // Calcified curved dorsal spines sweeping down the upper back
-            xformGeom(new THREE.ConeGeometry(3.6, isBoss ? 24 : 18, 5), -9, 20, -16, -0.78, 0, 0.28, boneCol),
-            xformGeom(new THREE.ConeGeometry(4.4, isBoss ? 30 : 22, 5), 0, 23, -18, -0.72, 0, 0, veinCol),
-            xformGeom(new THREE.ConeGeometry(3.6, isBoss ? 24 : 18, 5), 9, 20, -16, -0.78, 0, -0.28, boneCol),
-            xformGeom(new THREE.ConeGeometry(3.2, isBoss ? 20 : 15, 5), -4.5, 11, -17, -0.92, 0, 0.14, veinCol),
-            xformGeom(new THREE.ConeGeometry(3.2, isBoss ? 20 : 15, 5), 4.5, 11, -17, -0.92, 0, -0.14, veinCol),
-            // Heavy armored shoulder bone-plates for unmistakable Brute/Tyrant silhouette
-            xformGeom(new THREE.BoxGeometry(14, 10, 14), -17, 17, -2, 0.12, 0, 0.24, boneCol),
-            xformGeom(new THREE.BoxGeometry(14, 10, 14), 17, 17, -2, 0.12, 0, -0.24, boneCol)
-          ];
-          if (isBoss) {
-            // Exposed Phase-2 glowing crimson dorsal bio-nodes along upper spine
-            parts.push(
-              xformGeom(new THREE.SphereGeometry(4.8, 8, 6), 0, 19, -15, 0, 0, 0, 0xff3b28),
-              xformGeom(new THREE.SphereGeometry(3.8, 8, 6), 0, 9, -15, 0, 0, 0, 0xff3b28)
-            );
-          }
-          return mergeAndDispose(parts);
-        }
+    if (spec.id === 'specimen0' && actor.spine2Bone) {
+      // Subtle glowing crimson bio-luminescent dorsal spine nodes along Maw_J_Laygo's back (ignite bright in Phase-2!)
+      const geom = this.getOrCreateAttachmentGeometry('zombie_specimen0_nodes_m', () =>
+        mergeAndDispose([
+          xformGeom(new THREE.SphereGeometry(0.072, 10, 8), 0, 0.16, -0.17, 0, 0, 0, 0xff3b28),
+          xformGeom(new THREE.SphereGeometry(0.058, 8, 6), -0.085, 0.12, -0.155, 0, 0, 0, 0xd82228),
+          xformGeom(new THREE.SphereGeometry(0.058, 8, 6), 0.085, 0.12, -0.155, 0, 0, 0, 0xd82228),
+          xformGeom(new THREE.SphereGeometry(0.056, 8, 6), 0, 0.04, -0.175, 0, 0, 0, 0xff3b28),
+          xformGeom(new THREE.SphereGeometry(0.046, 8, 6), 0, -0.06, -0.165, 0, 0, 0, 0xd82228)
+        ])
       );
-
-      const mat = this.getOrCreateAttachmentMaterial(
-        isBoss ? 'zombie_specimen0_dorsal' : 'zombie_brute_dorsal',
-        {
-          color: 0xffffff,
-          vertexColors: true,
-          emissive: isBoss ? 0x6e1014 : 0x1a0806,
-          emissiveIntensity: isBoss ? 0.65 : 0.16,
-          roughness: 0.84,
-          metalness: 0.06
-        }
-      );
+      const mat = this.getOrCreateAttachmentMaterial('zombie_specimen0_nodes_m', {
+        color: 0xffffff,
+        vertexColors: true,
+        emissive: 0x9c161c,
+        emissiveIntensity: 0.85,
+        roughness: 0.32,
+        metalness: 0.08
+      });
       const mesh = new THREE.Mesh(geom, mat);
+      mesh.name = 'specimen0_dorsal_nodes';
       mesh.castShadow = false;
       mesh.receiveShadow = false;
       actor.spine2Bone.add(mesh);
@@ -1757,10 +1961,8 @@ export class AssetLoader {
   }
 
   /**
-   * Procedural upper-body tactical shoulder-aim override for Player & Purge Corps troopers.
-   * Verified Mixamo local axes:
-   * - RightShoulder (+90 Z): RightArm +X = World UP, +Y = Right, +Z = Forward -> +rotX swings arm FORWARD, +rotZ lowers arm!
-   * - LeftShoulder (180 on 1,1,0): LeftArm +X = World UP, +Y = Left, +Z = Backward -> -rotX swings arm FORWARD, +rotZ lowers arm!
+   * Subtle additive upper-body pitch aim adjustment on Spine2 & Head, 1:1 weapon socket alignment,
+   * Shield Enforcer dead-vertical ballistic shield + right firing notch stance, and Talia two-handed pistol grip!
    */
   public applyTacticalAimPose(
     actor: RiggedActorInstance,
@@ -1768,56 +1970,108 @@ export class AssetLoader {
     recoilKick: number,
     isCrouching: boolean
   ): void {
-    const p = THREE.MathUtils.clamp(aimPitch, -0.75, 0.75);
-    if (actor.spineBone) {
-      actor.spineBone.rotation.x += isCrouching ? 0.24 : 0.06;
-    }
-    if (actor.spine2Bone) {
-      actor.spine2Bone.rotation.x = -p * 0.45 - recoilKick * 0.25;
-      actor.spine2Bone.rotation.y = 0.24; // Combat blading stance
+    if (actor.isDeadAnim) return;
+
+    const invScale = 1 / Math.max(0.1, actor.baseScale || 1.0);
+    const isReloading = actor.currentActionName === 'reload';
+    const firstChild = actor.weaponSocket ? actor.weaponSocket.children[0] : undefined;
+    const isBow = Boolean(firstChild && firstChild.name === 'weapon_compound_bow');
+    const isPistol = Boolean(firstChild && firstChild.name === 'weapon_glock17_sup');
+
+    // Keep Compound Bow cleanly in LeftHand (archer grip!) and firearms cleanly in RightHand at true 1:1 scale (zero alloc!)
+    if (actor.weaponSocket && actor.rightHandBone && actor.leftHandBone) {
+      actor.weaponSocket.scale.setScalar(invScale);
+      if (isBow) {
+        if (actor.weaponSocket.parent !== actor.leftHandBone) {
+          actor.leftHandBone.add(actor.weaponSocket);
+        }
+        if (actor.currentActionName === 'bow') {
+          actor.weaponSocket.position.copy(BOW_DRAW_POS).multiplyScalar(invScale);
+          actor.weaponSocket.rotation.copy(BOW_DRAW_ROT);
+        } else {
+          actor.weaponSocket.position.copy(BOW_CARRY_POS).multiplyScalar(invScale);
+          actor.weaponSocket.rotation.copy(BOW_CARRY_ROT);
+        }
+      } else {
+        if (actor.weaponSocket.parent !== actor.rightHandBone) {
+          actor.rightHandBone.add(actor.weaponSocket);
+        }
+        if (actor.hasShield && !isReloading) {
+          actor.weaponSocket.position.copy(SHIELD_GLOCK_SOCKET_POS).multiplyScalar(invScale);
+          actor.weaponSocket.rotation.copy(SHIELD_GLOCK_SOCKET_ROT);
+        } else if (isPistol) {
+          actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invScale);
+          actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+        } else {
+          actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
+          actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+        }
+      }
     }
 
+    const p = THREE.MathUtils.clamp(aimPitch, -0.68, 0.68);
+
+    if (actor.spineBone && isCrouching && actor.currentActionName !== 'crouch' && actor.currentActionName !== 'crouch_idle') {
+      actor.spineBone.rotation.x += 0.16;
+    }
+
+    if (actor.spine2Bone && !isReloading) {
+      // Additive pitch tilt + subtle -Y trim so rifle aims dead-center toward +Z target
+      actor.spine2Bone.rotation.x += -p * 0.42 - recoilKick * 0.22;
+      if (
+        actor.currentActionName === 'idle' ||
+        actor.currentActionName === 'walk' ||
+        actor.currentActionName === 'run'
+      ) {
+        actor.spine2Bone.rotation.y -= 0.14;
+      }
+    }
+
+    if (actor.headBone && !isReloading) {
+      actor.headBone.rotation.x += -p * 0.28;
+    }
+
+    // Shield Enforcer: keep left arm behind rear shield brace, right arm + Glock cleanly at right firing notch,
+    // and lock shieldPivot strictly dead-vertical in actor space (zero thigh/hand/viewport clipping across all clips!)
     if (actor.hasShield) {
-      // Ballistic Shield Enforcer stance: left arm braces the upright torso-mounted shield from behind,
-      // right arm levels sidearm cleanly around the right edge of the shield!
-      if (actor.rightArmBone) {
-        actor.rightArmBone.rotation.set(1.32, -0.06, 0.36 - p * 0.45 - recoilKick * 0.4);
+      if (!isReloading) {
+        if (actor.leftArmBone) {
+          actor.leftArmBone.rotation.x -= 0.20;
+          actor.leftArmBone.rotation.y += 0.60;
+          actor.leftArmBone.rotation.z -= 0.80;
+        }
+        if (actor.rightArmBone) {
+          actor.rightArmBone.rotation.x += 0.20;
+        }
+        if (actor.rightForeArmBone) {
+          actor.rightForeArmBone.rotation.z += 0.55;
+        }
       }
-      if (actor.rightForeArmBone) {
-        actor.rightForeArmBone.rotation.set(0.18, 0.0, 0.08);
-      }
-      if (actor.leftArmBone) {
-        actor.leftArmBone.rotation.set(-1.05, 0.06, 0.34 - p * 0.25);
-      }
-      if (actor.leftForeArmBone) {
-        actor.leftForeArmBone.rotation.set(-0.28, 0.0, 0.14);
-      }
-    } else {
-      if (actor.rightArmBone) {
-        // Swing right arm forward to chest/shoulder rifle ready stance (NEVER overhead!)
-        actor.rightArmBone.rotation.set(1.26, 0.08, 0.44 - p * 0.55 - recoilKick * 0.45);
-      }
-      if (actor.rightForeArmBone) {
-        actor.rightForeArmBone.rotation.set(0.28, 0.0, 0.14);
-      }
-      if (actor.leftArmBone) {
-        // Bring left support arm forward & across chest to cradle rifle handguard
-        actor.leftArmBone.rotation.set(-1.12, -0.14, 0.52 - p * 0.48);
-      }
-      if (actor.leftForeArmBone) {
-        actor.leftForeArmBone.rotation.set(-0.62, 0.0, 0.22);
-      }
-    }
 
-    if (actor.headBone) {
-      actor.headBone.rotation.x = -p * 0.35;
-      actor.headBone.rotation.y = -0.2;
+      if (actor.shieldPivot && actor.shieldPivot.parent) {
+        actor.root.updateWorldMatrix(false, false);
+        actor.shieldPivot.parent.updateWorldMatrix(true, false);
+        // Actor-local (0.11, 1.10, 0.53) leaves shins <0.52m visibly exposed, clears thighs/left hand across Idle/Walk/Run, & opens right firing notch!
+        _shieldDesiredMat.makeTranslation(0.11, 1.10, 0.53).premultiply(actor.root.matrixWorld);
+        _shieldParentInv.copy(actor.shieldPivot.parent.matrixWorld).invert();
+        _shieldLocalMat.multiplyMatrices(_shieldParentInv, _shieldDesiredMat);
+        _shieldLocalMat.decompose(_shieldPos, _shieldQuat, _shieldScale);
+        actor.shieldPivot.position.copy(_shieldPos);
+        actor.shieldPivot.quaternion.copy(_shieldQuat);
+        actor.shieldPivot.scale.copy(_shieldScale);
+      }
+    } else if (isPistol && !isReloading && actor.leftArmBone && actor.leftForeArmBone) {
+      // Talia suppressed Glock-17: bring support hand cleanly under pistol grip frame instead of grabbing hot suppressor!
+      actor.leftArmBone.rotation.y += 0.60;
+      actor.leftArmBone.rotation.z -= 0.40;
+      actor.leftForeArmBone.rotation.z += 0.80;
     }
   }
 
   /**
-   * Procedural hunched undead silhouette & clawing lunge pose for Zombies.
-   * Reaches BOTH arms aggressively forward with gnarled hunch & twitching head!
+   * Ultra-subtle additive organic head/torso variation on top of real Mixamo infected mocap clips
+   * (`Mutant_Breathing_Idle`, `Injured_Walking`, `Mutant_Run`, `Mutant_Swiping`, `Mutant_Roaring`, `Zombie_Dying`).
+   * NEVER overwrites arm bones!
    */
   public applyZombieHunchPose(
     actor: RiggedActorInstance,
@@ -1826,34 +2080,27 @@ export class AssetLoader {
     seedPhase: number,
     attackLunge: number
   ): void {
-    const sway = Math.sin(timeSec * (specId === 'sprinter' ? 9.5 : 4.2) + seedPhase);
-    const twitch = Math.sin(timeSec * 13.0 + seedPhase * 2.3) * 0.09;
+    if (actor.isDeadAnim) return;
 
-    if (actor.spineBone) {
-      actor.spineBone.rotation.x += specId === 'sprinter' ? 0.48 : specId === 'brute' ? 0.4 : 0.34;
-      actor.spineBone.rotation.z += sway * 0.14;
-    }
-    if (actor.spine2Bone) {
-      actor.spine2Bone.rotation.x += 0.28 + attackLunge * 0.35;
-      actor.spine2Bone.rotation.z -= sway * 0.1;
-    }
+    const twitch = Math.sin(timeSec * (specId === 'sprinter' ? 9.0 : 4.5) + seedPhase * 2.1) * 0.07;
     if (actor.headBone) {
-      actor.headBone.rotation.x -= 0.32;
-      actor.headBone.rotation.z = 0.28 + sway * 0.16 + twitch;
+      actor.headBone.rotation.z += twitch;
     }
-    // Outstretched grasping zombie arms reaching straight forward toward prey!
-    if (actor.rightArmBone) {
-      actor.rightArmBone.rotation.set(1.38 + sway * 0.16 + attackLunge * 0.3, 0.0, 0.34 - attackLunge * 0.42);
+    if (actor.spine2Bone && attackLunge < 0) {
+      // Subtle crouch-duck tilt when Night Stalker ducks under flashlight beam or zombie staggers
+      actor.spine2Bone.rotation.x += Math.min(0.24, Math.abs(attackLunge) * 0.35);
     }
-    if (actor.rightForeArmBone) {
-      actor.rightForeArmBone.rotation.set(0.32 + attackLunge * 0.35, 0.0, 0.22);
-    }
-    if (actor.leftArmBone) {
-      actor.leftArmBone.rotation.set(-1.38 + sway * 0.16 - attackLunge * 0.3, 0.0, 0.34 - attackLunge * 0.42);
-    }
-    if (actor.leftForeArmBone) {
-      actor.leftForeArmBone.rotation.set(-0.32 - attackLunge * 0.35, 0.0, 0.22);
-    }
+  }
+
+  /** Alias for `applyZombieHunchPose` */
+  public applyZombiePosture(
+    actor: RiggedActorInstance,
+    specId: ZombieSpec['id'],
+    timeSec: number,
+    seedPhase: number,
+    attackLunge: number
+  ): void {
+    this.applyZombieHunchPose(actor, specId, timeSec, seedPhase, attackLunge);
   }
 
   public disposeObjectHierarchy(obj: THREE.Object3D): void {
@@ -1874,11 +2121,16 @@ export class AssetLoader {
   }
 
   /**
-   * Releases all cached shared geometries, materials, textures, GLTF templates, and KTX2 worker resources.
+   * Releases all cached shared geometries, materials, textures, GLTF templates, adapted clips, and KTX2 worker resources.
    */
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+
+    this.adaptedClipCache.clear();
+    this.sharedAnimClips.clear();
+    this.sharedAnimPromise = null;
+    this.gltfPending.clear();
 
     for (const geom of this.weaponGeomCache.values()) {
       geom.dispose();
@@ -1889,11 +2141,6 @@ export class AssetLoader {
       geom.dispose();
     }
     this.attachmentGeomCache.clear();
-
-    for (const geom of this.mergedHumanGeomCache.values()) {
-      geom.dispose();
-    }
-    this.mergedHumanGeomCache.clear();
 
     for (const mat of this.archetypeMatCache.values()) {
       mat.dispose();
@@ -1915,20 +2162,10 @@ export class AssetLoader {
     }
     this.attachmentMatCache.clear();
 
-    for (const tex of this.zombieTexCache.values()) {
-      tex.dispose();
-    }
-    this.zombieTexCache.clear();
-
     for (const tex of this.tacticalTexCache.values()) {
       tex.dispose();
     }
     this.tacticalTexCache.clear();
-
-    if (this.visorEmissiveMaskTex) {
-      this.visorEmissiveMaskTex.dispose();
-      this.visorEmissiveMaskTex = null;
-    }
 
     for (const set of this.pbrCache.values()) {
       set.diff.dispose();
@@ -1961,6 +2198,7 @@ export class AssetLoader {
     this.gltfCache.clear();
 
     this.sharedWeaponMat.dispose();
+    this.sharedLaserGeom.dispose();
     this.sharedLaserMat.dispose();
     this.weaponSurfaceTex.dispose();
     this.ktx2Loader.dispose();

@@ -5,12 +5,16 @@ export interface TouchInputSnapshot {
   moveX: number;
   moveY: number;
   sprint: boolean;
+  autoSprintLocked: boolean;
   crouchJustPressed: boolean;
   aimDeltaX: number;
   aimDeltaY: number;
   aimStickX: number;
   aimStickY: number;
   firing: boolean;
+  firePressed: boolean;
+  hipFirePressed: boolean;
+  primaryFirePressed: boolean;
   fireJustPressed: boolean;
   ads: boolean;
   reloadJustPressed: boolean;
@@ -26,26 +30,34 @@ export interface TouchInputSnapshot {
 }
 
 /**
- * Call of Duty: Mobile / Garena Free Fire style Multi-Touch Control Layer.
- * - Fixed center crosshair aiming: swipe anywhere on the right half (or drag while holding
- *   the primary right Shoot button) to rotate TPP/FPP camera smoothly with speed acceleration.
- * - Left half: floating dynamic movement joystick (push outer rim to sprint) + classic
- *   left-side secondary Shoot button for effortless 2-thumb / 3-finger mobile gunplay.
- * - Right cluster: large Fire+Drag button, Scope/ADS toggle, Jump/Vault, Crouch/Slide, Reload, Melee.
- * - Bottom-center: tappable Weapon Swap bar + Flare, Medkit, Active Perk, Flashlight/NVG quick slots.
- * - Top-right: crisp TPP/FPP toggle, Fullscreen toggle, and Settings/Pause icon.
- * - Auto-hides on non-touch PCs and whenever a physical Gamepad connects.
+ * Call of Duty: Mobile / PUBG Mobile / Garena Free Fire Ergonomic Multi-Touch Control Layer.
+ * - Dynamic floating left movement stick (wide lower-left 0..42% × 0..65% pad) with
+ *   yellow Auto-Sprint Lock when pushing thumb far upward (dragY < -72px).
+ * - Generous uninterrupted right-half camera swipe canvas (right 58%) with gentle 1-frame
+ *   exponential smoothing (0.65 weight) + snappy flick acceleration (zero per-frame allocations).
+ * - Natural right-thumb arc: Primary Right Fire (Fire + Drag Aim + 1-Tap ADS), ADS/Scope,
+ *   Jump/Vault, Crouch/Slide, Reload, Melee, plus Left Hip-Fire (instant hip-fire without ADS)
+ *   and individually movable utility buttons.
+ * - Auto-hides on non-touch PCs and whenever a physical Gamepad connects; pauses cleanly
+ *   when CustomHudEditor (`body.hud-editing`) is active.
  */
 export class TouchControls {
   public visibilityMode: TouchVisibilityMode = 'auto';
   public readonly isTouchCapable: boolean;
   public isVisible = false;
+  public isEditing = false;
+
+  // Sensitivity metadata mirrored with UnifiedInput (UnifiedInput performs the final scalar multiply)
+  public hipSensitivity = 1.0;
+  public adsSensitivity = 0.55;
 
   private rootEl: HTMLElement | null;
   private leftZoneEl: HTMLElement | null;
   private rightZoneEl: HTMLElement | null;
+  private stickZoneEl: HTMLElement | null;
   private moveBaseEl: HTMLElement | null;
   private moveKnobEl: HTMLElement | null;
+  private sprintLockEl: HTMLElement | null;
   private aimBaseEl: HTMLElement | null;
   private aimKnobEl: HTMLElement | null;
   private fireBtnEl: HTMLElement | null;
@@ -61,11 +73,15 @@ export class TouchControls {
   private readonly stickMaxRadius = 52;
   private readonly aimMaxRadius = 56;
   private readonly deadzone = 0.08;
+  private readonly autoSprintLockThresholdPx = 72;
+  private readonly autoSprintHintThresholdPx = 32;
+  private readonly aimSmoothWeight = 0.65;
 
-  // Multi-touch pointer identifiers (allows simultaneous Move + Aim + Left/Right Fire + Jump!)
+  // Multi-touch pointer identifiers (simultaneous Move + Aim + Right/Left Fire + Jump/Crouch)
   private moveTouchId: number | null = null;
   private moveOriginX = 0;
   private moveOriginY = 0;
+  private moveSnapTimeout: number | null = null;
 
   private aimTouchId: number | null = null;
   private aimOriginX = 0;
@@ -81,12 +97,17 @@ export class TouchControls {
 
   private fireLeftTouchId: number | null = null;
 
-  // Live analog & toggle state
+  // Live analog, auto-sprint & smoothed aim state (zero per-frame heap allocations)
   private moveX = 0;
   private moveY = 0;
   private sprint = false;
+  private autoSprintLocked = false;
   private aimDeltaX = 0;
   private aimDeltaY = 0;
+  private smoothAimX = 0;
+  private smoothAimY = 0;
+  private accelOutX = 0;
+  private accelOutY = 0;
   private aimStickX = 0;
   private aimStickY = 0;
   private adsToggled = false;
@@ -120,12 +141,16 @@ export class TouchControls {
     moveX: 0,
     moveY: 0,
     sprint: false,
+    autoSprintLocked: false,
     crouchJustPressed: false,
     aimDeltaX: 0,
     aimDeltaY: 0,
     aimStickX: 0,
     aimStickY: 0,
     firing: false,
+    firePressed: false,
+    hipFirePressed: false,
+    primaryFirePressed: false,
     fireJustPressed: false,
     ads: false,
     reloadJustPressed: false,
@@ -149,8 +174,10 @@ export class TouchControls {
     this.rootEl = document.getElementById('touch-controls');
     this.leftZoneEl = document.getElementById('tc-zone-left');
     this.rightZoneEl = document.getElementById('tc-zone-right');
+    this.stickZoneEl = document.getElementById('tc-stick-zone');
     this.moveBaseEl = document.getElementById('tc-move-base');
     this.moveKnobEl = document.getElementById('tc-move-knob');
+    this.sprintLockEl = document.getElementById('tc-sprint-lock');
     this.aimBaseEl = document.getElementById('tc-aim-base');
     this.aimKnobEl = document.getElementById('tc-aim-knob');
     this.fireBtnEl = document.getElementById('tc-fire');
@@ -164,6 +191,25 @@ export class TouchControls {
     this.camModeLabelEl = document.getElementById('tc-cam-label');
 
     this.bindEvents();
+  }
+
+  public setHipSensitivity(mult: number): void {
+    this.hipSensitivity = Math.max(0.4, Math.min(2.2, mult));
+  }
+
+  public setAdsSensitivity(mult: number): void {
+    this.adsSensitivity = Math.max(0.25, Math.min(1.5, mult));
+  }
+
+  public setEditingMode(editing: boolean): void {
+    this.isEditing = editing;
+    if (editing) {
+      this.resetAllTouches();
+    }
+  }
+
+  private isGameplayTouchBlocked(): boolean {
+    return !this.isVisible || this.isEditing || document.body.classList.contains('hud-editing');
   }
 
   public setCameraMode(mode: 'tps' | 'fps' | 'elevated' | 'ortho'): void {
@@ -181,7 +227,7 @@ export class TouchControls {
 
   public syncVisibility(isPlaying: boolean, gamepadConnected: boolean): void {
     let shouldShow = false;
-    if (isPlaying) {
+    if (isPlaying && !this.isEditing && !document.body.classList.contains('hud-editing')) {
       if (this.visibilityMode === 'on') {
         shouldShow = true;
       } else if (this.visibilityMode === 'auto') {
@@ -204,6 +250,17 @@ export class TouchControls {
       this.adsToggled = false;
       this.adsBtnEl?.classList.remove('active');
     }
+  }
+
+  public cancelAutoSprint(): void {
+    if (!this.autoSprintLocked) return;
+    this.autoSprintLocked = false;
+    if (this.moveTouchId === null) {
+      this.moveX = 0;
+      this.moveY = 0;
+      this.sprint = false;
+    }
+    this.hideSprintLockVisual();
   }
 
   public syncBadges(
@@ -240,8 +297,11 @@ export class TouchControls {
     this.moveX = 0;
     this.moveY = 0;
     this.sprint = false;
+    this.autoSprintLocked = false;
     this.aimDeltaX = 0;
     this.aimDeltaY = 0;
+    this.smoothAimX = 0;
+    this.smoothAimY = 0;
     this.aimStickX = 0;
     this.aimStickY = 0;
     this.adsToggled = false;
@@ -249,27 +309,54 @@ export class TouchControls {
     this.fireLeftBtnEl?.classList.remove('active');
     this.adsBtnEl?.classList.remove('active');
     this.crouchBtnEl?.classList.remove('active');
-    this.resetMoveStickVisual();
+    this.resetMoveStickVisual(false);
+    this.hideSprintLockVisual();
     this.resetAimStickVisual();
   }
 
   public poll(): TouchInputSnapshot {
     const s = this.snapshot;
-    const isFiring = this.fireRightTouchId !== null || this.fireLeftTouchId !== null;
+    const primaryFiring = this.fireRightTouchId !== null;
+    const hipFiring = this.fireLeftTouchId !== null;
+    const isFiring = primaryFiring || hipFiring;
+
+    // Gentle 1-frame exponential smoothing (0.65 weight) eliminates raw touchscreen micro-jitter
+    // while preserving 100% of fast 180° flick acceleration!
+    const w = this.aimSmoothWeight;
+    this.smoothAimX = this.aimDeltaX * w + this.smoothAimX * (1 - w);
+    this.smoothAimY = this.aimDeltaY * w + this.smoothAimY * (1 - w);
+    const aimingHeld = this.aimTouchId !== null || primaryFiring;
+    if (!aimingHeld) {
+      if (Math.abs(this.smoothAimX) < 0.04) this.smoothAimX = 0;
+      if (Math.abs(this.smoothAimY) < 0.04) this.smoothAimY = 0;
+    }
+
+    // If auto-sprint lock is active hands-free after thumb release, maintain forward sprint
+    if (this.autoSprintLocked && this.moveTouchId === null) {
+      this.moveX = 0;
+      this.moveY = -1;
+      this.sprint = true;
+    }
+
     s.active =
       this.anyActivityThisFrame ||
       this.moveTouchId !== null ||
+      this.autoSprintLocked ||
       this.aimTouchId !== null ||
       isFiring;
     s.moveX = this.moveX;
     s.moveY = this.moveY;
     s.sprint = this.sprint;
+    s.autoSprintLocked = this.autoSprintLocked;
     s.crouchJustPressed = this.crouchJustPressed;
-    s.aimDeltaX = this.aimDeltaX;
-    s.aimDeltaY = this.aimDeltaY;
+    s.aimDeltaX = this.smoothAimX;
+    s.aimDeltaY = this.smoothAimY;
     s.aimStickX = this.aimStickX;
     s.aimStickY = this.aimStickY;
     s.firing = isFiring;
+    s.firePressed = isFiring;
+    s.hipFirePressed = hipFiring;
+    s.primaryFirePressed = primaryFiring;
     s.fireJustPressed = this.fireJustPressed;
     s.ads = this.adsToggled;
     s.reloadJustPressed = this.reloadJustPressed;
@@ -283,7 +370,7 @@ export class TouchControls {
     s.cameraCycleJustPressed = this.cameraCycleJustPressed;
     s.pauseJustPressed = this.pauseJustPressed;
 
-    // Clear per-frame deltas & edge triggers
+    // Clear per-frame raw deltas & edge triggers
     this.aimDeltaX = 0;
     this.aimDeltaY = 0;
     this.anyActivityThisFrame = false;
@@ -305,13 +392,52 @@ export class TouchControls {
   }
 
   /**
-   * COD Mobile / Free Fire speed acceleration: micro-adjustments stay surgical,
-   * while fast flick swipes turn 180° effortlessly.
+   * COD Mobile / Free Fire speed acceleration (zero allocations):
+   * micro-adjustments stay surgical while fast flick swipes turn 180° crisply.
    */
-  private accelerateDelta(ddx: number, ddy: number): [number, number] {
+  private accelerateDelta(ddx: number, ddy: number): void {
     const speed = Math.hypot(ddx, ddy);
-    const boost = 1 + Math.min(0.85, speed * 0.022);
-    return [ddx * boost, ddy * boost * 0.85];
+    const boost = 1 + Math.min(0.95, speed * 0.024);
+    this.accelOutX = ddx * boost;
+    this.accelOutY = ddy * boost * 0.85;
+  }
+
+  private getStickRestCenter(): { x: number; y: number; scale: number } {
+    if (this.stickZoneEl) {
+      const rect = this.stickZoneEl.getBoundingClientRect();
+      const rawScale = parseFloat(this.stickZoneEl.style.getPropertyValue('--hud-scale') || '1');
+      const scale = Number.isFinite(rawScale) && rawScale > 0.2 ? rawScale : 1;
+      if (rect.width > 0 && rect.height > 0) {
+        return {
+          x: rect.left + rect.width * 0.5,
+          y: rect.top + rect.height * 0.5,
+          scale
+        };
+      }
+    }
+    return {
+      x: window.innerWidth * 0.105,
+      y: window.innerHeight * 0.73,
+      scale: 1
+    };
+  }
+
+  private positionSprintLock(cx: number, cy: number, mode: 'hidden' | 'hint' | 'locked'): void {
+    if (!this.sprintLockEl) return;
+    if (mode === 'hidden') {
+      this.sprintLockEl.classList.remove('hint', 'locked');
+      return;
+    }
+    const clampedX = Math.max(44, Math.min(window.innerWidth - 44, cx));
+    const clampedY = Math.max(24, Math.min(window.innerHeight - 24, cy));
+    this.sprintLockEl.style.left = `${clampedX.toFixed(1)}px`;
+    this.sprintLockEl.style.top = `${clampedY.toFixed(1)}px`;
+    this.sprintLockEl.classList.toggle('hint', mode === 'hint');
+    this.sprintLockEl.classList.toggle('locked', mode === 'locked');
+  }
+
+  private hideSprintLockVisual(): void {
+    this.sprintLockEl?.classList.remove('hint', 'locked');
   }
 
   private bindEvents(): void {
@@ -328,21 +454,41 @@ export class TouchControls {
       if (document.hidden) this.resetAllTouches();
     });
 
-    // Left Zone — Dynamic Floating Move Stick (auto-sprint near rim)
+    // Tapping the glowing yellow Auto-Sprint Lock badge cancels hands-free sprint immediately
+    if (this.sprintLockEl) {
+      const tapUnlock = (e: Event) => {
+        if (this.isGameplayTouchBlocked()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.cancelAutoSprint();
+      };
+      this.sprintLockEl.addEventListener('touchstart', tapUnlock, { passive: false });
+      this.sprintLockEl.addEventListener('click', tapUnlock);
+    }
+
+    // Left Zone — Wide Dynamic Floating Movement Stick (0..42% width, bottom 0..65%) + Yellow Auto-Sprint Lock
     if (this.leftZoneEl) {
       this.leftZoneEl.addEventListener(
         'touchstart',
         (e) => {
-          if (!this.isVisible) return;
+          if (this.isGameplayTouchBlocked()) return;
           e.preventDefault();
           if (this.moveTouchId !== null) return;
           const t = e.changedTouches[0];
           if (!t) return;
+          if (this.moveSnapTimeout !== null) {
+            window.clearTimeout(this.moveSnapTimeout);
+            this.moveSnapTimeout = null;
+          }
           this.moveTouchId = t.identifier;
           this.moveOriginX = t.clientX;
           this.moveOriginY = t.clientY;
           this.anyActivityThisFrame = true;
-          this.positionStick(this.moveBaseEl, this.moveKnobEl, t.clientX, t.clientY, 0, 0, true);
+          const rest = this.getStickRestCenter();
+          this.moveBaseEl?.style.setProperty('--stick-scale', String(rest.scale));
+          this.moveBaseEl?.classList.remove('snapping');
+          this.stickZoneEl?.classList.add('stick-hidden');
+          this.positionStick(this.moveBaseEl, this.moveKnobEl, t.clientX, t.clientY, 0, 0, true, this.autoSprintLocked);
         },
         { passive: false }
       );
@@ -350,7 +496,7 @@ export class TouchControls {
       this.leftZoneEl.addEventListener(
         'touchmove',
         (e) => {
-          if (this.moveTouchId === null) return;
+          if (this.moveTouchId === null || this.isGameplayTouchBlocked()) return;
           e.preventDefault();
           for (let i = 0; i < e.changedTouches.length; i++) {
             const t = e.changedTouches[i];
@@ -363,20 +509,36 @@ export class TouchControls {
             const ny = dist > 0.001 ? dy / dist : 0;
             const norm = clampedDist / this.stickMaxRadius;
 
-            if (norm <= this.deadzone) {
+            // Yellow Auto-Sprint Lock engagement when pushing thumb far upward (dragY < -72px)
+            if (dy < -this.autoSprintLockThresholdPx && Math.abs(dx) < 62) {
+              this.autoSprintLocked = true;
+            } else if (dy > -52) {
+              this.autoSprintLocked = false;
+            }
+
+            if (norm <= this.deadzone && !this.autoSprintLocked) {
               this.moveX = 0;
               this.moveY = 0;
               this.sprint = false;
             } else {
-              const scaled = (norm - this.deadzone) / (1 - this.deadzone);
+              const scaled = Math.max(0, (norm - this.deadzone) / (1 - this.deadzone));
               this.moveX = nx * scaled;
               this.moveY = ny * scaled;
-              // Sprint engages cleanly when pushing forward/diagonally near the rim
-              this.sprint = norm > 0.8 && ny < -0.25;
+              this.sprint = this.autoSprintLocked || (norm > 0.78 && ny < -0.25);
               if (this.sprint) {
                 this.cancelAds();
               }
             }
+
+            // Update yellow Auto-Sprint Lock indicator position & state
+            if (this.autoSprintLocked) {
+              this.positionSprintLock(this.moveOriginX, this.moveOriginY - 78, 'locked');
+            } else if (dy < -this.autoSprintHintThresholdPx && Math.abs(dx) < 66) {
+              this.positionSprintLock(this.moveOriginX, this.moveOriginY - 78, 'hint');
+            } else {
+              this.hideSprintLockVisual();
+            }
+
             this.anyActivityThisFrame = true;
             this.positionStick(
               this.moveBaseEl,
@@ -398,10 +560,21 @@ export class TouchControls {
         for (let i = 0; i < e.changedTouches.length; i++) {
           if (e.changedTouches[i].identifier === this.moveTouchId) {
             this.moveTouchId = null;
-            this.moveX = 0;
-            this.moveY = 0;
-            this.sprint = false;
-            this.resetMoveStickVisual();
+            if (this.autoSprintLocked) {
+              // Keep hands-free sprint locked until user pulls back or cancels!
+              this.moveX = 0;
+              this.moveY = -1;
+              this.sprint = true;
+              this.resetMoveStickVisual(true);
+              const rest = this.getStickRestCenter();
+              this.positionSprintLock(rest.x, rest.y - 68 * rest.scale, 'locked');
+            } else {
+              this.moveX = 0;
+              this.moveY = 0;
+              this.sprint = false;
+              this.resetMoveStickVisual(true);
+              this.hideSprintLockVisual();
+            }
           }
         }
       };
@@ -409,12 +582,12 @@ export class TouchControls {
       this.leftZoneEl.addEventListener('touchcancel', endMove, { passive: true });
     }
 
-    // Right Zone — Full-Screen CODM/Free Fire Swipe-to-Look (center crosshair fixed!)
+    // Right Zone — Huge Uninterrupted Right-58% Camera Swipe Aim Canvas
     if (this.rightZoneEl) {
       this.rightZoneEl.addEventListener(
         'touchstart',
         (e) => {
-          if (!this.isVisible) return;
+          if (this.isGameplayTouchBlocked()) return;
           e.preventDefault();
           if (this.aimTouchId !== null) return;
           const t = e.changedTouches[0];
@@ -435,7 +608,7 @@ export class TouchControls {
       this.rightZoneEl.addEventListener(
         'touchmove',
         (e) => {
-          if (this.aimTouchId === null) return;
+          if (this.aimTouchId === null || this.isGameplayTouchBlocked()) return;
           e.preventDefault();
           for (let i = 0; i < e.changedTouches.length; i++) {
             const t = e.changedTouches[i];
@@ -445,9 +618,9 @@ export class TouchControls {
             this.aimLastX = t.clientX;
             this.aimLastY = t.clientY;
 
-            const [ax, ay] = this.accelerateDelta(ddx, ddy);
-            this.aimDeltaX += ax;
-            this.aimDeltaY += ay;
+            this.accelerateDelta(ddx, ddy);
+            this.aimDeltaX += this.accelOutX;
+            this.aimDeltaY += this.accelOutY;
             this.anyActivityThisFrame = true;
 
             if (this.activeCameraMode === 'elevated' || this.activeCameraMode === 'ortho') {
@@ -494,12 +667,12 @@ export class TouchControls {
       this.rightZoneEl.addEventListener('touchcancel', endAim, { passive: true });
     }
 
-    // Primary Right Fire Button (CODM/Free Fire Dynamic Shoot+Drag Aim!)
+    // Primary Right Fire Button (76px — Fire + Simultaneous Drag Aim + 1-Tap ADS Fire)
     if (this.fireBtnEl) {
       this.fireBtnEl.addEventListener(
         'touchstart',
         (e) => {
-          if (!this.isVisible) return;
+          if (this.isGameplayTouchBlocked()) return;
           e.preventDefault();
           e.stopPropagation();
           const t = e.changedTouches[0];
@@ -519,7 +692,7 @@ export class TouchControls {
       this.fireBtnEl.addEventListener(
         'touchmove',
         (e) => {
-          if (this.fireRightTouchId === null) return;
+          if (this.fireRightTouchId === null || this.isGameplayTouchBlocked()) return;
           e.preventDefault();
           e.stopPropagation();
           for (let i = 0; i < e.changedTouches.length; i++) {
@@ -529,9 +702,9 @@ export class TouchControls {
             const ddy = t.clientY - this.fireLastY;
             this.fireLastX = t.clientX;
             this.fireLastY = t.clientY;
-            const [ax, ay] = this.accelerateDelta(ddx, ddy);
-            this.aimDeltaX += ax;
-            this.aimDeltaY += ay;
+            this.accelerateDelta(ddx, ddy);
+            this.aimDeltaX += this.accelOutX;
+            this.aimDeltaY += this.accelOutY;
             this.anyActivityThisFrame = true;
 
             if (this.aimTouchId === null && (this.activeCameraMode === 'elevated' || this.activeCameraMode === 'ortho')) {
@@ -566,12 +739,12 @@ export class TouchControls {
       this.fireBtnEl.addEventListener('touchcancel', endFireR, { passive: true });
     }
 
-    // Left Secondary Fire Button (Classic CODM / Free Fire fixed left-thumb shoot!)
+    // Left Hip-Fire Button (54px — Instant Hip-Fire without engaging 1-Tap ADS!)
     if (this.fireLeftBtnEl) {
       this.fireLeftBtnEl.addEventListener(
         'touchstart',
         (e) => {
-          if (!this.isVisible) return;
+          if (this.isGameplayTouchBlocked()) return;
           e.preventDefault();
           e.stopPropagation();
           const t = e.changedTouches[0];
@@ -596,12 +769,14 @@ export class TouchControls {
       this.fireLeftBtnEl.addEventListener('touchcancel', endFireL, { passive: true });
     }
 
-    // Crisp CODM / Free Fire Action Buttons
+    // Natural Right-Thumb Arc & Utility Buttons
     this.bindTapButton('tc-ads', () => {
       this.adsToggled = !this.adsToggled;
+      if (this.adsToggled) this.cancelAutoSprint();
       this.adsBtnEl?.classList.toggle('active', this.adsToggled);
     });
     this.bindTapButton('tc-crouch', () => {
+      this.cancelAutoSprint();
       this.crouchJustPressed = true;
     });
     this.bindTapButton('tc-reload', () => {
@@ -626,8 +801,8 @@ export class TouchControls {
     this.bindTapButton('tc-light', () => {
       this.flashlightJustPressed = true;
     });
-    // Top-right nav pills: TouchControls handles touchstart (preventing synthetic click),
-    // while HUD handles desktop mouse clicks reliably regardless of touch-active state.
+
+    // Top-right nav pills
     this.bindTouchOnlyButton('tc-cam', () => {
       this.cameraCycleJustPressed = true;
     });
@@ -638,7 +813,7 @@ export class TouchControls {
       this.toggleFullscreen();
     });
 
-    // Bottom-Center Weapon Slot Bar: tap OR desktop click directly to swap Primary <-> Secondary!
+    // Bottom-Center Weapon Tray (tap or desktop click swaps weapon; ignored while HUD editing)
     const weaponTray = document.getElementById('hud-weapon-tray');
     if (weaponTray) {
       const flashTray = () => {
@@ -646,7 +821,7 @@ export class TouchControls {
         window.setTimeout(() => weaponTray.classList.remove('pressed'), 120);
       };
       const swapTap = (e: Event) => {
-        if (!this.isVisible) return;
+        if (this.isGameplayTouchBlocked()) return;
         e.preventDefault();
         e.stopPropagation();
         this.lastTrayTouchMs = performance.now();
@@ -656,6 +831,7 @@ export class TouchControls {
       };
       weaponTray.addEventListener('touchstart', swapTap, { passive: false });
       weaponTray.addEventListener('click', (e) => {
+        if (this.isEditing || document.body.classList.contains('hud-editing')) return;
         if (performance.now() - this.lastTrayTouchMs < 450) return;
         e.stopPropagation();
         this.desktopSwapJustPressed = true;
@@ -703,7 +879,7 @@ export class TouchControls {
     el.addEventListener(
       'touchstart',
       (e) => {
-        if (!this.isVisible) return;
+        if (this.isGameplayTouchBlocked()) return;
         e.preventDefault();
         e.stopPropagation();
         this.lastTouchButtonMs = performance.now();
@@ -720,7 +896,7 @@ export class TouchControls {
     const el = document.getElementById(id);
     if (!el) return;
     const trigger = (e: Event, fromTouch: boolean) => {
-      if (!this.isVisible) return;
+      if (this.isGameplayTouchBlocked()) return;
       e.preventDefault();
       e.stopPropagation();
       if (fromTouch) {
@@ -737,7 +913,7 @@ export class TouchControls {
     };
     el.addEventListener('touchstart', (e) => trigger(e, true), { passive: false });
     el.addEventListener('mousedown', (e) => {
-      if (!this.isVisible) return;
+      if (this.isGameplayTouchBlocked()) return;
       trigger(e, false);
     });
   }
@@ -753,19 +929,40 @@ export class TouchControls {
     sprinting = false
   ): void {
     if (!baseEl || !knobEl) return;
-    baseEl.style.left = `${cx}px`;
-    baseEl.style.top = `${cy}px`;
+    baseEl.style.left = `${cx.toFixed(1)}px`;
+    baseEl.style.top = `${cy.toFixed(1)}px`;
     baseEl.classList.toggle('active', active);
     baseEl.classList.toggle('sprinting', sprinting);
     knobEl.style.transform = `translate(calc(-50% + ${kx.toFixed(1)}px), calc(-50% + ${ky.toFixed(1)}px))`;
   }
 
-  private resetMoveStickVisual(): void {
+  private resetMoveStickVisual(smoothSnap: boolean): void {
     if (!this.moveBaseEl || !this.moveKnobEl) return;
-    this.moveBaseEl.style.left = '';
-    this.moveBaseEl.style.top = '';
-    this.moveBaseEl.classList.remove('active', 'sprinting');
+    if (this.moveSnapTimeout !== null) {
+      window.clearTimeout(this.moveSnapTimeout);
+      this.moveSnapTimeout = null;
+    }
+
+    const rest = this.getStickRestCenter();
     this.moveKnobEl.style.transform = 'translate(-50%, -50%)';
+    this.moveBaseEl.classList.remove('sprinting');
+
+    if (smoothSnap) {
+      this.moveBaseEl.classList.add('snapping');
+      this.moveBaseEl.style.left = `${rest.x.toFixed(1)}px`;
+      this.moveBaseEl.style.top = `${rest.y.toFixed(1)}px`;
+      this.moveBaseEl.classList.remove('active');
+      this.stickZoneEl?.classList.remove('stick-hidden');
+      this.moveSnapTimeout = window.setTimeout(() => {
+        this.moveBaseEl?.classList.remove('snapping');
+        this.moveSnapTimeout = null;
+      }, 170);
+    } else {
+      this.moveBaseEl.classList.remove('snapping', 'active');
+      this.moveBaseEl.style.left = `${rest.x.toFixed(1)}px`;
+      this.moveBaseEl.style.top = `${rest.y.toFixed(1)}px`;
+      this.stickZoneEl?.classList.remove('stick-hidden');
+    }
   }
 
   private resetAimStickVisual(): void {

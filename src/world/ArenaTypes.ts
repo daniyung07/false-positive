@@ -2,6 +2,14 @@ import type * as THREE from 'three';
 
 export type ArenaId = 'sector7' | 'ward5' | 'sektor9';
 
+export type GameModeId =
+  | 'story_campaign'
+  | 'blackout_containment'
+  | 'crossfire_sandbox'
+  | 'endless_siege'
+  | 'scavenge_extraction'
+  | 'story_escape';
+
 export interface ArenaBounds {
   minX: number;
   maxX: number;
@@ -15,6 +23,46 @@ export const DEFAULT_ARENA_BOUNDS: Readonly<ArenaBounds> = {
   minZ: -58.2,
   maxZ: 58.2
 };
+
+export interface ArenaZone {
+  id: string;
+  name: string;
+  subtitle: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  accentColor: string;
+}
+
+export interface ArenaTerminal {
+  id: string;
+  label: string;
+  kind: 'terminal' | 'breaker' | 'jammer' | 'relay';
+  position: THREE.Vector3;
+  radius: number;
+  activated: boolean;
+  setActivated: (on: boolean) => void;
+}
+
+export interface ArenaTransitGate {
+  id: string;
+  label: string;
+  position: THREE.Vector3;
+  radius: number;
+  targetArenaId: ArenaId | null;
+  targetLabel: string;
+  unlocked: boolean;
+  setUnlocked: (unlocked: boolean) => void;
+}
+
+export interface ArenaCinematicPoints {
+  introStart: THREE.Vector3;
+  introMid: THREE.Vector3;
+  introEnd: THREE.Vector3;
+  lookTarget: THREE.Vector3;
+  gateFocus: THREE.Vector3;
+}
 
 export interface DestructibleProp {
   id: string;
@@ -60,6 +108,12 @@ export interface ArenaMeta {
   defaultNight: boolean;
   accentColor: string;
   sizeLabel: string;
+  recommendedMode: GameModeId;
+  signatureModeTitle: string;
+  signatureModeDesc: string;
+  chapterIndex: 1 | 2 | 3;
+  chapterTitle: string;
+  nextArenaId: ArenaId | null;
 }
 
 export interface MinimapRect {
@@ -137,6 +191,11 @@ export interface ArenaData {
   destructibles: DestructibleProp[];
   shootableLights: ShootableLight[];
   coverNodes: CoverNode[];
+  zones: ArenaZone[];
+  terminals: ArenaTerminal[];
+  transitGate: ArenaTransitGate;
+  getZoneAt: (x: number, z: number) => ArenaZone | null;
+  cinematicPoints: ArenaCinematicPoints;
   playerSpawn: THREE.Vector3;
   zombieSpawns: THREE.Vector3[];
   humanSpawns: THREE.Vector3[];
@@ -157,33 +216,54 @@ export interface ArenaData {
 
 export const ARENA_CATALOG: readonly ArenaMeta[] = [
   {
-    id: 'sector7',
-    name: 'SECTOR 7: URBAN TRANSIT YARD',
-    subtitle: 'Quarantine Rail Switchyard & East Extraction Helipad',
-    description:
-      'Open multi-lane rail yard flanked by an infested brick freight depot, Purge Corps watchtower outpost, and east UH-60 extraction pad.',
-    defaultNight: false,
-    accentColor: '#e6a832',
-    sizeLabel: '160m × 120m'
-  },
-  {
     id: 'ward5',
     name: 'WARD 5: QUARANTINE HOSPITAL',
-    subtitle: 'Claustrophobic CQB Bio-Containment Wing',
+    subtitle: 'Chapter I · Claustrophobic CQB Bio-Containment Wing',
     description:
-      'Tight tiled clinical corridors, central nurse station figure-8 loop, shattered observation bays, and flickering emergency lighting.',
+      'Tight tiled clinical corridors, central glass nurse station loop, North Morgue cryo-wing, and East Ambulance Transit Gate to Sector 7.',
     defaultNight: true,
     accentColor: '#36d6b8',
-    sizeLabel: '110m × 90m'
+    sizeLabel: '110m × 90m',
+    recommendedMode: 'blackout_containment',
+    signatureModeTitle: 'Blackout Containment',
+    signatureModeDesc:
+      'Restore all 3 hospital power breakers in flickering dark corridors under Night Stalker & Breacher pressure to power Medevac extraction.',
+    chapterIndex: 1,
+    chapterTitle: 'Chapter I — Ward 5 Triage Betrayal',
+    nextArenaId: 'sector7'
+  },
+  {
+    id: 'sector7',
+    name: 'SECTOR 7: URBAN TRANSIT YARD',
+    subtitle: 'Chapter II · Quarantine Rail Switchyard & Freight Spur',
+    description:
+      'Open multi-lane rail yard flanked by an infested brick freight depot, Purge Corps watchtower outpost, and East Armored Freight Spur to Sektor-9.',
+    defaultNight: false,
+    accentColor: '#e6a832',
+    sizeLabel: '160m × 120m',
+    recommendedMode: 'crossfire_sandbox',
+    signatureModeTitle: 'Crossfire Warzone',
+    signatureModeDesc:
+      'Live three-way faction war with real-time spawn sliders and an open East Transit Gate to roam seamlessly between connected sectors.',
+    chapterIndex: 2,
+    chapterTitle: 'Chapter II — Sector 7 Crossfire Yard',
+    nextArenaId: 'sektor9'
   },
   {
     id: 'sektor9',
     name: 'SEKTOR-9: INDUSTRIAL FACTORY',
-    subtitle: 'Multi-Tier Foundry, Catwalks & Rooftop LZ',
+    subtitle: 'Chapter III · Multi-Tier Foundry, Catwalks & Dawn LZ',
     description:
-      'Vertical smelting floor with steel catwalk gantries, access ramps, volatile fuel storage clusters, and heavy ambush sightlines.',
+      'Vertical smelting hall with elevated steel catwalk gantries, signal jammers, volatile fuel clusters, and East Crane Yard extraction helipad.',
     defaultNight: false,
     accentColor: '#e85d38',
-    sizeLabel: '140m × 110m'
+    sizeLabel: '140m × 110m',
+    recommendedMode: 'endless_siege',
+    signatureModeTitle: 'Vertical Siege',
+    signatureModeDesc:
+      'Escalating multi-tier wave defense across elevated steel catwalks with Commander Vance and Specimen-0 boss waves.',
+    chapterIndex: 3,
+    chapterTitle: 'Chapter III — Sektor-9 Dawn Extraction',
+    nextArenaId: null
   }
 ];

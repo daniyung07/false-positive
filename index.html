@@ -25,6 +25,38 @@
     <div id="nvg-overlay"></div>
     <div id="damage-vignette"></div>
 
+    <!-- Full-Screen Cinematic Transition Fade Layer -->
+    <div id="cinematic-fade" aria-hidden="true"></div>
+
+    <!-- Cinematic Story Cutscene Overlay (Letterbox Bars, Chapter Title, Character Dialogue, Skip) -->
+    <section id="cinematic-overlay" aria-label="Story Cutscene" aria-live="polite">
+      <div class="cine-bar cine-bar-top">
+        <div class="cine-bar-tag">FALSE POSITIVE // DIRECTIVE 9</div>
+        <button id="btn-cine-skip" class="cine-skip-btn" type="button" aria-label="Skip Cutscene">
+          SKIP ▸
+        </button>
+      </div>
+
+      <div class="cine-stage">
+        <div class="cine-title-stack">
+          <div id="cine-eyebrow" class="cine-eyebrow">CHAPTER I · WARD 5</div>
+          <h2 id="cine-title" class="cine-title">TRIAGE BETRAYAL</h2>
+          <div id="cine-subtitle" class="cine-subtitle"></div>
+        </div>
+
+        <div id="cine-dialogue-box" class="cine-dialogue-box">
+          <span id="cine-speaker" class="cine-speaker"></span>
+          <span id="cine-line" class="cine-line"></span>
+        </div>
+      </div>
+
+      <div class="cine-bar cine-bar-bottom">
+        <div class="cine-progress-track">
+          <div id="cine-progress-fill" class="cine-progress-fill" style="width:0%"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- Minimalist Single-Tap Audio Unlock Start Screen -->
     <section id="start-gate" class="overlay-screen visible" role="dialog" aria-label="Start Game">
       <div class="start-center">
@@ -45,6 +77,7 @@
       <header class="menu-header">
         <div class="menu-brand">FALSE POSITIVE</div>
         <div class="menu-header-actions">
+          <button id="btn-deploy-hud" class="btn-secondary btn-hud-custom" type="button">CUSTOMIZE HUD</button>
           <button id="btn-lighting-toggle" class="btn-secondary" type="button">DAY</button>
           <button id="btn-thermal-quick" class="btn-secondary" type="button">BALANCED</button>
         </div>
@@ -57,7 +90,7 @@
           <div id="survivor-dossier" class="dossier-box"></div>
         </aside>
 
-        <div></div>
+        <div class="turntable-spacer"></div>
 
         <aside class="menu-col">
           <div id="nav-sec-arena" class="nav-subsec">
@@ -81,16 +114,16 @@
       </div>
 
       <footer class="menu-footer">
-        <span class="footer-hint">V / R3 Camera · G / LB Flare · Q / ◀ Perk · 1/2 Weapons · LB/RB Menu</span>
+        <span class="footer-hint">E Interact · V / R3 Camera · G / LB Flare · Q / ◀ Perk · 1/2 Weapons · LB/RB Menu</span>
         <button id="btn-deploy" class="btn-primary" type="button">DEPLOY ▶</button>
       </footer>
     </section>
 
-    <!-- Competitive Shooter HUD (COD Mobile / Free Fire Layout — Clean & Uncluttered) -->
+    <!-- Competitive Shooter HUD (COD Mobile / PUBG Mobile / Free Fire Ergonomics) -->
     <section id="hud" aria-label="Combat HUD">
-      <!-- Top-Left: Radar Minimap + Match Objective Pill (with integrated progress & LZ bearing) + Killfeed -->
+      <!-- Top-Left: Radar Minimap + Match Objective Pill + Killfeed -->
       <div class="hud-top-left">
-        <div class="minimap-wrap">
+        <div id="minimap-wrap" class="minimap-wrap" data-hud-label="RADAR MINIMAP">
           <canvas id="minimap-canvas" width="128" height="128"></canvas>
         </div>
         <div class="top-meta-col">
@@ -136,6 +169,15 @@
         </div>
       </div>
 
+      <!-- Named District Location Banner (Fades in cleanly for 2.8s on zone transitions) -->
+      <div id="zone-banner" class="zone-banner" aria-live="polite">
+        <div id="zone-banner-accent" class="zone-banner-accent"></div>
+        <div class="zone-banner-body">
+          <div id="zone-banner-name" class="zone-banner-name"></div>
+          <div id="zone-banner-sub" class="zone-banner-sub"></div>
+        </div>
+      </div>
+
       <!-- Top-Right: Competitive Quick Nav (TPP/FPP Toggle, Fullscreen, Settings/Pause) -->
       <div class="hud-top-right">
         <button id="tc-cam" class="nav-pill nav-cam-pill" type="button" aria-label="Toggle TPP or FPP">
@@ -157,14 +199,14 @@
         </button>
       </div>
 
-      <!-- Directional Damage Indicator Arc (rotates toward attacker relative to camera yaw) -->
+      <!-- Directional Damage Indicator Arc -->
       <div id="damage-indicator" class="damage-indicator" style="opacity:0">
         <svg viewBox="0 0 120 120" class="damage-arc-svg" aria-hidden="true">
           <path d="M 30 19 A 50 50 0 0 1 90 19" fill="none" stroke="rgba(255, 44, 36, 0.92)" stroke-width="5.5" stroke-linecap="round" />
         </svg>
       </div>
 
-      <!-- Fixed Center Competitive Crosshair (Dynamic 4-Tick Bloom + Red Enemy Target Lock + Holo ADS + Bow Charge) -->
+      <!-- Fixed Center Competitive Crosshair -->
       <div id="reticle">
         <div id="reticle-ring" class="reticle-cross">
           <span class="rt-tick rt-top"></span>
@@ -179,13 +221,19 @@
         </div>
       </div>
 
-      <!-- Sleek 1-Line Translucent Radio / Intel Subtitle Ticker (Toggleable in Pause Settings) -->
+      <!-- Sleek Translucent Radio / Intel Subtitle Ticker -->
       <div id="radio-bar" aria-live="polite">
         <span id="radio-sender" class="radio-sender"></span>
         <span id="radio-text" class="radio-text"></span>
       </div>
 
-      <!-- Bottom-Center Competitive Core (PUBG / Free Fire / CODM Style: Active Buffs + Slim Vitals + Tappable Weapon Tray) -->
+      <!-- Contextual Interact Prompt (Desktop [E] keycap / Mobile Tappable Glowing Pill) -->
+      <button id="interact-prompt" class="interact-prompt" type="button" aria-label="Interact">
+        <span id="interact-key" class="interact-key">E</span>
+        <span id="interact-label" class="interact-label">INTERACT</span>
+      </button>
+
+      <!-- Bottom-Center Competitive Core (Active Buffs + Slim Vitals + Tappable Weapon Tray) -->
       <div class="hud-bottom-center">
         <div id="hud-buffs" class="hud-buffs"></div>
 
@@ -208,7 +256,7 @@
           </div>
         </div>
 
-        <button id="hud-weapon-tray" class="weapon-tray" type="button" aria-label="Swap Weapon">
+        <button id="hud-weapon-tray" class="weapon-tray" type="button" aria-label="Swap Weapon" data-hud-label="WEAPON TRAY">
           <div class="weapon-tray-left">
             <span id="hud-weapon-name" class="weapon-mini">M4A1 SOPMOD</span>
             <span id="hud-reload-label" class="reload-mini"></span>
@@ -226,185 +274,262 @@
         </div>
       </div>
 
-      <!-- Call of Duty Mobile / Free Fire Multi-Touch Controls (Auto-Hides on PC & Physical Gamepad) -->
+      <!-- COD Mobile / PUBG Mobile / Free Fire Ergonomic Multi-Touch Layer (Individually Customizable!) -->
       <div id="touch-controls" aria-label="Touch Controls">
-        <div id="tc-zone-left" class="tc-zone tc-zone-left">
-          <div id="tc-move-base" class="tc-stick-base tc-move-base">
-            <div id="tc-move-knob" class="tc-stick-knob"></div>
-          </div>
-        </div>
+        <!-- Wide Invisible Lower-Left Dynamic Movement Pad (0..42% width, bottom 0..65%) -->
+        <div id="tc-zone-left" class="tc-zone tc-zone-left"></div>
 
+        <!-- Huge Uninterrupted Right-Half Camera Swipe Canvas (right 58%) -->
         <div id="tc-zone-right" class="tc-zone tc-zone-right">
           <div id="tc-aim-base" class="tc-stick-base tc-aim-base">
             <div id="tc-aim-knob" class="tc-stick-knob"></div>
           </div>
         </div>
 
-        <!-- Classic CODM / Free Fire Left-Side Secondary Fire Button (Aim Right, Shoot Left!) -->
-        <button id="tc-fire-left" class="tc-btn tc-fire-left" type="button" aria-label="Left Fire">
+        <!-- Movable Left Movement Stick Resting Anchor (Dragged/Scaled in Custom HUD Editor) -->
+        <div id="tc-stick-zone" class="tc-stick-zone tc-movable" data-hud-label="MOVE STICK">
+          <div class="tc-stick-rest-ring">
+            <div class="tc-stick-rest-knob"></div>
+          </div>
+        </div>
+
+        <!-- Floating Active Movement Ring & Yellow Auto-Sprint Lock (Viewport-Fixed Siblings) -->
+        <div id="tc-move-base" class="tc-stick-base tc-move-base">
+          <div id="tc-move-knob" class="tc-stick-knob"></div>
+        </div>
+        <button id="tc-sprint-lock" class="tc-sprint-lock" type="button" aria-label="Auto Sprint Lock">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="7 14 12 9 17 14" />
+            <polyline points="7 19 12 14 17 19" />
+          </svg>
+          <span class="tc-sprint-lock-txt">SPRINT</span>
+        </button>
+
+        <!-- Left Hip-Fire Button (Instant Hip-Fire without scoping!) -->
+        <button id="tc-fire-left" class="tc-btn tc-movable tc-fire-left" type="button" aria-label="Left Hip Fire" data-hud-label="LEFT HIP-FIRE">
           <svg viewBox="0 0 24 24" fill="currentColor">
             <path d="M12 2C9.6 5.2 9 7.8 9 10.5V17h6v-6.5C15 7.8 14.4 5.2 12 2zm-3 16.8V21h6v-2.2H9z" />
           </svg>
         </button>
 
-        <!-- Compact Tactical Quick-Slots (Flare, Medkit, Active Perk, Flashlight/NVG) -->
-        <div class="tc-tactical-strip">
-          <button id="tc-flare" class="tc-btn tc-mini tc-flare" type="button" aria-label="Throw Flare">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2c2 4 5 6.5 5 10.5a5 5 0 1 1-10 0C7 9.5 9 6 12 2z" />
-            </svg>
-            <span id="tc-flare-cnt" class="tc-count">3</span>
-          </button>
-          <button id="tc-heal" class="tc-btn tc-mini tc-heal" type="button" aria-label="Use Medkit">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            <span id="tc-heal-cnt" class="tc-count">2</span>
-          </button>
-          <button id="tc-perk" class="tc-btn tc-mini tc-perk ready" type="button" aria-label="Active Perk">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
-            </svg>
-          </button>
-          <button id="tc-light" class="tc-btn tc-mini tc-light" type="button" aria-label="Toggle Flashlight or NVG">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 18h6" />
-              <path d="M10 21h4" />
-              <path d="M8 14l-1.5-5h11L16 14z" />
-              <path d="M12 2v3M5 5l2 2M19 5l-2 2" />
-            </svg>
-          </button>
-        </div>
+        <!-- Primary Right Fire (76px, Fire + Drag Aim + 1-Tap ADS Fire) -->
+        <button id="tc-fire" class="tc-btn tc-movable tc-fire" type="button" aria-label="Fire and Aim" data-hud-label="RIGHT FIRE (ADS)">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2C9.6 5.2 9 7.8 9 10.5V17h6v-6.5C15 7.8 14.4 5.2 12 2zm-3 16.8V21h6v-2.2H9z" />
+          </svg>
+        </button>
 
-        <!-- Classic CODM / Free Fire Right-Thumb Combat Cluster -->
-        <div class="tc-action-cluster">
-          <!-- Primary Fire + Drag-to-Aim -->
-          <button id="tc-fire" class="tc-btn tc-fire" type="button" aria-label="Fire and Aim">
-            <svg viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2C9.6 5.2 9 7.8 9 10.5V17h6v-6.5C15 7.8 14.4 5.2 12 2zm-3 16.8V21h6v-2.2H9z" />
-            </svg>
-          </button>
-          <!-- Scope / ADS Toggle -->
-          <button id="tc-ads" class="tc-btn tc-ads" type="button" aria-label="Scope ADS">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <circle cx="12" cy="12" r="7.5" />
-              <circle cx="12" cy="12" r="1.5" fill="currentColor" />
-              <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
-            </svg>
-          </button>
-          <!-- Jump / Vault -->
-          <button id="tc-jump" class="tc-btn tc-jump" type="button" aria-label="Jump">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="13" cy="4.5" r="2" />
-              <path d="M7 13l3-3 4 1 3-3M10 10l-1 5 4 4M14 11l3 5" />
-            </svg>
-          </button>
-          <!-- Melee Combat Knife -->
-          <button id="tc-melee" class="tc-btn tc-melee" type="button" aria-label="Melee Knife">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M19 4L9 14l-2 6 6-2L20 7l-1-3z" />
-              <path d="M8 13l3 3" />
-            </svg>
-          </button>
-          <!-- Crouch / Tactical Slide -->
-          <button id="tc-crouch" class="tc-btn tc-crouch" type="button" aria-label="Crouch or Slide">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="6" r="2" />
-              <path d="M9 11h5l2 4h-4l-1 4M9 11l-2 4 3 1" />
-            </svg>
-          </button>
-          <!-- Reload -->
-          <button id="tc-reload" class="tc-btn tc-reload" type="button" aria-label="Reload">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-              <polyline points="21 3 21 9 15 9" />
-            </svg>
-          </button>
-        </div>
+        <!-- Scope / ADS Toggle (54px) -->
+        <button id="tc-ads" class="tc-btn tc-movable tc-ads" type="button" aria-label="Scope ADS" data-hud-label="SCOPE / ADS">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="7.5" />
+            <circle cx="12" cy="12" r="1.5" fill="currentColor" />
+            <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+          </svg>
+        </button>
+
+        <!-- Jump / Vault (50px) -->
+        <button id="tc-jump" class="tc-btn tc-movable tc-jump" type="button" aria-label="Jump or Vault" data-hud-label="JUMP / VAULT">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="13" cy="4.5" r="2" />
+            <path d="M7 13l3-3 4 1 3-3M10 10l-1 5 4 4M14 11l3 5" />
+          </svg>
+        </button>
+
+        <!-- Crouch / Tactical Slide (50px) -->
+        <button id="tc-crouch" class="tc-btn tc-movable tc-crouch" type="button" aria-label="Crouch or Slide" data-hud-label="CROUCH / SLIDE">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="6" r="2" />
+            <path d="M9 11h5l2 4h-4l-1 4M9 11l-2 4 3 1" />
+          </svg>
+        </button>
+
+        <!-- Reload (46px) -->
+        <button id="tc-reload" class="tc-btn tc-movable tc-reload" type="button" aria-label="Reload" data-hud-label="RELOAD">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+        </button>
+
+        <!-- Melee Combat Knife (44px) -->
+        <button id="tc-melee" class="tc-btn tc-movable tc-melee" type="button" aria-label="Melee Knife" data-hud-label="MELEE KNIFE">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 4L9 14l-2 6 6-2L20 7l-1-3z" />
+            <path d="M8 13l3 3" />
+          </svg>
+        </button>
+
+        <!-- Utility Cluster (Individually Movable: Flare, Medkit, Active Perk, Flashlight/NVG) -->
+        <button id="tc-flare" class="tc-btn tc-movable tc-mini tc-flare" type="button" aria-label="Throw Flare" data-hud-label="FLARE">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2c2 4 5 6.5 5 10.5a5 5 0 1 1-10 0C7 9.5 9 6 12 2z" />
+          </svg>
+          <span id="tc-flare-cnt" class="tc-count">3</span>
+        </button>
+        <button id="tc-heal" class="tc-btn tc-movable tc-mini tc-heal" type="button" aria-label="Use Medkit" data-hud-label="MEDKIT">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span id="tc-heal-cnt" class="tc-count">2</span>
+        </button>
+        <button id="tc-perk" class="tc-btn tc-movable tc-mini tc-perk ready" type="button" aria-label="Active Perk" data-hud-label="ACTIVE PERK">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          </svg>
+        </button>
+        <button id="tc-light" class="tc-btn tc-movable tc-mini tc-light" type="button" aria-label="Toggle Flashlight or NVG" data-hud-label="FLASHLIGHT / NVG">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18h6" />
+            <path d="M10 21h4" />
+            <path d="M8 14l-1.5-5h11L16 14z" />
+            <path d="M12 2v3M5 5l2 2M19 5l-2 2" />
+          </svg>
+        </button>
       </div>
     </section>
 
-    <!-- Pause, Camera, Thermal Control, Audio/Controls & Comms Archive Modal -->
+    <!-- Interactive Custom HUD Layout Editor Floating Toolbar -->
+    <div id="hud-editor-bar" class="hud-editor-bar" role="dialog" aria-label="Customize HUD Layout">
+      <div class="hud-edit-row hud-edit-top">
+        <span class="hud-edit-badge">HUD EDITOR</span>
+        <strong id="hud-edit-label" class="hud-edit-label">TAP ANY CONTROL TO MOVE</strong>
+        <span id="hud-edit-coords" class="hud-edit-coords"></span>
+        <button id="hud-edit-dock" class="hud-edit-mini-btn" type="button" title="Move toolbar top/bottom">⇅</button>
+      </div>
+      <div class="hud-edit-row hud-edit-sliders">
+        <label class="hud-edit-slider">
+          <span>SIZE</span>
+          <input id="hud-edit-scale" type="range" min="60" max="160" step="5" value="100" />
+          <strong id="hud-edit-scale-val">100%</strong>
+        </label>
+        <label class="hud-edit-slider">
+          <span>OPACITY</span>
+          <input id="hud-edit-opacity" type="range" min="20" max="100" step="5" value="90" />
+          <strong id="hud-edit-opacity-val">90%</strong>
+        </label>
+      </div>
+      <div class="hud-edit-row hud-edit-actions">
+        <div class="hud-edit-presets">
+          <button id="hud-preset-2thumb" class="hud-preset-btn active" type="button">2-THUMB</button>
+          <button id="hud-preset-3finger" class="hud-preset-btn" type="button">3-FINGER</button>
+          <button id="hud-preset-4claw" class="hud-preset-btn" type="button">4-FINGER CLAW</button>
+        </div>
+        <div class="hud-edit-buttons">
+          <button id="hud-edit-reset" class="btn-secondary hud-edit-btn" type="button">RESET</button>
+          <button id="hud-edit-save" class="btn-primary hud-edit-btn" type="button">SAVE &amp; EXIT</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause, Camera, Thermal Control, Aiming, Custom HUD & Comms Archive Modal -->
     <div id="pause-modal" role="dialog" aria-label="Pause and Settings">
-      <div class="modal-card">
+      <div class="modal-card modal-settings-card">
         <div class="modal-head">
           <h2 class="modal-title">SETTINGS</h2>
           <span id="pause-device-tag" class="mono-tag">TOUCH</span>
         </div>
 
-        <div class="telemetry-strip">
-          <span><strong id="stat-fps">60</strong> FPS</span>
-          <span>DC <strong id="stat-dc" class="ok">0</strong>/100</span>
-          <span id="stat-backend">WebGPU</span>
-          <span id="stat-preset">BALANCED</span>
-          <span>INF <strong id="cnt-zombies">0</strong> · PRG <strong id="cnt-humans">0</strong> · 3W <strong id="cnt-crossfire">0</strong></span>
+        <div class="modal-scroll-body">
+          <div class="telemetry-strip">
+            <span><strong id="stat-fps">60</strong> FPS</span>
+            <span>DC <strong id="stat-dc" class="ok">0</strong>/100</span>
+            <span id="stat-backend">WebGPU</span>
+            <span id="stat-preset">BALANCED</span>
+            <span>INF <strong id="cnt-zombies">0</strong> · PRG <strong id="cnt-humans">0</strong> · 3W <strong id="cnt-crossfire">0</strong></span>
+          </div>
+
+          <div class="settings-grid">
+            <div class="settings-col">
+              <div class="section-label">CAMERA PERSPECTIVE</div>
+              <div class="cam-mode-row">
+                <button id="btn-cam-tps" class="btn-secondary active" type="button">TPP</button>
+                <button id="btn-cam-fps" class="btn-secondary" type="button">FPP</button>
+                <button id="btn-cam-elevated" class="btn-secondary" type="button">TOP</button>
+                <button id="btn-cam-ortho" class="btn-secondary" type="button">ISO</button>
+              </div>
+
+              <div class="section-label">THERMAL MODE</div>
+              <div class="preset-row">
+                <button id="btn-preset-cool" class="select-card" type="button">
+                  <div class="select-card-title">Cool Laptop / Mobile</div>
+                  <div class="select-card-sub">1.0× DPR · 45 FPS · 1024px</div>
+                </button>
+                <button id="btn-preset-balanced" class="select-card active" type="button">
+                  <div class="select-card-title">Balanced</div>
+                  <div class="select-card-sub">1.5× DPR · 60 FPS · 2048px</div>
+                </button>
+              </div>
+
+              <div class="section-label">TOUCH CONTROLS &amp; HUD</div>
+              <div class="touch-hud-row">
+                <button id="btn-touch-auto" class="btn-secondary active" type="button">AUTO</button>
+                <button id="btn-touch-on" class="btn-secondary" type="button">ON</button>
+                <button id="btn-touch-off" class="btn-secondary" type="button">OFF</button>
+                <button id="btn-radio-subtitles" class="btn-secondary active" type="button">RADIO: ON</button>
+              </div>
+              <button id="btn-pause-hud" class="btn-customize-hud" type="button">
+                ✦ CUSTOMIZE HUD LAYOUT (MOVE / RESIZE / PRESETS)
+              </button>
+
+              <div class="section-label">AIMING &amp; ASSIST</div>
+              <div class="aim-assist-row">
+                <button id="btn-one-tap-ads" class="btn-secondary active" type="button">1-TAP ADS: ON</button>
+                <div class="aa-group" role="group" aria-label="Aim Assist Strength">
+                  <span class="aa-label">ASSIST</span>
+                  <button id="btn-aa-off" class="btn-secondary" type="button">OFF</button>
+                  <button id="btn-aa-std" class="btn-secondary active" type="button">STD</button>
+                  <button id="btn-aa-high" class="btn-secondary" type="button">HIGH</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="settings-col">
+              <div class="section-label">SENSITIVITY &amp; AUDIO</div>
+              <div class="slider-row">
+                <span>HIP SENS</span>
+                <input id="slider-sensitivity" type="range" min="0.4" max="2.2" step="0.05" value="1.0" />
+                <strong id="val-sensitivity">1.00×</strong>
+              </div>
+              <div class="slider-row">
+                <span>ADS SENS</span>
+                <input id="slider-ads-sensitivity" type="range" min="0.25" max="1.5" step="0.05" value="0.55" />
+                <strong id="val-ads-sensitivity">0.55×</strong>
+              </div>
+              <div class="slider-row">
+                <span>MASTER VOL</span>
+                <input id="slider-volume" type="range" min="0" max="100" step="5" value="80" />
+                <strong id="val-volume">80%</strong>
+              </div>
+              <div class="slider-row">
+                <span>DEADZONE</span>
+                <input id="slider-deadzone" type="range" min="0.06" max="0.28" step="0.02" value="0.14" />
+                <strong id="val-deadzone">0.14</strong>
+              </div>
+
+              <div class="section-label">CROSSFIRE SANDBOX</div>
+              <div class="slider-row">
+                <span>INFECTED</span>
+                <input id="slider-zombies" type="range" min="0" max="18" value="12" />
+                <strong id="val-zombies">12</strong>
+              </div>
+              <div class="slider-row">
+                <span>PURGE CORPS</span>
+                <input id="slider-humans" type="range" min="0" max="8" value="6" />
+                <strong id="val-humans">6</strong>
+              </div>
+
+              <div class="section-label">COMMS LOG</div>
+              <div id="pause-comms-log" class="comms-log">
+                <div class="comms-empty">No radio transmissions logged yet.</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="hud-controls-bar" class="controls-bar"></div>
         </div>
 
-        <div class="section-label">CAMERA PERSPECTIVE</div>
-        <div class="cam-mode-row">
-          <button id="btn-cam-tps" class="btn-secondary active" type="button">TPP</button>
-          <button id="btn-cam-fps" class="btn-secondary" type="button">FPP</button>
-          <button id="btn-cam-elevated" class="btn-secondary" type="button">TOP</button>
-          <button id="btn-cam-ortho" class="btn-secondary" type="button">ISO</button>
-        </div>
-
-        <div class="section-label">THERMAL MODE</div>
-        <div class="preset-row">
-          <button id="btn-preset-cool" class="select-card" type="button">
-            <div class="select-card-title">Cool Laptop / Mobile</div>
-            <div class="select-card-sub">1.0× DPR · 45 FPS · 1024px</div>
-          </button>
-          <button id="btn-preset-balanced" class="select-card active" type="button">
-            <div class="select-card-title">Balanced</div>
-            <div class="select-card-sub">1.5× DPR · 60 FPS · 2048px</div>
-          </button>
-        </div>
-
-        <div class="section-label">TOUCH CONTROLS &amp; HUD</div>
-        <div class="touch-hud-row">
-          <button id="btn-touch-auto" class="btn-secondary active" type="button">AUTO</button>
-          <button id="btn-touch-on" class="btn-secondary" type="button">ON</button>
-          <button id="btn-touch-off" class="btn-secondary" type="button">OFF</button>
-          <button id="btn-radio-subtitles" class="btn-secondary active" type="button">RADIO: ON</button>
-        </div>
-
-        <div class="section-label">SENSITIVITY &amp; AUDIO</div>
-        <div class="slider-row">
-          <span>SENSITIVITY</span>
-          <input id="slider-sensitivity" type="range" min="0.4" max="2.2" step="0.05" value="1.0" />
-          <strong id="val-sensitivity">1.00×</strong>
-        </div>
-        <div class="slider-row">
-          <span>MASTER VOL</span>
-          <input id="slider-volume" type="range" min="0" max="100" step="5" value="80" />
-          <strong id="val-volume">80%</strong>
-        </div>
-        <div class="slider-row">
-          <span>DEADZONE</span>
-          <input id="slider-deadzone" type="range" min="0.06" max="0.28" step="0.02" value="0.14" />
-          <strong id="val-deadzone">0.14</strong>
-        </div>
-
-        <div class="section-label">CROSSFIRE SANDBOX</div>
-        <div class="slider-row">
-          <span>INFECTED</span>
-          <input id="slider-zombies" type="range" min="0" max="18" value="12" />
-          <strong id="val-zombies">12</strong>
-        </div>
-        <div class="slider-row">
-          <span>PURGE CORPS</span>
-          <input id="slider-humans" type="range" min="0" max="8" value="6" />
-          <strong id="val-humans">6</strong>
-        </div>
-
-        <div class="section-label">COMMS LOG</div>
-        <div id="pause-comms-log" class="comms-log">
-          <div class="comms-empty">No radio transmissions logged yet.</div>
-        </div>
-
-        <div id="hud-controls-bar" class="controls-bar"></div>
-
-        <div class="modal-actions">
+        <div class="modal-actions modal-actions-sticky">
           <button id="btn-pause-lighting" class="btn-secondary" type="button">LIGHT: DAY</button>
           <button id="btn-to-menu" class="btn-secondary" type="button">MENU</button>
           <button id="btn-resume" class="btn-primary" type="button">RESUME</button>

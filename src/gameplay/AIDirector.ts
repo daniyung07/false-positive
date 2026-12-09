@@ -4,23 +4,60 @@ import storyData from '../data/storyModules.json';
 import type { HumanClassId, ZombieCategoryId } from '../config/enemies';
 import type { AudioManager } from '../engine/AudioManager';
 import type { VFXPool } from '../engine/ObjectPool';
-import type { ArenaData, ArenaId } from '../world/ArenaTypes';
+import type {
+  ArenaData,
+  ArenaId,
+  ArenaTerminal,
+  ArenaZone,
+  GameModeId
+} from '../world/ArenaTypes';
 import type { FactionMatrix } from './FactionMatrix';
 import type { HumanSquadManager } from './HumanSquadAI';
 import type { PlayerController } from './PlayerController';
 import type { ZombieAgent, ZombieManager } from './ZombieAI';
 
-export type GameModeId =
-  | 'endless_siege'
-  | 'crossfire_sandbox'
-  | 'scavenge_extraction'
-  | 'story_escape';
+export type { GameModeId } from '../world/ArenaTypes';
 
 export type StoryModuleKey = keyof typeof storyData.modules;
 
 export type BranchingEndingId = 'cold_escape' | 'broadcast_truth' | 'scorched_earth';
 
 export type PickupKind = 'supply' | 'biodrive' | 'radiolog' | 'ammo' | 'medkit';
+
+export interface InteractablePrompt {
+  id: string;
+  label: string;
+  kind: 'terminal' | 'gate';
+  distance: number;
+}
+
+interface CampaignChapterData {
+  chapter: number;
+  arenaId: ArenaId;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  nextArenaId: ArenaId | null;
+  stages: {
+    stage1Title: string;
+    stage1Detail: string;
+    stage2Title: string;
+    stage2Detail: string;
+    stage3Title: string;
+    stage3Detail: string;
+  };
+  transitionTitle: string;
+  transitionSubtitle: string;
+  transitionRadio: string;
+}
+
+interface CharacterNarrativeData {
+  displayName: string;
+  callsign: string;
+  chapterIntros: Record<string, string>;
+  midChapterBeats: Record<string, string>;
+  epilogues: Record<string, string>;
+}
 
 const PICKUP_KINDS: readonly PickupKind[] = ['supply', 'biodrive', 'radiolog', 'ammo', 'medkit'];
 const MAX_PICKUP_INSTANCES_PER_KIND = 32;
@@ -128,6 +165,13 @@ export interface DirectorStateView {
   activeRadioMessage: RadioArchiveEntry | null;
   radioArchive: RadioArchiveEntry[];
   storyAct: 1 | 2 | 3;
+  chapter: 1 | 2 | 3;
+  chapterTitle: string;
+  currentZoneName: string;
+  currentZoneSubtitle: string;
+  transitGateUnlocked: boolean;
+  terminalsActivated: number;
+  terminalsTotal: number;
   convoyEventActive: boolean;
   convoyPos: THREE.Vector3;
   helipadPos: THREE.Vector3;
@@ -152,17 +196,21 @@ interface SharedPickupAssets {
 
 const EXTRACTION_DURATION_SEC =
   (storyData as { extractionDurationSec?: number }).extractionDurationSec ?? 60;
+const BLACKOUT_EXTRACTION_DURATION_SEC = 45;
 const UPLINK_DURATION_SEC =
   (storyData as { uplinkDurationSec?: number }).uplinkDurationSec ?? 35;
 const MAX_RADIO_ARCHIVE = 40;
+// Strict Dual-Boss Extraction / Ending Climax minion caps (8Z + 4H + Specimen-0 + Commander Vance = 14 actors max -> <= 100 DC!)
+const MAX_ACTIVE_ZOMBIES_CLIMAX = 8;
+const MAX_ACTIVE_HUMANS_CLIMAX = 4;
 
 /**
  * Adaptive Left-4-Dead-style AI Director orchestrating:
- * - Multi-arena compatibility (Sector 7, Ward 5 Hospital, Sektor-9 Factory via ArenaData)
- * - Rolling Stress pacing (Build-Up -> Peak Crossfire -> Scavenge Breather)
- * - All 4 Replayable Game Modes (Endless Siege, Crossfire Sandbox, Scavenge & Extraction, Story Escape)
- * - Real 3-Act Story Spine, Trapped Convoy Distress event, and 3 Mechanically Distinct Endings
- * - Shared zero-leak PickupAssetCache + breakable crate drops + Commander Vance reinforcement hooks.
+ * - Multi-arena continuous Story Campaign (Chapter 1 Ward 5 -> Chapter 2 Sector 7 -> Chapter 3 Sektor-9)
+ * - Map-specific Signature Modes (Blackout Containment, Crossfire Warzone + Free-Roam Transit, Vertical Siege, Scavenge & Extraction)
+ * - Interactive world Terminals, Breakers, Signal Jammers, Relays, and Illuminated East Sector Transit Gates
+ * - Named District Zone tracking, Rolling Stress pacing, Trapped Convoy Distress event, and 3 Personalized Branching Endings
+ * - Shared zero-leak 5-InstancedMesh PickupAssetCache + breakable crate drops + Commander Vance reinforcement hooks.
  */
 export class AIDirector {
   public mode: GameModeId = 'crossfire_sandbox';
@@ -177,6 +225,10 @@ export class AIDirector {
   // Crossfire Sandbox live sliders (exposed in HUD/Menu!)
   public sandboxTargetZombies = 12;
   public sandboxTargetHumans = 6;
+
+  public activeChapter: 1 | 2 | 3 = 1;
+  public activeSurvivorId = 'marcus';
+  public currentZone: ArenaZone | null = null;
 
   public pickups: PickupEntity[] = [];
   public view: DirectorStateView;
@@ -210,12 +262,18 @@ export class AIDirector {
   private crateDropCounter = 0;
   private waveSupplyCounter = 0;
 
+  // Multi-chapter campaign, transit gate & personalized narrative state
+  private midChapterBeatPlayed = false;
+  private transitRequested = false;
+  private transitCooldown = 2.0;
+  private endingCutscenePlaying = false;
+
   // Scorched Earth boss-elimination state
   private scorchedSpecimenSpawned = false;
   private scorchedWardenSpawned = false;
   private scorchedRetryTimer = 0;
 
-  // Zero-allocation scratch vectors & InstancedMesh pickup transform buffers
+  // Zero-allocation scratch vectors, interactable prompt buffer & InstancedMesh pickup transform buffers
   private readonly _spawnPos = new THREE.Vector3();
   private readonly _flareOrigin = new THREE.Vector3();
   private readonly _flareVel = new THREE.Vector3();
@@ -225,6 +283,12 @@ export class AIDirector {
   private readonly _pickupEuler = new THREE.Euler();
   private readonly _pickupQuat = new THREE.Quaternion();
   private readonly _pickupScale = new THREE.Vector3(1, 1, 1);
+  private readonly _nearbyPrompt: InteractablePrompt = {
+    id: '',
+    label: '',
+    kind: 'terminal',
+    distance: 0
+  };
   private readonly _pickupCounts: Record<PickupKind, number> = {
     supply: 0,
     biodrive: 0,
@@ -234,6 +298,13 @@ export class AIDirector {
   };
 
   public onRadioMessage: ((msg: string, sender?: string) => void) | null = null;
+  public onZoneChange?: (zone: ArenaZone) => void;
+  public onRequestChapterTransit?: (
+    nextArenaId: ArenaId,
+    nextChapter: 1 | 2 | 3,
+    preserveStats: boolean
+  ) => void;
+  public onPlayEndingCutscene?: (endingTitle: string, epilogue: string) => void;
 
   constructor(
     scene: THREE.Scene,
@@ -252,6 +323,7 @@ export class AIDirector {
     this.audio = audio;
     this.vfx = vfx;
 
+    this.activeChapter = this.chapterForArena(arena.id);
     this.view = this.createInitialView('crossfire_sandbox');
 
     this.zombies.onZombieKilled = (spec, killerFaction) => {
@@ -269,12 +341,21 @@ export class AIDirector {
       }
     };
     this.zombies.onBossPhase2 = (bossPos) => {
+      const climax = this.isClimaxActive();
+      const summonCount = climax ? 2 : 4;
       this.emitRadio(
-        '[ALERT] SPECIMEN-0 PHASE 2 — DORSAL WEAK POINTS EXPOSED! 4 RABID SPRINTERS INBOUND!',
+        `[ALERT] SPECIMEN-0 PHASE 2 — DORSAL WEAK POINTS EXPOSED! ${summonCount} RABID SPRINTERS INBOUND!`,
         'BIO-HAZARD'
       );
-      for (let i = 0; i < 4; i++) {
-        const ang = (i / 4) * Math.PI * 2;
+      if (climax) {
+        this.enforceClimaxMinionCaps(bossPos, MAX_ACTIVE_ZOMBIES_CLIMAX - summonCount, MAX_ACTIVE_HUMANS_CLIMAX);
+      }
+      let nonBossZ = this.countNonBossZombies();
+      for (let i = 0; i < summonCount; i++) {
+        if (this.zombies.activeCount + i >= 18) break;
+        if (climax && nonBossZ >= MAX_ACTIVE_ZOMBIES_CLIMAX) break;
+        nonBossZ++;
+        const ang = (i / summonCount) * Math.PI * 2;
         const sx = this.clampX(bossPos.x + Math.cos(ang) * 4.5);
         const sz = this.clampZ(bossPos.z + Math.sin(ang) * 4.5);
         const sy = this.arena.getGroundHeight(sx, sz);
@@ -290,8 +371,10 @@ export class AIDirector {
       );
       this.vfx.spawnShockwaveRing(pos, 7.5, 0xffaa28, 0.55);
       this.factions.emitSound(pos, 42, 1.4, 'PURGE_CORPS', false);
-      // HumanSquadAI spawns flanking troopers directly; if pool was tight or arena walls blocked, guarantee backup from humanSpawns
-      if (this.humans.activeCount <= 2) {
+      const climax = this.isClimaxActive();
+      const maxHMinions = climax ? MAX_ACTIVE_HUMANS_CLIMAX : 6;
+      const nonBossH = this.countNonBossHumans();
+      if (this.humans.activeCount <= 2 && nonBossH + 2 <= maxHMinions) {
         const backupPos = this.pickSafeHumanSpawn(0, 4).clone();
         void this.humans.spawn('trooper', backupPos, false);
         const backupPos2 = this.pickSafeHumanSpawn(1, 4).clone();
@@ -300,7 +383,31 @@ export class AIDirector {
     };
   }
 
+  private chapterForArena(id: ArenaId): 1 | 2 | 3 {
+    if (id === 'ward5') return 1;
+    if (id === 'sector7') return 2;
+    return 3;
+  }
+
+  private isStoryCampaignMode(): boolean {
+    return this.mode === 'story_campaign' || this.mode === 'story_escape';
+  }
+
+  private getChapterData(chapter: 1 | 2 | 3): CampaignChapterData | undefined {
+    const list = (storyData as unknown as { campaignChapters?: CampaignChapterData[] }).campaignChapters;
+    return list?.find((c) => c.chapter === chapter) ?? list?.[0];
+  }
+
+  private getCharacterNarrative(survivorId = this.activeSurvivorId): CharacterNarrativeData | undefined {
+    const map = (storyData as unknown as { characterNarratives?: Record<string, CharacterNarrativeData> })
+      .characterNarratives;
+    return map?.[survivorId] ?? map?.marcus;
+  }
+
   private createInitialView(mode: GameModeId): DirectorStateView {
+    const ch = this.chapterForArena(this.arena.id);
+    const chData = this.getChapterData(ch);
+    const termCount = this.arena.terminals?.length ?? 0;
     return {
       mode,
       phase: 'BUILD_UP',
@@ -325,7 +432,14 @@ export class AIDirector {
       activeEndingMode: 'none',
       activeRadioMessage: null,
       radioArchive: [],
-      storyAct: 1,
+      storyAct: ch,
+      chapter: ch,
+      chapterTitle: chData?.title ?? this.arena.name,
+      currentZoneName: '',
+      currentZoneSubtitle: '',
+      transitGateUnlocked: Boolean(this.arena.transitGate?.unlocked),
+      terminalsActivated: 0,
+      terminalsTotal: termCount,
       convoyEventActive: false,
       convoyPos: new THREE.Vector3(),
       helipadPos: this.arena.helipadCenter.clone(),
@@ -344,9 +458,21 @@ export class AIDirector {
    */
   public setArena(arena: ArenaData): void {
     this.arena = arena;
+    this.currentZone = null;
     this.view.arenaId = arena.id;
     this.view.arenaName = arena.name;
     this.view.helipadPos.copy(arena.helipadCenter);
+    this.view.terminalsTotal = arena.terminals?.length ?? 0;
+    this.view.terminalsActivated = 0;
+    this.view.transitGateUnlocked = Boolean(arena.transitGate?.unlocked);
+  }
+
+  /**
+   * Marks victory complete after an ending flyout cutscene finishes (`onPlayEndingCutscene` -> `CinematicDirector.playEndingFlyout`).
+   */
+  public completeEndingCutscene(): void {
+    this.endingCutscenePlaying = false;
+    this.view.victory = true;
   }
 
   /**
@@ -494,14 +620,422 @@ export class AIDirector {
     this.scorchedSpecimenSpawned = false;
     this.scorchedWardenSpawned = false;
     this.scorchedRetryTimer = 0;
+    this.midChapterBeatPlayed = false;
+    this.transitRequested = false;
+    this.transitCooldown = 2.0;
+    this.endingCutscenePlaying = false;
+    this.currentZone = null;
     this.activeRadioTimer = 0;
     this.spawnTimer = 0.8;
     this.phaseTimer = 0;
     this.elapsedSec = 0;
   }
 
+  private resetArenaInteractables(unlockTransitGate: boolean): void {
+    if (this.arena.terminals) {
+      for (let i = 0; i < this.arena.terminals.length; i++) {
+        this.arena.terminals[i].setActivated(false);
+      }
+    }
+    this.arena.transitGate?.setUnlocked(unlockTransitGate);
+    this.view.terminalsActivated = 0;
+    this.view.terminalsTotal = this.arena.terminals?.length ?? 0;
+    this.view.transitGateUnlocked = unlockTransitGate;
+  }
+
+  private isTerminalActivated(id: string): boolean {
+    const list = this.arena.terminals;
+    if (!list) return false;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i].activated;
+    }
+    return false;
+  }
+
+  private countActivatedTerminals(): number {
+    const list = this.arena.terminals;
+    if (!list) return 0;
+    let c = 0;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].activated) c++;
+    }
+    return c;
+  }
+
+  private formatTerminalAction(term: ArenaTerminal): string {
+    const verb =
+      term.kind === 'breaker'
+        ? 'FLIP'
+        : term.kind === 'jammer'
+        ? 'DISABLE'
+        : term.kind === 'relay'
+        ? 'SABOTAGE'
+        : 'HACK';
+    return `${verb} ${term.label.toUpperCase()}`;
+  }
+
+  /**
+   * Zero-allocation contextual interactable probe for HUD prompt & `[E] / TAP INTERACT`.
+   * Checks unactivated Terminals/Breakers/Jammers/Relays (including height clearance for Sektor-9 catwalks!)
+   * and unlocked East Sector Transit Gates.
+   */
+  public getNearbyInteractable(playerPos: THREE.Vector3): InteractablePrompt | null {
+    if (this.view.victory || this.endingCutscenePlaying) return null;
+
+    let bestDistSq = Infinity;
+    let foundTerm: ArenaTerminal | null = null;
+    const terms = this.arena.terminals;
+    if (terms) {
+      for (let i = 0; i < terms.length; i++) {
+        const t = terms[i];
+        if (t.activated) continue;
+        const dy = Math.abs(t.position.y - playerPos.y);
+        if (dy > 2.35) continue;
+        const dx = t.position.x - playerPos.x;
+        const dz = t.position.z - playerPos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= t.radius * t.radius && dSq < bestDistSq) {
+          bestDistSq = dSq;
+          foundTerm = t;
+        }
+      }
+    }
+
+    if (foundTerm) {
+      this._nearbyPrompt.id = foundTerm.id;
+      this._nearbyPrompt.label = this.formatTerminalAction(foundTerm);
+      this._nearbyPrompt.kind = 'terminal';
+      this._nearbyPrompt.distance = Math.sqrt(bestDistSq);
+      return this._nearbyPrompt;
+    }
+
+    const gate = this.arena.transitGate;
+    if (gate && gate.unlocked && gate.targetArenaId && !this.transitRequested) {
+      const dy = Math.abs(gate.position.y - playerPos.y);
+      if (dy <= 2.6) {
+        const dx = gate.position.x - playerPos.x;
+        const dz = gate.position.z - playerPos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= gate.radius * gate.radius) {
+          this._nearbyPrompt.id = gate.id;
+          this._nearbyPrompt.label = `ENTER ${gate.label}`;
+          this._nearbyPrompt.kind = 'gate';
+          this._nearbyPrompt.distance = Math.sqrt(dSq);
+          return this._nearbyPrompt;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Executes contextual world interaction at `playerPos` (activates nearby Terminal/Breaker/Jammer/Relay
+   * OR triggers transition through an unlocked East Sector Transit Gate).
+   */
+  public interactAt(playerPos: THREE.Vector3): boolean {
+    const prompt = this.getNearbyInteractable(playerPos);
+    if (!prompt) return false;
+
+    if (prompt.kind === 'gate') {
+      return this.requestTransitThroughGate();
+    }
+
+    const terms = this.arena.terminals;
+    if (!terms) return false;
+    for (let i = 0; i < terms.length; i++) {
+      const term = terms[i];
+      if (term.id === prompt.id && !term.activated) {
+        this.activateTerminal(term);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private requestTransitThroughGate(): boolean {
+    const gate = this.arena.transitGate;
+    if (!gate || !gate.unlocked || !gate.targetArenaId || this.transitRequested) return false;
+    this.transitRequested = true;
+    this.audio.playPickup();
+    this.vfx.spawnShockwaveRing(gate.position, 8.0, 0x22ff7a, 0.75);
+
+    const nextArenaId = gate.targetArenaId;
+    const nextChapter: 1 | 2 | 3 = this.chapterForArena(nextArenaId);
+    const chData = this.getChapterData(this.activeChapter);
+    if (this.isStoryCampaignMode() && chData?.transitionRadio) {
+      this.emitRadio(chData.transitionRadio, 'TRANSIT GATE');
+    } else {
+      this.emitRadio(
+        `[SECTOR TRANSIT] East Blast Gate cleared — traveling to ${gate.targetLabel}!`,
+        'SECTOR TRANSIT'
+      );
+    }
+
+    this.onRequestChapterTransit?.(nextArenaId, nextChapter, true);
+    return true;
+  }
+
+  private triggerPersonalMidChapterBeat(): void {
+    if (this.midChapterBeatPlayed) return;
+    this.midChapterBeatPlayed = true;
+    const charNarr = this.getCharacterNarrative(this.activeSurvivorId);
+    const beatLine = charNarr?.midChapterBeats?.[String(this.activeChapter)];
+    if (beatLine) {
+      this.scheduleTimeout(() => {
+        if (this.view.victory || this.endingCutscenePlaying) return;
+        this.emitRadio(beatLine, charNarr?.callsign ?? this.activeSurvivorId.toUpperCase());
+      }, 1500);
+    }
+  }
+
+  private unlockTransitGateWithFeedback(radioMsg: string): void {
+    const gate = this.arena.transitGate;
+    if (!gate || gate.unlocked) return;
+    gate.setUnlocked(true);
+    this.view.transitGateUnlocked = true;
+    this.audio.playPickup();
+    this.vfx.spawnShockwaveRing(gate.position, 10.5, 0x22ff7a, 0.85);
+    this.factions.emitSound(gate.position, 44, 1.3, 'PLAYER_IMMUNE', false);
+    this.emitRadio(radioMsg, 'TRANSIT GATE');
+  }
+
+  private activateTerminal(term: ArenaTerminal): void {
+    term.setActivated(true);
+    const activeCount = this.countActivatedTerminals();
+    this.view.terminalsActivated = activeCount;
+    this.view.score += this.mode === 'blackout_containment' ? 400 : 300;
+
+    this.audio.playPickup();
+    this.audio.playBioScannerAlert(term.position);
+    this.vfx.spawnShockwaveRing(term.position, 7.2, 0x26ff82, 0.7);
+    // Broadcast realistic acoustic stimulus so nearby infected/Purge investigate the console rather than teleporting aggro!
+    this.factions.emitSound(term.position, 32, 1.25, 'PLAYER_IMMUNE', false);
+
+    if (this.isStoryCampaignMode()) {
+      this.handleStoryCampaignTerminal(term);
+      return;
+    }
+
+    if (this.mode === 'blackout_containment') {
+      const total = Math.max(1, this.arena.terminals.length);
+      this.view.objectiveProgress = THREE.MathUtils.clamp(activeCount / total, 0, 1);
+      this.factions.reportPurgeAlert(term.position, 'PLAYER_IMMUNE', this.elapsedSec, true);
+
+      if (activeCount >= total) {
+        this.view.objectiveTitle = 'MEDEVAC LZ POWERED — REACH HELIPAD';
+        this.view.objectiveDetail =
+          'All 3 power breakers restored! Sprint to the Extraction Helipad to hold for 45s Medevac airlift.';
+        this.view.objectiveText = 'REACH MEDEVAC LZ';
+        this.emitRadio(
+          `[POWER GRID ONLINE ${activeCount}/${total}] Emergency generator locked! Extraction Helipad beacons active — get to the LZ!`,
+          'POWER GRID'
+        );
+      } else {
+        this.view.objectiveTitle = `BLACKOUT CONTAINMENT — BREAKERS ${activeCount}/${total}`;
+        this.view.objectiveDetail = `Breaker "${term.label}" online! Restore the remaining ${total - activeCount} breaker(s) in the dark corridors.`;
+        this.view.objectiveText = `BREAKERS ${activeCount}/${total}`;
+        this.emitRadio(
+          `[BREAKER ${activeCount}/${total}] ${term.label} restored — Stalkers drawn to generator surge!`,
+          'POWER GRID'
+        );
+        if (this.zombies.activeCount < 16) {
+          void this.zombies.spawn('stalker', this.pickSafeZombieSpawn(undefined, 5).clone(), true);
+        }
+      }
+      return;
+    }
+
+    // Optional tactical console overdrive in Crossfire / Siege / Scavenge modes
+    this.emitRadio(
+      `[TACTICAL OVERRIDE] ${term.label} hacked (+300) — acoustic pulse drawing nearby squads!`,
+      'COMMS'
+    );
+  }
+
+  private handleStoryCampaignTerminal(term: ArenaTerminal): void {
+    const ch = this.activeChapter;
+    const chData = this.getChapterData(ch);
+    this.factions.reportPurgeAlert(term.position, 'PLAYER_IMMUNE', this.elapsedSec, true);
+    this.triggerPersonalMidChapterBeat();
+
+    if (ch === 1) {
+      // Chapter 1 (Ward 5): Nurse Station Console + Either Power Breaker -> Unlock East Ambulance Gate
+      const nurseDone = this.isTerminalActivated('ward5_nurse_terminal');
+      const breakerDone =
+        this.isTerminalActivated('ward5_morgue_breaker') ||
+        this.isTerminalActivated('ward5_triage_breaker');
+
+      if (nurseDone && breakerDone) {
+        this.view.storyAct = 3;
+        this.view.objectiveProgress = 1;
+        this.view.objectiveTitle = chData?.stages.stage3Title ?? 'CH I · BREACH EAST AMBULANCE GATE → SECTOR 7';
+        this.view.objectiveDetail =
+          chData?.stages.stage3Detail ??
+          'East Ambulance Blast Gate is GREEN & OPEN! Sprint through to Sector 7 Urban Transit Yard.';
+        this.view.objectiveText = 'CH I · ENTER EAST GATE';
+        this.unlockTransitGateWithFeedback(
+          '[WARD 5 OVERRIDE] Nurse Console & Emergency Power synced! EAST AMBULANCE GATE IS GREEN & OPEN → SECTOR 7!'
+        );
+      } else if (nurseDone) {
+        this.view.storyAct = 2;
+        this.view.objectiveProgress = 0.5;
+        this.view.objectiveTitle = chData?.stages.stage2Title ?? 'CH I · FLIP EMERGENCY POWER BREAKER';
+        this.view.objectiveDetail =
+          chData?.stages.stage2Detail ??
+          'Restore gate power at EITHER the North Morgue Breaker OR South Triage Grid Breaker.';
+        this.view.objectiveText = 'CH I · FLIP BREAKER (1/2)';
+        this.emitRadio(
+          '[NURSE CONSOLE HACKED] Gate lockdown bypassed — flip EITHER the North Morgue or South Triage Power Breaker!',
+          'WARD 5 SYSTEM'
+        );
+        if (this.humans.activeCount < 6) {
+          void this.humans.spawn('trooper', this.pickSafeHumanSpawn(0, 4).clone(), false);
+          void this.humans.spawn('breacher', this.pickSafeHumanSpawn(1, 4).clone(), false);
+        }
+      } else {
+        this.view.objectiveProgress = 0.5;
+        this.view.objectiveTitle = chData?.stages.stage1Title ?? 'CH I · HACK NURSE STATION CONSOLE';
+        this.view.objectiveDetail =
+          'Emergency power restored! Now hack the Central Glass Nurse Station Security Console to open the East Gate.';
+        this.view.objectiveText = 'CH I · HACK NURSE CONSOLE';
+        this.emitRadio(
+          `[POWER BREAKER ONLINE] ${term.label} energized — hack the Central Nurse Station Security Console to release the East Gate!`,
+          'WARD 5 SYSTEM'
+        );
+      }
+      return;
+    }
+
+    if (ch === 2) {
+      // Chapter 2 (Sector 7): Sabotage Yellow Zone Bio-Scanner Relay + Recover Red Zone Bio-Drive -> Unlock Freight Spur Gate
+      const relayDone = this.isTerminalActivated('s7_scanner_relay');
+      const driveDone = this.view.bioDrivesCollected >= this.view.bioDrivesTotal;
+
+      if (term.id !== 's7_scanner_relay') {
+        this.emitRadio(
+          `[SWITCHYARD SIGNAL] ${term.label} overridden (+300) — Purge sweep lanes disrupted!`,
+          'SECTOR 7 COMMS'
+        );
+        return;
+      }
+
+      if (relayDone && driveDone) {
+        this.unlockChapter2Gate();
+      } else {
+        this.view.storyAct = 2;
+        this.view.objectiveProgress = 0.5;
+        this.view.objectiveTitle = chData?.stages.stage2Title ?? 'CH II · RECOVER RED ZONE BIO-DRIVE';
+        this.view.objectiveDetail =
+          chData?.stages.stage2Detail ??
+          'Bio-Scanner Relay sabotaged! Push into the North Red Zone Freight Depot and secure the Encrypted Bio-Drive.';
+        this.view.objectiveText = 'CH II · GET RED ZONE DRIVE';
+        this.emitRadio(
+          '[RELAY SABOTAGED] Yellow Zone Bio-Scanner Relay offline! Push north into the Infested Freight Depot for the Bio-Drive!',
+          'DR. VOSS'
+        );
+        if (this.humans.activeCount < 6) {
+          void this.humans.spawn('shield', this.pickSafeHumanSpawn(0, 4).clone(), false);
+          void this.humans.spawn('trooper', this.pickSafeHumanSpawn(1, 4).clone(), false);
+        }
+      }
+      return;
+    }
+
+    // Chapter 3 (Sektor-9): Disable BOTH elevated Catwalk Signal Jammers -> Ignite Helipad Flare!
+    if (term.id === 's9_crane_power') {
+      this.view.score += 50;
+      const dropPos = new THREE.Vector3(this.arena.helipadCenter.x - 4, 0, this.arena.helipadCenter.z + 3);
+      this.createPickup('supply', dropPos, `s9_gen_supply_${++this.waveSupplyCounter}`);
+      this.emitRadio(
+        '[CRANE YARD GENERATOR] Helipad flood power & emergency supply cache dropped beside the LZ!',
+        'EVAC-09 UH-60'
+      );
+      return;
+    }
+
+    const northDown = this.isTerminalActivated('s9_jammer_north');
+    const southDown = this.isTerminalActivated('s9_jammer_south');
+    const jammersDown = (northDown ? 1 : 0) + (southDown ? 1 : 0);
+
+    if (jammersDown >= 2) {
+      this.view.storyAct = 2;
+      this.view.objectiveProgress = 1;
+      this.view.objectiveTitle = chData?.stages.stage2Title ?? 'CH III · REACH EAST CRANE HELIPAD & IGNITE FLARE';
+      this.view.objectiveDetail =
+        chData?.stages.stage2Detail ??
+        'Both catwalk Signal Jammers destroyed! Sprint to the East Crane Yard Helipad to call EVAC-09!';
+      this.view.objectiveText = 'CH III · REACH HELIPAD LZ';
+      this.emitRadio(
+        '[EVAC-09 UH-60] Both Sektor-9 signal jammers are dead! Clear radar lock — get to the East Crane Helipad to pop your flare!',
+        'EVAC-09 UH-60'
+      );
+    } else {
+      const remaining = northDown ? 'South Catwalk Signal Jammer' : 'North Catwalk Signal Jammer';
+      this.view.objectiveProgress = 0.5;
+      this.view.objectiveTitle = `CH III · DISABLE CATWALK SIGNAL JAMMERS (${jammersDown}/2)`;
+      this.view.objectiveDetail = `1/2 Jammers offline! Cross the foundry and climb the ramp to disable the ${remaining} (+3.4m).`;
+      this.view.objectiveText = `CH III · JAMMERS ${jammersDown}/2`;
+      this.emitRadio(
+        `[JAMMER OFFLINE 1/2] ${term.label} destroyed! Take out the ${remaining} on the opposite elevated catwalk!`,
+        'EVAC-09 UH-60'
+      );
+      if (this.zombies.activeCount < 16) {
+        void this.zombies.spawn('sprinter', this.pickSafeZombieSpawn(0, 5).clone(), true);
+        void this.zombies.spawn('spitter', this.pickSafeZombieSpawn(6, 3).clone(), true);
+      }
+    }
+  }
+
+  private unlockChapter2Gate(): void {
+    const chData = this.getChapterData(2);
+    this.view.storyAct = 3;
+    this.view.objectiveProgress = 1;
+    this.view.objectiveTitle = chData?.stages.stage3Title ?? 'CH II · ENTER ARMORED FREIGHT SPUR → SEKTOR-9';
+    this.view.objectiveDetail =
+      chData?.stages.stage3Detail ??
+      'East Armored Freight Gate is GREEN & OPEN! Sprint down the rail spur to enter Sektor-9 Foundry.';
+    this.view.objectiveText = 'CH II · ENTER FREIGHT GATE';
+    this.unlockTransitGateWithFeedback(
+      '[SECTOR 7 OVERRIDE] Bio-Drive secured & Relay offline! EAST ARMORED FREIGHT SPUR GATE IS GREEN & OPEN → SEKTOR-9 FOUNDRY!'
+    );
+  }
+
+  private isReadyForExtractionClimax(): boolean {
+    if (this.view.extractionActive) return false;
+    if (this.mode === 'scavenge_extraction') {
+      return this.view.bioDrivesCollected >= this.view.bioDrivesTotal;
+    }
+    if (this.mode === 'blackout_containment') {
+      return this.countActivatedTerminals() >= Math.max(1, this.arena.terminals.length);
+    }
+    if (this.isStoryCampaignMode() && this.activeChapter === 3) {
+      return (
+        this.isTerminalActivated('s9_jammer_north') && this.isTerminalActivated('s9_jammer_south')
+      );
+    }
+    return false;
+  }
+
+  private finalizeVictory(title: string, summary: string, objectiveBadge = 'EXTRACTION COMPLETE'): void {
+    this.view.objectiveProgress = 1;
+    this.view.objectiveText = objectiveBadge;
+    this.view.victoryTitle = title;
+    this.view.victorySummary = summary;
+    this.view.endingChoicesAvailable = false;
+
+    if (this.onPlayEndingCutscene) {
+      this.endingCutscenePlaying = true;
+      this.onPlayEndingCutscene(title, summary);
+    } else {
+      this.view.victory = true;
+    }
+  }
+
   public async startMode(mode: GameModeId, player: PlayerController): Promise<void> {
     this.mode = mode;
+    this.activeSurvivorId = player.profile.id;
+    this.activeChapter = this.chapterForArena(this.arena.id);
     this.reset();
     this.zombies.clearAll();
     this.humans.clearAll();
@@ -509,7 +1043,66 @@ export class AIDirector {
     this.vfx.clearAll();
 
     this.view = this.createInitialView(mode);
-    const bioTotal = Math.max(1, Math.min(3, this.arena.bioDrivePoints.length || 3));
+    await this.setupArenaForActiveMode(false);
+
+    // Survivor Personal Stakes radio briefing (mod_survivor_stakes) — cancellable timeout!
+    if (this.modules.mod_survivor_stakes) {
+      const briefs = storyData.modules.mod_survivor_stakes.briefings as Record<string, string>;
+      const line = briefs[this.activeSurvivorId];
+      if (line) {
+        this.scheduleTimeout(() => {
+          this.emitRadio(line, player.profile.callsign);
+        }, 2800);
+      }
+    }
+  }
+
+  /**
+   * Continues an active Story Campaign (or Crossfire Free-Roam) seamlessly on a newly mounted arena
+   * without resetting kills, score, or radio archive!
+   */
+  public async advanceToChapter(
+    arena: ArenaData,
+    chapter: 1 | 2 | 3,
+    survivorId: string
+  ): Promise<void> {
+    const savedScore = this.view.score;
+    const savedLogs = this.view.radioLogsCollected;
+    const savedArchive = this.view.radioArchive.slice(0, MAX_RADIO_ARCHIVE);
+
+    this.activeChapter = chapter;
+    this.activeSurvivorId = survivorId;
+    this.setArena(arena);
+    this.reset();
+    this.zombies.clearAll();
+    this.humans.clearAll();
+    this.factions.reset();
+    this.vfx.clearAll();
+
+    this.view = this.createInitialView(this.mode);
+    this.view.score = savedScore;
+    this.view.radioLogsCollected = savedLogs;
+    this.view.radioArchive = savedArchive;
+    this.view.chapter = chapter;
+    this.view.storyAct = chapter;
+
+    await this.setupArenaForActiveMode(true);
+  }
+
+  private async setupArenaForActiveMode(isChapterTransit: boolean): Promise<void> {
+    const mode = this.mode;
+    const ch = this.activeChapter;
+    const chData = this.getChapterData(ch);
+    this.view.chapter = ch;
+    this.view.chapterTitle = chData?.title ?? this.arena.name;
+
+    // Reset terminals & unlock East Transit Gate immediately ONLY in Crossfire Sandbox Free-Roam!
+    this.resetArenaInteractables(mode === 'crossfire_sandbox');
+
+    const bioTotal =
+      this.isStoryCampaignMode() && ch === 2
+        ? 1
+        : Math.max(1, Math.min(3, this.arena.bioDrivePoints.length || 3));
     this.view.bioDrivesTotal = bioTotal;
 
     // Spawn supply caches across the active arena
@@ -518,7 +1111,10 @@ export class AIDirector {
     }
 
     // Spawn collectible Ghost Broadcast Radio Logs if module enabled
-    if (this.modules.mod_ghost_broadcast && (mode === 'story_escape' || mode === 'scavenge_extraction')) {
+    if (
+      this.modules.mod_ghost_broadcast &&
+      (this.isStoryCampaignMode() || mode === 'scavenge_extraction' || mode === 'blackout_containment')
+    ) {
       const logCount = Math.min(
         this.arena.radioLogPoints.length,
         storyData.modules.mod_ghost_broadcast.logs.length
@@ -528,25 +1124,44 @@ export class AIDirector {
       }
     }
 
-    // Place Perimeter Watchman snipers safely on available elevated perches (0, 1, or 2 depending on arena!)
-    const maxPerches = mode === 'endless_siege' ? 1 : 2;
+    // Place Perimeter Watchman snipers safely on elevated perches (0, 1, or 2 depending on arena!)
+    const maxPerches = mode === 'endless_siege' || mode === 'blackout_containment' ? 1 : 2;
     const perchCount = Math.min(maxPerches, this.arena.watchtowerPerches.length);
     for (let p = 0; p < perchCount; p++) {
-      await this.humans.spawn('watchman', this.arena.watchtowerPerches[p], true);
+      if (this.humans.activeCount < 8) {
+        await this.humans.spawn('watchman', this.arena.watchtowerPerches[p], true);
+      }
     }
 
     if (mode === 'endless_siege') {
-      this.view.objectiveTitle = 'ENDLESS SIEGE — WAVE 1';
+      this.view.objectiveTitle = 'VERTICAL SIEGE — WAVE 1';
       this.view.objectiveDetail =
-        'Hold the zone against escalating Infected waves. Commander Vance deploys every 3rd wave; Specimen-0 every 4th!';
+        'Hold the arena against escalating Infected & Purge waves. Commander Vance deploys every 3rd wave; Specimen-0 every 4th!';
       this.view.objectiveText = 'WAVE 1 — CLEAR HOSTILES';
       await this.spawnWaveActors(1);
     } else if (mode === 'crossfire_sandbox') {
-      this.view.objectiveTitle = 'CROSSFIRE SANDBOX — FACTION CLASH';
-      this.view.objectiveDetail =
-        'Infected vs. Purge Corps live war! Throw Flares (G / LB) to collide squads, tune live sliders in Pause.';
-      this.view.objectiveText = 'CROSSFIRE SANDBOX';
+      this.view.objectiveTitle = `${this.arena.name} — CROSSFIRE WARZONE`;
+      this.view.objectiveDetail = `Infected vs. Purge Corps live war! Throw Flares (G / LB) to collide squads, or walk through the OPEN GREEN EAST GATE (${this.arena.transitGate.targetLabel}) anytime!`;
+      this.view.objectiveText = 'CROSSFIRE · EAST GATE OPEN';
       await this.populateCrossfireBattle();
+      if (isChapterTransit) {
+        this.emitRadio(
+          `[FREE ROAM] Arrived in ${this.arena.name}! East Transit Gate to ${this.arena.transitGate.targetLabel} is OPEN.`,
+          'SECTOR TRANSIT'
+        );
+      }
+    } else if (mode === 'blackout_containment') {
+      const total = Math.max(1, this.arena.terminals.length);
+      this.view.extractionTotal = BLACKOUT_EXTRACTION_DURATION_SEC;
+      this.view.extractionTimer = BLACKOUT_EXTRACTION_DURATION_SEC;
+      this.view.objectiveTitle = `BLACKOUT CONTAINMENT — BREAKERS 0/${total}`;
+      this.view.objectiveDetail = `Power grid failed! Restore all ${total} breakers/consoles under relentless Night Stalker & Breacher pressure to power the Medevac LZ.`;
+      this.view.objectiveText = `BREAKERS 0/${total}`;
+      await this.populateBlackoutActors();
+      this.emitRadio(
+        '[BLACKOUT ALERT] Containment grid offline! Night Stalkers in the dark — flip all 3 power breakers to call Medevac extraction!',
+        'WARD 5 SYSTEM'
+      );
     } else if (mode === 'scavenge_extraction') {
       this.view.objectiveTitle = `SCAVENGE & EXTRACTION — 0/${bioTotal} BIO-DRIVES`;
       this.view.objectiveDetail = `Recover ${bioTotal} Encrypted Bio-Drives (Cyan Beacons), then pop the Extraction Flare at the LZ.`;
@@ -556,28 +1171,70 @@ export class AIDirector {
       }
       await this.populateCrossfireBattle(8, 5);
     } else {
-      // Story Escape (3-Act Core Spine + Story Modules)
-      const act1 = storyData.coreSpine[0];
+      // Story Campaign (3 Continuous Connected Chapters: Ward 5 -> Sector 7 -> Sektor-9)
       this.view.storyAct = 1;
-      this.view.objectiveTitle = act1.title.toUpperCase();
-      this.view.objectiveDetail = act1.objective;
-      this.view.objectiveText = `ACT I · DRIVES 0/${bioTotal}`;
-      for (let i = 0; i < bioTotal && i < this.arena.bioDrivePoints.length; i++) {
-        this.createPickup('biodrive', this.arena.bioDrivePoints[i], `drive_${i}`);
+      if (ch === 1) {
+        this.view.objectiveTitle = chData?.stages.stage1Title ?? 'CH I · HACK NURSE STATION CONSOLE';
+        this.view.objectiveDetail =
+          chData?.stages.stage1Detail ??
+          'Hack the Central Glass Nurse Station Security Console, flip a Power Breaker, and breach the East Ambulance Gate.';
+        this.view.objectiveText = 'CH I · HACK NURSE CONSOLE';
+        await this.populateCrossfireBattle(9, 4);
+        this.emitRadio(
+          '[AEGIS BIO-SCANNER] POSITIVE — STAGE 2 DETECTED. DIRECTIVE 9 ENGAGED. HACK THE NURSE CONSOLE & BREACH EAST GATE!',
+          'AEGIS BIO-SCANNER'
+        );
+      } else if (ch === 2) {
+        this.view.objectiveTitle = chData?.stages.stage1Title ?? 'CH II · SABOTAGE YELLOW ZONE BIO-SCANNER RELAY';
+        this.view.objectiveDetail =
+          chData?.stages.stage1Detail ??
+          'Sabotage the Yellow Zone Bio-Scanner Relay and recover Dr. Voss’s Bio-Drive in the Red Zone Depot to open the Sektor-9 Rail Spur.';
+        this.view.objectiveText = 'CH II · RELAY & BIO-DRIVE';
+        if (this.arena.bioDrivePoints.length > 0) {
+          this.createPickup('biodrive', this.arena.bioDrivePoints[0], 'ch2_red_biodrive');
+        }
+        await this.populateCrossfireBattle(10, 5);
+        this.emitRadio(
+          '[PURGE COMMS] Ward 5 escapee inside Sector 7! Defend the Yellow Zone Bio-Scanner Relay and lock down the Sektor-9 Freight Spur!',
+          'PURGE COMMS'
+        );
+      } else {
+        this.view.objectiveTitle = chData?.stages.stage1Title ?? 'CH III · DISABLE BOTH CATWALK SIGNAL JAMMERS';
+        this.view.objectiveDetail =
+          chData?.stages.stage1Detail ??
+          'Ascend the sloped steel ramps (+3.4m) to disable BOTH North & South Catwalk Signal Jammers, then ignite the Helipad Flare!';
+        this.view.objectiveText = 'CH III · JAMMERS 0/2';
+        await this.populateCrossfireBattle(10, 5);
+        this.emitRadio(
+          '[EVAC-09 UH-60] Avionics jammed over Sektor-9! Climb both elevated catwalks and kill the North & South Signal Jammers!',
+          'EVAC-09 UH-60'
+        );
       }
-      await this.populateCrossfireBattle(9, 5);
-      this.emitRadio(act1.radioCue, 'AEGIS BIO-SCANNER');
     }
+  }
 
-    // Survivor Personal Stakes radio briefing (mod_survivor_stakes) — cancellable timeout!
-    if (this.modules.mod_survivor_stakes) {
-      const briefs = storyData.modules.mod_survivor_stakes.briefings as Record<string, string>;
-      const line = briefs[player.profile.id];
-      if (line) {
-        this.scheduleTimeout(() => {
-          this.emitRadio(line, player.profile.callsign);
-        }, 2400);
-      }
+  private async populateBlackoutActors(): Promise<void> {
+    const zTypes: ZombieCategoryId[] = [
+      'stalker',
+      'sprinter',
+      'stalker',
+      'shambler',
+      'stalker',
+      'spitter',
+      'sprinter',
+      'stalker',
+      'brute'
+    ];
+    for (let i = 0; i < zTypes.length; i++) {
+      if (this.zombies.activeCount >= 16) break;
+      const sp = this.pickSafeZombieSpawn(i, 5).clone();
+      await this.zombies.spawn(zTypes[i], sp);
+    }
+    const hTypes: HumanClassId[] = ['breacher', 'trooper', 'breacher', 'shield'];
+    for (let i = 0; i < hTypes.length; i++) {
+      if (this.humans.activeCount >= 7) break;
+      const sp = this.pickSafeHumanSpawn(i, 5).clone();
+      await this.humans.spawn(hTypes[i], sp, false);
     }
   }
 
@@ -595,13 +1252,17 @@ export class AIDirector {
       'sprinter',
       'shambler'
     ];
-    for (let i = 0; i < Math.min(zCount, 14); i++) {
+    const zCap = Math.min(zCount, 14);
+    for (let i = 0; i < zCap; i++) {
+      if (this.zombies.activeCount >= 18) break;
       const sp = this.pickSafeZombieSpawn(i, 6).clone();
       await this.zombies.spawn(zTypes[i % zTypes.length], sp);
     }
 
     const hTypes: HumanClassId[] = ['trooper', 'breacher', 'shield', 'trooper', 'trooper'];
-    for (let i = 0; i < Math.min(hCount, 6); i++) {
+    const hCap = Math.min(hCount, 6);
+    for (let i = 0; i < hCap; i++) {
+      if (this.humans.activeCount >= 8) break;
       const sp = this.pickSafeHumanSpawn(i, 5).clone();
       await this.humans.spawn(hTypes[i % hTypes.length], sp, false);
     }
@@ -619,8 +1280,7 @@ export class AIDirector {
           ? ['shambler', 'sprinter', 'spitter', 'stalker']
           : ['shambler', 'sprinter', 'spitter', 'stalker', 'brute'];
 
-      // Wave 4 / 8 / 12 ... spawns Specimen-0 Apex Tyrant!
-      if (wave % 4 === 0) {
+      if (wave % 4 === 0 && this.zombies.activeCount < 18) {
         if (gen !== this.runGeneration) return;
         const bossPos = this.pickSafeZombieSpawn(0, 4).clone();
         await this.zombies.spawn('specimen0', bossPos, true);
@@ -632,20 +1292,21 @@ export class AIDirector {
       }
 
       for (let i = 0; i < zCount; i++) {
-        if (gen !== this.runGeneration) return;
+        if (gen !== this.runGeneration || this.zombies.activeCount >= 18) return;
         const sp = this.pickSafeZombieSpawn(i, 6).clone();
         await this.zombies.spawn(pool[i % pool.length], sp);
       }
 
-      // Wave 3 / 6 / 9 ... spawns Commander Vance ("The Warden") FIRST alongside a Purge Corps Breach Squad!
       if (wave % 3 === 0) {
         if (gen !== this.runGeneration) return;
-        const wardenPos = this.pickSafeHumanSpawn(0, 4).clone();
-        await this.humans.spawn('warden', wardenPos, false);
+        if (this.humans.activeCount < 8) {
+          const wardenPos = this.pickSafeHumanSpawn(0, 4).clone();
+          await this.humans.spawn('warden', wardenPos, false);
+        }
 
         const breachClasses: HumanClassId[] = ['trooper', 'breacher', 'shield'];
         for (let i = 0; i < breachClasses.length; i++) {
-          if (gen !== this.runGeneration) return;
+          if (gen !== this.runGeneration || this.humans.activeCount >= 8) return;
           const sp = this.pickSafeHumanSpawn(i + 1, 5).clone();
           await this.humans.spawn(breachClasses[i], sp, false);
         }
@@ -662,16 +1323,20 @@ export class AIDirector {
       } else if (wave === 1) {
         const hClasses: HumanClassId[] = ['trooper', 'breacher'];
         for (let i = 0; i < hClasses.length; i++) {
-          if (gen !== this.runGeneration) return;
+          if (gen !== this.runGeneration || this.humans.activeCount >= 8) return;
           const sp = this.pickSafeHumanSpawn(i, 5).clone();
           await this.humans.spawn(hClasses[i], sp, false);
         }
       } else if (wave % 2 === 0 && this.arena.watchtowerPerches.length > 0) {
         if (gen !== this.runGeneration) return;
-        await this.humans.spawn('watchman', this.arena.watchtowerPerches[0], true);
+        if (this.humans.activeCount < 8) {
+          await this.humans.spawn('watchman', this.arena.watchtowerPerches[0], true);
+        }
         if (gen !== this.runGeneration) return;
-        const sp = this.pickSafeHumanSpawn(0, 5).clone();
-        await this.humans.spawn('trooper', sp, false);
+        if (this.humans.activeCount < 8) {
+          const sp = this.pickSafeHumanSpawn(0, 5).clone();
+          await this.humans.spawn('trooper', sp, false);
+        }
       }
 
       if (gen === this.runGeneration) {
@@ -689,7 +1354,6 @@ export class AIDirector {
     if (!pts.length) return;
 
     let spawned = 0;
-    // First re-enable any already-collected supply crates cleanly
     for (let i = 0; i < this.pickups.length && spawned < count; i++) {
       const p = this.pickups[i];
       if (p.kind === 'supply' && p.collected) {
@@ -697,7 +1361,6 @@ export class AIDirector {
         spawned++;
       }
     }
-    // If fewer than `count` were collected, spawn fresh supply caches at supply points
     while (spawned < count) {
       const pt = pts[this.waveSupplyCounter % pts.length];
       this.waveSupplyCounter++;
@@ -707,41 +1370,105 @@ export class AIDirector {
     this.syncPickupInstances(this.elapsedSec);
   }
 
-  private triggerAct2Progression(player: PlayerController, timeSec: number): void {
-    if (this.view.storyAct >= 2) return;
-    this.view.storyAct = 2;
-    const act2 = storyData.coreSpine[1];
-    this.view.objectiveTitle = act2.title.toUpperCase();
-    this.view.objectiveDetail = act2.objective;
-    this.view.objectiveText = `ACT II · DRIVES ${this.view.bioDrivesCollected}/${this.view.bioDrivesTotal}`;
+  private isClimaxActive(): boolean {
+    return (
+      this.view.extractionActive ||
+      this.view.uplinkActive ||
+      this.view.activeEndingMode === 'scorched_earth'
+    );
+  }
 
-    this.audio.playBioScannerAlert();
-    this.factions.reportPurgeAlert(player.position, 'PLAYER_IMMUNE', timeSec, true);
-    this.emitRadio(act2.radioCue, 'PURGE COMMS');
+  private countNonBossZombies(): number {
+    let n = 0;
+    for (let i = 0; i < this.zombies.agents.length; i++) {
+      const a = this.zombies.agents[i];
+      if (a.alive && !a.spec.isBoss) n++;
+    }
+    return n;
+  }
 
-    // Commander Vance intercept warning + Purge checkpoint breach pair!
-    this.scheduleTimeout(() => {
-      if (this.view.victory || !player.alive) return;
-      this.emitRadio(
-        "[COMMANDER VANCE] Bio-Drive telemetry tripped! Seal the perimeter and intercept the carrier before LZ ignition!",
-        'COMMANDER VANCE'
-      );
-    }, 3200);
+  private countNonBossHumans(): number {
+    let n = 0;
+    for (let i = 0; i < this.humans.agents.length; i++) {
+      const a = this.humans.agents[i];
+      if (a.alive && !a.spec.isBoss) n++;
+    }
+    return n;
+  }
 
-    if (this.humans.activeCount < 6) {
-      void this.humans.spawn('trooper', this.pickSafeHumanSpawn(0, 4).clone(), false);
-      void this.humans.spawn('shield', this.pickSafeHumanSpawn(1, 4).clone(), false);
+  /**
+   * Trims the farthest non-boss minions from `focusPos` during Dual-Boss Extraction / Ending Climax
+   * so active non-boss minions immediately respect MAX_ACTIVE_ZOMBIES_CLIMAX (8) and
+   * MAX_ACTIVE_HUMANS_CLIMAX (4), leaving headroom for Specimen-0 + Commander Vance (14 actors max -> <= 100 DC).
+   */
+  private enforceClimaxMinionCaps(
+    focusPos: THREE.Vector3,
+    maxNonBossZ = MAX_ACTIVE_ZOMBIES_CLIMAX,
+    maxNonBossH = MAX_ACTIVE_HUMANS_CLIMAX
+  ): void {
+    const zTarget = Math.max(0, maxNonBossZ);
+    const hTarget = Math.max(0, maxNonBossH);
+
+    while (this.countNonBossZombies() > zTarget) {
+      let farthestIdx = -1;
+      let farthestDistSq = -1;
+      for (let i = 0; i < this.zombies.agents.length; i++) {
+        const z = this.zombies.agents[i];
+        if (!z.alive || z.spec.isBoss) continue;
+        const dx = z.position.x - focusPos.x;
+        const dz = z.position.z - focusPos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq > farthestDistSq) {
+          farthestDistSq = dSq;
+          farthestIdx = i;
+        }
+      }
+      if (farthestIdx < 0) break;
+      const victim = this.zombies.agents[farthestIdx];
+      victim.alive = false;
+      victim.actor.alive = false;
+      victim.deathTimer = 0;
+      victim.rigged.root.visible = false;
+    }
+
+    while (this.countNonBossHumans() > hTarget) {
+      let farthestIdx = -1;
+      let farthestDistSq = -1;
+      for (let i = 0; i < this.humans.agents.length; i++) {
+        const h = this.humans.agents[i];
+        if (!h.alive || h.spec.isBoss) continue;
+        const dx = h.position.x - focusPos.x;
+        const dz = h.position.z - focusPos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq > farthestDistSq) {
+          farthestDistSq = dSq;
+          farthestIdx = i;
+        }
+      }
+      if (farthestIdx < 0) break;
+      const victim = this.humans.agents[farthestIdx];
+      victim.alive = false;
+      victim.actor.alive = false;
+      victim.deathTimer = 0;
+      victim.rigged.root.visible = false;
+      if (victim.laserLine) victim.laserLine.visible = false;
     }
   }
 
   public triggerExtractionClimax(player: PlayerController): void {
     if (this.view.extractionActive) return;
+    const isBlackout = this.mode === 'blackout_containment';
+    const holdDur = isBlackout ? BLACKOUT_EXTRACTION_DURATION_SEC : EXTRACTION_DURATION_SEC;
+
     this.view.extractionActive = true;
     this.view.storyAct = 3;
-    this.view.extractionTotal = EXTRACTION_DURATION_SEC;
-    this.view.extractionTimer = EXTRACTION_DURATION_SEC;
+    this.view.extractionTotal = holdDur;
+    this.view.extractionTimer = holdDur;
     this.view.chopperAltitude = 36;
     this.audio.playFlareToss();
+
+    // Trim distant non-boss minions cleanly so Dual-Boss Climax holds <= 8Z + 4H + 2 Bosses (14 actors total, <= 100 DC!)
+    this.enforceClimaxMinionCaps(this.arena.helipadCenter);
 
     // 85m acoustic beacon draws BOTH Specimen-0 AND Commander Vance's Purge Corps intercept squad!
     this.factions.emitSound(this.arena.helipadCenter, 85, 2.2, 'PLAYER_IMMUNE', true);
@@ -750,23 +1477,39 @@ export class AIDirector {
     this._flareVel.set(0, 4.5, 0);
     this.vfx.spawnFlare(this._flareOrigin, this._flareVel, false, true, 'flare');
 
-    const act3 = storyData.coreSpine[2];
-    this.view.objectiveTitle = 'HOLD EXTRACTION LZ — EVAC-04 INBOUND';
-    this.view.objectiveDetail = act3.objective;
-    this.view.objectiveText = `EVAC HOLD ${EXTRACTION_DURATION_SEC}s`;
+    if (isBlackout) {
+      this.view.objectiveTitle = `HOLD MEDEVAC LZ — ${holdDur}s BLACKOUT EXTRACTION`;
+      this.view.objectiveDetail =
+        'Medevac inbound through the blackout! Hold the courtyard pad against Stalker packs and Purge breachers!';
+      this.view.objectiveText = `MEDEVAC ${holdDur}s`;
+      this.emitRadio(
+        `[MEDEVAC-05 UH-60] Power beacons locked! Descending to Courtyard LZ — hold perimeter for ${holdDur} seconds!`,
+        'MEDEVAC-05'
+      );
+    } else {
+      const act3 = storyData.coreSpine[2];
+      this.view.objectiveTitle = 'HOLD EXTRACTION LZ — EVAC INBOUND';
+      this.view.objectiveDetail = act3.objective;
+      this.view.objectiveText = `EVAC HOLD ${holdDur}s`;
+      this.emitRadio(act3.radioCue, 'EVAC-09 UH-60');
+    }
     this.view.objectiveProgress = 0;
-    this.emitRadio(act3.radioCue, 'EVAC-04 UH-60');
 
-    if (!this.bossSpawned) {
+    if (!this.bossSpawned && this.zombies.activeCount < 18) {
       this.bossSpawned = true;
       void this.zombies.spawn('specimen0', this.pickSafeZombieSpawn(0, 5).clone(), true);
     }
-    if (!this.wardenSpawned) {
+    if (!this.wardenSpawned && this.humans.activeCount < 8) {
       this.wardenSpawned = true;
       void this.humans.spawn('warden', this.pickSafeHumanSpawn(0, 5).clone(), false);
     }
-    // Keep player stocked for the climax
     player.flares = Math.max(player.flares, 2);
+  }
+
+  private getEndingEpilogue(endingId: BranchingEndingId, fallback: string): string {
+    const charNarr = this.getCharacterNarrative(this.activeSurvivorId);
+    const custom = charNarr?.epilogues?.[endingId];
+    return custom && custom.length > 0 ? custom : fallback;
   }
 
   public selectBranchingEnding(endingId: BranchingEndingId): void {
@@ -775,18 +1518,16 @@ export class AIDirector {
     this.view.activeEndingMode = endingId;
 
     if (endingId === 'cold_escape') {
-      // Ending 1: Immediate chopper boarding & victory!
-      this.view.victory = true;
-      this.view.objectiveProgress = 1;
-      this.view.objectiveText = 'EXTRACTED — COLD ESCAPE';
-      this.view.victoryTitle = found ? `ENDING: ${found.title.toUpperCase()}` : 'EXTRACTION COMPLETE';
-      this.view.victorySummary =
-        found?.summary ?? `You boarded EVAC-04 and escaped ${this.arena.name} before dawn sterilization.`;
+      const title = found ? `ENDING: ${found.title.toUpperCase()}` : 'ENDING: COLD ESCAPE';
+      const epilogue = this.getEndingEpilogue(
+        'cold_escape',
+        found?.summary ?? `You boarded EVAC-09 and escaped ${this.arena.name} before dawn sterilization.`
+      );
+      this.finalizeVictory(title, epilogue, 'EXTRACTED — COLD ESCAPE');
       return;
     }
 
     if (endingId === 'broadcast_truth') {
-      // Ending 2: Real 35-second Uplink Defense climax on the Helipad LZ!
       this.view.uplinkActive = true;
       this.view.uplinkTotal = UPLINK_DURATION_SEC;
       this.view.uplinkTimer = UPLINK_DURATION_SEC;
@@ -803,15 +1544,23 @@ export class AIDirector {
         'DR. VOSS UPLINK'
       );
 
-      // Final desperate wave of Purge Corps + Rabid Sprinters converging on the transmitter!
+      this.enforceClimaxMinionCaps(
+        this.arena.helipadCenter,
+        MAX_ACTIVE_ZOMBIES_CLIMAX - 2,
+        MAX_ACTIVE_HUMANS_CLIMAX - 1
+      );
+      let nonBossZ = this.countNonBossZombies();
       for (let i = 0; i < 4; i++) {
+        if (nonBossZ >= MAX_ACTIVE_ZOMBIES_CLIMAX || this.zombies.activeCount + i >= 18) break;
+        nonBossZ++;
         void this.zombies.spawn('sprinter', this.pickSafeZombieSpawn(i, 6).clone(), true);
       }
       const hWave: HumanClassId[] = ['trooper', 'breacher', 'shield'];
+      let nonBossH = this.countNonBossHumans();
       for (let i = 0; i < hWave.length; i++) {
-        if (this.humans.activeCount + i < 7) {
-          void this.humans.spawn(hWave[i], this.pickSafeHumanSpawn(i, 5).clone(), false);
-        }
+        if (nonBossH >= MAX_ACTIVE_HUMANS_CLIMAX || this.humans.activeCount + i >= 7) break;
+        nonBossH++;
+        void this.humans.spawn(hWave[i], this.pickSafeHumanSpawn(i, 5).clone(), false);
       }
       return;
     }
@@ -823,9 +1572,11 @@ export class AIDirector {
     this.view.objectiveProgress = 0;
     this.audio.playBossAlert();
     this.emitRadio(
-      '[SCORCHED EARTH] EVAC-04 holding hover! Eliminate BOTH Specimen-0 and Commander Vance to break Directive 9!',
-      'EVAC-04 UH-60'
+      '[SCORCHED EARTH] EVAC-09 holding hover! Eliminate BOTH Specimen-0 and Commander Vance to break Directive 9!',
+      'EVAC-09 UH-60'
     );
+
+    this.enforceClimaxMinionCaps(this.arena.helipadCenter);
 
     const hasSpecimen = this.isBossAlive('specimen0');
     const hasWarden = this.isBossAlive('warden');
@@ -881,12 +1632,12 @@ export class AIDirector {
       this.view.objectiveDetail = 'Specimen-0 down! Finish COMMANDER VANCE ("The Warden").';
     } else {
       const found = storyData.modules.mod_branching_endings.endings.find((e) => e.id === 'scorched_earth');
-      this.view.victory = true;
-      this.view.objectiveProgress = 1;
-      this.view.objectiveText = 'DIRECTIVE 9 SHATTERED';
-      this.view.victoryTitle = found ? `ENDING: ${found.title.toUpperCase()}` : 'ENDING: SCORCHED EARTH';
-      this.view.victorySummary =
-        found?.summary ?? 'Both Specimen-0 and Commander Vance eliminated. Directive 9 is broken.';
+      const title = found ? `ENDING: ${found.title.toUpperCase()}` : 'ENDING: SCORCHED EARTH';
+      const epilogue = this.getEndingEpilogue(
+        'scorched_earth',
+        found?.summary ?? 'Both Specimen-0 and Commander Vance eliminated. Directive 9 is broken.'
+      );
+      this.finalizeVictory(title, epilogue, 'DIRECTIVE 9 SHATTERED');
     }
   }
 
@@ -914,7 +1665,6 @@ export class AIDirector {
     this.vfx.spawnShockwaveRing(convoyPos, 6.5, 0x32ff76, 0.9);
     this.audio.playFlareToss(convoyPos);
 
-    // Emit distress flare sound drawing a Purge Corps patrol into the crossfire!
     this.factions.emitSound(convoyPos, 42, 1.35, 'PLAYER_IMMUNE', true);
     if (this.humans.activeCount < 6) {
       void this.humans.spawn('trooper', this.pickSafeHumanSpawn(0, 4).clone(), false);
@@ -923,9 +1673,9 @@ export class AIDirector {
       }
     }
 
-    // Spawn 4 Rabid Sprinters assaulting the trapped convoy cache!
     const spawns: Promise<ZombieAgent | null>[] = [];
     for (let i = 0; i < 4; i++) {
+      if (this.zombies.activeCount + i >= 18) break;
       const ang = (i / 4) * Math.PI * 2 + 0.4;
       const sx = this.clampX(convoyPos.x + Math.cos(ang) * 4.2);
       const sz = this.clampZ(convoyPos.z + Math.sin(ang) * 4.2);
@@ -942,8 +1692,32 @@ export class AIDirector {
   }
 
   public update(dt: number, player: PlayerController, timeSec: number): void {
-    if (this.view.victory || !player.alive) return;
+    if (this.view.victory || this.endingCutscenePlaying || !player.alive) return;
     this.elapsedSec += dt;
+    if (this.transitCooldown > 0) {
+      this.transitCooldown = Math.max(0, this.transitCooldown - dt);
+    }
+
+    // 0a. District Zone Tracking (zero allocations!)
+    const zone = this.arena.getZoneAt ? this.arena.getZoneAt(player.position.x, player.position.z) : null;
+    if (zone && zone.id !== this.currentZone?.id) {
+      this.currentZone = zone;
+      this.view.currentZoneName = zone.name;
+      this.view.currentZoneSubtitle = zone.subtitle;
+      this.onZoneChange?.(zone);
+    }
+
+    // 0b. Auto-enter Unlocked East Sector Transit Gate when walking within 2.4m (smooth for mobile & desktop!)
+    const gate = this.arena.transitGate;
+    if (gate && gate.unlocked && gate.targetArenaId && !this.transitRequested && this.transitCooldown <= 0) {
+      const gx = gate.position.x - player.position.x;
+      const gz = gate.position.z - player.position.z;
+      const gy = Math.abs(gate.position.y - player.position.y);
+      if (gx * gx + gz * gz < 2.4 * 2.4 && gy < 2.2) {
+        this.requestTransitThroughGate();
+        return;
+      }
+    }
 
     // Decay transient active radio banner (entries remain permanently in radioArchive!)
     if (this.activeRadioTimer > 0) {
@@ -1002,33 +1776,34 @@ export class AIDirector {
             'BIO-DRIVE'
           );
 
-          if (!this.view.extractionActive) {
-            this.view.objectiveProgress = THREE.MathUtils.clamp(
-              this.view.bioDrivesCollected / Math.max(1, this.view.bioDrivesTotal),
-              0,
-              1
-            );
-          }
-
-          // Story Escape Act I -> Act II transition on 1st Bio-Drive!
-          if (this.mode === 'story_escape' && this.view.storyAct === 1 && this.view.bioDrivesCollected >= 1) {
-            this.triggerAct2Progression(player, timeSec);
-          }
-
-          if (this.view.bioDrivesCollected >= this.view.bioDrivesTotal) {
-            this.view.objectiveTitle = 'REACH EXTRACTION LZ TO IGNITE FLARE';
-            this.view.objectiveDetail =
-              'All Bio-Drives recovered! Sprint to the Extraction Helipad (Green Beacons).';
-            this.view.objectiveText = 'REACH EXTRACTION LZ';
+          if (this.isStoryCampaignMode() && this.activeChapter === 2) {
+            this.triggerPersonalMidChapterBeat();
+            if (this.isTerminalActivated('s7_scanner_relay')) {
+              this.unlockChapter2Gate();
+            } else {
+              this.view.objectiveProgress = 0.5;
+              this.view.objectiveTitle = 'CH II · SABOTAGE YELLOW ZONE BIO-SCANNER RELAY';
+              this.view.objectiveDetail =
+                'Red Zone Bio-Drive secured! Now sabotage the Yellow Zone Bio-Scanner Relay to open the Sektor-9 Rail Spur.';
+              this.view.objectiveText = 'CH II · SABOTAGE RELAY';
+            }
           } else {
-            this.view.objectiveTitle =
-              this.mode === 'story_escape' && this.view.storyAct === 2
-                ? `${storyData.coreSpine[1].title.toUpperCase()} — ${this.view.bioDrivesCollected}/${this.view.bioDrivesTotal}`
-                : `RECOVER BIO-DRIVES — ${this.view.bioDrivesCollected}/${this.view.bioDrivesTotal}`;
-            this.view.objectiveText =
-              this.mode === 'story_escape'
-                ? `ACT ${this.view.storyAct === 2 ? 'II' : 'I'} · DRIVES ${this.view.bioDrivesCollected}/${this.view.bioDrivesTotal}`
-                : `BIO-DRIVES ${this.view.bioDrivesCollected}/${this.view.bioDrivesTotal}`;
+            if (!this.view.extractionActive) {
+              this.view.objectiveProgress = THREE.MathUtils.clamp(
+                this.view.bioDrivesCollected / Math.max(1, this.view.bioDrivesTotal),
+                0,
+                1
+              );
+            }
+            if (this.view.bioDrivesCollected >= this.view.bioDrivesTotal) {
+              this.view.objectiveTitle = 'REACH EXTRACTION LZ TO IGNITE FLARE';
+              this.view.objectiveDetail =
+                'All Bio-Drives recovered! Sprint to the Extraction Helipad (Green Beacons).';
+              this.view.objectiveText = 'REACH EXTRACTION LZ';
+            } else {
+              this.view.objectiveTitle = `RECOVER BIO-DRIVES — ${this.view.bioDrivesCollected}/${this.view.bioDrivesTotal}`;
+              this.view.objectiveText = `BIO-DRIVES ${this.view.bioDrivesCollected}/${this.view.bioDrivesTotal}`;
+            }
           }
         } else if (p.kind === 'radiolog') {
           this.view.radioLogsCollected++;
@@ -1046,7 +1821,7 @@ export class AIDirector {
       this.modules.mod_scavenger_truce &&
       !this.convoyEventTriggered &&
       this.elapsedSec > 24 &&
-      (this.mode === 'story_escape' || this.mode === 'scavenge_extraction')
+      (this.isStoryCampaignMode() || this.mode === 'scavenge_extraction')
     ) {
       this.startConvoyDistressEvent();
     }
@@ -1066,7 +1841,6 @@ export class AIDirector {
           if (this.convoySprinters[i].alive) remaining++;
         }
         if (remaining === 0) {
-          // Convoy defended! Award heavy supply drop + bonus medkit/ammo + thank-you transmission!
           this.view.convoyEventActive = false;
           this.setConvoyBeaconVisible(false);
           this.view.score += 350;
@@ -1087,12 +1861,14 @@ export class AIDirector {
     if (this.mode === 'crossfire_sandbox') {
       if (this.spawnTimer <= 0) {
         this.spawnTimer = 2.4;
-        if (this.zombies.activeCount < this.sandboxTargetZombies) {
+        const zTarget = Math.min(18, this.sandboxTargetZombies);
+        const hTarget = Math.min(8, this.sandboxTargetHumans);
+        if (this.zombies.activeCount < zTarget) {
           const zTypes: ZombieCategoryId[] = ['shambler', 'sprinter', 'spitter', 'stalker', 'brute'];
           const zPick = zTypes[Math.floor(Math.random() * zTypes.length)];
           void this.zombies.spawn(zPick, this.pickSafeZombieSpawn(undefined, 6).clone());
         }
-        if (this.humans.activeCount < this.sandboxTargetHumans) {
+        if (this.humans.activeCount < hTarget) {
           const hTypes: HumanClassId[] = ['trooper', 'breacher', 'shield'];
           const hPick = hTypes[Math.floor(Math.random() * hTypes.length)];
           void this.humans.spawn(hPick, this.pickSafeHumanSpawn(undefined, 5).clone(), false);
@@ -1107,13 +1883,12 @@ export class AIDirector {
       );
       this.view.objectiveText = `WAVE ${this.view.wave} · ${remainingThreats} HOSTILES`;
 
-      // Include Watchmen in wave clear count (wait until BOTH zombies & humans reach 0!)
       if (!this.waveSpawning && this.zombies.activeCount === 0 && this.humans.activeCount === 0 && this.spawnTimer <= 0) {
         this.view.score += 250 * this.view.wave;
         this.view.wave++;
         this.view.waveNumber = this.view.wave;
         this.spawnTimer = 3.5;
-        this.view.objectiveTitle = `ENDLESS SIEGE — WAVE ${this.view.wave}`;
+        this.view.objectiveTitle = `VERTICAL SIEGE — WAVE ${this.view.wave}`;
         this.view.objectiveText = `WAVE ${this.view.wave} INBOUND`;
         this.view.objectiveProgress = 0;
         this.emitRadio(
@@ -1125,29 +1900,28 @@ export class AIDirector {
         void this.spawnWaveActors(this.view.wave);
       }
     } else {
-      // Scavenge & Extraction / Story Escape
+      // Story Campaign (Chapters 1-3), Blackout Containment, or Scavenge & Extraction
       const hc = this.arena.helipadCenter;
       const horizDistToPad = Math.hypot(player.position.x - hc.x, player.position.z - hc.z);
       const vertDistToPad = Math.abs(player.position.y - hc.y);
 
-      if (
-        !this.view.extractionActive &&
-        this.view.bioDrivesCollected >= this.view.bioDrivesTotal &&
-        horizDistToPad < 11.5 &&
-        vertDistToPad < 3.6
-      ) {
+      if (this.isReadyForExtractionClimax() && horizDistToPad < 11.5 && vertDistToPad < 3.6) {
         this.triggerExtractionClimax(player);
       }
 
-      // Maintain dynamic pressure during exploration, extraction, uplink, or scorched earth
       const climaxActive =
         this.view.extractionActive ||
         this.view.uplinkActive ||
         this.view.activeEndingMode === 'scorched_earth';
       if (this.spawnTimer <= 0 && (climaxActive || this.view.phase !== 'SCAVENGE_BREATHER')) {
-        this.spawnTimer = climaxActive ? 4.0 : 6.8;
-        if (this.zombies.activeCount < (climaxActive ? 13 : 9)) {
-          const zTypes: ZombieCategoryId[] = this.view.uplinkActive
+        const isBlackout = this.mode === 'blackout_containment';
+        this.spawnTimer = climaxActive ? 3.8 : isBlackout ? 5.2 : 6.8;
+        const zCap = climaxActive ? 13 : isBlackout ? 11 : 9;
+        const hCap = climaxActive ? 6 : 4;
+        if (this.zombies.activeCount < zCap && this.zombies.activeCount < 18) {
+          const zTypes: ZombieCategoryId[] = isBlackout
+            ? ['stalker', 'stalker', 'sprinter', 'shambler', 'spitter']
+            : this.view.uplinkActive
             ? ['sprinter', 'sprinter', 'stalker', 'spitter', 'brute']
             : ['shambler', 'sprinter', 'spitter', 'stalker', 'brute'];
           void this.zombies.spawn(
@@ -1155,8 +1929,10 @@ export class AIDirector {
             this.pickSafeZombieSpawn(undefined, 5).clone()
           );
         }
-        if (this.humans.activeCount < (climaxActive ? 6 : 4)) {
-          const hTypes: HumanClassId[] = ['trooper', 'breacher', 'shield'];
+        if (this.humans.activeCount < hCap && this.humans.activeCount < 8) {
+          const hTypes: HumanClassId[] = isBlackout
+            ? ['breacher', 'breacher', 'trooper', 'shield']
+            : ['trooper', 'breacher', 'shield'];
           void this.humans.spawn(
             hTypes[Math.floor(Math.random() * hTypes.length)],
             this.pickSafeHumanSpawn(undefined, 5).clone(),
@@ -1185,20 +1961,26 @@ export class AIDirector {
         this.view.objectiveText =
           this.view.extractionTimer > 0
             ? `EVAC ${Math.ceil(this.view.extractionTimer)}s`
-            : 'BOARD EVAC-04 AT LZ';
+            : 'BOARD EVAC AT LZ';
 
         if (this.view.extractionTimer <= 0 && distToPad < 13.5) {
-          if (this.modules.mod_branching_endings && this.mode === 'story_escape') {
+          if (this.modules.mod_branching_endings && this.isStoryCampaignMode()) {
             this.view.endingChoicesAvailable = true;
+          } else if (this.mode === 'blackout_containment') {
+            this.finalizeVictory(
+              'BLACKOUT CONTAINMENT CLEARED',
+              `All ${this.arena.terminals.length} power breakers restored under blackout assault. MEDEVAC airlifted ${player.profile.callsign} cleanly out of ${this.arena.name}!`,
+              'MEDEVAC COMPLETE'
+            );
           } else {
-            this.view.victory = true;
-            this.view.objectiveProgress = 1;
-            this.view.victoryTitle = 'EXTRACTION SUCCESSFUL';
-            this.view.victorySummary = `EVAC-04 cleared ${this.arena.name} with all ${this.view.bioDrivesTotal} encrypted immunity Bio-Drives intact.`;
+            this.finalizeVictory(
+              'EXTRACTION SUCCESSFUL',
+              `EVAC cleared ${this.arena.name} with all ${this.view.bioDrivesTotal} encrypted immunity Bio-Drives intact.`,
+              'EXTRACTED'
+            );
           }
         }
       } else if (this.view.activeEndingMode === 'broadcast_truth' && this.view.uplinkActive) {
-        // Real 35-second Uplink Defense climax (full rate near Helipad LZ, half rate if kiting outside)
         const hc = this.arena.helipadCenter;
         const distToPad = Math.hypot(player.position.x - hc.x, player.position.z - hc.z);
         const rate = distToPad <= 16 ? 1.0 : 0.45;
@@ -1218,13 +2000,13 @@ export class AIDirector {
           const found = storyData.modules.mod_branching_endings.endings.find(
             (e) => e.id === 'broadcast_truth'
           );
-          this.view.victory = true;
-          this.view.objectiveProgress = 1;
-          this.view.objectiveText = 'BROADCAST COMPLETE';
-          this.view.victoryTitle = found ? `ENDING: ${found.title.toUpperCase()}` : 'ENDING: BROADCAST THE TRUTH';
-          this.view.victorySummary =
+          const title = found ? `ENDING: ${found.title.toUpperCase()}` : 'ENDING: BROADCAST THE TRUTH';
+          const epilogue = this.getEndingEpilogue(
+            'broadcast_truth',
             found?.summary ??
-            "Dr. Voss's encrypted immunity proof broadcast across all global channels before EVAC-04 liftoff.";
+              "Dr. Voss's encrypted immunity proof broadcast across all global channels before EVAC liftoff."
+          );
+          this.finalizeVictory(title, epilogue, 'BROADCAST COMPLETE');
         }
       } else if (this.view.activeEndingMode === 'scorched_earth') {
         this.view.chopperAltitude = 3.2;

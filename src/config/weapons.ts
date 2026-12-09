@@ -31,6 +31,10 @@ export interface WeaponSpec {
   noiseRadius: number;
   staggerPower: number;
   recoilKick: number;
+  /** Fraction of vertical recoil kick (0..1) automatically recovered once firing pauses (0.12s) */
+  recoilRecoveryRatio: number;
+  /** Recoil climb multiplier while aiming down sights */
+  adsRecoilMult: number;
   adsFovMult: number;
   tracerColor: number;
   suppressed: boolean;
@@ -47,7 +51,7 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     headshotMult: 2.2,
     pellets: 1,
     spreadRad: 0.022,
-    adsSpreadRad: 0.004,
+    adsSpreadRad: 0.0038,
     fireRateRpm: 680,
     automatic: true,
     magSize: 30,
@@ -59,7 +63,9 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     minDamageRatio: 0.58,
     noiseRadius: 55,
     staggerPower: 0.35,
-    recoilKick: 0.022,
+    recoilKick: 0.02,
+    recoilRecoveryRatio: 0.68,
+    adsRecoilMult: 0.56,
     adsFovMult: 0.72,
     tracerColor: 0xffd27a,
     suppressed: false,
@@ -74,7 +80,7 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     headshotMult: 1.8,
     pellets: 8,
     spreadRad: 0.075,
-    adsSpreadRad: 0.046,
+    adsSpreadRad: 0.044,
     fireRateRpm: 115,
     automatic: false,
     magSize: 7,
@@ -86,8 +92,10 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     minDamageRatio: 0.28,
     noiseRadius: 62,
     staggerPower: 1.0,
-    recoilKick: 0.068,
-    adsFovMult: 0.82,
+    recoilKick: 0.062,
+    recoilRecoveryRatio: 0.65,
+    adsRecoilMult: 0.64,
+    adsFovMult: 0.8,
     tracerColor: 0xffa64d,
     suppressed: false,
     muzzleFlash: true
@@ -101,7 +109,7 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     headshotMult: 2.6,
     pellets: 1,
     spreadRad: 0.008,
-    adsSpreadRad: 0.001,
+    adsSpreadRad: 0.0009,
     fireRateRpm: 72,
     automatic: false,
     magSize: 1,
@@ -113,8 +121,10 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     minDamageRatio: 0.72,
     noiseRadius: 6,
     staggerPower: 0.75,
-    recoilKick: 0.015,
-    adsFovMult: 0.62,
+    recoilKick: 0.014,
+    recoilRecoveryRatio: 0.7,
+    adsRecoilMult: 0.5,
+    adsFovMult: 0.64,
     tracerColor: 0x99e6ff,
     suppressed: true,
     muzzleFlash: false
@@ -127,8 +137,8 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     damage: 30,
     headshotMult: 2.1,
     pellets: 1,
-    spreadRad: 0.018,
-    adsSpreadRad: 0.005,
+    spreadRad: 0.017,
+    adsSpreadRad: 0.0045,
     fireRateRpm: 400,
     automatic: false,
     magSize: 17,
@@ -140,8 +150,10 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     minDamageRatio: 0.45,
     noiseRadius: 10,
     staggerPower: 0.25,
-    recoilKick: 0.018,
-    adsFovMult: 0.8,
+    recoilKick: 0.016,
+    recoilRecoveryRatio: 0.72,
+    adsRecoilMult: 0.58,
+    adsFovMult: 0.82,
     tracerColor: 0xc2d8ff,
     suppressed: true,
     muzzleFlash: false
@@ -154,8 +166,8 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     damage: 25,
     headshotMult: 2.0,
     pellets: 1,
-    spreadRad: 0.028,
-    adsSpreadRad: 0.008,
+    spreadRad: 0.026,
+    adsSpreadRad: 0.007,
     fireRateRpm: 800,
     automatic: true,
     magSize: 30,
@@ -167,7 +179,9 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     minDamageRatio: 0.42,
     noiseRadius: 38,
     staggerPower: 0.28,
-    recoilKick: 0.016,
+    recoilKick: 0.014,
+    recoilRecoveryRatio: 0.68,
+    adsRecoilMult: 0.54,
     adsFovMult: 0.78,
     tracerColor: 0xffe299,
     suppressed: false,
@@ -194,8 +208,10 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     minDamageRatio: 0.8,
     noiseRadius: 68,
     staggerPower: 1.05,
-    recoilKick: 0.06,
-    adsFovMult: 0.46,
+    recoilKick: 0.056,
+    recoilRecoveryRatio: 0.65,
+    adsRecoilMult: 0.62,
+    adsFovMult: 0.44,
     tracerColor: 0xff5a4a,
     suppressed: false,
     muzzleFlash: true

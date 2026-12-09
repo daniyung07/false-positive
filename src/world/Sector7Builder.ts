@@ -8,7 +8,11 @@ import {
   DEFAULT_ARENA_BOUNDS,
   type ArenaBounds,
   type ArenaChopper,
+  type ArenaCinematicPoints,
   type ArenaData,
+  type ArenaTerminal,
+  type ArenaTransitGate,
+  type ArenaZone,
   type CoverNode,
   type DestructibleProp,
   type MinimapFeature,
@@ -1316,7 +1320,9 @@ export function buildSector7Arena(
   const LAMP_HALO_OFFSET = helipadHaloPositions.length; // 5 instances [8..12]
   const FIRE_GLOW_OFFSET = LAMP_HALO_OFFSET + lightTowers.length; // 6 * 3 = 18 instances [13..30]
   const CHOPPER_GLOW_OFFSET = FIRE_GLOW_OFFSET + fireBarrelIndices.length * 3; // 4 instances [31..34]
-  const TOTAL_GLOW_INSTANCES = CHOPPER_GLOW_OFFSET + 4;
+  const TERMINAL_GLOW_OFFSET = CHOPPER_GLOW_OFFSET + 4; // 3 instances [35..37]
+  const GATE_GLOW_OFFSET = TERMINAL_GLOW_OFFSET + 3; // 2 instances [38..39]
+  const TOTAL_GLOW_INSTANCES = GATE_GLOW_OFFSET + 2;
 
   for (let i = 0; i < lightTowers.length; i++) {
     const [lx, lz, colHex] = lightTowers[i];
@@ -1357,7 +1363,7 @@ export function buildSector7Arena(
   // =========================================================================
   const billboardGeom = trackGeom(createIsotropicBillboardGeometry());
 
-  // Pool 1: Additive Glow & Flame Billboards (1 DC for helipad halos + lamp halos + fire flames + chopper nav lights)
+  // Pool 1: Additive Glow & Flame Billboards (1 DC for helipad halos + lamp halos + fire flames + chopper nav lights + terminals + gate)
   const glowTex = trackTex(createRadialGlowTexture('rgba(255,255,255,0.96)', 'rgba(255,235,205,0.22)'));
   const glowFlameMat = trackMat(
     new THREE.MeshBasicMaterial({
@@ -1392,8 +1398,278 @@ export function buildSector7Arena(
   glowFlameInst.setColorAt(CHOPPER_GLOW_OFFSET + 1, _sColor.setHex(0xff2218)); // Port red nav light
   glowFlameInst.setColorAt(CHOPPER_GLOW_OFFSET + 2, _sColor.setHex(0x22ff66)); // Starboard green nav light
   glowFlameInst.setColorAt(CHOPPER_GLOW_OFFSET + 3, _sColor.setHex(0xff7e30)); // Warm open cabin glow
+  glowFlameInst.setColorAt(TERMINAL_GLOW_OFFSET, _sColor.setHex(0xffaa24));
+  glowFlameInst.setColorAt(TERMINAL_GLOW_OFFSET + 1, _sColor.setHex(0xff4a24));
+  glowFlameInst.setColorAt(TERMINAL_GLOW_OFFSET + 2, _sColor.setHex(0x38e8ff));
+  glowFlameInst.setColorAt(GATE_GLOW_OFFSET, _sColor.setHex(0xff2620));
+  glowFlameInst.setColorAt(GATE_GLOW_OFFSET + 1, _sColor.setHex(0xff2620));
   if (glowFlameInst.instanceColor) glowFlameInst.instanceColor.needsUpdate = true;
   group.add(glowFlameInst);
+
+  // =========================================================================
+  // INTERACTIVE TERMINALS (3) & EAST ARMORED FREIGHT SPUR GATE (1 DC TOTAL!)
+  // =========================================================================
+  const indicatorBoxGeom = trackGeom(new THREE.BoxGeometry(1, 1, 1));
+  const indicatorMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const interactiveIndicatorsInst = new THREE.InstancedMesh(indicatorBoxGeom, indicatorMat, 10);
+  interactiveIndicatorsInst.name = 'Sector7_InteractiveTerminalAndGateBeacons';
+  interactiveIndicatorsInst.frustumCulled = false;
+
+  const terminalSpecs: Array<{
+    id: string;
+    label: string;
+    kind: ArenaTerminal['kind'];
+    x: number;
+    z: number;
+    yaw: number;
+    idleColor: number;
+  }> = [
+    {
+      id: 's7_relay_west',
+      label: 'Switchyard Track Signal',
+      kind: 'relay',
+      x: -24.0,
+      z: 1.0,
+      yaw: Math.PI * 0.5,
+      idleColor: 0xffaa24
+    },
+    {
+      id: 's7_scanner_relay',
+      label: 'Yellow Zone Bio-Scanner Relay',
+      kind: 'relay',
+      x: 16.0,
+      z: 29.0,
+      yaw: Math.PI,
+      idleColor: 0xff5226
+    },
+    {
+      id: 's7_rail_switch',
+      label: 'East Freight Gate Switch',
+      kind: 'terminal',
+      x: 46.0,
+      z: -23.0,
+      yaw: 0,
+      idleColor: 0x38e8ff
+    }
+  ];
+
+  const terminals: ArenaTerminal[] = [];
+  for (let i = 0; i < terminalSpecs.length; i++) {
+    const ts = terminalSpecs[i];
+    const baseY = getGroundHeight(ts.x, ts.z);
+    const sinY = Math.sin(ts.yaw);
+    const cosY = Math.cos(ts.yaw);
+
+    // Armored steel relay cabinet + comms antenna merged into steelParts (0 extra DC!)
+    steelParts.push(
+      makePositionedBox(1.1, 1.0, 0.74, ts.x, baseY + 0.5, ts.z, ts.yaw),
+      makePositionedBox(0.98, 0.76, 0.48, ts.x - sinY * 0.08, baseY + 1.38, ts.z - cosY * 0.08, ts.yaw),
+      makePositionedBox(0.14, 2.1, 0.14, ts.x + cosY * 0.46, baseY + 1.05, ts.z - sinY * 0.46, ts.yaw),
+      makePositionedCylinder(0.03, 0.05, 1.3, 6, ts.x + cosY * 0.46, baseY + 2.65, ts.z - sinY * 0.46)
+    );
+    registerStaticCollider({
+      cx: ts.x,
+      cy: baseY + 0.95,
+      cz: ts.z,
+      hx: 0.6,
+      hy: 0.95,
+      hz: 0.46,
+      yaw: ts.yaw,
+      label: ts.id
+    });
+
+    _sPos.set(ts.x + sinY * 0.25, baseY + 1.36, ts.z + cosY * 0.25);
+    _sEuler.set(-0.24, ts.yaw, 0, 'YXZ');
+    _sQuat.setFromEuler(_sEuler);
+    _sScale.set(0.76, 0.46, 0.07);
+    _sMat.compose(_sPos, _sQuat, _sScale);
+    interactiveIndicatorsInst.setMatrixAt(i, _sMat);
+    interactiveIndicatorsInst.setColorAt(i, _sColor.setHex(ts.idleColor));
+
+    _sPos.set(ts.x, baseY + 1.84, ts.z);
+    _sEuler.set(0, ts.yaw, 0);
+    _sQuat.setFromEuler(_sEuler);
+    _sScale.set(0.86, 0.14, 0.18);
+    _sMat.compose(_sPos, _sQuat, _sScale);
+    interactiveIndicatorsInst.setMatrixAt(3 + i, _sMat);
+    interactiveIndicatorsInst.setColorAt(3 + i, _sColor.setHex(ts.idleColor));
+
+    const idx = i;
+    const idleHex = ts.idleColor;
+    const term: ArenaTerminal = {
+      id: ts.id,
+      label: ts.label,
+      kind: ts.kind,
+      position: new THREE.Vector3(ts.x, baseY, ts.z),
+      radius: 3.6,
+      activated: false,
+      setActivated: (on: boolean) => {
+        term.activated = on;
+        const hex = on ? 0x26ff82 : idleHex;
+        interactiveIndicatorsInst.setColorAt(idx, _sColor.setHex(hex));
+        interactiveIndicatorsInst.setColorAt(3 + idx, _sColor.setHex(hex));
+        if (interactiveIndicatorsInst.instanceColor) {
+          interactiveIndicatorsInst.instanceColor.needsUpdate = true;
+        }
+        glowFlameInst.setColorAt(TERMINAL_GLOW_OFFSET + idx, _sColor.setHex(hex));
+        if (glowFlameInst.instanceColor) {
+          glowFlameInst.instanceColor.needsUpdate = true;
+        }
+      }
+    };
+    terminals.push(term);
+  }
+
+  // East Extraction Rail Spur Transit Gate -> Sektor-9 Industrial Foundry (straddling z = -19 tracks!)
+  const gateArchX = 76.2;
+  const gateZ = -19.0;
+  const gatePos = new THREE.Vector3(74.2, 0, gateZ);
+  concreteParts.push(
+    makePositionedBox(2.0, 5.2, 1.5, gateArchX, 2.6, gateZ - 4.3),
+    makePositionedBox(2.0, 5.2, 1.5, gateArchX, 2.6, gateZ + 4.3)
+  );
+  steelParts.push(
+    makePositionedBox(1.6, 0.95, 10.2, gateArchX, 5.15, gateZ),
+    makePositionedBox(0.55, 4.85, 0.55, gateArchX - 0.55, 2.425, gateZ - 3.5),
+    makePositionedBox(0.55, 4.85, 0.55, gateArchX - 0.55, 2.425, gateZ + 3.5),
+    makePositionedBox(0.38, 0.28, 7.8, gateArchX - 0.6, 5.8, gateZ)
+  );
+  registerStaticCollider({ cx: gateArchX, cy: 2.6, cz: gateZ - 4.3, hx: 1.05, hy: 2.6, hz: 0.8 }, 'building');
+  registerStaticCollider({ cx: gateArchX, cy: 2.6, cz: gateZ + 4.3, hx: 1.05, hy: 2.6, hz: 0.8 }, 'building');
+  minimapFeatures.push({
+    type: 'rect',
+    x: gatePos.x,
+    z: gatePos.z,
+    w: 3.2,
+    h: 8.2,
+    kind: 'courtyard',
+    fill: 'rgba(230, 168, 50, 0.20)',
+    stroke: 'rgba(230, 168, 50, 0.78)',
+    lineWidth: 1.1,
+    label: 'SPUR',
+    labelColor: 'rgba(248, 232, 180, 0.9)'
+  });
+
+  _sQuat.identity();
+  _sPos.set(gateArchX - 0.8, 4.95, gateZ);
+  _sScale.set(0.34, 0.4, 7.6);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  interactiveIndicatorsInst.setMatrixAt(6, _sMat);
+  _sPos.set(gateArchX - 0.82, 2.4, gateZ - 3.45);
+  _sScale.set(0.24, 4.1, 0.24);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  interactiveIndicatorsInst.setMatrixAt(7, _sMat);
+  _sPos.set(gateArchX - 0.82, 2.4, gateZ + 3.45);
+  _sScale.set(0.24, 4.1, 0.24);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  interactiveIndicatorsInst.setMatrixAt(8, _sMat);
+  _sPos.set(gateArchX - 1.35, 0.03, gateZ);
+  _sScale.set(0.65, 0.06, 6.6);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  interactiveIndicatorsInst.setMatrixAt(9, _sMat);
+  for (let slot = 6; slot <= 9; slot++) {
+    interactiveIndicatorsInst.setColorAt(slot, _sColor.setHex(0xff2620));
+  }
+  interactiveIndicatorsInst.instanceMatrix.needsUpdate = true;
+  if (interactiveIndicatorsInst.instanceColor) interactiveIndicatorsInst.instanceColor.needsUpdate = true;
+  group.add(interactiveIndicatorsInst);
+
+  const transitGate: ArenaTransitGate = {
+    id: 'sector7_east_gate',
+    label: 'ARMORED FREIGHT SPUR → SEKTOR-9 FOUNDRY',
+    position: gatePos,
+    radius: 4.8,
+    targetArenaId: 'sektor9',
+    targetLabel: 'SEKTOR-9: INDUSTRIAL FACTORY',
+    unlocked: false,
+    setUnlocked: (unlocked: boolean) => {
+      transitGate.unlocked = unlocked;
+      const hex = unlocked ? 0x1eff7a : 0xff2620;
+      for (let slot = 6; slot <= 9; slot++) {
+        interactiveIndicatorsInst.setColorAt(slot, _sColor.setHex(hex));
+      }
+      if (interactiveIndicatorsInst.instanceColor) {
+        interactiveIndicatorsInst.instanceColor.needsUpdate = true;
+      }
+      glowFlameInst.setColorAt(GATE_GLOW_OFFSET, _sColor.setHex(hex));
+      glowFlameInst.setColorAt(GATE_GLOW_OFFSET + 1, _sColor.setHex(hex));
+      if (glowFlameInst.instanceColor) {
+        glowFlameInst.instanceColor.needsUpdate = true;
+      }
+    }
+  };
+
+  // Named District Zones & Zero-Allocation Zone Lookup
+  const zones: ArenaZone[] = [
+    {
+      id: 's7_west_annex',
+      name: 'WEST ANNEX STAGING',
+      subtitle: 'CHECKPOINT ENTRY · DIRECTIVE 9 PERIMETER',
+      minX: -79,
+      maxX: -44,
+      minZ: -59,
+      maxZ: 59,
+      accentColor: '#94a3b8'
+    },
+    {
+      id: 's7_red_depot',
+      name: 'RED ZONE INFESTED FREIGHT DEPOT',
+      subtitle: 'BIO-CONTAINMENT BREACH · SPECIMEN TERRITORY',
+      minX: -44,
+      maxX: 42,
+      minZ: -59,
+      maxZ: -22,
+      accentColor: '#e8453c'
+    },
+    {
+      id: 's7_yellow_outpost',
+      name: 'YELLOW ZONE PURGE OUTPOST',
+      subtitle: 'AEGIS WATCHTOWERS · LETHAL SWEEP GARRISON',
+      minX: -44,
+      maxX: 44,
+      minZ: 22,
+      maxZ: 59,
+      accentColor: '#e6a832'
+    },
+    {
+      id: 's7_east_rail_spur',
+      name: 'EAST EXTRACTION RAIL SPUR',
+      subtitle: 'EVAC-04 HELIPAD & SEKTOR-9 FREIGHT SPUR',
+      minX: 42,
+      maxX: 79,
+      minZ: -59,
+      maxZ: 59,
+      accentColor: '#32e67c'
+    },
+    {
+      id: 's7_central_switchyard',
+      name: 'CENTRAL SWITCHYARD',
+      subtitle: 'THREE-WAY CROSSFIRE LANES · RAILCAR CORRIDOR',
+      minX: -44,
+      maxX: 42,
+      minZ: -22,
+      maxZ: 22,
+      accentColor: '#38bdf8'
+    }
+  ];
+
+  const getZoneAt = (x: number, z: number): ArenaZone | null => {
+    for (let i = 0; i < zones.length; i++) {
+      const zn = zones[i];
+      if (x >= zn.minX && x <= zn.maxX && z >= zn.minZ && z <= zn.maxZ) {
+        return zn;
+      }
+    }
+    return null;
+  };
+
+  const cinematicPoints: ArenaCinematicPoints = {
+    introStart: new THREE.Vector3(-56, 17.0, -34),
+    introMid: new THREE.Vector3(6, 14.0, 26),
+    introEnd: new THREE.Vector3(-49, 4.8, -5.5),
+    lookTarget: new THREE.Vector3(2, 2.0, -2),
+    gateFocus: new THREE.Vector3(gatePos.x, 2.8, gatePos.z)
+  };
 
   // Pool 2: Rising Dark Smoke Billboards (1 DC for all 6 burning oil drums × 3 drifting smoke puffs)
   const SMOKE_PUFFS_PER_BARREL = 3;
@@ -1655,6 +1931,30 @@ export function buildSector7Arena(
       glowFlameInst.setMatrixAt(CHOPPER_GLOW_OFFSET + 3, _sZeroMat);
     }
 
+    // 5. Interactive terminal & East Armored Freight Spur Gate beacon halos (0 extra DC!)
+    for (let t = 0; t < terminals.length; t++) {
+      const term = terminals[t];
+      const tPulse = term.activated
+        ? 0.95 + 0.15 * Math.sin(elapsed * 2.4 + t)
+        : 1.55 + 0.45 * Math.sin(elapsed * 4.8 + t * 1.4);
+      const ts = tPulse * nightHaloScale;
+      setBillboardMatrix(
+        glowFlameInst,
+        TERMINAL_GLOW_OFFSET + t,
+        term.position.x,
+        term.position.y + 1.88,
+        term.position.z,
+        ts,
+        ts,
+        ts
+      );
+    }
+    const gatePulse = transitGate.unlocked
+      ? (2.6 + 0.9 * Math.sin(elapsed * 6.4)) * nightHaloScale
+      : (1.6 + 0.45 * Math.sin(elapsed * 3.4)) * nightHaloScale;
+    setBillboardMatrix(glowFlameInst, GATE_GLOW_OFFSET, gateArchX - 0.85, 5.0, gateZ - 2.8, gatePulse, gatePulse, gatePulse);
+    setBillboardMatrix(glowFlameInst, GATE_GLOW_OFFSET + 1, gateArchX - 0.85, 5.0, gateZ + 2.8, gatePulse, gatePulse, gatePulse);
+
     glowFlameInst.instanceMatrix.needsUpdate = true;
     smokeInst.instanceMatrix.needsUpdate = true;
   };
@@ -1801,6 +2101,7 @@ export function buildSector7Arena(
     }
     ownedTextures.length = 0;
 
+    interactiveIndicatorsInst.dispose();
     group.clear();
   };
 
@@ -1816,6 +2117,11 @@ export function buildSector7Arena(
     destructibles,
     shootableLights,
     coverNodes,
+    zones,
+    terminals,
+    transitGate,
+    getZoneAt,
+    cinematicPoints,
     playerSpawn,
     zombieSpawns,
     humanSpawns,

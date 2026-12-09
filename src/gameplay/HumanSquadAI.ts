@@ -55,10 +55,12 @@ export interface HumanAgent {
   scannerAccum: number;
   deathTimer: number;
   currentAnim: string;
-  laserLine?: THREE.Line;
+  laserLine?: THREE.Mesh;
   shieldObj?: THREE.Object3D;
   shieldBaseRotY: number;
   ventMesh?: THREE.Mesh;
+  muzzleObj?: THREE.Object3D;
+  hitFlashTimer: number;
   strafeSign: number;
   strafeTimer: number;
 }
@@ -133,7 +135,7 @@ export class HumanSquadManager {
     }
 
     const spec = HUMAN_SPECS[classId];
-    const gltf = await this.assets.loadGLTF('assets/models/soldier.glb');
+    const gltf = await this.assets.loadGLTF(spec.modelUrl);
 
     if (this.activeCount >= HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS) {
       return null;
@@ -142,26 +144,34 @@ export class HumanSquadManager {
     const rigged = this.assets.instantiateRiggedActor(gltf, {
       tint: spec.armorTint,
       scale: spec.scale,
-      roughness: 0.84,
-      metalness: 0.14,
-      castShadow: Boolean(spec.isBoss)
+      castShadow: Boolean(spec.isBoss),
+      archetype: 'human',
+      preserveOriginalTextures: false,
+      stripTinySubmeshes: !spec.isBoss,
+      modelUrl: spec.modelUrl
     });
     const deco = this.assets.decorateHumanEnemy(rigged, spec);
     rigged.root.position.copy(pos);
+    rigged.root.rotation.y = Math.PI;
+    // Immediately advance mixer & pose by 1 frame so freshly spawned troopers NEVER stand in T-pose on frame 0 or in cutscenes!
+    rigged.mixer.update(0.016);
+    this.assets.applyTacticalAimPose(rigged, isPerchedSniper ? -0.22 : 0, 0, false);
     this.scene.add(rigged.root);
 
-    // Detach sniper laser line directly into world scene so frustum culling the sniper never hides the beam crossing the player's view!
+    // Detach sniper laser beam directly into world scene so frustum culling the sniper never hides the beam crossing the player's view!
     const laserLine = deco.laserLine;
     if (laserLine) {
       if (laserLine.parent) laserLine.parent.remove(laserLine);
       laserLine.frustumCulled = false;
+      laserLine.visible = false;
       this.scene.add(laserLine);
     }
 
-    // Use AssetLoader's direct shield & Vance vent mesh handles (upright spine2-mounted shield!)
+    // Use AssetLoader's direct shield, Vance vent & weapon muzzle handles
     const shieldObj: THREE.Object3D | undefined = deco.shieldMesh;
-    const shieldBaseRotY = shieldObj ? shieldObj.rotation.y : -0.24;
+    const shieldBaseRotY = shieldObj ? shieldObj.rotation.y : 0;
     const ventMesh: THREE.Mesh | undefined = deco.ventMesh ?? rigged.ventMesh;
+    const muzzleObj: THREE.Object3D | undefined = deco.muzzleObj;
 
     const id = `purge_${++this.idCounter}`;
     const position = pos.clone();
@@ -207,11 +217,13 @@ export class HumanSquadManager {
       wardenSmoke35Done: false,
       scannerAccum: 0,
       deathTimer: 0,
-      currentAnim: 'Idle',
+      currentAnim: 'idle',
       laserLine,
       shieldObj,
       shieldBaseRotY,
       ventMesh,
+      muzzleObj,
+      hitFlashTimer: 0,
       strafeSign: Math.random() > 0.5 ? 1 : -1,
       strafeTimer: 2.0 + Math.random() * 2.0
     };
@@ -340,6 +352,8 @@ export class HumanSquadManager {
 
     agent.hp -= dmg;
     agent.actor.hp = Math.max(0, agent.hp);
+    agent.hitFlashTimer = 0.1;
+    this.assets.setActorHitFlash(agent.rigged, true, shieldBlocked ? 'spark' : 'crimson');
 
     if (ventWeakspotHit) {
       this.vfx.spawnBurst(hitPos, 0xff7722, 16, 6.2, 1.2);
@@ -389,7 +403,8 @@ export class HumanSquadManager {
     if (agent.hp <= 0) {
       agent.alive = false;
       agent.actor.alive = false;
-      agent.deathTimer = 3.0;
+      agent.deathTimer = 3.5;
+      agent.rigged.playAction('death', 0.12, true);
       if (agent.laserLine) agent.laserLine.visible = false;
       this.factions.reportKill(attackerName, attackerFaction, agent.spec.name, 'PURGE_CORPS');
       this.onHumanKilled?.(agent.spec, attackerFaction);
@@ -428,17 +443,32 @@ export class HumanSquadManager {
     for (let i = this.agents.length - 1; i >= 0; i--) {
       const a = this.agents[i];
       if (!a.alive) {
+        if (a.hitFlashTimer > 0) {
+          a.hitFlashTimer = 0;
+          this.assets.setActorHitFlash(a.rigged, false);
+        }
         a.deathTimer -= dt;
         const groundY = a.isPerchedSniper
-          ? a.homePos.y + 0.05
-          : physics.getGroundHeight(a.position.x, a.position.z) + 0.14;
-        a.rigged.root.rotation.x = THREE.MathUtils.lerp(a.rigged.root.rotation.x, Math.PI * 0.47, Math.min(1, dt * 6));
-        a.rigged.root.position.y = THREE.MathUtils.lerp(a.rigged.root.position.y, groundY, Math.min(1, dt * 5));
+          ? a.homePos.y
+          : physics.getGroundHeight(a.position.x, a.position.z);
+        a.rigged.root.position.y = THREE.MathUtils.lerp(a.rigged.root.position.y, groundY, Math.min(1, dt * 10));
+        if (a.rigged.isDeadAnim) {
+          a.rigged.mixer.update(dt);
+        } else {
+          a.rigged.root.rotation.x = THREE.MathUtils.lerp(a.rigged.root.rotation.x, Math.PI * 0.47, Math.min(1, dt * 6));
+        }
         if (a.laserLine) a.laserLine.visible = false;
         if (a.deathTimer <= 0) {
           this.removeAgentAt(i);
         }
         continue;
+      }
+
+      if (a.hitFlashTimer > 0) {
+        a.hitFlashTimer = Math.max(0, a.hitFlashTimer - dt);
+        if (a.hitFlashTimer <= 0) {
+          this.assets.setActorHitFlash(a.rigged, false);
+        }
       }
 
       // Sync external stun/disorient writes from CombatActor (e.g. Elena's shock-wire trap / Talia's chem shroud)
@@ -546,7 +576,8 @@ export class HumanSquadManager {
           if (a.hp <= 0) {
             a.alive = false;
             a.actor.alive = false;
-            a.deathTimer = 3.0;
+            a.deathTimer = 3.5;
+            a.rigged.playAction('death', 0.12, true);
             if (a.laserLine) a.laserLine.visible = false;
             this.factions.reportKill('Bio-Spitter Acid', 'INFECTED', a.spec.name, 'PURGE_CORPS');
             this.onHumanKilled?.(a.spec, 'INFECTED');
@@ -594,6 +625,7 @@ export class HumanSquadManager {
       }
 
       let moved = false;
+      let moveFast = false;
       const target = a.targetActor && a.targetActor.alive ? a.targetActor : null;
 
       // Active acid-pool evasion takes priority for grounded troopers!
@@ -610,6 +642,7 @@ export class HumanSquadManager {
             a.actor.radius
           );
           moved = true;
+          moveFast = true;
           a.hasCoverPos = false;
         }
       }
@@ -685,6 +718,7 @@ export class HumanSquadManager {
                 a.actor.radius
               );
               moved = true;
+              moveFast = a.spec.speed >= 3.2;
             }
           } else if (dist < idealMin && target.faction === 'INFECTED') {
             // Backpedal while suppressing charging infected!
@@ -709,6 +743,7 @@ export class HumanSquadManager {
                 a.actor.radius
               );
               moved = true;
+              moveFast = cDist > 3.0;
             }
           } else if (a.spec.id !== 'shield' && a.wardenOverheatTimer <= 0) {
             // Tactical lateral strafing between bursts
@@ -776,6 +811,7 @@ export class HumanSquadManager {
             );
             this.faceDirection(a, wx, wz, dt * 6);
             moved = true;
+            moveFast = a.spec.speed >= 3.2;
           }
         } else {
           // Sweep scanning rotation
@@ -792,21 +828,18 @@ export class HumanSquadManager {
         a.position.y = physics.getGroundHeight(a.position.x, a.position.z);
       }
 
-      // Sync visual transform, world-space sniper laser sweep & animation
+      // Sync visual transform & drive real Mixamo human mocap animations (idle / walk / run / reload)!
       a.rigged.root.position.copy(a.position);
       a.rigged.root.rotation.y = a.yaw;
       a.forward.set(Math.sin(a.yaw), 0, Math.cos(a.yaw));
 
-      this.updateWatchmanLaser(a, target && a.hasTargetLos ? target : null, physics, timeSec);
+      const isReloadOrVent = a.reloadTimer > 0 || a.wardenOverheatTimer > 0;
+      const nextAnim = isReloadOrVent ? 'reload' : !moved ? 'idle' : moveFast ? 'run' : 'walk';
+      a.rigged.playAction(nextAnim, 0.16);
+      a.currentAnim = a.rigged.currentActionName;
+      a.rigged.mixer.update(dt * (moved && !isReloadOrVent ? (moveFast ? 1.0 : 0.95) : 1.0));
 
-      const nextAnim = !moved ? 'Idle' : 'Run';
-      if (nextAnim !== a.currentAnim && a.rigged.actions[nextAnim]) {
-        a.rigged.actions[a.currentAnim]?.fadeOut(0.18);
-        a.rigged.actions[nextAnim].reset().fadeIn(0.18).play();
-        a.currentAnim = nextAnim;
-      }
-      a.rigged.mixer.update(dt * (moved ? 0.92 : 1.0));
-      // Procedural upper-body tactical shoulder-aim pose so soldiers aim rifles forward at targets!
+      // Subtle additive upper-body pitch tilt on Spine2 & Head so rifle aims cleanly at target!
       const aimPitch =
         target && a.hasTargetLos
           ? THREE.MathUtils.clamp(
@@ -819,6 +852,9 @@ export class HumanSquadManager {
           : 0;
       const crouchedCover = a.hasCoverPos && !moved && !a.isPerchedSniper;
       this.assets.applyTacticalAimPose(a.rigged, aimPitch, a.fireCooldown > 0.08 ? 0.06 : 0, crouchedCover);
+
+      // Update Watchman sniper laser AFTER bone animation + aim pitch so origin locks to exact Remington 700 muzzle tip!
+      this.updateWatchmanLaser(a, target && a.hasTargetLos ? target : null, physics, timeSec);
     }
   }
 
@@ -832,12 +868,16 @@ export class HumanSquadManager {
     a.laserLine.visible = a.alive && a.disorientTimer <= 0;
     if (!a.laserLine.visible) return;
 
-    const posAttr = a.laserLine.geometry.getAttribute('position') as THREE.BufferAttribute;
-    this._muzzle.set(
-      a.position.x + a.forward.x * 0.62,
-      a.position.y + 1.5,
-      a.position.z + a.forward.z * 0.62
-    );
+    if (a.muzzleObj) {
+      a.rigged.root.updateMatrixWorld(true);
+      a.muzzleObj.getWorldPosition(this._muzzle);
+    } else {
+      this._muzzle.set(
+        a.position.x + a.forward.x * 0.65,
+        a.position.y + 1.44,
+        a.position.z + a.forward.z * 0.65
+      );
+    }
 
     if (target) {
       this._eyeTo.set(target.position.x, target.position.y + target.height * 0.68, target.position.z);
@@ -852,21 +892,24 @@ export class HumanSquadManager {
       this._laserEnd.copy(this._muzzle).addScaledVector(this._shotDir, wallDist);
     }
 
-    // Exact world-space muzzle -> aim point coordinates (zero yaw-lerp drift, zero frustum-cull disappearing!)
-    posAttr.setXYZ(0, this._muzzle.x, this._muzzle.y, this._muzzle.z);
-    posAttr.setXYZ(1, this._laserEnd.x, this._laserEnd.y, this._laserEnd.z);
-    posAttr.needsUpdate = true;
+    // Align 1-DC additive cylinder beam (unit length along +Z [0..1]) cleanly from sniper muzzle -> target (zero alloc!)
+    const beamDist = Math.max(0.05, this._muzzle.distanceTo(this._laserEnd));
+    a.laserLine.position.copy(this._muzzle);
+    a.laserLine.lookAt(this._laserEnd);
 
-    // Brighten & pulse red laser during 0.9s Watchman sniper lock-on telegraph!
-    const mat = a.laserLine.material as THREE.LineBasicMaterial;
+    // Brighten, widen, & pulse red laser beam during 0.9s Watchman sniper lock-on telegraph!
+    const mat = a.laserLine.material as THREE.MeshBasicMaterial;
     if (a.sniperLockTimer > 0) {
       const lockDur = a.spec.lockOnTime ?? 0.9;
       const charge = 1 - THREE.MathUtils.clamp(a.sniperLockTimer / lockDur, 0, 1);
-      mat.opacity = 0.58 + charge * 0.4;
-      mat.color.setHex(a.sniperLockTimer < 0.22 && Math.sin(timeSec * 55) > 0 ? 0xffaa66 : 0xff2424);
+      const beamWidth = 1.0 + charge * 0.65;
+      a.laserLine.scale.set(beamWidth, beamWidth, beamDist);
+      mat.opacity = 0.60 + charge * 0.36;
+      mat.color.setHex(a.sniperLockTimer < 0.22 && Math.sin(timeSec * 55) > 0 ? 0xffb466 : 0xff2828);
     } else {
-      mat.opacity = 0.45;
-      mat.color.setHex(0xff2424);
+      a.laserLine.scale.set(1.0, 1.0, beamDist);
+      mat.opacity = 0.50;
+      mat.color.setHex(0xff2828);
     }
   }
 
@@ -1074,11 +1117,16 @@ export class HumanSquadManager {
     a.mag--;
     a.burstRemaining--;
 
-    this._muzzle.set(
-      a.position.x + a.forward.x * 0.65,
-      a.position.y + 1.48,
-      a.position.z + a.forward.z * 0.65
-    );
+    if (a.muzzleObj) {
+      a.rigged.root.updateMatrixWorld(true);
+      a.muzzleObj.getWorldPosition(this._muzzle);
+    } else {
+      this._muzzle.set(
+        a.position.x + a.forward.x * 0.65,
+        a.position.y + 1.44,
+        a.position.z + a.forward.z * 0.65
+      );
+    }
     this._eyeTo.set(target.position.x, target.position.y + target.height * 0.62, target.position.z);
     this._shotDir.subVectors(this._eyeTo, this._muzzle);
     const dist = Math.max(0.2, this._shotDir.length());
@@ -1184,6 +1232,19 @@ export class HumanSquadManager {
     a.yaw += diff * Math.min(1, lerpK);
   }
 
+  /**
+   * Advances alive Purge Corps animation mixers & tactical aim posture during cutscenes without running combat/movement.
+   */
+  public tickMixersOnly(dt: number): void {
+    for (let i = 0; i < this.agents.length; i++) {
+      const a = this.agents[i];
+      if (!a.alive) continue;
+      a.rigged.root.rotation.y = a.yaw;
+      a.rigged.mixer.update(dt);
+      this.assets.applyTacticalAimPose(a.rigged, a.isPerchedSniper ? -0.22 : 0, 0, false);
+    }
+  }
+
   public clearAll(): void {
     for (let i = this.agents.length - 1; i >= 0; i--) {
       this.removeAgentAt(i);
@@ -1195,7 +1256,9 @@ export class HumanSquadManager {
     this.factions.unregisterActor(a.actor);
     if (a.laserLine) {
       if (a.laserLine.parent) a.laserLine.parent.remove(a.laserLine);
-      a.laserLine.geometry.dispose();
+      if (!a.laserLine.geometry.userData?.sharedGeometry) {
+        a.laserLine.geometry.dispose();
+      }
       const laserMat = a.laserLine.material as THREE.Material;
       if (!laserMat.userData?.sharedMaterial) {
         laserMat.dispose();

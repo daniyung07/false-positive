@@ -7,7 +7,11 @@ import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome
 import type {
   ArenaBounds,
   ArenaChopper,
+  ArenaCinematicPoints,
   ArenaData,
+  ArenaTerminal,
+  ArenaTransitGate,
+  ArenaZone,
   CoverNode,
   DestructibleProp,
   MinimapFeature,
@@ -268,15 +272,15 @@ function createSektor9SignTexture(): THREE.CanvasTexture {
   ctx.fillStyle = '#e5a424';
   ctx.fillRect(14, 14, 484, 22);
   ctx.fillStyle = '#15171a';
-  ctx.font = 'bold 15px monospace';
+  ctx.font = 'bold 14px monospace';
   ctx.textAlign = 'center';
-  ctx.fillText('HEAVY SMELTING & TURBINE COMPLEX  //  ZONE 9', 256, 30);
+  ctx.fillText('HEAVY SMELTING & TURBINE COMPLEX  //  ZONE 9', 256, 30, 464);
   ctx.fillStyle = '#f2ece4';
-  ctx.font = 'bold 38px sans-serif';
-  ctx.fillText('SEKTOR-9 FOUNDRY', 256, 80);
+  ctx.font = 'bold 32px sans-serif';
+  ctx.fillText('SEKTOR-9 FOUNDRY', 256, 79, 444);
   ctx.fillStyle = '#e85d38';
-  ctx.font = 'bold 16px monospace';
-  ctx.fillText('HIGH-VOLTAGE TURBINES  •  CHEMICAL VAT HAZARD', 256, 108);
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText('HIGH-VOLTAGE TURBINES  •  CHEMICAL VAT HAZARD', 256, 108, 464);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -773,24 +777,26 @@ export function buildSektor9FactoryArena(
     corrugatedParts.push(makePositionedBox(w, h, d, x, y, z));
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
   }
-  // Rolled-up corrugated dock shutters along West perimeter wall + partial loading canopy roof (cutaway!)
+  // Rolled-up corrugated dock shutters along West perimeter wall + dock-side loading awning (kept clear of Foundry sign sightlines!)
   corrugatedParts.push(
     makePositionedBox(0.6, 4.4, 8.0, -69.1, 2.2, -12),
     makePositionedBox(0.6, 4.4, 8.0, -69.1, 2.2, 0),
     makePositionedBox(0.6, 4.4, 8.0, -69.1, 2.2, 12),
-    makePositionedBox(24, 0.35, 36, -56, 6.1, 0)
+    makePositionedBox(9.0, 0.35, 36, -65.0, 6.1, 0)
   );
-  // Overhead Sektor-9 Foundry Sign above central West Loading Bay entrance (1 DC)
+  // Overhead Sektor-9 Foundry Sign mounted cleanly ABOVE steel girder (girder top = 6.64m, sign y = 6.75..8.35m, 100% unobstructed from West & East!)
   steelParts.push(
     makePositionedBox(0.45, 6.6, 0.45, -42, 3.3, -16.2),
     makePositionedBox(0.45, 6.6, 0.45, -42, 3.3, 16.2),
-    makePositionedBox(0.42, 0.48, 33, -42, 6.4, 0)
+    makePositionedBox(0.42, 0.48, 33, -42, 6.4, 0),
+    makePositionedBox(0.2, 0.28, 0.22, -42, 6.68, -3.1),
+    makePositionedBox(0.2, 0.28, 0.22, -42, 6.68, 3.1)
   );
   const signTex = trackTex(createSektor9SignTexture());
   const signMat = trackMat(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.52, metalness: 0.25 }));
-  const signGeom = trackGeom(new THREE.BoxGeometry(0.24, 1.7, 7.6));
+  const signGeom = trackGeom(new THREE.BoxGeometry(0.24, 1.6, 7.2));
   const signMesh = new THREE.Mesh(signGeom, signMat);
-  signMesh.position.set(-41.6, 5.5, 0);
+  signMesh.position.set(-42.0, 7.55, 0);
   group.add(signMesh);
 
   // =========================================================================
@@ -1459,7 +1465,9 @@ export function buildSektor9FactoryArena(
   const LAMP_HALO_OFFSET = helipadHaloPositions.length; // 5 slots [8..12]
   const FIRE_GLOW_OFFSET = LAMP_HALO_OFFSET + lightSpecs.length; // 4 * 3 = 12 slots [13..24]
   const CHOPPER_GLOW_OFFSET = FIRE_GLOW_OFFSET + fireDrumIndices.length * 3; // 4 slots [25..28]
-  const TOTAL_GLOW_INSTANCES = CHOPPER_GLOW_OFFSET + 4;
+  const TERMINAL_GLOW_OFFSET = CHOPPER_GLOW_OFFSET + 4; // 3 slots [29..31]
+  const GATE_GLOW_OFFSET = TERMINAL_GLOW_OFFSET + 3; // 2 slots [32..33]
+  const TOTAL_GLOW_INSTANCES = GATE_GLOW_OFFSET + 2;
 
   for (let i = 0; i < lightSpecs.length; i++) {
     const ls = lightSpecs[i];
@@ -1545,8 +1553,286 @@ export function buildSektor9FactoryArena(
   glowFlameInst.setColorAt(CHOPPER_GLOW_OFFSET + 1, _sColor.setHex(0xff2218));
   glowFlameInst.setColorAt(CHOPPER_GLOW_OFFSET + 2, _sColor.setHex(0x22ff66));
   glowFlameInst.setColorAt(CHOPPER_GLOW_OFFSET + 3, _sColor.setHex(0xff7e30));
+  glowFlameInst.setColorAt(TERMINAL_GLOW_OFFSET, _sColor.setHex(0xff3e24));
+  glowFlameInst.setColorAt(TERMINAL_GLOW_OFFSET + 1, _sColor.setHex(0xff3e24));
+  glowFlameInst.setColorAt(TERMINAL_GLOW_OFFSET + 2, _sColor.setHex(0xffa824));
+  glowFlameInst.setColorAt(GATE_GLOW_OFFSET, _sColor.setHex(0xff2620));
+  glowFlameInst.setColorAt(GATE_GLOW_OFFSET + 1, _sColor.setHex(0xff2620));
   if (glowFlameInst.instanceColor) glowFlameInst.instanceColor.needsUpdate = true;
   group.add(glowFlameInst);
+
+  // =========================================================================
+  // 12b. ELEVATED CATWALK SIGNAL JAMMERS (2) + HELIPAD GENERATOR + TRANSIT TUNNEL (1 DC!)
+  // =========================================================================
+  const indicatorBoxGeom = trackGeom(new THREE.BoxGeometry(1, 1, 1));
+  const indicatorMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const interactiveIndicatorsInst = new THREE.InstancedMesh(indicatorBoxGeom, indicatorMat, 10);
+  interactiveIndicatorsInst.name = 'Sektor9_InteractiveTerminalAndGateBeacons';
+  interactiveIndicatorsInst.frustumCulled = false;
+
+  const terminalSpecs: Array<{
+    id: string;
+    label: string;
+    kind: ArenaTerminal['kind'];
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+    idleColor: number;
+  }> = [
+    {
+      id: 's9_jammer_north',
+      label: 'North Catwalk Signal Jammer',
+      kind: 'jammer',
+      x: -10.5,
+      y: CATWALK_Y,
+      z: -27.6,
+      yaw: 0,
+      idleColor: 0xff3e24
+    },
+    {
+      id: 's9_jammer_south',
+      label: 'South Catwalk Signal Jammer',
+      kind: 'jammer',
+      x: 4.5,
+      y: CATWALK_Y,
+      z: 28.2,
+      yaw: Math.PI,
+      idleColor: 0xff3e24
+    },
+    {
+      id: 's9_crane_power',
+      label: 'Helipad Beacon Generator',
+      kind: 'breaker',
+      x: 39.5,
+      y: 0,
+      z: -2.0,
+      yaw: -Math.PI * 0.5,
+      idleColor: 0xffa824
+    }
+  ];
+
+  const terminals: ArenaTerminal[] = [];
+  for (let i = 0; i < terminalSpecs.length; i++) {
+    const ts = terminalSpecs[i];
+    const baseY = ts.y;
+    const sinY = Math.sin(ts.yaw);
+    const cosY = Math.cos(ts.yaw);
+
+    // Armored jammer / generator chassis + tall transmitter dish mast merged into steelParts (0 extra DC!)
+    steelParts.push(
+      makePositionedBox(1.05, 1.0, 0.72, ts.x, baseY + 0.5, ts.z, ts.yaw),
+      makePositionedBox(0.92, 0.78, 0.48, ts.x - sinY * 0.08, baseY + 1.38, ts.z - cosY * 0.08, ts.yaw),
+      makePositionedBox(0.14, 2.2, 0.14, ts.x + cosY * 0.44, baseY + 1.1, ts.z - sinY * 0.44, ts.yaw),
+      makePositionedCylinder(0.04, 0.06, 1.45, 6, ts.x + cosY * 0.44, baseY + 2.75, ts.z - sinY * 0.44)
+    );
+    registerStaticCollider({
+      cx: ts.x,
+      cy: baseY + 0.95,
+      cz: ts.z,
+      hx: 0.56,
+      hy: 0.95,
+      hz: 0.44,
+      yaw: ts.yaw,
+      label: ts.id
+    });
+
+    _sPos.set(ts.x + sinY * 0.25, baseY + 1.38, ts.z + cosY * 0.25);
+    _sEuler.set(-0.22, ts.yaw, 0, 'YXZ');
+    _sQuat.setFromEuler(_sEuler);
+    _sScale.set(0.74, 0.46, 0.07);
+    _sMat.compose(_sPos, _sQuat, _sScale);
+    interactiveIndicatorsInst.setMatrixAt(i, _sMat);
+    interactiveIndicatorsInst.setColorAt(i, _sColor.setHex(ts.idleColor));
+
+    _sPos.set(ts.x, baseY + 1.88, ts.z);
+    _sEuler.set(0, ts.yaw, 0);
+    _sQuat.setFromEuler(_sEuler);
+    _sScale.set(0.86, 0.16, 0.2);
+    _sMat.compose(_sPos, _sQuat, _sScale);
+    interactiveIndicatorsInst.setMatrixAt(3 + i, _sMat);
+    interactiveIndicatorsInst.setColorAt(3 + i, _sColor.setHex(ts.idleColor));
+
+    const idx = i;
+    const idleHex = ts.idleColor;
+    const term: ArenaTerminal = {
+      id: ts.id,
+      label: ts.label,
+      kind: ts.kind,
+      position: new THREE.Vector3(ts.x, baseY, ts.z),
+      radius: 3.5,
+      activated: false,
+      setActivated: (on: boolean) => {
+        term.activated = on;
+        const hex = on ? 0x26ff82 : idleHex;
+        interactiveIndicatorsInst.setColorAt(idx, _sColor.setHex(hex));
+        interactiveIndicatorsInst.setColorAt(3 + idx, _sColor.setHex(hex));
+        if (interactiveIndicatorsInst.instanceColor) {
+          interactiveIndicatorsInst.instanceColor.needsUpdate = true;
+        }
+        glowFlameInst.setColorAt(TERMINAL_GLOW_OFFSET + idx, _sColor.setHex(hex));
+        if (glowFlameInst.instanceColor) {
+          glowFlameInst.instanceColor.needsUpdate = true;
+        }
+      }
+    };
+    terminals.push(term);
+  }
+
+  // East Service Tunnel Transit Gate -> Ward 5 Quarantine Hospital (Free Roam cross-map loop!)
+  const gateArchX = 66.5;
+  const gateZ = -24.0;
+  const gatePos = new THREE.Vector3(64.5, 0, gateZ);
+  concreteParts.push(
+    makePositionedBox(2.0, 5.2, 1.5, gateArchX, 2.6, gateZ - 4.2),
+    makePositionedBox(2.0, 5.2, 1.5, gateArchX, 2.6, gateZ + 4.2)
+  );
+  steelParts.push(
+    makePositionedBox(1.6, 0.95, 10.0, gateArchX, 5.15, gateZ),
+    makePositionedBox(0.55, 4.85, 0.55, gateArchX - 0.55, 2.425, gateZ - 3.4),
+    makePositionedBox(0.55, 4.85, 0.55, gateArchX - 0.55, 2.425, gateZ + 3.4),
+    makePositionedBox(0.38, 0.28, 7.6, gateArchX - 0.6, 5.8, gateZ)
+  );
+  registerStaticCollider({ cx: gateArchX, cy: 2.6, cz: gateZ - 4.2, hx: 1.05, hy: 2.6, hz: 0.8 }, 'building');
+  registerStaticCollider({ cx: gateArchX, cy: 2.6, cz: gateZ + 4.2, hx: 1.05, hy: 2.6, hz: 0.8 }, 'building');
+  minimapFeatures.push({
+    type: 'rect',
+    x: gatePos.x,
+    z: gatePos.z,
+    w: 3.0,
+    h: 8.0,
+    kind: 'courtyard',
+    fill: 'rgba(232, 93, 56, 0.20)',
+    stroke: 'rgba(232, 93, 56, 0.78)',
+    lineWidth: 1.1,
+    label: 'TUNL',
+    labelColor: 'rgba(255, 224, 210, 0.9)'
+  });
+
+  _sQuat.identity();
+  _sPos.set(gateArchX - 0.8, 4.95, gateZ);
+  _sScale.set(0.34, 0.4, 7.4);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  interactiveIndicatorsInst.setMatrixAt(6, _sMat);
+  _sPos.set(gateArchX - 0.82, 2.4, gateZ - 3.35);
+  _sScale.set(0.24, 4.1, 0.24);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  interactiveIndicatorsInst.setMatrixAt(7, _sMat);
+  _sPos.set(gateArchX - 0.82, 2.4, gateZ + 3.35);
+  _sScale.set(0.24, 4.1, 0.24);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  interactiveIndicatorsInst.setMatrixAt(8, _sMat);
+  _sPos.set(gateArchX - 1.35, 0.03, gateZ);
+  _sScale.set(0.65, 0.06, 6.4);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  interactiveIndicatorsInst.setMatrixAt(9, _sMat);
+  for (let slot = 6; slot <= 9; slot++) {
+    interactiveIndicatorsInst.setColorAt(slot, _sColor.setHex(0xff2620));
+  }
+  interactiveIndicatorsInst.instanceMatrix.needsUpdate = true;
+  if (interactiveIndicatorsInst.instanceColor) interactiveIndicatorsInst.instanceColor.needsUpdate = true;
+  group.add(interactiveIndicatorsInst);
+
+  const transitGate: ArenaTransitGate = {
+    id: 'sektor9_east_gate',
+    label: 'TRANSIT TUNNEL → WARD 5 QUARANTINE',
+    position: gatePos,
+    radius: 4.8,
+    targetArenaId: 'ward5',
+    targetLabel: 'WARD 5: QUARANTINE HOSPITAL',
+    unlocked: false,
+    setUnlocked: (unlocked: boolean) => {
+      transitGate.unlocked = unlocked;
+      const hex = unlocked ? 0x1eff7a : 0xff2620;
+      for (let slot = 6; slot <= 9; slot++) {
+        interactiveIndicatorsInst.setColorAt(slot, _sColor.setHex(hex));
+      }
+      if (interactiveIndicatorsInst.instanceColor) {
+        interactiveIndicatorsInst.instanceColor.needsUpdate = true;
+      }
+      glowFlameInst.setColorAt(GATE_GLOW_OFFSET, _sColor.setHex(hex));
+      glowFlameInst.setColorAt(GATE_GLOW_OFFSET + 1, _sColor.setHex(hex));
+      if (glowFlameInst.instanceColor) {
+        glowFlameInst.instanceColor.needsUpdate = true;
+      }
+    }
+  };
+
+  // Named District Zones & Zero-Allocation Zone Lookup (both North & South elevated decks map to Upper Steel Catwalks!)
+  const zones: ArenaZone[] = [
+    {
+      id: 's9_west_loading',
+      name: 'WEST LOADING BAY',
+      subtitle: 'FOUNDRY ENTRY · CORRUGATED SHUTTER DOCKS',
+      minX: -69,
+      maxX: -41.5,
+      minZ: -54,
+      maxZ: 54,
+      accentColor: '#94a3b8'
+    },
+    {
+      id: 's9_upper_catwalks',
+      name: 'UPPER STEEL CATWALKS',
+      subtitle: 'ELEVATED GANTRY (+3.4M) · SIGNAL JAMMERS & OVERWATCH',
+      minX: -37,
+      maxX: 33,
+      minZ: -31.5,
+      maxZ: -24.5,
+      accentColor: '#f59e0b'
+    },
+    {
+      id: 's9_north_vats',
+      name: 'NORTH CHEMICAL VATS',
+      subtitle: 'RED ZONE · BIO-SLUDGE STORAGE & INFECTED BREACH',
+      minX: -41.5,
+      maxX: 36.5,
+      minZ: -54,
+      maxZ: -31.5,
+      accentColor: '#4ade80'
+    },
+    {
+      id: 's9_east_crane_yard',
+      name: 'EAST CRANE YARD HELIPAD',
+      subtitle: 'EVAC-09 EXTRACTION LZ & SERVICE TRANSIT TUNNEL',
+      minX: 36.5,
+      maxX: 69,
+      minZ: -54,
+      maxZ: 54,
+      accentColor: '#32e67c'
+    },
+    {
+      id: 's9_turbine_hall',
+      name: 'CENTRAL TURBINE HALL',
+      subtitle: 'HEAVY SMELTING FLOOR · OVERHEAD CRANE CROSSFIRE',
+      minX: -41.5,
+      maxX: 36.5,
+      minZ: -24.5,
+      maxZ: 54,
+      accentColor: '#e85d38'
+    }
+  ];
+
+  const getZoneAt = (x: number, z: number): ArenaZone | null => {
+    // Match BOTH North and South elevated steel catwalks & ramps cleanly
+    if (x >= -37 && x <= 33 && ((z >= -31.5 && z <= -24.5) || (z >= 24.5 && z <= 31.5))) {
+      return zones[1];
+    }
+    for (let i = 0; i < zones.length; i++) {
+      const zn = zones[i];
+      if (x >= zn.minX && x <= zn.maxX && z >= zn.minZ && z <= zn.maxZ) {
+        return zn;
+      }
+    }
+    return null;
+  };
+
+  const cinematicPoints: ArenaCinematicPoints = {
+    introStart: new THREE.Vector3(-48, 17.5, -36),
+    introMid: new THREE.Vector3(14, 13.5, 22),
+    introEnd: new THREE.Vector3(-62, 4.8, -5.0),
+    lookTarget: new THREE.Vector3(-4, 3.2, 0),
+    gateFocus: new THREE.Vector3(gatePos.x, 2.8, gatePos.z)
+  };
 
   // Steam plumes rising from burning fuel drums + chemical vat vents (1 DC)
   const PUFFS_PER_SOURCE = 3;
@@ -1836,6 +2122,30 @@ export function buildSektor9FactoryArena(
       glowFlameInst.setMatrixAt(CHOPPER_GLOW_OFFSET + 3, _sZeroMat);
     }
 
+    // 6. Interactive catwalk jammer, beacon generator & East Transit Tunnel halos (0 extra DC!)
+    for (let t = 0; t < terminals.length; t++) {
+      const term = terminals[t];
+      const tPulse = term.activated
+        ? 0.95 + 0.15 * Math.sin(elapsed * 2.4 + t)
+        : 1.6 + 0.48 * Math.sin(elapsed * 5.0 + t * 1.4);
+      const ts = tPulse * nightScale;
+      setBillboardMatrix(
+        glowFlameInst,
+        TERMINAL_GLOW_OFFSET + t,
+        term.position.x,
+        term.position.y + 1.92,
+        term.position.z,
+        ts,
+        ts,
+        ts
+      );
+    }
+    const gatePulse = transitGate.unlocked
+      ? (2.6 + 0.9 * Math.sin(elapsed * 6.4)) * nightScale
+      : (1.6 + 0.45 * Math.sin(elapsed * 3.4)) * nightScale;
+    setBillboardMatrix(glowFlameInst, GATE_GLOW_OFFSET, gateArchX - 0.85, 5.0, gateZ - 2.7, gatePulse, gatePulse, gatePulse);
+    setBillboardMatrix(glowFlameInst, GATE_GLOW_OFFSET + 1, gateArchX - 0.85, 5.0, gateZ + 2.7, gatePulse, gatePulse, gatePulse);
+
     glowFlameInst.instanceMatrix.needsUpdate = true;
     steamSmokeInst.instanceMatrix.needsUpdate = true;
   };
@@ -1976,6 +2286,7 @@ export function buildSektor9FactoryArena(
     }
     ownedTextures.length = 0;
 
+    interactiveIndicatorsInst.dispose();
     group.removeFromParent();
     group.clear();
   };
@@ -1992,6 +2303,11 @@ export function buildSektor9FactoryArena(
     destructibles,
     shootableLights,
     coverNodes,
+    zones,
+    terminals,
+    transitGate,
+    getZoneAt,
+    cinematicPoints,
     playerSpawn,
     zombieSpawns,
     humanSpawns,

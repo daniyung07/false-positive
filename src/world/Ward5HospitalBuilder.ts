@@ -7,7 +7,11 @@ import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome
 import type {
   ArenaBounds,
   ArenaChopper,
+  ArenaCinematicPoints,
   ArenaData,
+  ArenaTerminal,
+  ArenaTransitGate,
+  ArenaZone,
   CoverNode,
   DestructibleProp,
   MinimapFeature,
@@ -693,13 +697,16 @@ export function buildWard5HospitalArena(
   const monitorParts: THREE.BufferGeometry[] = [];
 
   // =========================================================================
-  // 2. PERIMETER CONTAINMENT WALLS (110m x 90m)
+  // 2. PERIMETER CONTAINMENT WALLS (110m x 90m; East wall split around Gate z = 22.5 ± 3.4m!)
   // =========================================================================
+  const EAST_GATE_Z = 22.5;
   const perimWalls: Array<[number, number, number, number, number, number]> = [
     [110, 4.6, 1.2, 0, 2.3, -45],
     [110, 4.6, 1.2, 0, 2.3, 45],
     [1.2, 4.6, 90, -55, 2.3, 0],
-    [1.2, 4.6, 90, 55, 2.3, 0]
+    // East perimeter split cleanly around recessed East Ambulance Gate bay (z in [19.1, 25.9])
+    [1.2, 4.6, 64.1, 55, 2.3, -12.95],
+    [1.2, 4.6, 19.1, 55, 2.3, 35.45]
   ];
   for (const [w, h, d, x, y, z] of perimWalls) {
     concreteParts.push(makePositionedBox(w, h, d, x, y, z));
@@ -973,7 +980,16 @@ export function buildWard5HospitalArena(
     // Triage floor guide strips leading from West Observation -> Nurse Hub -> East LZ
     makePositionedBox(18, 0.02, 0.22, -38, 0.015, -10.5),
     makePositionedBox(18, 0.02, 0.22, -38, 0.015, 10.5),
-    makePositionedBox(16, 0.02, 0.22, 16, 0.015, 0)
+    makePositionedBox(16, 0.02, 0.22, 16, 0.015, 0),
+    // East Ambulance Gate recessed exit bay lane stripes & directional floor chevrons (>>> pointing East)
+    makePositionedBox(7.2, 0.022, 0.24, 52.6, 0.016, EAST_GATE_Z - 2.85),
+    makePositionedBox(7.2, 0.022, 0.24, 52.6, 0.016, EAST_GATE_Z + 2.85),
+    makePositionedBox(1.8, 0.022, 0.34, 49.8, 0.018, EAST_GATE_Z - 0.52, -0.58),
+    makePositionedBox(1.8, 0.022, 0.34, 49.8, 0.018, EAST_GATE_Z + 0.52, 0.58),
+    makePositionedBox(1.8, 0.022, 0.34, 53.3, 0.018, EAST_GATE_Z - 0.52, -0.58),
+    makePositionedBox(1.8, 0.022, 0.34, 53.3, 0.018, EAST_GATE_Z + 0.52, 0.58),
+    makePositionedBox(1.8, 0.022, 0.34, 54.8, 0.018, EAST_GATE_Z - 0.52, -0.58),
+    makePositionedBox(1.8, 0.022, 0.34, 54.8, 0.018, EAST_GATE_Z + 0.52, 0.58)
   ];
   const padMarksMesh = new THREE.Mesh(trackGeom(mergeAndDispose(markParts, { ensureUv1: false })), padMarkMat);
   padMarksMesh.receiveShadow = true;
@@ -1078,7 +1094,7 @@ export function buildWard5HospitalArena(
   const hazardTex = trackTex(createHazardStripeTexture());
   const stripeMat = trackMat(new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.7 }));
   const stripeGeom = trackGeom(new THREE.BoxGeometry(3.17, 0.16, 0.42));
-  const stripeInst = new THREE.InstancedMesh(stripeGeom, stripeMat, barrierSpecs.length);
+  const stripeInst = new THREE.InstancedMesh(stripeGeom, stripeMat, barrierSpecs.length + 2);
 
   for (let i = 0; i < barrierSpecs.length; i++) {
     const [bx, bz, bry] = barrierSpecs[i];
@@ -1119,6 +1135,20 @@ export function buildWard5HospitalArena(
       }
     );
   }
+  // 2 recessed East Ambulance Gate hazard floor threshold strips (0 extra DC!)
+  dummy.position.set(52.1, 0.012, EAST_GATE_Z);
+  dummy.rotation.set(0, Math.PI / 2, 0);
+  dummy.scale.set(1.96, 0.14, 1.35);
+  dummy.updateMatrix();
+  stripeInst.setMatrixAt(barrierSpecs.length, dummy.matrix);
+
+  dummy.position.set(55.85, 0.012, EAST_GATE_Z);
+  dummy.rotation.set(0, Math.PI / 2, 0);
+  dummy.scale.set(1.96, 0.14, 1.35);
+  dummy.updateMatrix();
+  stripeInst.setMatrixAt(barrierSpecs.length + 1, dummy.matrix);
+  dummy.scale.set(1, 1, 1);
+
   barriersInst.instanceMatrix.needsUpdate = true;
   barriersInst.computeBoundingSphere();
   stripeInst.instanceMatrix.needsUpdate = true;
@@ -1446,7 +1476,9 @@ export function buildWard5HospitalArena(
   const RED_STROBE_OFFSET = LAMP_HALO_OFFSET + lightSpecs.length; // 5 slots [13..17]
   const HUB_GLOW_OFFSET = RED_STROBE_OFFSET + redStrobePositions.length; // 1 slot [18]
   const CHOPPER_GLOW_OFFSET = HUB_GLOW_OFFSET + 1; // 4 slots [19..22]
-  const TOTAL_GLOW_INSTANCES = CHOPPER_GLOW_OFFSET + 4;
+  const TERMINAL_GLOW_OFFSET = CHOPPER_GLOW_OFFSET + 4; // 3 slots [23..25]
+  const GATE_GLOW_OFFSET = TERMINAL_GLOW_OFFSET + 3; // 2 slots [26..27]
+  const TOTAL_GLOW_INSTANCES = GATE_GLOW_OFFSET + 2;
 
   for (let i = 0; i < lightSpecs.length; i++) {
     const [lx, ly, lz, colHex] = lightSpecs[i];
@@ -1518,8 +1550,302 @@ export function buildWard5HospitalArena(
   glowFlameInst.setColorAt(CHOPPER_GLOW_OFFSET + 1, _sColor.setHex(0xff2218));
   glowFlameInst.setColorAt(CHOPPER_GLOW_OFFSET + 2, _sColor.setHex(0x22ff66));
   glowFlameInst.setColorAt(CHOPPER_GLOW_OFFSET + 3, _sColor.setHex(0xff8438));
+  glowFlameInst.setColorAt(TERMINAL_GLOW_OFFSET, _sColor.setHex(0x36e6ff));
+  glowFlameInst.setColorAt(TERMINAL_GLOW_OFFSET + 1, _sColor.setHex(0xff9a24));
+  glowFlameInst.setColorAt(TERMINAL_GLOW_OFFSET + 2, _sColor.setHex(0xff9a24));
+  glowFlameInst.setColorAt(GATE_GLOW_OFFSET, _sColor.setHex(0xff2a20));
+  glowFlameInst.setColorAt(GATE_GLOW_OFFSET + 1, _sColor.setHex(0xff2a20));
   if (glowFlameInst.instanceColor) glowFlameInst.instanceColor.needsUpdate = true;
   group.add(glowFlameInst);
+
+  // =========================================================================
+  // 13b. INTERACTIVE TERMINALS (3) & EAST AMBULANCE TRANSIT GATE (1 DC TOTAL!)
+  // =========================================================================
+  const indicatorBoxGeom = trackGeom(new THREE.BoxGeometry(1, 1, 1));
+  const indicatorMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const interactiveIndicatorsInst = new THREE.InstancedMesh(indicatorBoxGeom, indicatorMat, 10);
+  interactiveIndicatorsInst.name = 'Ward5_InteractiveTerminalAndGateBeacons';
+  interactiveIndicatorsInst.frustumCulled = false;
+
+  const terminalSpecs: Array<{
+    id: string;
+    label: string;
+    kind: ArenaTerminal['kind'];
+    x: number;
+    z: number;
+    yaw: number;
+    idleColor: number;
+  }> = [
+    {
+      id: 'ward5_nurse_terminal',
+      label: 'Nurse Station Security Console',
+      kind: 'terminal',
+      x: -2.0,
+      z: -2.5,
+      yaw: 0,
+      idleColor: 0x38e8ff
+    },
+    {
+      id: 'ward5_morgue_breaker',
+      label: 'North Morgue Power Breaker',
+      kind: 'breaker',
+      x: -4.0,
+      z: -37.5,
+      yaw: 0,
+      idleColor: 0xff8c24
+    },
+    {
+      id: 'ward5_triage_breaker',
+      label: 'South Triage Grid Breaker',
+      kind: 'breaker',
+      x: 1.5,
+      z: 27.0,
+      yaw: Math.PI,
+      idleColor: 0xff8c24
+    }
+  ];
+
+  const terminals: ArenaTerminal[] = [];
+  for (let i = 0; i < terminalSpecs.length; i++) {
+    const ts = terminalSpecs[i];
+    const baseY = getGroundHeight(ts.x, ts.z);
+    const sinY = Math.sin(ts.yaw);
+    const cosY = Math.cos(ts.yaw);
+
+    // Heavy steel console housing & status mast merged into static steelParts (0 extra DC!)
+    steelParts.push(
+      makePositionedBox(1.05, 0.96, 0.72, ts.x, baseY + 0.48, ts.z, ts.yaw),
+      makePositionedBox(0.96, 0.74, 0.46, ts.x - sinY * 0.08, baseY + 1.32, ts.z - cosY * 0.08, ts.yaw),
+      makePositionedBox(0.12, 1.85, 0.12, ts.x + cosY * 0.44, baseY + 0.92, ts.z - sinY * 0.44, ts.yaw),
+      makePositionedCylinder(0.03, 0.04, 0.95, 6, ts.x + cosY * 0.44, baseY + 2.25, ts.z - sinY * 0.44)
+    );
+    registerStaticCollider({
+      cx: ts.x,
+      cy: baseY + 0.9,
+      cz: ts.z,
+      hx: 0.56,
+      hy: 0.9,
+      hz: 0.44,
+      yaw: ts.yaw,
+      label: ts.id
+    });
+
+    // Screen indicator instance [i] + top overhead status strip [3 + i]
+    _sPos.set(ts.x + sinY * 0.24, baseY + 1.32, ts.z + cosY * 0.24);
+    _sEuler.set(-0.24, ts.yaw, 0, 'YXZ');
+    _sQuat.setFromEuler(_sEuler);
+    _sScale.set(0.74, 0.44, 0.07);
+    _sMat.compose(_sPos, _sQuat, _sScale);
+    interactiveIndicatorsInst.setMatrixAt(i, _sMat);
+    interactiveIndicatorsInst.setColorAt(i, _sColor.setHex(ts.idleColor));
+
+    _sPos.set(ts.x, baseY + 1.78, ts.z);
+    _sEuler.set(0, ts.yaw, 0);
+    _sQuat.setFromEuler(_sEuler);
+    _sScale.set(0.84, 0.14, 0.18);
+    _sMat.compose(_sPos, _sQuat, _sScale);
+    interactiveIndicatorsInst.setMatrixAt(3 + i, _sMat);
+    interactiveIndicatorsInst.setColorAt(3 + i, _sColor.setHex(ts.idleColor));
+
+    const idx = i;
+    const idleHex = ts.idleColor;
+    const term: ArenaTerminal = {
+      id: ts.id,
+      label: ts.label,
+      kind: ts.kind,
+      position: new THREE.Vector3(ts.x, baseY, ts.z),
+      radius: 3.5,
+      activated: false,
+      setActivated: (on: boolean) => {
+        term.activated = on;
+        const hex = on ? 0x26ff82 : idleHex;
+        interactiveIndicatorsInst.setColorAt(idx, _sColor.setHex(hex));
+        interactiveIndicatorsInst.setColorAt(3 + idx, _sColor.setHex(hex));
+        if (interactiveIndicatorsInst.instanceColor) {
+          interactiveIndicatorsInst.instanceColor.needsUpdate = true;
+        }
+        glowFlameInst.setColorAt(TERMINAL_GLOW_OFFSET + idx, _sColor.setHex(hex));
+        if (glowFlameInst.instanceColor) {
+          glowFlameInst.instanceColor.needsUpdate = true;
+        }
+      }
+    };
+    terminals.push(term);
+  }
+
+  // East Ambulance Courtyard Transit Gate -> Sector 7 Urban Transit Yard (Recessed Shadowed Exit Bay, 0 extra DC!)
+  const gateArchX = 52.6;
+  const gateZ = EAST_GATE_Z;
+  const gatePos = new THREE.Vector3(51.0, 0, gateZ);
+  // Heavy blast-arch buttresses + recessed exit tunnel cheek walls & shadow-casting ceiling soffit (x = 52.6..56.8)
+  concreteParts.push(
+    makePositionedBox(1.8, 4.9, 1.4, gateArchX, 2.45, gateZ - 4.1),
+    makePositionedBox(1.8, 4.9, 1.4, gateArchX, 2.45, gateZ + 4.1),
+    makePositionedBox(4.2, 4.9, 0.8, 54.7, 2.45, gateZ - 3.6),
+    makePositionedBox(4.2, 4.9, 0.8, 54.7, 2.45, gateZ + 3.6),
+    makePositionedBox(4.4, 0.55, 8.0, 54.8, 4.65, gateZ)
+  );
+  // Dark corrugated roll-up shutter backdrop recessed inside the shadowed exit bay (merged into roofParts -> 0 extra DC!)
+  roofParts.push(makePositionedBox(0.35, 4.4, 6.6, 56.55, 2.2, gateZ));
+  // Steel overhead truss, jamb frames, tunnel guide ribs, roller housing & horizontal shutter slats (0 extra DC!)
+  steelParts.push(
+    makePositionedBox(1.5, 0.85, 9.6, gateArchX, 4.85, gateZ),
+    makePositionedBox(0.55, 4.55, 0.55, gateArchX - 0.5, 2.275, gateZ - 3.35),
+    makePositionedBox(0.55, 4.55, 0.55, gateArchX - 0.5, 2.275, gateZ + 3.35),
+    makePositionedBox(0.35, 0.25, 7.2, gateArchX - 0.55, 5.45, gateZ),
+    // Recessed tunnel ribs & shutter track posts
+    makePositionedBox(0.24, 4.4, 0.24, 54.4, 2.2, gateZ - 3.15),
+    makePositionedBox(0.24, 4.4, 0.24, 54.4, 2.2, gateZ + 3.15),
+    makePositionedBox(0.24, 4.4, 0.24, 56.25, 2.2, gateZ - 3.15),
+    makePositionedBox(0.24, 4.4, 0.24, 56.25, 2.2, gateZ + 3.15),
+    makePositionedBox(0.28, 0.24, 6.5, 54.4, 4.3, gateZ),
+    // Upper roll-up shutter drum hood & horizontal ribbed security slats
+    makePositionedBox(0.75, 0.65, 6.5, 56.05, 4.05, gateZ),
+    makePositionedBox(0.14, 0.12, 6.45, 56.32, 0.55, gateZ),
+    makePositionedBox(0.14, 0.12, 6.45, 56.32, 1.15, gateZ),
+    makePositionedBox(0.14, 0.12, 6.45, 56.32, 1.75, gateZ),
+    makePositionedBox(0.14, 0.12, 6.45, 56.32, 2.35, gateZ),
+    makePositionedBox(0.14, 0.12, 6.45, 56.32, 2.95, gateZ),
+    makePositionedBox(0.14, 0.12, 6.45, 56.32, 3.55, gateZ)
+  );
+  // Colliders strictly on flanking pillars — open center bay lets players sprint straight through!
+  registerStaticCollider({ cx: gateArchX, cy: 2.45, cz: gateZ - 4.1, hx: 0.95, hy: 2.45, hz: 0.75 }, 'building');
+  registerStaticCollider({ cx: gateArchX, cy: 2.45, cz: gateZ + 4.1, hx: 0.95, hy: 2.45, hz: 0.75 }, 'building');
+  minimapFeatures.push({
+    type: 'rect',
+    x: gatePos.x,
+    z: gatePos.z,
+    w: 2.8,
+    h: 7.4,
+    kind: 'courtyard',
+    fill: 'rgba(54, 214, 184, 0.18)',
+    stroke: 'rgba(232, 184, 58, 0.75)',
+    lineWidth: 1.1,
+    label: 'GATE',
+    labelColor: 'rgba(240, 248, 250, 0.88)'
+  });
+
+  // Gate indicator bars in interactiveIndicatorsInst slots [6..9]
+  _sQuat.identity();
+  _sPos.set(gateArchX - 0.72, 4.65, gateZ);
+  _sScale.set(0.32, 0.36, 7.0);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  interactiveIndicatorsInst.setMatrixAt(6, _sMat);
+  _sPos.set(gateArchX - 0.76, 2.25, gateZ - 3.32);
+  _sScale.set(0.22, 3.85, 0.22);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  interactiveIndicatorsInst.setMatrixAt(7, _sMat);
+  _sPos.set(gateArchX - 0.76, 2.25, gateZ + 3.32);
+  _sScale.set(0.22, 3.85, 0.22);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  interactiveIndicatorsInst.setMatrixAt(8, _sMat);
+  _sPos.set(gateArchX - 1.25, 0.03, gateZ);
+  _sScale.set(0.6, 0.06, 6.2);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  interactiveIndicatorsInst.setMatrixAt(9, _sMat);
+  for (let slot = 6; slot <= 9; slot++) {
+    interactiveIndicatorsInst.setColorAt(slot, _sColor.setHex(0xff2620));
+  }
+  interactiveIndicatorsInst.instanceMatrix.needsUpdate = true;
+  if (interactiveIndicatorsInst.instanceColor) interactiveIndicatorsInst.instanceColor.needsUpdate = true;
+  group.add(interactiveIndicatorsInst);
+
+  const transitGate: ArenaTransitGate = {
+    id: 'ward5_east_gate',
+    label: 'EAST AMBULANCE GATE → SECTOR 7 TRANSIT YARD',
+    position: gatePos,
+    radius: 4.5,
+    targetArenaId: 'sector7',
+    targetLabel: 'SECTOR 7: URBAN TRANSIT YARD',
+    unlocked: false,
+    setUnlocked: (unlocked: boolean) => {
+      transitGate.unlocked = unlocked;
+      const hex = unlocked ? 0x1eff7a : 0xff2620;
+      for (let slot = 6; slot <= 9; slot++) {
+        interactiveIndicatorsInst.setColorAt(slot, _sColor.setHex(hex));
+      }
+      if (interactiveIndicatorsInst.instanceColor) {
+        interactiveIndicatorsInst.instanceColor.needsUpdate = true;
+      }
+      glowFlameInst.setColorAt(GATE_GLOW_OFFSET, _sColor.setHex(hex));
+      glowFlameInst.setColorAt(GATE_GLOW_OFFSET + 1, _sColor.setHex(hex));
+      if (glowFlameInst.instanceColor) {
+        glowFlameInst.instanceColor.needsUpdate = true;
+      }
+    }
+  };
+
+  // Named District Zones & Zero-Allocation Zone Lookup
+  const zones: ArenaZone[] = [
+    {
+      id: 'ward5_west_obs',
+      name: 'WEST OBSERVATION BAY',
+      subtitle: 'QUARANTINE LOCKDOWN ENTRY · PROTOCOL 5-DELTA',
+      minX: -54,
+      maxX: -29.5,
+      minZ: -44,
+      maxZ: 44,
+      accentColor: '#36d6b8'
+    },
+    {
+      id: 'ward5_north_morgue',
+      name: 'NORTH MORGUE WING',
+      subtitle: 'RED ZONE · HIGH INFECTED DENSITY',
+      minX: -29.5,
+      maxX: 24.5,
+      minZ: -44,
+      maxZ: -18.5,
+      accentColor: '#e8453c'
+    },
+    {
+      id: 'ward5_south_triage',
+      name: 'SOUTH AEGIS TRIAGE BARRICADE',
+      subtitle: 'YELLOW ZONE · PURGE CORPS OVERLOOK',
+      minX: -29.5,
+      maxX: 24.5,
+      minZ: 18.5,
+      maxZ: 44,
+      accentColor: '#e8b230'
+    },
+    {
+      id: 'ward5_east_courtyard',
+      name: 'EAST AMBULANCE COURTYARD',
+      subtitle: 'MEDEVAC LZ & EAST SECTOR TRANSIT GATE',
+      minX: 24.5,
+      maxX: 54,
+      minZ: -44,
+      maxZ: 44,
+      accentColor: '#32e67c'
+    },
+    {
+      id: 'ward5_central_nurse',
+      name: 'CENTRAL GLASS NURSE STATION',
+      subtitle: 'TRIAGE HUB · SECURITY CONSOLE & FIGURE-8 LOOP',
+      minX: -29.5,
+      maxX: 24.5,
+      minZ: -18.5,
+      maxZ: 18.5,
+      accentColor: '#38bdf8'
+    }
+  ];
+
+  const getZoneAt = (x: number, z: number): ArenaZone | null => {
+    for (let i = 0; i < zones.length; i++) {
+      const zn = zones[i];
+      if (x >= zn.minX && x <= zn.maxX && z >= zn.minZ && z <= zn.maxZ) {
+        return zn;
+      }
+    }
+    return null;
+  };
+
+  const cinematicPoints: ArenaCinematicPoints = {
+    introStart: new THREE.Vector3(-48, 12.5, -24),
+    introMid: new THREE.Vector3(-12, 10.5, 16),
+    introEnd: new THREE.Vector3(-36, 4.2, -5.5),
+    lookTarget: new THREE.Vector3(-4, 1.4, 0),
+    gateFocus: new THREE.Vector3(gatePos.x, 2.4, gatePos.z)
+  };
 
   // Cold cryo-vent mist plumes in North Morgue & broken steam pipes (1 DC)
   const cryoVents: Array<[number, number]> = [
@@ -1761,6 +2087,30 @@ export function buildWard5HospitalArena(
       glowFlameInst.setMatrixAt(CHOPPER_GLOW_OFFSET + 3, _sZeroMat);
     }
 
+    // 7. Interactive terminal & East Transit Gate beacon halos (0 extra DC!)
+    for (let t = 0; t < terminals.length; t++) {
+      const term = terminals[t];
+      const tPulse = term.activated
+        ? 0.95 + 0.15 * Math.sin(elapsed * 2.4 + t)
+        : 1.45 + 0.45 * Math.sin(elapsed * 4.8 + t * 1.4);
+      const ts = tPulse * nightScale;
+      setBillboardMatrix(
+        glowFlameInst,
+        TERMINAL_GLOW_OFFSET + t,
+        term.position.x,
+        term.position.y + 1.82,
+        term.position.z,
+        ts,
+        ts,
+        ts
+      );
+    }
+    const gatePulse = transitGate.unlocked
+      ? (2.4 + 0.85 * Math.sin(elapsed * 6.4)) * nightScale
+      : (1.5 + 0.45 * Math.sin(elapsed * 3.4)) * nightScale;
+    setBillboardMatrix(glowFlameInst, GATE_GLOW_OFFSET, gateArchX - 0.8, 4.7, gateZ - 2.6, gatePulse, gatePulse, gatePulse);
+    setBillboardMatrix(glowFlameInst, GATE_GLOW_OFFSET + 1, gateArchX - 0.8, 4.7, gateZ + 2.6, gatePulse, gatePulse, gatePulse);
+
     glowFlameInst.instanceMatrix.needsUpdate = true;
     steamMistInst.instanceMatrix.needsUpdate = true;
   };
@@ -1882,6 +2232,7 @@ export function buildWard5HospitalArena(
     }
     ownedTextures.length = 0;
 
+    interactiveIndicatorsInst.dispose();
     group.removeFromParent();
     group.clear();
   };
@@ -1898,6 +2249,11 @@ export function buildWard5HospitalArena(
     destructibles,
     shootableLights,
     coverNodes,
+    zones,
+    terminals,
+    transitGate,
+    getZoneAt,
+    cinematicPoints,
     playerSpawn,
     zombieSpawns,
     humanSpawns,

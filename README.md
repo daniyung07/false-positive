@@ -1,29 +1,46 @@
-# FALSE POSITIVE — Realistic 3D Browser Survival Shooter
+# FALSE POSITIVE — Realistic 3D Browser Survival Shooter (V2 Overhaul)
 
-**Play Live in Chrome (PC & Mobile Gamepad — Zero Local Build Heat):**
+**Play Live in Chrome (Desktop PC & Mobile — Zero Local Build Heat):**
 https://daniyung07.github.io/false-positive/
 
-Built strictly from the **FALSE POSITIVE** Design & Engineering Blueprint for **Chrome (Desktop PC & Mobile with USB/Bluetooth Gamepad)**.
+Built from the **FALSE POSITIVE** Design & Engineering Blueprint for **Chrome on Desktop PC & Mobile** (Keyboard + Mouse Pointer Lock, USB/Bluetooth W3C Gamepad, and Customizable Touch HUD).
+
+## V2 Overhaul Highlights
+
+- **12 Genuinely Distinct Rigged Mixamo Characters + 18 Shared Mocap Animations (`mixamo_anims_shared.glb`):** Zero single-rig reuse — 5 unique playable immune survivors (`marcus_swat.glb`, `elena_breacher.glb`, `leo_scout.glb`, `talia_hazmat.glb`, `jax_eod.glb`), 6 distinct infected archetypes (`zombie_shambler.glb`, `zombie_sprinter.glb`, `zombie_spitter.glb`, `zombie_stalker.glb`, `zombie_brute.glb`, `boss_specimen0.glb`), and the Purge Corps tactical hierarchy including **Commander Vance ("The Warden")** (`warden_vanguard.glb`), calibrated at 1:1 anatomical heights with on-demand GLB loading and explicit GPU disposal on swap.
+- **3-Chapter Seamless Story Campaign with Live 3D Cinematics & Connected Transit Gates:** Continuous narrative campaign from **Chapter I: Ward 5 Quarantine Hospital** → recessed East Ambulance Exit Bay → **Chapter II: Sector 7 Urban Transit Yard** → East Armored Freight Spur → **Chapter III: Sektor-9 Industrial Foundry**, featuring sweeping Bezier 3D chapter intros with per-survivor monologues, live dual-boss helipad climax (**Specimen-0** vs. **Commander Vance**), ascending **UH-60 Black Hawk** extraction flyout orbit, 3 branching endings, and 5 toggleable story modules in `src/data/storyModules.json`.
+- **Map-Specific Signature Modes + Core Modes:**
+  - **Ward 5: Quarantine Hospital (`110 m × 90 m`)** — *Blackout Containment*: restore 3 power breakers in claustrophobic flickering corridors under Night Stalker & Breacher pressure.
+  - **Sector 7: Urban Transit Yard (`160 m × 120 m`)** — *Crossfire Warzone* (Sandbox): live three-way faction war with real-time spawn sliders and open East Transit Gate roaming.
+  - **Sektor-9: Industrial Factory (`140 m × 110 m`)** — *Vertical Siege*: multi-tier steel catwalk wave defense with escalating boss waves.
+  - Also playable across arenas: **3-Chapter Story Campaign**, **Endless Siege**, and **Scavenge & Extraction**.
+- **Overhauled FPP/ADS Weapons, 1-Tap ADS & Sticky Aim Assist:** Zero-clipping first-person & third-person weapon rigs (`M4A1 Carbine`, `Benelli M4 Shotgun`, `Compound Bow`, `Suppressed MP5-SD`, `Suppressed Glock-17`), holographic ADS sights, tactical melee slash, grounded tactical slide & armed two-handed crouch walk, configurable **Sticky Aim Assist (`OFF` / `STD` / `HIGH`)**, and **1-Tap ADS** toggle.
+- **Interactive Custom HUD Editor (Mobile & Tablet):** In-game drag, scale, and opacity customization with instant **2-Thumb**, **3-Finger**, and **4-Finger Claw** competitive presets (verified zero widget overlap on `844×390` landscape viewports), alongside seamless Desktop KB+M (Pointer Lock) and W3C Standard USB/Bluetooth Gamepad (Xbox, DualSense/DS4, Switch Pro) support.
+- **Verified `<= 100 DC` Everywhere:** Merged static arena geometry, shared archetype materials, `InstancedMesh` props/tracers/decals, frustum + corridor distance culling, hard DPR ceiling (`1.5×` Balanced / `1.0×` Cool Laptop Mode), 45/60 FPS limiter, dynamic resolution scaling (> 20 ms), and a single shadow-casting `DirectionalLight` — verified across every scenario:
+  - Survivor Turntables: **`36–38 DC`**
+  - Sector 7 & Sektor-9 (Day/Night, 4 cameras, 20 actors): **`42–58 DC`**
+  - Ward 5 East-Facing Full Corridor (TPS & FPS, 20 actors): **`52–68 DC`**
+  - Sektor-9 Live Dual-Boss Helipad Climax: **`60–66 DC`**
+  - UH-60 Black Hawk Ending Flyout Orbit: **`60–80 DC`**
+  - Mobile `844×390` Touch Combat: **`97 DC`**
 
 ## Architecture & Engineering Stack
 
 - **Renderer:** Vanilla Three.js (`r187`, TypeScript, Vite) using `WebGPURenderer` (`three/webgpu`) with automatic WebGL2 fallback, material-first opaque sorting (`setOpaqueSort`), Poly Haven CC0 HDRI IBL, `ACESFilmicToneMapping`, and a **TSL (`three/tsl`) `opacityNode` Wall-Occlusion Cutaway Shader** on `MeshStandardNodeMaterial`.
 - **Physics & Spatial Queries:** `@dimforge/rapier3d-compat` (WASM) character capsules & dynamic/static colliders + `three-mesh-bvh` accelerated static level raycasting (hitscan ballistics, TPS spring-arm collision, staggered AI sightlines).
 - **Navigation:** Pure-JS `navcat` multi-tile NavMesh with bidirectional off-mesh vault/climb links across waist-high jersey barriers, stairs, and elevated catwalk ramps.
-- **Spatial 3D Web Audio:** Procedural Web Audio API sound engine with 3D spatial attenuation for weapon fire, distant three-way faction skirmishes, boss roars, explosions, reloads, and ambient environment audio.
-- **Verified `<= 100 DC` Thermal & Draw-Call Budget:** Merged static arena geometry, `InstancedMesh` props/tracers/decals, rigged-actor frustum culling, fixed actor pools, hard DPR ceiling (`1.5×` Balanced / `1.0×` Cool Laptop Mode), 45/60 FPS limiter, dynamic resolution scaling (> 20 ms frame time), and a single shadow-casting `DirectionalLight` — verified at **`42–79 DC`** in combat and **`<= 93 DC`** under worst-case full-frustum dual-boss stress (reduced from `160 DC`).
-
-## Gameplay Features
-
-- **3 Playable Combat Fields:**
-  - **Sector 7: Urban Transit Yard (`160 m × 120 m`)** — Multi-lane rail switchyard flanked by an infested brick freight depot, Purge Corps watchtower outpost, derelict railcars, and East Helipad UH-60 extraction LZ.
-  - **Ward 5: Quarantine Hospital (`110 m × 90 m`)** — Claustrophobic CQB bio-containment wing with tiled clinical corridors, central nurse station figure-8 loop, shattered observation bays, flickering emergency lighting, and indoor weather suppression.
-  - **Sektor-9: Industrial Factory (`140 m × 110 m`)** — Multi-tier smelting foundry with walkable elevated steel catwalk gantries, access ramps, volatile fuel storage clusters, and heavy vertical ambush sightlines.
-- **Three-Way Mutual Hostility, Boss Mechanics & Destructible Props:** `PLAYER_IMMUNE` vs. `INFECTED` (Shambler, Rabid Sprinter, Bio-Spitter, Night Stalker, Armored Brute, **Specimen-0** Boss) vs. `PURGE_CORPS` (CBRN Patrol Trooper, CQB Breacher, Ballistic Shield Enforcer, Perimeter Watchman Sniper, **Commander Vance "The Warden"** Boss). Features telegraphed boss phases & dedicated boss health bars, explosive fuel drums, destructible crates, and shootable lights.
-- **5 Selectable Immune Survivors with Distinct Tactical Armor Palettes:** Sgt. Marcus "Zero" Cole (Recon), Elena "Sentry" Vance (CBRN + NVG Visor), Leo "Ghost" Volkov (Stealth), Dr. Talia "Doc" Lin (Medic), and Jax "Rhino" Okafor (Heavy) — live 3D turntable select, custom armor/accent/visor palettes, on-demand GLB loading with disposal on swap, unique loadouts, passives, and active perks.
 - **4 Hot-Swappable Camera Perspectives (`V` / `R3`):** 3D Elevated Telephoto (30° FOV, 45° pitch), True Orthographic Isometric (1.00× parallel scale), Over-the-Shoulder TPS (spring-arm BVH), and First-Person Tactical (75° FOV, holographic ADS).
-- **Tactical HUD & 4 Game Modes:** Lightweight HTML5 Canvas 2D circular radar minimap, deduplicated radio subtitle ticker & transmission log, boss health bars, and 4 modes — Crossfire Sandbox (live faction sliders), Endless Siege, Scavenge & Extraction, and Story Escape (3-Act Core Spine, dual-boss climax, 3 branching endings, and 5 toggleable story modules in `src/data/storyModules.json`).
-- **Unified Input:** Seamless Desktop KB+M (Pointer Lock) and USB/Bluetooth W3C Standard Gamepad (Xbox, DualSense/DS4, Switch Pro) on PC & Mobile Chrome.
+- **Spatial 3D Web Audio & Lightweight 2D Radar:** Procedural Web Audio API sound engine with 3D spatial attenuation + zero-3D-pass HTML5 Canvas 2D circular radar minimap, deduplicated radio subtitle ticker, and dedicated boss health bars.
+
+## Playable Immune Survivors
+
+| Survivor | Callsign | Loadout | Passive & Active Perk |
+| --- | --- | --- | --- |
+| **Sgt. Marcus Cole** | `ZERO` | M4A1 Carbine / Glock-17 Sup. | Combat Conditioning (1.45× ADS, +30% stamina) · **Tactical Pulse** radar scan |
+| **Elena Vance** | `SENTRY` | Benelli M4 / Glock-17 Sup. | M50 Sealed Containment (50% acid resist) · **NVG Visor + Shock Trap** |
+| **Leo Volkov** | `GHOST` | Compound Bow / MP5-SD | Bio-Scanner Delay (1.85× lock delay, +35% headshot) · **Steady Breath** |
+| **Dr. Talia Lin** | `DOC` | MP5-SD / Glock-17 Sup. | Bleed Immunity + Fast Patch · **Biochem Surge** heal & stamina boost |
+| **Jax Okafor** | `RHINO` | Benelli M4 / M4A1 Carbine | Heavy EOD Rig (75% stagger resist) · **Shrapnel Lure** explosive decoy |
 
 ## Commands
 
@@ -37,5 +54,5 @@ npm run preview      # Serve production build (http://localhost:4173)
 
 ## Credits
 
-- 3D Character Rig: Three.js official `Soldier.glb`
+- 3D Character Rigs & Mocap Animations: Adobe Mixamo (12 distinct rigged GLBs + 18-clip shared in-place pack)
 - Environment HDRIs & CC0 PBR Textures: **Powered by Poly Haven**

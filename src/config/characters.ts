@@ -45,16 +45,29 @@ export interface SurvivorProfile {
   recoilMult?: number;
   /** Optional bleed immunity (Dr. Talia "Doc" = true) */
   bleedImmune?: boolean;
+  /** Dedicated realistic rigged Mixamo GLB (meter-scale, +Z forward) */
   modelUrl: string;
+  /** Calibrated uniform scale so anatomical character heights match (~1.68m - 1.83m) */
+  modelScale: number;
+  /** Distinct first-person sleeve fabric color matching the character's 3rd-person outfit */
+  sleeveColorHex: number;
+  /** Distinct first-person tactical/surgical glove color (e.g. Talia teal nitrile gloves) */
+  gloveColorHex: number;
   clipMap: {
     idle: string;
     walk: string;
     run: string;
+    crouch: string;
+    reload: string;
+    bow: string;
+    death: string;
   };
   visual: {
     armorTint: number;
     accentColor: number;
     visorColor: number;
+    sleeveColorHex: number;
+    gloveColorHex: number;
     kitStyle: 'recon' | 'cbrn' | 'stealth' | 'medic' | 'heavy';
   };
 }
@@ -91,12 +104,25 @@ export const SURVIVORS: SurvivorProfile[] = [
     staggerResist: 0.2,
     recoilMult: 0.78,
     bleedImmune: false,
-    modelUrl: 'assets/models/soldier.glb',
-    clipMap: { idle: 'Idle', walk: 'Walk', run: 'Run' },
+    modelUrl: 'assets/models/marcus_swat.glb',
+    modelScale: 1.02,
+    sleeveColorHex: 0x2c4254,
+    gloveColorHex: 0x1a1d22,
+    clipMap: {
+      idle: 'Human_Idle',
+      walk: 'Human_Walk',
+      run: 'Human_Run',
+      crouch: 'Human_CrouchWalk',
+      reload: 'Human_Reload',
+      bow: 'Human_BowDraw',
+      death: 'Human_Death'
+    },
     visual: {
-      armorTint: 0x4b5743,
+      armorTint: 0x2c4254,
       accentColor: 0xc9a24b,
       visorColor: 0x3a9bd5,
+      sleeveColorHex: 0x2c4254,
+      gloveColorHex: 0x1a1d22,
       kitStyle: 'recon'
     }
   },
@@ -131,12 +157,25 @@ export const SURVIVORS: SurvivorProfile[] = [
     staggerResist: 0.25,
     recoilMult: 1.0,
     bleedImmune: false,
-    modelUrl: 'assets/models/soldier.glb',
-    clipMap: { idle: 'Idle', walk: 'Walk', run: 'Run' },
+    modelUrl: 'assets/models/elena_breacher.glb',
+    modelScale: 1.24,
+    sleeveColorHex: 0x2e2a2e,
+    gloveColorHex: 0x1f1c1d,
+    clipMap: {
+      idle: 'Human_Idle',
+      walk: 'Human_Walk',
+      run: 'Human_Run',
+      crouch: 'Human_CrouchWalk',
+      reload: 'Human_Reload',
+      bow: 'Human_BowDraw',
+      death: 'Human_Death'
+    },
     visual: {
-      armorTint: 0x2f3b3f,
-      accentColor: 0xd99b26,
+      armorTint: 0x2e2a2e,
+      accentColor: 0xf4c425,
       visorColor: 0x44ff77,
+      sleeveColorHex: 0x2e2a2e,
+      gloveColorHex: 0x1f1c1d,
       kitStyle: 'cbrn'
     }
   },
@@ -171,12 +210,25 @@ export const SURVIVORS: SurvivorProfile[] = [
     staggerResist: 0.0,
     recoilMult: 0.92,
     bleedImmune: false,
-    modelUrl: 'assets/models/soldier.glb',
-    clipMap: { idle: 'Idle', walk: 'Walk', run: 'Run' },
+    modelUrl: 'assets/models/leo_scout.glb',
+    modelScale: 1.04,
+    sleeveColorHex: 0x1b1f26,
+    gloveColorHex: 0x14161a,
+    clipMap: {
+      idle: 'Human_Idle',
+      walk: 'Human_Walk',
+      run: 'Human_Run',
+      crouch: 'Human_CrouchWalk',
+      reload: 'Human_Reload',
+      bow: 'Human_BowDraw',
+      death: 'Human_Death'
+    },
     visual: {
-      armorTint: 0x2a2f36,
+      armorTint: 0x1b1f26,
       accentColor: 0x5c809e,
       visorColor: 0x77d4ff,
+      sleeveColorHex: 0x1b1f26,
+      gloveColorHex: 0x14161a,
       kitStyle: 'stealth'
     }
   },
@@ -211,12 +263,25 @@ export const SURVIVORS: SurvivorProfile[] = [
     staggerResist: 0.1,
     recoilMult: 1.0,
     bleedImmune: true,
-    modelUrl: 'assets/models/soldier.glb',
-    clipMap: { idle: 'Idle', walk: 'Walk', run: 'Run' },
+    modelUrl: 'assets/models/talia_hazmat.glb',
+    modelScale: 1.01,
+    sleeveColorHex: 0xdce4ec,
+    gloveColorHex: 0x1fa6a8,
+    clipMap: {
+      idle: 'Human_Idle',
+      walk: 'Human_Walk',
+      run: 'Human_Run',
+      crouch: 'Human_CrouchWalk',
+      reload: 'Human_Reload',
+      bow: 'Human_BowDraw',
+      death: 'Human_Death'
+    },
     visual: {
-      armorTint: 0x767f85,
+      armorTint: 0xdce4ec,
       accentColor: 0x2ec4b6,
       visorColor: 0x2ec4b6,
+      sleeveColorHex: 0xdce4ec,
+      gloveColorHex: 0x1fa6a8,
       kitStyle: 'medic'
     }
   },
@@ -251,12 +316,25 @@ export const SURVIVORS: SurvivorProfile[] = [
     staggerResist: 0.75,
     recoilMult: 0.9,
     bleedImmune: false,
-    modelUrl: 'assets/models/soldier.glb',
-    clipMap: { idle: 'Idle', walk: 'Walk', run: 'Run' },
+    modelUrl: 'assets/models/jax_eod.glb',
+    modelScale: 1.07,
+    sleeveColorHex: 0x4b4f54,
+    gloveColorHex: 0x22201e,
+    clipMap: {
+      idle: 'Human_Idle',
+      walk: 'Human_Walk',
+      run: 'Human_Run',
+      crouch: 'Human_CrouchWalk',
+      reload: 'Human_Reload',
+      bow: 'Human_BowDraw',
+      death: 'Human_Death'
+    },
     visual: {
-      armorTint: 0x3b3832,
-      accentColor: 0xd96b27,
+      armorTint: 0x4b4f54,
+      accentColor: 0xe67e22,
       visorColor: 0xff9f38,
+      sleeveColorHex: 0x4b4f54,
+      gloveColorHex: 0x22201e,
       kitStyle: 'heavy'
     }
   }

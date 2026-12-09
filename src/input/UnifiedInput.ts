@@ -12,6 +12,10 @@ export interface UnifiedInputState {
   mouseNdcX: number;
   mouseNdcY: number;
   firing: boolean;
+  /** Alias of firing for combat/aim controllers (true when right primary OR left hip-fire is held). */
+  firePressed: boolean;
+  /** True when Mobile Left Hip-Fire button is held (fires instant hip-fire without 1-Tap ADS!). */
+  hipFirePressed: boolean;
   fireJustPressed: boolean;
   ads: boolean;
   sprint: boolean;
@@ -44,11 +48,11 @@ export interface UnifiedInputState {
 
 /**
  * Unified W3C Standard Gamepad + Mobile Multi-Touch + Desktop Keyboard & Mouse (Pointer Lock) Input Layer.
- * - Auto-hiding icon-only touch controls on touchscreens when no physical gamepad is connected.
+ * - Separate Hip-Fire Sensitivity (0.4x–2.2x) and ADS Sensitivity (0.25x–1.5x, default 0.55x).
+ * - Exposes `firePressed` and `hipFirePressed` (instant hip-fire on left shoot button) for 1-Tap ADS Fire.
+ * - Auto-hiding CODM/PUBG/Free Fire multi-touch controls with dynamic floating stick & auto-sprint lock.
  * - Fresh per-frame navigator.getGamepads() polling (Chromium static snapshot fix).
- * - prevButtons[17] single-frame edge detection.
  * - Scaled radial deadzone (inner 0.14, outer 0.95) + exponential aim curve (exp 2.2).
- * - Trigger threshold > 0.25 for wired & binary Bluetooth triggers.
  * - Desktop Pointer Lock ({ unadjustedMovement: true }), skipped on mobile Chrome.
  */
 export class UnifiedInput {
@@ -64,10 +68,12 @@ export class UnifiedInput {
   public outerDeadzone = 0.95;
   public aimCurveExponent = 2.2;
   public sensitivityMultiplier = 1.0;
+  public adsSensitivityMultiplier = 0.55;
   public mouseSensitivity = 0.0022;
   public touchLookSensitivity = 0.0056;
   public gamepadSensitivity = 2.65;
   public adsFrictionActive = false;
+  public externalAdsActive = false;
 
   private readonly baseMouseSensitivity = 0.0022;
   private readonly baseTouchLookSensitivity = 0.0056;
@@ -84,6 +90,7 @@ export class UnifiedInput {
   private mouseNdcX = 0;
   private mouseNdcY = 0;
   private wheelSwap = false;
+  private pendingInteract = false;
 
   private activePadIndex = -1;
   private prevButtons = new Array<boolean>(18).fill(false);
@@ -101,6 +108,8 @@ export class UnifiedInput {
     mouseNdcX: 0,
     mouseNdcY: 0,
     firing: false,
+    firePressed: false,
+    hipFirePressed: false,
     fireJustPressed: false,
     ads: false,
     sprint: false,
@@ -134,31 +143,64 @@ export class UnifiedInput {
     this.canvas = canvas;
     this.isMobileBrowser = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
     this.touch = new TouchControls();
+    this.touch.setHipSensitivity(this.sensitivityMultiplier);
+    this.touch.setAdsSensitivity(this.adsSensitivityMultiplier);
     if (this.isMobileBrowser && this.touch.isTouchCapable) {
       this.activeDevice = 'touch';
     }
     this.bindEvents();
   }
 
+  /** Sets Hip-Fire / Look sensitivity multiplier (0.4x – 2.2x). */
   public setSensitivity(mult: number): void {
     const clamped = Math.max(0.4, Math.min(2.2, mult));
     this.sensitivityMultiplier = clamped;
     this.mouseSensitivity = this.baseMouseSensitivity * clamped;
     this.touchLookSensitivity = this.baseTouchLookSensitivity * clamped;
     this.gamepadSensitivity = this.baseGamepadSensitivity * clamped;
+    this.touch.setHipSensitivity(clamped);
+  }
+
+  /** Sets ADS / Scoped sensitivity multiplier (0.25x – 1.5x, default 0.55x). */
+  public setAdsSensitivity(mult: number): void {
+    const clamped = Math.max(0.25, Math.min(1.5, mult));
+    this.adsSensitivityMultiplier = clamped;
+    this.touch.setAdsSensitivity(clamped);
+  }
+
+  /** Allows PlayerController to report 1-Tap ADS Fire active state so ADS sensitivity applies seamlessly. */
+  public setExternalAdsState(active: boolean): void {
+    this.externalAdsActive = active;
+  }
+
+  /** Triggers a single-frame interactJustPressed edge (used by mobile contextual Interact pill). */
+  public triggerInteract(): void {
+    this.pendingInteract = true;
+  }
+
+  /** Suspends live touch combat controls while CustomHudEditor is open. */
+  public setHudEditing(editing: boolean): void {
+    this.touch.setEditingMode(editing);
+    if (editing) {
+      this.resetTransientStates();
+    }
   }
 
   public resetTransientStates(): void {
     this.crouchToggled = false;
     this.wheelSwap = false;
+    this.pendingInteract = false;
     this.mouseDeltaX = 0;
     this.mouseDeltaY = 0;
+    this.externalAdsActive = false;
     this.keyJustPressed.clear();
     this.mouseJustPressed.clear();
     this.touch.resetAllTouches();
     this.state.crouch = false;
     this.state.ads = false;
     this.state.firing = false;
+    this.state.firePressed = false;
+    this.state.hipFirePressed = false;
     this.state.sprint = false;
   }
 
@@ -167,7 +209,7 @@ export class UnifiedInput {
   }
 
   public requestPointerLockSafe(): void {
-    // Blueprint rule: skip Pointer Lock on mobile Chrome (plays purely on Bluetooth/USB Gamepad)
+    // Blueprint rule: skip Pointer Lock on mobile Chrome (plays on Touch or Bluetooth/USB Gamepad)
     if (this.isMobileBrowser) return;
     if (document.pointerLockElement === this.canvas) return;
     try {
@@ -440,7 +482,7 @@ export class UnifiedInput {
         return now && !was;
       };
 
-      // W3C Standard Gamepad Mapping (Section 8 table)
+      // W3C Standard Gamepad Mapping
       padJumpEdge = edge(0); // A / Cross
       padCrouchEdge = edge(1); // B / Circle
       padReloadEdge = edge(2); // X / Square
@@ -500,28 +542,16 @@ export class UnifiedInput {
     s.moveX = mx;
     s.moveY = my;
 
-    // ADS friction (~35% damping) applies ONLY to gamepad aiming (never mouse)
-    const padFriction = this.adsFrictionActive && (padAds || Math.abs(padAimX) > 0.01) ? 0.65 : 1.0;
-    s.aimDeltaX =
-      this.mouseDeltaX * this.mouseSensitivity +
-      t.aimDeltaX * this.touchLookSensitivity +
-      padAimX * this.gamepadSensitivity * padFriction * dt;
-    s.aimDeltaY =
-      this.mouseDeltaY * this.mouseSensitivity +
-      t.aimDeltaY * this.touchLookSensitivity +
-      padAimY * this.gamepadSensitivity * padFriction * dt;
-    s.aimStickX = Math.abs(padAimX) > Math.abs(t.aimStickX) ? padAimX : t.aimStickX;
-    s.aimStickY = Math.abs(padAimY) > Math.abs(t.aimStickY) ? padAimY : t.aimStickY;
-    s.mouseNdcX = this.mouseNdcX;
-    s.mouseNdcY = this.mouseNdcY;
-
-    s.firing = this.mouseButtons.has(0) || padFire || t.firing;
+    // Resolve firing, hip-fire, sprint, reload, and ADS BEFORE scaling look deltas by ADS sensitivity!
+    const isFiring = this.mouseButtons.has(0) || padFire || t.firing;
+    s.firing = isFiring;
+    s.firePressed = isFiring;
+    s.hipFirePressed = t.hipFirePressed && !t.primaryFirePressed;
     s.fireJustPressed = this.mouseJustPressed.has(0) || padFireEdge || t.fireJustPressed;
     s.sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || padSprint || t.sprint;
     s.crouch = this.crouchToggled;
 
     s.reloadJustPressed = this.keyJustPressed.has('KeyR') || padReloadEdge || t.reloadJustPressed;
-    // Automatically cancel mobile toggled ADS when sprinting or initiating reload
     let touchAds = t.ads;
     if (touchAds && (s.sprint || s.reloadJustPressed)) {
       this.touch.cancelAds();
@@ -529,7 +559,26 @@ export class UnifiedInput {
     }
     s.ads = this.mouseButtons.has(2) || padAds || touchAds;
 
-    s.interactJustPressed = this.keyJustPressed.has('KeyE') || padReloadEdge || t.reloadJustPressed;
+    // Separate Hip-Fire vs ADS Sensitivity scaling (smooth precision when scoped!)
+    const adsScale = s.ads || this.externalAdsActive ? this.adsSensitivityMultiplier : 1.0;
+    // Gamepad sticky friction (~35% damping) applies ONLY to gamepad aiming (never mouse)
+    const padFriction = this.adsFrictionActive && (padAds || Math.abs(padAimX) > 0.01) ? 0.65 : 1.0;
+
+    s.aimDeltaX =
+      this.mouseDeltaX * this.mouseSensitivity * adsScale +
+      t.aimDeltaX * this.touchLookSensitivity * adsScale +
+      padAimX * this.gamepadSensitivity * adsScale * padFriction * dt;
+    s.aimDeltaY =
+      this.mouseDeltaY * this.mouseSensitivity * adsScale +
+      t.aimDeltaY * this.touchLookSensitivity * adsScale +
+      padAimY * this.gamepadSensitivity * adsScale * padFriction * dt;
+    s.aimStickX = Math.abs(padAimX) > Math.abs(t.aimStickX) ? padAimX : t.aimStickX;
+    s.aimStickY = Math.abs(padAimY) > Math.abs(t.aimStickY) ? padAimY : t.aimStickY;
+    s.mouseNdcX = this.mouseNdcX;
+    s.mouseNdcY = this.mouseNdcY;
+
+    s.interactJustPressed =
+      this.keyJustPressed.has('KeyE') || padReloadEdge || t.reloadJustPressed || this.pendingInteract;
     s.jumpJustPressed = this.keyJustPressed.has('Space') || padJumpEdge || t.jumpJustPressed;
     s.selectSlot0JustPressed = this.keyJustPressed.has('Digit1');
     s.selectSlot1JustPressed = this.keyJustPressed.has('Digit2');
@@ -540,7 +589,8 @@ export class UnifiedInput {
     s.flashlightJustPressed = this.keyJustPressed.has('KeyT') || padLightEdge || t.flashlightJustPressed;
     s.perkJustPressed = this.keyJustPressed.has('KeyQ') || padPerkEdge || t.perkJustPressed;
     s.healJustPressed = this.keyJustPressed.has('KeyH') || padHealEdge || t.healJustPressed;
-    s.pauseJustPressed = this.keyJustPressed.has('KeyP') || this.keyJustPressed.has('Escape') || padPauseEdge || t.pauseJustPressed;
+    s.pauseJustPressed =
+      this.keyJustPressed.has('KeyP') || this.keyJustPressed.has('Escape') || padPauseEdge || t.pauseJustPressed;
     s.mapJustPressed = this.keyJustPressed.has('Tab') || padMapEdge;
 
     s.menuLeft = menuL || this.keyJustPressed.has('ArrowLeft');
@@ -557,6 +607,7 @@ export class UnifiedInput {
     this.mouseDeltaX = 0;
     this.mouseDeltaY = 0;
     this.wheelSwap = false;
+    this.pendingInteract = false;
     this.keyJustPressed.clear();
     this.mouseJustPressed.clear();
 
@@ -567,6 +618,7 @@ export class UnifiedInput {
     fire: string;
     ads: string;
     reload: string;
+    interact: string;
     flare: string;
     melee: string;
     cam: string;
@@ -580,13 +632,14 @@ export class UnifiedInput {
         fire: 'FIRE+DRAG',
         ads: 'SCOPE',
         reload: 'RLD',
+        interact: 'TAP',
         flare: 'FLARE',
         melee: 'KNIFE',
         cam: 'CAM',
         perk: 'PERK',
         heal: 'MED',
         light: 'LIGHT',
-        pause: '❚❚'
+        pause: '⚙'
       };
     }
     if (this.activeDevice === 'playstation') {
@@ -594,6 +647,7 @@ export class UnifiedInput {
         fire: 'R2',
         ads: 'L2',
         reload: '□',
+        interact: '□',
         flare: 'L1',
         melee: 'R1',
         cam: 'R3',
@@ -608,6 +662,7 @@ export class UnifiedInput {
         fire: 'RT',
         ads: 'LT',
         reload: 'X',
+        interact: 'X',
         flare: 'LB',
         melee: 'RB',
         cam: 'R3',
@@ -621,6 +676,7 @@ export class UnifiedInput {
       fire: 'LMB',
       ads: 'RMB',
       reload: 'R',
+      interact: 'E',
       flare: 'G',
       melee: 'F',
       cam: 'V',

@@ -15,12 +15,29 @@ interface ExtendedDirectorViewMinimapFields {
   convoyPos?: { x: number; z: number };
 }
 
+interface MinimapTerminalLike {
+  id?: string;
+  kind?: string;
+  position: { x: number; z: number };
+  activated?: boolean;
+}
+
+interface MinimapTransitGateLike {
+  position: { x: number; z: number };
+  unlocked?: boolean;
+}
+
+interface ExtendedArenaMinimapFields {
+  terminals?: readonly MinimapTerminalLike[];
+  transitGate?: MinimapTransitGateLike | null;
+}
+
 /**
  * Zero-GPU-Overhead HTML5 Canvas 2D Circular Tactical Radar Minimap.
  * Dynamically pre-bakes any arena's static footprint (Sector 7, Ward 5 Hospital, Sektor-9 Factory)
- * ONCE into an offscreen 168x168 canvas via rebuild(arena), then plots live barrels, acoustic rings,
- * pickups, beacons, Purge vision cones, Infected clusters, and pulsing Boss diamonds with ZERO
- * per-frame heap allocations (never spawns a second 3D camera pass!).
+ * ONCE into an offscreen 168x168 canvas via rebuild(arena), then plots live barrels, terminals,
+ * transit gates, acoustic rings, pickups, beacons, Purge vision cones, Infected clusters, and
+ * pulsing Boss diamonds with ZERO per-frame heap allocations (never spawns a second 3D camera pass!).
  */
 export class CircularMinimap {
   private canvas: HTMLCanvasElement;
@@ -340,7 +357,7 @@ export class CircularMinimap {
     // 2. Extraction / Uplink / Helipad Beacon & Convoy Distress Beacon
     const lzPos = dirExt.helipadPos ?? this.arena.helipadCenter;
     const drivesReady =
-      (v.mode === 'scavenge_extraction' || v.mode === 'story_escape') &&
+      (v.mode === 'scavenge_extraction' || v.mode === 'story_escape' || v.mode === 'story_campaign') &&
       v.bioDrivesTotal > 0 &&
       v.bioDrivesCollected >= v.bioDrivesTotal;
     if (lzPos && (v.extractionActive || v.uplinkActive || drivesReady)) {
@@ -355,6 +372,109 @@ export class CircularMinimap {
       ctx.beginPath();
       ctx.arc(lx, ly, ringR, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // 2b. Interactive Objective Terminals (Pulsing Cyan/Amber Diamonds -> Dim Green When Hacked)
+    const arenaExt = this.arena as ArenaData & ExtendedArenaMinimapFields;
+    const terminals = arenaExt.terminals;
+    if (terminals && terminals.length > 0) {
+      const termPulse = (timeSec * 1.6) % 1;
+      const haloAlpha = ((1 - termPulse) * 0.78).toFixed(2);
+      const haloR = 4.2 + termPulse * 5.8;
+      for (let i = 0; i < terminals.length; i++) {
+        const term = terminals[i];
+        const tx = this.worldToPxX(term.position.x);
+        const ty = this.worldToPxY(term.position.z);
+
+        if (term.activated) {
+          const r = 2.8;
+          ctx.fillStyle = 'rgba(60, 214, 124, 0.52)';
+          ctx.strokeStyle = 'rgba(12, 24, 18, 0.75)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(tx, ty - r);
+          ctx.lineTo(tx + r, ty);
+          ctx.lineTo(tx, ty + r);
+          ctx.lineTo(tx - r, ty);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          const isAmber = term.kind === 'breaker' || term.kind === 'jammer';
+          ctx.strokeStyle = isAmber
+            ? `rgba(255, 192, 56, ${haloAlpha})`
+            : `rgba(54, 224, 255, ${haloAlpha})`;
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          ctx.arc(tx, ty, haloR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          const r = 3.8;
+          ctx.fillStyle = isAmber ? '#ffbe38' : '#36e0ff';
+          ctx.strokeStyle = '#0d1318';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(tx, ty - r);
+          ctx.lineTo(tx + r, ty);
+          ctx.lineTo(tx, ty + r);
+          ctx.lineTo(tx - r, ty);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(tx, ty, 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // 2c. Sector Transit Gate (Pulsing Red When Locked -> Bright Emerald Pulsing Gateway Arrow When Unlocked!)
+    const gate = arenaExt.transitGate;
+    if (gate && gate.position) {
+      const gx = this.worldToPxX(gate.position.x);
+      const gy = this.worldToPxY(gate.position.z);
+      const gatePulse = (timeSec * 1.75) % 1;
+      const gateAlpha = ((1 - gatePulse) * 0.92).toFixed(2);
+
+      if (gate.unlocked) {
+        ctx.strokeStyle = `rgba(56, 248, 138, ${gateAlpha})`;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 5.5 + gatePulse * 11, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Pointing gateway arrow oriented outward from arena center
+        const dirAng = Math.atan2(gy - s * 0.5, gx - s * 0.5);
+        ctx.save();
+        ctx.translate(gx, gy);
+        ctx.rotate(dirAng);
+        ctx.fillStyle = '#3ef88c';
+        ctx.strokeStyle = '#08180e';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(6.2, 0);
+        ctx.lineTo(-3.4, -4.6);
+        ctx.lineTo(-1.4, 0);
+        ctx.lineTo(-3.4, 4.6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.strokeStyle = `rgba(236, 60, 52, ${((1 - gatePulse) * 0.72).toFixed(2)})`;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.arc(gx, gy, 4.8 + gatePulse * 5.2, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#e54038';
+        ctx.strokeStyle = '#140c0c';
+        ctx.lineWidth = 1.1;
+        ctx.fillRect(gx - 3.2, gy - 3.2, 6.4, 6.4);
+        ctx.strokeRect(gx - 3.2, gy - 3.2, 6.4, 6.4);
+      }
     }
 
     const convoyActive = Boolean(dirExt.convoyEventActive || v.convoyEventActive);
