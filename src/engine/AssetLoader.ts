@@ -55,11 +55,24 @@ const GLOCK_SOCKET_POS = new THREE.Vector3(0.048, 0.072, 0.008);
 const SHIELD_GLOCK_SOCKET_POS = new THREE.Vector3(0.075, 0.125, 0.019);
 const SHIELD_GLOCK_SOCKET_ROT = new THREE.Euler(-1.127, 0.104, -1.742, 'XYZ');
 
-/** Meter-scale LeftHand socket transforms for Leo's Compound Bow (carry vs full-draw stance) */
-const BOW_CARRY_POS = new THREE.Vector3(0.01, 0.085, 0.015);
-const BOW_CARRY_ROT = new THREE.Euler(-1.55, -0.68, -3.08, 'XYZ');
-const BOW_DRAW_POS = new THREE.Vector3(0.01, 0.085, 0.015);
-const BOW_DRAW_ROT = new THREE.Euler(-1.68, 0.18, 0.86, 'XYZ');
+/** Meter-scale LeftHand palm grip offset for Leo's Compound Bow (upright alignment solved dynamically in actor space) */
+const BOW_GRIP_LOCAL_POS = new THREE.Vector3(0.014, 0.072, 0.018);
+
+export interface PreAimQuatCache {
+  spine: THREE.Quaternion;
+  spine2: THREE.Quaternion;
+  head: THREE.Quaternion;
+  leftArm: THREE.Quaternion;
+  leftForeArm: THREE.Quaternion;
+  leftHand: THREE.Quaternion;
+  rightArm: THREE.Quaternion;
+  rightForeArm: THREE.Quaternion;
+}
+
+export interface PreZombieQuatCache {
+  head: THREE.Quaternion;
+  spine2: THREE.Quaternion;
+}
 
 export interface PBRTextureSet {
   diff: THREE.Texture;
@@ -119,6 +132,45 @@ export interface RiggedActorInstance {
   hitFlashActive?: HitFlashVariant | null;
   ventMesh?: THREE.Mesh;
   ventCoreMesh?: THREE.Mesh;
+  /** Cached pre-aim bone quaternions guaranteeing 100% idempotent aim offsets (prevents spine drift under Pause/HUD Editor/Deploy). */
+  _preAimQuats: PreAimQuatCache;
+  /** True while additive tactical aim pose is currently applied on top of `_preAimQuats`. */
+  _aimPoseApplied: boolean;
+  /** Cached pre-hunch bone quaternions for zombie organic head/spine offsets. */
+  _preZombieQuats: PreZombieQuatCache;
+  /** True while additive zombie hunch pose is currently applied on top of `_preZombieQuats`. */
+  _zombiePoseApplied: boolean;
+}
+
+export type RiggedActor = RiggedActorInstance;
+
+/**
+ * Restores cached pre-aim bone quaternions before mixer evaluation or consecutive `applyTacticalAimPose` calls,
+ * making cumulative 180-degree spine/head drift mathematically impossible under Pause, HUD Editor, or Deploy Menu.
+ */
+export function restorePreAimPose(rig: RiggedActorInstance | null | undefined): void {
+  if (!rig || !rig._aimPoseApplied) return;
+  const q = rig._preAimQuats;
+  if (rig.spineBone) rig.spineBone.quaternion.copy(q.spine);
+  if (rig.spine2Bone) rig.spine2Bone.quaternion.copy(q.spine2);
+  if (rig.headBone) rig.headBone.quaternion.copy(q.head);
+  if (rig.leftArmBone) rig.leftArmBone.quaternion.copy(q.leftArm);
+  if (rig.leftForeArmBone) rig.leftForeArmBone.quaternion.copy(q.leftForeArm);
+  if (rig.leftHandBone) rig.leftHandBone.quaternion.copy(q.leftHand);
+  if (rig.rightArmBone) rig.rightArmBone.quaternion.copy(q.rightArm);
+  if (rig.rightForeArmBone) rig.rightForeArmBone.quaternion.copy(q.rightForeArm);
+  rig._aimPoseApplied = false;
+}
+
+/**
+ * Restores cached pre-hunch bone quaternions on infected actors before mixer evaluation or consecutive hunch calls.
+ */
+export function restorePreZombiePose(rig: RiggedActorInstance | null | undefined): void {
+  if (!rig || !rig._zombiePoseApplied) return;
+  const q = rig._preZombieQuats;
+  if (rig.headBone) rig.headBone.quaternion.copy(q.head);
+  if (rig.spine2Bone) rig.spine2Bone.quaternion.copy(q.spine2);
+  rig._zombiePoseApplied = false;
 }
 
 export interface HumanDecorationResult {
@@ -167,6 +219,13 @@ const _shieldLocalMat = new THREE.Matrix4();
 const _shieldPos = new THREE.Vector3();
 const _shieldQuat = new THREE.Quaternion();
 const _shieldScale = new THREE.Vector3();
+
+// Zero-allocation scratch objects for keeping Leo's Compound Bow strictly upright & forward-aimed in LeftHand
+const _bowRootWorldQ = new THREE.Quaternion();
+const _bowHandWorldQ = new THREE.Quaternion();
+const _bowDesiredActorQ = new THREE.Quaternion();
+const _bowDesiredWorldQ = new THREE.Quaternion();
+const _bowAimEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 
 /**
  * Transforms a primitive BufferGeometry cleanly before merging into 1 draw call.
@@ -1101,7 +1160,7 @@ export class AssetLoader {
       const invScale = 1 / Math.max(0.1, baseScale);
       weaponSocket = new THREE.Group();
       weaponSocket.name = 'weaponSocket';
-      weaponSocket.scale.setScalar(invScale);
+      weaponSocket.scale.set(invScale, invScale, invScale);
       weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
       weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
       (rightHandBone as THREE.Bone).add(weaponSocket);
@@ -1169,6 +1228,21 @@ export class AssetLoader {
     let oneShotActive = false;
     let desiredLoopAction: ActorActionName = 'idle';
 
+    const _preAimQuats: PreAimQuatCache = {
+      spine: new THREE.Quaternion(),
+      spine2: new THREE.Quaternion(),
+      head: new THREE.Quaternion(),
+      leftArm: new THREE.Quaternion(),
+      leftForeArm: new THREE.Quaternion(),
+      leftHand: new THREE.Quaternion(),
+      rightArm: new THREE.Quaternion(),
+      rightForeArm: new THREE.Quaternion()
+    };
+    const _preZombieQuats: PreZombieQuatCache = {
+      head: new THREE.Quaternion(),
+      spine2: new THREE.Quaternion()
+    };
+
     const actor: RiggedActorInstance = {
       root,
       model: cloned,
@@ -1191,6 +1265,8 @@ export class AssetLoader {
         const isOneShot = isDeath || loopOnce === true || (loopOnce === undefined && (key === 'attack' || key === 'roar'));
 
         if (isDeath) {
+          restorePreAimPose(actor);
+          restorePreZombiePose(actor);
           actor.isDeadAnim = true;
           oneShotActive = true;
           const prev = actor.activeAction;
@@ -1272,7 +1348,24 @@ export class AssetLoader {
       hasShield: false,
       visorMerged: false,
       sourceDiffuseMap,
-      hitFlashActive: null
+      hitFlashActive: null,
+      _preAimQuats,
+      _aimPoseApplied: false,
+      _preZombieQuats,
+      _zombiePoseApplied: false
+    };
+
+    // Automatically restore cached pre-aim / pre-zombie bone quaternions right before EVERY mixer.update(dt),
+    // guaranteeing zero cumulative bone drift even when mixer.update(0) runs during HUD Editor, Pause, or Deploy!
+    const origMixerUpdate = mixer.update.bind(mixer);
+    mixer.update = (deltaTime: number) => {
+      if (actor._aimPoseApplied) {
+        restorePreAimPose(actor);
+      }
+      if (actor._zombiePoseApplied) {
+        restorePreZombiePose(actor);
+      }
+      return origMixerUpdate(deltaTime);
     };
 
     // Smoothly return to desired locomotion loop when a non-death one-shot ('attack' / 'roar' / 'reload') completes
@@ -1370,26 +1463,38 @@ export class AssetLoader {
         xformGeom(new THREE.BoxGeometry(0.046, 0.125, 0.065), 0, -0.026, -0.35, 0.06, 0, 0, POLYMER)
       );
     } else if (weaponId === 'compound_bow') {
+      // Strictly 1.040m world height (upper cam top +0.520m, lower cam bottom -0.520m),
+      // ergonomic palm grip centered at (0, 0, 0), limbs sweeping backward to cams at z = -0.150,
+      // bowstring at z = -0.194, and right-handed archer arrow/sight on inner side (x = -0.022) nocked flush on string!
       parts.push(
-        xformGeom(new THREE.BoxGeometry(0.032, 0.20, 0.054), 0, -0.04, 0.02, 0, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.034, 0.18, 0.046), 0, 0.14, 0.035, 0.14, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.034, 0.18, 0.046), 0, -0.20, 0.015, -0.14, 0, 0, STEEL),
-        xformGeom(new THREE.TorusGeometry(0.032, 0.007, 6, 12), 0.032, 0.065, 0.09, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.010, 0.012, 0.24, 8), 0, -0.085, 0.16, Math.PI / 2, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.018, 0.018, 0.045, 8), 0, -0.085, 0.28, Math.PI / 2, 0, 0, BRASS),
-        xformGeom(new THREE.BoxGeometry(0.012, 0.34, 0.036), -0.016, 0.34, -0.075, -0.52, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.012, 0.34, 0.036), 0.016, 0.34, -0.075, -0.52, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.012, 0.34, 0.036), -0.016, -0.38, -0.075, 0.52, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.012, 0.34, 0.036), 0.016, -0.38, -0.075, 0.52, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.056, 0.056, 0.022, 12), 0, 0.48, -0.16, 0, 0, Math.PI / 2, BRASS),
-        xformGeom(new THREE.CylinderGeometry(0.056, 0.056, 0.022, 12), 0, -0.52, -0.16, 0, 0, Math.PI / 2, BRASS),
-        xformGeom(new THREE.CylinderGeometry(0.0035, 0.0035, 1.00, 6), 0, -0.02, -0.21, 0, 0, 0, 0xd8dce2),
-        xformGeom(new THREE.CylinderGeometry(0.003, 0.003, 0.96, 6), -0.014, -0.02, -0.15, 0, 0, 0, 0x565d66),
-        xformGeom(new THREE.CylinderGeometry(0.003, 0.003, 0.96, 6), 0.014, -0.02, -0.15, 0, 0, 0, 0x565d66),
-        xformGeom(new THREE.CylinderGeometry(0.0055, 0.0055, 0.72, 6), 0.022, 0.026, 0.16, Math.PI / 2, 0, 0, 0x1e2228),
-        xformGeom(new THREE.ConeGeometry(0.015, 0.058, 4), 0.022, 0.026, 0.54, Math.PI / 2, 0, 0, 0x9aa4b0),
-        xformGeom(new THREE.BoxGeometry(0.028, 0.004, 0.068), 0.022, 0.026, -0.14, 0, 0, 0, FLETCH),
-        xformGeom(new THREE.BoxGeometry(0.004, 0.028, 0.068), 0.022, 0.026, -0.14, 0, 0, 0, FLETCH)
+        // Ergonomic polymer palm grip centered at (0, 0, 0.008)
+        xformGeom(new THREE.BoxGeometry(0.028, 0.16, 0.044), 0, 0.0, 0.008, 0, 0, 0, POLYMER),
+        // Machined upper & lower CNC riser struts
+        xformGeom(new THREE.BoxGeometry(0.030, 0.17, 0.040), 0, 0.145, 0.020, 0.12, 0, 0, STEEL),
+        xformGeom(new THREE.BoxGeometry(0.030, 0.17, 0.040), 0, -0.145, 0.016, -0.12, 0, 0, STEEL),
+        // Sight ring mounted cleanly on archer sighting side (-X) above arrow shelf
+        xformGeom(new THREE.TorusGeometry(0.026, 0.0055, 6, 12), -0.024, 0.072, 0.068, 0, 0, 0, DARK_STEEL),
+        // Forward vibration stabilizer rod + brass end damper
+        xformGeom(new THREE.CylinderGeometry(0.009, 0.011, 0.22, 8), 0, -0.088, 0.135, Math.PI / 2, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.016, 0.016, 0.040, 8), 0, -0.088, 0.250, Math.PI / 2, 0, 0, BRASS),
+        // Dual split swept carbon upper & lower limbs
+        xformGeom(new THREE.BoxGeometry(0.010, 0.30, 0.032), -0.014, 0.335, -0.068, -0.50, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.BoxGeometry(0.010, 0.30, 0.032), 0.014, 0.335, -0.068, -0.50, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.BoxGeometry(0.010, 0.30, 0.032), -0.014, -0.335, -0.068, 0.50, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.BoxGeometry(0.010, 0.30, 0.032), 0.014, -0.335, -0.068, 0.50, 0, 0, DARK_STEEL),
+        // Twin anodized brass eccentric cams (r = 0.048 at y = ±0.472 -> exact total height 1.040m!)
+        xformGeom(new THREE.CylinderGeometry(0.048, 0.048, 0.020, 12), 0, 0.472, -0.150, 0, 0, Math.PI / 2, BRASS),
+        xformGeom(new THREE.CylinderGeometry(0.048, 0.048, 0.020, 12), 0, -0.472, -0.150, 0, 0, Math.PI / 2, BRASS),
+        // Taut silver bowstring spanning cam-to-cam at z = -0.194
+        xformGeom(new THREE.CylinderGeometry(0.0032, 0.0032, 0.944, 6), 0, 0, -0.194, 0, 0, 0, 0xd8dce2),
+        // Twin dark power cables behind riser
+        xformGeom(new THREE.CylinderGeometry(0.0026, 0.0026, 0.91, 6), -0.012, 0, -0.145, 0, 0, 0, 0x565d66),
+        xformGeom(new THREE.CylinderGeometry(0.0026, 0.0026, 0.91, 6), 0.012, 0, -0.145, 0, 0, 0, 0x565d66),
+        // Carbon hunting arrow on inner archer rest (-X = -0.020): nock flush on string (z = -0.194) -> broadhead tip (z = +0.55)
+        xformGeom(new THREE.CylinderGeometry(0.0048, 0.0048, 0.72, 6), -0.020, 0.042, 0.166, Math.PI / 2, 0, 0, 0x1e2228),
+        xformGeom(new THREE.ConeGeometry(0.013, 0.054, 4), -0.020, 0.042, 0.548, Math.PI / 2, 0, 0, 0x9aa4b0),
+        xformGeom(new THREE.BoxGeometry(0.024, 0.0035, 0.064), -0.020, 0.042, -0.148, 0, 0, 0, FLETCH),
+        xformGeom(new THREE.BoxGeometry(0.0035, 0.024, 0.064), -0.020, 0.042, -0.148, 0, 0, 0, FLETCH)
       );
     } else if (weaponId === 'glock17_sup') {
       parts.push(
@@ -1460,6 +1565,7 @@ export class AssetLoader {
   public buildWeaponModel(weaponId: WorldWeaponModelId): THREE.Group {
     const g = new THREE.Group();
     g.name = `weapon_${weaponId}`;
+    g.scale.set(1, 1, 1);
     const mesh = new THREE.Mesh(this.getMergedWeaponGeometry(weaponId), this.sharedWeaponMat);
     mesh.castShadow = false;
     mesh.receiveShadow = false;
@@ -1479,7 +1585,11 @@ export class AssetLoader {
         : weaponId === 'remington_700'
         ? 0.96
         : 0.72;
-    muzzle.position.set(0, weaponId === 'remington_700' ? 0.026 : 0.016, muzzleZ);
+    muzzle.position.set(
+      weaponId === 'compound_bow' ? -0.02 : 0,
+      weaponId === 'compound_bow' ? 0.042 : weaponId === 'remington_700' ? 0.026 : 0.016,
+      muzzleZ
+    );
     g.add(muzzle);
     return g;
   }
@@ -1492,14 +1602,25 @@ export class AssetLoader {
     // Apply exact anatomical modelScale so Eve (1.24x -> 1.69m), Jax (1.07x -> 1.83m), etc. always match!
     const s = profile.modelScale ?? 1.0;
     actor.baseScale = s;
-    actor.model.scale.setScalar(s);
+    actor.model.scale.set(s, s, s);
     actor.model.position.y = actor.groundOffsetY * s;
 
-    // Keep weaponSocket strictly 1:1 world-meter scale regardless of character modelScale (fixes Elena 1.24x oversized shotgun!)
+    // Keep weaponSocket strictly 1:1 world-meter scale (absolute .scale.set, NEVER multiplyScalar!)
     if (actor.weaponSocket) {
       const invS = 1 / Math.max(0.1, s);
-      actor.weaponSocket.scale.setScalar(invS);
-      actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invS);
+      actor.weaponSocket.scale.set(invS, invS, invS);
+      if (profile.primaryWeapon === 'compound_bow' && actor.leftHandBone) {
+        if (actor.weaponSocket.parent !== actor.leftHandBone) {
+          actor.leftHandBone.add(actor.weaponSocket);
+        }
+        actor.weaponSocket.position.copy(BOW_GRIP_LOCAL_POS).multiplyScalar(invS);
+      } else {
+        if (actor.rightHandBone && actor.weaponSocket.parent !== actor.rightHandBone) {
+          actor.rightHandBone.add(actor.weaponSocket);
+        }
+        actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invS);
+        actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+      }
     }
 
     // Normalize body material tint to pure 0xffffff so genuine PBR textures (Talia white hazmat + teal gloves,
@@ -1961,7 +2082,15 @@ export class AssetLoader {
   }
 
   /**
-   * Subtle additive upper-body pitch aim adjustment on Spine2 & Head, 1:1 weapon socket alignment,
+   * Restores cached pre-aim bone quaternions on a rigged actor (delegates to exported `restorePreAimPose`).
+   */
+  public restorePreAimPose(rig: RiggedActorInstance | null | undefined): void {
+    restorePreAimPose(rig);
+  }
+
+  /**
+   * 100% idempotent upper-body pitch aim adjustment on Spine2 & Head (clamped strictly to [-0.38, +0.38] rad),
+   * exact 1:1 world-scale weapon socket alignment, world-upright LeftHand Compound Bow orientation,
    * Shield Enforcer dead-vertical ballistic shield + right firing notch stance, and Talia two-handed pistol grip!
    */
   public applyTacticalAimPose(
@@ -1970,7 +2099,28 @@ export class AssetLoader {
     recoilKick: number,
     isCrouching: boolean
   ): void {
-    if (actor.isDeadAnim) return;
+    if (actor.isDeadAnim) {
+      restorePreAimPose(actor);
+      return;
+    }
+
+    // Rock-solid idempotency guard: if mixer.update did not run since the previous call
+    // (or mixer.update(0) was invoked externally), restore pre-aim quaternions BEFORE re-applying!
+    if (actor._aimPoseApplied) {
+      restorePreAimPose(actor);
+    }
+
+    // Snapshot clean pre-aim bone quaternions (zero per-frame heap allocations)
+    const pre = actor._preAimQuats;
+    if (actor.spineBone) pre.spine.copy(actor.spineBone.quaternion);
+    if (actor.spine2Bone) pre.spine2.copy(actor.spine2Bone.quaternion);
+    if (actor.headBone) pre.head.copy(actor.headBone.quaternion);
+    if (actor.leftArmBone) pre.leftArm.copy(actor.leftArmBone.quaternion);
+    if (actor.leftForeArmBone) pre.leftForeArm.copy(actor.leftForeArmBone.quaternion);
+    if (actor.leftHandBone) pre.leftHand.copy(actor.leftHandBone.quaternion);
+    if (actor.rightArmBone) pre.rightArm.copy(actor.rightArmBone.quaternion);
+    if (actor.rightForeArmBone) pre.rightForeArm.copy(actor.rightForeArmBone.quaternion);
+    actor._aimPoseApplied = true;
 
     const invScale = 1 / Math.max(0.1, actor.baseScale || 1.0);
     const isReloading = actor.currentActionName === 'reload';
@@ -1978,46 +2128,20 @@ export class AssetLoader {
     const isBow = Boolean(firstChild && firstChild.name === 'weapon_compound_bow');
     const isPistol = Boolean(firstChild && firstChild.name === 'weapon_glock17_sup');
 
-    // Keep Compound Bow cleanly in LeftHand (archer grip!) and firearms cleanly in RightHand at true 1:1 scale (zero alloc!)
-    if (actor.weaponSocket && actor.rightHandBone && actor.leftHandBone) {
-      actor.weaponSocket.scale.setScalar(invScale);
-      if (isBow) {
-        if (actor.weaponSocket.parent !== actor.leftHandBone) {
-          actor.leftHandBone.add(actor.weaponSocket);
-        }
-        if (actor.currentActionName === 'bow') {
-          actor.weaponSocket.position.copy(BOW_DRAW_POS).multiplyScalar(invScale);
-          actor.weaponSocket.rotation.copy(BOW_DRAW_ROT);
-        } else {
-          actor.weaponSocket.position.copy(BOW_CARRY_POS).multiplyScalar(invScale);
-          actor.weaponSocket.rotation.copy(BOW_CARRY_ROT);
-        }
-      } else {
-        if (actor.weaponSocket.parent !== actor.rightHandBone) {
-          actor.rightHandBone.add(actor.weaponSocket);
-        }
-        if (actor.hasShield && !isReloading) {
-          actor.weaponSocket.position.copy(SHIELD_GLOCK_SOCKET_POS).multiplyScalar(invScale);
-          actor.weaponSocket.rotation.copy(SHIELD_GLOCK_SOCKET_ROT);
-        } else if (isPistol) {
-          actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invScale);
-          actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
-        } else {
-          actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
-          actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
-        }
-      }
-    }
-
-    const p = THREE.MathUtils.clamp(aimPitch, -0.68, 0.68);
+    const safePitch = Number.isFinite(aimPitch) ? aimPitch : 0;
+    const safeRecoil = Number.isFinite(recoilKick) ? THREE.MathUtils.clamp(recoilKick, 0, 0.35) : 0;
+    const p = THREE.MathUtils.clamp(safePitch, -0.68, 0.68);
+    // Strict [-0.38, +0.38] rad clamp makes backward 180-degree spine bend mathematically impossible!
+    const spinePitchDelta = THREE.MathUtils.clamp(-p * 0.42 - safeRecoil * 0.22, -0.38, 0.38);
+    const headPitchDelta = THREE.MathUtils.clamp(-p * 0.28, -0.38, 0.38);
 
     if (actor.spineBone && isCrouching && actor.currentActionName !== 'crouch' && actor.currentActionName !== 'crouch_idle') {
       actor.spineBone.rotation.x += 0.16;
     }
 
     if (actor.spine2Bone && !isReloading) {
-      // Additive pitch tilt + subtle -Y trim so rifle aims dead-center toward +Z target
-      actor.spine2Bone.rotation.x += -p * 0.42 - recoilKick * 0.22;
+      // Additive pitch tilt + subtle -Y trim so weapon aims dead-center toward +Z target
+      actor.spine2Bone.rotation.x += spinePitchDelta;
       if (
         actor.currentActionName === 'idle' ||
         actor.currentActionName === 'walk' ||
@@ -2028,7 +2152,7 @@ export class AssetLoader {
     }
 
     if (actor.headBone && !isReloading) {
-      actor.headBone.rotation.x += -p * 0.28;
+      actor.headBone.rotation.x += headPitchDelta;
     }
 
     // Shield Enforcer: keep left arm behind rear shield brace, right arm + Glock cleanly at right firing notch,
@@ -2065,11 +2189,56 @@ export class AssetLoader {
       actor.leftArmBone.rotation.y += 0.60;
       actor.leftArmBone.rotation.z -= 0.40;
       actor.leftForeArmBone.rotation.z += 0.80;
+    } else if (isBow && !isReloading && actor.currentActionName !== 'bow' && actor.leftHandBone) {
+      // Rotate Leo's bow-holding wrist slightly inward so his left fingers wrap vertically around the riser grip
+      actor.leftHandBone.rotation.y += 0.35;
+    }
+
+    // Keep Compound Bow cleanly in LeftHand (vertical upright archer grip!) and firearms cleanly in RightHand
+    // at absolute 1:1 world-meter scale (NEVER .multiplyScalar() on weaponSocket.scale!)
+    if (actor.weaponSocket && actor.rightHandBone && actor.leftHandBone) {
+      actor.weaponSocket.scale.set(invScale, invScale, invScale);
+      if (firstChild) {
+        firstChild.scale.set(1, 1, 1);
+      }
+      if (isBow) {
+        if (actor.weaponSocket.parent !== actor.leftHandBone) {
+          actor.leftHandBone.add(actor.weaponSocket);
+        }
+        actor.weaponSocket.position.copy(BOW_GRIP_LOCAL_POS).multiplyScalar(invScale);
+
+        // Solve exact world-upright actor-space orientation AFTER spine & arm poses so the curved riser & brass cams
+        // sit vertically upright in front of Leo and the nocked arrow points straight forward along his gaze (+Z)!
+        actor.root.updateWorldMatrix(false, false);
+        actor.leftHandBone.updateWorldMatrix(true, false);
+        actor.root.getWorldQuaternion(_bowRootWorldQ);
+        actor.leftHandBone.getWorldQuaternion(_bowHandWorldQ);
+        const bowPitch = THREE.MathUtils.clamp(-p * 0.65, -0.38, 0.38);
+        const bowCant = actor.currentActionName === 'bow' ? -0.10 : 0.0;
+        _bowAimEuler.set(bowPitch, 0, bowCant, 'YXZ');
+        _bowDesiredActorQ.setFromEuler(_bowAimEuler);
+        _bowDesiredWorldQ.copy(_bowRootWorldQ).multiply(_bowDesiredActorQ);
+        actor.weaponSocket.quaternion.copy(_bowHandWorldQ).invert().multiply(_bowDesiredWorldQ);
+      } else {
+        if (actor.weaponSocket.parent !== actor.rightHandBone) {
+          actor.rightHandBone.add(actor.weaponSocket);
+        }
+        if (actor.hasShield && !isReloading) {
+          actor.weaponSocket.position.copy(SHIELD_GLOCK_SOCKET_POS).multiplyScalar(invScale);
+          actor.weaponSocket.rotation.copy(SHIELD_GLOCK_SOCKET_ROT);
+        } else if (isPistol) {
+          actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invScale);
+          actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+        } else {
+          actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
+          actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+        }
+      }
     }
   }
 
   /**
-   * Ultra-subtle additive organic head/torso variation on top of real Mixamo infected mocap clips
+   * Idempotent ultra-subtle additive organic head/torso variation on top of real Mixamo infected mocap clips
    * (`Mutant_Breathing_Idle`, `Injured_Walking`, `Mutant_Run`, `Mutant_Swiping`, `Mutant_Roaring`, `Zombie_Dying`).
    * NEVER overwrites arm bones!
    */
@@ -2080,9 +2249,23 @@ export class AssetLoader {
     seedPhase: number,
     attackLunge: number
   ): void {
-    if (actor.isDeadAnim) return;
+    if (actor.isDeadAnim) {
+      restorePreZombiePose(actor);
+      return;
+    }
 
-    const twitch = Math.sin(timeSec * (specId === 'sprinter' ? 9.0 : 4.5) + seedPhase * 2.1) * 0.07;
+    if (actor._zombiePoseApplied) {
+      restorePreZombiePose(actor);
+    }
+    if (actor.headBone) actor._preZombieQuats.head.copy(actor.headBone.quaternion);
+    if (actor.spine2Bone) actor._preZombieQuats.spine2.copy(actor.spine2Bone.quaternion);
+    actor._zombiePoseApplied = true;
+
+    const twitch = THREE.MathUtils.clamp(
+      Math.sin(timeSec * (specId === 'sprinter' ? 9.0 : 4.5) + seedPhase * 2.1) * 0.07,
+      -0.12,
+      0.12
+    );
     if (actor.headBone) {
       actor.headBone.rotation.z += twitch;
     }

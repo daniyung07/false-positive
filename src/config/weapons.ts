@@ -36,6 +36,12 @@ export interface WeaponSpec {
   /** Recoil climb multiplier while aiming down sights */
   adsRecoilMult: number;
   adsFovMult: number;
+  /** Target First-Person ADS vertical FOV in degrees (true optical scope magnification) */
+  adsFovFpp: number;
+  /** Target Third-Person ADS vertical FOV in degrees */
+  adsFovTpp: number;
+  /** True for magnified optical sights (~2.4x–3.9x) that engage subtle scope lens vignette */
+  hasMagnifiedOptic: boolean;
   tracerColor: number;
   suppressed: boolean;
   muzzleFlash: boolean;
@@ -67,6 +73,9 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     recoilRecoveryRatio: 0.68,
     adsRecoilMult: 0.56,
     adsFovMult: 0.72,
+    adsFovFpp: 34,
+    adsFovTpp: 36,
+    hasMagnifiedOptic: true,
     tracerColor: 0xffd27a,
     suppressed: false,
     muzzleFlash: true
@@ -96,6 +105,9 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     recoilRecoveryRatio: 0.65,
     adsRecoilMult: 0.64,
     adsFovMult: 0.8,
+    adsFovFpp: 48,
+    adsFovTpp: 45,
+    hasMagnifiedOptic: false,
     tracerColor: 0xffa64d,
     suppressed: false,
     muzzleFlash: true
@@ -125,6 +137,9 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     recoilRecoveryRatio: 0.7,
     adsRecoilMult: 0.5,
     adsFovMult: 0.64,
+    adsFovFpp: 30,
+    adsFovTpp: 34,
+    hasMagnifiedOptic: true,
     tracerColor: 0x99e6ff,
     suppressed: true,
     muzzleFlash: false
@@ -154,6 +169,9 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     recoilRecoveryRatio: 0.72,
     adsRecoilMult: 0.58,
     adsFovMult: 0.82,
+    adsFovFpp: 48,
+    adsFovTpp: 46,
+    hasMagnifiedOptic: false,
     tracerColor: 0xc2d8ff,
     suppressed: true,
     muzzleFlash: false
@@ -183,6 +201,9 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     recoilRecoveryRatio: 0.68,
     adsRecoilMult: 0.54,
     adsFovMult: 0.78,
+    adsFovFpp: 44,
+    adsFovTpp: 42,
+    hasMagnifiedOptic: false,
     tracerColor: 0xffe299,
     suppressed: false,
     muzzleFlash: true
@@ -212,6 +233,9 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     recoilRecoveryRatio: 0.65,
     adsRecoilMult: 0.62,
     adsFovMult: 0.44,
+    adsFovFpp: 22,
+    adsFovTpp: 28,
+    hasMagnifiedOptic: true,
     tracerColor: 0xff5a4a,
     suppressed: false,
     muzzleFlash: true

@@ -20,6 +20,8 @@ export interface UnifiedInputState {
   ads: boolean;
   sprint: boolean;
   crouch: boolean;
+  /** Single-frame edge trigger when pressing Crouch while sprinting (triggers slide WITHOUT locking crouch!). */
+  slideJustPressed: boolean;
   reloadJustPressed: boolean;
   interactJustPressed: boolean;
   jumpJustPressed: boolean;
@@ -50,6 +52,8 @@ export interface UnifiedInputState {
  * Unified W3C Standard Gamepad + Mobile Multi-Touch + Desktop Keyboard & Mouse (Pointer Lock) Input Layer.
  * - Separate Hip-Fire Sensitivity (0.4x–2.2x) and ADS Sensitivity (0.25x–1.5x, default 0.55x).
  * - Exposes `firePressed` and `hipFirePressed` (instant hip-fire on left shoot button) for 1-Tap ADS Fire.
+ * - Non-locking Tactical Slide (`slideJustPressed`) when pressing Crouch while sprinting on Touch, KB+M & Gamepad;
+ *   Jump never cancels sprint or auto-sprint lock.
  * - Auto-hiding CODM/PUBG/Free Fire multi-touch controls with dynamic floating stick & auto-sprint lock.
  * - Fresh per-frame navigator.getGamepads() polling (Chromium static snapshot fix).
  * - Scaled radial deadzone (inner 0.14, outer 0.95) + exponential aim curve (exp 2.2).
@@ -96,6 +100,7 @@ export class UnifiedInput {
   private prevButtons = new Array<boolean>(18).fill(false);
   private prevStickNav = { left: false, right: false, up: false, down: false };
   private crouchToggled = false;
+  private padSprintLatched = false;
   private onPointerUnlockCallback: (() => void) | null = null;
 
   public readonly state: UnifiedInputState = {
@@ -114,6 +119,7 @@ export class UnifiedInput {
     ads: false,
     sprint: false,
     crouch: false,
+    slideJustPressed: false,
     reloadJustPressed: false,
     interactJustPressed: false,
     jumpJustPressed: false,
@@ -178,6 +184,12 @@ export class UnifiedInput {
     this.pendingInteract = true;
   }
 
+  /** Clears crouch toggle cleanly (e.g. after slide or forced stand-up). */
+  public clearCrouch(): void {
+    this.crouchToggled = false;
+    this.state.crouch = false;
+  }
+
   /** Suspends live touch combat controls while CustomHudEditor is open. */
   public setHudEditing(editing: boolean): void {
     this.touch.setEditingMode(editing);
@@ -188,6 +200,7 @@ export class UnifiedInput {
 
   public resetTransientStates(): void {
     this.crouchToggled = false;
+    this.padSprintLatched = false;
     this.wheelSwap = false;
     this.pendingInteract = false;
     this.mouseDeltaX = 0;
@@ -197,6 +210,7 @@ export class UnifiedInput {
     this.mouseJustPressed.clear();
     this.touch.resetAllTouches();
     this.state.crouch = false;
+    this.state.slideJustPressed = false;
     this.state.ads = false;
     this.state.firing = false;
     this.state.firePressed = false;
@@ -395,9 +409,7 @@ export class UnifiedInput {
       kbY /= kbLen;
     }
 
-    if (this.keyJustPressed.has('KeyC') || this.keyJustPressed.has('ControlLeft')) {
-      this.crouchToggled = !this.crouchToggled;
-    }
+    const kbCrouchEdge = this.keyJustPressed.has('KeyC') || this.keyJustPressed.has('ControlLeft');
 
     let padMoveX = 0;
     let padMoveY = 0;
@@ -407,6 +419,7 @@ export class UnifiedInput {
     let padFireEdge = false;
     let padAds = false;
     let padSprint = false;
+    let padSprintEdge = false;
     let padReloadEdge = false;
     let padJumpEdge = false;
     let padCrouchEdge = false;
@@ -495,14 +508,22 @@ export class UnifiedInput {
       padFire = pressed(7, 0.25);
       padMapEdge = edge(8); // View / Share
       padPauseEdge = edge(9); // Menu / Options
-      padSprint = pressed(10); // L3
-      this.prevButtons[10] = padSprint;
+      padSprintEdge = edge(10); // L3 click
+      padSprint = pressed(10); // L3 hold
       padCamEdge = edge(11); // R3
       padLightEdge = edge(12); // D-Pad Up
       padHealEdge = edge(13); // D-Pad Down
       const padDpadLeftEdge = edge(14); // D-Pad Left
       const padDpadRightEdge = edge(15); // D-Pad Right
       padPerkEdge = padDpadLeftEdge || padDpadRightEdge;
+
+      // Latch L3 sprint while left stick stays pushed forward (never broken by Jump!)
+      const padMoveMag = Math.hypot(lx, ly);
+      if (padSprintEdge && padMoveMag > 0.25) {
+        this.padSprintLatched = true;
+      } else if (padMoveMag < 0.18 || padAds) {
+        this.padSprintLatched = false;
+      }
 
       // Menu navigation (D-Pad + Left Stick threshold edges + LB/RB + A/Start)
       const stickL = lx < -0.55;
@@ -522,16 +543,13 @@ export class UnifiedInput {
       menuPrevTab = padFlareEdge;
       menuNextTab = padMeleeEdge;
       menuStart = padPauseEdge || padJumpEdge;
-
-      if (padCrouchEdge) this.crouchToggled = !this.crouchToggled;
+    } else {
+      this.padSprintLatched = false;
     }
 
     const t = this.touch.poll();
     if (t.active) {
       this.activeDevice = 'touch';
-    }
-    if (t.crouchJustPressed) {
-      this.crouchToggled = !this.crouchToggled;
     }
 
     // Combine KB+M, Gamepad & Mobile Multi-Touch seamlessly
@@ -542,18 +560,63 @@ export class UnifiedInput {
     s.moveX = mx;
     s.moveY = my;
 
-    // Resolve firing, hip-fire, sprint, reload, and ADS BEFORE scaling look deltas by ADS sensitivity!
+    // Resolve sprint, jump, and non-locking slide BEFORE scaling look deltas!
+    const kbSprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const padSprintActive = padSprint || this.padSprintLatched;
+    const rawSprint = kbSprinting || padSprintActive || t.sprint;
+    const isMoving = Math.hypot(mx, my) > 0.25;
+    const jumpEdge = this.keyJustPressed.has('Space') || padJumpEdge || t.jumpJustPressed;
+
+    let slideTriggered = t.slideJustPressed;
+
+    // Keyboard C / Ctrl while moving & sprinting -> slideJustPressed WITHOUT locking crouchToggled!
+    if (kbCrouchEdge) {
+      const kbMoving = Math.hypot(kbX, kbY) > 0.25;
+      if (kbMoving && kbSprinting && !this.crouchToggled) {
+        slideTriggered = true;
+      } else {
+        this.crouchToggled = !this.crouchToggled;
+      }
+    }
+
+    // Gamepad B / Circle while moving & sprinting -> slideJustPressed WITHOUT locking crouchToggled!
+    if (padCrouchEdge) {
+      const padMoving = Math.hypot(padMoveX, padMoveY) > 0.25;
+      if (padMoving && padSprintActive && !this.crouchToggled) {
+        slideTriggered = true;
+      } else {
+        this.crouchToggled = !this.crouchToggled;
+      }
+    }
+
+    // Touch crouch tap (only emitted by TouchControls when NOT sprinting)
+    if (t.crouchJustPressed) {
+      this.crouchToggled = !this.crouchToggled;
+    }
+
+    // Jumping stands up from crouch cleanly while NEVER interrupting sprint!
+    if (jumpEdge && this.crouchToggled) {
+      this.crouchToggled = false;
+    }
+
+    // Starting a sprint smoothly exits crouch without breaking slide taps
+    if (rawSprint && isMoving && this.crouchToggled && !kbCrouchEdge && !padCrouchEdge && !t.crouchJustPressed) {
+      this.crouchToggled = false;
+    }
+
+    // Resolve firing, hip-fire, sprint, slide, reload, and ADS BEFORE scaling look deltas by ADS sensitivity!
     const isFiring = this.mouseButtons.has(0) || padFire || t.firing;
     s.firing = isFiring;
     s.firePressed = isFiring;
     s.hipFirePressed = t.hipFirePressed && !t.primaryFirePressed;
     s.fireJustPressed = this.mouseJustPressed.has(0) || padFireEdge || t.fireJustPressed;
-    s.sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || padSprint || t.sprint;
+    s.sprint = rawSprint;
     s.crouch = this.crouchToggled;
+    s.slideJustPressed = slideTriggered;
 
     s.reloadJustPressed = this.keyJustPressed.has('KeyR') || padReloadEdge || t.reloadJustPressed;
     let touchAds = t.ads;
-    if (touchAds && (s.sprint || s.reloadJustPressed)) {
+    if (touchAds && (s.sprint || s.reloadJustPressed || slideTriggered)) {
       this.touch.cancelAds();
       touchAds = false;
     }
@@ -579,7 +642,7 @@ export class UnifiedInput {
 
     s.interactJustPressed =
       this.keyJustPressed.has('KeyE') || padReloadEdge || t.reloadJustPressed || this.pendingInteract;
-    s.jumpJustPressed = this.keyJustPressed.has('Space') || padJumpEdge || t.jumpJustPressed;
+    s.jumpJustPressed = jumpEdge;
     s.selectSlot0JustPressed = this.keyJustPressed.has('Digit1');
     s.selectSlot1JustPressed = this.keyJustPressed.has('Digit2');
     s.swapJustPressed = this.wheelSwap || padSwapEdge || t.swapJustPressed;

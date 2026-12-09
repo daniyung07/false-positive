@@ -21,6 +21,15 @@ export interface WeaponRuntimeState {
   reserve: number;
 }
 
+export interface DamageMarker {
+  active: boolean;
+  worldX: number;
+  worldZ: number;
+  age: number;
+  duration: number;
+  kind: 'bullet' | 'acid' | 'blast';
+}
+
 export type HitMarkerKind = 'none' | 'body' | 'head' | 'kill' | 'headkill' | 'shield';
 export type AimAssistLevel = 'off' | 'standard' | 'strong';
 type SurvivorAnimKey = 'idle' | 'walk' | 'run' | 'crouch' | 'reload' | 'bow' | 'death';
@@ -30,6 +39,7 @@ type ExtendedInputState = UnifiedInput['state'] & {
   selectSlot1JustPressed?: boolean;
   hipFirePressed?: boolean;
   firePressed?: boolean;
+  slideJustPressed?: boolean;
 };
 
 type RiggedWithPlayAction = RiggedActorInstance & {
@@ -78,7 +88,16 @@ export class PlayerController {
   public lastHitKind: HitMarkerKind = 'none';
   public lastHitTime = 0;
 
-  // Directional damage tracking for HUD damage arc around crosshair
+  // Multi-Threat 360° Halo Damage Radar (zero-allocation 4-slot ring buffer!)
+  public readonly damageMarkers: DamageMarker[] = [
+    { active: false, worldX: 0, worldZ: 0, age: 0, duration: 1.35, kind: 'bullet' },
+    { active: false, worldX: 0, worldZ: 0, age: 0, duration: 1.35, kind: 'bullet' },
+    { active: false, worldX: 0, worldZ: 0, age: 0, duration: 1.35, kind: 'bullet' },
+    { active: false, worldX: 0, worldZ: 0, age: 0, duration: 1.35, kind: 'bullet' }
+  ];
+  private damageMarkerCursor = 0;
+
+  // Legacy single-threat directional damage fields (preserved for backward compatibility)
   public readonly lastDamageWorldPos = new THREE.Vector3();
   public lastDamageTime = 0;
   public lastDamageTimer = 0;
@@ -109,6 +128,9 @@ export class PlayerController {
   private slideTimer = 0;
   private _slideTiltSign = 1;
   private prevCrouch = false;
+  private wasSprinting = false;
+  private airborneSprintCarry = false;
+  private sprintLandingGraceTimer = 0;
   private readonly _slideDir = new THREE.Vector3();
 
   // Smooth vault & slide body posture telemetry (prevents upright running during slide/vault!)
@@ -151,8 +173,24 @@ export class PlayerController {
   public aimingAtEnemy = false;
   public crosshairSpread = 0;
 
+  public get dead(): boolean {
+    return !this.alive;
+  }
+
   public get isSliding(): boolean {
     return this.slideTimer > 0;
+  }
+
+  public get isSprinting(): boolean {
+    return this.wasSprinting && this.alive;
+  }
+
+  public get fpsWeaponRig(): FpsWeaponRig | null {
+    return this.activeWeaponFpsRig;
+  }
+
+  public get adsScopeIntensity(): number {
+    return this.cameraCtrl.adsScopeIntensity;
   }
 
   public get hasRecentDamage(): boolean {
@@ -188,13 +226,15 @@ export class PlayerController {
   private readonly _camUp = new THREE.Vector3(0, 1, 0);
   private readonly _camRight = new THREE.Vector3();
   private readonly _hitPoint = new THREE.Vector3();
-  // Zero-allocation pre-aim bone pose cache so additive applyTacticalAimPose never drifts on frozen/held clips (e.g., Leo TPP Bow Hold)
+  // Zero-allocation pre-aim bone pose cache so additive applyTacticalAimPose never drifts on frozen/held clips
   private hasSavedPreAimPose = false;
   private readonly _preAimSpineQ = new THREE.Quaternion();
   private readonly _preAimSpine2Q = new THREE.Quaternion();
   private readonly _preAimHeadQ = new THREE.Quaternion();
   private readonly _preAimLeftArmQ = new THREE.Quaternion();
   private readonly _preAimLeftForeArmQ = new THREE.Quaternion();
+  private readonly _preAimRightArmQ = new THREE.Quaternion();
+  private readonly _preAimRightForeArmQ = new THREE.Quaternion();
   private readonly _flareVel = new THREE.Vector3();
   private readonly _trapOrigin = new THREE.Vector3();
   private readonly _trapVel = new THREE.Vector3();
@@ -249,6 +289,8 @@ export class PlayerController {
       this.createWeaponState(this.profile.primaryWeapon),
       this.createWeaponState(this.profile.secondaryWeapon)
     ];
+    const initSpec = this.currentWeaponSpec;
+    this.cameraCtrl.setAdsTargetFov(initSpec.adsFovFpp, initSpec.adsFovTpp, initSpec.hasMagnifiedOptic);
 
     // Tactical weapon-mounted flashlight (castShadow = false to honor 1-shadow-light thermal rule)
     this.flashlight = new THREE.SpotLight(0xeef6ff, 12.0, 34, Math.PI * 0.22, 0.55, 1.4);
@@ -471,21 +513,89 @@ export class PlayerController {
   }
 
   /**
-   * Blueprint VRAM Guardrail: Loads only the selected survivor on demand and explicitly disposes
-   * the previous survivor's geometries & cloned materials on swap!
+   * Clears all 4 slots in the zero-allocation 360° Halo damage radar ring buffer.
    */
-  public async loadSurvivor(survivorId: SurvivorId, spawnPos?: THREE.Vector3): Promise<void> {
-    this.hasSavedPreAimPose = false;
-    if (this.rigged) {
-      this.scene.remove(this.rigged.root);
-      this.assets.disposeObjectHierarchy(this.rigged.root);
-      this.rigged = null;
+  public clearDamageMarkers(): void {
+    for (let i = 0; i < this.damageMarkers.length; i++) {
+      const m = this.damageMarkers[i];
+      m.active = false;
+      m.worldX = 0;
+      m.worldZ = 0;
+      m.age = 0;
+      m.duration = 1.35;
+      m.kind = 'bullet';
+    }
+    this.damageMarkerCursor = 0;
+  }
+
+  /**
+   * Records a directional 1.35s threat marker into the 4-slot zero-allocation ring buffer.
+   * Refreshes an existing same-kind marker within ~18° so bursts don't overwrite distinct flank threats!
+   */
+  public recordDamageMarker(
+    worldX: number,
+    worldZ: number,
+    kind: 'bullet' | 'acid' | 'blast' = 'bullet',
+    duration = 1.35
+  ): void {
+    const ndx = worldX - this.position.x;
+    const ndz = worldZ - this.position.z;
+    const nLen = Math.hypot(ndx, ndz);
+
+    // 1. Coalesce rapid repeated hits from the same threat direction & kind
+    if (nLen > 0.05) {
+      const nux = ndx / nLen;
+      const nuz = ndz / nLen;
+      for (let i = 0; i < this.damageMarkers.length; i++) {
+        const m = this.damageMarkers[i];
+        if (!m.active || m.kind !== kind) continue;
+        const mdx = m.worldX - this.position.x;
+        const mdz = m.worldZ - this.position.z;
+        const mLen = Math.hypot(mdx, mdz);
+        if (mLen > 0.05 && (mdx * nux + mdz * nuz) / mLen > 0.95) {
+          m.worldX = worldX;
+          m.worldZ = worldZ;
+          m.age = 0;
+          m.duration = duration;
+          return;
+        }
+      }
     }
 
-    const wasNvg = this.nvgActive;
-    this.profile = getSurvivorById(survivorId);
-    this.cameraCtrl.adsSpeedMultiplier = this.profile.adsSpeedMult;
+    // 2. Use first inactive slot if available; otherwise overwrite oldest / next ring slot
+    let slotIdx = -1;
+    let oldestIdx = this.damageMarkerCursor;
+    let maxAge = -1;
+    for (let i = 0; i < this.damageMarkers.length; i++) {
+      const m = this.damageMarkers[i];
+      if (!m.active) {
+        slotIdx = i;
+        break;
+      }
+      if (m.age > maxAge) {
+        maxAge = m.age;
+        oldestIdx = i;
+      }
+    }
+    if (slotIdx < 0) {
+      slotIdx = oldestIdx;
+    }
+    this.damageMarkerCursor = (slotIdx + 1) % this.damageMarkers.length;
 
+    const target = this.damageMarkers[slotIdx];
+    target.active = true;
+    target.worldX = worldX;
+    target.worldZ = worldZ;
+    target.age = 0;
+    target.duration = duration;
+    target.kind = kind;
+  }
+
+  /**
+   * Cleanly resets all combat, health, movement, timer, weapon, and damage-radar state for a fresh match / retry!
+   */
+  public resetForMatch(spawnPos?: THREE.Vector3): void {
+    this.hasSavedPreAimPose = false;
     this.maxHp = this.profile.maxHp;
     this.hp = this.maxHp;
     this.maxArmor = this.profile.maxArmor;
@@ -511,6 +621,10 @@ export class PlayerController {
     this.staggerKickCooldown = 0;
     this._knockVel.set(0, 0, 0);
     this.slideTimer = 0;
+    this.prevCrouch = false;
+    this.wasSprinting = false;
+    this.airborneSprintCarry = false;
+    this.sprintLandingGraceTimer = 0;
     this.vaultTimer = 0;
     this.visualPitchLean = 0;
     this.visualRollLean = 0;
@@ -530,24 +644,24 @@ export class PlayerController {
     this.damageFlash = 0;
     this.bioScannerFlash = 0;
     this.footstepTimer = 0.15;
+    this.clearDamageMarkers();
     this.resetBowDrawState();
-    this.cameraCtrl.setSlideState(false);
 
-    if (wasNvg) {
-      this.nvgActive = false;
-      this.onNvgToggle?.(false);
+    // Refill magazines & reserves cleanly on match restart
+    for (let i = 0; i < this.weapons.length; i++) {
+      const w = this.weapons[i];
+      const spec = WEAPONS[w.id];
+      w.mag = spec.magSize;
+      w.reserve = spec.maxReserve;
     }
-
-    this.weapons = [
-      this.createWeaponState(this.profile.primaryWeapon),
-      this.createWeaponState(this.profile.secondaryWeapon)
-    ];
-    this.activeSlot = 0;
 
     if (spawnPos) {
       this.position.copy(spawnPos);
       if (this.activeArena) {
         this.position.y = Math.max(spawnPos.y, this.activeArena.getGroundHeight(spawnPos.x, spawnPos.z));
+      }
+      if (this.rigged) {
+        this.rigged.root.position.copy(this.position);
       }
     }
 
@@ -555,6 +669,43 @@ export class PlayerController {
     this.actor.hp = this.hp;
     this.actor.maxHp = this.maxHp;
     this.actor.alive = true;
+
+    const wSpec = this.currentWeaponSpec;
+    this.cameraCtrl.adsSpeedMultiplier = this.profile.adsSpeedMult;
+    this.cameraCtrl.setAdsTargetFov(wSpec.adsFovFpp, wSpec.adsFovTpp, wSpec.hasMagnifiedOptic);
+    this.cameraCtrl.resetTransientState(spawnPos ? this.position : undefined);
+
+    if (this.rigged) {
+      this.playSurvivorAnim('idle', 0.08, false);
+    }
+  }
+
+  /**
+   * Blueprint VRAM Guardrail: Loads only the selected survivor on demand and explicitly disposes
+   * the previous survivor's geometries & cloned materials on swap!
+   */
+  public async loadSurvivor(survivorId: SurvivorId, spawnPos?: THREE.Vector3): Promise<void> {
+    this.hasSavedPreAimPose = false;
+    if (this.rigged) {
+      this.scene.remove(this.rigged.root);
+      this.assets.disposeObjectHierarchy(this.rigged.root);
+      this.rigged = null;
+    }
+
+    const wasNvg = this.nvgActive;
+    this.profile = getSurvivorById(survivorId);
+    this.weapons = [
+      this.createWeaponState(this.profile.primaryWeapon),
+      this.createWeaponState(this.profile.secondaryWeapon)
+    ];
+    this.activeSlot = 0;
+
+    if (wasNvg) {
+      this.nvgActive = false;
+      this.onNvgToggle?.(false);
+    }
+
+    this.resetForMatch(spawnPos);
 
     const gltf = await this.assets.loadGLTF(this.profile.modelUrl);
     this.rigged = this.assets.instantiateRiggedActor(gltf, {
@@ -596,12 +747,35 @@ export class PlayerController {
     this.activeWeaponFpsRig.setAppearance(sleeveHex, gloveHex);
     this.cameraCtrl.fpsHipOffset.copy(this.activeWeaponFpsRig.hipOffset);
     this.cameraCtrl.fpsAdsOffset.copy(this.activeWeaponFpsRig.adsOffset);
+
+    // Sync active weapon's true optical scope ADS FOV & magnification vignette flag!
+    const wSpec = WEAPONS[weaponId];
+    this.cameraCtrl.setAdsTargetFov(wSpec.adsFovFpp, wSpec.adsFovTpp, wSpec.hasMagnifiedOptic);
+
     this.cameraCtrl.fpsViewmodelAnchor.add(this.activeWeaponFpsRig.root);
     this.syncVisibilityForCamera(this.cameraCtrl.mode);
   }
 
+  /**
+   * Toggles Deploy/Start showcase mode so FPS viewmodels NEVER render in front of the turntable lens!
+   */
+  public setShowcaseMode(active: boolean): void {
+    this.cameraCtrl.setShowcaseMode(active);
+    this.syncVisibilityForCamera(this.cameraCtrl.mode);
+  }
+
+  /**
+   * Copies the active FPS viewmodel's exact 3D red-dot / sight-center world position into `out` (zero allocations).
+   */
+  public getSightWorldPosition(out: THREE.Vector3): THREE.Vector3 | null {
+    return this.activeWeaponFpsRig ? this.activeWeaponFpsRig.getSightWorldPosition(out) : null;
+  }
+
   public syncVisibilityForCamera(mode: CameraController['mode']): void {
-    const isFps = mode === 'fps' && !this.cameraCtrl.externalCameraActive;
+    const isFps =
+      mode === 'fps' &&
+      !this.cameraCtrl.externalCameraActive &&
+      !this.cameraCtrl.showcaseMode;
     // Completely hide 3rd-person survivor body in FPS so helmet/visor/collar NEVER clips the camera!
     if (this.rigged) {
       this.rigged.root.visible = !isFps;
@@ -653,7 +827,8 @@ export class PlayerController {
     attackerName: string,
     hitPos: THREE.Vector3,
     isAcid = false,
-    attacker?: CombatActor
+    attacker?: CombatActor,
+    kind?: 'bullet' | 'acid' | 'blast'
   ): void {
     if (!this.alive || amount <= 0) return;
     let dmg = amount;
@@ -676,18 +851,27 @@ export class PlayerController {
     this.actor.hp = this.hp;
     this.damageFlash = isAcid ? Math.max(this.damageFlash, 0.55) : 1.0;
 
-    // Directional Damage Tracking (prefer attacker world position, fallback hitPos)
+    // Multi-Threat 360° Halo Damage Radar + legacy single-arc fallback (prefer attacker world pos, fallback hitPos)
     const srcPos = attacker ? attacker.position : hitPos;
+    const resolvedKind: 'bullet' | 'acid' | 'blast' =
+      kind ??
+      (isAcid || /acid|spitter|venom|toxic/i.test(attackerName)
+        ? 'acid'
+        : /blast|explos|barrel|lure|shockwave|grenade|mortar/i.test(attackerName)
+          ? 'blast'
+          : 'bullet');
+    this.recordDamageMarker(srcPos.x, srcPos.z, resolvedKind, 1.35);
+
     const ddx = srcPos.x - this.position.x;
     const ddz = srcPos.z - this.position.z;
     if (ddx * ddx + ddz * ddz > 0.01) {
       this.lastDamageWorldPos.copy(srcPos);
       this.lastDamageTime = performance.now();
-      this.lastDamageTimer = 0.72;
+      this.lastDamageTimer = 1.35;
     } else if (!isAcid) {
       this.lastDamageWorldPos.copy(hitPos);
       this.lastDamageTime = performance.now();
-      this.lastDamageTimer = 0.72;
+      this.lastDamageTimer = 1.35;
     }
 
     this.cameraCtrl.addShake(isAcid ? 0.07 : 0.18);
@@ -753,7 +937,8 @@ export class PlayerController {
     physics: PhysicsWorld,
     symbiosisEnabled: boolean,
     timeSec: number,
-    arena?: ArenaData
+    arena?: ArenaData,
+    isPaused = false
   ): void {
     if (arena) this.activeArena = arena;
     const currentArena = arena ?? this.activeArena ?? undefined;
@@ -761,8 +946,20 @@ export class PlayerController {
     // Bulletproof FPP visibility invariant EVERY frame (prevents deploy/swap leaks from clipping helmet/visor!)
     this.syncVisibilityForCamera(this.cameraCtrl.mode);
 
+    // Tick 360° multi-threat Halo damage radar ring buffer cleanly whenever time advances
+    if (dt > 0 && !isPaused) {
+      for (let i = 0; i < this.damageMarkers.length; i++) {
+        const m = this.damageMarkers[i];
+        if (!m.active) continue;
+        m.age += dt;
+        if (m.age >= m.duration) {
+          m.active = false;
+        }
+      }
+    }
+
     if (!this.alive) {
-      if (this.rigged) {
+      if (this.rigged && dt > 0 && !isPaused) {
         this.rigged.mixer.update(dt);
       }
       return;
@@ -780,6 +977,7 @@ export class PlayerController {
     this.meleeCooldown = Math.max(0, this.meleeCooldown - dt);
     this.perkCooldown = Math.max(0, this.perkCooldown - dt);
     this.vaultTimer = Math.max(0, this.vaultTimer - dt);
+    this.sprintLandingGraceTimer = Math.max(0, this.sprintLandingGraceTimer - dt);
     this.hitMarkerTimer = Math.max(0, this.hitMarkerTimer - dt);
     if (this.hitMarkerTimer <= 0) {
       this.lastHitKind = 'none';
@@ -875,7 +1073,7 @@ export class PlayerController {
     // Sync effective ADS (including 1-Tap ADS Fire!) back to UnifiedInput so its ADS Sensitivity slider governs cleanly
     input.externalAdsActive = effectiveAds;
 
-    // 5. Aiming, Smart Sticky Aim Assist (Touch/Gamepad ONLY) & Smooth Vertical Recoil Recovery
+    // 5. Aiming, Optical FOV-Proportional Sensitivity, Critically-Damped Look Smoothing & Smooth Recoil Recovery
     if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
       const isAssistDevice = input.activeDevice !== 'kbm';
       const assistEnabled = isAssistDevice && this.aimAssistLevel !== 'off';
@@ -892,17 +1090,14 @@ export class PlayerController {
         }
       }
 
-      // UnifiedInput already scales aimDelta by adsSensitivityMultiplier when s.ads || externalAdsActive
-      const sensMult = frictionMult;
+      // Dynamically scale look sensitivity by tan(currentFov/2) / tan(baseFov/2) during ADS so 2.5x–3.9x optics stay rock-steady!
+      const zoomSensScale =
+        effectiveAds || this.cameraCtrl.adsLerp > 0.01 ? this.cameraCtrl.getZoomSensitivityScale() : 1.0;
+      const sensMult = frictionMult * zoomSensScale;
       const userYawDelta = -st.aimDeltaX * sensMult;
       const userPitchDelta = -st.aimDeltaY * sensMult;
 
-      this.cameraCtrl.yaw += userYawDelta;
-      this.cameraCtrl.pitch = THREE.MathUtils.clamp(
-        this.cameraCtrl.pitch + userPitchDelta,
-        -1.08,
-        1.08
-      );
+      this.cameraCtrl.addLookInput(userYawDelta, userPitchDelta, -1.08, 1.08);
 
       // Manual downward aim pull cancels pending recoil recovery so fighting recoil never over-dips!
       if (userPitchDelta < 0 && this.pendingRecoilPitch > 0) {
@@ -912,9 +1107,9 @@ export class PlayerController {
       // Smooth Vertical Recoil Recovery (~65% of vertical kick recovers smoothly 0.12s after firing stops!)
       this.recoilRecoveryDelay = Math.max(0, this.recoilRecoveryDelay - dt);
       if (this.recoilRecoveryDelay <= 0 && this.pendingRecoilPitch > 0.0002) {
-        const recStep = this.pendingRecoilPitch * Math.min(1, dt * 9.5);
+        const recStep = this.pendingRecoilPitch * (dt > 0 ? 1 - Math.exp(-9.5 * dt) : 1);
         const applied = recStep < 0.00015 ? this.pendingRecoilPitch : recStep;
-        this.cameraCtrl.pitch = THREE.MathUtils.clamp(this.cameraCtrl.pitch - applied, -1.08, 1.08);
+        this.cameraCtrl.addLookInput(0, -applied, -1.08, 1.08);
         this.pendingRecoilPitch = Math.max(0, this.pendingRecoilPitch - applied);
       }
 
@@ -928,6 +1123,9 @@ export class PlayerController {
       if (assist && assist.withinTrackCone && userEngaged) {
         this.applyCompetitiveAimAssist(dt, assist.target, assist.dist, rawFiring || effectiveAds);
       }
+
+      // Advance critically-damped 34/s look smoothing right now so this.yaw & firing have ZERO 1-frame lag!
+      this.cameraCtrl.stepLookSmoothing(dt);
       this.yaw = this.cameraCtrl.yaw;
     } else {
       // 3D Elevated Telephoto & True Orthographic Isometric
@@ -957,7 +1155,7 @@ export class PlayerController {
       this.cameraCtrl.pitch = -0.04;
     }
 
-    // 6. Locomotion (WASD / Left Stick / Touch Stick) + Sprint + Crouch / Tactical Slide + Vaulting + Elevation
+    // 6. Locomotion (WASD / Left Stick / Touch Stick) + Non-Locking 0.62s Tactical Slide + Sprint-Preserving Jump + Vaulting
     this.cameraCtrl.getMovementBasis(this._moveFwd, this._moveRight);
     this._moveDir.set(0, 0, 0);
     this._moveDir.addScaledVector(this._moveFwd, -st.moveY);
@@ -978,60 +1176,112 @@ export class PlayerController {
       let diff = desiredYaw - this.yaw;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      this.yaw += diff * Math.min(1, dt * 10);
+      this.yaw += diff * (dt > 0 ? 1 - Math.exp(-10 * dt) : 1);
       this.cameraCtrl.yaw = this.yaw;
     }
 
     this.forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).normalize();
 
-    // CODM Tactical Slide: tapping Crouch while sprinting triggers a low-profile burst slide!
+    // Non-Locking Tactical Slide (0.62s burst): triggered via st.slideJustPressed OR crouch edge while sprinting!
+    // Never locks crouch: when slideTimer hits 0, player smoothly stands right back up into sprint momentum!
     const crouchJustEngaged = st.crouch && !this.prevCrouch;
     this.prevCrouch = st.crouch;
-    const wantsSprint =
-      st.sprint && moveMag > 0.25 && !effectiveAds && !st.crouch && this.stamina > 6 && this.slideTimer <= 0;
+    const movingFast = moveMag > 0.25;
+    const slideRequested =
+      Boolean(st.slideJustPressed) || (crouchJustEngaged && (st.sprint || this.wasSprinting));
 
     if (
-      crouchJustEngaged &&
-      st.sprint &&
-      moveMag > 0.35 &&
+      slideRequested &&
+      moveMag > 0.3 &&
       this.grounded &&
       this.slideTimer <= 0 &&
-      this.stamina >= 12
+      this.stamina >= 10
     ) {
-      this.slideTimer = 0.52;
-      this._slideDir.copy(this._moveDir);
+      this.slideTimer = 0.62;
+      this._slideDir.copy(moveMag > 0.05 ? this._moveDir : this.forward);
       this._slideTiltSign = st.moveX < -0.1 ? -1 : 1;
-      this.stamina = Math.max(0, this.stamina - 14);
+      this.stamina = Math.max(0, this.stamina - 12);
+      this.wasSprinting = true;
     }
 
+    let slideJustFinished = false;
     if (this.slideTimer > 0) {
       this.slideTimer = Math.max(0, this.slideTimer - dt);
       if (st.jumpJustPressed) {
-        // Slide-cancel jump (classic CODM movement tech!)
+        // Slide-cancel jump (preserves full sprint momentum right into the jump arc!)
         this.slideTimer = 0;
+        this.wasSprinting = true;
+        this.airborneSprintCarry = true;
+      } else if (this.slideTimer <= 0) {
+        slideJustFinished = true;
       }
+    }
+
+    if (slideJustFinished && movingFast && !effectiveAds && !st.crouch) {
+      // Smoothly stand back up directly into sprint momentum!
+      this.wasSprinting = true;
+      this.sprintLandingGraceTimer = 0.22;
     }
 
     // Feed slide state into CameraController for subtle FOV widening & banking roll!
     this.cameraCtrl.setSlideState(this.slideTimer > 0, this._slideTiltSign);
 
-    if (wantsSprint) {
-      this.stamina = Math.max(0, this.stamina - 22 * dt);
-    } else if (this.slideTimer <= 0) {
-      this.stamina = Math.min(this.maxStamina, this.stamina + 18 * dt);
-    }
-
-    let speed = this.profile.moveSpeed * this.staggerSlowMult;
-    if (this.slideTimer > 0) speed *= this.profile.sprintMult * 1.18;
-    else if (wantsSprint) speed *= this.profile.sprintMult;
-    else if (st.crouch) speed *= 0.56;
-    else if (effectiveAds) speed *= 0.68;
-
-    // Jump / Smooth Waist-High Cover Vaulting & Multi-Level Ground Elevation!
+    // Sprint-Preserving Jump: jumping NEVER cancels sprint! Mid-air preserves full sprint horizontal velocity
+    // and landing seamlessly resumes sprint while moving forward!
     const preGroundY = physics.getGroundHeight(this.position.x, this.position.z);
     if (st.jumpJustPressed && this.grounded) {
       this.verticalVel = 6.2;
       this.grounded = false;
+      if (this.wasSprinting || st.sprint || this.slideTimer > 0) {
+        this.airborneSprintCarry = true;
+        this.wasSprinting = true;
+      }
+    }
+
+    if (!this.grounded && (!movingFast || effectiveAds)) {
+      this.airborneSprintCarry = false;
+    }
+
+    const canSprintGround = movingFast && !effectiveAds && !st.crouch && this.slideTimer <= 0;
+    const groundWantsSprint =
+      this.grounded &&
+      canSprintGround &&
+      ((st.sprint && this.stamina > 4) ||
+        (this.wasSprinting && (st.sprint || this.sprintLandingGraceTimer > 0) && this.stamina > 2));
+    const airborneSprinting =
+      !this.grounded &&
+      movingFast &&
+      !effectiveAds &&
+      (this.airborneSprintCarry || (st.sprint && this.stamina > 4));
+    const wantsSprint = groundWantsSprint || airborneSprinting;
+
+    if (this.grounded && this.slideTimer <= 0) {
+      if (groundWantsSprint) {
+        this.wasSprinting = true;
+      } else if (!movingFast || effectiveAds || st.crouch || (!st.sprint && this.sprintLandingGraceTimer <= 0)) {
+        this.wasSprinting = false;
+      }
+    } else if (!this.grounded) {
+      this.wasSprinting = airborneSprinting;
+    }
+
+    if (groundWantsSprint) {
+      this.stamina = Math.max(0, this.stamina - 22 * dt);
+    } else if (this.slideTimer <= 0 && !airborneSprinting) {
+      this.stamina = Math.min(this.maxStamina, this.stamina + 18 * dt);
+    }
+
+    let speed = this.profile.moveSpeed * this.staggerSlowMult;
+    if (this.slideTimer > 0) {
+      // Crisp 0.62s slide boost tapering cleanly back into sprint speed over the final 0.16s!
+      const slideBoost = this.slideTimer > 0.16 ? 1.22 : THREE.MathUtils.lerp(1.0, 1.22, this.slideTimer / 0.16);
+      speed *= this.profile.sprintMult * slideBoost;
+    } else if (wantsSprint) {
+      speed *= this.profile.sprintMult;
+    } else if (st.crouch) {
+      speed *= 0.56;
+    } else if (effectiveAds) {
+      speed *= 0.68;
     }
 
     const canVault = !this.grounded || this.position.y > preGroundY + 0.32 || this.vaultTimer > 0;
@@ -1060,9 +1310,12 @@ export class PlayerController {
     if (this.grounded) {
       const dy = vaultFloorY - this.position.y;
       if (dy < -1.1) {
-        // Stepped off elevated catwalk/ledge -> fall smoothly under gravity
+        // Stepped off elevated catwalk/ledge -> fall smoothly under gravity (preserve sprint carry!)
         this.grounded = false;
         this.verticalVel = 0;
+        if (this.wasSprinting || st.sprint) {
+          this.airborneSprintCarry = true;
+        }
       } else {
         this.position.y = THREE.MathUtils.lerp(this.position.y, vaultFloorY, Math.min(1, dt * 18));
         if (Math.abs(this.position.y - vaultFloorY) < 0.012) {
@@ -1080,6 +1333,12 @@ export class PlayerController {
         this.position.y = groundY;
         this.verticalVel = 0;
         this.grounded = true;
+        // Seamlessly continue sprinting upon landing if carrying sprint momentum forward!
+        if (this.airborneSprintCarry && movingFast && !effectiveAds && !st.crouch) {
+          this.wasSprinting = true;
+          this.sprintLandingGraceTimer = 0.25;
+        }
+        this.airborneSprintCarry = false;
         this.audio.playFootstep(this.resolveFootstepSurface(currentArena), true);
       }
     }
@@ -1131,7 +1390,7 @@ export class PlayerController {
       if (this.acidTickTimer <= 0) {
         this.acidTickTimer = 0.35;
         // 18 DPS * 0.35s = 6.3 damage per discrete tick (matches Purge Corps 0.35s cadence)
-        this.applyDamage(6.3, 'INFECTED', 'Bio-Spitter Acid', acidPoolPos, true);
+        this.applyDamage(6.3, 'INFECTED', 'Bio-Spitter Acid', acidPoolPos, true, undefined, 'acid');
       }
     } else {
       this.acidTickTimer = Math.max(0.08, this.acidTickTimer - dt);
@@ -1316,31 +1575,38 @@ export class PlayerController {
         bowAction.timeScale = 0;
       }
 
-      // Restore pre-aim bone quaternions before mixer.update so Three.js PropertyMixer skipping unchanged
-      // keyframes (when clipTime is held steady) never lets additive applyTacticalAimPose accumulate drift!
-      if (this.hasSavedPreAimPose) {
-        if (this.rigged.spineBone) this.rigged.spineBone.quaternion.copy(this._preAimSpineQ);
-        if (this.rigged.spine2Bone) this.rigged.spine2Bone.quaternion.copy(this._preAimSpine2Q);
-        if (this.rigged.headBone) this.rigged.headBone.quaternion.copy(this._preAimHeadQ);
-        if (this.rigged.leftArmBone) this.rigged.leftArmBone.quaternion.copy(this._preAimLeftArmQ);
-        if (this.rigged.leftForeArmBone) this.rigged.leftForeArmBone.quaternion.copy(this._preAimLeftForeArmQ);
+      // EXORCIST SPINE PREVENTION: ONLY restore -> mixer.update -> save -> applyTacticalAimPose
+      // when dt > 0 && !isPaused (so frozen/paused frames NEVER accumulate additive spine pitch!)
+      const mixerDt = dt * mixerSpeed;
+      if (dt > 0 && !isPaused && mixerDt > 0) {
+        if (this.hasSavedPreAimPose) {
+          if (this.rigged.spineBone) this.rigged.spineBone.quaternion.copy(this._preAimSpineQ);
+          if (this.rigged.spine2Bone) this.rigged.spine2Bone.quaternion.copy(this._preAimSpine2Q);
+          if (this.rigged.headBone) this.rigged.headBone.quaternion.copy(this._preAimHeadQ);
+          if (this.rigged.leftArmBone) this.rigged.leftArmBone.quaternion.copy(this._preAimLeftArmQ);
+          if (this.rigged.leftForeArmBone) this.rigged.leftForeArmBone.quaternion.copy(this._preAimLeftForeArmQ);
+          if (this.rigged.rightArmBone) this.rigged.rightArmBone.quaternion.copy(this._preAimRightArmQ);
+          if (this.rigged.rightForeArmBone) this.rigged.rightForeArmBone.quaternion.copy(this._preAimRightForeArmQ);
+        }
+
+        this.rigged.mixer.update(mixerDt);
+
+        if (this.rigged.spineBone) this._preAimSpineQ.copy(this.rigged.spineBone.quaternion);
+        if (this.rigged.spine2Bone) this._preAimSpine2Q.copy(this.rigged.spine2Bone.quaternion);
+        if (this.rigged.headBone) this._preAimHeadQ.copy(this.rigged.headBone.quaternion);
+        if (this.rigged.leftArmBone) this._preAimLeftArmQ.copy(this.rigged.leftArmBone.quaternion);
+        if (this.rigged.leftForeArmBone) this._preAimLeftForeArmQ.copy(this.rigged.leftForeArmBone.quaternion);
+        if (this.rigged.rightArmBone) this._preAimRightArmQ.copy(this.rigged.rightArmBone.quaternion);
+        if (this.rigged.rightForeArmBone) this._preAimRightForeArmQ.copy(this.rigged.rightForeArmBone.quaternion);
+        this.hasSavedPreAimPose = true;
+
+        this.assets.applyTacticalAimPose(
+          this.rigged,
+          this.cameraCtrl.pitch,
+          this.cameraCtrl.recoilPitch,
+          isCrouching
+        );
       }
-
-      this.rigged.mixer.update(dt * mixerSpeed);
-
-      if (this.rigged.spineBone) this._preAimSpineQ.copy(this.rigged.spineBone.quaternion);
-      if (this.rigged.spine2Bone) this._preAimSpine2Q.copy(this.rigged.spine2Bone.quaternion);
-      if (this.rigged.headBone) this._preAimHeadQ.copy(this.rigged.headBone.quaternion);
-      if (this.rigged.leftArmBone) this._preAimLeftArmQ.copy(this.rigged.leftArmBone.quaternion);
-      if (this.rigged.leftForeArmBone) this._preAimLeftForeArmQ.copy(this.rigged.leftForeArmBone.quaternion);
-      this.hasSavedPreAimPose = true;
-
-      this.assets.applyTacticalAimPose(
-        this.rigged,
-        this.cameraCtrl.pitch,
-        this.cameraCtrl.recoilPitch,
-        isCrouching
-      );
     }
 
     // Update detailed First-Person Viewmodel (recoil kick, reload mag eject, muzzle flash star, sway, steady breath, bow charge)
@@ -1584,10 +1850,10 @@ export class PlayerController {
     const desiredYaw = Math.atan2(dx, dz);
     const desiredPitch = Math.atan2(dy, horiz);
 
-    let yawDiff = desiredYaw - this.cameraCtrl.yaw;
+    let yawDiff = desiredYaw - this.cameraCtrl.targetYaw;
     while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
     while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-    const pitchDiff = desiredPitch - this.cameraCtrl.pitch;
+    const pitchDiff = desiredPitch - this.cameraCtrl.targetPitch;
 
     const isStrong = this.aimAssistLevel === 'strong';
     const baseStrength = engagedFireOrAds
@@ -1598,9 +1864,8 @@ export class PlayerController {
       ? 5.6
       : 4.0;
     const closeBoost = bestDist < 12 ? 1.18 : 1.0;
-    const step = Math.min(1, dt * baseStrength * closeBoost);
-    this.cameraCtrl.yaw += yawDiff * step;
-    this.cameraCtrl.pitch = THREE.MathUtils.clamp(this.cameraCtrl.pitch + pitchDiff * step, -1.08, 1.08);
+    const step = dt > 0 ? 1 - Math.exp(-baseStrength * closeBoost * dt) : 0;
+    this.cameraCtrl.addLookInput(yawDiff * step, pitchDiff * step, -1.08, 1.08);
   }
 
   private checkAimOverEnemy(physics: PhysicsWorld): boolean {
@@ -1673,9 +1938,9 @@ export class PlayerController {
     this.cameraCtrl.addRecoil(kickAmt * 0.65);
     if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
       const pitchKick = kickAmt * (isAds ? wSpec.adsRecoilMult : 0.72);
-      const prevPitch = this.cameraCtrl.pitch;
-      this.cameraCtrl.pitch = THREE.MathUtils.clamp(prevPitch + pitchKick, -1.08, 1.08);
-      const actualClimb = Math.max(0, this.cameraCtrl.pitch - prevPitch);
+      const prevPitch = this.cameraCtrl.targetPitch;
+      this.cameraCtrl.addLookInput(0, pitchKick, -1.08, 1.08);
+      const actualClimb = Math.max(0, this.cameraCtrl.targetPitch - prevPitch);
       this.pendingRecoilPitch = Math.min(0.28, this.pendingRecoilPitch + actualClimb * wSpec.recoilRecoveryRatio);
       this.recoilRecoveryDelay = 0.12;
     }
@@ -2076,7 +2341,7 @@ export class PlayerController {
       if (a.faction === 'PLAYER_IMMUNE') {
         if (d < blastRadius * 0.55) {
           const splash = 36 * (1 - d / (blastRadius * 0.55));
-          this.applyDamage(splash, 'PLAYER_IMMUNE', 'Fuel Drum Blast', blastPos, false);
+          this.applyDamage(splash, 'PLAYER_IMMUNE', 'Fuel Drum Blast', blastPos, false, undefined, 'blast');
           this._knockScratch.subVectors(this.position, blastPos);
           this._knockScratch.y = 0;
           this.applyStagger(0.7, 0.35, this._knockScratch);

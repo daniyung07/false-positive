@@ -195,6 +195,17 @@ export class CustomHudEditor {
     this.applyAllLayouts();
     this.syncPresetHighlight();
     this.setToolbarDockBottom(this.config.preset === '4claw');
+
+    // Re-clamp & adapt layouts cleanly if a phone rotates between portrait and landscape
+    const onViewportChange = () => {
+      this.applyAllLayouts();
+    };
+    window.addEventListener('resize', onViewportChange);
+    window.addEventListener('orientationchange', onViewportChange);
+  }
+
+  private isPortraitGuardActive(): boolean {
+    return window.innerHeight > window.innerWidth && window.innerWidth <= 680;
   }
 
   public setToolbarDockBottom(bottom: boolean): void {
@@ -295,6 +306,42 @@ export class CustomHudEditor {
     }
   }
 
+  /**
+   * Non-destructive portrait fallback coordinates for narrow portrait phones so utility
+   * buttons and edge controls never pile on top of each other or clip off-screen if the
+   * player opens HUD Editor while briefly holding the phone vertically.
+   */
+  private getPortraitVisualFallback(id: string): { xPct: number; yPct: number } | null {
+    switch (id) {
+      case 'tc-stick-zone':
+        return { xPct: 16.5, yPct: 71.0 };
+      case 'tc-fire-left':
+        return { xPct: 11.0, yPct: 48.0 };
+      case 'tc-ads':
+        return { xPct: 88.5, yPct: 52.0 };
+      case 'tc-jump':
+        return { xPct: 72.0, yPct: 58.0 };
+      case 'tc-melee':
+        return { xPct: 58.0, yPct: 68.0 };
+      case 'tc-fire':
+        return { xPct: 83.0, yPct: 72.0 };
+      case 'tc-crouch':
+        return { xPct: 68.0, yPct: 78.5 };
+      case 'tc-reload':
+        return { xPct: 86.0, yPct: 90.5 };
+      case 'tc-flare':
+        return { xPct: 11.0, yPct: 82.5 };
+      case 'tc-heal':
+        return { xPct: 24.5, yPct: 82.5 };
+      case 'tc-perk':
+        return { xPct: 38.0, yPct: 82.5 };
+      case 'tc-light':
+        return { xPct: 51.5, yPct: 82.5 };
+      default:
+        return null;
+    }
+  }
+
   private applyElementLayout(id: string, entry: HudElementLayout): void {
     const el = this.elements.get(id);
     if (!el) return;
@@ -304,11 +351,23 @@ export class CustomHudEditor {
     el.style.setProperty('--hud-scale', scale.toFixed(2));
     el.style.opacity = opacity.toFixed(2);
 
+    const portrait = this.isPortraitGuardActive();
+    let renderX = entry.xPct;
+    let renderY = entry.yPct;
+
+    if (portrait && this.config.preset !== 'custom') {
+      const fb = this.getPortraitVisualFallback(id);
+      if (fb) {
+        renderX = fb.xPct;
+        renderY = fb.yPct;
+      }
+    }
+
     if (FLOW_HOSTED_IDS.has(id)) {
       if (entry.detached) {
         el.classList.add('hud-custom-fixed');
-        el.style.left = `${clamp(entry.xPct, 4, 96).toFixed(2)}%`;
-        el.style.top = `${clamp(entry.yPct, 6, 94).toFixed(2)}%`;
+        el.style.left = `${clamp(renderX, portrait ? 10 : 4, portrait ? 90 : 96).toFixed(2)}%`;
+        el.style.top = `${clamp(renderY, portrait ? 14 : 6, portrait ? 92 : 94).toFixed(2)}%`;
         el.style.transform = '';
       } else {
         el.classList.remove('hud-custom-fixed');
@@ -317,8 +376,12 @@ export class CustomHudEditor {
         el.style.transform = scale !== 1 ? `scale(${scale.toFixed(2)})` : '';
       }
     } else {
-      el.style.left = `${clamp(entry.xPct, 3, 97).toFixed(2)}%`;
-      el.style.top = `${clamp(entry.yPct, 5, 95).toFixed(2)}%`;
+      const minX = portrait ? (id === 'tc-stick-zone' ? 14 : 8) : 3;
+      const maxX = portrait ? (id === 'tc-stick-zone' ? 86 : 92) : 97;
+      const minY = portrait ? 18 : 5;
+      const maxY = portrait ? 94 : 95;
+      el.style.left = `${clamp(renderX, minX, maxX).toFixed(2)}%`;
+      el.style.top = `${clamp(renderY, minY, maxY).toFixed(2)}%`;
       el.style.right = 'auto';
       el.style.bottom = 'auto';
     }

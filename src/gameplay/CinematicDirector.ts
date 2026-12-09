@@ -39,7 +39,15 @@ interface CharacterNarrativeEntry {
   epilogues: Record<string, string>;
 }
 
-const CHAPTER_INTRO_DURATION = 6.6;
+export type StoryVoiceRole = 'player_male' | 'player_female' | 'aegis' | 'overwatch' | 'soldier';
+
+type VoiceAudioBridge = AudioManager & {
+  speakVoiceLine?: (text: string, voiceRole: StoryVoiceRole, interrupt?: boolean) => void;
+  stopVoice?: () => void;
+  playRadioChirp?: (style?: 'comms' | 'aegis' | 'overwatch') => void;
+};
+
+const CHAPTER_INTRO_DURATION = 7.8;
 const GATE_TRANSIT_DURATION = 2.6;
 const GATE_TRANSIT_MIDPOINT = 1.35;
 const ENDING_FLYOUT_DURATION = 5.5;
@@ -54,10 +62,57 @@ function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - c, 3);
 }
 
+function sanitizeSpokenLine(raw: string): string {
+  return raw
+    .replace(/^\[[^\]]+\]\s*/g, '')
+    .replace(/→/g, ' to ')
+    .replace(/\/\//g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function resolveSurvivorVoiceRole(survivorId: string): StoryVoiceRole {
+  return survivorId === 'elena' || survivorId === 'talia' ? 'player_female' : 'player_male';
+}
+
+function resolveBeatVoiceRole(speaker: string, survivorId?: string): StoryVoiceRole {
+  const upper = speaker.toUpperCase();
+  if (upper.includes('AEGIS') || upper.includes('INTERCOM') || upper.includes('BIO-SCANNER')) {
+    return 'aegis';
+  }
+  if (upper.includes('PURGE') || upper.includes('SWEEP')) {
+    return 'soldier';
+  }
+  if (
+    upper.includes('VOSS') ||
+    upper.includes('EVAC') ||
+    upper.includes('PILOT') ||
+    upper.includes('RADIO') ||
+    upper.includes('TRANSIT') ||
+    upper.includes('EPILOGUE')
+  ) {
+    return 'overwatch';
+  }
+  if (upper.includes('ELENA') || upper.includes('SENTRY') || upper.includes('TALIA') || upper.includes('DOC')) {
+    return 'player_female';
+  }
+  if (
+    upper.includes('MARCUS') ||
+    upper.includes('ZERO') ||
+    upper.includes('LEO') ||
+    upper.includes('GHOST') ||
+    upper.includes('JAX') ||
+    upper.includes('RHINO')
+  ) {
+    return 'player_male';
+  }
+  return survivorId ? resolveSurvivorVoiceRole(survivorId) : 'overwatch';
+}
+
 /**
  * Zero-allocation 3D Cinematic Cutscene Engine.
  * Drives smooth Bezier / cubic-eased 3D camera sweeps directly over the live arena for:
- * - Chapter Intro Flyovers with per-character narrative monologues (`playChapterIntro`)
+ * - Chapter Intro Flyovers with spoken intercom/radio alerts + solo survivor monologues (`playChapterIntro`)
  * - Seamless East Transit Gate Push-Through & Arena Swap (`playGateTransition`)
  * - Ascending UH-60 Black Hawk Ending Flyout Orbit (`playEndingFlyout`)
  */
@@ -75,7 +130,7 @@ export class CinematicDirector {
     skippable: true
   };
 
-  private audio: AudioManager | null;
+  private audio: VoiceAudioBridge | null;
   private activeArena: ArenaData | null = null;
   private elapsed = 0;
   private duration = CHAPTER_INTRO_DURATION;
@@ -86,9 +141,11 @@ export class CinematicDirector {
 
   private beat1Speaker = '';
   private beat1Line = '';
+  private beat1VoiceRole: StoryVoiceRole = 'aegis';
   private beat2Speaker = '';
   private beat2Line = '';
-  private beat2SwitchSec = 3.0;
+  private beat2VoiceRole: StoryVoiceRole = 'player_male';
+  private beat2SwitchSec = 3.8;
 
   private onMidpointSwapCb: (() => void) | null = null;
   private onCompleteCb: (() => void) | null = null;
@@ -105,7 +162,7 @@ export class CinematicDirector {
   private readonly _lookPos = new THREE.Vector3();
 
   constructor(audio?: AudioManager) {
-    this.audio = audio ?? null;
+    this.audio = (audio as VoiceAudioBridge | undefined) ?? null;
   }
 
   public isActive(): boolean {
@@ -116,9 +173,30 @@ export class CinematicDirector {
     return this.state;
   }
 
+  private speakBeat(line: string, role: StoryVoiceRole, interrupt = true): void {
+    const clean = sanitizeSpokenLine(line);
+    if (!clean) return;
+    this.audio?.speakVoiceLine?.(clean, role, interrupt);
+  }
+
+  private stopVoice(): void {
+    this.audio?.stopVoice?.();
+  }
+
+  private clearVisualState(progressValue = 0): void {
+    this.state.active = false;
+    this.state.fadeAlpha = 0;
+    this.state.progress = progressValue;
+    this.state.eyebrow = '';
+    this.state.title = '';
+    this.state.subtitle = '';
+    this.state.dialogueSpeaker = '';
+    this.state.dialogueLine = '';
+  }
+
   /**
-   * Plays a ~6.6s sweeping 3D aerial intro over the active arena with 2 timed narrative dialogue beats
-   * (chapter world alert + selected survivor's personal chapter monologue).
+   * Plays a ~7.8s sweeping 3D aerial intro over the active arena with 2 timed spoken narrative beats
+   * (external intercom/radio alert + selected solo survivor's internal chapter monologue).
    */
   public playChapterIntro(
     arena: ArenaData,
@@ -126,6 +204,8 @@ export class CinematicDirector {
     survivorId: string,
     onComplete: () => void
   ): void {
+    this.stopVoice();
+
     const chClamped = Math.max(1, Math.min(3, Math.round(chapterNum)));
     const chapters = (storyData as unknown as { campaignChapters?: CampaignChapterEntry[] }).campaignChapters ?? [];
     const narratives =
@@ -154,20 +234,22 @@ export class CinematicDirector {
     this._lookStart.copy(cp.lookTarget);
     this._lookEnd.set(arena.playerSpawn.x + 12, arena.playerSpawn.y + 1.5, arena.playerSpawn.z);
 
-    // Beat 1: World / Dr. Voss / Command tactical brief; Beat 2: Survivor personal monologue
+    // Beat 1: External Aegis Intercom / Intercepted Radio alert; Beat 2: Solo survivor internal monologue
     const introBeats = chapter?.introBeats ?? [];
-    this.beat1Speaker = introBeats[0]?.speaker ?? 'DIRECTIVE 9 COMMS';
+    this.beat1Speaker = introBeats[0]?.speaker ?? 'AEGIS INTERCOM';
     this.beat1Line =
       introBeats[0]?.line ??
-      `Entering ${arena.name}. Containment protocols active — survive and reach the East Transit Gate.`;
+      `Entering ${arena.name}. Containment protocols active — break out alone and reach the East Transit Gate.`;
+    this.beat1VoiceRole = resolveBeatVoiceRole(this.beat1Speaker);
 
     const chKey = String(chClamped);
     this.beat2Speaker = charEntry?.callsign ?? survivorId.toUpperCase();
     this.beat2Line =
       charEntry?.chapterIntros?.[chKey] ??
       introBeats[1]?.line ??
-      'Stay sharp. Keep moving toward the extraction route.';
-    this.beat2SwitchSec = 3.0;
+      'I am on my own in this sector. Keep moving toward the extraction route.';
+    this.beat2VoiceRole = resolveSurvivorVoiceRole(survivorId);
+    this.beat2SwitchSec = introBeats[1]?.atSec && introBeats[1].atSec > 1.5 ? introBeats[1].atSec : 3.8;
 
     this.state.active = true;
     this.state.kind = 'chapter_intro';
@@ -186,6 +268,7 @@ export class CinematicDirector {
       } else {
         this.audio.playBossAlert();
       }
+      this.speakBeat(this.beat1Line, this.beat1VoiceRole, true);
     }
   }
 
@@ -199,6 +282,8 @@ export class CinematicDirector {
     onMidpointSwap: () => void,
     onComplete: () => void
   ): void {
+    this.stopVoice();
+
     this.activeArena = arena;
     this.elapsed = 0;
     this.duration = GATE_TRANSIT_DURATION;
@@ -219,13 +304,14 @@ export class CinematicDirector {
     this.state.eyebrow = 'SECTOR TRANSIT GATE · OPEN';
     this.state.title = `MOVING TO ${nextArenaName.toUpperCase()}`;
     this.state.subtitle = arena.transitGate.label;
-    this.state.dialogueSpeaker = 'TRANSIT TELEMETRY';
-    this.state.dialogueLine = `Breaching ${arena.name} perimeter — advancing into ${nextArenaName}.`;
+    this.state.dialogueSpeaker = 'DR. VOSS · RADIO';
+    this.state.dialogueLine = `Perimeter gate cleared — advancing into ${nextArenaName}.`;
     this.state.progress = 0;
     this.state.fadeAlpha = 0;
     this.state.skippable = true;
 
     this.audio?.playPickup();
+    this.speakBeat(this.state.dialogueLine, 'overwatch', true);
   }
 
   /**
@@ -238,6 +324,8 @@ export class CinematicDirector {
     epilogueLine: string,
     onComplete: () => void
   ): void {
+    this.stopVoice();
+
     this.activeArena = arena;
     this.elapsed = 0;
     this.duration = ENDING_FLYOUT_DURATION;
@@ -255,13 +343,14 @@ export class CinematicDirector {
     this.state.eyebrow = 'EVAC-09 AIRLIFT · DIRECTIVE 9';
     this.state.title = endingTitle;
     this.state.subtitle = arena.name;
-    this.state.dialogueSpeaker = 'EPILOGUE';
+    this.state.dialogueSpeaker = 'EVAC-09 PILOT · RADIO';
     this.state.dialogueLine = epilogueLine;
     this.state.progress = 0;
     this.state.fadeAlpha = 0;
     this.state.skippable = true;
 
     this.audio?.playChopperPulse(arena.helipadCenter);
+    this.speakBeat(epilogueLine, 'overwatch', true);
   }
 
   /**
@@ -274,9 +363,8 @@ export class CinematicDirector {
     const completeCb = this.onCompleteCb;
     const needsSwap = this.state.kind === 'gate_transit' && !this.midpointFired && swapCb !== null;
 
-    this.state.active = false;
-    this.state.progress = 1;
-    this.state.fadeAlpha = 0;
+    this.stopVoice();
+    this.clearVisualState(1);
     this.midpointFired = true;
     this.onMidpointSwapCb = null;
     this.onCompleteCb = null;
@@ -289,13 +377,13 @@ export class CinematicDirector {
   }
 
   /**
-   * Aborts any active cutscene silently (used when exiting back to Deploy Menu).
+   * Aborts any active cutscene silently (used when exiting back to Deploy Menu or redeploying).
    */
   public cancel(): void {
-    this.state.active = false;
-    this.state.fadeAlpha = 0;
-    this.state.progress = 0;
+    this.stopVoice();
+    this.clearVisualState(0);
     this.midpointFired = false;
+    this.beat2Applied = false;
     this.onMidpointSwapCb = null;
     this.onCompleteCb = null;
     this.activeArena = null;
@@ -340,12 +428,12 @@ export class CinematicDirector {
         this.state.fadeAlpha = 0;
       }
 
-      // Trigger Beat 2 (selected character's personal intro monologue!)
+      // Trigger Beat 2 (selected solo survivor's internal chapter monologue!)
       if (!this.beat2Applied && this.elapsed >= this.beat2SwitchSec) {
         this.beat2Applied = true;
         this.state.dialogueSpeaker = this.beat2Speaker;
         this.state.dialogueLine = this.beat2Line;
-        this.audio?.playPickup();
+        this.speakBeat(this.beat2Line, this.beat2VoiceRole, true);
       }
     } else if (this.state.kind === 'gate_transit') {
       const pushT = Math.min(1, this.elapsed / GATE_TRANSIT_MIDPOINT);
@@ -431,9 +519,7 @@ export class CinematicDirector {
 
     if (this.elapsed >= this.duration) {
       const completeCb = this.onCompleteCb;
-      this.state.active = false;
-      this.state.progress = 1;
-      this.state.fadeAlpha = 0;
+      this.clearVisualState(1);
       this.onMidpointSwapCb = null;
       this.onCompleteCb = null;
       this.activeArena = null;

@@ -7,6 +7,7 @@ export interface TouchInputSnapshot {
   sprint: boolean;
   autoSprintLocked: boolean;
   crouchJustPressed: boolean;
+  slideJustPressed: boolean;
   aimDeltaX: number;
   aimDeltaY: number;
   aimStickX: number;
@@ -36,8 +37,8 @@ export interface TouchInputSnapshot {
  * - Generous uninterrupted right-half camera swipe canvas (right 58%) with gentle 1-frame
  *   exponential smoothing (0.65 weight) + snappy flick acceleration (zero per-frame allocations).
  * - Natural right-thumb arc: Primary Right Fire (Fire + Drag Aim + 1-Tap ADS), ADS/Scope,
- *   Jump/Vault, Crouch/Slide, Reload, Melee, plus Left Hip-Fire (instant hip-fire without ADS)
- *   and individually movable utility buttons.
+ *   Jump/Vault (never interrupts sprint), Crouch/Slide (non-locking slide when sprinting!),
+ *   Reload, Melee, plus Left Hip-Fire and individually movable utility buttons.
  * - Auto-hides on non-touch PCs and whenever a physical Gamepad connects; pauses cleanly
  *   when CustomHudEditor (`body.hud-editing`) is active.
  */
@@ -64,8 +65,10 @@ export class TouchControls {
   private fireLeftBtnEl: HTMLElement | null;
   private adsBtnEl: HTMLElement | null;
   private crouchBtnEl: HTMLElement | null;
+  private crouchLabelEl: HTMLElement | null;
   private perkBtnEl: HTMLElement | null;
   private lightBtnEl: HTMLElement | null;
+  private lightLabelEl: HTMLElement | null;
   private flareBadgeEl: HTMLElement | null;
   private healBadgeEl: HTMLElement | null;
   private camModeLabelEl: HTMLElement | null;
@@ -102,6 +105,7 @@ export class TouchControls {
   private moveY = 0;
   private sprint = false;
   private autoSprintLocked = false;
+  private sprintingNow = false;
   private aimDeltaX = 0;
   private aimDeltaY = 0;
   private smoothAimX = 0;
@@ -116,6 +120,7 @@ export class TouchControls {
   // Single-frame edge triggers
   private fireJustPressed = false;
   private crouchJustPressed = false;
+  private slideJustPressed = false;
   private reloadJustPressed = false;
   private jumpJustPressed = false;
   private swapJustPressed = false;
@@ -134,6 +139,11 @@ export class TouchControls {
   private lastFlaresText = '';
   private lastMedkitsText = '';
   private lastCamLabel = '';
+  private lastCrouchLabel = 'CROUCH';
+  private lastSlideReady = false;
+  private lastLightLabel = 'LIGHT';
+  private lastNvgMode = false;
+  private externalSprinting = false;
   private activeCameraMode: 'tps' | 'fps' | 'elevated' | 'ortho' = 'tps';
 
   public readonly snapshot: TouchInputSnapshot = {
@@ -143,6 +153,7 @@ export class TouchControls {
     sprint: false,
     autoSprintLocked: false,
     crouchJustPressed: false,
+    slideJustPressed: false,
     aimDeltaX: 0,
     aimDeltaY: 0,
     aimStickX: 0,
@@ -184,8 +195,10 @@ export class TouchControls {
     this.fireLeftBtnEl = document.getElementById('tc-fire-left');
     this.adsBtnEl = document.getElementById('tc-ads');
     this.crouchBtnEl = document.getElementById('tc-crouch');
+    this.crouchLabelEl = document.getElementById('tc-crouch-label');
     this.perkBtnEl = document.getElementById('tc-perk');
     this.lightBtnEl = document.getElementById('tc-light');
+    this.lightLabelEl = document.getElementById('tc-light-label');
     this.flareBadgeEl = document.getElementById('tc-flare-cnt');
     this.healBadgeEl = document.getElementById('tc-heal-cnt');
     this.camModeLabelEl = document.getElementById('tc-cam-label');
@@ -259,8 +272,41 @@ export class TouchControls {
       this.moveX = 0;
       this.moveY = 0;
       this.sprint = false;
+      this.sprintingNow = false;
     }
     this.hideSprintLockVisual();
+  }
+
+  /** Dynamically switches `#tc-light` micro-label between `NVG` (Elena) and `LIGHT`. */
+  public setLightLabel(isNvg: boolean): void {
+    const label = isNvg ? 'NVG' : 'LIGHT';
+    if (this.lightLabelEl && label !== this.lastLightLabel) {
+      this.lastLightLabel = label;
+      this.lightLabelEl.textContent = label;
+    }
+    if (isNvg !== this.lastNvgMode) {
+      this.lastNvgMode = isNvg;
+      this.lightBtnEl?.classList.toggle('nvg-mode', isNvg);
+    }
+  }
+
+  /** Dynamically switches `#tc-crouch` micro-label between `SLIDE` (amber glow while sprinting) and `CROUCH`. */
+  public setSlideHint(isSprinting: boolean, crouching = false): void {
+    this.externalSprinting = isSprinting;
+    this.applySlideHintVisual(isSprinting, crouching);
+  }
+
+  private applySlideHintVisual(isSprinting: boolean, crouching: boolean): void {
+    const slideReady = isSprinting && !crouching;
+    const nextLabel = isSprinting ? 'SLIDE' : 'CROUCH';
+    if (this.crouchLabelEl && nextLabel !== this.lastCrouchLabel) {
+      this.lastCrouchLabel = nextLabel;
+      this.crouchLabelEl.textContent = nextLabel;
+    }
+    if (slideReady !== this.lastSlideReady) {
+      this.lastSlideReady = slideReady;
+      this.crouchBtnEl?.classList.toggle('slide-ready', slideReady);
+    }
   }
 
   public syncBadges(
@@ -268,8 +314,13 @@ export class TouchControls {
     medkits: number,
     perkReady: boolean,
     crouching: boolean,
-    flashlightOn?: boolean
+    flashlightOn?: boolean,
+    isSprinting?: boolean,
+    isNvg?: boolean
   ): void {
+    if (isNvg !== undefined) {
+      this.setLightLabel(isNvg);
+    }
     if (!this.isVisible) return;
     const fStr = String(flares);
     if (this.flareBadgeEl && fStr !== this.lastFlaresText) {
@@ -284,6 +335,9 @@ export class TouchControls {
     this.perkBtnEl?.classList.toggle('ready', perkReady);
     this.adsBtnEl?.classList.toggle('active', this.adsToggled);
     this.crouchBtnEl?.classList.toggle('active', crouching);
+    const effectiveSprinting =
+      isSprinting !== undefined ? isSprinting : this.sprintingNow || this.externalSprinting;
+    this.applySlideHintVisual(effectiveSprinting, crouching);
     if (flashlightOn !== undefined) {
       this.lightBtnEl?.classList.toggle('active', flashlightOn);
     }
@@ -298,6 +352,10 @@ export class TouchControls {
     this.moveY = 0;
     this.sprint = false;
     this.autoSprintLocked = false;
+    this.sprintingNow = false;
+    this.externalSprinting = false;
+    this.slideJustPressed = false;
+    this.crouchJustPressed = false;
     this.aimDeltaX = 0;
     this.aimDeltaY = 0;
     this.smoothAimX = 0;
@@ -308,7 +366,8 @@ export class TouchControls {
     this.fireBtnEl?.classList.remove('active');
     this.fireLeftBtnEl?.classList.remove('active');
     this.adsBtnEl?.classList.remove('active');
-    this.crouchBtnEl?.classList.remove('active');
+    this.crouchBtnEl?.classList.remove('active', 'slide-ready');
+    this.applySlideHintVisual(false, false);
     this.resetMoveStickVisual(false);
     this.hideSprintLockVisual();
     this.resetAimStickVisual();
@@ -338,6 +397,9 @@ export class TouchControls {
       this.sprint = true;
     }
 
+    const stickMag = Math.hypot(this.moveX, this.moveY);
+    this.sprintingNow = this.autoSprintLocked || this.sprint || (stickMag > 0.68 && this.moveY <= 0.15);
+
     s.active =
       this.anyActivityThisFrame ||
       this.moveTouchId !== null ||
@@ -349,6 +411,7 @@ export class TouchControls {
     s.sprint = this.sprint;
     s.autoSprintLocked = this.autoSprintLocked;
     s.crouchJustPressed = this.crouchJustPressed;
+    s.slideJustPressed = this.slideJustPressed;
     s.aimDeltaX = this.smoothAimX;
     s.aimDeltaY = this.smoothAimY;
     s.aimStickX = this.aimStickX;
@@ -376,6 +439,7 @@ export class TouchControls {
     this.anyActivityThisFrame = false;
     this.fireJustPressed = false;
     this.crouchJustPressed = false;
+    this.slideJustPressed = false;
     this.reloadJustPressed = false;
     this.jumpJustPressed = false;
     this.swapJustPressed = false;
@@ -520,11 +584,13 @@ export class TouchControls {
               this.moveX = 0;
               this.moveY = 0;
               this.sprint = false;
+              this.sprintingNow = false;
             } else {
               const scaled = Math.max(0, (norm - this.deadzone) / (1 - this.deadzone));
               this.moveX = nx * scaled;
               this.moveY = ny * scaled;
-              this.sprint = this.autoSprintLocked || (norm > 0.78 && ny < -0.25);
+              this.sprint = this.autoSprintLocked || (norm > 0.68 && ny <= 0.15);
+              this.sprintingNow = this.autoSprintLocked || this.sprint || (norm > 0.68 && ny <= 0.15);
               if (this.sprint) {
                 this.cancelAds();
               }
@@ -565,6 +631,7 @@ export class TouchControls {
               this.moveX = 0;
               this.moveY = -1;
               this.sprint = true;
+              this.sprintingNow = true;
               this.resetMoveStickVisual(true);
               const rest = this.getStickRestCenter();
               this.positionSprintLock(rest.x, rest.y - 68 * rest.scale, 'locked');
@@ -572,6 +639,7 @@ export class TouchControls {
               this.moveX = 0;
               this.moveY = 0;
               this.sprint = false;
+              this.sprintingNow = false;
               this.resetMoveStickVisual(true);
               this.hideSprintLockVisual();
             }
@@ -776,14 +844,21 @@ export class TouchControls {
       this.adsBtnEl?.classList.toggle('active', this.adsToggled);
     });
     this.bindTapButton('tc-crouch', () => {
-      this.cancelAutoSprint();
-      this.crouchJustPressed = true;
+      const stickMag = Math.hypot(this.moveX, this.moveY);
+      const isSprinting = this.sprintingNow || this.autoSprintLocked || this.sprint || stickMag > 0.68;
+      if (isSprinting) {
+        // Non-locking Tactical Slide: emit slideJustPressed WITHOUT toggling crouchToggled or killing auto-sprint!
+        this.slideJustPressed = true;
+      } else {
+        this.crouchJustPressed = true;
+      }
     });
     this.bindTapButton('tc-reload', () => {
       this.cancelAds();
       this.reloadJustPressed = true;
     });
     this.bindTapButton('tc-jump', () => {
+      // Sprint-preserving jump: NEVER clear autoSprintLocked or interrupt sprint!
       this.jumpJustPressed = true;
     });
     this.bindTapButton('tc-melee', () => {

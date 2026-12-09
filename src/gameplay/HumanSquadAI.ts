@@ -63,6 +63,7 @@ export interface HumanAgent {
   hitFlashTimer: number;
   strafeSign: number;
   strafeTimer: number;
+  barkCooldown: number;
 }
 
 /**
@@ -225,7 +226,8 @@ export class HumanSquadManager {
       muzzleObj,
       hitFlashTimer: 0,
       strafeSign: Math.random() > 0.5 ? 1 : -1,
-      strafeTimer: 2.0 + Math.random() * 2.0
+      strafeTimer: 2.0 + Math.random() * 2.0,
+      barkCooldown: 1.2 + Math.random() * 2.0
     };
 
     const actor: CombatActor = {
@@ -269,6 +271,7 @@ export class HumanSquadManager {
 
     if (classId === 'warden') {
       this.audio.playBossAlert();
+      this.audio.playSoldierBark('warden_taunt', agent.position);
     }
 
     this.factions.registerActor(actor);
@@ -406,8 +409,29 @@ export class HumanSquadManager {
       agent.deathTimer = 3.5;
       agent.rigged.playAction('death', 0.12, true);
       if (agent.laserLine) agent.laserLine.visible = false;
+      this.notifySquadManDown(agent);
       this.factions.reportKill(attackerName, attackerFaction, agent.spec.name, 'PURGE_CORPS');
       this.onHumanKilled?.(agent.spec, attackerFaction);
+    }
+  }
+
+  private notifySquadManDown(fallen: HumanAgent): void {
+    let nearest: HumanAgent | null = null;
+    let bestDistSq = 28 * 28;
+    for (let i = 0; i < this.agents.length; i++) {
+      const mate = this.agents[i];
+      if (!mate.alive || mate === fallen) continue;
+      const dx = mate.position.x - fallen.position.x;
+      const dz = mate.position.z - fallen.position.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        nearest = mate;
+      }
+    }
+    if (nearest) {
+      this.audio.playSoldierBark('man_down', nearest.position);
+      nearest.barkCooldown = Math.max(nearest.barkCooldown, 4.0);
     }
   }
 
@@ -417,6 +441,7 @@ export class HumanSquadManager {
     this.vfx.spawnChemCloud(warden.position, 6.5, 9.5, 0x9aa4ae);
     this.vfx.spawnBurst(warden.position, 0xaab4be, 18, 5.5, 1.5);
     this.audio.playFlareToss(warden.position);
+    this.audio.playSoldierBark('warden_taunt', warden.position);
     warden.actor.bossStatusLabel = 'SMOKE SCREEN — REINFORCEMENTS INBOUND';
 
     // Spawn 2-trooper reinforcement sweep flanking Vance (respecting MAX_ACTIVE_HUMANS = 8)
@@ -483,6 +508,7 @@ export class HumanSquadManager {
       a.staggerTimer = Math.max(0, a.staggerTimer - dt);
       a.disorientTimer = Math.max(0, a.disorientTimer - dt);
       a.coverSearchTimer = Math.max(0, a.coverSearchTimer - dt);
+      a.barkCooldown = Math.max(0, a.barkCooldown - dt);
       a.strafeTimer -= dt;
       if (a.strafeTimer <= 0) {
         a.strafeSign *= -1;
@@ -579,6 +605,7 @@ export class HumanSquadManager {
             a.deathTimer = 3.5;
             a.rigged.playAction('death', 0.12, true);
             if (a.laserLine) a.laserLine.visible = false;
+            this.notifySquadManDown(a);
             this.factions.reportKill('Bio-Spitter Acid', 'INFECTED', a.spec.name, 'PURGE_CORPS');
             this.onHumanKilled?.(a.spec, 'INFECTED');
             continue;
@@ -694,7 +721,12 @@ export class HumanSquadManager {
           ) {
             if (a.coverSearchTimer <= 0) {
               a.coverSearchTimer = 1.8;
+              const hadCover = a.hasCoverPos;
               a.hasCoverPos = this.findTacticalCover(a, aimPos, a.coverPos);
+              if (a.hasCoverPos && !hadCover && a.barkCooldown <= 0) {
+                a.barkCooldown = 5.5 + Math.random() * 3.0;
+                this.audio.playSoldierBark('flank', a.position);
+              }
             }
           } else {
             a.hasCoverPos = false;
@@ -1079,11 +1111,21 @@ export class HumanSquadManager {
     }
 
     if (bestTarget) {
+      const prevTarget = a.targetActor;
+      const switchedFaction = !prevTarget || !prevTarget.alive || prevTarget.faction !== bestTarget.faction;
       a.targetActor = bestTarget;
       a.hasTargetLos = true;
       a.losLostTimer = 0;
       a.scannerAccum = 0;
       a.lastKnownTargetPos.copy(bestTarget.position);
+      if (switchedFaction || a.barkCooldown <= 0) {
+        a.barkCooldown = 5.0 + Math.random() * 3.0;
+        if (bestTarget.faction === 'PLAYER_IMMUNE') {
+          this.audio.playSoldierBark(a.spec.id === 'warden' ? 'warden_taunt' : 'spot_player', a.position);
+        } else if (bestTarget.faction === 'INFECTED') {
+          this.audio.playSoldierBark('spot_infected', a.position);
+        }
+      }
       this.factions.reportPurgeAlert(
         bestTarget.position,
         bestTarget.faction,
@@ -1099,6 +1141,10 @@ export class HumanSquadManager {
       if (a.scannerAccum >= 0.45) {
         a.scannerAccum = 0;
         a.lastKnownTargetPos.copy(scannerDetectedPlayer.position);
+        if (a.barkCooldown <= 0) {
+          a.barkCooldown = 4.5 + Math.random() * 2.5;
+          this.audio.playSoldierBark(a.spec.id === 'warden' ? 'warden_taunt' : 'spot_player', a.position);
+        }
         this.factions.reportPurgeAlert(scannerDetectedPlayer.position, 'PLAYER_IMMUNE', timeSec, true);
       }
       return;
@@ -1203,6 +1249,7 @@ export class HumanSquadManager {
       a.wardenVentSparkTimer = 0.05;
       a.burstRemaining = a.spec.burstCount;
       a.fireCooldown = ventDur;
+      this.audio.playSoldierBark('warden_taunt', a.position);
       if (a.mag <= 0) {
         a.mag = a.spec.magSize;
       }
@@ -1213,6 +1260,7 @@ export class HumanSquadManager {
       a.reloadTimer = a.spec.reloadTime;
       a.fireCooldown = a.spec.reloadTime;
       a.breacherTelegraphed = false;
+      this.audio.playSoldierBark('reload', a.position);
     } else if (a.burstRemaining <= 0) {
       a.burstRemaining = a.spec.burstCount;
       a.fireCooldown = a.spec.id === 'watchman' ? a.spec.fireRate : 0.72 + Math.random() * 0.4;

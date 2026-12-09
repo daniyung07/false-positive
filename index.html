@@ -24,12 +24,13 @@
     <main id="viewport" aria-label="FALSE POSITIVE 3D Arena"></main>
     <div id="nvg-overlay"></div>
     <div id="damage-vignette"></div>
+    <div id="scope-vignette" aria-hidden="true"></div>
 
     <!-- Full-Screen Cinematic Transition Fade Layer -->
     <div id="cinematic-fade" aria-hidden="true"></div>
 
     <!-- Cinematic Story Cutscene Overlay (Letterbox Bars, Chapter Title, Character Dialogue, Skip) -->
-    <section id="cinematic-overlay" aria-label="Story Cutscene" aria-live="polite">
+    <section id="cinematic-overlay" class="hidden" aria-label="Story Cutscene" aria-live="polite">
       <div class="cine-bar cine-bar-top">
         <div class="cine-bar-tag">FALSE POSITIVE // DIRECTIVE 9</div>
         <button id="btn-cine-skip" class="cine-skip-btn" type="button" aria-label="Skip Cutscene">
@@ -39,8 +40,8 @@
 
       <div class="cine-stage">
         <div class="cine-title-stack">
-          <div id="cine-eyebrow" class="cine-eyebrow">CHAPTER I · WARD 5</div>
-          <h2 id="cine-title" class="cine-title">TRIAGE BETRAYAL</h2>
+          <div id="cine-eyebrow" class="cine-eyebrow"></div>
+          <h2 id="cine-title" class="cine-title"></h2>
           <div id="cine-subtitle" class="cine-subtitle"></div>
         </div>
 
@@ -178,6 +179,37 @@
         </div>
       </div>
 
+      <!-- Halo-Style Upper-Center Checkpoint / Next-Level Milestone Banner -->
+      <div id="milestone-banner" class="milestone-banner" aria-live="polite">
+        <div class="ms-hairline"></div>
+        <div class="ms-eyebrow-row">
+          <span class="ms-diamond" aria-hidden="true">◆</span>
+          <span id="ms-eyebrow" class="ms-eyebrow"></span>
+          <span class="ms-diamond" aria-hidden="true">◆</span>
+        </div>
+        <div id="ms-title" class="ms-title"></div>
+        <div class="ms-hairline"></div>
+      </div>
+
+      <!-- Halo-Style 3D Floating On-Screen Objective Waypoint (Clamps to viewport edge when off-screen) -->
+      <div id="world-waypoint" class="world-waypoint" aria-hidden="true">
+        <div id="wp-arrow" class="wp-arrow">
+          <svg viewBox="0 0 24 14" fill="currentColor">
+            <polygon points="12,0 22,12 12,8 2,12" />
+          </svg>
+        </div>
+        <div class="wp-diamond">
+          <svg viewBox="0 0 24 24" class="wp-diamond-svg">
+            <polygon class="wp-diamond-outer" points="12,1.5 22.5,12 12,22.5 1.5,12" />
+            <polygon class="wp-diamond-inner" points="12,6.5 17.5,12 12,17.5 6.5,12" />
+          </svg>
+        </div>
+        <div class="wp-meta">
+          <span id="wp-dist" class="wp-dist">0m</span>
+          <span id="wp-label" class="wp-label">OBJECTIVE</span>
+        </div>
+      </div>
+
       <!-- Top-Right: Competitive Quick Nav (TPP/FPP Toggle, Fullscreen, Settings/Pause) -->
       <div class="hud-top-right">
         <button id="tc-cam" class="nav-pill nav-cam-pill" type="button" aria-label="Toggle TPP or FPP">
@@ -199,11 +231,32 @@
         </button>
       </div>
 
-      <!-- Directional Damage Indicator Arc -->
-      <div id="damage-indicator" class="damage-indicator" style="opacity:0">
-        <svg viewBox="0 0 120 120" class="damage-arc-svg" aria-hidden="true">
-          <path d="M 30 19 A 50 50 0 0 1 90 19" fill="none" stroke="rgba(255, 44, 36, 0.92)" stroke-width="5.5" stroke-linecap="round" />
-        </svg>
+      <!-- Halo-Style 360° Multi-Threat Directional Damage Radar Ring (4 Independent Wedges) -->
+      <div id="damage-radar" class="damage-radar" aria-hidden="true">
+        <div class="dmg-wedge dmg-wedge-0 kind-bullet" style="opacity:0">
+          <svg viewBox="0 0 164 164" class="dmg-wedge-svg">
+            <path class="dmg-wedge-arc" d="M 47 22 A 70 70 0 0 1 117 22 L 109 33 A 57 57 0 0 0 55 33 Z" />
+            <polygon class="dmg-wedge-tip" points="82,4 92,17 82,13.5 72,17" />
+          </svg>
+        </div>
+        <div class="dmg-wedge dmg-wedge-1 kind-bullet" style="opacity:0">
+          <svg viewBox="0 0 164 164" class="dmg-wedge-svg">
+            <path class="dmg-wedge-arc" d="M 47 22 A 70 70 0 0 1 117 22 L 109 33 A 57 57 0 0 0 55 33 Z" />
+            <polygon class="dmg-wedge-tip" points="82,4 92,17 82,13.5 72,17" />
+          </svg>
+        </div>
+        <div class="dmg-wedge dmg-wedge-2 kind-bullet" style="opacity:0">
+          <svg viewBox="0 0 164 164" class="dmg-wedge-svg">
+            <path class="dmg-wedge-arc" d="M 47 22 A 70 70 0 0 1 117 22 L 109 33 A 57 57 0 0 0 55 33 Z" />
+            <polygon class="dmg-wedge-tip" points="82,4 92,17 82,13.5 72,17" />
+          </svg>
+        </div>
+        <div class="dmg-wedge dmg-wedge-3 kind-bullet" style="opacity:0">
+          <svg viewBox="0 0 164 164" class="dmg-wedge-svg">
+            <path class="dmg-wedge-arc" d="M 47 22 A 70 70 0 0 1 117 22 L 109 33 A 57 57 0 0 0 55 33 Z" />
+            <polygon class="dmg-wedge-tip" points="82,4 92,17 82,13.5 72,17" />
+          </svg>
+        </div>
       </div>
 
       <!-- Fixed Center Competitive Crosshair -->
@@ -307,84 +360,98 @@
 
         <!-- Left Hip-Fire Button (Instant Hip-Fire without scoping!) -->
         <button id="tc-fire-left" class="tc-btn tc-movable tc-fire-left" type="button" aria-label="Left Hip Fire" data-hud-label="LEFT HIP-FIRE">
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2C9.6 5.2 9 7.8 9 10.5V17h6v-6.5C15 7.8 14.4 5.2 12 2zm-3 16.8V21h6v-2.2H9z" />
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 1.8C9.2 5.4 8.5 8.2 8.5 11.2V17.4h7v-6.2C15.5 8.2 14.8 5.4 12 1.8zM8.5 19.2v2.4h7v-2.4h-7z" />
           </svg>
+          <span class="tc-label">HIP</span>
         </button>
 
         <!-- Primary Right Fire (76px, Fire + Drag Aim + 1-Tap ADS Fire) -->
         <button id="tc-fire" class="tc-btn tc-movable tc-fire" type="button" aria-label="Fire and Aim" data-hud-label="RIGHT FIRE (ADS)">
-          <svg viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 2C9.6 5.2 9 7.8 9 10.5V17h6v-6.5C15 7.8 14.4 5.2 12 2zm-3 16.8V21h6v-2.2H9z" />
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2.2C9.5 5.4 8.8 8 8.8 11v6.2h6.4V11c0-3-.7-5.6-3.2-8.8zM8.8 19v2.4h6.4V19H8.8z" />
+            <path d="M4.2 6.8l2.6 1.5M19.8 6.8l-2.6 1.5M3.2 12h2.8M20.8 12h-2.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
           </svg>
+          <span class="tc-label">FIRE</span>
         </button>
 
-        <!-- Scope / ADS Toggle (54px) -->
+        <!-- Scope / ADS Toggle -->
         <button id="tc-ads" class="tc-btn tc-movable tc-ads" type="button" aria-label="Scope ADS" data-hud-label="SCOPE / ADS">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
             <circle cx="12" cy="12" r="7.5" />
-            <circle cx="12" cy="12" r="1.5" fill="currentColor" />
-            <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+            <circle cx="12" cy="12" r="1.9" fill="currentColor" stroke="none" />
+            <path d="M12 1.5v4.5M12 18v4.5M1.5 12H6M18 12h4.5" />
           </svg>
+          <span class="tc-label">SCOPE</span>
         </button>
 
-        <!-- Jump / Vault (50px) -->
+        <!-- Jump / Vault -->
         <button id="tc-jump" class="tc-btn tc-movable tc-jump" type="button" aria-label="Jump or Vault" data-hud-label="JUMP / VAULT">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="13" cy="4.5" r="2" />
-            <path d="M7 13l3-3 4 1 3-3M10 10l-1 5 4 4M14 11l3 5" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 17.5V4.5" />
+            <polyline points="6 10.5 12 4.5 18 10.5" />
+            <line x1="6.5" y1="20.5" x2="17.5" y2="20.5" />
           </svg>
+          <span class="tc-label">JUMP</span>
         </button>
 
-        <!-- Crouch / Tactical Slide (50px) -->
+        <!-- Crouch / Tactical Slide (Dynamically swaps to SLIDE with amber glow while sprinting!) -->
         <button id="tc-crouch" class="tc-btn tc-movable tc-crouch" type="button" aria-label="Crouch or Slide" data-hud-label="CROUCH / SLIDE">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="6" r="2" />
-            <path d="M9 11h5l2 4h-4l-1 4M9 11l-2 4 3 1" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6.5 6 12 11.5 17.5 6" />
+            <polyline points="6.5 12.5 12 18 17.5 12.5" />
+            <line x1="6.5" y1="21" x2="17.5" y2="21" />
           </svg>
+          <span id="tc-crouch-label" class="tc-label">CROUCH</span>
         </button>
 
-        <!-- Reload (46px) -->
+        <!-- Reload -->
         <button id="tc-reload" class="tc-btn tc-movable tc-reload" type="button" aria-label="Reload" data-hud-label="RELOAD">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
-            <polyline points="21 3 21 9 15 9" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20.5 11A8.5 8.5 0 0 0 6 5.8" />
+            <polyline points="20.5 4.5 20.5 11 14 11" />
+            <path d="M3.5 13A8.5 8.5 0 0 0 18 18.2" />
+            <polyline points="3.5 19.5 3.5 13 10 13" />
           </svg>
+          <span class="tc-label">RLD</span>
         </button>
 
-        <!-- Melee Combat Knife (44px) -->
+        <!-- Melee Combat Knife -->
         <button id="tc-melee" class="tc-btn tc-movable tc-melee" type="button" aria-label="Melee Knife" data-hud-label="MELEE KNIFE">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M19 4L9 14l-2 6 6-2L20 7l-1-3z" />
-            <path d="M8 13l3 3" />
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M20.7 3.3c-.4-.4-1.2-.3-2.3.3L9.6 12.4l-1.5-1.5-1.6 1.6 1.7 1.7-4.5 4.5c-.5.5-.5 1.3 0 1.8.5.5 1.3.5 1.8 0l4.5-4.5 1.7 1.7 1.6-1.6-1.5-1.5 8.8-8.8c.6-1.1.7-1.9.1-2.5z" />
           </svg>
+          <span class="tc-label">KNIFE</span>
         </button>
 
         <!-- Utility Cluster (Individually Movable: Flare, Medkit, Active Perk, Flashlight/NVG) -->
         <button id="tc-flare" class="tc-btn tc-movable tc-mini tc-flare" type="button" aria-label="Throw Flare" data-hud-label="FLARE">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2c2 4 5 6.5 5 10.5a5 5 0 1 1-10 0C7 9.5 9 6 12 2z" />
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12.6 2.2c.4 3.4-1.7 5.2-1.7 7.4 0 1.1.7 1.9 1.6 1.9 1.2 0 2.1-1.3 2.1-3.1 2.7 2 4.4 4.8 4.4 7.7A7 7 0 0 1 5 16.1c0-4.3 3.2-7.4 5.2-10.3.9-1.3 1.8-2.5 2.4-3.6zm-.6 11.4c-1.5 1.1-2.5 2.4-2.5 3.9a2.5 2.5 0 0 0 5 0c0-1.6-.9-2.8-2.5-3.9z" />
           </svg>
+          <span class="tc-label">FLARE</span>
           <span id="tc-flare-cnt" class="tc-count">3</span>
         </button>
         <button id="tc-heal" class="tc-btn tc-movable tc-mini tc-heal" type="button" aria-label="Use Medkit" data-hud-label="MEDKIT">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-            <path d="M12 5v14M5 12h14" />
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M9.2 3.5h5.6v5.7h5.7v5.6h-5.7v5.7H9.2v-5.7H3.5V9.2h5.7V3.5z" />
           </svg>
+          <span class="tc-label">HEAL</span>
           <span id="tc-heal-cnt" class="tc-count">2</span>
         </button>
         <button id="tc-perk" class="tc-btn tc-movable tc-mini tc-perk ready" type="button" aria-label="Active Perk" data-hud-label="ACTIVE PERK">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="13.8 1.8 4 13.6 11.4 13.6 10.2 22.2 20 10.4 12.6 10.4 13.8 1.8" />
           </svg>
+          <span class="tc-label">PERK</span>
         </button>
         <button id="tc-light" class="tc-btn tc-movable tc-mini tc-light" type="button" aria-label="Toggle Flashlight or NVG" data-hud-label="FLASHLIGHT / NVG">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 18h6" />
-            <path d="M10 21h4" />
-            <path d="M8 14l-1.5-5h11L16 14z" />
-            <path d="M12 2v3M5 5l2 2M19 5l-2 2" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 18.5L11.2 12.3l2.6 2.6-6.2 6.2a1.6 1.6 0 0 1-2.3 0l-.3-.3a1.6 1.6 0 0 1 0-2.3z" fill="currentColor" />
+            <path d="M10.5 11.5l3.5-3.5 4 4-3.5 3.5z" fill="currentColor" />
+            <path d="M16.5 4.2l1.2-2M20 7.5l2-1.2M19.8 11.8l2.4.4" />
           </svg>
+          <span id="tc-light-label" class="tc-label">LIGHT</span>
         </button>
       </div>
     </section>
@@ -396,6 +463,9 @@
         <strong id="hud-edit-label" class="hud-edit-label">TAP ANY CONTROL TO MOVE</strong>
         <span id="hud-edit-coords" class="hud-edit-coords"></span>
         <button id="hud-edit-dock" class="hud-edit-mini-btn" type="button" title="Move toolbar top/bottom">⇅</button>
+      </div>
+      <div class="hud-edit-portrait-tip" aria-live="polite">
+        PORTRAIT GUARD · ROTATE LANDSCAPE FOR FULL PLAY LAYOUT
       </div>
       <div class="hud-edit-row hud-edit-sliders">
         <label class="hud-edit-slider">
@@ -500,6 +570,10 @@
                 <span>MASTER VOL</span>
                 <input id="slider-volume" type="range" min="0" max="100" step="5" value="80" />
                 <strong id="val-volume">80%</strong>
+              </div>
+              <div class="voice-toggle-row">
+                <span>VOICE-OVER</span>
+                <button id="btn-voice-toggle" class="btn-secondary active" type="button">VOICE: ON</button>
               </div>
               <div class="slider-row">
                 <span>DEADZONE</span>

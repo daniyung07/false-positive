@@ -62,6 +62,29 @@ export const GAME_MODES: GameModeMeta[] = [
 
 export type HitMarkerKind = 'none' | 'body' | 'head' | 'kill' | 'headkill' | 'shield';
 
+export type DamageMarkerKind = 'bullet' | 'acid' | 'blast';
+
+export interface DamageRadarMarker {
+  active: boolean;
+  worldX: number;
+  worldZ: number;
+  age: number;
+  duration: number;
+  kind: DamageMarkerKind;
+}
+
+export type WaypointKind = 'terminal' | 'drive' | 'gate' | 'lz' | 'boss';
+
+export interface WorldWaypointData {
+  screenX: number;
+  screenY: number;
+  inFront: boolean;
+  distanceM: number;
+  label: string;
+  kind: WaypointKind;
+  color?: string;
+}
+
 export interface CommsLogEntry {
   sender: string;
   text: string;
@@ -94,6 +117,8 @@ export interface CombatHUDUpdateOptions {
   hitKind?: HitMarkerKind;
   damageWorldPos?: { x: number; z: number } | null;
   damageAgeSec?: number;
+  /** Subtle peripheral lens darkening (0..1) for magnified ADS optics (M4A1 / Compound Bow). */
+  scopeIntensity?: number;
   objectiveProgress?: number | null;
   objectiveProgressStyle?: 'drives' | 'evac' | 'uplink';
   arenaName?: string;
@@ -123,6 +148,7 @@ export interface HUDCallbacks {
   onAimAssistChange?: (level: AimAssistLevel) => void;
   onMasterVolumeChange?: (vol: number) => void;
   onToggleRadioSubtitles?: (enabled: boolean) => void;
+  onToggleVoice?: (enabled: boolean) => void;
   onModalOpen?: () => void;
   onSwapWeapon?: () => void;
   onSkipCinematic?: () => void;
@@ -147,11 +173,20 @@ interface BossSlotRefs {
   lastWarden: boolean;
 }
 
+interface DamageWedgeSlot {
+  el: HTMLElement;
+  lastOpacity: string;
+  lastDeg: number;
+  lastKind: DamageMarkerKind;
+}
+
 interface ExtendedPlayerHUDFields {
   lastHitKind?: HitMarkerKind;
   lastDamageWorldPos?: { x: number; z: number };
   lastDamageTime?: number;
   hasRecentDamage?: boolean;
+  damageMarkers?: readonly DamageRadarMarker[];
+  adsScopeIntensity?: number;
   bowCharge?: number;
   elenaNvgActive?: boolean;
 }
@@ -219,6 +254,7 @@ export class GameHUD {
   private readonly gameoverModal: HTMLElement;
   private readonly nvgOverlay: HTMLElement;
   private readonly damageVignette: HTMLElement;
+  private readonly scopeVignette: HTMLElement | null;
 
   // Cached cinematic overlay refs
   private readonly cinematicFadeEl: HTMLElement | null;
@@ -232,11 +268,18 @@ export class GameHUD {
   private readonly cineProgressFillEl: HTMLElement | null;
   private readonly btnCineSkip: HTMLElement | null;
 
-  // Cached district zone banner & contextual interact prompt
+  // Cached district zone banner, Halo milestone banner, 3D floating waypoint & contextual interact prompt
   private readonly zoneBannerEl: HTMLElement | null;
   private readonly zoneBannerAccentEl: HTMLElement | null;
   private readonly zoneBannerNameEl: HTMLElement | null;
   private readonly zoneBannerSubEl: HTMLElement | null;
+  private readonly milestoneBannerEl: HTMLElement | null;
+  private readonly milestoneEyebrowEl: HTMLElement | null;
+  private readonly milestoneTitleEl: HTMLElement | null;
+  private readonly worldWaypointEl: HTMLElement | null;
+  private readonly wpArrowEl: HTMLElement | null;
+  private readonly wpDistEl: HTMLElement | null;
+  private readonly wpLabelEl: HTMLElement | null;
   private readonly interactPromptEl: HTMLElement | null;
   private readonly interactKeyEl: HTMLElement | null;
   private readonly interactLabelEl: HTMLElement | null;
@@ -265,6 +308,7 @@ export class GameHUD {
   private readonly btnTouchOn: HTMLElement | null;
   private readonly btnTouchOff: HTMLElement | null;
   private readonly btnRadioSubtitles: HTMLElement | null;
+  private readonly btnVoiceToggle: HTMLElement | null;
   private readonly btnOneTapAds: HTMLElement | null;
   private readonly btnAaOff: HTMLElement | null;
   private readonly btnAaStd: HTMLElement | null;
@@ -322,14 +366,13 @@ export class GameHUD {
   private readonly hudMedkits: HTMLElement;
   private readonly hudPerk: HTMLElement;
 
-  // Cached center HUD & overlays
+  // Cached center HUD & Halo 360° damage radar wedges
   private readonly reticleEl: HTMLElement;
   private readonly reticleRing: HTMLElement;
   private readonly hitmarker: HTMLElement;
   private readonly bowChargeWrap: HTMLElement | null;
   private readonly bowChargeFill: HTMLElement | null;
-  private readonly damageIndicator: HTMLElement | null;
-  private readonly damageArcSvg: SVGElement | null;
+  private readonly damageWedges: DamageWedgeSlot[] = [];
   private readonly radioBar: HTMLElement;
   private readonly radioSender: HTMLElement | null;
   private readonly radioText: HTMLElement | null;
@@ -344,19 +387,22 @@ export class GameHUD {
   private readonly debriefSummary: HTMLElement;
   private readonly debriefStats: HTMLElement;
 
-  // Dynamic state
+  // Dynamic state (STORY CAMPAIGN is the default mode on boot!)
   private currentScreen: 'start' | 'deploy' | 'playing' | 'paused' = 'start';
   private selectedSurvivor: SurvivorId = 'marcus';
   private selectedArena: ArenaId = 'sector7';
-  private selectedMode: GameModeId = 'crossfire_sandbox';
+  private selectedMode: GameModeId = 'story_campaign';
   private nightLighting = false;
   private currentPreset: ThermalPresetId = 'balanced';
   private radioSubtitlesEnabled = true;
+  private voiceEnabled = true;
   private oneTapAdsEnabled = true;
   private aimAssistLevel: AimAssistLevel = 'standard';
   private radioTimer = 0;
   private zoneBannerTimer = 0;
   private zoneBannerFallbackTimeout: number | null = null;
+  private milestoneBannerTimer = 0;
+  private milestoneBannerFallbackTimeout: number | null = null;
   private commsArchive: CommsLogEntry[] = [];
   private commsLogDirty = false;
   private lastInputRef: UnifiedInput | null = null;
@@ -379,19 +425,32 @@ export class GameHUD {
   private lastInteractLabel = '';
   private lastInteractKind: 'terminal' | 'gate' | '' = '';
 
+  // Halo 3D floating world waypoint dirty caches (zero per-frame heap allocations!)
+  private lastWpVisible = false;
+  private lastWpX = -9999;
+  private lastWpY = -9999;
+  private lastWpOffscreen = false;
+  private lastWpArrowDeg = 9999;
+  private lastWpDistStr = '';
+  private lastWpLabel = '';
+  private lastWpKind: WaypointKind | '' = '';
+  private lastWpColor = '';
+
   // Deploy menu gamepad navigation state
   private navSection: DeployNavSection = 'survivor';
   private navModuleIndex = 0;
   private readonly moduleKeys: StoryModuleKey[];
   private moduleRows: HTMLLabelElement[] = [];
 
-  // Directional damage indicator state
-  private damageArcTimer = 0;
-  private damageArcWorldX = 0;
-  private damageArcWorldZ = 0;
-  private hasDamageArcPos = false;
+  // Pre-allocated fallback ring buffer for damage radar (used only if player.damageMarkers isn't populated yet)
+  private readonly _fallbackDamageMarkers: DamageRadarMarker[] = [
+    { active: false, worldX: 0, worldZ: 0, age: 0, duration: 1.35, kind: 'bullet' },
+    { active: false, worldX: 0, worldZ: 0, age: 0, duration: 1.35, kind: 'bullet' },
+    { active: false, worldX: 0, worldZ: 0, age: 0, duration: 1.35, kind: 'bullet' },
+    { active: false, worldX: 0, worldZ: 0, age: 0, duration: 1.35, kind: 'bullet' }
+  ];
+  private fallbackDamageWriteIdx = 0;
   private lastSeenPlayerDamageTime = -1;
-  private readonly damageArcDuration = 0.65;
 
   // Modal transition state (ensures pointer lock always exits on modal open)
   private endingModalOpen = false;
@@ -435,8 +494,7 @@ export class GameHUD {
   private lastBowVisible = false;
   private lastBowPct = -1;
   private lastDamageVigOpacity = '';
-  private lastDamageArcOpacity = '';
-  private lastDamageArcRot = 9999;
+  private lastScopeVigOpacity = '0.00';
   private lastBossContainerVisible = false;
   private lastBossCount = 0;
   private lastScannerActive = false;
@@ -463,6 +521,7 @@ export class GameHUD {
     this.gameoverModal = document.getElementById('gameover-modal')!;
     this.nvgOverlay = document.getElementById('nvg-overlay')!;
     this.damageVignette = document.getElementById('damage-vignette')!;
+    this.scopeVignette = document.getElementById('scope-vignette');
 
     this.cinematicFadeEl = document.getElementById('cinematic-fade');
     this.cinematicOverlayEl = document.getElementById('cinematic-overlay');
@@ -479,6 +538,13 @@ export class GameHUD {
     this.zoneBannerAccentEl = document.getElementById('zone-banner-accent');
     this.zoneBannerNameEl = document.getElementById('zone-banner-name');
     this.zoneBannerSubEl = document.getElementById('zone-banner-sub');
+    this.milestoneBannerEl = document.getElementById('milestone-banner');
+    this.milestoneEyebrowEl = document.getElementById('ms-eyebrow');
+    this.milestoneTitleEl = document.getElementById('ms-title');
+    this.worldWaypointEl = document.getElementById('world-waypoint');
+    this.wpArrowEl = document.getElementById('wp-arrow');
+    this.wpDistEl = document.getElementById('wp-dist');
+    this.wpLabelEl = document.getElementById('wp-label');
     this.interactPromptEl = document.getElementById('interact-prompt');
     this.interactKeyEl = document.getElementById('interact-key');
     this.interactLabelEl = document.getElementById('interact-label');
@@ -505,6 +571,7 @@ export class GameHUD {
     this.btnTouchOn = document.getElementById('btn-touch-on');
     this.btnTouchOff = document.getElementById('btn-touch-off');
     this.btnRadioSubtitles = document.getElementById('btn-radio-subtitles');
+    this.btnVoiceToggle = document.getElementById('btn-voice-toggle');
     this.btnOneTapAds = document.getElementById('btn-one-tap-ads');
     this.btnAaOff = document.getElementById('btn-aa-off');
     this.btnAaStd = document.getElementById('btn-aa-std');
@@ -565,8 +632,22 @@ export class GameHUD {
     this.hitmarker = document.getElementById('hitmarker')!;
     this.bowChargeWrap = document.getElementById('bow-charge-wrap');
     this.bowChargeFill = document.getElementById('bow-charge-fill');
-    this.damageIndicator = document.getElementById('damage-indicator');
-    this.damageArcSvg = this.damageIndicator?.querySelector('svg') ?? null;
+
+    const radarRoot = document.getElementById('damage-radar');
+    if (radarRoot) {
+      for (let i = 0; i < 4; i++) {
+        const el = radarRoot.querySelector<HTMLElement>(`.dmg-wedge-${i}`);
+        if (el) {
+          this.damageWedges.push({
+            el,
+            lastOpacity: '0',
+            lastDeg: 9999,
+            lastKind: 'bullet'
+          });
+        }
+      }
+    }
+
     this.radioBar = document.getElementById('radio-bar')!;
     this.radioSender = document.getElementById('radio-sender');
     this.radioText = document.getElementById('radio-text');
@@ -620,6 +701,7 @@ export class GameHUD {
     this.setOneTapAdsUI(isTouchCapable);
     this.setAimAssistUI('standard');
     this.setAdsSensitivityUI(0.55);
+    this.setVoiceEnabledUI(true);
 
     this.buildSurvivorCards();
     this.buildArenaCards();
@@ -721,6 +803,11 @@ export class GameHUD {
     this.btnRadioSubtitles?.addEventListener('click', () => {
       this.setRadioSubtitlesEnabled(!this.radioSubtitlesEnabled);
       this.cb.onToggleRadioSubtitles?.(this.radioSubtitlesEnabled);
+    });
+
+    this.btnVoiceToggle?.addEventListener('click', () => {
+      this.setVoiceEnabledUI(!this.voiceEnabled);
+      this.cb.onToggleVoice?.(this.voiceEnabled);
     });
 
     this.btnOneTapAds?.addEventListener('click', () => {
@@ -1083,23 +1170,63 @@ export class GameHUD {
   /**
    * Updates the 3D Story Cutscene letterbox overlay, chapter title, character dialogue box,
    * transition fade layer, and Skip button (dirty-checked for zero DOM thrash in rAF).
+   * Calling with `null` or `{ active: false }` IMMEDIATELY forces `hidden` + `opacity: 0`
+   * and clears all title/dialogue text so faded cutscene overlays can NEVER linger over gameplay.
    */
   public updateCinematic(state: CinematicOverlayState | null): void {
     const active = Boolean(state && state.active);
-    const fadeVal = state?.fadeAlpha ?? 0;
+    const fadeVal = state ? state.fadeAlpha ?? 0 : 0;
     const fadeStr = Math.max(0, Math.min(1, fadeVal)).toFixed(3);
     if (this.cinematicFadeEl && fadeStr !== this.lastCineFadeAlpha) {
       this.lastCineFadeAlpha = fadeStr;
       this.cinematicFadeEl.style.opacity = fadeStr;
     }
 
-    if (active !== this.cinematicActive) {
-      this.cinematicActive = active;
-      this.cinematicOverlayEl?.classList.toggle('visible', active);
-      document.body.classList.toggle('cinematic-active', active);
+    if (!active || !state) {
+      const needsReset =
+        this.cinematicActive ||
+        this.lastCineTitle !== '' ||
+        this.lastCineLine !== '' ||
+        this.lastCineEyebrow !== '' ||
+        (this.cinematicOverlayEl !== null && !this.cinematicOverlayEl.classList.contains('hidden'));
+      this.cinematicActive = false;
+      if (needsReset) {
+        if (this.cinematicOverlayEl) {
+          this.cinematicOverlayEl.classList.remove('visible');
+          this.cinematicOverlayEl.classList.add('hidden');
+          this.cinematicOverlayEl.style.opacity = '0';
+        }
+        document.body.classList.remove('cinematic-active');
+        if (this.cineEyebrowEl) this.cineEyebrowEl.textContent = '';
+        if (this.cineTitleEl) this.cineTitleEl.textContent = '';
+        if (this.cineSubtitleEl) {
+          this.cineSubtitleEl.textContent = '';
+          this.cineSubtitleEl.style.display = 'none';
+        }
+        if (this.cineSpeakerEl) this.cineSpeakerEl.textContent = '';
+        if (this.cineLineEl) this.cineLineEl.textContent = '';
+        this.cineDialogueBoxEl?.classList.remove('visible');
+        if (this.cineProgressFillEl) this.cineProgressFillEl.style.width = '0%';
+        this.lastCineEyebrow = '';
+        this.lastCineTitle = '';
+        this.lastCineSubtitle = '';
+        this.lastCineSpeaker = '';
+        this.lastCineLine = '';
+        this.lastCineProgressPct = -1;
+        this.lastCineSkipVis = null;
+      }
+      return;
     }
 
-    if (!active || !state) return;
+    if (!this.cinematicActive) {
+      this.cinematicActive = true;
+      if (this.cinematicOverlayEl) {
+        this.cinematicOverlayEl.classList.remove('hidden');
+        this.cinematicOverlayEl.style.opacity = '';
+        this.cinematicOverlayEl.classList.add('visible');
+      }
+      document.body.classList.add('cinematic-active');
+    }
 
     const skippable = state.skippable !== false;
     this.cinematicSkippable = skippable;
@@ -1177,6 +1304,203 @@ export class GameHUD {
       }
       this.zoneBannerFallbackTimeout = null;
     }, 3100);
+  }
+
+  /**
+   * Displays a dramatic Halo-style upper-center translucent Checkpoint / Next-Level Milestone Banner
+   * for 3.2s (e.g. `showMilestoneBanner('NEXT LEVEL UNLOCKED', 'ENTER EAST AMBULANCE GATE → SECTOR 7', '#34d399')`).
+   */
+  public showMilestoneBanner(eyebrow: string, title: string, accent = '#34d399'): void {
+    if (!this.milestoneBannerEl || (!eyebrow.trim() && !title.trim())) return;
+    if (this.milestoneEyebrowEl) this.milestoneEyebrowEl.textContent = eyebrow.trim();
+    if (this.milestoneTitleEl) this.milestoneTitleEl.textContent = title.trim();
+    this.milestoneBannerEl.style.setProperty('--ms-accent', accent || '#34d399');
+    this.milestoneBannerEl.classList.add('visible');
+    this.milestoneBannerTimer = 3.2;
+
+    if (this.milestoneBannerFallbackTimeout !== null) {
+      window.clearTimeout(this.milestoneBannerFallbackTimeout);
+    }
+    this.milestoneBannerFallbackTimeout = window.setTimeout(() => {
+      if (this.milestoneBannerTimer <= 0.05) {
+        this.milestoneBannerEl?.classList.remove('visible');
+      }
+      this.milestoneBannerFallbackTimeout = null;
+    }, 3500);
+  }
+
+  public hideMilestoneBanner(): void {
+    this.milestoneBannerTimer = 0;
+    if (this.milestoneBannerFallbackTimeout !== null) {
+      window.clearTimeout(this.milestoneBannerFallbackTimeout);
+      this.milestoneBannerFallbackTimeout = null;
+    }
+    this.milestoneBannerEl?.classList.remove('visible');
+  }
+
+  /**
+   * Updates the Halo-style 3D Floating On-Screen Objective Waypoint (zero per-frame heap allocations).
+   * Accepts either `null` (hides waypoint), a `WorldWaypointData` object, or positional arguments:
+   * `(screenX, screenY, inFront, distanceM, label, kind, color?)`.
+   * - When in front & inside viewport: floats directly over the 3D objective.
+   * - When off-screen or behind camera: clamps neatly inside a 54px safe margin with a rotating chevron arrow!
+   */
+  public updateWorldWaypoint(data: WorldWaypointData | null): void;
+  public updateWorldWaypoint(
+    screenX: number,
+    screenY: number,
+    inFront: boolean,
+    distanceM: number,
+    label: string,
+    kind: WaypointKind,
+    color?: string
+  ): void;
+  public updateWorldWaypoint(
+    screenXOrData: number | WorldWaypointData | null,
+    screenY?: number,
+    inFront?: boolean,
+    distanceM?: number,
+    label?: string,
+    kind?: WaypointKind,
+    color?: string
+  ): void {
+    if (!this.worldWaypointEl) return;
+
+    if (
+      screenXOrData === null ||
+      this.currentScreen !== 'playing' ||
+      this.cinematicActive ||
+      this.hudEditor.isOpen
+    ) {
+      if (this.lastWpVisible) {
+        this.lastWpVisible = false;
+        this.worldWaypointEl.classList.remove('visible');
+      }
+      return;
+    }
+
+    let sx: number;
+    let sy: number;
+    let front: boolean;
+    let distM: number;
+    let rawLabel: string;
+    let wpKind: WaypointKind;
+    let wpColor: string;
+
+    if (typeof screenXOrData === 'object') {
+      sx = screenXOrData.screenX;
+      sy = screenXOrData.screenY;
+      front = screenXOrData.inFront;
+      distM = screenXOrData.distanceM;
+      rawLabel = screenXOrData.label;
+      wpKind = screenXOrData.kind;
+      wpColor = screenXOrData.color ?? '';
+    } else {
+      sx = screenXOrData;
+      sy = screenY ?? 0;
+      front = Boolean(inFront);
+      distM = distanceM ?? 0;
+      rawLabel = label ?? '';
+      wpKind = kind ?? 'terminal';
+      wpColor = color ?? '';
+    }
+
+    if (!Number.isFinite(sx) || !Number.isFinite(sy)) {
+      if (this.lastWpVisible) {
+        this.lastWpVisible = false;
+        this.worldWaypointEl.classList.remove('visible');
+      }
+      return;
+    }
+
+    if (!this.lastWpVisible) {
+      this.lastWpVisible = true;
+      this.worldWaypointEl.classList.add('visible');
+    }
+
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    const cx = vw * 0.5;
+    const cy = vh * 0.5;
+    const margin = 54;
+    const halfW = Math.max(24, cx - margin);
+    const halfH = Math.max(24, cy - margin);
+
+    let vx = sx - cx;
+    let vy = sy - cy;
+    if (!front) {
+      // Behind camera: Three.js perspective projection inverts X & Y; flip vector back so chevron points accurately!
+      vx = -vx;
+      vy = -vy;
+      if (Math.abs(vx) < 1 && Math.abs(vy) < 1) {
+        vy = 1; // Directly behind -> clamp cleanly to bottom center
+      }
+    }
+
+    const isOnScreen = front && Math.abs(vx) <= halfW && Math.abs(vy) <= halfH;
+    let finalX = sx;
+    let finalY = sy;
+
+    if (!isOnScreen) {
+      const tx = Math.abs(vx) > 0.001 ? halfW / Math.abs(vx) : 1e6;
+      const ty = Math.abs(vy) > 0.001 ? halfH / Math.abs(vy) : 1e6;
+      const t = Math.min(tx, ty);
+      finalX = cx + vx * t;
+      finalY = cy + vy * t;
+    }
+
+    const px = Math.round(finalX);
+    const py = Math.round(finalY);
+    if (px !== this.lastWpX || py !== this.lastWpY) {
+      this.lastWpX = px;
+      this.lastWpY = py;
+      this.worldWaypointEl.style.transform = `translate3d(${px}px, ${py}px, 0) translate(-50%, -50%)`;
+    }
+
+    const offscreen = !isOnScreen;
+    if (offscreen !== this.lastWpOffscreen) {
+      this.lastWpOffscreen = offscreen;
+      this.worldWaypointEl.classList.toggle('offscreen', offscreen);
+    }
+
+    if (offscreen && this.wpArrowEl) {
+      const arrowDeg = Math.round((Math.atan2(vx, -vy) * 180) / Math.PI);
+      if (arrowDeg !== this.lastWpArrowDeg) {
+        this.lastWpArrowDeg = arrowDeg;
+        this.wpArrowEl.style.transform = `translate(-50%, -50%) rotate(${arrowDeg}deg)`;
+      }
+    }
+
+    const distStr = `${Math.max(0, Math.round(distM))}m`;
+    if (this.wpDistEl && distStr !== this.lastWpDistStr) {
+      this.lastWpDistStr = distStr;
+      this.wpDistEl.textContent = distStr;
+    }
+
+    const trimmed = rawLabel.trim();
+    const displayLabel = wpKind === 'gate' && trimmed.length > 0 && !trimmed.includes('▸') ? `${trimmed} ▸` : trimmed;
+    if (this.wpLabelEl && displayLabel !== this.lastWpLabel) {
+      this.lastWpLabel = displayLabel;
+      this.wpLabelEl.textContent = displayLabel;
+      this.wpLabelEl.style.display = displayLabel ? 'inline-block' : 'none';
+    }
+
+    if (wpKind !== this.lastWpKind) {
+      if (this.lastWpKind) {
+        this.worldWaypointEl.classList.remove(`kind-${this.lastWpKind}`);
+      }
+      this.lastWpKind = wpKind;
+      this.worldWaypointEl.classList.add(`kind-${wpKind}`);
+    }
+
+    if (wpColor !== this.lastWpColor) {
+      this.lastWpColor = wpColor;
+      if (wpColor) {
+        this.worldWaypointEl.style.setProperty('--wp-color', wpColor);
+      } else {
+        this.worldWaypointEl.style.removeProperty('--wp-color');
+      }
+    }
   }
 
   /**
@@ -1316,6 +1640,13 @@ export class GameHUD {
     this.pauseModal.classList.toggle('visible', screen === 'paused');
     if (screen !== 'playing') {
       this.setInteractPrompt(null);
+      this.updateWorldWaypoint(null);
+      this.setScopeVignette(0);
+    }
+    if (screen === 'start' || screen === 'deploy') {
+      this.updateCinematic(null);
+      this.hideMilestoneBanner();
+      this.resetDamageRadar();
     }
     if (screen === 'paused') {
       this.renderCommsArchiveIfDirty();
@@ -1405,8 +1736,33 @@ export class GameHUD {
     }
   }
 
+  public setVoiceEnabledUI(enabled: boolean): void {
+    this.voiceEnabled = enabled;
+    if (this.btnVoiceToggle) {
+      this.btnVoiceToggle.textContent = enabled ? 'VOICE: ON' : 'VOICE: OFF';
+      this.btnVoiceToggle.classList.toggle('active', enabled);
+    }
+  }
+
+  public isVoiceEnabled(): boolean {
+    return this.voiceEnabled;
+  }
+
   public setNightVisionUI(enabled: boolean): void {
     this.nvgOverlay.classList.toggle('active', enabled);
+  }
+
+  /**
+   * Drives subtle peripheral darkening around magnified ADS optics (`M4A1` / `Compound Bow`, `0..1`).
+   */
+  public setScopeVignette(intensity: number): void {
+    if (!this.scopeVignette) return;
+    const clamped = Math.max(0, Math.min(1, Number.isFinite(intensity) ? intensity : 0));
+    const op = clamped.toFixed(2);
+    if (op !== this.lastScopeVigOpacity) {
+      this.lastScopeVigOpacity = op;
+      this.scopeVignette.style.opacity = op;
+    }
   }
 
   /**
@@ -1492,6 +1848,8 @@ export class GameHUD {
     this.commsArchive.length = 0;
     this.commsLogDirty = true;
     this.radioBar.classList.remove('visible');
+    if (this.radioSender) this.radioSender.textContent = '';
+    if (this.radioText) this.radioText.textContent = '';
     this.radioTimer = 0;
     if (this.currentScreen === 'paused') {
       this.renderCommsArchiveIfDirty();
@@ -1514,11 +1872,84 @@ export class GameHUD {
     this.pauseCommsLog.scrollTop = this.pauseCommsLog.scrollHeight;
   }
 
-  public triggerDamageDirection(worldPos: { x: number; z: number }): void {
-    this.damageArcWorldX = worldPos.x;
-    this.damageArcWorldZ = worldPos.z;
-    this.hasDamageArcPos = true;
-    this.damageArcTimer = this.damageArcDuration;
+  public triggerDamageDirection(worldPos: { x: number; z: number }, kind: DamageMarkerKind = 'bullet'): void {
+    const slot = this._fallbackDamageMarkers[this.fallbackDamageWriteIdx];
+    this.fallbackDamageWriteIdx = (this.fallbackDamageWriteIdx + 1) % this._fallbackDamageMarkers.length;
+    slot.active = true;
+    slot.worldX = worldPos.x;
+    slot.worldZ = worldPos.z;
+    slot.age = 0;
+    slot.duration = 1.35;
+    slot.kind = kind;
+  }
+
+  public resetDamageRadar(): void {
+    for (let i = 0; i < this._fallbackDamageMarkers.length; i++) {
+      this._fallbackDamageMarkers[i].active = false;
+      this._fallbackDamageMarkers[i].age = 0;
+    }
+    for (let i = 0; i < this.damageWedges.length; i++) {
+      const w = this.damageWedges[i];
+      if (w.lastOpacity !== '0') {
+        w.lastOpacity = '0';
+        w.el.style.opacity = '0';
+      }
+    }
+  }
+
+  /**
+   * Updates all 4 independent directional wedges of the Halo-style 360° Damage Radar Ring
+   * live as the player rotates the camera (`relAngle = Math.atan2(dx, dz) - camYaw`), fading
+   * smoothly over `1.35s` and color-coded by damage kind (`bullet`, `acid`, `blast`).
+   */
+  public updateDamageRadar(
+    markers: readonly DamageRadarMarker[] | null | undefined,
+    playerPos: { x: number; z: number },
+    camYaw: number
+  ): void {
+    if (this.damageWedges.length === 0) return;
+
+    for (let i = 0; i < this.damageWedges.length; i++) {
+      const slot = this.damageWedges[i];
+      const m = markers && i < markers.length ? markers[i] : null;
+      const dur = m && m.duration > 0 ? m.duration : 1.35;
+      const isLive = Boolean(m && m.active && m.age >= 0 && m.age < dur);
+
+      if (!isLive || !m) {
+        if (slot.lastOpacity !== '0') {
+          slot.lastOpacity = '0';
+          slot.el.style.opacity = '0';
+        }
+        continue;
+      }
+
+      const frac = Math.max(0, Math.min(1, 1 - m.age / dur));
+      const op = Math.pow(frac, 0.85).toFixed(2);
+      if (op !== slot.lastOpacity) {
+        slot.lastOpacity = op;
+        slot.el.style.opacity = op;
+      }
+
+      const kind: DamageMarkerKind = m.kind === 'acid' || m.kind === 'blast' ? m.kind : 'bullet';
+      if (kind !== slot.lastKind) {
+        slot.el.classList.remove(`kind-${slot.lastKind}`);
+        slot.lastKind = kind;
+        slot.el.classList.add(`kind-${kind}`);
+      }
+
+      const dx = m.worldX - playerPos.x;
+      const dz = m.worldZ - playerPos.z;
+      if (dx * dx + dz * dz > 0.0004) {
+        // Three.js Y-up: forward = (sin(yaw), cos(yaw)), right = (-cos(yaw), sin(yaw))
+        // So relAngle = atan2(dx, dz) - camYaw is negative on player's right -> CSS clockwise deg = -relAngle!
+        const relAngle = Math.atan2(dx, dz) - camYaw;
+        const deg = Math.round((-relAngle * 180) / Math.PI);
+        if (deg !== slot.lastDeg) {
+          slot.lastDeg = deg;
+          slot.el.style.transform = `rotate(${deg}deg)`;
+        }
+      }
+    }
   }
 
   private releasePointerLockForModal(): void {
@@ -1551,6 +1982,11 @@ export class GameHUD {
     statsText?: string
   ): void {
     if (visible) {
+      if (this.cinematicActive) {
+        this.updateCinematic(null);
+      }
+      this.updateWorldWaypoint(null);
+      this.setScopeVignette(0);
       if (eyebrow !== undefined && this.debriefEyebrow.textContent !== eyebrow) {
         this.debriefEyebrow.textContent = eyebrow;
       }
@@ -1603,7 +2039,7 @@ export class GameHUD {
     const v = director.view as typeof director.view & ExtendedDirectorViewHUDFields;
     const dirExt = director as AIDirector & ExtendedDirectorHUDFields;
 
-    // 1. Radio subtitle ticker & District zone banner auto-fade
+    // 1. Radio subtitle ticker, District zone banner & Halo milestone banner auto-fade
     if (this.radioTimer > 0) {
       this.radioTimer -= dt;
       if (this.radioTimer <= 0) {
@@ -1617,6 +2053,13 @@ export class GameHUD {
         this.zoneBannerTimer = 0;
         this.zoneBannerEl?.classList.remove('visible');
         this.hudEl.classList.remove('has-zone-banner');
+      }
+    }
+    if (this.milestoneBannerTimer > 0) {
+      this.milestoneBannerTimer -= dt;
+      if (this.milestoneBannerTimer <= 0) {
+        this.milestoneBannerTimer = 0;
+        this.milestoneBannerEl?.classList.remove('visible');
       }
     }
 
@@ -2015,13 +2458,23 @@ export class GameHUD {
       }
     }
 
-    // 11. Damage Vignette & Directional Damage Arc
+    // 11. Damage Vignette, Magnified Optic Scope Vignette, Halo 360° Damage Radar & Touch Micro-Labels
     const vigOp = Math.min(1, player.damageFlash * 0.85).toFixed(2);
     if (vigOp !== this.lastDamageVigOpacity) {
       this.lastDamageVigOpacity = vigOp;
       this.damageVignette.style.opacity = vigOp;
     }
-    this.updateDirectionalDamageArc(dt, player, pExt, options);
+    const rawScope = options?.scopeIntensity ?? pExt.adsScopeIntensity ?? 0;
+    this.setScopeVignette(this.currentScreen === 'playing' && !this.cinematicActive ? rawScope : 0);
+    this.updateDamageRadarFromCombat(dt, player, pExt, options);
+
+    // Sync Elena NVG micro-label & dynamic SLIDE/CROUCH amber glow cleanly every frame (zero allocs)
+    input.touch.setLightLabel(player.profile.id === 'elena');
+    const isMoving = Math.hypot(input.state.moveX, input.state.moveY) > 0.25;
+    input.touch.setSlideHint(
+      Boolean(input.state.sprint && isMoving && !isAds && !player.isSliding),
+      Boolean(input.state.crouch || player.isSliding)
+    );
 
     // 12. Ending & Game Over Modals (guaranteed Pointer Lock release!)
     this.showEndingModal(v.endingChoicesAvailable);
@@ -2134,52 +2587,50 @@ export class GameHUD {
     }
   }
 
-  private updateDirectionalDamageArc(
+  private updateDamageRadarFromCombat(
     dt: number,
     player: PlayerController,
     pExt: ExtendedPlayerHUDFields,
     options?: CombatHUDUpdateOptions
   ): void {
-    if (!this.damageIndicator || !this.damageArcSvg) return;
+    if (this.damageWedges.length === 0) return;
 
+    const fwd = options?.cameraForward ?? player.forward;
+    const camYaw =
+      fwd && (fwd.x * fwd.x + fwd.z * fwd.z) > 0.0001
+        ? Math.atan2(fwd.x, fwd.z)
+        : player.yaw;
+
+    if (Array.isArray(pExt.damageMarkers) && pExt.damageMarkers.length > 0) {
+      this.updateDamageRadar(pExt.damageMarkers, player.position, camYaw);
+      return;
+    }
+
+    // Backward-compatible fallback ring buffer if player.damageMarkers isn't wired yet
     if (options?.damageWorldPos && options.damageAgeSec !== undefined) {
-      this.damageArcWorldX = options.damageWorldPos.x;
-      this.damageArcWorldZ = options.damageWorldPos.z;
-      this.hasDamageArcPos = true;
-      this.damageArcTimer = Math.max(0, this.damageArcDuration - options.damageAgeSec);
+      const slot = this._fallbackDamageMarkers[0];
+      slot.active = options.damageAgeSec < 1.35;
+      slot.worldX = options.damageWorldPos.x;
+      slot.worldZ = options.damageWorldPos.z;
+      slot.age = Math.max(0, options.damageAgeSec);
+      slot.duration = 1.35;
+      slot.kind = 'bullet';
     } else if (pExt.lastDamageWorldPos && typeof pExt.lastDamageTime === 'number') {
       if (pExt.lastDamageTime !== this.lastSeenPlayerDamageTime && pExt.hasRecentDamage !== false) {
         this.lastSeenPlayerDamageTime = pExt.lastDamageTime;
-        this.damageArcWorldX = pExt.lastDamageWorldPos.x;
-        this.damageArcWorldZ = pExt.lastDamageWorldPos.z;
-        this.hasDamageArcPos = true;
-        this.damageArcTimer = this.damageArcDuration;
+        this.triggerDamageDirection(pExt.lastDamageWorldPos, 'bullet');
       }
     }
 
-    if (this.damageArcTimer > 0 && this.hasDamageArcPos) {
-      this.damageArcTimer = Math.max(0, this.damageArcTimer - dt);
-      const op = (this.damageArcTimer / this.damageArcDuration).toFixed(2);
-      if (op !== this.lastDamageArcOpacity) {
-        this.lastDamageArcOpacity = op;
-        this.damageIndicator.style.opacity = op;
+    for (let i = 0; i < this._fallbackDamageMarkers.length; i++) {
+      const m = this._fallbackDamageMarkers[i];
+      if (!m.active) continue;
+      m.age += dt;
+      if (m.age >= m.duration) {
+        m.active = false;
       }
-
-      const dx = this.damageArcWorldX - player.position.x;
-      const dz = this.damageArcWorldZ - player.position.z;
-      if (dx * dx + dz * dz > 0.0004) {
-        const fwd = options?.cameraForward ?? player.forward;
-        const fwdDot = dx * fwd.x + dz * fwd.z;
-        const rightDot = dx * -fwd.z + dz * fwd.x;
-        const deg = Math.round((Math.atan2(rightDot, fwdDot) * 180) / Math.PI);
-        if (deg !== this.lastDamageArcRot) {
-          this.lastDamageArcRot = deg;
-          this.damageArcSvg.style.transform = `rotate(${deg}deg)`;
-        }
-      }
-    } else if (this.lastDamageArcOpacity !== '0') {
-      this.lastDamageArcOpacity = '0';
-      this.damageIndicator.style.opacity = '0';
     }
+
+    this.updateDamageRadar(this._fallbackDamageMarkers, player.position, camYaw);
   }
 }

@@ -24,19 +24,32 @@ export class CameraController {
   public mode: CameraModeId = 'tps';
   /** True while an external director (e.g. CinematicDirector) owns perspCamera */
   public externalCameraActive = false;
+  /** True on Start / Deploy turntable screens so FPS viewmodel NEVER renders in front of showcase camera */
+  public showcaseMode = false;
 
-  // Camera view angles (for TPS/FPS)
-  public yaw = 0; // Radians; 0 looks along +Z, +PI/2 looks +X
-  public pitch = -0.05;
+  // Critically-damped camera view angles (for TPS/FPS)
+  private _yaw = 0; // Radians; 0 looks along +Z, +PI/2 looks +X
+  private _pitch = -0.05;
+  private _targetYaw = 0;
+  private _targetPitch = -0.05;
+  private _lookSteppedThisFrame = false;
+
   public recoilPitch = 0;
   public screenShake = 0;
   /** Survivor ADS speed multiplier (default 1.0; Marcus "Zero" = 1.45) */
   public adsSpeedMultiplier = 1.0;
 
+  // Per-weapon optical ADS zoom configuration (updated via setAdsTargetFov on weapon swap!)
+  private adsTargetFovFpp = 34;
+  private adsTargetFovTpp = 36;
+  private hasMagnifiedOptic = true;
+  private _adsLerp = 0;
+  private _adsScopeIntensity = 0;
+
   // FPS viewmodel mount attached directly to perspCamera
   public fpsViewmodelAnchor: THREE.Group;
   public fpsHipOffset = new THREE.Vector3(0.21, -0.2, -0.44);
-  public fpsAdsOffset = new THREE.Vector3(0.0, -0.094, -0.235);
+  public fpsAdsOffset = new THREE.Vector3(0.0, -0.094, -0.305);
 
   private orthoHalfHeight = 9.2;
   private currentTpsDist = 3.5;
@@ -48,6 +61,13 @@ export class CameraController {
   private _cameraRoll = 0;
   private _slideActive = false;
   private _slideTiltSign = 1;
+
+  // Critically-damped follow pivot (smooths ramps, curbs, crouch/slide transitions & jump landings!)
+  private readonly _followPos = new THREE.Vector3();
+  private _followInitialized = false;
+  private _smoothedPivotH = 1.62;
+  private _smoothedEyeH = 1.66;
+  private _topSmoothedInitialized = false;
 
   private readonly _desiredPos = new THREE.Vector3();
   private readonly _lookTarget = new THREE.Vector3();
@@ -76,7 +96,153 @@ export class CameraController {
     // FPS weapon viewmodel anchor
     this.fpsViewmodelAnchor = new THREE.Group();
     this.fpsViewmodelAnchor.position.set(0.21, -0.2, -0.44);
+    this.fpsViewmodelAnchor.rotation.set(0, Math.PI, 0);
     this.perspCamera.add(this.fpsViewmodelAnchor);
+  }
+
+  /** Smoothed camera yaw. Assigning directly snaps both yaw and targetYaw (for deploy/teleport/reset). */
+  public get yaw(): number {
+    return this._yaw;
+  }
+
+  public set yaw(value: number) {
+    this._yaw = value;
+    this._targetYaw = value;
+  }
+
+  /** Smoothed camera pitch. Assigning directly snaps both pitch and targetPitch (for deploy/teleport/reset). */
+  public get pitch(): number {
+    return this._pitch;
+  }
+
+  public set pitch(value: number) {
+    this._pitch = value;
+    this._targetPitch = value;
+  }
+
+  public get targetYaw(): number {
+    return this._targetYaw;
+  }
+
+  public get targetPitch(): number {
+    return this._targetPitch;
+  }
+
+  /** Smooth 0..1 ADS blend factor (exact 1.0 when settled in ADS, exact 0.0 in hip-fire). */
+  public get adsLerp(): number {
+    return this._adsLerp;
+  }
+
+  /**
+   * 0..1 intensity for subtle peripheral scope lens HUD vignette (> 0 ONLY when ADSing a magnified optic!).
+   */
+  public get adsScopeIntensity(): number {
+    return this._adsScopeIntensity;
+  }
+
+  /**
+   * Configures active weapon's true optical ADS FOV targets (degrees) and magnification flag.
+   */
+  public setAdsTargetFov(fppDeg: number, tppDeg: number, hasMagnifiedOptic?: boolean): void {
+    this.adsTargetFovFpp = THREE.MathUtils.clamp(fppDeg, 16, 72);
+    this.adsTargetFovTpp = THREE.MathUtils.clamp(tppDeg, 22, 60);
+    this.hasMagnifiedOptic = hasMagnifiedOptic !== undefined ? hasMagnifiedOptic : fppDeg <= 36;
+  }
+
+  /**
+   * Computes uniform optical-zoom look sensitivity factor:
+   * `tan(currentFov * PI / 360) / tan(baseFov * PI / 360)` so scoped 2.5x–3.9x aiming feels rock-steady & proportional.
+   */
+  public getZoomSensitivityScale(): number {
+    if (this.mode !== 'fps' && this.mode !== 'tps') return 1.0;
+    const baseFov = this.mode === 'fps' ? 75 : 62;
+    const currentFov = THREE.MathUtils.clamp(this.perspCamera.fov, 12, baseFov);
+    return Math.tan((currentFov * Math.PI) / 360) / Math.tan((baseFov * Math.PI) / 360);
+  }
+
+  /**
+   * Accumulates player look deltas into targetYaw / targetPitch for critically-damped 34/s smoothing.
+   */
+  public addLookInput(deltaYaw: number, deltaPitch: number, minPitch = -1.08, maxPitch = 1.08): void {
+    this._targetYaw += deltaYaw;
+    this._targetPitch = THREE.MathUtils.clamp(this._targetPitch + deltaPitch, minPitch, maxPitch);
+  }
+
+  /**
+   * Sets target look angles cleanly without bypassing angular smoothing.
+   */
+  public setTargetAngles(targetYaw: number, targetPitch: number, minPitch = -1.08, maxPitch = 1.08): void {
+    this._targetYaw = targetYaw;
+    this._targetPitch = THREE.MathUtils.clamp(targetPitch, minPitch, maxPitch);
+  }
+
+  /**
+   * Advances critically-damped angular look smoothing (`1 - Math.exp(-34 * dt)` — ~30ms settle, zero micro-jitter!).
+   */
+  public stepLookSmoothing(dt: number): void {
+    this._lookSteppedThisFrame = true;
+    if (dt <= 0) return;
+    const alpha = 1 - Math.exp(-34 * dt);
+    let yawErr = this._targetYaw - this._yaw;
+    while (yawErr > Math.PI) yawErr -= Math.PI * 2;
+    while (yawErr < -Math.PI) yawErr += Math.PI * 2;
+    if (Math.abs(yawErr) < 1e-6) {
+      this._yaw = this._targetYaw;
+    } else {
+      this._yaw += yawErr * alpha;
+      this._targetYaw = this._yaw + yawErr * (1 - alpha);
+    }
+
+    const pitchErr = this._targetPitch - this._pitch;
+    if (Math.abs(pitchErr) < 1e-6) {
+      this._pitch = this._targetPitch;
+    } else {
+      this._pitch += pitchErr * alpha;
+    }
+  }
+
+  /**
+   * Snaps follow-pivot damping immediately to `pos` (or next update's playerPos if omitted) on deploy/teleport/reset.
+   */
+  public snapFollowPosition(pos?: THREE.Vector3): void {
+    if (pos) {
+      this._followPos.copy(pos);
+      this._followInitialized = true;
+    } else {
+      this._followInitialized = false;
+    }
+    this._topSmoothedInitialized = false;
+  }
+
+  /**
+   * Resets transient ADS, recoil, slide tilt, shake, and follow-smoothing state cleanly on match reset / deploy.
+   */
+  public resetTransientState(pos?: THREE.Vector3): void {
+    this._adsLerp = 0;
+    this._adsScopeIntensity = 0;
+    this.recoilPitch = 0;
+    this.screenShake = 0;
+    this._fovPunch = 0;
+    this._cameraRoll = 0;
+    this._slideActive = false;
+    this._smoothedPivotH = 1.62;
+    this._smoothedEyeH = 1.66;
+    this.snapFollowPosition(pos);
+  }
+
+  /**
+   * Toggles Deploy/Start showcase mode so FPS viewmodel NEVER renders in front of the turntable camera.
+   */
+  public setShowcaseMode(active: boolean): void {
+    this.showcaseMode = active;
+    if (active) {
+      this.fpsViewmodelAnchor.visible = false;
+      this._adsScopeIntensity = 0;
+    } else {
+      this.fpsViewmodelAnchor.visible = this.mode === 'fps' && !this.externalCameraActive;
+      this._followInitialized = false;
+      this._topSmoothedInitialized = false;
+    }
   }
 
   /**
@@ -89,11 +255,14 @@ export class CameraController {
     if (active) {
       this.activeCamera = this.perspCamera;
       this.fpsViewmodelAnchor.visible = false;
+      this._adsScopeIntensity = 0;
       if (Math.abs(this.perspCamera.near - 0.15) > 0.001) {
         this.perspCamera.near = 0.15;
         this.perspCamera.updateProjectionMatrix();
       }
     } else {
+      this._followInitialized = false;
+      this._topSmoothedInitialized = false;
       this.setMode(this.mode);
     }
   }
@@ -103,16 +272,19 @@ export class CameraController {
     if (this.externalCameraActive) {
       this.activeCamera = this.perspCamera;
       this.fpsViewmodelAnchor.visible = false;
+      this._adsScopeIntensity = 0;
       return;
     }
     if (next === 'ortho') {
       this.activeCamera = this.orthoCamera;
+      this._adsScopeIntensity = 0;
       this.updateOrthoFrustum();
     } else {
       this.activeCamera = this.perspCamera;
       if (next === 'elevated') {
         this.perspCamera.fov = 30;
         this.perspCamera.near = 0.15;
+        this._adsScopeIntensity = 0;
       } else if (next === 'tps') {
         this.perspCamera.fov = 62;
         this.perspCamera.near = 0.15;
@@ -123,7 +295,7 @@ export class CameraController {
       }
       this.perspCamera.updateProjectionMatrix();
     }
-    this.fpsViewmodelAnchor.visible = next === 'fps';
+    this.fpsViewmodelAnchor.visible = next === 'fps' && !this.showcaseMode;
   }
 
   public cycleMode(): CameraModeId {
@@ -193,7 +365,7 @@ export class CameraController {
     playerPos: THREE.Vector3,
     playerYaw: number,
     isAds: boolean,
-    adsFovMult: number,
+    _adsFovMult: number,
     crouching: boolean,
     physics: PhysicsWorld,
     moveSpeedRatio: number,
@@ -203,26 +375,72 @@ export class CameraController {
     // Allow CinematicDirector (Story Intro / Chapter Transit / Ending Flyout) full ownership of perspCamera
     if (this.externalCameraActive) {
       this.fpsViewmodelAnchor.visible = false;
+      this._adsScopeIntensity = 0;
+      this._lookSteppedThisFrame = false;
       updateWallCutawayUniforms(playerPos, this.perspCamera.position, false);
       return;
     }
 
+    if (!this._lookSteppedThisFrame) {
+      this.stepLookSmoothing(dt);
+    }
+    this._lookSteppedThisFrame = false;
+
     const effAdsSpeed = Math.max(0.5, adsSpeedMultOverride ?? this.adsSpeedMultiplier);
+    const safeDt = Math.max(0, dt);
 
-    this.recoilPitch = THREE.MathUtils.lerp(this.recoilPitch, 0, Math.min(1, dt * 11));
-    this.screenShake = Math.max(0, this.screenShake - dt * 1.4);
+    // Critically-damped ADS blend & magnified optic vignette intensity
+    const adsBlendAlpha = safeDt > 0 ? 1 - Math.exp(-16 * effAdsSpeed * safeDt) : 1;
+    this._adsLerp += ((isAds ? 1 : 0) - this._adsLerp) * adsBlendAlpha;
+    if (isAds && this._adsLerp > 0.999) this._adsLerp = 1;
+    else if (!isAds && this._adsLerp < 0.001) this._adsLerp = 0;
 
-    // Smoothly maintain subtle slide FOV widening & roll tilt, otherwise spring cleanly back to 0
+    const scopeTarget =
+      this.hasMagnifiedOptic && !this.showcaseMode && (this.mode === 'fps' || this.mode === 'tps')
+        ? THREE.MathUtils.smoothstep(this._adsLerp, 0.2, 0.92) * (this.mode === 'fps' ? 1.0 : 0.6)
+        : 0;
+    const scopeAlpha = safeDt > 0 ? 1 - Math.exp(-14 * effAdsSpeed * safeDt) : 1;
+    this._adsScopeIntensity += (scopeTarget - this._adsScopeIntensity) * scopeAlpha;
+    if (this._adsScopeIntensity < 0.002 && scopeTarget === 0) this._adsScopeIntensity = 0;
+
+    // Frame-rate-independent recoil, shake, slide FOV punch & roll recovery
+    const recoilAlpha = safeDt > 0 ? 1 - Math.exp(-12 * safeDt) : 1;
+    this.recoilPitch += (0 - this.recoilPitch) * recoilAlpha;
+    if (Math.abs(this.recoilPitch) < 0.00005) this.recoilPitch = 0;
+    this.screenShake = Math.max(0, this.screenShake - safeDt * 1.4);
+
     const targetFovPunch = this._slideActive && !isAds ? 5.2 : 0;
     const targetRoll = this._slideActive ? this._slideTiltSign * 0.052 : 0;
-    this._fovPunch = THREE.MathUtils.lerp(this._fovPunch, targetFovPunch, Math.min(1, dt * 8.5));
-    this._cameraRoll = THREE.MathUtils.lerp(this._cameraRoll, targetRoll, Math.min(1, dt * 9.5));
+    const punchAlpha = safeDt > 0 ? 1 - Math.exp(-8.5 * safeDt) : 1;
+    const rollAlpha = safeDt > 0 ? 1 - Math.exp(-9.5 * safeDt) : 1;
+    this._fovPunch += (targetFovPunch - this._fovPunch) * punchAlpha;
+    this._cameraRoll += (targetRoll - this._cameraRoll) * rollAlpha;
+    if (Math.abs(this._cameraRoll) < 0.0001 && targetRoll === 0) this._cameraRoll = 0;
+
+    // Critically-damped follow pivot (18/s horizontal, 14/s vertical; auto-snaps on teleport > 5m!)
+    if (!this._followInitialized || this._followPos.distanceToSquared(playerPos) > 25) {
+      this._followPos.copy(playerPos);
+      this._followInitialized = true;
+    } else if (safeDt > 0) {
+      const hAlpha = 1 - Math.exp(-18 * safeDt);
+      const vAlpha = 1 - Math.exp(-14 * safeDt);
+      this._followPos.x += (playerPos.x - this._followPos.x) * hAlpha;
+      this._followPos.z += (playerPos.z - this._followPos.z) * hAlpha;
+      this._followPos.y += (playerPos.y - this._followPos.y) * vAlpha;
+    }
+
+    const rawPivotH = this._slideActive ? 0.98 : crouching ? 1.18 : 1.62;
+    const rawEyeH = this._slideActive ? 0.94 : crouching ? 1.12 : 1.66;
+    const hPoseAlpha = safeDt > 0 ? 1 - Math.exp(-14 * safeDt) : 1;
+    const eyePoseAlpha = safeDt > 0 ? 1 - Math.exp(-16 * safeDt) : 1;
+    this._smoothedPivotH += (rawPivotH - this._smoothedPivotH) * hPoseAlpha;
+    this._smoothedEyeH += (rawEyeH - this._smoothedEyeH) * eyePoseAlpha;
 
     const shakeX = this.screenShake > 0.001 ? (Math.random() - 0.5) * this.screenShake * 0.25 : 0;
     const shakeY = this.screenShake > 0.001 ? (Math.random() - 0.5) * this.screenShake * 0.25 : 0;
 
-    const eyeH = this._slideActive ? 0.94 : crouching ? 1.12 : 1.66;
-    this.fpsViewmodelAnchor.visible = this.mode === 'fps';
+    const fovAlpha = safeDt > 0 ? 1 - Math.exp(-13 * effAdsSpeed * safeDt) : 1;
+    this.fpsViewmodelAnchor.visible = this.mode === 'fps' && !this.showcaseMode;
 
     if (this.mode === 'elevated') {
       // 30° FOV telephoto, 45° pitch, 24m distance
@@ -232,8 +450,11 @@ export class CameraController {
         this.perspCamera.near = 0.15;
         projDirty = true;
       }
-      if (Math.abs(this.perspCamera.fov - targetFov) > 0.05) {
-        this.perspCamera.fov = THREE.MathUtils.lerp(this.perspCamera.fov, targetFov, Math.min(1, dt * 10 * effAdsSpeed));
+      if (Math.abs(this.perspCamera.fov - targetFov) > 0.015) {
+        this.perspCamera.fov += (targetFov - this.perspCamera.fov) * fovAlpha;
+        projDirty = true;
+      } else if (this.perspCamera.fov !== targetFov) {
+        this.perspCamera.fov = targetFov;
         projDirty = true;
       }
       if (projDirty) this.perspCamera.updateProjectionMatrix();
@@ -243,21 +464,26 @@ export class CameraController {
       const leadZ = Math.cos(playerYaw) * leadDist;
 
       this._desiredPos.set(
-        playerPos.x + leadX - 12.0 + shakeX,
-        playerPos.y + 16.97 + shakeY,
-        playerPos.z + leadZ + 12.0
+        this._followPos.x + leadX - 12.0 + shakeX,
+        this._followPos.y + 16.97 + shakeY,
+        this._followPos.z + leadZ + 12.0
       );
-      this._smoothedPos.lerp(this._desiredPos, Math.min(1, dt * 8.5));
+      if (!this._topSmoothedInitialized || this._smoothedPos.distanceToSquared(this._desiredPos) > 64) {
+        this._smoothedPos.copy(this._desiredPos);
+        this._topSmoothedInitialized = true;
+      } else if (safeDt > 0) {
+        this._smoothedPos.lerp(this._desiredPos, 1 - Math.exp(-12 * safeDt));
+      }
       this.perspCamera.position.copy(this._smoothedPos);
-      this._lookTarget.set(playerPos.x + leadX, playerPos.y + 0.9, playerPos.z + leadZ);
+      this._lookTarget.set(this._followPos.x + leadX, this._followPos.y + 0.9, this._followPos.z + leadZ);
       this.perspCamera.lookAt(this._lookTarget);
 
       updateWallCutawayUniforms(playerPos, this.perspCamera.position, true);
     } else if (this.mode === 'ortho') {
       // True Orthographic Isometric
       const targetH = isAds ? 7.8 : 9.4;
-      if (Math.abs(this.orthoHalfHeight - targetH) > 0.02) {
-        this.orthoHalfHeight = THREE.MathUtils.lerp(this.orthoHalfHeight, targetH, Math.min(1, dt * 10 * effAdsSpeed));
+      if (Math.abs(this.orthoHalfHeight - targetH) > 0.015) {
+        this.orthoHalfHeight += (targetH - this.orthoHalfHeight) * fovAlpha;
         this.updateOrthoFrustum();
       }
       const leadX = Math.sin(playerYaw) * (isAds ? 2.6 : 1.4);
@@ -266,63 +492,65 @@ export class CameraController {
       const isoElev = isoDist * Math.tan((35.26 * Math.PI) / 180);
 
       this._desiredPos.set(
-        playerPos.x + leadX - isoDist * 0.707 + shakeX,
-        playerPos.y + isoElev + shakeY,
-        playerPos.z + leadZ + isoDist * 0.707
+        this._followPos.x + leadX - isoDist * 0.707 + shakeX,
+        this._followPos.y + isoElev + shakeY,
+        this._followPos.z + leadZ + isoDist * 0.707
       );
-      this._smoothedPos.lerp(this._desiredPos, Math.min(1, dt * 9.0));
+      if (!this._topSmoothedInitialized || this._smoothedPos.distanceToSquared(this._desiredPos) > 64) {
+        this._smoothedPos.copy(this._desiredPos);
+        this._topSmoothedInitialized = true;
+      } else if (safeDt > 0) {
+        this._smoothedPos.lerp(this._desiredPos, 1 - Math.exp(-12 * safeDt));
+      }
       this.orthoCamera.position.copy(this._smoothedPos);
-      this._lookTarget.set(playerPos.x + leadX, playerPos.y + 0.9, playerPos.z + leadZ);
+      this._lookTarget.set(this._followPos.x + leadX, this._followPos.y + 0.9, this._followPos.z + leadZ);
       this.orthoCamera.lookAt(this._lookTarget);
 
       updateWallCutawayUniforms(playerPos, this.orthoCamera.position, true);
     } else if (this.mode === 'tps') {
-      // Competitive Over-the-Shoulder TPP with Multi-Ray BVH Shoulder & Spring-Arm Collision!
-      const baseFov = isAds ? Math.max(40, 62 * adsFovMult) : 62;
-      const targetFov = THREE.MathUtils.clamp(baseFov + this._fovPunch, 34, 76);
+      // Competitive Over-the-Shoulder TPP with True Optical ADS Zoom + Multi-Ray BVH Spring-Arm!
+      const baseFov = isAds ? this.adsTargetFovTpp : 62;
+      const targetFov = THREE.MathUtils.clamp(baseFov + this._fovPunch * (isAds ? 0.35 : 1.0), 22, 76);
       let projDirty = false;
       if (Math.abs(this.perspCamera.near - 0.15) > 0.001) {
         this.perspCamera.near = 0.15;
         projDirty = true;
       }
-      if (Math.abs(this.perspCamera.fov - targetFov) > 0.05) {
-        this.perspCamera.fov = THREE.MathUtils.lerp(this.perspCamera.fov, targetFov, Math.min(1, dt * 14 * effAdsSpeed));
+      if (Math.abs(this.perspCamera.fov - targetFov) > 0.015) {
+        this.perspCamera.fov += (targetFov - this.perspCamera.fov) * fovAlpha;
+        projDirty = true;
+      } else if (this.perspCamera.fov !== targetFov) {
+        this.perspCamera.fov = targetFov;
         projDirty = true;
       }
       if (projDirty) this.perspCamera.updateProjectionMatrix();
 
-      const effPitch = THREE.MathUtils.clamp(this.pitch + this.recoilPitch, -0.78, 0.88);
+      const effPitch = THREE.MathUtils.clamp(this._pitch + this.recoilPitch, -0.78, 0.88);
       this._fwd.set(
-        Math.sin(this.yaw) * Math.cos(effPitch),
+        Math.sin(this._yaw) * Math.cos(effPitch),
         Math.sin(effPitch),
-        Math.cos(this.yaw) * Math.cos(effPitch)
+        Math.cos(this._yaw) * Math.cos(effPitch)
       );
       // Camera right vector (facing +Z when yaw=0 -> right is -X so character sits cleanly in lower-left)
-      this._right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+      this._right.set(-Math.cos(this._yaw), 0, Math.sin(this._yaw));
 
-      // Step 1: Safe Right-Shoulder Probe from inside player head capsule -> guarantees _pivot NEVER clips into right-hand walls!
-      const pivotH = this._slideActive ? 0.98 : crouching ? 1.18 : 1.62;
-      this._headOrigin.set(playerPos.x, playerPos.y + pivotH, playerPos.z);
+      // Step 1: Safe Right-Shoulder Probe from smoothly damped follow pivot -> zero ramp/landing pops & zero wall clip!
+      this._headOrigin.set(this._followPos.x, this._followPos.y + this._smoothedPivotH, this._followPos.z);
 
       const desiredShoulder = isAds ? 0.56 : 0.62;
       const shoulderProbeMax = desiredShoulder + 0.38;
       const shoulderHit = physics.raycastStatic(this._headOrigin, this._right, shoulderProbeMax);
       const safeShoulder = Math.max(0.0, Math.min(desiredShoulder, shoulderHit - 0.36));
 
+      const pullInAlpha = safeDt > 0 ? 1 - Math.exp(-22 * safeDt) : 1;
+      const glideOutAlpha = safeDt > 0 ? 1 - Math.exp(-7 * safeDt) : 1;
+
       if (safeShoulder < this.currentTpsShoulder) {
-        this.currentTpsShoulder = THREE.MathUtils.lerp(
-          this.currentTpsShoulder,
-          safeShoulder,
-          Math.min(1, dt * 24)
-        );
+        this.currentTpsShoulder += (safeShoulder - this.currentTpsShoulder) * pullInAlpha;
         // Hard instant ceiling so rapid flicks next to containers/walls never penetrate even 1 frame
         this.currentTpsShoulder = Math.min(this.currentTpsShoulder, Math.max(0.0, shoulderHit - 0.24));
       } else {
-        this.currentTpsShoulder = THREE.MathUtils.lerp(
-          this.currentTpsShoulder,
-          safeShoulder,
-          Math.min(1, dt * 8)
-        );
+        this.currentTpsShoulder += (safeShoulder - this.currentTpsShoulder) * glideOutAlpha;
       }
 
       this._pivot.set(
@@ -398,20 +626,12 @@ export class CameraController {
           : Math.max(0.24, Math.min(0.75, minWallDist - 0.26));
 
       if (safeDist < this.currentTpsDist) {
-        // Fast pull-in (`lerp 24*dt`) + hard wall-penetration ceiling
-        this.currentTpsDist = THREE.MathUtils.lerp(
-          this.currentTpsDist,
-          safeDist,
-          Math.min(1, dt * 24)
-        );
+        // Fast pull-in (22/s) + hard wall-penetration ceiling
+        this.currentTpsDist += (safeDist - this.currentTpsDist) * pullInAlpha;
         this.currentTpsDist = Math.min(this.currentTpsDist, Math.max(0.22, minWallDist - 0.2));
       } else {
-        // Gentle pull-out (`lerp 8*dt`) so camera never jitters in narrow hallways
-        this.currentTpsDist = THREE.MathUtils.lerp(
-          this.currentTpsDist,
-          safeDist,
-          Math.min(1, dt * 8)
-        );
+        // Silky glide-out (7/s) so camera never jitters in narrow hallways
+        this.currentTpsDist += (safeDist - this.currentTpsDist) * glideOutAlpha;
       }
 
       this._desiredPos.copy(this._pivot).addScaledVector(this._rayDir, this.currentTpsDist);
@@ -428,34 +648,38 @@ export class CameraController {
 
       updateWallCutawayUniforms(playerPos, this.perspCamera.position, false);
     } else {
-      // First-Person Tactical (75° FOV, near=0.04, holographic/iron/bow ADS zoom, realistic viewmodel bob & recoil)
-      const baseFov = isAds ? Math.max(44, 75 * adsFovMult) : 75;
-      const targetFov = THREE.MathUtils.clamp(baseFov + this._fovPunch, 36, 86);
+      // First-Person Tactical (75° FOV -> true optical scope ADS zoom: M4A1 34°, Bow 30°, MP5 44°, Benelli/Glock 48°, Sniper 22°!)
+      const baseFov = isAds ? this.adsTargetFovFpp : 75;
+      const targetFov = THREE.MathUtils.clamp(baseFov + this._fovPunch * (isAds ? 0.25 : 1.0), 18, 86);
       let projDirty = false;
       if (Math.abs(this.perspCamera.near - 0.04) > 0.001) {
         this.perspCamera.near = 0.04;
         projDirty = true;
       }
-      if (Math.abs(this.perspCamera.fov - targetFov) > 0.05) {
-        this.perspCamera.fov = THREE.MathUtils.lerp(this.perspCamera.fov, targetFov, Math.min(1, dt * 14 * effAdsSpeed));
+      if (Math.abs(this.perspCamera.fov - targetFov) > 0.015) {
+        this.perspCamera.fov += (targetFov - this.perspCamera.fov) * fovAlpha;
+        projDirty = true;
+      } else if (this.perspCamera.fov !== targetFov) {
+        this.perspCamera.fov = targetFov;
         projDirty = true;
       }
       if (projDirty) this.perspCamera.updateProjectionMatrix();
 
-      const effPitch = THREE.MathUtils.clamp(this.pitch + this.recoilPitch, -1.25, 1.25);
-      const bobY = Math.sin(timeSec * 10.5) * 0.032 * moveSpeedRatio * (isAds ? 0.2 : 1.0);
-      const bobX = Math.cos(timeSec * 5.25) * 0.02 * moveSpeedRatio * (isAds ? 0.2 : 1.0);
+      const effPitch = THREE.MathUtils.clamp(this._pitch + this.recoilPitch, -1.25, 1.25);
+      const bobScale = 1 - this._adsLerp * 0.96; // Damped <=0.04x in ADS for rock-steady magnified aiming!
+      const bobY = Math.sin(timeSec * 10.5) * 0.032 * moveSpeedRatio * bobScale;
+      const bobX = Math.cos(timeSec * 5.25) * 0.02 * moveSpeedRatio * bobScale;
 
       this.perspCamera.position.set(
         playerPos.x + shakeX * 0.3,
-        playerPos.y + eyeH + bobY + shakeY * 0.3,
+        this._followPos.y + this._smoothedEyeH + bobY + shakeY * 0.3,
         playerPos.z
       );
 
       this._fwd.set(
-        Math.sin(this.yaw) * Math.cos(effPitch),
+        Math.sin(this._yaw) * Math.cos(effPitch),
         Math.sin(effPitch),
-        Math.cos(this.yaw) * Math.cos(effPitch)
+        Math.cos(this._yaw) * Math.cos(effPitch)
       );
       this._lookTarget.copy(this.perspCamera.position).addScaledVector(this._fwd, 30);
       this.perspCamera.lookAt(this._lookTarget);
@@ -463,25 +687,27 @@ export class CameraController {
         this.perspCamera.rotation.z += this._cameraRoll;
       }
 
-      // Smooth ADS weapon alignment scaled by survivor's adsSpeedMultiplier!
-      const vmRate = Math.min(1, dt * 16 * effAdsSpeed);
-      const vmX = THREE.MathUtils.lerp(
-        this.fpsViewmodelAnchor.position.x,
-        isAds ? this.fpsAdsOffset.x : this.fpsHipOffset.x + bobX,
-        vmRate
+      // Pixel-perfect ADS weapon alignment:
+      // At adsLerp === 1, anchor position === (fpsAdsOffset.x, fpsAdsOffset.y, fpsAdsOffset.z + recoilZ)
+      // and anchor rotation === (0, Math.PI, 0) [adsRot = (0, 0, 0)] -> 3D red dot sits at EXACT NDC (0.000, 0.000)!
+      const hipWeight = 1 - this._adsLerp;
+      const hipX = this.fpsHipOffset.x + bobX;
+      const hipY = this.fpsHipOffset.y + bobY * 0.65;
+      const hipZ = this.fpsHipOffset.z + this.recoilPitch * 0.32;
+      const adsX = this.fpsAdsOffset.x;
+      const adsY = this.fpsAdsOffset.y;
+      const adsZ = this.fpsAdsOffset.z + this.recoilPitch * 0.06;
+
+      this.fpsViewmodelAnchor.position.set(
+        THREE.MathUtils.lerp(hipX, adsX, this._adsLerp),
+        THREE.MathUtils.lerp(hipY, adsY, this._adsLerp),
+        THREE.MathUtils.lerp(hipZ, adsZ, this._adsLerp)
       );
-      const vmY = THREE.MathUtils.lerp(
-        this.fpsViewmodelAnchor.position.y,
-        isAds ? this.fpsAdsOffset.y : this.fpsHipOffset.y + bobY * 0.65,
-        vmRate
+      this.fpsViewmodelAnchor.rotation.set(
+        this.recoilPitch * 0.34 * hipWeight,
+        Math.PI,
+        this._cameraRoll * 0.45 * hipWeight
       );
-      const vmZ = THREE.MathUtils.lerp(
-        this.fpsViewmodelAnchor.position.z,
-        isAds ? this.fpsAdsOffset.z + this.recoilPitch * 0.1 : this.fpsHipOffset.z + this.recoilPitch * 0.32,
-        vmRate
-      );
-      this.fpsViewmodelAnchor.position.set(vmX, vmY, vmZ);
-      this.fpsViewmodelAnchor.rotation.set(this.recoilPitch * (isAds ? 0.22 : 0.34), Math.PI, this._cameraRoll * 0.45);
 
       updateWallCutawayUniforms(playerPos, this.perspCamera.position, false);
     }

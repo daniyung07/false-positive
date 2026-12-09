@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ZOMBIE_SPECS, type FactionId, type ZombieCategoryId, type ZombieSpec } from '../config/enemies';
 import { HARD_PERF_LIMITS } from '../config/thermalPresets';
 import type { AssetLoader, RiggedActorInstance } from '../engine/AssetLoader';
-import type { AudioManager } from '../engine/AudioManager';
+import type { AudioManager, ZombieVocalKind } from '../engine/AudioManager';
 import type { NavMeshManager } from '../engine/NavMeshManager';
 import type { VFXPool } from '../engine/ObjectPool';
 import type { PhysicsWorld } from '../engine/PhysicsWorld';
@@ -52,6 +52,7 @@ export interface ZombieAgent {
   lungeTimer: number;
   roarTimer: number;
   hitFlashTimer: number;
+  vocalTimer: number;
 }
 
 /**
@@ -264,7 +265,8 @@ export class ZombieManager {
       seedPhase,
       lungeTimer: 0,
       roarTimer: 0,
-      hitFlashTimer: 0
+      hitFlashTimer: 0,
+      vocalTimer: 2.4 + Math.random() * 5.0
     };
 
     const actor: CombatActor = {
@@ -418,7 +420,7 @@ export class ZombieManager {
         agent.roarTimer = 1.25;
         agent.rigged.playAction('roar', 0.10, true);
         this.igniteSpecimen0DorsalSpines(agent);
-        this.audio.playInfectedRoar(true, agent.position);
+        this.audio.playZombieVocal('boss_roar', agent.position);
         this.audio.playBossAlert();
         this.vfx.spawnBurst(agent.position, 0xff2244, 24, 8.5, 1.6);
         this.vfx.spawnShockwaveRing(agent.position, 7.0, 0xff2244, 0.6);
@@ -442,12 +444,13 @@ export class ZombieManager {
       return;
     }
 
-    // Killed — play real Mixamo ground-collapse death mocap!
+    // Killed — play real Mixamo ground-collapse death mocap + spatial wet death rattle!
     agent.alive = false;
     agent.actor.alive = false;
     agent.state = 'DEAD';
     agent.deathTimer = 3.4;
     agent.rigged.playAction('death', 0.12, true);
+    this.audio.playZombieVocal('death_rattle', agent.position);
     if (agent.spec.id === 'spitter' && isHeadshot) {
       // Ruptured throat sac leaves a small corrosive puddle on death
       this.vfx.spawnAcidPool(agent.position.x, agent.position.z, 1.8, 3.5);
@@ -594,9 +597,48 @@ export class ZombieManager {
             const cdx = a.targetActor.position.x - a.position.x;
             const cdz = a.targetActor.position.z - a.position.z;
             if (cdx * cdx + cdz * cdz <= 8.2 * 8.2) {
-              this.audio.playStalkerClick(a.position);
+              this.audio.playZombieVocal('stalker_click', a.position);
             }
           }
+        }
+      }
+
+      // Throttled atmospheric proximity vocals (eerie groans, wet clicks, gurgles) within 22m of player!
+      a.vocalTimer -= dt;
+      if (a.vocalTimer <= 0) {
+        a.vocalTimer =
+          a.spec.id === 'stalker'
+            ? 3.8 + Math.random() * 3.0
+            : a.spec.isBoss
+            ? 5.0 + Math.random() * 4.0
+            : 5.5 + Math.random() * 6.0;
+        let nearPlayer = false;
+        for (let p = 0; p < this.factions.actors.length; p++) {
+          const cand = this.factions.actors[p];
+          if (!cand.alive || cand.faction !== 'PLAYER_IMMUNE') continue;
+          const pdx = cand.position.x - a.position.x;
+          const pdz = cand.position.z - a.position.z;
+          if (pdx * pdx + pdz * pdz <= 22 * 22) {
+            nearPlayer = true;
+            break;
+          }
+        }
+        if (nearPlayer) {
+          const vocalKind: ZombieVocalKind =
+            a.spec.id === 'specimen0'
+              ? 'boss_roar'
+              : a.spec.id === 'brute'
+              ? 'brute_roar'
+              : a.spec.id === 'spitter'
+              ? 'spitter_gurgle'
+              : a.spec.id === 'stalker'
+              ? 'stalker_click'
+              : a.spec.id === 'sprinter'
+              ? a.state === 'CHASE'
+                ? 'sprinter_shriek'
+                : 'attack_snarl'
+              : 'shambler_groan';
+          this.audio.playZombieVocal(vocalKind, a.position);
         }
       }
 
@@ -674,7 +716,7 @@ export class ZombieManager {
                 this.onHitPlayer?.(1.0, 0.45, a.chargeDir);
               }
               this.vfx.spawnBurst(cand.position, 0xff5522, 14, 6.8, 1.25);
-              this.audio.playInfectedRoar(true, a.position);
+              this.audio.playZombieVocal(a.spec.id === 'specimen0' ? 'boss_roar' : 'brute_roar', a.position);
               if (a.spec.id === 'specimen0') {
                 this.triggerSpecimen0Shockwave(a, cand);
               }
@@ -712,7 +754,7 @@ export class ZombieManager {
           const invD = 1 / Math.max(0.1, dist);
           a.chargeDir.set(dx * invD, 0, dz * invD);
           a.rigged.playAction('roar', 0.10, true);
-          this.audio.playInfectedRoar(true, a.position);
+          this.audio.playZombieVocal(a.spec.id === 'specimen0' ? 'boss_roar' : 'brute_roar', a.position);
           this.vfx.spawnBurst(a.position, 0xd48b44, 8, 4.0, 0.9);
           desiredMovePos = null;
         } else if (a.spec.id === 'spitter') {
@@ -741,7 +783,7 @@ export class ZombieManager {
                 0.25,
                 a.actor
               );
-              this.audio.playInfectedRoar(false, a.position);
+              this.audio.playZombieVocal('attack_snarl', a.position);
             }
             desiredMovePos = null;
           } else if (a.hasTargetLos && dist < spitMin && dist > meleeReach) {
@@ -794,7 +836,10 @@ export class ZombieManager {
               }
             }
 
-            this.audio.playInfectedRoar(a.spec.id === 'brute' || a.spec.id === 'specimen0', a.position);
+            this.audio.playZombieVocal(
+              a.spec.id === 'specimen0' ? 'boss_roar' : a.spec.id === 'brute' ? 'brute_roar' : 'attack_snarl',
+              a.position
+            );
 
             // Specimen-0 real ground shockwave AoE (6.5m radius damaging & staggering Player + Purge Corps!)
             if (a.spec.id === 'specimen0' && a.shockwaveCooldown <= 0) {
@@ -931,7 +976,7 @@ export class ZombieManager {
   private launchSpitProjectile(a: ZombieAgent, targetPos: THREE.Vector3): void {
     this._spitStart.set(a.position.x, a.position.y + 1.5, a.position.z);
     this._spitTarget.set(targetPos.x, targetPos.y + 0.08, targetPos.z);
-    this.audio.playInfectedRoar(false, a.position);
+    this.audio.playZombieVocal('spitter_gurgle', a.position);
     this.vfx.spawnSpitProjectile(this._spitStart, this._spitTarget, this._onSpitImpact);
   }
 
@@ -1075,18 +1120,31 @@ export class ZombieManager {
     }
 
     if (bestTarget) {
-      const wasCalm = a.state === 'ROAM';
+      const wasCalm = a.state === 'ROAM' || a.state === 'INVESTIGATE';
       a.targetActor = bestTarget;
       a.hasTargetLos = true;
       a.losLostTimer = 0;
       a.lastKnownTargetPos.copy(bestTarget.position);
       if (a.state !== 'CHARGE') a.state = 'CHASE';
-      // Rabid Sprinter aggro scream alerts nearby walkers!
-      if (wasCalm && a.spec.id === 'sprinter') {
-        a.roarTimer = 0.52;
-        a.rigged.playAction('roar', 0.08, true);
-        this.audio.playInfectedRoar(false, a.position);
-        this.factions.emitSound(a.position, 18, 0.75, 'INFECTED');
+      if (wasCalm) {
+        a.vocalTimer = 4.5 + Math.random() * 4.0;
+        if (a.spec.id === 'sprinter') {
+          // Rabid Sprinter aggro shriek alerts nearby walkers!
+          a.roarTimer = 0.52;
+          a.rigged.playAction('roar', 0.08, true);
+          this.audio.playZombieVocal('sprinter_shriek', a.position);
+          this.factions.emitSound(a.position, 18, 0.75, 'INFECTED');
+        } else if (a.spec.id === 'specimen0') {
+          this.audio.playZombieVocal('boss_roar', a.position);
+        } else if (a.spec.id === 'brute') {
+          this.audio.playZombieVocal('brute_roar', a.position);
+        } else if (a.spec.id === 'spitter') {
+          this.audio.playZombieVocal('spitter_gurgle', a.position);
+        } else if (a.spec.id === 'stalker') {
+          this.audio.playZombieVocal('stalker_click', a.position);
+        } else {
+          this.audio.playZombieVocal('attack_snarl', a.position);
+        }
       }
     } else if (stim) {
       // Investigate sound origin without teleporting omniscient awareness onto player

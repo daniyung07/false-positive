@@ -3,12 +3,34 @@ import type { WeaponId } from '../config/weapons';
 
 export type AudioWeaponId = WeaponId | 'remington_700';
 export type FootstepSurface = 'asphalt' | 'metal' | 'tile' | 'gravel';
-export type ZombieVocalKind = 'roar' | 'heavy' | 'spitter' | 'sprinter';
+export type RadioChirpStyle = 'comms' | 'aegis' | 'overwatch';
+export type VoiceRole = 'player_male' | 'player_female' | 'aegis' | 'overwatch' | 'soldier';
+export type SoldierBarkEvent =
+  | 'spot_player'
+  | 'spot_infected'
+  | 'flank'
+  | 'reload'
+  | 'man_down'
+  | 'warden_taunt';
+export type ZombieVocalKind =
+  | 'roar'
+  | 'heavy'
+  | 'spitter'
+  | 'sprinter'
+  | 'shambler_groan'
+  | 'sprinter_shriek'
+  | 'spitter_gurgle'
+  | 'stalker_click'
+  | 'brute_roar'
+  | 'boss_roar'
+  | 'attack_snarl'
+  | 'death_rattle';
 
 /**
- * Procedural Spatial 3D Tactical Web Audio Engine.
+ * Procedural Spatial 3D Tactical Web Audio Engine + Spoken Story Voice-Over & Soldier Comms.
  * - Unlocked via single start screen tap/click (`AudioContext.resume()`)
- * - Zero-allocation stereo panning (`StereoPannerNode`, clamped `[-0.85, 0.85]`) & inverse-distance attenuation (`1 / (1 + dist/14)`)
+ * - Zero-allocation stereo panning (`StereoPannerNode`, clamped `[-0.85, 0.85]`) & inverse-distance attenuation (`1 / (1 + dist/refDist)`)
+ * - 6 distinct multi-layered acoustic weapon signatures, horror formant zombie vocals, & Purge Corps combat barks
  * - Seamless cosine-crossfaded ambient wind loop with clean pause ducking
  * - Ring-buffered `eventLog` (capped at 200 entries) & `MediaStreamAudioDestinationNode` capture hook
  */
@@ -32,7 +54,10 @@ export interface AudioLogEvent {
     | 'shock'
     | 'bow_draw'
     | 'kill'
-    | 'boss_alert';
+    | 'boss_alert'
+    | 'radio'
+    | 'voice'
+    | 'soldier_bark';
   weaponId?: AudioWeaponId;
   volume?: number;
   flag?: boolean;
@@ -41,6 +66,43 @@ export interface AudioLogEvent {
 const BASE_MASTER_GAIN = 0.42;
 const AMBIENT_WIND_GAIN = 0.06;
 const MAX_EVENT_LOG = 200;
+
+const SOLDIER_BARK_LINES: Record<SoldierBarkEvent, readonly string[]> = {
+  spot_player: [
+    'Target sighted! Positive carrier!',
+    'Hostile immune! Open fire!',
+    'Bio-scan positive! Terminate on sight!',
+    'Contact! Carrier in the open!'
+  ],
+  spot_infected: [
+    'Infected on our flank!',
+    'Swarm closing in! Light them up!',
+    'Infected contact! Hold formation!',
+    'Hostiles inbound! Suppress!'
+  ],
+  flank: [
+    'Moving to cover!',
+    'Bounding up — cover me!',
+    'Flanking target! Keep them pinned!',
+    'Sweeping last known position!'
+  ],
+  reload: [
+    'Reloading! Cover me!',
+    'Changing mag!',
+    'Dry — reloading!'
+  ],
+  man_down: [
+    'Trooper down!',
+    'Man down! Return fire!',
+    'Squad member down! Push forward!'
+  ],
+  warden_taunt: [
+    'Directive Nine — terminate!',
+    'No witnesses leave this sector!',
+    'Containment is absolute!',
+    'Purge squad — converge on target!'
+  ]
+};
 
 export class AudioManager {
   private ctx: AudioContext | null = null;
@@ -56,6 +118,23 @@ export class AudioManager {
   private muted = false;
   private paused = false;
   private masterVolume = 1.0;
+
+  // Spoken voice-over & Purge Corps comms state
+  private voiceEnabled = true;
+  private cachedVoices: SpeechSynthesisVoice[] = [];
+  private voicesBound = false;
+  private pendingVoiceTimer: number | null = null;
+  private lastSoldierBarkMs = -10000;
+  private lastSoldierChirpMs = -10000;
+  private lastAmbientZombieMs = -10000;
+  private barkCursor: Record<SoldierBarkEvent, number> = {
+    spot_player: 0,
+    spot_infected: 0,
+    flank: 0,
+    reload: 0,
+    man_down: 0,
+    warden_taunt: 0
+  };
 
   // Listener pose stored as raw floats (zero per-frame / per-call Vector3 allocations!)
   private listenerX = 0;
@@ -105,6 +184,7 @@ export class AudioManager {
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume();
     }
+    this.bindSpeechVoices();
     this.unlocked = true;
   }
 
@@ -124,6 +204,9 @@ export class AudioManager {
 
   public setMuted(mute: boolean): void {
     this.muted = mute;
+    if (mute) {
+      this.stopVoice();
+    }
     if (this.masterGain && this.ctx) {
       const target = mute ? 0 : BASE_MASTER_GAIN * this.masterVolume;
       this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.03);
@@ -132,6 +215,9 @@ export class AudioManager {
 
   public setMasterVolume(vol: number): void {
     this.masterVolume = Math.max(0, Math.min(1, Number.isFinite(vol) ? vol : 1));
+    if (this.masterVolume <= 0.005) {
+      this.stopVoice();
+    }
     if (this.masterGain && this.ctx && !this.muted) {
       this.masterGain.gain.setTargetAtTime(
         BASE_MASTER_GAIN * this.masterVolume,
@@ -145,12 +231,26 @@ export class AudioManager {
     return this.masterVolume;
   }
 
+  public setVoiceEnabled(on: boolean): void {
+    this.voiceEnabled = Boolean(on);
+    if (!this.voiceEnabled) {
+      this.stopVoice();
+    }
+  }
+
+  public isVoiceEnabled(): boolean {
+    return this.voiceEnabled;
+  }
+
   /**
-   * Cleanly ducks the ambient wind loop when paused and restores it on resume without clicks.
+   * Cleanly ducks the ambient wind loop and cancels active speech when paused, restoring smoothly on resume.
    */
   public setPaused(paused: boolean): void {
     if (this.paused === paused) return;
     this.paused = paused;
+    if (paused) {
+      this.stopVoice();
+    }
     if (this.ctx && this.ambientGain) {
       const now = this.ctx.currentTime;
       this.ambientGain.gain.cancelScheduledValues(now);
@@ -298,6 +398,15 @@ export class AudioManager {
     this.ambientGain = g;
   }
 
+  /**
+   * 6 unmistakable multi-layered procedural acoustic weapon signatures:
+   * - `m4a1`: 5.56mm supersonic crack (2.6 kHz) + mid-punch (210->58 Hz) + AR buffer spring ring (950 Hz) + urban echo tail
+   * - `benelli_m4`: 12-gauge chest-thumping boom (115->28 Hz) + wide 350-1200 Hz cannon wall + bolt/shell clank (+0.09s)
+   * - `mp5a3`: Fast tight 9mm roller-delayed staccato bark (780 Hz) + dry bolt slap (2.1 kHz) + ultra-short 0.065s decay
+   * - `glock17_sup`: Silenced tactical "PFFFT-CLACK!" (3.4 kHz baffle hiss + 1.8 kHz slide snap, minimal sub boom)
+   * - `compound_bow`: Zero gunshot! Elastic bowstring twang (175->92 Hz) + aerodynamic fletching WHOOSH (900->2600 Hz)
+   * - `remington_700`: Thunderous .308 whip-crack + booming sub shockwave + long urban echoing tail
+   */
   public playWeaponFire(
     weaponId: AudioWeaponId,
     volumeScale = 1.0,
@@ -306,94 +415,403 @@ export class AudioManager {
     if (!this.combatAudioEnabled) return;
     this.logEvent({ kind: 'fire', weaponId, volume: volumeScale });
     if (!this.canPlayWorldAudio() || !this.ctx || !this.noiseBuffer) return;
-    if (!this.computeSpatial(sourcePos, 14)) return;
+    const refDist =
+      weaponId === 'compound_bow'
+        ? 9
+        : weaponId === 'glock17_sup'
+        ? 11
+        : weaponId === 'remington_700'
+        ? 24
+        : 16;
+    if (!this.computeSpatial(sourcePos, refDist)) return;
 
     const vol = Math.max(0.002, volumeScale * this._spatialGain);
     const dest = this.getOutputDestination();
     if (!dest) return;
-    const now = this.ctx.currentTime;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const jitter = 0.96 + Math.random() * 0.08;
+    const noiseOff = Math.random() * 0.35;
 
     if (weaponId === 'compound_bow') {
-      const osc = this.ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(240, now);
-      osc.frequency.exponentialRampToValueAtTime(75, now + 0.14);
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(Math.max(0.002, 0.26 * vol), now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-      osc.connect(g);
-      g.connect(dest);
-      osc.start(now);
-      osc.stop(now + 0.17);
+      // 1. Elastic carbon bowstring twang (fundamental 175->92 Hz + damped saw harmonic)
+      const strFilter = ctx.createBiquadFilter();
+      strFilter.type = 'lowpass';
+      strFilter.frequency.setValueAtTime(1150 * jitter, now);
+      strFilter.frequency.exponentialRampToValueAtTime(280, now + 0.19);
+      const strGain = ctx.createGain();
+      strGain.gain.setValueAtTime(Math.max(0.002, 0.30 * vol), now);
+      strGain.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
+      strFilter.connect(strGain);
+      strGain.connect(dest);
+
+      const twang = ctx.createOscillator();
+      twang.type = 'triangle';
+      twang.frequency.setValueAtTime(175 * jitter, now);
+      twang.frequency.exponentialRampToValueAtTime(92 * jitter, now + 0.16);
+      twang.connect(strFilter);
+      twang.start(now);
+      twang.stop(now + 0.21);
+
+      const harmonic = ctx.createOscillator();
+      harmonic.type = 'sawtooth';
+      harmonic.frequency.setValueAtTime(352 * jitter, now);
+      harmonic.frequency.exponentialRampToValueAtTime(182 * jitter, now + 0.11);
+      const hGain = ctx.createGain();
+      hGain.gain.setValueAtTime(0.28, now);
+      hGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      harmonic.connect(hGain);
+      hGain.connect(strFilter);
+      harmonic.start(now);
+      harmonic.stop(now + 0.12);
+
+      // 2. Crisp arrow-rest release tick
+      const tick = ctx.createOscillator();
+      tick.type = 'sine';
+      tick.frequency.setValueAtTime(2400 * jitter, now);
+      tick.frequency.exponentialRampToValueAtTime(960, now + 0.018);
+      const tGain = ctx.createGain();
+      tGain.gain.setValueAtTime(Math.max(0.002, 0.09 * vol), now);
+      tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+      tick.connect(tGain);
+      tGain.connect(dest);
+      tick.start(now);
+      tick.stop(now + 0.025);
+
+      // 3. Sleek aerodynamic fletching WHOOSH (bandpass noise sweep 900 -> 2600 -> 1300 Hz)
+      const whoosh = ctx.createBufferSource();
+      whoosh.buffer = this.noiseBuffer;
+      const wf = ctx.createBiquadFilter();
+      wf.type = 'bandpass';
+      wf.frequency.setValueAtTime(900 * jitter, now + 0.012);
+      wf.frequency.exponentialRampToValueAtTime(2600 * jitter, now + 0.085);
+      wf.frequency.exponentialRampToValueAtTime(1250, now + 0.21);
+      wf.Q.value = 2.4;
+      const wg = ctx.createGain();
+      wg.gain.setValueAtTime(0.001, now);
+      wg.gain.linearRampToValueAtTime(Math.max(0.002, 0.26 * vol), now + 0.048);
+      wg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      whoosh.connect(wf);
+      wf.connect(wg);
+      wg.connect(dest);
+      whoosh.start(now, noiseOff, 0.24);
       return;
     }
 
-    const noise = this.ctx.createBufferSource();
-    noise.buffer = this.noiseBuffer;
+    if (weaponId === 'glock17_sup') {
+      // SILENCED TACTICAL "PFFFT-CLACK!" — unmistakably suppressed!
+      // 1. High-pass air-baffle hiss ("PFFFT")
+      const hiss = ctx.createBufferSource();
+      hiss.buffer = this.noiseBuffer;
+      const hf = ctx.createBiquadFilter();
+      hf.type = 'bandpass';
+      hf.frequency.setValueAtTime(3400 * jitter, now);
+      hf.frequency.exponentialRampToValueAtTime(1750, now + 0.055);
+      hf.Q.value = 1.25;
+      const hg = ctx.createGain();
+      hg.gain.setValueAtTime(Math.max(0.002, 0.34 * vol), now);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.058);
+      hiss.connect(hf);
+      hf.connect(hg);
+      hg.connect(dest);
+      hiss.start(now, noiseOff, 0.07);
 
-    const filter = this.ctx.createBiquadFilter();
-    const gain = this.ctx.createGain();
-    let stopDur = 0.36;
+      // 2. Crisp metallic pistol slide snap ("CLACK!") delayed 14ms
+      const clackTime = now + 0.014;
+      const clackNoise = ctx.createBufferSource();
+      clackNoise.buffer = this.noiseBuffer;
+      const cf = ctx.createBiquadFilter();
+      cf.type = 'bandpass';
+      cf.frequency.setValueAtTime(1850 * jitter, clackTime);
+      cf.Q.value = 3.2;
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(Math.max(0.002, 0.28 * vol), clackTime);
+      cg.gain.exponentialRampToValueAtTime(0.001, clackTime + 0.036);
+      clackNoise.connect(cf);
+      cf.connect(cg);
+      cg.connect(dest);
+      clackNoise.start(clackTime, (noiseOff + 0.2) % 0.9, 0.045);
 
-    if (weaponId === 'benelli_m4') {
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(1150, now);
-      filter.frequency.exponentialRampToValueAtTime(140, now + 0.30);
-      gain.gain.setValueAtTime(Math.max(0.002, 0.80 * vol), now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
-    } else if (weaponId === 'remington_700') {
-      // Heavy .308 bolt-action sniper crack + long echoing boom
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(2400, now);
-      filter.frequency.exponentialRampToValueAtTime(160, now + 0.42);
-      gain.gain.setValueAtTime(Math.max(0.002, 0.88 * vol), now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
-      stopDur = 0.48;
-    } else if (weaponId === 'glock17_sup') {
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(1450, now);
-      filter.Q.value = 1.6;
-      gain.gain.setValueAtTime(Math.max(0.002, 0.26 * vol), now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      stopDur = 0.12;
-    } else if (weaponId === 'mp5a3') {
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(1550, now);
-      filter.frequency.exponentialRampToValueAtTime(220, now + 0.13);
-      gain.gain.setValueAtTime(Math.max(0.002, 0.42 * vol), now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-      stopDur = 0.16;
-    } else {
-      // M4A1 SOPMOD deep tactical 5.56mm rifle blast
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(1850, now);
-      filter.frequency.exponentialRampToValueAtTime(190, now + 0.21);
-      gain.gain.setValueAtTime(Math.max(0.002, 0.62 * vol), now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+      const slideTone = ctx.createOscillator();
+      slideTone.type = 'triangle';
+      slideTone.frequency.setValueAtTime(1420 * jitter, clackTime);
+      slideTone.frequency.exponentialRampToValueAtTime(520, clackTime + 0.028);
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(Math.max(0.002, 0.16 * vol), clackTime);
+      sg.gain.exponentialRampToValueAtTime(0.001, clackTime + 0.032);
+      slideTone.connect(sg);
+      sg.connect(dest);
+      slideTone.start(clackTime);
+      slideTone.stop(clackTime + 0.036);
+
+      // 3. Minimal muffled chamber pop (keeps low-end clean & suppressed)
+      const pop = ctx.createOscillator();
+      pop.type = 'sine';
+      pop.frequency.setValueAtTime(148 * jitter, now);
+      pop.frequency.exponentialRampToValueAtTime(62, now + 0.042);
+      const pg = ctx.createGain();
+      pg.gain.setValueAtTime(Math.max(0.002, 0.11 * vol), now);
+      pg.gain.exponentialRampToValueAtTime(0.001, now + 0.046);
+      pop.connect(pg);
+      pg.connect(dest);
+      pop.start(now);
+      pop.stop(now + 0.05);
+      return;
     }
 
-    noise.connect(filter);
-    filter.connect(gain);
-    gain.connect(dest);
-    noise.start(now);
-    noise.stop(now + stopDur);
+    if (weaponId === 'mp5a3') {
+      // HK MP5A3 9mm ROLLER-DELAYED SMG — fast, tight, punchy dry staccato!
+      // 1. Tight 780 Hz 9mm muzzle bark with ultra-short 0.065s decay
+      const bark = ctx.createBufferSource();
+      bark.buffer = this.noiseBuffer;
+      const bf = ctx.createBiquadFilter();
+      bf.type = 'bandpass';
+      bf.frequency.setValueAtTime(820 * jitter, now);
+      bf.frequency.exponentialRampToValueAtTime(340, now + 0.065);
+      bf.Q.value = 1.35;
+      const bg = ctx.createGain();
+      bg.gain.setValueAtTime(Math.max(0.002, 0.56 * vol), now);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.068);
+      bark.connect(bf);
+      bf.connect(bg);
+      bg.connect(dest);
+      bark.start(now, noiseOff, 0.08);
 
-    // Deep chest thump sub-punch
-    const punch = this.ctx.createOscillator();
+      // 2. Sharp dry roller-delayed bolt slap (2.1 kHz crisp transient)
+      const slap = ctx.createBufferSource();
+      slap.buffer = this.noiseBuffer;
+      const sf = ctx.createBiquadFilter();
+      sf.type = 'bandpass';
+      sf.frequency.setValueAtTime(2150 * jitter, now);
+      sf.Q.value = 2.8;
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(Math.max(0.002, 0.34 * vol), now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.034);
+      slap.connect(sf);
+      sf.connect(sg);
+      sg.connect(dest);
+      slap.start(now, (noiseOff + 0.15) % 0.9, 0.042);
+
+      // 3. Compact punchy 9mm impulse (185->68 Hz, tight 0.06s)
+      const punch = ctx.createOscillator();
+      punch.type = 'triangle';
+      punch.frequency.setValueAtTime(185 * jitter, now);
+      punch.frequency.exponentialRampToValueAtTime(68, now + 0.056);
+      const pg = ctx.createGain();
+      pg.gain.setValueAtTime(Math.max(0.002, 0.34 * vol), now);
+      pg.gain.exponentialRampToValueAtTime(0.001, now + 0.062);
+      punch.connect(pg);
+      pg.connect(dest);
+      punch.start(now);
+      punch.stop(now + 0.068);
+      return;
+    }
+
+    if (weaponId === 'benelli_m4') {
+      // BENELLI M4 12-GAUGE COMBAT SHOTGUN — HUGE deep chest boom + wide noise wall + mechanical bolt/shell rattle!
+      // 1. Massive chest-thumping sub-bass boom (115 -> 28 Hz)
+      const sub = ctx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(115 * jitter, now);
+      sub.frequency.exponentialRampToValueAtTime(28, now + 0.21);
+      const subG = ctx.createGain();
+      subG.gain.setValueAtTime(Math.max(0.002, 0.82 * vol), now);
+      subG.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      sub.connect(subG);
+      subG.connect(dest);
+      sub.start(now);
+      sub.stop(now + 0.25);
+
+      // 2. Wide low-mid 12-gauge cannon blast wall (350-1200 Hz peaking + lowpass decay)
+      const blast = ctx.createBufferSource();
+      blast.buffer = this.noiseBuffer;
+      const peak = ctx.createBiquadFilter();
+      peak.type = 'peaking';
+      peak.frequency.value = 620;
+      peak.Q.value = 0.9;
+      peak.gain.value = 6.5;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1350 * jitter, now);
+      lp.frequency.exponentialRampToValueAtTime(145, now + 0.34);
+      const bg = ctx.createGain();
+      bg.gain.setValueAtTime(Math.max(0.002, 0.92 * vol), now);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.37);
+      blast.connect(peak);
+      peak.connect(lp);
+      lp.connect(bg);
+      bg.connect(dest);
+      blast.start(now, noiseOff, 0.39);
+
+      // 3. Heavy semi-auto bolt slam & brass hull rattle 0.09s after blast!
+      const boltT = now + 0.09;
+      const boltNoise = ctx.createBufferSource();
+      boltNoise.buffer = this.noiseBuffer;
+      const bf = ctx.createBiquadFilter();
+      bf.type = 'bandpass';
+      bf.frequency.setValueAtTime(1550 * jitter, boltT);
+      bf.Q.value = 2.6;
+      const boltG = ctx.createGain();
+      boltG.gain.setValueAtTime(Math.max(0.002, 0.24 * vol), boltT);
+      boltG.gain.exponentialRampToValueAtTime(0.001, boltT + 0.055);
+      boltNoise.connect(bf);
+      bf.connect(boltG);
+      boltG.connect(dest);
+      boltNoise.start(boltT, (noiseOff + 0.3) % 0.9, 0.065);
+
+      const clank = ctx.createOscillator();
+      clank.type = 'triangle';
+      clank.frequency.setValueAtTime(540 * jitter, boltT + 0.025);
+      clank.frequency.exponentialRampToValueAtTime(290, boltT + 0.07);
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(Math.max(0.002, 0.14 * vol), boltT + 0.025);
+      cg.gain.exponentialRampToValueAtTime(0.001, boltT + 0.075);
+      clank.connect(cg);
+      cg.connect(dest);
+      clank.start(boltT + 0.025);
+      clank.stop(boltT + 0.08);
+      return;
+    }
+
+    if (weaponId === 'remington_700') {
+      // PURGE WATCHMAN REMINGTON 700 .308 SNIPER — thunderous whip-crack + booming low-end + long urban echo!
+      // 1. Supersonic .308 whip-crack (3.1 kHz sharp snap)
+      const crack = ctx.createBufferSource();
+      crack.buffer = this.noiseBuffer;
+      const cf = ctx.createBiquadFilter();
+      cf.type = 'bandpass';
+      cf.frequency.setValueAtTime(3100 * jitter, now);
+      cf.frequency.exponentialRampToValueAtTime(820, now + 0.08);
+      cf.Q.value = 2.0;
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(Math.max(0.002, 0.72 * vol), now);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+      crack.connect(cf);
+      cf.connect(cg);
+      cg.connect(dest);
+      crack.start(now, noiseOff, 0.11);
+
+      // 2. Massive booming .308 blast body + deep sub drop
+      const body = ctx.createBufferSource();
+      body.buffer = this.noiseBuffer;
+      const blp = ctx.createBiquadFilter();
+      blp.type = 'lowpass';
+      blp.frequency.setValueAtTime(2400 * jitter, now);
+      blp.frequency.exponentialRampToValueAtTime(140, now + 0.44);
+      const bg = ctx.createGain();
+      bg.gain.setValueAtTime(Math.max(0.002, 0.90 * vol), now);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+      body.connect(blp);
+      blp.connect(bg);
+      bg.connect(dest);
+      body.start(now, (noiseOff + 0.12) % 0.9, 0.50);
+
+      const sub = ctx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(108 * jitter, now);
+      sub.frequency.exponentialRampToValueAtTime(26, now + 0.22);
+      const subG = ctx.createGain();
+      subG.gain.setValueAtTime(Math.max(0.002, 0.74 * vol), now);
+      subG.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      sub.connect(subG);
+      subG.connect(dest);
+      sub.start(now);
+      sub.stop(now + 0.25);
+
+      // 3. Long echoing canyon/urban reflection tail
+      const echoT = now + 0.12;
+      const echo = ctx.createBufferSource();
+      echo.buffer = this.noiseBuffer;
+      const ef = ctx.createBiquadFilter();
+      ef.type = 'bandpass';
+      ef.frequency.setValueAtTime(920, echoT);
+      ef.frequency.exponentialRampToValueAtTime(240, echoT + 0.52);
+      ef.Q.value = 0.85;
+      const eg = ctx.createGain();
+      eg.gain.setValueAtTime(0.001, echoT);
+      eg.gain.linearRampToValueAtTime(Math.max(0.002, 0.28 * vol), echoT + 0.05);
+      eg.gain.exponentialRampToValueAtTime(0.001, echoT + 0.58);
+      echo.connect(ef);
+      ef.connect(eg);
+      eg.connect(dest);
+      echo.start(echoT, (noiseOff + 0.4) % 0.85, 0.62);
+      return;
+    }
+
+    // M4A1 SOPMOD 5.56mm NATO CARBINE — sharp 2.6 kHz supersonic crack + 210->58 Hz mid-punch + 950 Hz buffer spring + crisp urban tail!
+    // 1. Sharp 5.56mm supersonic crack (2.6 kHz high-Q transient)
+    const crack = ctx.createBufferSource();
+    crack.buffer = this.noiseBuffer;
+    const crackF = ctx.createBiquadFilter();
+    crackF.type = 'bandpass';
+    crackF.frequency.setValueAtTime(2650 * jitter, now);
+    crackF.frequency.exponentialRampToValueAtTime(1150, now + 0.048);
+    crackF.Q.value = 2.3;
+    const crackG = ctx.createGain();
+    crackG.gain.setValueAtTime(Math.max(0.002, 0.62 * vol), now);
+    crackG.gain.exponentialRampToValueAtTime(0.001, now + 0.056);
+    crack.connect(crackF);
+    crackF.connect(crackG);
+    crackG.connect(dest);
+    crack.start(now, noiseOff, 0.068);
+
+    // 2. Authoritative mid-body blast + chest punch (210 -> 58 Hz)
+    const body = ctx.createBufferSource();
+    body.buffer = this.noiseBuffer;
+    const bodyF = ctx.createBiquadFilter();
+    bodyF.type = 'lowpass';
+    bodyF.frequency.setValueAtTime(1800 * jitter, now);
+    bodyF.frequency.exponentialRampToValueAtTime(220, now + 0.17);
+    const bodyG = ctx.createGain();
+    bodyG.gain.setValueAtTime(Math.max(0.002, 0.58 * vol), now);
+    bodyG.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+    body.connect(bodyF);
+    bodyF.connect(bodyG);
+    bodyG.connect(dest);
+    body.start(now, (noiseOff + 0.18) % 0.9, 0.21);
+
+    const punch = ctx.createOscillator();
     punch.type = 'sine';
-    punch.frequency.setValueAtTime(
-      weaponId === 'benelli_m4' ? 98 : weaponId === 'remington_700' ? 115 : 130,
-      now
-    );
-    punch.frequency.exponentialRampToValueAtTime(30, now + 0.13);
-    const pg = this.ctx.createGain();
-    const punchAmp = weaponId === 'glock17_sup' ? 0.14 : weaponId === 'remington_700' ? 0.64 : 0.52;
-    pg.gain.setValueAtTime(Math.max(0.002, punchAmp * vol), now);
-    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    punch.frequency.setValueAtTime(210 * jitter, now);
+    punch.frequency.exponentialRampToValueAtTime(58, now + 0.105);
+    const pg = ctx.createGain();
+    pg.gain.setValueAtTime(Math.max(0.002, 0.54 * vol), now);
+    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.115);
     punch.connect(pg);
     pg.connect(dest);
     punch.start(now);
-    punch.stop(now + 0.15);
+    punch.stop(now + 0.12);
+
+    // 3. Signature AR-15 metallic buffer spring ping (950 Hz short ring)
+    const ringT = now + 0.012;
+    const spring = ctx.createOscillator();
+    spring.type = 'triangle';
+    spring.frequency.setValueAtTime(950 * jitter, ringT);
+    spring.frequency.exponentialRampToValueAtTime(860 * jitter, ringT + 0.068);
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(Math.max(0.002, 0.085 * vol), ringT);
+    sg.gain.exponentialRampToValueAtTime(0.001, ringT + 0.072);
+    spring.connect(sg);
+    sg.connect(dest);
+    spring.start(ringT);
+    spring.stop(ringT + 0.078);
+
+    // 4. Crisp urban reflection tail
+    const tailT = now + 0.055;
+    const tail = ctx.createBufferSource();
+    tail.buffer = this.noiseBuffer;
+    const tf = ctx.createBiquadFilter();
+    tf.type = 'bandpass';
+    tf.frequency.setValueAtTime(1180, tailT);
+    tf.frequency.exponentialRampToValueAtTime(320, tailT + 0.24);
+    tf.Q.value = 0.9;
+    const tg = ctx.createGain();
+    tg.gain.setValueAtTime(Math.max(0.002, 0.18 * vol), tailT);
+    tg.gain.exponentialRampToValueAtTime(0.001, tailT + 0.26);
+    tail.connect(tf);
+    tf.connect(tg);
+    tg.connect(dest);
+    tail.start(tailT, (noiseOff + 0.45) % 0.85, 0.28);
   }
 
   public playHitMarker(headshot: boolean): void {
@@ -677,76 +1095,266 @@ export class AudioManager {
   }
 
   public playInfectedRoar(heavy = false, sourcePos?: THREE.Vector3): void {
-    this.playZombieVocal(heavy ? 'heavy' : 'roar', sourcePos);
+    this.playZombieVocal(heavy ? 'brute_roar' : 'attack_snarl', sourcePos);
   }
 
   /**
-   * Spatialized Infected vocals covering standard growls, Brute/Specimen-0 bellows,
-   * Bio-Spitter caustic retches, and Rabid Sprinter high shrieks.
+   * Visceral biological horror formant synthesis for Infected vocals:
+   * dual detuned vocal-cord oscillators with sub-glottal growl LFO through sweeping parallel vocal-tract
+   * bandpass formants (280-650 Hz throat + cavity overtone) layered with wet raspy breath noise!
    */
-  public playZombieVocal(kind: ZombieVocalKind = 'roar', sourcePos?: THREE.Vector3): void {
-    const heavy = kind === 'heavy';
-    this.logEvent({ kind: 'roar', flag: heavy });
+  public playZombieVocal(kind: ZombieVocalKind = 'attack_snarl', sourcePos?: THREE.Vector3): void {
+    if (kind === 'stalker_click') {
+      this.playStalkerClick(sourcePos);
+      return;
+    }
+
+    // Normalize legacy aliases cleanly
+    const normalized =
+      kind === 'heavy'
+        ? 'brute_roar'
+        : kind === 'sprinter'
+        ? 'sprinter_shriek'
+        : kind === 'spitter'
+        ? 'spitter_gurgle'
+        : kind === 'roar'
+        ? 'attack_snarl'
+        : kind;
+
+    const isHeavy = normalized === 'brute_roar' || normalized === 'boss_roar';
+    const isAmbientGroan = normalized === 'shambler_groan';
+    this.logEvent({ kind: 'roar', flag: isHeavy });
     if (!this.canPlayWorldAudio() || !this.ctx) return;
-    if (!this.computeSpatial(sourcePos, heavy ? 22 : 14)) return;
+
+    // Prevent ambient zombie chorus clipping while letting combat snarls/roars/deaths punch through
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (isAmbientGroan) {
+      if (nowMs - this.lastAmbientZombieMs < 520) return;
+      this.lastAmbientZombieMs = nowMs;
+    }
+
+    const refDist = normalized === 'boss_roar' ? 28 : isHeavy ? 22 : normalized === 'death_rattle' ? 14 : 16;
+    if (!this.computeSpatial(sourcePos, refDist)) return;
     const dest = this.getOutputDestination();
     if (!dest) return;
-    const vol = this._spatialGain;
-    const now = this.ctx.currentTime;
 
-    const osc = this.ctx.createOscillator();
-    osc.type = 'sawtooth';
-    const f = this.ctx.createBiquadFilter();
-    f.type = 'bandpass';
-    const g = this.ctx.createGain();
+    const ctx = this.ctx;
+    const vol = Math.max(0.002, this._spatialGain);
+    const now = ctx.currentTime;
+    const pitchVar = 0.90 + Math.random() * 0.20;
 
-    if (kind === 'heavy') {
-      osc.frequency.setValueAtTime(125, now);
-      osc.frequency.exponentialRampToValueAtTime(52, now + 0.55);
-      f.frequency.value = 220;
-      g.gain.setValueAtTime(Math.max(0.002, 0.36 * vol), now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.60);
-      osc.connect(f);
-      f.connect(g);
-      g.connect(dest);
-      osc.start(now);
-      osc.stop(now + 0.62);
-    } else if (kind === 'sprinter') {
-      osc.frequency.setValueAtTime(540, now);
-      osc.frequency.exponentialRampToValueAtTime(240, now + 0.24);
-      f.frequency.value = 1180;
-      f.Q.value = 1.6;
-      g.gain.setValueAtTime(Math.max(0.002, 0.22 * vol), now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
-      osc.connect(f);
-      f.connect(g);
-      g.connect(dest);
-      osc.start(now);
-      osc.stop(now + 0.29);
-    } else if (kind === 'spitter') {
-      osc.frequency.setValueAtTime(240, now);
-      osc.frequency.exponentialRampToValueAtTime(420, now + 0.14);
-      osc.frequency.exponentialRampToValueAtTime(135, now + 0.30);
-      f.frequency.value = 780;
-      f.Q.value = 2.2;
-      g.gain.setValueAtTime(Math.max(0.002, 0.22 * vol), now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-      osc.connect(f);
-      f.connect(g);
-      g.connect(dest);
-      osc.start(now);
-      osc.stop(now + 0.34);
+    // Configure biological formant vocal profile per archetype & event
+    let fStart = 180;
+    let fMid = 135;
+    let fEnd = 90;
+    let dur = 0.42;
+    let throatStart = 380;
+    let throatEnd = 260;
+    let cavityFreq = 1080;
+    let raspFreq = 1350;
+    let raspLevel = 0.22;
+    let vocalLevel = 0.26;
+    let lfoHz = 24;
+    let lfoDepth = 16;
+    let detuneRatio = 1.022;
+
+    if (normalized === 'shambler_groan') {
+      // Hollow eerie undead moan with wet chest wheeze
+      fStart = 122 * pitchVar;
+      fMid = 96 * pitchVar;
+      fEnd = 70 * pitchVar;
+      dur = 0.64;
+      throatStart = 350;
+      throatEnd = 250;
+      cavityFreq = 860;
+      raspFreq = 1120;
+      raspLevel = 0.20;
+      vocalLevel = 0.22;
+      lfoHz = 21;
+      lfoDepth = 11;
+    } else if (normalized === 'sprinter_shriek') {
+      // Terrifying raspy feral screech
+      fStart = 440 * pitchVar;
+      fMid = 640 * pitchVar;
+      fEnd = 275 * pitchVar;
+      dur = 0.36;
+      throatStart = 640;
+      throatEnd = 420;
+      cavityFreq = 1520;
+      raspFreq = 2250;
+      raspLevel = 0.30;
+      vocalLevel = 0.26;
+      lfoHz = 36;
+      lfoDepth = 32;
+      detuneRatio = 1.032;
+    } else if (normalized === 'spitter_gurgle') {
+      // Disgusting wet bubbling caustic retch
+      fStart = 175 * pitchVar;
+      fMid = 295 * pitchVar;
+      fEnd = 118 * pitchVar;
+      dur = 0.44;
+      throatStart = 590;
+      throatEnd = 360;
+      cavityFreq = 1180;
+      raspFreq = 1750;
+      raspLevel = 0.32;
+      vocalLevel = 0.24;
+      lfoHz = 31;
+      lfoDepth = 42;
+      detuneRatio = 1.04;
+    } else if (normalized === 'brute_roar') {
+      // Massive chest-rattling armored brute bellow
+      fStart = 96 * pitchVar;
+      fMid = 74 * pitchVar;
+      fEnd = 46 * pitchVar;
+      dur = 0.72;
+      throatStart = 310;
+      throatEnd = 195;
+      cavityFreq = 720;
+      raspFreq = 1050;
+      raspLevel = 0.28;
+      vocalLevel = 0.38;
+      lfoHz = 18;
+      lfoDepth = 14;
+      detuneRatio = 1.018;
+    } else if (normalized === 'boss_roar') {
+      // Apex Specimen-0 tectonic titan roar (deep chest sub + fierce tearing harmonic)
+      fStart = 82 * pitchVar;
+      fMid = 62 * pitchVar;
+      fEnd = 38 * pitchVar;
+      dur = 0.94;
+      throatStart = 340;
+      throatEnd = 170;
+      cavityFreq = 820;
+      raspFreq = 1280;
+      raspLevel = 0.34;
+      vocalLevel = 0.44;
+      lfoHz = 16;
+      lfoDepth = 18;
+      detuneRatio = 1.028;
+    } else if (normalized === 'death_rattle') {
+      // Chilling collapsing wet exhale / death gurgle
+      fStart = 165 * pitchVar;
+      fMid = 98 * pitchVar;
+      fEnd = 52 * pitchVar;
+      dur = 0.50;
+      throatStart = 460;
+      throatEnd = 210;
+      cavityFreq = 920;
+      raspFreq = 1320;
+      raspLevel = 0.28;
+      vocalLevel = 0.20;
+      lfoHz = 26;
+      lfoDepth = 20;
     } else {
-      osc.frequency.setValueAtTime(310, now);
-      osc.frequency.exponentialRampToValueAtTime(130, now + 0.28);
-      f.frequency.value = 620;
-      g.gain.setValueAtTime(Math.max(0.002, 0.18 * vol), now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-      osc.connect(f);
-      f.connect(g);
-      g.connect(dest);
-      osc.start(now);
-      osc.stop(now + 0.34);
+      // 'attack_snarl' — explosive lunging bite-snarl
+      fStart = 205 * pitchVar;
+      fMid = 320 * pitchVar;
+      fEnd = 112 * pitchVar;
+      dur = 0.26;
+      throatStart = 560;
+      throatEnd = 330;
+      cavityFreq = 1260;
+      raspFreq = 1680;
+      raspLevel = 0.30;
+      vocalLevel = 0.28;
+      lfoHz = 30;
+      lfoDepth = 26;
+      detuneRatio = 1.03;
+    }
+
+    // 1. Vocal tract envelope gain bus
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.001, now);
+    bus.gain.linearRampToValueAtTime(Math.max(0.002, vocalLevel * vol), now + Math.min(0.06, dur * 0.16));
+    bus.gain.setValueAtTime(Math.max(0.002, vocalLevel * 0.85 * vol), now + dur * 0.48);
+    bus.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    bus.connect(dest);
+
+    // 2. Parallel vocal-tract formants (F1 throat 280-650 Hz + F2 mouth/nasal resonance)
+    const f1 = ctx.createBiquadFilter();
+    f1.type = 'bandpass';
+    f1.frequency.setValueAtTime(throatStart, now);
+    f1.frequency.exponentialRampToValueAtTime(throatEnd, now + dur);
+    f1.Q.value = normalized === 'sprinter_shriek' ? 3.2 : 4.2;
+    f1.connect(bus);
+
+    const f2 = ctx.createBiquadFilter();
+    f2.type = 'bandpass';
+    f2.frequency.setValueAtTime(cavityFreq, now);
+    f2.frequency.exponentialRampToValueAtTime(cavityFreq * 0.68, now + dur);
+    f2.Q.value = 2.6;
+    const f2Gain = ctx.createGain();
+    f2Gain.gain.value = 0.55;
+    f2.connect(f2Gain);
+    f2Gain.connect(bus);
+
+    // 3. Dual detuned vocal-cord oscillators modulated by sub-glottal vocal-fry LFO
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = lfoHz;
+    const lfoGain = ctx.createGain();
+    lfoGain.gain.value = lfoDepth;
+    lfo.connect(lfoGain);
+
+    const cordA = ctx.createOscillator();
+    cordA.type = 'sawtooth';
+    cordA.frequency.setValueAtTime(fStart, now);
+    cordA.frequency.exponentialRampToValueAtTime(fMid, now + dur * 0.35);
+    cordA.frequency.exponentialRampToValueAtTime(fEnd, now + dur);
+
+    const cordB = ctx.createOscillator();
+    cordB.type = normalized === 'brute_roar' || normalized === 'boss_roar' ? 'sawtooth' : 'triangle';
+    cordB.frequency.setValueAtTime(fStart * detuneRatio, now);
+    cordB.frequency.exponentialRampToValueAtTime(fMid * detuneRatio, now + dur * 0.35);
+    cordB.frequency.exponentialRampToValueAtTime(fEnd * detuneRatio, now + dur);
+
+    lfoGain.connect(cordA.frequency);
+    lfoGain.connect(cordB.frequency);
+    cordA.connect(f1);
+    cordA.connect(f2);
+    cordB.connect(f1);
+    cordB.connect(f2);
+
+    lfo.start(now);
+    cordA.start(now);
+    cordB.start(now);
+    lfo.stop(now + dur + 0.03);
+    cordA.stop(now + dur + 0.03);
+    cordB.stop(now + dur + 0.03);
+
+    // Extra harmonic titan snarl overtone for Specimen-0 boss roars
+    if (normalized === 'boss_roar') {
+      const overtone = ctx.createOscillator();
+      overtone.type = 'sawtooth';
+      overtone.frequency.setValueAtTime(225 * pitchVar, now);
+      overtone.frequency.exponentialRampToValueAtTime(102 * pitchVar, now + dur * 0.85);
+      const ovGain = ctx.createGain();
+      ovGain.gain.setValueAtTime(0.32, now);
+      ovGain.gain.exponentialRampToValueAtTime(0.001, now + dur * 0.9);
+      overtone.connect(ovGain);
+      ovGain.connect(f2);
+      overtone.start(now);
+      overtone.stop(now + dur);
+    }
+
+    // 4. Wet biological throat rasp noise layer (~1100-2200 Hz bandpass)
+    if (this.noiseBuffer) {
+      const rasp = ctx.createBufferSource();
+      rasp.buffer = this.noiseBuffer;
+      const rf = ctx.createBiquadFilter();
+      rf.type = 'bandpass';
+      rf.frequency.setValueAtTime(raspFreq, now);
+      rf.frequency.exponentialRampToValueAtTime(raspFreq * 0.58, now + dur);
+      rf.Q.value = normalized === 'spitter_gurgle' ? 3.4 : 2.1;
+      const rg = ctx.createGain();
+      rg.gain.setValueAtTime(0.001, now);
+      rg.gain.linearRampToValueAtTime(Math.max(0.002, raspLevel * vol), now + Math.min(0.05, dur * 0.18));
+      rg.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      rasp.connect(rf);
+      rf.connect(rg);
+      rg.connect(dest);
+      rasp.start(now, Math.random() * 0.4, dur + 0.04);
     }
   }
 
@@ -1113,9 +1721,311 @@ export class AudioManager {
   }
 
   /**
-   * Cleanly stops ambient audio loops, disconnects nodes, and closes the Web Audio context.
+   * Crisp tactical military walkie-talkie squelch beep + 70ms filtered static hiss.
+   * Differentiates facility PA (`'aegis'`), encrypted Overwatch radio (`'overwatch'`), and squad PTT (`'comms'`).
+   */
+  public playRadioChirp(style: RadioChirpStyle = 'comms', sourcePos?: THREE.Vector3): void {
+    this.logEvent({ kind: 'radio' });
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.noiseBuffer) return;
+    if (!this.computeSpatial(sourcePos, 24)) return;
+    const dest = this.getOutputDestination();
+    if (!dest) return;
+
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const vol = Math.max(0.002, this._spatialGain);
+
+    // 1. Tailored PTT squelch tone chirp
+    if (style === 'aegis') {
+      // Cold clinical facility PA intercom double-tone
+      for (let i = 0; i < 2; i++) {
+        const t = now + i * 0.055;
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(i === 0 ? 1180 : 880, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(Math.max(0.002, 0.11 * vol), t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.048);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + 0.054);
+      }
+    } else if (style === 'overwatch') {
+      // Urgent encrypted Overwatch tri-chirp squelch
+      const freqs = [2220, 1660, 2440];
+      for (let i = 0; i < freqs.length; i++) {
+        const t = now + i * 0.022;
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freqs[i], t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(Math.max(0.002, 0.095 * vol), t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.021);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + 0.024);
+      }
+    } else {
+      // Standard military squad walkie-talkie PTT beep
+      const osc = ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(1620, now);
+      osc.frequency.setValueAtTime(2140, now + 0.022);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1950;
+      bp.Q.value = 1.8;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(Math.max(0.002, 0.08 * vol), now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.046);
+      osc.connect(bp);
+      bp.connect(g);
+      g.connect(dest);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    }
+
+    // 2. Crisp 70ms filtered radio carrier static hiss
+    const hiss = ctx.createBufferSource();
+    hiss.buffer = this.noiseBuffer;
+    const hf = ctx.createBiquadFilter();
+    hf.type = 'bandpass';
+    hf.frequency.value = style === 'aegis' ? 1650 : style === 'overwatch' ? 2550 : 2180;
+    hf.Q.value = 2.4;
+    const hg = ctx.createGain();
+    hg.gain.setValueAtTime(Math.max(0.002, 0.13 * vol), now);
+    hg.gain.exponentialRampToValueAtTime(0.001, now + 0.072);
+    hiss.connect(hf);
+    hf.connect(hg);
+    hg.connect(dest);
+    hiss.start(now, Math.random() * 0.45, 0.078);
+  }
+
+  private bindSpeechVoices(): void {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      const synth = window.speechSynthesis;
+      const refresh = () => {
+        try {
+          const list = synth.getVoices();
+          if (list && list.length > 0) {
+            this.cachedVoices = list;
+          }
+        } catch {
+          // Ignore browser voice query failures
+        }
+      };
+      refresh();
+      if (!this.voicesBound) {
+        this.voicesBound = true;
+        if (typeof synth.addEventListener === 'function') {
+          synth.addEventListener('voiceschanged', refresh);
+        }
+      }
+    } catch {
+      // Headless / restricted browser fallback
+    }
+  }
+
+  private pickVoiceForRole(role: VoiceRole): SpeechSynthesisVoice | null {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+    if (this.cachedVoices.length === 0) {
+      try {
+        this.cachedVoices = window.speechSynthesis.getVoices() ?? [];
+      } catch {
+        return null;
+      }
+    }
+    if (this.cachedVoices.length === 0) return null;
+
+    const english = this.cachedVoices.filter((v) => v.lang && v.lang.toLowerCase().startsWith('en'));
+    const pool = english.length > 0 ? english : this.cachedVoices;
+
+    const femaleHints = ['samantha', 'victoria', 'karen', 'zira', 'aria', 'jenny', 'susan', 'female', 'moira', 'tessa', 'ava', 'allison'];
+    const maleHints = ['daniel', 'alex', 'david', 'guy', 'mark', 'james', 'george', 'male', 'arthur', 'aaron', 'fred', 'tom', 'christopher'];
+
+    const findMatch = (hints: string[]): SpeechSynthesisVoice | null => {
+      for (let i = 0; i < hints.length; i++) {
+        const h = hints[i];
+        const found = pool.find((v) => v.name.toLowerCase().includes(h));
+        if (found) return found;
+      }
+      return null;
+    };
+
+    if (role === 'player_female') {
+      return findMatch(femaleHints) ?? pool[0] ?? null;
+    }
+    if (role === 'player_male' || role === 'soldier') {
+      return findMatch(maleHints) ?? pool[0] ?? null;
+    }
+    if (role === 'aegis') {
+      // Cold clinical intercom prefers neutral/UK/US system voice
+      const clinical = pool.find((v) => /en[-_]gb|google us|samantha|alex|daniel/i.test(`${v.lang} ${v.name}`));
+      return clinical ?? pool[0] ?? null;
+    }
+    // 'overwatch' (Dr. Voss / EVAC Pilot radio dispatch)
+    return findMatch(femaleHints) ?? pool[0] ?? null;
+  }
+
+  /**
+   * Cancels any currently spoken or pending Web Speech synthesis line cleanly.
+   */
+  public stopVoice(): void {
+    if (this.pendingVoiceTimer !== null) {
+      window.clearTimeout(this.pendingVoiceTimer);
+      this.pendingVoiceTimer = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // Safe no-op
+      }
+    }
+  }
+
+  /**
+   * Speaks a story cutscene line, internal monologue, radio dispatch, or Purge Corps callout via Web Speech API.
+   * - Automatically plays a tactical radio squelch chirp right before external radio/PA lines (`'aegis'`, `'overwatch'`, `'soldier'`).
+   * - NEVER plays a radio chirp before the player's own internal monologue (`'player_male'`, `'player_female'`).
+   * - Gracefully no-ops in headless/muted/unsupported environments and respects `masterVolume` & `voiceEnabled`.
+   */
+  public speakVoiceLine(
+    text: string,
+    voiceRole: VoiceRole,
+    interrupt = true
+  ): void {
+    this.speakVoiceLineInternal(text, voiceRole, interrupt, 1.0, true);
+  }
+
+  private speakVoiceLineInternal(
+    text: string,
+    voiceRole: VoiceRole,
+    interrupt: boolean,
+    gainScale: number,
+    emitRadioChirp: boolean
+  ): void {
+    const cleaned = text.replace(/^\s*\[[^\]]+\]\s*/, '').replace(/\s+/g, ' ').trim();
+    if (!cleaned) return;
+
+    this.logEvent({ kind: 'voice' });
+    if (!this.voiceEnabled || this.muted || this.paused || this.masterVolume <= 0.01) return;
+
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+      return;
+    }
+
+    const synth = window.speechSynthesis;
+    if (!interrupt) {
+      try {
+        if (synth.speaking || synth.pending) return;
+      } catch {
+        return;
+      }
+    } else {
+      this.stopVoice();
+    }
+
+    const isExternalRadio = voiceRole === 'aegis' || voiceRole === 'overwatch' || voiceRole === 'soldier';
+    if (emitRadioChirp && isExternalRadio) {
+      const chirpStyle: RadioChirpStyle =
+        voiceRole === 'aegis' ? 'aegis' : voiceRole === 'overwatch' ? 'overwatch' : 'comms';
+      this.playRadioChirp(chirpStyle);
+    }
+
+    const dispatchSpeak = () => {
+      this.pendingVoiceTimer = null;
+      if (!this.voiceEnabled || this.muted || this.paused || this.masterVolume <= 0.01) return;
+      try {
+        const utter = new SpeechSynthesisUtterance(cleaned);
+        utter.lang = 'en-US';
+        const picked = this.pickVoiceForRole(voiceRole);
+        if (picked) {
+          utter.voice = picked;
+        }
+
+        if (voiceRole === 'player_male') {
+          utter.pitch = 0.86;
+          utter.rate = 0.98;
+        } else if (voiceRole === 'player_female') {
+          utter.pitch = 1.08;
+          utter.rate = 1.02;
+        } else if (voiceRole === 'aegis') {
+          utter.pitch = 0.78;
+          utter.rate = 1.12;
+        } else if (voiceRole === 'overwatch') {
+          utter.pitch = 1.02;
+          utter.rate = 1.08;
+        } else {
+          // 'soldier' — crisp clipped military combat callout
+          utter.pitch = 0.82;
+          utter.rate = 1.16;
+        }
+
+        const roleBaseVol = voiceRole === 'soldier' ? 0.64 : 0.92;
+        utter.volume = Math.max(0.05, Math.min(1.0, this.masterVolume * roleBaseVol * gainScale));
+        synth.speak(utter);
+      } catch {
+        // Gracefully ignore browser speech restrictions
+      }
+    };
+
+    if (emitRadioChirp && (voiceRole === 'aegis' || voiceRole === 'overwatch')) {
+      this.pendingVoiceTimer = window.setTimeout(dispatchSpeak, 85);
+    } else {
+      dispatchSpeak();
+    }
+  }
+
+  /**
+   * Spatial 3D Purge Corps tactical radio-squelch burst + throttled crisp military combat callouts.
+   * Global 3.5s speech cooldown (2.2s for Commander Vance boss taunts) keeps firefights intense like Halo without voice chaos!
+   */
+  public playSoldierBark(event: SoldierBarkEvent, sourcePos?: THREE.Vector3): void {
+    if (!this.combatAudioEnabled) return;
+    this.logEvent({ kind: 'soldier_bark' });
+    if (!this.canPlayWorldAudio()) return;
+    if (!this.computeSpatial(sourcePos, 24)) return;
+    const spatialGain = this._spatialGain;
+    if (spatialGain < 0.08) return;
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+
+    // Spatialized Purge Corps walkie-talkie squelch crackle (throttled to avoid radio spam)
+    if (nowMs - this.lastSoldierChirpMs >= 900) {
+      this.lastSoldierChirpMs = nowMs;
+      this.playRadioChirp(event === 'warden_taunt' ? 'overwatch' : 'comms', sourcePos);
+    }
+
+    // Global speech cooldown (3.5s standard / 2.2s Warden boss taunt) + never interrupt active story voice-over!
+    const cooldownMs = event === 'warden_taunt' ? 2200 : 3500;
+    if (nowMs - this.lastSoldierBarkMs < cooldownMs) return;
+
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      try {
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) return;
+      } catch {
+        return;
+      }
+    }
+
+    this.lastSoldierBarkMs = nowMs;
+    const pool = SOLDIER_BARK_LINES[event];
+    const idx = this.barkCursor[event] % pool.length;
+    this.barkCursor[event] = idx + 1;
+    const line = pool[idx];
+    const barkGain = Math.max(0.32, Math.min(1.0, spatialGain * 1.15));
+    this.speakVoiceLineInternal(line, 'soldier', false, barkGain, false);
+  }
+
+  /**
+   * Cleanly stops ambient audio loops, cancels active speech, disconnects nodes, and closes the Web Audio context.
    */
   public dispose(): void {
+    this.stopVoice();
     try {
       this.ambientSource?.stop();
     } catch {

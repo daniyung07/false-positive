@@ -18,6 +18,10 @@ export interface FpsWeaponRig {
   reticleMesh: THREE.Mesh | null;
   adsOffset: THREE.Vector3;
   hipOffset: THREE.Vector3;
+  /** Exact weapon-local coordinates of the glowing red dot / sight center */
+  sightLocalPos: THREE.Vector3;
+  /** Copies the world-space position of the 3D red dot / sight center into `out` (zero allocations) */
+  getSightWorldPosition: (out: THREE.Vector3) => THREE.Vector3 | null;
   /** When true (Leo's Steady Breath), reduces weapon sway to 0.1x */
   steadyBreathActive: boolean;
   /** Updates FPS sleeves & tactical gloves in-place with zero extra draw calls */
@@ -551,6 +555,13 @@ export function buildDetailedFpsViewmodel(
   let muzzleY = 0.022;
   let opticY = 0.094;
   let opticZ = 0.015;
+  let sightLocalX = 0;
+  let sightLocalY = 0.094;
+  let sightLocalZ = 0.015;
+  let sightAnchorParent: THREE.Object3D = weaponGroup;
+  let sightAnchorLocalX = 0;
+  let sightAnchorLocalY = 0.094;
+  let sightAnchorLocalZ = 0.015;
   let adsZ = -0.23;
   let hipX = 0.21;
   let hipY = -0.2;
@@ -579,7 +590,15 @@ export function buildDetailedFpsViewmodel(
     // =========================================================================
     opticY = 0.094;
     opticZ = 0.015;
-    adsZ = -0.235;
+    sightLocalX = 0;
+    sightLocalY = opticY;
+    sightLocalZ = opticZ;
+    sightAnchorParent = weaponGroup;
+    sightAnchorLocalX = sightLocalX;
+    sightAnchorLocalY = sightLocalY;
+    sightAnchorLocalZ = sightLocalZ;
+    // Magnified 34° FPP optic distance: D=0.320m -> EOTech frames crisply at ~18.4%-20.4% screen height!
+    adsZ = -0.305;
     hipX = 0.21;
     hipY = -0.2;
     hipZ = -0.45;
@@ -615,14 +634,16 @@ export function buildDetailedFpsViewmodel(
       staticWeaponParts.push(xf(new THREE.BoxGeometry(0.022, 0.006, 0.012), 0, 0.044, rz, 0, 0, 0, DARK_STEEL));
     }
 
-    // Sleek open EOTech EXPS3 Holographic Sight Hood (ultra-wide open window centered dead-on at (0, opticY, opticZ))
+    // Sleek open EOTech EXPS3 Holographic Sight Hood (100% symmetric ±0.0161m window around exact (0, opticY, opticZ))
     const hw = 0.042;
     const hh = 0.036;
     const hd = 0.056;
     const wall = 0.0038;
+    const innerHalfH = hh * 0.5 - wall * 0.5; // 0.0161m exact top/bottom aperture symmetry
     staticWeaponParts.push(
-      // Base battery/QD riser (sits cleanly at y=0.048..0.072, well below center!)
-      xf(new THREE.BoxGeometry(hw + 0.008, 0.016, hd + 0.014), 0, opticY - hh * 0.5 - 0.01, opticZ + 0.006, 0, 0, 0, MATTE_BLACK),
+      // Base battery/QD riser (top flush at opticY - 0.0161, seated cleanly onto rail y=0.044!)
+      xf(new THREE.BoxGeometry(hw + 0.006, 0.02, hd + 0.014), 0, opticY - innerHalfH - 0.01, opticZ + 0.006, 0, 0, 0, MATTE_BLACK),
+      xf(new THREE.BoxGeometry(0.028, 0.014, hd + 0.004), 0, 0.051, opticZ + 0.004, 0, 0, 0, DARK_STEEL),
       // Slim left & right hood walls + protective top arch
       xf(new THREE.BoxGeometry(wall, hh, hd), -hw * 0.5, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
       xf(new THREE.BoxGeometry(wall, hh, hd), hw * 0.5, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
@@ -639,7 +660,7 @@ export function buildDetailedFpsViewmodel(
       depthWrite: false,
       side: THREE.DoubleSide
     });
-    reticleMesh = new THREE.Mesh(new THREE.PlaneGeometry(hw * 0.88, hh * 0.88), holoMat);
+    reticleMesh = new THREE.Mesh(new THREE.PlaneGeometry(hw * 0.88, innerHalfH * 1.94), holoMat);
     reticleMesh.position.set(0, opticY, opticZ);
     reticleMesh.rotation.y = Math.PI;
     reticleMesh.castShadow = false;
@@ -684,6 +705,13 @@ export function buildDetailedFpsViewmodel(
     // =========================================================================
     opticY = 0.06;
     opticZ = -0.055;
+    sightLocalX = 0;
+    sightLocalY = opticY;
+    sightLocalZ = 0.616; // Glowing red fiber-optic front bead (coaxial with rear ghost-ring at (0, opticY, -0.055))
+    sightAnchorParent = weaponGroup;
+    sightAnchorLocalX = sightLocalX;
+    sightAnchorLocalY = sightLocalY;
+    sightAnchorLocalZ = sightLocalZ;
     adsZ = -0.26;
     hipX = 0.21;
     hipY = -0.2;
@@ -730,7 +758,7 @@ export function buildDetailedFpsViewmodel(
       );
     }
 
-    // Crisp bright glowing RED fiber-optic front bead aligned dead-center at (0, opticY, 0.62) — 1 DC!
+    // Crisp bright glowing RED fiber-optic front bead aligned dead-center at (0, opticY, 0.616) — 1 DC!
     const beadGeom = mergeAndDispose([
       xf(new THREE.SphereGeometry(0.003, 10, 8), 0, opticY, 0.616, 0, 0, 0, 0xff3b30),
       xf(new THREE.CylinderGeometry(0.002, 0.002, 0.016, 8), 0, opticY, 0.624, Math.PI / 2, 0, 0, 0xff5a4a)
@@ -762,7 +790,14 @@ export function buildDetailedFpsViewmodel(
     // =========================================================================
     opticY = 0.076;
     opticZ = 0.015;
-    adsZ = -0.235;
+    sightLocalX = 0;
+    sightLocalY = opticY;
+    sightLocalZ = opticZ;
+    sightAnchorParent = weaponGroup;
+    sightAnchorLocalX = sightLocalX;
+    sightAnchorLocalY = sightLocalY;
+    sightAnchorLocalZ = sightLocalZ;
+    adsZ = -0.225;
     hipX = 0.2;
     hipY = -0.19;
     hipZ = -0.42;
@@ -785,12 +820,12 @@ export function buildDetailedFpsViewmodel(
       xf(new THREE.CylinderGeometry(0.005, 0.005, 0.18, 6), -0.022, 0.01, -0.21, Math.PI / 2, 0, 0, STEEL),
       xf(new THREE.CylinderGeometry(0.005, 0.005, 0.18, 6), 0.022, 0.01, -0.21, Math.PI / 2, 0, 0, STEEL),
       xf(new THREE.BoxGeometry(0.04, 0.094, 0.03), 0, -0.008, -0.3, 0, 0, 0, POLYMER),
-      // Sleek open MICRO REFLEX RED-DOT OPTIC (ultra-slim bezel, wide open window at (0, opticY, opticZ)!)
-      xf(new THREE.BoxGeometry(0.03, 0.01, 0.042), 0, 0.048, opticZ, 0, 0, 0, MATTE_BLACK),
-      xf(new THREE.BoxGeometry(0.034, 0.006, 0.036), 0, opticY - 0.016, opticZ, 0, 0, 0, DARK_STEEL),
-      xf(new THREE.BoxGeometry(0.0028, 0.026, 0.022), -0.017, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
-      xf(new THREE.BoxGeometry(0.0028, 0.026, 0.022), 0.017, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
-      xf(new THREE.BoxGeometry(0.036, 0.0028, 0.022), 0, opticY + 0.0135, opticZ, 0, 0, 0, MATTE_BLACK)
+      // Sleek open MICRO REFLEX RED-DOT OPTIC (100% symmetric ±0.0125m inner window centered on (0, opticY, opticZ)!)
+      xf(new THREE.BoxGeometry(0.03, 0.012, 0.042), 0, 0.051, opticZ, 0, 0, 0, MATTE_BLACK),
+      xf(new THREE.BoxGeometry(0.034, 0.006, 0.036), 0, opticY - 0.0155, opticZ, 0, 0, 0, DARK_STEEL),
+      xf(new THREE.BoxGeometry(0.0028, 0.0278, 0.022), -0.017, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
+      xf(new THREE.BoxGeometry(0.0028, 0.0278, 0.022), 0.017, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
+      xf(new THREE.BoxGeometry(0.036, 0.0028, 0.022), 0, opticY + 0.0139, opticZ, 0, 0, 0, MATTE_BLACK)
     );
 
     const microDotMat = new THREE.MeshBasicMaterial({
@@ -844,6 +879,9 @@ export function buildDetailedFpsViewmodel(
     // Suppressor-height tritium dots sit at y = 0.0385 (1.0cm cleanly ABOVE suppressor & slide!).
     opticY = 0.0385;
     opticZ = -0.032;
+    sightLocalX = 0;
+    sightLocalY = opticY;
+    sightLocalZ = 0.1285; // Front tritium dot at rest: slideBaseZ (0.05) + 0.0785
     adsZ = -0.27;
     hipX = 0.19;
     hipY = -0.18;
@@ -899,6 +937,12 @@ export function buildDetailedFpsViewmodel(
     slideOrBolt.receiveShadow = false;
     weaponGroup.add(slideOrBolt);
 
+    // Track exact front glowing tritium dot right on the slide!
+    sightAnchorParent = slideOrBolt;
+    sightAnchorLocalX = 0.0;
+    sightAnchorLocalY = 0.0225;
+    sightAnchorLocalZ = 0.0785;
+
     // 3-Dot Glowing Green Tritium Sights attached directly to slide (1 DC, reciprocates cleanly with slide!)
     // Rear dots at (x = ±0.0074, y_rel = 0.0225 -> y = 0.0385), Front center dot at (x = 0, y_rel = 0.0225 -> y = 0.0385)!
     const tritiumGeom = mergeAndDispose([
@@ -952,7 +996,15 @@ export function buildDetailedFpsViewmodel(
     // =========================================================================
     opticY = 0.084;
     opticZ = -0.035;
-    adsZ = -0.205;
+    sightLocalX = 0;
+    sightLocalY = opticY;
+    sightLocalZ = opticZ;
+    sightAnchorParent = weaponGroup;
+    sightAnchorLocalX = sightLocalX;
+    sightAnchorLocalY = sightLocalY;
+    sightAnchorLocalZ = sightLocalZ;
+    // Magnified 22° FPP sniper scope distance: ocular ring at D=0.445m, reticle at D=0.465m (~23-28% screen height!)
+    adsZ = -0.5;
     hipX = 0.21;
     hipY = -0.2;
     hipZ = -0.45;
@@ -1026,13 +1078,21 @@ export function buildDetailedFpsViewmodel(
     // - Machined skeletonized riser offset to the LEFT (`cx ≈ -0.068m` in ADS -> `+wx = +0.068m`)!
     // - Slim open circular sight ring (`r=0.022m, tube=0.0022m`) dead-center at `(0, opticY, opticZ)`
     //   mounted on a thin horizontal side bracket -> 100% OPEN TRANSPARENT AIR inside the ring!
-    // - 3 crisp glowing fiber-optic pins (green top / amber middle / red bottom) framing exact center!
+    // - 3 symmetrically centered glowing fiber-optic pins (green top / bright red middle DEAD-CENTER / amber bottom)!
     // - Carbon arrow & steel broadhead along left arrow rest pointing cleanly toward center,
     //   with braided bowstring & arrow drawing smoothly backward when `bowCharge` rises 0 -> 1!
     // =========================================================================
     opticY = 0.056;
     opticZ = 0.075;
-    adsZ = -0.245;
+    sightLocalX = 0;
+    sightLocalY = opticY;
+    sightLocalZ = opticZ;
+    sightAnchorParent = weaponGroup;
+    sightAnchorLocalX = sightLocalX;
+    sightAnchorLocalY = sightLocalY;
+    sightAnchorLocalZ = sightLocalZ;
+    // Magnified 30° FPP bow optic distance: D=0.430m -> sight ring frames at ~19.1%-21.0% screen height + zero full-draw clipping!
+    adsZ = -0.355;
     hipX = 0.24;
     hipY = -0.16;
     hipZ = -0.37;
@@ -1111,18 +1171,18 @@ export function buildDetailedFpsViewmodel(
       xf(new THREE.BoxGeometry(0.092, 0.0058, 0.0085), 0.0645, opticY, 0.059, 0, 0.355, 0, MATTE_BLACK),
       // SLIM OPEN CIRCULAR SIGHT RING centered DEAD-ON at (0, opticY, opticZ) -> 100% OPEN TRANSPARENT AIR inside!
       xf(new THREE.TorusGeometry(0.022, 0.0022, 10, 28), 0, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
-      // Three razor-thin dark pin stalks reaching inward ONLY from the left ring wall (+wx -> 0)
-      xf(new THREE.BoxGeometry(0.0185, 0.0011, 0.0012), 0.011, opticY, opticZ, 0, 0, 0, DARK_STEEL),
-      xf(new THREE.BoxGeometry(0.0175, 0.001, 0.0012), 0.0105, opticY - 0.0068, opticZ, 0, 0, 0, DARK_STEEL),
-      xf(new THREE.BoxGeometry(0.0155, 0.001, 0.0012), 0.0095, opticY - 0.0136, opticZ, 0, 0, 0, DARK_STEEL)
+      // Three razor-thin dark pin stalks symmetrically centered inside ring (+0.0068 / 0 / -0.0068)
+      xf(new THREE.BoxGeometry(0.0195, 0.001, 0.0012), 0.0102, opticY + 0.0068, opticZ, 0, 0, 0, DARK_STEEL),
+      xf(new THREE.BoxGeometry(0.0205, 0.0011, 0.0012), 0.0108, opticY, opticZ, 0, 0, 0, DARK_STEEL),
+      xf(new THREE.BoxGeometry(0.0195, 0.001, 0.0012), 0.0102, opticY - 0.0068, opticZ, 0, 0, 0, DARK_STEEL)
     );
 
-    // 3 Crisp Glowing Fiber-Optic Sight Pins merged into 1 single unlit mesh (1 DC!):
-    // Green top (center-aim 20m at exact (0, opticY, opticZ)), Amber middle (40m), Red bottom (60m)!
+    // 3 Symmetrically Centered Glowing Fiber-Optic Sight Pins merged into 1 single unlit mesh (1 DC!):
+    // Top green (20m), MIDDLE PRIMARY GLOWING RED at exact (0, opticY, opticZ), Bottom amber (60m)!
     const pinsGeom = mergeAndDispose([
-      xf(new THREE.SphereGeometry(0.00185, 8, 8), 0, opticY, opticZ, 0, 0, 0, 0x38ff7a),
-      xf(new THREE.SphereGeometry(0.0015, 8, 8), 0, opticY - 0.0068, opticZ, 0, 0, 0, 0xffbe2e),
-      xf(new THREE.SphereGeometry(0.0015, 8, 8), 0, opticY - 0.0136, opticZ, 0, 0, 0, 0xff3b30)
+      xf(new THREE.SphereGeometry(0.0015, 8, 8), 0, opticY + 0.0068, opticZ, 0, 0, 0, 0x38ff7a),
+      xf(new THREE.SphereGeometry(0.0019, 8, 8), 0, opticY, opticZ, 0, 0, 0, 0xff3b30),
+      xf(new THREE.SphereGeometry(0.0015, 8, 8), 0, opticY - 0.0068, opticZ, 0, 0, 0, 0xffbe2e)
     ]);
     const pinsMesh = new THREE.Mesh(pinsGeom, new THREE.MeshBasicMaterial({ vertexColors: true }));
     pinsMesh.castShadow = false;
@@ -1293,7 +1353,7 @@ export function buildDetailedFpsViewmodel(
   };
   setAppearance(sleeveColorHex, gloveColorHex);
 
-  // Muzzle & ejection port anchors
+  // Muzzle, ejection port & exact 3D red-dot / sight-center anchors
   const muzzle = new THREE.Object3D();
   muzzle.name = 'muzzle';
   muzzle.position.set(0, muzzleY, muzzleZ);
@@ -1303,6 +1363,11 @@ export function buildDetailedFpsViewmodel(
   ejectionPort.name = 'ejectionPort';
   ejectionPort.position.set(-0.036, 0.02, 0.02);
   weaponGroup.add(ejectionPort);
+
+  const sightAnchor = new THREE.Object3D();
+  sightAnchor.name = 'sight_center';
+  sightAnchor.position.set(sightAnchorLocalX, sightAnchorLocalY, sightAnchorLocalZ);
+  sightAnchorParent.add(sightAnchor);
 
   // Punchy 3D Multi-Plane Star Muzzle Flash (1 DC when visible) + Dynamic Muzzle Flash PointLight!
   const muzzleFlash = new THREE.Group();
@@ -1335,14 +1400,22 @@ export function buildDetailedFpsViewmodel(
   let flashTimer = 0;
   let kickZ = 0;
   let kickRotX = 0;
+  let adsBlend = 0;
   let targetBowCharge = 0;
   let currentBowCharge = 0;
   let meleeSlashTimer = 0;
   const MELEE_SLASH_DUR = 0.34;
 
-  // EXACT sight alignment offsets (zero downward bias -> optic/pins/bead/tritium sit dead-center at screen (0, 0)!)
-  const adsOffset = new THREE.Vector3(0.0, -opticY, adsZ);
+  // EXACT sight alignment offsets derived directly from weapon-local sight center (sightLocalX === 0 on all 6 weapons):
+  // With fpsViewmodelAnchor rotation (0, Math.PI, 0) & adsRot = (0, 0, 0), sight center projects to EXACT NDC (0.000, 0.000)!
+  const sightLocalPos = new THREE.Vector3(sightLocalX, sightLocalY, sightLocalZ);
+  const adsOffset = new THREE.Vector3(-sightLocalX, -sightLocalY, adsZ);
   const hipOffset = new THREE.Vector3(hipX, hipY, hipZ);
+
+  const getSightWorldPosition = (out: THREE.Vector3): THREE.Vector3 | null => {
+    sightAnchor.updateWorldMatrix(true, false);
+    return sightAnchor.getWorldPosition(out);
+  };
 
   const setBowCharge = (charge: number) => {
     targetBowCharge = THREE.MathUtils.clamp(charge, 0, 1);
@@ -1383,6 +1456,8 @@ export function buildDetailedFpsViewmodel(
     reticleMesh,
     adsOffset,
     hipOffset,
+    sightLocalPos,
+    getSightWorldPosition,
     steadyBreathActive: false,
     setAppearance,
     setBowCharge,
@@ -1408,8 +1483,18 @@ export function buildDetailedFpsViewmodel(
         }
       }
 
-      kickZ = THREE.MathUtils.lerp(kickZ, 0, Math.min(1, dt * 18));
-      kickRotX = THREE.MathUtils.lerp(kickRotX, 0, Math.min(1, dt * 14));
+      // Smooth critically-damped ADS blend & recoil decay (clamped cleanly back to exact 0!)
+      const adsRate = dt > 0 ? 1 - Math.exp(-16 * dt) : 1;
+      adsBlend += ((isAds ? 1 : 0) - adsBlend) * adsRate;
+      if (isAds && adsBlend > 0.998) adsBlend = 1;
+      else if (!isAds && adsBlend < 0.002) adsBlend = 0;
+
+      const kickZAlpha = dt > 0 ? 1 - Math.exp(-18 * dt) : 1;
+      const kickRotAlpha = dt > 0 ? 1 - Math.exp(-14 * dt) : 1;
+      kickZ += (0 - kickZ) * kickZAlpha;
+      kickRotX += (0 - kickRotX) * kickRotAlpha;
+      if (Math.abs(kickZ) < 0.00004) kickZ = 0;
+      if (Math.abs(kickRotX) < 0.00004) kickRotX = 0;
 
       // Bolt / slide reciprocation on firing AND tactile bolt-rack at end of reload (reloadRatio 0.04..0.18)
       if (slideOrBolt) {
@@ -1424,7 +1509,8 @@ export function buildDetailedFpsViewmodel(
       // Compound Bow string pull-back & nocked arrow draw + smooth quiver-to-rest nocking reload!
       if (weaponId === 'compound_bow') {
         const effectiveTarget = reloadRatio > 0 ? 0 : targetBowCharge;
-        currentBowCharge = THREE.MathUtils.lerp(currentBowCharge, effectiveTarget, Math.min(1, dt * 16));
+        const bowAlpha = dt > 0 ? 1 - Math.exp(-16 * dt) : 1;
+        currentBowCharge += (effectiveTarget - currentBowCharge) * bowAlpha;
         const pull = currentBowCharge * 0.22;
 
         if (bowStringLine) {
@@ -1458,20 +1544,18 @@ export function buildDetailedFpsViewmodel(
         }
       }
 
-      // Smooth tactical figure-8 sway in hip-fire; zero-mean micro-breathing in ADS so reticle stays dead-center!
+      // Smooth tactical figure-8 sway in hip-fire; damped <=0.04x in ADS so red dot stays dead-center (|NDC| < 0.001)!
       const isSteady = Boolean(steadyBreathOverride ?? rig.steadyBreathActive);
       const swayMult = isSteady ? 0.1 : 1.0;
-      let swayX: number;
-      let swayY: number;
-      if (isAds) {
-        const adsAmt = 0.00075 * swayMult;
-        swayX = Math.sin(timeSec * 2.1) * adsAmt;
-        swayY = Math.sin(timeSec * 1.65) * adsAmt;
-      } else {
-        const swayAmt = 0.011 * (0.25 + moveRatio * 0.85) * swayMult;
-        swayX = Math.sin(timeSec * 6.5) * swayAmt;
-        swayY = Math.abs(Math.cos(timeSec * 6.5)) * swayAmt * 0.65 + Math.sin(timeSec * 1.9) * 0.0024 * swayMult;
-      }
+      const hipSwayAmt = 0.011 * (0.25 + moveRatio * 0.85) * swayMult;
+      const hipSwayX = Math.sin(timeSec * 6.5) * hipSwayAmt;
+      const hipSwayY =
+        Math.abs(Math.cos(timeSec * 6.5)) * hipSwayAmt * 0.65 + Math.sin(timeSec * 1.9) * 0.0024 * swayMult;
+      const adsSwayAmt = (moveRatio > 0.05 ? 0.0001 : 0.00003) * swayMult;
+      const adsSwayX = Math.sin(timeSec * 2.1) * adsSwayAmt;
+      const adsSwayY = Math.sin(timeSec * 1.65) * adsSwayAmt;
+      const swayX = THREE.MathUtils.lerp(hipSwayX, adsSwayX, adsBlend);
+      const swayY = THREE.MathUtils.lerp(hipSwayY, adsSwayY, adsBlend);
 
       // Expressive Reload Animation (tilt, drop, visible magazine eject/re-insert, bolt-tap / shell pulses)
       let reloadRotZ = 0;
@@ -1546,9 +1630,9 @@ export function buildDetailedFpsViewmodel(
 
         knifeGroup.visible = true;
         // Compensate against hip/ADS anchor offset so slash sweeps identically across screen center!
-        const baseX = isAds ? adsOffset.x : hipOffset.x;
-        const baseY = isAds ? adsOffset.y : hipOffset.y;
-        const baseZ = isAds ? adsOffset.z : hipOffset.z;
+        const baseX = THREE.MathUtils.lerp(hipOffset.x, adsOffset.x, adsBlend);
+        const baseY = THREE.MathUtils.lerp(hipOffset.y, adsOffset.y, adsBlend);
+        const baseZ = THREE.MathUtils.lerp(hipOffset.z, adsOffset.z, adsBlend);
 
         const slashT = Math.min(1, p * 1.25);
         const ease = 1 - Math.pow(1 - slashT, 2.2);
@@ -1568,7 +1652,8 @@ export function buildDetailedFpsViewmodel(
         knifeGroup.visible = false;
       }
 
-      // Subtle tactical sprint cant when moving fast in hip-fire
+      // Subtle tactical sprint cant when moving fast in hip-fire; exact adsRot = (0, 0, 0) at adsBlend === 1!
+      const hipRotFactor = 1 - adsBlend;
       const sprintCant = !isAds && reloadRatio <= 0 && meleeSlashTimer <= 0 && moveRatio > 0.72 ? 0.22 : 0;
 
       weaponGroup.position.set(
@@ -1577,9 +1662,9 @@ export function buildDetailedFpsViewmodel(
         -kickZ
       );
       weaponGroup.rotation.set(
-        kickRotX + recoilPitch * (isAds ? 0.25 : 0.42) + reloadRotX + meleeDipRotX,
-        -sprintCant * 0.65,
-        reloadRotZ - sprintCant * 0.35
+        (kickRotX + recoilPitch * 0.42) * hipRotFactor + reloadRotX + meleeDipRotX,
+        -sprintCant * 0.65 * hipRotFactor,
+        reloadRotZ - sprintCant * 0.35 * hipRotFactor
       );
     }
   };
