@@ -21,6 +21,8 @@ export interface TouchInputSnapshot {
   healJustPressed: boolean;
   cameraCycleJustPressed: boolean;
   pauseJustPressed: boolean;
+  meleeJustPressed: boolean;
+  flashlightJustPressed: boolean;
 }
 
 /**
@@ -29,8 +31,8 @@ export interface TouchInputSnapshot {
  *   the primary right Shoot button) to rotate TPP/FPP camera smoothly with speed acceleration.
  * - Left half: floating dynamic movement joystick (push outer rim to sprint) + classic
  *   left-side secondary Shoot button for effortless 2-thumb / 3-finger mobile gunplay.
- * - Right cluster: large Fire+Drag button, Scope/ADS toggle, Jump/Vault, Crouch/Slide, Reload.
- * - Bottom-center: tappable Weapon Swap bar + Flare, Medkit, Active Perk quick slots.
+ * - Right cluster: large Fire+Drag button, Scope/ADS toggle, Jump/Vault, Crouch/Slide, Reload, Melee.
+ * - Bottom-center: tappable Weapon Swap bar + Flare, Medkit, Active Perk, Flashlight/NVG quick slots.
  * - Top-right: crisp TPP/FPP toggle, Fullscreen toggle, and Settings/Pause icon.
  * - Auto-hides on non-touch PCs and whenever a physical Gamepad connects.
  */
@@ -51,6 +53,7 @@ export class TouchControls {
   private adsBtnEl: HTMLElement | null;
   private crouchBtnEl: HTMLElement | null;
   private perkBtnEl: HTMLElement | null;
+  private lightBtnEl: HTMLElement | null;
   private flareBadgeEl: HTMLElement | null;
   private healBadgeEl: HTMLElement | null;
   private camModeLabelEl: HTMLElement | null;
@@ -95,13 +98,21 @@ export class TouchControls {
   private reloadJustPressed = false;
   private jumpJustPressed = false;
   private swapJustPressed = false;
+  private desktopSwapJustPressed = false;
   private flareJustPressed = false;
   private perkJustPressed = false;
   private healJustPressed = false;
+  private meleeJustPressed = false;
+  private flashlightJustPressed = false;
   private cameraCycleJustPressed = false;
   private pauseJustPressed = false;
 
   private seenTouchEvent = false;
+  private lastTouchButtonMs = 0;
+  private lastTrayTouchMs = 0;
+  private lastFlaresText = '';
+  private lastMedkitsText = '';
+  private lastCamLabel = '';
   private activeCameraMode: 'tps' | 'fps' | 'elevated' | 'ortho' = 'tps';
 
   public readonly snapshot: TouchInputSnapshot = {
@@ -124,7 +135,9 @@ export class TouchControls {
     perkJustPressed: false,
     healJustPressed: false,
     cameraCycleJustPressed: false,
-    pauseJustPressed: false
+    pauseJustPressed: false,
+    meleeJustPressed: false,
+    flashlightJustPressed: false
   };
 
   constructor() {
@@ -145,6 +158,7 @@ export class TouchControls {
     this.adsBtnEl = document.getElementById('tc-ads');
     this.crouchBtnEl = document.getElementById('tc-crouch');
     this.perkBtnEl = document.getElementById('tc-perk');
+    this.lightBtnEl = document.getElementById('tc-light');
     this.flareBadgeEl = document.getElementById('tc-flare-cnt');
     this.healBadgeEl = document.getElementById('tc-heal-cnt');
     this.camModeLabelEl = document.getElementById('tc-cam-label');
@@ -154,8 +168,10 @@ export class TouchControls {
 
   public setCameraMode(mode: 'tps' | 'fps' | 'elevated' | 'ortho'): void {
     this.activeCameraMode = mode;
-    if (this.camModeLabelEl) {
-      this.camModeLabelEl.textContent = mode === 'fps' ? 'FPP' : mode === 'tps' ? 'TPP' : mode === 'ortho' ? 'ISO' : 'TOP';
+    const label = mode === 'fps' ? 'FPP' : mode === 'tps' ? 'TPP' : mode === 'ortho' ? 'ISO' : 'TOP';
+    if (this.camModeLabelEl && label !== this.lastCamLabel) {
+      this.lastCamLabel = label;
+      this.camModeLabelEl.textContent = label;
     }
   }
 
@@ -183,13 +199,37 @@ export class TouchControls {
     }
   }
 
-  public syncBadges(flares: number, medkits: number, perkReady: boolean, crouching: boolean): void {
+  public cancelAds(): void {
+    if (this.adsToggled) {
+      this.adsToggled = false;
+      this.adsBtnEl?.classList.remove('active');
+    }
+  }
+
+  public syncBadges(
+    flares: number,
+    medkits: number,
+    perkReady: boolean,
+    crouching: boolean,
+    flashlightOn?: boolean
+  ): void {
     if (!this.isVisible) return;
-    if (this.flareBadgeEl) this.flareBadgeEl.textContent = String(flares);
-    if (this.healBadgeEl) this.healBadgeEl.textContent = String(medkits);
+    const fStr = String(flares);
+    if (this.flareBadgeEl && fStr !== this.lastFlaresText) {
+      this.lastFlaresText = fStr;
+      this.flareBadgeEl.textContent = fStr;
+    }
+    const mStr = String(medkits);
+    if (this.healBadgeEl && mStr !== this.lastMedkitsText) {
+      this.lastMedkitsText = mStr;
+      this.healBadgeEl.textContent = mStr;
+    }
     this.perkBtnEl?.classList.toggle('ready', perkReady);
     this.adsBtnEl?.classList.toggle('active', this.adsToggled);
     this.crouchBtnEl?.classList.toggle('active', crouching);
+    if (flashlightOn !== undefined) {
+      this.lightBtnEl?.classList.toggle('active', flashlightOn);
+    }
   }
 
   public resetAllTouches(): void {
@@ -234,10 +274,12 @@ export class TouchControls {
     s.ads = this.adsToggled;
     s.reloadJustPressed = this.reloadJustPressed;
     s.jumpJustPressed = this.jumpJustPressed;
-    s.swapJustPressed = this.swapJustPressed;
+    s.swapJustPressed = this.swapJustPressed || this.desktopSwapJustPressed;
     s.flareJustPressed = this.flareJustPressed;
     s.perkJustPressed = this.perkJustPressed;
     s.healJustPressed = this.healJustPressed;
+    s.meleeJustPressed = this.meleeJustPressed;
+    s.flashlightJustPressed = this.flashlightJustPressed;
     s.cameraCycleJustPressed = this.cameraCycleJustPressed;
     s.pauseJustPressed = this.pauseJustPressed;
 
@@ -250,9 +292,12 @@ export class TouchControls {
     this.reloadJustPressed = false;
     this.jumpJustPressed = false;
     this.swapJustPressed = false;
+    this.desktopSwapJustPressed = false;
     this.flareJustPressed = false;
     this.perkJustPressed = false;
     this.healJustPressed = false;
+    this.meleeJustPressed = false;
+    this.flashlightJustPressed = false;
     this.cameraCycleJustPressed = false;
     this.pauseJustPressed = false;
 
@@ -328,6 +373,9 @@ export class TouchControls {
               this.moveY = ny * scaled;
               // Sprint engages cleanly when pushing forward/diagonally near the rim
               this.sprint = norm > 0.8 && ny < -0.25;
+              if (this.sprint) {
+                this.cancelAds();
+              }
             }
             this.anyActivityThisFrame = true;
             this.positionStick(
@@ -557,10 +605,14 @@ export class TouchControls {
       this.crouchJustPressed = true;
     });
     this.bindTapButton('tc-reload', () => {
+      this.cancelAds();
       this.reloadJustPressed = true;
     });
     this.bindTapButton('tc-jump', () => {
       this.jumpJustPressed = true;
+    });
+    this.bindTapButton('tc-melee', () => {
+      this.meleeJustPressed = true;
     });
     this.bindTapButton('tc-flare', () => {
       this.flareJustPressed = true;
@@ -571,79 +623,122 @@ export class TouchControls {
     this.bindTapButton('tc-perk', () => {
       this.perkJustPressed = true;
     });
-    this.bindTapButton('tc-cam', () => {
+    this.bindTapButton('tc-light', () => {
+      this.flashlightJustPressed = true;
+    });
+    // Top-right nav pills: TouchControls handles touchstart (preventing synthetic click),
+    // while HUD handles desktop mouse clicks reliably regardless of touch-active state.
+    this.bindTouchOnlyButton('tc-cam', () => {
       this.cameraCycleJustPressed = true;
     });
     this.bindTapButton('tc-pause', () => {
       this.pauseJustPressed = true;
     });
-    this.bindTapButton('tc-fullscreen', () => {
+    this.bindTouchOnlyButton('tc-fullscreen', () => {
       this.toggleFullscreen();
     });
 
-    // Bottom-Center Weapon Slot Bar: tap directly to swap Primary <-> Secondary!
+    // Bottom-Center Weapon Slot Bar: tap OR desktop click directly to swap Primary <-> Secondary!
     const weaponTray = document.getElementById('hud-weapon-tray');
     if (weaponTray) {
+      const flashTray = () => {
+        weaponTray.classList.add('pressed');
+        window.setTimeout(() => weaponTray.classList.remove('pressed'), 120);
+      };
       const swapTap = (e: Event) => {
         if (!this.isVisible) return;
         e.preventDefault();
         e.stopPropagation();
+        this.lastTrayTouchMs = performance.now();
         this.anyActivityThisFrame = true;
         this.swapJustPressed = true;
-        weaponTray.classList.add('pressed');
-        window.setTimeout(() => weaponTray.classList.remove('pressed'), 120);
+        flashTray();
       };
       weaponTray.addEventListener('touchstart', swapTap, { passive: false });
-      weaponTray.addEventListener('click', () => {
-        if (!this.isVisible) return;
-        this.swapJustPressed = true;
+      weaponTray.addEventListener('click', (e) => {
+        if (performance.now() - this.lastTrayTouchMs < 450) return;
+        e.stopPropagation();
+        this.desktopSwapJustPressed = true;
+        flashTray();
       });
     }
   }
 
   public requestMobileFullscreen(): void {
     if (!this.isTouchCapable) return;
+    this.enterFullscreen(true);
+  }
+
+  private enterFullscreen(lockLandscape: boolean): void {
     try {
       const docEl = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
       if (!document.fullscreenElement) {
         const p = docEl.requestFullscreen ? docEl.requestFullscreen() : docEl.webkitRequestFullscreen?.();
         if (p && typeof p.catch === 'function') p.catch(() => {});
       }
-      const orient = screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
-      orient?.lock?.('landscape')?.catch?.(() => {});
+      if (lockLandscape) {
+        const orient = screen.orientation as ScreenOrientation & { lock?: (mode: string) => Promise<void> };
+        orient?.lock?.('landscape')?.catch?.(() => {});
+      }
     } catch {
       // Safely ignored if browser disallows fullscreen or orientation lock
     }
   }
 
-  private toggleFullscreen(): void {
+  public toggleFullscreen(): void {
     try {
       if (document.fullscreenElement) {
         document.exitFullscreen().catch(() => {});
       } else {
-        this.requestMobileFullscreen();
+        this.enterFullscreen(this.isTouchCapable);
       }
     } catch {
       // Ignored
     }
   }
 
+  private bindTouchOnlyButton(id: string, onPress: () => void): void {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener(
+      'touchstart',
+      (e) => {
+        if (!this.isVisible) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.lastTouchButtonMs = performance.now();
+        this.anyActivityThisFrame = true;
+        el.classList.add('pressed');
+        window.setTimeout(() => el.classList.remove('pressed'), 120);
+        onPress();
+      },
+      { passive: false }
+    );
+  }
+
   private bindTapButton(id: string, onPress: () => void): void {
     const el = document.getElementById(id);
     if (!el) return;
-    const trigger = (e: Event) => {
+    const trigger = (e: Event, fromTouch: boolean) => {
       if (!this.isVisible) return;
       e.preventDefault();
       e.stopPropagation();
-      this.anyActivityThisFrame = true;
+      if (fromTouch) {
+        this.lastTouchButtonMs = performance.now();
+        this.anyActivityThisFrame = true;
+      } else if (performance.now() - this.lastTouchButtonMs < 450) {
+        return;
+      } else if (this.visibilityMode === 'on') {
+        this.anyActivityThisFrame = true;
+      }
       el.classList.add('pressed');
       window.setTimeout(() => el.classList.remove('pressed'), 120);
       onPress();
     };
-    el.addEventListener('touchstart', trigger, { passive: false });
+    el.addEventListener('touchstart', (e) => trigger(e, true), { passive: false });
     el.addEventListener('mousedown', (e) => {
-      if (this.visibilityMode !== 'on') return;
-      trigger(e);
+      if (!this.isVisible) return;
+      trigger(e, false);
     });
   }
 

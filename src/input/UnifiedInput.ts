@@ -20,6 +20,8 @@ export interface UnifiedInputState {
   interactJustPressed: boolean;
   jumpJustPressed: boolean;
   swapJustPressed: boolean;
+  selectSlot0JustPressed: boolean;
+  selectSlot1JustPressed: boolean;
   flareJustPressed: boolean;
   meleeJustPressed: boolean;
   cameraCycleJustPressed: boolean;
@@ -28,13 +30,16 @@ export interface UnifiedInputState {
   healJustPressed: boolean;
   pauseJustPressed: boolean;
   mapJustPressed: boolean;
-  // Menu navigation via Gamepad D-Pad/A/B
+  // Menu navigation via Gamepad D-Pad/A/B/LB/RB/Start
   menuLeft: boolean;
   menuRight: boolean;
   menuUp: boolean;
   menuDown: boolean;
   menuConfirm: boolean;
   menuBack: boolean;
+  menuPrevTab: boolean;
+  menuNextTab: boolean;
+  menuStart: boolean;
 }
 
 /**
@@ -58,10 +63,16 @@ export class UnifiedInput {
   public innerDeadzone = 0.14;
   public outerDeadzone = 0.95;
   public aimCurveExponent = 2.2;
+  public sensitivityMultiplier = 1.0;
   public mouseSensitivity = 0.0022;
   public touchLookSensitivity = 0.0056;
   public gamepadSensitivity = 2.65;
   public adsFrictionActive = false;
+
+  private readonly baseMouseSensitivity = 0.0022;
+  private readonly baseTouchLookSensitivity = 0.0056;
+  private readonly baseGamepadSensitivity = 2.65;
+  private readonly _stickOut: [number, number] = [0, 0];
 
   private canvas: HTMLCanvasElement;
   private keys = new Set<string>();
@@ -98,6 +109,8 @@ export class UnifiedInput {
     interactJustPressed: false,
     jumpJustPressed: false,
     swapJustPressed: false,
+    selectSlot0JustPressed: false,
+    selectSlot1JustPressed: false,
     flareJustPressed: false,
     meleeJustPressed: false,
     cameraCycleJustPressed: false,
@@ -111,7 +124,10 @@ export class UnifiedInput {
     menuUp: false,
     menuDown: false,
     menuConfirm: false,
-    menuBack: false
+    menuBack: false,
+    menuPrevTab: false,
+    menuNextTab: false,
+    menuStart: false
   };
 
   constructor(canvas: HTMLCanvasElement) {
@@ -122,6 +138,28 @@ export class UnifiedInput {
       this.activeDevice = 'touch';
     }
     this.bindEvents();
+  }
+
+  public setSensitivity(mult: number): void {
+    const clamped = Math.max(0.4, Math.min(2.2, mult));
+    this.sensitivityMultiplier = clamped;
+    this.mouseSensitivity = this.baseMouseSensitivity * clamped;
+    this.touchLookSensitivity = this.baseTouchLookSensitivity * clamped;
+    this.gamepadSensitivity = this.baseGamepadSensitivity * clamped;
+  }
+
+  public resetTransientStates(): void {
+    this.crouchToggled = false;
+    this.wheelSwap = false;
+    this.mouseDeltaX = 0;
+    this.mouseDeltaY = 0;
+    this.keyJustPressed.clear();
+    this.mouseJustPressed.clear();
+    this.touch.resetAllTouches();
+    this.state.crouch = false;
+    this.state.ads = false;
+    this.state.firing = false;
+    this.state.sprint = false;
   }
 
   public setOnPointerUnlock(cb: () => void): void {
@@ -139,7 +177,7 @@ export class UnifiedInput {
       if (maybePromise && typeof maybePromise.catch === 'function') {
         maybePromise.catch(() => {
           try {
-            this.canvas.requestPointerLock();
+            Promise.resolve(this.canvas.requestPointerLock()).catch(() => {});
           } catch {
             // Ignored when browser blocks lock without gesture
           }
@@ -147,7 +185,7 @@ export class UnifiedInput {
       }
     } catch {
       try {
-        this.canvas.requestPointerLock();
+        Promise.resolve(this.canvas.requestPointerLock()).catch(() => {});
       } catch {
         // Ignored
       }
@@ -242,7 +280,7 @@ export class UnifiedInput {
         this.activePadIndex = -1;
         this.gamepadConnected = false;
         this.gamepadLabel = '';
-        this.activeDevice = 'kbm';
+        this.activeDevice = this.touch.isTouchCapable || this.isMobileBrowser ? 'touch' : 'kbm';
       }
     });
   }
@@ -262,15 +300,22 @@ export class UnifiedInput {
   }
 
   /**
-   * Blueprint scaled radial deadzone + exponential response curve.
+   * Blueprint scaled radial deadzone + exponential response curve (zero per-frame allocations).
    */
   private applyRadialStickCurve(rawX: number, rawY: number, exponent: number): [number, number] {
+    const out = this._stickOut;
     const mag = Math.hypot(rawX, rawY);
-    if (mag <= this.innerDeadzone) return [0, 0];
+    if (mag <= this.innerDeadzone) {
+      out[0] = 0;
+      out[1] = 0;
+      return out;
+    }
     const clamped = Math.min(mag, this.outerDeadzone);
     const norm = (clamped - this.innerDeadzone) / Math.max(0.05, this.outerDeadzone - this.innerDeadzone);
     const curved = Math.pow(norm, exponent);
-    return [(rawX / mag) * curved, (rawY / mag) * curved];
+    out[0] = (rawX / mag) * curved;
+    out[1] = (rawY / mag) * curved;
+    return out;
   }
 
   public triggerRumble(durationMs = 80, weak = 0.25, strong = 0.45): void {
@@ -338,6 +383,9 @@ export class UnifiedInput {
     let menuD = false;
     let menuConfirm = false;
     let menuBack = false;
+    let menuPrevTab = false;
+    let menuNextTab = false;
+    let menuStart = false;
 
     // Fresh per-frame Chrome Gamepad snapshot poll (never cached!)
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -357,15 +405,32 @@ export class UnifiedInput {
     }
 
     if (pad) {
-      const [lx, ly] = this.applyRadialStickCurve(pad.axes[0] ?? 0, pad.axes[1] ?? 0, 1.35);
-      const [rx, ry] = this.applyRadialStickCurve(pad.axes[2] ?? 0, pad.axes[3] ?? 0, this.aimCurveExponent);
+      this.applyRadialStickCurve(pad.axes[0] ?? 0, pad.axes[1] ?? 0, 1.35);
+      const lx = this._stickOut[0];
+      const ly = this._stickOut[1];
+      this.applyRadialStickCurve(pad.axes[2] ?? 0, pad.axes[3] ?? 0, this.aimCurveExponent);
+      const rx = this._stickOut[0];
+      const ry = this._stickOut[1];
       padMoveX = lx;
       padMoveY = ly;
       padAimX = rx;
       padAimY = ry;
 
+      const btns = pad.buttons;
+      let anyButtonActive = false;
+      for (let i = 0; i < btns.length; i++) {
+        const b = btns[i];
+        if (b && (b.pressed || b.value > 0.25)) {
+          anyButtonActive = true;
+          break;
+        }
+      }
+      if (Math.abs(lx) > 0.1 || Math.abs(ly) > 0.1 || Math.abs(rx) > 0.1 || Math.abs(ry) > 0.1 || anyButtonActive) {
+        this.activeDevice = this.detectGamepadVendor(pad.id);
+      }
+
       const pressed = (idx: number, threshold = 0.25): boolean => {
-        const b = pad!.buttons[idx];
+        const b = btns[idx];
         return Boolean(b && (b.pressed || b.value > threshold));
       };
       const edge = (idx: number, threshold = 0.25): boolean => {
@@ -374,11 +439,6 @@ export class UnifiedInput {
         this.prevButtons[idx] = now;
         return now && !was;
       };
-
-      const anyPadActivity = Math.abs(lx) > 0.1 || Math.abs(ly) > 0.1 || Math.abs(rx) > 0.1 || Math.abs(ry) > 0.1 || pad.buttons.some((b) => b.pressed || b.value > 0.25);
-      if (anyPadActivity) {
-        this.activeDevice = this.detectGamepadVendor(pad.id);
-      }
 
       // W3C Standard Gamepad Mapping (Section 8 table)
       padJumpEdge = edge(0); // A / Cross
@@ -398,20 +458,28 @@ export class UnifiedInput {
       padCamEdge = edge(11); // R3
       padLightEdge = edge(12); // D-Pad Up
       padHealEdge = edge(13); // D-Pad Down
-      padPerkEdge = edge(14) || edge(15); // D-Pad Left / Right
+      const padDpadLeftEdge = edge(14); // D-Pad Left
+      const padDpadRightEdge = edge(15); // D-Pad Right
+      padPerkEdge = padDpadLeftEdge || padDpadRightEdge;
 
-      // Menu navigation (D-Pad + Left Stick threshold edges)
+      // Menu navigation (D-Pad + Left Stick threshold edges + LB/RB + A/Start)
       const stickL = lx < -0.55;
       const stickR = lx > 0.55;
       const stickU = ly < -0.55;
       const stickD = ly > 0.55;
-      menuL = padPerkEdge && pressed(14) ? true : stickL && !this.prevStickNav.left;
-      menuR = padPerkEdge && pressed(15) ? true : stickR && !this.prevStickNav.right;
+      menuL = padDpadLeftEdge || (stickL && !this.prevStickNav.left);
+      menuR = padDpadRightEdge || (stickR && !this.prevStickNav.right);
       menuU = padLightEdge || (stickU && !this.prevStickNav.up);
       menuD = padHealEdge || (stickD && !this.prevStickNav.down);
-      this.prevStickNav = { left: stickL, right: stickR, up: stickU, down: stickD };
+      this.prevStickNav.left = stickL;
+      this.prevStickNav.right = stickR;
+      this.prevStickNav.up = stickU;
+      this.prevStickNav.down = stickD;
       menuConfirm = padJumpEdge;
       menuBack = padCrouchEdge;
+      menuPrevTab = padFlareEdge;
+      menuNextTab = padMeleeEdge;
+      menuStart = padPauseEdge || padJumpEdge;
 
       if (padCrouchEdge) this.crouchToggled = !this.crouchToggled;
     }
@@ -449,24 +517,27 @@ export class UnifiedInput {
 
     s.firing = this.mouseButtons.has(0) || padFire || t.firing;
     s.fireJustPressed = this.mouseJustPressed.has(0) || padFireEdge || t.fireJustPressed;
-    s.ads = this.mouseButtons.has(2) || padAds || t.ads;
     s.sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || padSprint || t.sprint;
     s.crouch = this.crouchToggled;
 
     s.reloadJustPressed = this.keyJustPressed.has('KeyR') || padReloadEdge || t.reloadJustPressed;
+    // Automatically cancel mobile toggled ADS when sprinting or initiating reload
+    let touchAds = t.ads;
+    if (touchAds && (s.sprint || s.reloadJustPressed)) {
+      this.touch.cancelAds();
+      touchAds = false;
+    }
+    s.ads = this.mouseButtons.has(2) || padAds || touchAds;
+
     s.interactJustPressed = this.keyJustPressed.has('KeyE') || padReloadEdge || t.reloadJustPressed;
     s.jumpJustPressed = this.keyJustPressed.has('Space') || padJumpEdge || t.jumpJustPressed;
-    s.swapJustPressed =
-      this.keyJustPressed.has('Digit1') ||
-      this.keyJustPressed.has('Digit2') ||
-      (this.keyJustPressed.has('KeyQ') && false) ||
-      this.wheelSwap ||
-      padSwapEdge ||
-      t.swapJustPressed;
+    s.selectSlot0JustPressed = this.keyJustPressed.has('Digit1');
+    s.selectSlot1JustPressed = this.keyJustPressed.has('Digit2');
+    s.swapJustPressed = this.wheelSwap || padSwapEdge || t.swapJustPressed;
     s.flareJustPressed = this.keyJustPressed.has('KeyG') || padFlareEdge || t.flareJustPressed;
-    s.meleeJustPressed = this.keyJustPressed.has('KeyF') || padMeleeEdge;
+    s.meleeJustPressed = this.keyJustPressed.has('KeyF') || padMeleeEdge || t.meleeJustPressed;
     s.cameraCycleJustPressed = this.keyJustPressed.has('KeyV') || padCamEdge || t.cameraCycleJustPressed;
-    s.flashlightJustPressed = this.keyJustPressed.has('KeyT') || padLightEdge;
+    s.flashlightJustPressed = this.keyJustPressed.has('KeyT') || padLightEdge || t.flashlightJustPressed;
     s.perkJustPressed = this.keyJustPressed.has('KeyQ') || padPerkEdge || t.perkJustPressed;
     s.healJustPressed = this.keyJustPressed.has('KeyH') || padHealEdge || t.healJustPressed;
     s.pauseJustPressed = this.keyJustPressed.has('KeyP') || this.keyJustPressed.has('Escape') || padPauseEdge || t.pauseJustPressed;
@@ -478,6 +549,9 @@ export class UnifiedInput {
     s.menuDown = menuD || this.keyJustPressed.has('ArrowDown');
     s.menuConfirm = menuConfirm || this.keyJustPressed.has('Enter');
     s.menuBack = menuBack || this.keyJustPressed.has('Escape');
+    s.menuPrevTab = menuPrevTab || this.keyJustPressed.has('KeyQ');
+    s.menuNextTab = menuNextTab || this.keyJustPressed.has('KeyE');
+    s.menuStart = menuStart || this.keyJustPressed.has('Enter') || this.keyJustPressed.has('Space');
 
     // Clear per-frame deltas & edges
     this.mouseDeltaX = 0;
@@ -507,11 +581,11 @@ export class UnifiedInput {
         ads: 'SCOPE',
         reload: 'RLD',
         flare: 'FLARE',
-        melee: 'VAULT',
+        melee: 'KNIFE',
         cam: 'CAM',
         perk: 'PERK',
         heal: 'MED',
-        light: 'AUTO',
+        light: 'LIGHT',
         pause: '❚❚'
       };
     }

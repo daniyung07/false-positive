@@ -8,6 +8,12 @@ import type { VFXPool } from '../engine/ObjectPool';
 import type { PhysicsWorld } from '../engine/PhysicsWorld';
 import type { CombatActor, FactionMatrix } from './FactionMatrix';
 
+export interface TacticalCoverNode {
+  position: THREE.Vector3;
+  normal: THREE.Vector3;
+  isWaistHigh: boolean;
+}
+
 export interface HumanAgent {
   id: string;
   spec: HumanSpec;
@@ -21,8 +27,14 @@ export interface HumanAgent {
   alive: boolean;
   isPerchedSniper: boolean;
   targetActor: CombatActor | null;
+  hasTargetLos: boolean;
+  losLostTimer: number;
+  lastKnownTargetPos: THREE.Vector3;
   waypoint: THREE.Vector3;
   homePos: THREE.Vector3;
+  coverPos: THREE.Vector3;
+  hasCoverPos: boolean;
+  coverSearchTimer: number;
   repathTimer: number;
   sensorTimer: number;
   fireCooldown: number;
@@ -30,9 +42,23 @@ export interface HumanAgent {
   mag: number;
   reloadTimer: number;
   staggerTimer: number;
+  disorientTimer: number;
+  shieldStaggerTimer: number;
+  acidTickTimer: number;
+  sniperLockTimer: number;
+  breacherTelegraphTimer: number;
+  breacherTelegraphed: boolean;
+  wardenOverheatTimer: number;
+  wardenVentSparkTimer: number;
+  wardenSmoke70Done: boolean;
+  wardenSmoke35Done: boolean;
+  scannerAccum: number;
   deathTimer: number;
   currentAnim: string;
   laserLine?: THREE.Line;
+  shieldObj?: THREE.Object3D;
+  shieldBaseRotY: number;
+  ventMesh?: THREE.Mesh;
   strafeSign: number;
   strafeTimer: number;
 }
@@ -40,7 +66,7 @@ export interface HumanAgent {
 /**
  * Manages The Purge Corps (Aegis Containment Division — max 8 active troopers simultaneously).
  * All 5 classes: CBRN Patrol Trooper, CQB Breacher, Ballistic Shield Enforcer, Perimeter Watchman, Commander Vance ('The Warden').
- * Shares an irreversible Squad Blackboard (PATROL -> SWEEP_ALERT) and actively engages both Infected swarms and the Player!
+ * Shares an irreversible Squad Blackboard (PATROL -> SWEEP_ALERT), seeks waist-high cover, evades acid, and engages both Infected & Player!
  */
 export class HumanSquadManager {
   public agents: HumanAgent[] = [];
@@ -51,14 +77,22 @@ export class HumanSquadManager {
   private factions: FactionMatrix;
   private nav: NavMeshManager;
   private idCounter = 0;
+  private coverNodes: TacticalCoverNode[] = [];
 
+  // Zero-allocation scratch vectors
   private readonly _eyeFrom = new THREE.Vector3();
   private readonly _eyeTo = new THREE.Vector3();
   private readonly _shotDir = new THREE.Vector3();
+  private readonly _pelletDir = new THREE.Vector3();
   private readonly _muzzle = new THREE.Vector3();
   private readonly _hitPt = new THREE.Vector3();
+  private readonly _shotEnd = new THREE.Vector3();
+  private readonly _laserEnd = new THREE.Vector3();
+  private readonly _evadeDir = new THREE.Vector3();
+  private readonly _spawnTmp = new THREE.Vector3();
 
   public onHumanKilled: ((spec: HumanSpec, killerFaction: FactionId) => void) | null = null;
+  public onWardenReinforcements: ((pos: THREE.Vector3, stageLabel: string) => void) | null = null;
 
   constructor(
     scene: THREE.Scene,
@@ -82,6 +116,13 @@ export class HumanSquadManager {
     return n;
   }
 
+  /**
+   * Registers arena waist-high cover nodes so Patrol Troopers and ground Snipers seek cover during firefights.
+   */
+  public setCoverNodes(nodes: TacticalCoverNode[]): void {
+    this.coverNodes = nodes;
+  }
+
   public async spawn(
     classId: HumanClassId,
     pos: THREE.Vector3,
@@ -93,16 +134,34 @@ export class HumanSquadManager {
 
     const spec = HUMAN_SPECS[classId];
     const gltf = await this.assets.loadGLTF('assets/models/soldier.glb');
+
+    if (this.activeCount >= HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS) {
+      return null;
+    }
+
     const rigged = this.assets.instantiateRiggedActor(gltf, {
       tint: spec.armorTint,
       scale: spec.scale,
       roughness: 0.84,
       metalness: 0.14,
-      castShadow: true
+      castShadow: Boolean(spec.isBoss)
     });
     const deco = this.assets.decorateHumanEnemy(rigged, spec);
     rigged.root.position.copy(pos);
     this.scene.add(rigged.root);
+
+    // Detach sniper laser line directly into world scene so frustum culling the sniper never hides the beam crossing the player's view!
+    const laserLine = deco.laserLine;
+    if (laserLine) {
+      if (laserLine.parent) laserLine.parent.remove(laserLine);
+      laserLine.frustumCulled = false;
+      this.scene.add(laserLine);
+    }
+
+    // Use AssetLoader's direct shield & Vance vent mesh handles (upright spine2-mounted shield!)
+    const shieldObj: THREE.Object3D | undefined = deco.shieldMesh;
+    const shieldBaseRotY = shieldObj ? shieldObj.rotation.y : -0.24;
+    const ventMesh: THREE.Mesh | undefined = deco.ventMesh ?? rigged.ventMesh;
 
     const id = `purge_${++this.idCounter}`;
     const position = pos.clone();
@@ -121,8 +180,14 @@ export class HumanSquadManager {
       alive: true,
       isPerchedSniper,
       targetActor: null,
+      hasTargetLos: false,
+      losLostTimer: 0,
+      lastKnownTargetPos: pos.clone(),
       waypoint: pos.clone(),
       homePos: pos.clone(),
+      coverPos: pos.clone(),
+      hasCoverPos: false,
+      coverSearchTimer: Math.random() * 1.2,
       repathTimer: Math.random() * 0.4,
       sensorTimer: Math.random() * 0.2,
       fireCooldown: 0.4,
@@ -130,9 +195,23 @@ export class HumanSquadManager {
       mag: spec.magSize,
       reloadTimer: 0,
       staggerTimer: 0,
+      disorientTimer: 0,
+      shieldStaggerTimer: 0,
+      acidTickTimer: 0.1,
+      sniperLockTimer: 0,
+      breacherTelegraphTimer: 0,
+      breacherTelegraphed: false,
+      wardenOverheatTimer: 0,
+      wardenVentSparkTimer: 0,
+      wardenSmoke70Done: false,
+      wardenSmoke35Done: false,
+      scannerAccum: 0,
       deathTimer: 0,
       currentAnim: 'Idle',
-      laserLine: deco.laserLine,
+      laserLine,
+      shieldObj,
+      shieldBaseRotY,
+      ventMesh,
       strafeSign: Math.random() > 0.5 ? 1 : -1,
       strafeTimer: 2.0 + Math.random() * 2.0
     };
@@ -150,11 +229,35 @@ export class HumanSquadManager {
       radius: 0.44 * spec.scale,
       hasFrontalShield: spec.hasShield,
       isBoss: spec.isBoss,
-      takeDamage: (amount, attackerFaction, attackerName, hitPos, isHeadshot, stagger = 0) => {
-        this.damageAgent(agent, amount, attackerFaction, attackerName, hitPos, Boolean(isHeadshot), stagger);
+      activeDisorientTimer: 0,
+      stunTimer: 0,
+      weakspotMultiplier: 1.0,
+      bossPhase: spec.isBoss ? 1 : undefined,
+      bossStatusLabel: spec.isBoss ? 'HEAVY LMG SUPPRESSION' : undefined,
+      applyDisorient: (duration: number) => {
+        agent.disorientTimer = Math.max(agent.disorientTimer, duration);
+        agent.actor.activeDisorientTimer = agent.disorientTimer;
+        agent.sniperLockTimer = 0;
+      },
+      applyStun: (duration: number) => {
+        const eff = agent.spec.isBoss ? duration * 0.45 : duration;
+        agent.staggerTimer = Math.max(agent.staggerTimer, eff);
+        agent.actor.stunTimer = agent.staggerTimer;
+        agent.sniperLockTimer = 0;
+        if (agent.spec.hasShield) {
+          agent.shieldStaggerTimer = Math.max(agent.shieldStaggerTimer, eff);
+          agent.actor.hasFrontalShield = false;
+        }
+      },
+      takeDamage: (amount, attackerFaction, attackerName, hitPos, isHeadshot, stagger = 0, attacker) => {
+        this.damageAgent(agent, amount, attackerFaction, attackerName, hitPos, Boolean(isHeadshot), stagger, attacker);
       }
     };
     agent.actor = actor;
+
+    if (classId === 'warden') {
+      this.audio.playBossAlert();
+    }
 
     this.factions.registerActor(actor);
     this.agents.push(agent);
@@ -168,23 +271,119 @@ export class HumanSquadManager {
     attackerName: string,
     hitPos: THREE.Vector3,
     isHeadshot: boolean,
-    stagger: number
+    stagger: number,
+    attacker?: CombatActor
   ): void {
     if (!agent.alive) return;
 
-    agent.hp -= amount;
-    agent.actor.hp = Math.max(0, agent.hp);
-    this.vfx.spawnBurst(hitPos, 0xc82222, isHeadshot ? 10 : 5, 4.2, isHeadshot ? 1.0 : 0.75);
+    let dmg = amount;
+    const relY = hitPos.y - agent.position.y;
+    let shieldBlocked = false;
+    let shinStaggered = false;
+    let ventWeakspotHit = false;
 
-    if (stagger >= 0.85 && !agent.spec.isBoss) {
-      agent.staggerTimer = Math.max(agent.staggerTimer, 0.35);
+    // 1. Ballistic Shield Enforcer frontal defense, exposed shin stagger (<0.52m), & infected melee mitigation!
+    if (agent.spec.hasShield && agent.shieldStaggerTimer <= 0) {
+      let incomingFromFront = false;
+      if (attacker) {
+        const dx = attacker.position.x - agent.position.x;
+        const dz = attacker.position.z - agent.position.z;
+        const len = Math.hypot(dx, dz);
+        if (len > 0.05) {
+          incomingFromFront = (dx / len) * agent.forward.x + (dz / len) * agent.forward.z > 0.35;
+        }
+      } else {
+        const hx = hitPos.x - agent.position.x;
+        const hz = hitPos.z - agent.position.z;
+        const len = Math.hypot(hx, hz);
+        incomingFromFront = len < 0.05 ? true : (hx / len) * agent.forward.x + (hz / len) * agent.forward.z > 0.25;
+      }
+
+      if (incomingFromFront) {
+        if (attackerFaction === 'INFECTED') {
+          // Frontal shield reduces infected melee damage to 55%!
+          dmg *= 0.55;
+          shieldBlocked = true;
+          this.audio.playShieldRicochet(hitPos);
+        } else if (!isHeadshot && relY < 0.52) {
+          // EXPOSED SHINS HIT (< 0.52m): 90% damage + 1.4s shield-drop stagger exposing torso/head!
+          shinStaggered = true;
+          agent.shieldStaggerTimer = 1.4;
+          agent.staggerTimer = Math.max(agent.staggerTimer, 0.55);
+          agent.actor.hasFrontalShield = false;
+          agent.actor.stunTimer = 1.4;
+          // If legacy Sprint 1 PlayerController omitted `attacker` and already applied 0.12x, restore cleanly to 90%!
+          if (attackerFaction === 'PLAYER_IMMUNE' && !attacker && stagger < 0.24) {
+            dmg = (amount / 0.12) * 0.9;
+          } else {
+            dmg *= 0.9;
+          }
+        } else if (!isHeadshot) {
+          // Frontal ballistic shield blocks player & NPC bullets to 12% dmg + metallic ricochet SFX!
+          shieldBlocked = true;
+          this.audio.playShieldRicochet(hitPos);
+          // Avoid double 0.12x when legacy Sprint 1 PlayerController already pre-multiplied
+          if (attackerFaction !== 'PLAYER_IMMUNE' || attacker !== undefined || stagger >= 0.9) {
+            dmg *= 0.12;
+          }
+        }
+      }
     }
 
-    // Irreversible Squad Blackboard escalation!
-    const attacker = this.factions.actors.find((a) => a.alive && a.faction === attackerFaction);
-    if (attacker) {
-      agent.targetActor = attacker;
-      this.factions.reportPurgeAlert(attacker.position, attackerFaction, performance.now() / 1000, attackerFaction === 'PLAYER_IMMUNE');
+    // 2. Commander Vance ("The Warden") overheating shoulder vents weakspot (2.2x damage!)
+    if (agent.spec.id === 'warden' && agent.wardenOverheatTimer > 0) {
+      if (isHeadshot || relY >= agent.actor.height * 0.55) {
+        dmg *= agent.spec.ventWeakspotMult ?? 2.2;
+        ventWeakspotHit = true;
+      }
+    }
+
+    agent.hp -= dmg;
+    agent.actor.hp = Math.max(0, agent.hp);
+
+    if (ventWeakspotHit) {
+      this.vfx.spawnBurst(hitPos, 0xff7722, 16, 6.2, 1.2);
+    } else if (shinStaggered) {
+      this.vfx.spawnBurst(hitPos, 0xff5533, 12, 5.2, 1.0);
+    } else if (shieldBlocked) {
+      this.vfx.spawnBurst(hitPos, 0xffd266, 8, 6.4, 0.75);
+    } else {
+      this.vfx.spawnBurst(hitPos, 0xc82222, isHeadshot ? 10 : 5, 4.2, isHeadshot ? 1.0 : 0.75);
+    }
+
+    if (stagger >= 0.85 && !agent.spec.isBoss && !shieldBlocked) {
+      agent.staggerTimer = Math.max(agent.staggerTimer, 0.35);
+      agent.actor.stunTimer = Math.max(agent.actor.stunTimer ?? 0, agent.staggerTimer);
+    }
+
+    // Irreversible Squad Blackboard escalation onto exact attacker (fallback nearest of faction — never .find() across 160m!)
+    const aggroTarget =
+      attacker && attacker.alive
+        ? attacker
+        : this.factions.findNearestHostileOfFaction(agent.position, attackerFaction);
+    if (aggroTarget) {
+      agent.targetActor = aggroTarget;
+      agent.hasTargetLos = true;
+      agent.losLostTimer = 0;
+      agent.lastKnownTargetPos.copy(aggroTarget.position);
+      this.factions.reportPurgeAlert(
+        aggroTarget.position,
+        attackerFaction,
+        performance.now() / 1000,
+        attackerFaction === 'PLAYER_IMMUNE'
+      );
+    }
+
+    // Commander Vance 70% & 35% HP smoke grenade + 2-trooper reinforcement sweep!
+    if (agent.spec.id === 'warden' && agent.hp > 0) {
+      const hpRatio = agent.hp / agent.maxHp;
+      if (hpRatio <= 0.7 && !agent.wardenSmoke70Done) {
+        agent.wardenSmoke70Done = true;
+        this.triggerWardenSmokeAndReinforcements(agent, '70%');
+      } else if (hpRatio <= 0.35 && !agent.wardenSmoke35Done) {
+        agent.wardenSmoke35Done = true;
+        this.triggerWardenSmokeAndReinforcements(agent, '35%');
+      }
     }
 
     if (agent.hp <= 0) {
@@ -197,31 +396,118 @@ export class HumanSquadManager {
     }
   }
 
+  private triggerWardenSmokeAndReinforcements(warden: HumanAgent, stageLabel: string): void {
+    // Deploy smoke screen breaking LOS + visual smoke cloud (tactical grey 0x9aa4ae)
+    this.factions.registerSmokeZone(warden.position, 6.5, 9.5, false, 'PURGE_CORPS');
+    this.vfx.spawnChemCloud(warden.position, 6.5, 9.5, 0x9aa4ae);
+    this.vfx.spawnBurst(warden.position, 0xaab4be, 18, 5.5, 1.5);
+    this.audio.playFlareToss(warden.position);
+    warden.actor.bossStatusLabel = 'SMOKE SCREEN — REINFORCEMENTS INBOUND';
+
+    // Spawn 2-trooper reinforcement sweep flanking Vance (respecting MAX_ACTIVE_HUMANS = 8)
+    const classes: HumanClassId[] = ['trooper', 'breacher'];
+    for (let r = 0; r < classes.length; r++) {
+      if (this.activeCount + r >= HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS) break;
+      const side = r === 0 ? -1 : 1;
+      const offsetX = THREE.MathUtils.clamp(warden.position.x + side * 6.5, -72, 72);
+      const offsetZ = THREE.MathUtils.clamp(warden.position.z + 4.5, -52, 52);
+      this._spawnTmp.set(offsetX, 0, offsetZ);
+      void this.spawn(classes[r], this._spawnTmp.clone(), false);
+    }
+    this.onWardenReinforcements?.(warden.position, stageLabel);
+  }
+
   public update(
     dt: number,
     physics: PhysicsWorld,
     timeSec: number,
-    playerSymbiosisRangeMult: number
+    playerSymbiosisRangeMult: number,
+    bioScannerThroughCover = false,
+    playerScannerLockDelayMult = 1.0
   ): void {
     for (let i = this.agents.length - 1; i >= 0; i--) {
       const a = this.agents[i];
       if (!a.alive) {
         a.deathTimer -= dt;
+        const groundY = a.isPerchedSniper
+          ? a.homePos.y + 0.05
+          : physics.getGroundHeight(a.position.x, a.position.z) + 0.14;
         a.rigged.root.rotation.x = THREE.MathUtils.lerp(a.rigged.root.rotation.x, Math.PI * 0.47, Math.min(1, dt * 6));
-        a.rigged.root.position.y = THREE.MathUtils.lerp(a.rigged.root.position.y, a.isPerchedSniper ? 5.25 : 0.14, Math.min(1, dt * 5));
+        a.rigged.root.position.y = THREE.MathUtils.lerp(a.rigged.root.position.y, groundY, Math.min(1, dt * 5));
+        if (a.laserLine) a.laserLine.visible = false;
         if (a.deathTimer <= 0) {
           this.removeAgentAt(i);
         }
         continue;
       }
 
+      // Sync external stun/disorient writes from CombatActor (e.g. Elena's shock-wire trap / Talia's chem shroud)
+      if ((a.actor.stunTimer ?? 0) > a.staggerTimer) {
+        a.staggerTimer = a.actor.stunTimer!;
+      }
+      if ((a.actor.activeDisorientTimer ?? 0) > a.disorientTimer) {
+        a.disorientTimer = a.actor.activeDisorientTimer!;
+      }
+
       a.fireCooldown = Math.max(0, a.fireCooldown - dt);
       a.staggerTimer = Math.max(0, a.staggerTimer - dt);
+      a.disorientTimer = Math.max(0, a.disorientTimer - dt);
+      a.coverSearchTimer = Math.max(0, a.coverSearchTimer - dt);
       a.strafeTimer -= dt;
       if (a.strafeTimer <= 0) {
         a.strafeSign *= -1;
         a.strafeTimer = 1.8 + Math.random() * 2.2;
       }
+
+      // Shield-drop stagger recovery
+      if (a.shieldStaggerTimer > 0) {
+        a.shieldStaggerTimer = Math.max(0, a.shieldStaggerTimer - dt);
+        a.actor.hasFrontalShield = false;
+        if (a.shieldObj) {
+          a.shieldObj.rotation.y = THREE.MathUtils.lerp(a.shieldObj.rotation.y, a.shieldBaseRotY - 1.15, Math.min(1, dt * 12));
+        }
+        if (a.shieldStaggerTimer <= 0) {
+          a.actor.hasFrontalShield = Boolean(a.spec.hasShield);
+        }
+      } else if (a.shieldObj) {
+        a.shieldObj.rotation.y = THREE.MathUtils.lerp(a.shieldObj.rotation.y, a.shieldBaseRotY, Math.min(1, dt * 8));
+      }
+
+      // Commander Vance overheating vent cooldown visual flare + weakspot window!
+      if (a.wardenOverheatTimer > 0) {
+        a.wardenOverheatTimer = Math.max(0, a.wardenOverheatTimer - dt);
+        a.actor.weakspotMultiplier = a.spec.ventWeakspotMult ?? 2.2;
+        a.actor.bossPhase = 2;
+        a.actor.bossStatusLabel = 'VENTS OVERHEATED — 2.2× WEAKSPOT';
+        this.assets.setWardenVentOverheat(a.rigged, true);
+        if (a.ventMesh) {
+          const mat = a.ventMesh.material as THREE.MeshStandardMaterial;
+          if (mat.emissive) {
+            mat.emissiveIntensity = 3.6 + Math.sin(timeSec * 18) * 1.1;
+          }
+        }
+        a.wardenVentSparkTimer -= dt;
+        if (a.wardenVentSparkTimer <= 0) {
+          a.wardenVentSparkTimer = 0.28;
+          this._hitPt.set(a.position.x, a.position.y + 1.68 * a.spec.scale, a.position.z);
+          this.vfx.spawnBurst(this._hitPt, 0xff7722, 4, 3.2, 0.75);
+        }
+        if (a.wardenOverheatTimer <= 0) {
+          a.actor.weakspotMultiplier = 1.0;
+          a.actor.bossPhase = 1;
+          a.actor.bossStatusLabel = 'HEAVY LMG SUPPRESSION';
+          this.assets.setWardenVentOverheat(a.rigged, false);
+        }
+      }
+
+      // Check hostile Bio-Chem shroud disorientation (Dr. Talia's active perk)
+      if (this.factions.isPointInHostileChemShroud(a.position, 'PURGE_CORPS')) {
+        a.disorientTimer = Math.max(a.disorientTimer, 1.8);
+        a.sniperLockTimer = 0;
+      }
+
+      a.actor.stunTimer = Math.max(a.staggerTimer, a.shieldStaggerTimer);
+      a.actor.activeDisorientTimer = a.disorientTimer;
 
       if (a.reloadTimer > 0) {
         a.reloadTimer -= dt;
@@ -231,55 +517,162 @@ export class HumanSquadManager {
         }
       }
 
-      // Acid pool damage forces entrenched Shield Enforcers & troopers out of cover!
+      // Acid pool damage ticked cleanly at 0.35s intervals (fixes 60 Hz spam!) + active evasion sidestep!
+      let inAcid = false;
+      this._evadeDir.set(0, 0, 0);
       for (let pIdx = 0; pIdx < this.vfx.acidPools.length; pIdx++) {
         const pool = this.vfx.acidPools[pIdx];
         if (!pool.active) continue;
         const dx = a.position.x - pool.pos.x;
         const dz = a.position.z - pool.pos.z;
-        if (dx * dx + dz * dz < pool.radius * pool.radius) {
-          a.actor.takeDamage(16 * dt, 'INFECTED', 'Bio-Spitter Acid', a.position, false, 0);
+        const distSq = dx * dx + dz * dz;
+        const avoidR = pool.radius + 0.55;
+        if (distSq < avoidR * avoidR) {
+          const inv = 1 / Math.max(0.15, Math.sqrt(distSq));
+          this._evadeDir.x += dx * inv;
+          this._evadeDir.z += dz * inv;
+          if (distSq < pool.radius * pool.radius) {
+            inAcid = true;
+          }
         }
       }
-      if (!a.alive) continue;
+      if (inAcid) {
+        a.acidTickTimer -= dt;
+        if (a.acidTickTimer <= 0) {
+          a.acidTickTimer = 0.35;
+          a.hp -= 5.6; // 16 DPS cleanly ticked at ~2.85 Hz
+          a.actor.hp = Math.max(0, a.hp);
+          this.vfx.spawnBurst(a.position, 0x62ff2e, 4, 2.8, 0.7);
+          if (a.hp <= 0) {
+            a.alive = false;
+            a.actor.alive = false;
+            a.deathTimer = 3.0;
+            if (a.laserLine) a.laserLine.visible = false;
+            this.factions.reportKill('Bio-Spitter Acid', 'INFECTED', a.spec.name, 'PURGE_CORPS');
+            this.onHumanKilled?.(a.spec, 'INFECTED');
+            continue;
+          }
+        }
+      } else {
+        a.acidTickTimer = Math.min(a.acidTickTimer, 0.12);
+      }
 
       // 5 Hz staggered perception
       a.sensorTimer -= dt;
       if (a.sensorTimer <= 0) {
         a.sensorTimer = 0.2;
-        this.runPerception(a, physics, timeSec, playerSymbiosisRangeMult);
+        this.runPerception(a, physics, timeSec, playerSymbiosisRangeMult, bioScannerThroughCover, playerScannerLockDelayMult);
+      }
+
+      // Lose target after 5.5s out of LOS -> sweep lastKnownTargetPos via Squad Blackboard!
+      if (a.targetActor && a.targetActor.alive) {
+        if (!a.hasTargetLos) {
+          a.losLostTimer += dt;
+          a.sniperLockTimer = 0;
+          if (a.losLostTimer >= 5.5) {
+            this.factions.purgeBlackboard.lastKnownTargetPos.copy(a.lastKnownTargetPos);
+            a.targetActor = null;
+            a.losLostTimer = 0;
+            a.breacherTelegraphed = false;
+          }
+        } else {
+          a.losLostTimer = 0;
+          a.lastKnownTargetPos.copy(a.targetActor.position);
+        }
+      } else if (a.targetActor && !a.targetActor.alive) {
+        a.targetActor = null;
+        a.hasTargetLos = false;
+        a.losLostTimer = 0;
+        a.sniperLockTimer = 0;
+        a.breacherTelegraphed = false;
       }
 
       if (a.staggerTimer > 0) {
         a.rigged.mixer.update(dt * 0.35);
+        this.updateWatchmanLaser(a, null, physics, timeSec);
         continue;
       }
 
       let moved = false;
       const target = a.targetActor && a.targetActor.alive ? a.targetActor : null;
 
-      if (target) {
-        const dx = target.position.x - a.position.x;
-        const dz = target.position.z - a.position.z;
+      // Active acid-pool evasion takes priority for grounded troopers!
+      const evadingAcid = !a.isPerchedSniper && this._evadeDir.lengthSq() > 0.01;
+      if (evadingAcid) {
+        const eLen = Math.hypot(this._evadeDir.x, this._evadeDir.z);
+        if (eLen > 0.01) {
+          const ex = this._evadeDir.x / eLen;
+          const ez = this._evadeDir.z / eLen;
+          physics.resolveCircleMovement(
+            a.position,
+            ex * a.spec.speed * 1.08 * dt,
+            ez * a.spec.speed * 1.08 * dt,
+            a.actor.radius
+          );
+          moved = true;
+          a.hasCoverPos = false;
+        }
+      }
+
+      if (a.disorientTimer > 0) {
+        // Bio-Chem shroud disorientation: stumble sideways and fail to aim
+        if (!a.isPerchedSniper && !evadingAcid) {
+          const sway = Math.sin(timeSec * 3.4 + i * 2.1);
+          physics.resolveCircleMovement(
+            a.position,
+            Math.cos(a.yaw + sway) * a.spec.speed * 0.35 * dt,
+            Math.sin(a.yaw + sway) * a.spec.speed * 0.35 * dt,
+            a.actor.radius
+          );
+          moved = true;
+        }
+        a.yaw += Math.sin(timeSec * 4.2 + i) * 1.8 * dt;
+      } else if (target) {
+        const aimPos = a.hasTargetLos ? target.position : a.lastKnownTargetPos;
+        const dx = aimPos.x - a.position.x;
+        const dz = aimPos.z - a.position.z;
         const dist = Math.hypot(dx, dz);
 
         this.faceDirection(a, dx, dz, dt * 8.5);
 
         this._eyeFrom.set(a.position.x, a.position.y + 1.55, a.position.z);
         this._eyeTo.set(target.position.x, target.position.y + 1.25, target.position.z);
-        const hasLos = dist <= a.spec.engageRange && physics.hasLineOfSight(this._eyeFrom, this._eyeTo);
+        const smokeBlocked =
+          dist > 3.5 &&
+          (this.factions.isPointInSmokeOrShroud(target.position) ||
+            this.factions.segmentIntersectsSmokeOrShroud(this._eyeFrom, this._eyeTo));
+        const hasLos =
+          a.hasTargetLos &&
+          !smokeBlocked &&
+          dist <= a.spec.engageRange &&
+          physics.hasLineOfSight(this._eyeFrom, this._eyeTo);
 
-        // Tactical spacing & bounding movement (unless perched on watchtower)
-        if (!a.isPerchedSniper) {
-          const idealMin = a.spec.id === 'breacher' ? 6.5 : a.spec.id === 'shield' ? 9.0 : 14.0;
+        // Tactical cover-seeking & bounding movement (unless perched on watchtower or dodging acid)
+        if (!a.isPerchedSniper && !evadingAcid) {
+          const idealMin = a.spec.id === 'breacher' ? 5.8 : a.spec.id === 'shield' ? 8.5 : 14.0;
           const idealMax = a.spec.engageRange * 0.85;
 
+          // Cover-seeking AI for Patrol Troopers & non-perched Snipers during firefights
+          if (
+            (a.spec.id === 'trooper' || a.spec.id === 'watchman') &&
+            this.coverNodes.length > 0 &&
+            dist > 10.5 &&
+            dist < a.spec.engageRange
+          ) {
+            if (a.coverSearchTimer <= 0) {
+              a.coverSearchTimer = 1.8;
+              a.hasCoverPos = this.findTacticalCover(a, aimPos, a.coverPos);
+            }
+          } else {
+            a.hasCoverPos = false;
+          }
+
           if (!hasLos || dist > idealMax) {
-            // Advance via navcat NavMesh
+            // Advance via navcat NavMesh toward lastKnownTargetPos (not omniscient wallhack!)
             a.repathTimer -= dt;
             if (a.repathTimer <= 0) {
               a.repathTimer = 0.55;
-              this.nav.computeNextWaypoint(a.position, target.position, a.waypoint);
+              this.nav.computeNextWaypoint(a.position, aimPos, a.waypoint, false, a.id);
             }
             const wx = a.waypoint.x - a.position.x;
             const wz = a.waypoint.z - a.position.z;
@@ -303,7 +696,21 @@ export class HumanSquadManager {
               a.actor.radius
             );
             moved = true;
-          } else if (a.spec.id !== 'shield') {
+          } else if (a.hasCoverPos) {
+            // Move into waist-high cover position and hold while shooting!
+            const cdx = a.coverPos.x - a.position.x;
+            const cdz = a.coverPos.z - a.position.z;
+            const cDist = Math.hypot(cdx, cdz);
+            if (cDist > 0.45) {
+              physics.resolveCircleMovement(
+                a.position,
+                (cdx / cDist) * a.spec.speed * 0.9 * dt,
+                (cdz / cDist) * a.spec.speed * 0.9 * dt,
+                a.actor.radius
+              );
+              moved = true;
+            }
+          } else if (a.spec.id !== 'shield' && a.wardenOverheatTimer <= 0) {
             // Tactical lateral strafing between bursts
             const rx = -dz / Math.max(0.1, dist);
             const rz = dx / Math.max(0.1, dist);
@@ -317,11 +724,37 @@ export class HumanSquadManager {
           }
         }
 
-        // Fire disciplined bursts at Player OR Infected!
-        if (hasLos && a.fireCooldown <= 0 && a.reloadTimer <= 0) {
-          this.fireBurstShot(a, target, physics);
+        // Fire disciplined bursts (with Watchman 0.9s laser lock-on telegraph & Breacher pump-rack telegraph!)
+        if (hasLos && a.fireCooldown <= 0 && a.reloadTimer <= 0 && a.wardenOverheatTimer <= 0) {
+          if (a.spec.id === 'watchman') {
+            const lockDur = a.spec.lockOnTime ?? 0.9;
+            if (a.sniperLockTimer <= 0) {
+              a.sniperLockTimer = lockDur;
+            } else {
+              a.sniperLockTimer -= dt;
+              if (a.sniperLockTimer <= 0) {
+                a.sniperLockTimer = 0;
+                this.fireBurstShot(a, target, physics);
+              }
+            }
+          } else if (a.spec.id === 'breacher' && !a.breacherTelegraphed) {
+            if (a.breacherTelegraphTimer <= 0) {
+              a.breacherTelegraphTimer = 0.28;
+              this.audio.playReload(); // Loud shotgun pump-rack telegraph!
+            } else {
+              a.breacherTelegraphTimer -= dt;
+              if (a.breacherTelegraphTimer <= 0) {
+                a.breacherTelegraphed = true;
+                this.fireBurstShot(a, target, physics);
+              }
+            }
+          } else {
+            this.fireBurstShot(a, target, physics);
+          }
+        } else if (!hasLos) {
+          a.sniperLockTimer = 0;
         }
-      } else if (this.factions.purgeBlackboard.alertState === 'SWEEP_ALERT' && !a.isPerchedSniper) {
+      } else if (this.factions.purgeBlackboard.alertState === 'SWEEP_ALERT' && !a.isPerchedSniper && !evadingAcid) {
         // Irreversible SWEEP_ALERT: converge in overlapping pairs onto shared Blackboard LKP!
         const lkp = this.factions.purgeBlackboard.lastKnownTargetPos;
         const dist = Math.hypot(lkp.x - a.position.x, lkp.z - a.position.z);
@@ -329,7 +762,7 @@ export class HumanSquadManager {
           a.repathTimer -= dt;
           if (a.repathTimer <= 0) {
             a.repathTimer = 0.7;
-            this.nav.computeNextWaypoint(a.position, lkp, a.waypoint);
+            this.nav.computeNextWaypoint(a.position, lkp, a.waypoint, false, a.id);
           }
           const wx = a.waypoint.x - a.position.x;
           const wz = a.waypoint.z - a.position.z;
@@ -351,39 +784,20 @@ export class HumanSquadManager {
       } else if (a.isPerchedSniper) {
         // Perimeter Watchman sweeps red laser across Sector 7 switchyard
         a.yaw = Math.PI + Math.sin(timeSec * 0.55 + i * 1.7) * 0.85;
+        a.sniperLockTimer = 0;
       }
 
-      // Sync visual transform, sniper laser sweep & animation
+      // Snap grounded troopers to arena ground height (supports multi-tier arenas!)
+      if (!a.isPerchedSniper) {
+        a.position.y = physics.getGroundHeight(a.position.x, a.position.z);
+      }
+
+      // Sync visual transform, world-space sniper laser sweep & animation
       a.rigged.root.position.copy(a.position);
       a.rigged.root.rotation.y = a.yaw;
       a.forward.set(Math.sin(a.yaw), 0, Math.cos(a.yaw));
 
-      if (a.laserLine) {
-        a.laserLine.visible = true;
-        const posAttr = a.laserLine.geometry.getAttribute('position') as THREE.BufferAttribute;
-        this._eyeFrom.set(a.position.x, a.position.y + 1.5, a.position.z);
-        let desiredLen = 38;
-        let localEndY = 0.2;
-        if (target) {
-          const dist = Math.min(58, a.position.distanceTo(target.position));
-          const dy = target.position.y + 1.2 - (a.position.y + 1.5);
-          this._shotDir.set(
-            target.position.x - a.position.x,
-            dy,
-            target.position.z - a.position.z
-          ).normalize();
-          const wallDist = physics.raycastStatic(this._eyeFrom, this._shotDir, dist);
-          desiredLen = Math.min(dist, wallDist);
-          const ratio = desiredLen / Math.max(0.01, dist);
-          localEndY = 1.5 + dy * ratio;
-        } else {
-          this._shotDir.set(a.forward.x, -0.12, a.forward.z).normalize();
-          desiredLen = physics.raycastStatic(this._eyeFrom, this._shotDir, 38);
-          localEndY = 1.5 - desiredLen * 0.12;
-        }
-        posAttr.setXYZ(1, 0, localEndY, Math.max(0.8, desiredLen));
-        posAttr.needsUpdate = true;
-      }
+      this.updateWatchmanLaser(a, target && a.hasTargetLos ? target : null, physics, timeSec);
 
       const nextAnim = !moved ? 'Idle' : 'Run';
       if (nextAnim !== a.currentAnim && a.rigged.actions[nextAnim]) {
@@ -393,23 +807,145 @@ export class HumanSquadManager {
       }
       a.rigged.mixer.update(dt * (moved ? 0.92 : 1.0));
       // Procedural upper-body tactical shoulder-aim pose so soldiers aim rifles forward at targets!
-      const aimPitch = target
-        ? THREE.MathUtils.clamp((target.position.y - a.position.y) / Math.max(4, a.position.distanceTo(target.position)), -0.45, 0.45)
-        : a.isPerchedSniper
-        ? -0.22
-        : 0;
-      this.assets.applyTacticalAimPose(a.rigged, aimPitch, a.fireCooldown > 0.08 ? 0.06 : 0, false);
+      const aimPitch =
+        target && a.hasTargetLos
+          ? THREE.MathUtils.clamp(
+              (target.position.y - a.position.y) / Math.max(4, a.position.distanceTo(target.position)),
+              -0.45,
+              0.45
+            )
+          : a.isPerchedSniper
+          ? -0.22
+          : 0;
+      const crouchedCover = a.hasCoverPos && !moved && !a.isPerchedSniper;
+      this.assets.applyTacticalAimPose(a.rigged, aimPitch, a.fireCooldown > 0.08 ? 0.06 : 0, crouchedCover);
     }
+  }
+
+  private updateWatchmanLaser(
+    a: HumanAgent,
+    target: CombatActor | null,
+    physics: PhysicsWorld,
+    timeSec: number
+  ): void {
+    if (!a.laserLine) return;
+    a.laserLine.visible = a.alive && a.disorientTimer <= 0;
+    if (!a.laserLine.visible) return;
+
+    const posAttr = a.laserLine.geometry.getAttribute('position') as THREE.BufferAttribute;
+    this._muzzle.set(
+      a.position.x + a.forward.x * 0.62,
+      a.position.y + 1.5,
+      a.position.z + a.forward.z * 0.62
+    );
+
+    if (target) {
+      this._eyeTo.set(target.position.x, target.position.y + target.height * 0.68, target.position.z);
+      this._shotDir.subVectors(this._eyeTo, this._muzzle);
+      const dist = Math.max(0.2, this._shotDir.length());
+      this._shotDir.divideScalar(dist);
+      const wallDist = physics.raycastStatic(this._muzzle, this._shotDir, Math.min(72, dist));
+      this._laserEnd.copy(this._muzzle).addScaledVector(this._shotDir, wallDist);
+    } else {
+      this._shotDir.set(a.forward.x, a.isPerchedSniper ? -0.14 : -0.04, a.forward.z).normalize();
+      const wallDist = physics.raycastStatic(this._muzzle, this._shotDir, 44);
+      this._laserEnd.copy(this._muzzle).addScaledVector(this._shotDir, wallDist);
+    }
+
+    // Exact world-space muzzle -> aim point coordinates (zero yaw-lerp drift, zero frustum-cull disappearing!)
+    posAttr.setXYZ(0, this._muzzle.x, this._muzzle.y, this._muzzle.z);
+    posAttr.setXYZ(1, this._laserEnd.x, this._laserEnd.y, this._laserEnd.z);
+    posAttr.needsUpdate = true;
+
+    // Brighten & pulse red laser during 0.9s Watchman sniper lock-on telegraph!
+    const mat = a.laserLine.material as THREE.LineBasicMaterial;
+    if (a.sniperLockTimer > 0) {
+      const lockDur = a.spec.lockOnTime ?? 0.9;
+      const charge = 1 - THREE.MathUtils.clamp(a.sniperLockTimer / lockDur, 0, 1);
+      mat.opacity = 0.58 + charge * 0.4;
+      mat.color.setHex(a.sniperLockTimer < 0.22 && Math.sin(timeSec * 55) > 0 ? 0xffaa66 : 0xff2424);
+    } else {
+      mat.opacity = 0.45;
+      mat.color.setHex(0xff2424);
+    }
+  }
+
+  private findTacticalCover(a: HumanAgent, threatPos: THREE.Vector3, outPos: THREE.Vector3): boolean {
+    let bestScore = -Infinity;
+    let found = false;
+
+    for (let i = 0; i < this.coverNodes.length; i++) {
+      const node = this.coverNodes[i];
+      if (!node.isWaistHigh) continue;
+
+      const dx = node.position.x - a.position.x;
+      const dz = node.position.z - a.position.z;
+      const distSq = dx * dx + dz * dz;
+      if (distSq > 16 * 16) continue;
+
+      // Avoid cover nodes inside active acid pools
+      let acidBad = false;
+      for (let p = 0; p < this.vfx.acidPools.length; p++) {
+        const pool = this.vfx.acidPools[p];
+        if (!pool.active) continue;
+        const adx = node.position.x - pool.pos.x;
+        const adz = node.position.z - pool.pos.z;
+        if (adx * adx + adz * adz < (pool.radius + 1.2) * (pool.radius + 1.2)) {
+          acidBad = true;
+          break;
+        }
+      }
+      if (acidBad) continue;
+
+      // Avoid stacking onto another living Purge trooper's cover spot
+      let occupied = false;
+      for (let j = 0; j < this.agents.length; j++) {
+        const other = this.agents[j];
+        if (other === a || !other.alive) continue;
+        const odx = other.position.x - node.position.x;
+        const odz = other.position.z - node.position.z;
+        if (odx * odx + odz * odz < 2.25) {
+          occupied = true;
+          break;
+        }
+      }
+      if (occupied) continue;
+
+      // Stand on the side facing AWAY from the threat so the waist-high barrier sits between trooper & threat!
+      const tx = threatPos.x - node.position.x;
+      const tz = threatPos.z - node.position.z;
+      const tLen = Math.hypot(tx, tz);
+      if (tLen < 8.0 || tLen > a.spec.engageRange * 0.9) continue;
+
+      const dot = (tx / tLen) * node.normal.x + (tz / tLen) * node.normal.z;
+      // Cover node normal points away from cover face; negative dot means node sits behind barrier from threat
+      const shieldBonus = -dot * 12;
+      const score = shieldBonus - Math.sqrt(distSq) * 0.85;
+      if (score > bestScore && dot < -0.15) {
+        bestScore = score;
+        outPos.copy(node.position);
+        found = true;
+      }
+    }
+    return found;
   }
 
   private runPerception(
     a: HumanAgent,
     physics: PhysicsWorld,
     timeSec: number,
-    playerSymbiosisRangeMult: number
+    playerSymbiosisRangeMult: number,
+    bioScannerThroughCover: boolean,
+    playerScannerLockDelayMult: number
   ): void {
+    if (a.disorientTimer > 0) {
+      a.hasTargetLos = false;
+      return;
+    }
+
     let bestTarget: CombatActor | null = null;
     let bestScore = -1;
+    let scannerDetectedPlayer: CombatActor | null = null;
 
     this._eyeFrom.set(a.position.x, a.position.y + 1.58, a.position.z);
 
@@ -434,7 +970,38 @@ export class HumanSquadManager {
       }
 
       this._eyeTo.set(cand.position.x, cand.position.y + 1.35, cand.position.z);
-      if (!physics.hasLineOfSight(this._eyeFrom, this._eyeTo)) continue;
+
+      // Smoke grenades & Dr. Talia's Bio-Chem shroud genuinely break Purge Corps visual LOS!
+      const inSmoke =
+        dist > 3.5 &&
+        (this.factions.isPointInSmokeOrShroud(cand.position) ||
+          this.factions.segmentIntersectsSmokeOrShroud(this._eyeFrom, this._eyeTo));
+
+      const visualLos = !inSmoke && physics.hasLineOfSight(this._eyeFrom, this._eyeTo);
+
+      if (!visualLos) {
+        // Symbiosis Surge (>=60% Antigen): Purge bio-scanners detect the player THROUGH COVER within reduced scanner radius!
+        if (cand.faction === 'PLAYER_IMMUNE' && bioScannerThroughCover) {
+          const scannerRadius = Math.min(24, a.spec.sightRange * 0.55 * playerSymbiosisRangeMult);
+          if (dist <= scannerRadius) {
+            scannerDetectedPlayer = cand;
+          }
+        }
+        continue;
+      }
+
+      // Leo "Ghost" delayed bio-scanner lock-on when Purge Corps is still in PATROL at range
+      if (
+        cand.faction === 'PLAYER_IMMUNE' &&
+        this.factions.purgeBlackboard.alertState === 'PATROL' &&
+        playerScannerLockDelayMult > 1.05 &&
+        dist > 9.5
+      ) {
+        a.scannerAccum += 0.2;
+        if (a.scannerAccum < 0.28 * playerScannerLockDelayMult) {
+          continue;
+        }
+      }
 
       // Prioritize imminent charging infected or exposed targets cleanly!
       let priority = 100 - dist;
@@ -446,8 +1013,34 @@ export class HumanSquadManager {
       }
     }
 
+    // Re-evaluate LOS to current target so losLostTimer works accurately
+    if (a.targetActor && a.targetActor.alive) {
+      if (bestTarget === a.targetActor) {
+        a.hasTargetLos = true;
+      } else {
+        const tdx = a.targetActor.position.x - a.position.x;
+        const tdz = a.targetActor.position.z - a.position.z;
+        const tDist = Math.hypot(tdx, tdz);
+        this._eyeTo.set(a.targetActor.position.x, a.targetActor.position.y + 1.35, a.targetActor.position.z);
+        const smokeBlocked =
+          tDist > 3.5 &&
+          (this.factions.isPointInSmokeOrShroud(a.targetActor.position) ||
+            this.factions.segmentIntersectsSmokeOrShroud(this._eyeFrom, this._eyeTo));
+        a.hasTargetLos =
+          tDist <= a.spec.sightRange * (a.targetActor.faction === 'PLAYER_IMMUNE' ? playerSymbiosisRangeMult : 1.0) &&
+          !smokeBlocked &&
+          physics.hasLineOfSight(this._eyeFrom, this._eyeTo);
+      }
+    } else {
+      a.hasTargetLos = false;
+    }
+
     if (bestTarget) {
       a.targetActor = bestTarget;
+      a.hasTargetLos = true;
+      a.losLostTimer = 0;
+      a.scannerAccum = 0;
+      a.lastKnownTargetPos.copy(bestTarget.position);
       this.factions.reportPurgeAlert(
         bestTarget.position,
         bestTarget.faction,
@@ -455,6 +1048,19 @@ export class HumanSquadManager {
         bestTarget.faction === 'PLAYER_IMMUNE'
       );
       return;
+    }
+
+    // Through-cover Symbiosis Surge bio-scanner ping (delayed by Leo's scannerLockDelayMult!)
+    if (scannerDetectedPlayer) {
+      a.scannerAccum += 0.2 / Math.max(0.5, playerScannerLockDelayMult);
+      if (a.scannerAccum >= 0.45) {
+        a.scannerAccum = 0;
+        a.lastKnownTargetPos.copy(scannerDetectedPlayer.position);
+        this.factions.reportPurgeAlert(scannerDetectedPlayer.position, 'PLAYER_IMMUNE', timeSec, true);
+      }
+      return;
+    } else {
+      a.scannerAccum = Math.max(0, a.scannerAccum - 0.1);
     }
 
     // Check acoustic stimuli (flares or unsuppressed gunfire alert squad to LKP!)
@@ -478,39 +1084,93 @@ export class HumanSquadManager {
     const dist = Math.max(0.2, this._shotDir.length());
     this._shotDir.divideScalar(dist);
 
-    // Realistic slight NPC burst spread (tighter for Watchman sniper, wider for Warden LMG)
-    const spread = a.spec.id === 'watchman' ? 0.018 : a.spec.id === 'breacher' ? 0.065 : 0.042;
-    this._shotDir.x += (Math.random() - 0.5) * spread * 2;
-    this._shotDir.y += (Math.random() - 0.5) * spread;
-    this._shotDir.z += (Math.random() - 0.5) * spread * 2;
-    this._shotDir.normalize();
+    const pellets = a.spec.pellets ?? (a.spec.id === 'breacher' ? 5 : 1);
+    const spread =
+      a.spec.id === 'watchman'
+        ? 0.014
+        : a.spec.id === 'breacher'
+        ? 0.088
+        : a.spec.id === 'warden'
+        ? 0.048
+        : 0.042;
+    const tracerHex =
+      a.spec.id === 'watchman'
+        ? 0xff3b3b
+        : a.spec.id === 'breacher'
+        ? 0xffaa44
+        : a.spec.isBoss
+        ? 0xff7722
+        : 0xffcc55;
 
-    const wallDist = physics.raycastStatic(this._muzzle, this._shotDir, dist + 2.5, this._hitPt);
-    const hitTarget = wallDist >= dist - 0.45 && Math.random() < (a.spec.id === 'watchman' ? 0.78 : 0.68);
+    let totalDamageDealt = 0;
+    let landedAny = false;
 
-    const endPt = hitTarget
-      ? this._eyeTo.clone()
-      : this._muzzle.clone().addScaledVector(this._shotDir, Math.min(wallDist, dist + 3));
+    for (let p = 0; p < pellets; p++) {
+      this._pelletDir.copy(this._shotDir);
+      this._pelletDir.x += (Math.random() - 0.5) * spread * 2;
+      this._pelletDir.y += (Math.random() - 0.5) * spread;
+      this._pelletDir.z += (Math.random() - 0.5) * spread * 2;
+      this._pelletDir.normalize();
 
-    const tracerHex = a.spec.id === 'watchman' ? 0xff4444 : a.spec.isBoss ? 0xff7722 : 0xffcc55;
-    this.vfx.spawnTracer(this._muzzle, endPt, tracerHex, true);
-    this.audio.playWeaponFire(a.spec.id === 'breacher' ? 'benelli_m4' : 'm4a1', 0.45);
+      const wallDist = physics.raycastStatic(this._muzzle, this._pelletDir, dist + 2.5, this._hitPt);
+      const baseAcc =
+        a.spec.id === 'watchman'
+          ? 0.82
+          : a.spec.id === 'breacher'
+          ? THREE.MathUtils.clamp(0.84 - dist * 0.025, 0.32, 0.84)
+          : 0.68;
+      const hitTarget = wallDist >= dist - 0.45 && Math.random() < baseAcc;
 
+      if (hitTarget) {
+        this._shotEnd.copy(this._eyeTo);
+        // Zero-alloc subtle pellet impact jitter
+        if (pellets > 1) {
+          this._shotEnd.x += (Math.random() - 0.5) * 0.36;
+          this._shotEnd.y += (Math.random() - 0.5) * 0.42;
+          this._shotEnd.z += (Math.random() - 0.5) * 0.36;
+        }
+        const perPellet = pellets > 1 ? a.spec.damage * 0.34 : a.spec.damage;
+        totalDamageDealt += target.faction === 'INFECTED' ? perPellet * 1.45 : perPellet;
+        landedAny = true;
+      } else {
+        this._shotEnd.copy(this._muzzle).addScaledVector(this._pelletDir, Math.min(wallDist, dist + 3));
+      }
+
+      this.vfx.spawnTracer(this._muzzle, this._shotEnd, tracerHex, p === 0);
+    }
+
+    this.audio.playWeaponFire(a.spec.weaponId, a.spec.id === 'watchman' ? 0.65 : 0.45, a.position);
     // Purge Corps gunfire attracts nearby Infected swarms into crossfire!
     this.factions.emitSound(a.position, a.spec.noiseRadius, 0.85, 'PURGE_CORPS');
 
-    if (hitTarget) {
-      // Slightly scale NPC damage vs Infected so crossfires look dramatic and lethal!
-      const dmg = target.faction === 'INFECTED' ? a.spec.damage * 1.45 : a.spec.damage;
-      target.takeDamage(dmg, 'PURGE_CORPS', a.spec.name, endPt, false, 0.2);
+    if (landedAny && totalDamageDealt > 0) {
+      const staggerPow = a.spec.id === 'watchman' ? 0.7 : a.spec.id === 'breacher' ? 0.55 : 0.2;
+      target.takeDamage(totalDamageDealt, 'PURGE_CORPS', a.spec.name, this._eyeTo, false, staggerPow, a.actor);
+    }
+
+    if (a.spec.id === 'warden' && a.burstRemaining <= 0) {
+      // Commander Vance enters 2.6s overheating vent cooldown after 8-round heavy LMG burst!
+      const ventDur = a.spec.overheatCooldown ?? 2.6;
+      a.wardenOverheatTimer = ventDur;
+      a.wardenVentSparkTimer = 0.05;
+      a.burstRemaining = a.spec.burstCount;
+      a.fireCooldown = ventDur;
+      if (a.mag <= 0) {
+        a.mag = a.spec.magSize;
+      }
+      return;
     }
 
     if (a.mag <= 0) {
       a.reloadTimer = a.spec.reloadTime;
       a.fireCooldown = a.spec.reloadTime;
+      a.breacherTelegraphed = false;
     } else if (a.burstRemaining <= 0) {
       a.burstRemaining = a.spec.burstCount;
       a.fireCooldown = a.spec.id === 'watchman' ? a.spec.fireRate : 0.72 + Math.random() * 0.4;
+      if (a.spec.id === 'breacher') {
+        a.breacherTelegraphed = false;
+      }
     } else {
       a.fireCooldown = a.spec.fireRate;
     }
@@ -533,6 +1193,14 @@ export class HumanSquadManager {
   private removeAgentAt(idx: number): void {
     const a = this.agents[idx];
     this.factions.unregisterActor(a.actor);
+    if (a.laserLine) {
+      if (a.laserLine.parent) a.laserLine.parent.remove(a.laserLine);
+      a.laserLine.geometry.dispose();
+      const laserMat = a.laserLine.material as THREE.Material;
+      if (!laserMat.userData?.sharedMaterial) {
+        laserMat.dispose();
+      }
+    }
     this.scene.remove(a.rigged.root);
     this.assets.disposeObjectHierarchy(a.rigged.root);
     this.agents.splice(idx, 1);

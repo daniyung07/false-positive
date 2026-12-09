@@ -1,27 +1,29 @@
 {
   "title": "FALSE POSITIVE",
   "directive": "DIRECTIVE 9 — STERILIZE ALL POSITIVE CARRIERS",
+  "extractionDurationSec": 60,
+  "uplinkDurationSec": 35,
   "coreSpine": [
     {
       "act": 1,
       "title": "Act I — Ward 5 Triage Betrayal",
-      "zone": "West Annex & Freight Perimeter",
-      "objective": "Bio-scanner flagged POSITIVE — STAGE 2. Break containment and cross into Sector 7 Switchyard.",
+      "zone": "Perimeter Entry & Triage Corridor",
+      "objective": "Bio-scanner flagged POSITIVE — STAGE 2. Break containment and recover the first encrypted Bio-Drive.",
       "radioCue": "[AEGIS BIO-SCANNER] POSITIVE — STAGE 2 DETECTED. DIRECTIVE 9 ENGAGED. TERMINATE ON SIGHT."
     },
     {
       "act": 2,
       "title": "Act II — Crossfire Corridor",
-      "zone": "Sector 7 Switchyard & Purge Outpost",
-      "objective": "Use distraction flares to turn Red Zone infected swarms against Yellow Zone Purge Corps barricades. Recover 3 encrypted Bio-Drives.",
-      "radioCue": "[PURGE COMMS] Sweep-2 reporting heavy infected movement in the Freight Depot — hold the watchtower sightlines!"
+      "zone": "Central Crossfire Zone & Purge Outpost",
+      "objective": "Commander Vance locked the perimeter! Use flares to turn Infected swarms against Purge Corps barricades and secure all 3 Bio-Drives.",
+      "radioCue": "[PURGE COMMS] Bio-Drive telemetry tripped! Sweep-2 engaging SWEEP_ALERT — lock down sightlines and intercept the carrier!"
     },
     {
       "act": 3,
       "title": "Act III — Dawn Extraction",
-      "zone": "East Helipad & Train Spur",
-      "objective": "Ignite the extraction flare on the East Helipad. Hold off Commander Vance ('The Warden') and Specimen-0 until UH-60 touchdown.",
-      "radioCue": "[EVAC-04 UH-60] We read your flare in Sector 7 — descending to East Pad, hold perimeter for 90 seconds!"
+      "zone": "Extraction Helipad LZ",
+      "objective": "Extraction flare ignited! Hold the LZ for 60 seconds against Commander Vance ('The Warden') and Specimen-0 until EVAC-04 touchdown.",
+      "radioCue": "[EVAC-04 UH-60] We read your flare — descending to Extraction LZ, hold perimeter for 60 seconds!"
     }
   ],
   "modules": {
@@ -34,8 +36,8 @@
         "[DR. VOSS LOG 02] The forearm capillary flare trips the Stage-2 scanner, yet neural tissue stays 100% intact.",
         "[DR. VOSS LOG 03] Specimen-0 wasn't an accident in the Freight Depot — it was moved by rail from Sektor-9.",
         "[DR. VOSS LOG 04] Commander Vance received sealed sterilization orders 40 minutes before the morgue doors opened.",
-        "[DR. VOSS LOG 05] If you reach the East Helipad uplink, broadcast my clinical ledger before dawn firebombing.",
-        "[DR. VOSS LOG 06] Do not trust any Aegis clean-team. Lure the Depot swarms into their barricades — survive."
+        "[DR. VOSS LOG 05] If you reach the Extraction LZ uplink, broadcast my clinical ledger before dawn firebombing.",
+        "[DR. VOSS LOG 06] Do not trust any Aegis clean-team. Lure the Infected swarms into their barricades — survive."
       ]
     },
     "mod_survivor_stakes": {
@@ -43,18 +45,19 @@
       "name": "5 Survivor Personal Stakes",
       "description": "Tailors mid-run radio briefings and HUD dialogue to whichever of the 5 immune survivors you picked.",
       "briefings": {
-        "marcus": "[ZERO] That's my old Aegis platoon holding the South-East outpost. They've got kill orders on my tag.",
-        "elena": "[SENTRY] Those freight depot seals were overridden from inside Purge Outpost. Watch the Spitter pools.",
-        "leo": "[GHOST] Stay off the open switchyard tracks — bow kills won't wake the Sprinters in the shed.",
+        "marcus": "[ZERO] That's my old Aegis platoon holding the outpost. They've got kill orders on my tag.",
+        "elena": "[SENTRY] Those containment seals were overridden from inside Purge Outpost. Watch the Spitter pools.",
+        "leo": "[GHOST] Stay off the open lanes — full-draw bow kills won't wake the Sprinters nearby.",
         "talia": "[DOC] Keep the encrypted immunity drive safe. My antibody surge is spiking the bio-scanners.",
-        "jax": "[RHINO] Two watchtowers on the south berm — drop a shrapnel lure under their sandbags and watch the fireworks."
+        "jax": "[RHINO] Watch those Purge firing perches — drop a shrapnel lure under their barricades and watch the fireworks."
       }
     },
     "mod_scavenger_truce": {
       "enabled": true,
       "name": "Civilian Convoy Dilemma",
-      "description": "Mid-run distress flare from trapped scavengers yields heavy supply drop if defended.",
-      "distressCall": "[CIVILIAN RADIO] Anyone in Sector 7?! Sprinters pinned us by the North railcars — help us and take our heavy ammo cache!"
+      "description": "Timed mid-run distress flare from trapped scavengers pinned by 4 Rabid Sprinters; clearing the pack awards a heavy ammo & medkit drop.",
+      "distressCall": "[CIVILIAN RADIO] Anyone out there?! Four Rabid Sprinters pinned our convoy at the green flare — clear them and take our heavy ammo & trauma cache!",
+      "rewardCall": "[CIVILIAN CONVOY] Sprinters down! Dropping our heavy ammo & trauma cache at the green flare — stay alive out there!"
     },
     "mod_symbiosis_surge": {
       "enabled": true,
@@ -67,11 +70,23 @@
     "mod_branching_endings": {
       "enabled": true,
       "name": "Three Rooftop Endings",
-      "description": "Choose between Cold Escape, Broadcast the Truth, or Scorched Earth at the Extraction LZ.",
+      "description": "At LZ touchdown choose Cold Escape (instant board), Broadcast the Truth (35s Uplink Defense), or Scorched Earth (kill Specimen-0 & Vance).",
       "endings": [
-        { "id": "cold_escape", "title": "Cold Escape", "summary": "Board EVAC-04 immediately and leave Sector 7 to the dawn firebombing." },
-        { "id": "broadcast_truth", "title": "Broadcast the Truth", "summary": "Transmit Dr. Voss's encrypted immunity proof across all open channels before liftoff." },
-        { "id": "scorched_earth", "title": "Scorched Earth", "summary": "Eliminate both Commander Vance ('The Warden') and Specimen-0 to break Directive 9." }
+        {
+          "id": "cold_escape",
+          "title": "Cold Escape",
+          "summary": "Board EVAC-04 immediately and leave the quarantine zone to the dawn firebombing."
+        },
+        {
+          "id": "broadcast_truth",
+          "title": "Broadcast the Truth",
+          "summary": "Hold the Extraction LZ for a 35-second Uplink Defense while Dr. Voss's immunity proof transmits across all open channels."
+        },
+        {
+          "id": "scorched_earth",
+          "title": "Scorched Earth",
+          "summary": "Stay behind and eliminate BOTH Commander Vance ('The Warden') and Specimen-0 to permanently break Directive 9."
+        }
       ]
     }
   }

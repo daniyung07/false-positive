@@ -1,23 +1,40 @@
-import type { Sector7Data } from '../world/Sector7Builder';
+import type { ArenaData, MinimapFeature, MinimapRect } from '../world/ArenaTypes';
 import type { AIDirector } from '../gameplay/AIDirector';
 import type { FactionMatrix } from '../gameplay/FactionMatrix';
 import type { PlayerController } from '../gameplay/PlayerController';
 
+interface ExtendedDirectorMinimapFields {
+  convoyEventActive?: boolean;
+  convoyPos?: { x: number; z: number };
+  helipadPos?: { x: number; z: number };
+}
+
+interface ExtendedDirectorViewMinimapFields {
+  uplinkActive?: boolean;
+  convoyEventActive?: boolean;
+  convoyPos?: { x: number; z: number };
+}
+
 /**
  * Zero-GPU-Overhead HTML5 Canvas 2D Circular Tactical Radar Minimap.
- * Pre-bakes the static 160m x 120m Sector 7 footprint ONCE into an offscreen canvas,
- * then plots live Red Infected clusters, Yellow Purge Corps vision cones, expanding acoustic rings,
- * Bio-Drives, and Extraction LZ at virtually zero GPU cost (never spawns a second 3D camera pass!).
+ * Dynamically pre-bakes any arena's static footprint (Sector 7, Ward 5 Hospital, Sektor-9 Factory)
+ * ONCE into an offscreen 168x168 canvas via rebuild(arena), then plots live barrels, acoustic rings,
+ * pickups, beacons, Purge vision cones, Infected clusters, and pulsing Boss diamonds with ZERO
+ * per-frame heap allocations (never spawns a second 3D camera pass!).
  */
 export class CircularMinimap {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private staticLayer: HTMLCanvasElement;
-  private size = 168;
-  private worldW = 164;
-  private worldH = 124;
+  private arena: ArenaData;
 
-  constructor(canvas: HTMLCanvasElement, sector: Sector7Data) {
+  private readonly size = 168;
+  private readonly pad = 12;
+  private centerX = 0;
+  private centerZ = 0;
+  private scale = 1;
+
+  constructor(canvas: HTMLCanvasElement, arena: ArenaData) {
     this.canvas = canvas;
     this.canvas.width = this.size;
     this.canvas.height = this.size;
@@ -28,91 +45,257 @@ export class CircularMinimap {
     this.staticLayer = document.createElement('canvas');
     this.staticLayer.width = this.size;
     this.staticLayer.height = this.size;
-    this.bakeStaticMap(sector);
+    this.arena = arena;
+    this.rebuild(arena);
   }
 
-  private worldToPx(wx: number, wz: number): [number, number] {
-    const pad = 12;
-    const drawW = this.size - pad * 2;
-    const scale = drawW / this.worldW;
-    const px = this.size / 2 + wx * scale;
-    const py = this.size / 2 + wz * scale;
-    return [px, py];
+  /**
+   * Re-bakes the 168x168 offscreen static tactical layer whenever switching arenas.
+   */
+  public rebuild(arena: ArenaData): void {
+    this.arena = arena;
+    const b = arena.bounds;
+    this.centerX = (b.minX + b.maxX) * 0.5;
+    this.centerZ = (b.minZ + b.maxZ) * 0.5;
+    const spanX = Math.max(24, b.maxX - b.minX);
+    const spanZ = Math.max(24, b.maxZ - b.minZ);
+    const worldSpan = Math.max(spanX, spanZ) + 6;
+    this.scale = (this.size - this.pad * 2) / worldSpan;
+    this.bakeStaticMap(arena);
   }
 
-  private bakeStaticMap(sector: Sector7Data): void {
+  private worldToPxX(wx: number): number {
+    return this.size * 0.5 + (wx - this.centerX) * this.scale;
+  }
+
+  private worldToPxY(wz: number): number {
+    return this.size * 0.5 + (wz - this.centerZ) * this.scale;
+  }
+
+  private drawLegacyRect(c: CanvasRenderingContext2D, rect: MinimapRect): void {
+    const cx = this.worldToPxX(rect.x);
+    const cy = this.worldToPxY(rect.z);
+    const rw = rect.w * this.scale;
+    const rh = rect.h * this.scale;
+
+    c.save();
+    c.translate(cx, cy);
+    if (rect.angle) c.rotate(-rect.angle);
+
+    if (rect.kind === 'zone_red') {
+      c.fillStyle = 'rgba(215, 52, 42, 0.16)';
+      c.fillRect(-rw / 2, -rh / 2, rw, rh);
+    } else if (rect.kind === 'zone_yellow') {
+      c.fillStyle = 'rgba(232, 178, 48, 0.14)';
+      c.fillRect(-rw / 2, -rh / 2, rw, rh);
+    } else if (rect.kind === 'helipad') {
+      c.fillStyle = 'rgba(46, 214, 108, 0.18)';
+      c.strokeStyle = 'rgba(65, 240, 128, 0.65)';
+      c.lineWidth = 1.2;
+      c.fillRect(-rw / 2, -rh / 2, rw, rh);
+      c.strokeRect(-rw / 2, -rh / 2, rw, rh);
+      c.fillStyle = 'rgba(235, 200, 68, 0.85)';
+      c.font = 'bold 9px monospace';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('H', 0, 0);
+    } else if (rect.kind === 'railcar') {
+      c.fillStyle = '#5e463b';
+      c.strokeStyle = '#907060';
+      c.lineWidth = 0.8;
+      c.fillRect(-rw / 2, -rh / 2, rw, rh);
+      c.strokeRect(-rw / 2, -rh / 2, rw, rh);
+    } else if (rect.kind === 'watchtower') {
+      c.fillStyle = '#d49d35';
+      c.fillRect(-rw / 2, -rh / 2, rw, rh);
+    } else if (rect.kind === 'building') {
+      c.fillStyle = '#3d464f';
+      c.fillRect(-rw / 2, -rh / 2, rw, rh);
+    } else if (rect.kind === 'barrier') {
+      c.fillStyle = '#737d85';
+      c.fillRect(-rw / 2, -rh / 2, Math.max(2, rw), Math.max(1.5, rh));
+    }
+    c.restore();
+  }
+
+  private drawFeature(c: CanvasRenderingContext2D, feat: MinimapFeature): void {
+    if (feat.type === 'line') {
+      const x0 = this.worldToPxX(feat.x0);
+      const y0 = this.worldToPxY(feat.z0);
+      const x1 = this.worldToPxX(feat.x1);
+      const y1 = this.worldToPxY(feat.z1);
+      c.save();
+      c.strokeStyle = feat.stroke ?? 'rgba(155, 175, 188, 0.3)';
+      c.lineWidth = feat.lineWidth ?? 1;
+      if (feat.dashed) c.setLineDash([4, 3]);
+      c.beginPath();
+      c.moveTo(x0, y0);
+      c.lineTo(x1, y1);
+      c.stroke();
+      c.restore();
+      return;
+    }
+
+    if (feat.type === 'circle') {
+      const cx = this.worldToPxX(feat.x);
+      const cy = this.worldToPxY(feat.z);
+      const r = Math.max(1.8, feat.radius * this.scale);
+      c.save();
+      c.beginPath();
+      c.arc(cx, cy, r, 0, Math.PI * 2);
+      if (feat.fill) {
+        c.fillStyle = feat.fill;
+        c.fill();
+      }
+      if (feat.stroke) {
+        c.strokeStyle = feat.stroke;
+        c.lineWidth = feat.lineWidth ?? 1;
+        c.stroke();
+      }
+      if (feat.label) {
+        c.fillStyle = feat.labelColor ?? 'rgba(232, 240, 246, 0.85)';
+        c.font = 'bold 8px monospace';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText(feat.label, cx, cy);
+      }
+      c.restore();
+      return;
+    }
+
+    // feat.type === 'rect'
+    const cx = this.worldToPxX(feat.x);
+    const cy = this.worldToPxY(feat.z);
+    const isThin = feat.kind === 'barrier' || feat.kind === 'prop';
+    const rw = isThin ? Math.max(2, feat.w * this.scale) : Math.max(1.2, feat.w * this.scale);
+    const rh = isThin ? Math.max(1.5, feat.h * this.scale) : Math.max(1.2, feat.h * this.scale);
+
+    c.save();
+    c.translate(cx, cy);
+    if (feat.angle) c.rotate(-feat.angle);
+
+    let fill = feat.fill;
+    if (!fill) {
+      if (feat.kind === 'zone_red') fill = 'rgba(215, 52, 42, 0.16)';
+      else if (feat.kind === 'zone_yellow') fill = 'rgba(232, 178, 48, 0.14)';
+      else if (feat.kind === 'helipad') fill = 'rgba(46, 214, 108, 0.18)';
+      else if (feat.kind === 'catwalk') fill = 'rgba(212, 150, 74, 0.34)';
+      else if (feat.kind === 'corridor') fill = 'rgba(72, 175, 196, 0.16)';
+      else if (feat.kind === 'courtyard') fill = 'rgba(130, 155, 170, 0.12)';
+      else if (feat.kind === 'railcar') fill = '#5e463b';
+      else if (feat.kind === 'watchtower') fill = '#d49d35';
+      else if (feat.kind === 'building') fill = '#3d464f';
+      else if (feat.kind === 'barrier') fill = '#737d85';
+      else fill = '#4d5863';
+    }
+
+    c.fillStyle = fill;
+    c.fillRect(-rw / 2, -rh / 2, rw, rh);
+
+    const stroke =
+      feat.stroke ??
+      (feat.kind === 'helipad'
+        ? 'rgba(65, 240, 128, 0.68)'
+        : feat.kind === 'catwalk'
+        ? 'rgba(235, 178, 92, 0.58)'
+        : undefined);
+    if (stroke) {
+      c.strokeStyle = stroke;
+      c.lineWidth = feat.lineWidth ?? 1;
+      c.strokeRect(-rw / 2, -rh / 2, rw, rh);
+    }
+
+    const label = feat.label ?? (feat.kind === 'helipad' ? 'H' : undefined);
+    if (label) {
+      c.fillStyle = feat.labelColor ?? (feat.kind === 'helipad' ? 'rgba(235, 200, 68, 0.88)' : 'rgba(220, 232, 242, 0.82)');
+      c.font = 'bold 8.5px monospace';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(label, 0, 0);
+    }
+    c.restore();
+  }
+
+  private bakeStaticMap(arena: ArenaData): void {
     const c = this.staticLayer.getContext('2d');
     if (!c) return;
     const s = this.size;
-    const scale = (s - 24) / this.worldW;
 
     c.clearRect(0, 0, s, s);
     c.fillStyle = '#0d1216';
     c.fillRect(0, 0, s, s);
 
-    // Subtle radar range rings
-    c.strokeStyle = 'rgba(130, 165, 185, 0.14)';
+    // Subtle radar range rings & tactical axes
+    c.strokeStyle = 'rgba(130, 165, 185, 0.13)';
     c.lineWidth = 1;
     for (const r of [28, 54, 78]) {
       c.beginPath();
-      c.arc(s / 2, s / 2, r, 0, Math.PI * 2);
+      c.arc(s * 0.5, s * 0.5, r, 0, Math.PI * 2);
       c.stroke();
     }
+    c.strokeStyle = 'rgba(130, 165, 185, 0.08)';
+    c.beginPath();
+    c.moveTo(s * 0.5, 8);
+    c.lineTo(s * 0.5, s - 8);
+    c.moveTo(8, s * 0.5);
+    c.lineTo(s - 8, s * 0.5);
+    c.stroke();
 
-    // Rail lines
-    c.strokeStyle = 'rgba(145, 160, 170, 0.25)';
-    for (const rz of [-14, -4, 6, 15]) {
-      const [x0, y0] = this.worldToPx(-64, rz);
-      const [x1, y1] = this.worldToPx(60, rz);
-      c.beginPath();
-      c.moveTo(x0, y0);
-      c.lineTo(x1, y1);
-      c.stroke();
-    }
+    // Arena boundary outline derived dynamically from arena.bounds
+    const bx0 = this.worldToPxX(arena.bounds.minX);
+    const by0 = this.worldToPxY(arena.bounds.minZ);
+    const bw = (arena.bounds.maxX - arena.bounds.minX) * this.scale;
+    const bh = (arena.bounds.maxZ - arena.bounds.minZ) * this.scale;
+    c.strokeStyle = 'rgba(165, 192, 208, 0.22)';
+    c.lineWidth = 1;
+    c.strokeRect(bx0, by0, bw, bh);
 
-    // Draw pre-baked static zones & cover geometry
-    for (const rect of sector.minimapRects) {
-      const [cx, cy] = this.worldToPx(rect.x, rect.z);
-      const rw = rect.w * scale;
-      const rh = rect.h * scale;
-
-      c.save();
-      c.translate(cx, cy);
-      if (rect.angle) c.rotate(-rect.angle);
-
-      if (rect.kind === 'zone_red') {
-        c.fillStyle = 'rgba(215, 52, 42, 0.16)';
-        c.fillRect(-rw / 2, -rh / 2, rw, rh);
-      } else if (rect.kind === 'zone_yellow') {
-        c.fillStyle = 'rgba(232, 178, 48, 0.14)';
-        c.fillRect(-rw / 2, -rh / 2, rw, rh);
-      } else if (rect.kind === 'helipad') {
-        c.fillStyle = 'rgba(46, 214, 108, 0.18)';
-        c.strokeStyle = 'rgba(65, 240, 128, 0.65)';
-        c.lineWidth = 1.2;
-        c.fillRect(-rw / 2, -rh / 2, rw, rh);
-        c.strokeRect(-rw / 2, -rh / 2, rw, rh);
-        c.fillStyle = 'rgba(235, 200, 68, 0.85)';
-        c.font = 'bold 9px monospace';
-        c.textAlign = 'center';
-        c.textBaseline = 'middle';
-        c.fillText('H', 0, 0);
-      } else if (rect.kind === 'railcar') {
-        c.fillStyle = '#5e463b';
-        c.strokeStyle = '#907060';
-        c.lineWidth = 0.8;
-        c.fillRect(-rw / 2, -rh / 2, rw, rh);
-        c.strokeRect(-rw / 2, -rh / 2, rw, rh);
-      } else if (rect.kind === 'watchtower') {
-        c.fillStyle = '#d49d35';
-        c.fillRect(-rw / 2, -rh / 2, rw, rh);
-      } else if (rect.kind === 'building') {
-        c.fillStyle = '#3d464f';
-        c.fillRect(-rw / 2, -rh / 2, rw, rh);
-      } else if (rect.kind === 'barrier') {
-        c.fillStyle = '#737d85';
-        c.fillRect(-rw / 2, -rh / 2, Math.max(2, rw), Math.max(1.5, rh));
+    // Draw dynamic minimapFeatures (preferred) or fall back to legacy minimapRects
+    let hasHelipadFeature = false;
+    if (arena.minimapFeatures && arena.minimapFeatures.length > 0) {
+      for (let i = 0; i < arena.minimapFeatures.length; i++) {
+        const feat = arena.minimapFeatures[i];
+        if (feat.type === 'rect' && feat.kind === 'helipad') {
+          hasHelipadFeature = true;
+        }
+        this.drawFeature(c, feat);
       }
+    } else if (arena.minimapRects && arena.minimapRects.length > 0) {
+      for (let i = 0; i < arena.minimapRects.length; i++) {
+        const rect = arena.minimapRects[i];
+        if (rect.kind === 'helipad') hasHelipadFeature = true;
+        this.drawLegacyRect(c, rect);
+      }
+    }
+
+    // Subtle waist-high cover ticks derived from arena.coverNodes
+    if (arena.coverNodes && arena.coverNodes.length > 0) {
+      c.fillStyle = 'rgba(162, 188, 204, 0.28)';
+      for (let i = 0; i < arena.coverNodes.length; i++) {
+        const node = arena.coverNodes[i];
+        if (!node.isWaistHigh) continue;
+        const cx = this.worldToPxX(node.position.x);
+        const cy = this.worldToPxY(node.position.z);
+        c.fillRect(cx - 0.9, cy - 0.9, 1.8, 1.8);
+      }
+    }
+
+    // Fallback Helipad LZ marker if arena features did not explicitly include one
+    if (!hasHelipadFeature && arena.helipadCenter) {
+      const hx = this.worldToPxX(arena.helipadCenter.x);
+      const hy = this.worldToPxY(arena.helipadCenter.z);
+      const hr = Math.max(7, 11 * this.scale);
+      c.save();
+      c.fillStyle = 'rgba(46, 214, 108, 0.18)';
+      c.strokeStyle = 'rgba(65, 240, 128, 0.68)';
+      c.lineWidth = 1.2;
+      c.fillRect(hx - hr, hy - hr, hr * 2, hr * 2);
+      c.strokeRect(hx - hr, hy - hr, hr * 2, hr * 2);
+      c.fillStyle = 'rgba(235, 200, 68, 0.9)';
+      c.font = 'bold 9px monospace';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('H', hx, hy);
       c.restore();
     }
   }
@@ -125,22 +308,81 @@ export class CircularMinimap {
   ): void {
     const ctx = this.ctx;
     const s = this.size;
-    const scale = (s - 24) / this.worldW;
+    const scale = this.scale;
+    const v = director.view as typeof director.view & ExtendedDirectorViewMinimapFields;
+    const dirExt = director as AIDirector & ExtendedDirectorMinimapFields;
 
     ctx.clearRect(0, 0, s, s);
     ctx.save();
     // Circular radar mask
     ctx.beginPath();
-    ctx.arc(s / 2, s / 2, s / 2 - 2, 0, Math.PI * 2);
+    ctx.arc(s * 0.5, s * 0.5, s * 0.5 - 2, 0, Math.PI * 2);
     ctx.clip();
 
-    // Blit pre-baked static overhead layout (1 fast 2D drawImage)
+    // 0. Blit pre-baked static overhead layout (1 fast 2D drawImage)
     ctx.drawImage(this.staticLayer, 0, 0);
 
-    // 1. Expanding Acoustic Noise Rings (gunfire & flares)
+    // 1. Live Destructible Explosive Barrels (subtle orange tactical pips)
+    const destructibles = this.arena.destructibles;
+    if (destructibles && destructibles.length > 0) {
+      ctx.fillStyle = 'rgba(244, 126, 46, 0.85)';
+      for (let i = 0; i < destructibles.length; i++) {
+        const prop = destructibles[i];
+        if (!prop.alive || prop.kind !== 'barrel' || prop.explosive === false) continue;
+        const bx = this.worldToPxX(prop.position.x);
+        const by = this.worldToPxY(prop.position.z);
+        ctx.beginPath();
+        ctx.arc(bx, by, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // 2. Extraction / Uplink / Helipad Beacon & Convoy Distress Beacon
+    const lzPos = dirExt.helipadPos ?? this.arena.helipadCenter;
+    const drivesReady =
+      (v.mode === 'scavenge_extraction' || v.mode === 'story_escape') &&
+      v.bioDrivesTotal > 0 &&
+      v.bioDrivesCollected >= v.bioDrivesTotal;
+    if (lzPos && (v.extractionActive || v.uplinkActive || drivesReady)) {
+      const lx = this.worldToPxX(lzPos.x);
+      const ly = this.worldToPxY(lzPos.z);
+      const pulse = (timeSec * 1.45) % 1;
+      const ringR = 5 + pulse * 14;
+      ctx.strokeStyle = v.uplinkActive
+        ? `rgba(54, 215, 240, ${(1 - pulse) * 0.9})`
+        : `rgba(62, 232, 124, ${(1 - pulse) * 0.9})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(lx, ly, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const convoyActive = Boolean(dirExt.convoyEventActive || v.convoyEventActive);
+    const convoyPos = dirExt.convoyPos ?? v.convoyPos;
+    if (convoyActive && convoyPos) {
+      const cx = this.worldToPxX(convoyPos.x);
+      const cy = this.worldToPxY(convoyPos.z);
+      const pulse = (timeSec * 1.8) % 1;
+      ctx.strokeStyle = `rgba(116, 244, 134, ${(1 - pulse) * 0.85})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4 + pulse * 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#6cf482';
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 3.6);
+      ctx.lineTo(cx + 3.6, cy);
+      ctx.lineTo(cx, cy + 3.6);
+      ctx.lineTo(cx - 3.6, cy);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // 3. Expanding Acoustic Noise Rings (gunfire & flares)
     for (let i = 0; i < factions.stimuli.length; i++) {
       const stim = factions.stimuli[i];
-      const [sx, sy] = this.worldToPx(stim.origin.x, stim.origin.z);
+      const sx = this.worldToPxX(stim.origin.x);
+      const sy = this.worldToPxY(stim.origin.z);
       const t = stim.age / stim.maxAge;
       const rPx = Math.max(3, stim.radius * scale * (0.25 + 0.75 * t));
       ctx.strokeStyle = stim.isFlare
@@ -152,26 +394,36 @@ export class CircularMinimap {
       ctx.stroke();
     }
 
-    // 2. Bio-Drives, Radio Logs, and Supply Caches
+    // 4. Bio-Drives, Radio Logs, Supply Caches, Ammo & Medkit Drops
     for (let i = 0; i < director.pickups.length; i++) {
       const p = director.pickups[i];
       if (p.collected) continue;
-      const [px, py] = this.worldToPx(p.pos.x, p.pos.z);
-      ctx.fillStyle = p.kind === 'biodrive' ? '#2ee8ff' : p.kind === 'radiolog' ? '#ffbb3b' : '#4ce674';
+      const px = this.worldToPxX(p.pos.x);
+      const py = this.worldToPxY(p.pos.z);
+      ctx.fillStyle =
+        p.kind === 'biodrive'
+          ? '#2ee8ff'
+          : p.kind === 'radiolog'
+          ? '#ffbb3b'
+          : p.kind === 'ammo'
+          ? '#e8cc5c'
+          : p.kind === 'medkit'
+          ? '#52ff9b'
+          : '#4ce674';
       ctx.beginPath();
-      ctx.arc(px, py, p.kind === 'biodrive' ? 3.5 : 2.3, 0, Math.PI * 2);
+      ctx.arc(px, py, p.kind === 'biodrive' ? 3.4 : 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 3. Plot Infected (Red) & Purge Corps (Yellow + Vision Cones)
+    // 5. Plot Non-Boss Infected (Red) & Purge Corps (Yellow + Vision Cones)
     const pulseReveal = player.tacticalPulseTimer > 0;
     for (let i = 0; i < factions.actors.length; i++) {
       const a = factions.actors[i];
-      if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
-      const [ax, ay] = this.worldToPx(a.position.x, a.position.z);
+      if (!a.alive || a.faction === 'PLAYER_IMMUNE' || a.isBoss) continue;
+      const ax = this.worldToPxX(a.position.x);
+      const ay = this.worldToPxY(a.position.z);
 
       if (a.faction === 'PURGE_CORPS') {
-        // Vision cone
         const ang = Math.atan2(a.forward.z, a.forward.x);
         ctx.fillStyle = 'rgba(240, 190, 52, 0.16)';
         ctx.beginPath();
@@ -180,21 +432,71 @@ export class CircularMinimap {
         ctx.closePath();
         ctx.fill();
 
-        ctx.fillStyle = a.isBoss ? '#ff7722' : '#f2c138';
+        ctx.fillStyle = '#f2c138';
         ctx.beginPath();
-        ctx.arc(ax, ay, a.isBoss ? 4.4 : 2.9, 0, Math.PI * 2);
+        ctx.arc(ax, ay, 2.8, 0, Math.PI * 2);
         ctx.fill();
       } else {
-        // Infected cluster dot
-        ctx.fillStyle = a.isBoss ? '#ff1f52' : '#e63932';
+        ctx.fillStyle = '#e63932';
         ctx.beginPath();
-        ctx.arc(ax, ay, a.isBoss ? 4.8 : pulseReveal ? 3.2 : 2.4, 0, Math.PI * 2);
+        ctx.arc(ax, ay, pulseReveal ? 3.2 : 2.3, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // 4. Player Icon & Forward Sight Cone
-    const [plX, plY] = this.worldToPx(player.position.x, player.position.z);
+    // 6. Active Bosses (Specimen-0 & Commander Vance) — Pulsing Crimson/Amber Skull Diamonds
+    const bossPulse = 0.5 + 0.5 * Math.sin(timeSec * 6.5);
+    for (let i = 0; i < factions.actors.length; i++) {
+      const b = factions.actors[i];
+      if (!b.alive || !b.isBoss) continue;
+      const bx = this.worldToPxX(b.position.x);
+      const by = this.worldToPxY(b.position.z);
+      const isPurge = b.faction === 'PURGE_CORPS';
+
+      // Boss vision cone for Commander Vance
+      if (isPurge) {
+        const ang = Math.atan2(b.forward.z, b.forward.x);
+        ctx.fillStyle = 'rgba(255, 138, 42, 0.22)';
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.arc(bx, by, 22, ang - 0.44, ang + 0.44);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Outer pulsing threat halo
+      ctx.strokeStyle = isPurge
+        ? `rgba(255, 168, 52, ${0.4 + bossPulse * 0.5})`
+        : `rgba(255, 42, 86, ${0.4 + bossPulse * 0.5})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(bx, by, 6.2 + bossPulse * 2.8, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Solid diamond body
+      const r = 5.0;
+      ctx.fillStyle = isPurge ? '#ff8b24' : '#ff2352';
+      ctx.strokeStyle = '#11161b';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(bx, by - r);
+      ctx.lineTo(bx + r, by);
+      ctx.lineTo(bx, by + r);
+      ctx.lineTo(bx - r, by);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner bright core
+      ctx.fillStyle = '#fff5e6';
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 7. Player Icon & Forward Sight Cone
+    const plX = this.worldToPxX(player.position.x);
+    const plY = this.worldToPxY(player.position.z);
     const pAng = Math.atan2(player.forward.z, player.forward.x);
     ctx.fillStyle = 'rgba(130, 225, 255, 0.22)';
     ctx.beginPath();
@@ -223,18 +525,20 @@ export class CircularMinimap {
 
     // Radar perimeter ring
     ctx.restore();
-    ctx.strokeStyle = director.view.extractionActive
-      ? 'rgba(64, 240, 128, 0.75)'
+    ctx.strokeStyle = v.uplinkActive
+      ? 'rgba(54, 215, 240, 0.85)'
+      : v.extractionActive
+      ? 'rgba(64, 240, 128, 0.78)'
       : 'rgba(190, 206, 218, 0.38)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(s / 2, s / 2, s / 2 - 1.5, 0, Math.PI * 2);
+    ctx.arc(s * 0.5, s * 0.5, s * 0.5 - 1.5, 0, Math.PI * 2);
     ctx.stroke();
 
     // Cardinal North indicator
-    ctx.fillStyle = 'rgba(220, 232, 240, 0.75)';
+    ctx.fillStyle = 'rgba(220, 232, 240, 0.78)';
     ctx.font = 'bold 9px monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('N', s / 2, 11);
+    ctx.fillText('N', s * 0.5, 11);
   }
 }

@@ -1,10 +1,16 @@
-export type WeaponId = 'm4a1' | 'benelli_m4' | 'compound_bow' | 'glock17_sup' | 'mp5a3';
+export type WeaponId =
+  | 'm4a1'
+  | 'benelli_m4'
+  | 'compound_bow'
+  | 'glock17_sup'
+  | 'mp5a3'
+  | 'remington_700';
 
 export interface WeaponSpec {
   id: WeaponId;
   name: string;
   shortName: string;
-  category: 'rifle' | 'shotgun' | 'bow' | 'pistol' | 'smg';
+  category: 'rifle' | 'shotgun' | 'bow' | 'pistol' | 'smg' | 'sniper';
   damage: number;
   headshotMult: number;
   pellets: number;
@@ -16,6 +22,12 @@ export interface WeaponSpec {
   maxReserve: number;
   reloadTime: number;
   range: number;
+  /** Distance (m) where full base damage begins tapering linearly toward minDamageRatio */
+  falloffStart: number;
+  /** Distance (m) where damage reaches its minimum floor (minDamageRatio) */
+  falloffEnd: number;
+  /** Minimum damage multiplier at or beyond falloffEnd (0..1) */
+  minDamageRatio: number;
   noiseRadius: number;
   staggerPower: number;
   recoilKick: number;
@@ -42,6 +54,9 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     maxReserve: 150,
     reloadTime: 1.85,
     range: 95,
+    falloffStart: 38,
+    falloffEnd: 88,
+    minDamageRatio: 0.58,
     noiseRadius: 55,
     staggerPower: 0.35,
     recoilKick: 0.022,
@@ -66,6 +81,9 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     maxReserve: 42,
     reloadTime: 2.2,
     range: 36,
+    falloffStart: 14,
+    falloffEnd: 36,
+    minDamageRatio: 0.28,
     noiseRadius: 62,
     staggerPower: 1.0,
     recoilKick: 0.068,
@@ -90,6 +108,9 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     maxReserve: 32,
     reloadTime: 0.72,
     range: 85,
+    falloffStart: 36,
+    falloffEnd: 82,
+    minDamageRatio: 0.72,
     noiseRadius: 6,
     staggerPower: 0.75,
     recoilKick: 0.015,
@@ -114,6 +135,9 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     maxReserve: 102,
     reloadTime: 1.35,
     range: 62,
+    falloffStart: 18,
+    falloffEnd: 56,
+    minDamageRatio: 0.45,
     noiseRadius: 10,
     staggerPower: 0.25,
     recoilKick: 0.018,
@@ -138,6 +162,9 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     maxReserve: 180,
     reloadTime: 1.65,
     range: 68,
+    falloffStart: 20,
+    falloffEnd: 60,
+    minDamageRatio: 0.42,
     noiseRadius: 38,
     staggerPower: 0.28,
     recoilKick: 0.016,
@@ -145,5 +172,42 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     tracerColor: 0xffe299,
     suppressed: false,
     muzzleFlash: true
+  },
+  remington_700: {
+    id: 'remington_700',
+    name: 'Remington 700 Tactical .308',
+    shortName: 'REMINGTON 700',
+    category: 'sniper',
+    damage: 78,
+    headshotMult: 2.5,
+    pellets: 1,
+    spreadRad: 0.014,
+    adsSpreadRad: 0.0008,
+    fireRateRpm: 38,
+    automatic: false,
+    magSize: 5,
+    maxReserve: 25,
+    reloadTime: 2.45,
+    range: 120,
+    falloffStart: 65,
+    falloffEnd: 115,
+    minDamageRatio: 0.8,
+    noiseRadius: 68,
+    staggerPower: 1.05,
+    recoilKick: 0.06,
+    adsFovMult: 0.46,
+    tracerColor: 0xff5a4a,
+    suppressed: false,
+    muzzleFlash: true
   }
 };
+
+/**
+ * Computes smooth linear ballistic damage falloff multiplier (zero allocations).
+ */
+export function computeFalloffMultiplier(spec: WeaponSpec, distance: number): number {
+  if (distance <= spec.falloffStart) return 1.0;
+  if (distance >= spec.falloffEnd) return spec.minDamageRatio;
+  const t = (distance - spec.falloffStart) / Math.max(0.001, spec.falloffEnd - spec.falloffStart);
+  return 1.0 - t * (1.0 - spec.minDamageRatio);
+}

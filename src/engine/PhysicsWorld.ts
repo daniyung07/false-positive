@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { MeshBVH, acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from 'three-mesh-bvh';
+import { DEFAULT_ARENA_BOUNDS, type ArenaBounds } from '../world/ArenaTypes';
 
 // Patch Three.js BufferGeometry & Mesh prototypes once for three-mesh-bvh 300+ FPS raycasting
 (THREE.BufferGeometry.prototype as unknown as { computeBoundsTree: typeof computeBoundsTree }).computeBoundsTree =
@@ -16,9 +17,42 @@ export interface StaticBoxCollider {
   hx: number;
   hy: number;
   hz: number;
+  /** Optional Y-axis rotation in radians (matches Three.js Object3D.rotation.y) for exact OBB collision. */
+  yaw?: number;
   isWaistHigh?: boolean;
+  disabled?: boolean;
   label?: string;
 }
+
+interface InternalStaticBox extends StaticBoxCollider {
+  _hasYaw: boolean;
+  _cosY: number;
+  _sinY: number;
+  _broadHx: number;
+  _broadHz: number;
+}
+
+export interface VaultCheckResult {
+  vaulting: boolean;
+  vaultHeight: number;
+  barrierTopY: number;
+  progress: number;
+  colliderIndex: number;
+}
+
+export interface StaticRaycastHit {
+  hit: boolean;
+  distance: number;
+  point: THREE.Vector3;
+  normal: THREE.Vector3;
+  mesh: THREE.Mesh | null;
+}
+
+type BVHBufferGeometry = THREE.BufferGeometry & {
+  boundsTree?: MeshBVH;
+  computeBoundsTree?: () => void;
+  disposeBoundsTree?: () => void;
+};
 
 export class PhysicsWorld {
   public world!: RAPIER.World;
@@ -27,83 +61,342 @@ export class PhysicsWorld {
   public bvhColliders: THREE.Mesh[] = [];
   public staticBoxes: StaticBoxCollider[] = [];
 
+  private readonly _internalBoxes: InternalStaticBox[] = [];
+  private readonly _rapierColliders: Array<RAPIER.Collider | null> = [];
+  private _groundCollider: RAPIER.Collider | null = null;
+  private _rapierInitialized = false;
+
+  private readonly _bounds: ArenaBounds = {
+    minX: DEFAULT_ARENA_BOUNDS.minX,
+    maxX: DEFAULT_ARENA_BOUNDS.maxX,
+    minZ: DEFAULT_ARENA_BOUNDS.minZ,
+    maxZ: DEFAULT_ARENA_BOUNDS.maxZ
+  };
+  private _groundHeightFn: (x: number, z: number) => number = () => 0;
+
   private readonly _raycaster = new THREE.Raycaster();
   private readonly _dir = new THREE.Vector3();
   private readonly _hits: THREE.Intersection[] = [];
+  private readonly _normalMat = new THREE.Matrix3();
 
   public async init(): Promise<void> {
-    await RAPIER.init();
-    this.world = new RAPIER.World({ x: 0, y: -18.0, z: 0 });
+    if (!this._rapierInitialized) {
+      await RAPIER.init();
+      this._rapierInitialized = true;
+    }
     this._raycaster.firstHitOnly = true;
+    this._createRapierWorld();
+  }
 
-    // Ground plane collider
-    const groundDesc = RAPIER.ColliderDesc.cuboid(100, 0.5, 80).setTranslation(0, -0.5, 0);
-    this.world.createCollider(groundDesc);
+  private _createRapierWorld(): void {
+    if (this.world) {
+      this.world.free();
+    }
+    this.world = new RAPIER.World({ x: 0, y: -18.0, z: 0 });
+    this._rebuildGroundCollider();
+  }
+
+  private _rebuildGroundCollider(): void {
+    if (!this.world) return;
+    if (this._groundCollider) {
+      this.world.removeCollider(this._groundCollider, false);
+      this._groundCollider = null;
+    }
+    const halfW = Math.max(100, (this._bounds.maxX - this._bounds.minX) * 0.65);
+    const halfD = Math.max(80, (this._bounds.maxZ - this._bounds.minZ) * 0.65);
+    const centerX = (this._bounds.minX + this._bounds.maxX) * 0.5;
+    const centerZ = (this._bounds.minZ + this._bounds.maxZ) * 0.5;
+    const groundDesc = RAPIER.ColliderDesc.cuboid(halfW, 0.5, halfD).setTranslation(centerX, -0.5, centerZ);
+    this._groundCollider = this.world.createCollider(groundDesc);
+  }
+
+  /** Sets active arena horizontal clamp bounds (replaces hardcoded Sector 7 limits). */
+  public setBounds(bounds: ArenaBounds): void {
+    this._bounds.minX = bounds.minX;
+    this._bounds.maxX = bounds.maxX;
+    this._bounds.minZ = bounds.minZ;
+    this._bounds.maxZ = bounds.maxZ;
+    this._rebuildGroundCollider();
+  }
+
+  public getBounds(): Readonly<ArenaBounds> {
+    return this._bounds;
+  }
+
+  /** Registers an arena-specific ground elevation callback for elevated pads, ramps, and catwalks. */
+  public setGroundHeightFn(fn: ((x: number, z: number) => number) | null): void {
+    this._groundHeightFn = fn ?? (() => 0);
+  }
+
+  public getGroundHeight(x: number, z: number): number {
+    return this._groundHeightFn(x, z);
   }
 
   public createPlayerCapsule(x: number, y: number, z: number): void {
+    if (!this.world) return;
+    if (this.playerBody) {
+      this.world.removeRigidBody(this.playerBody);
+    }
     const bodyDesc = RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z);
     this.playerBody = this.world.createRigidBody(bodyDesc);
     const colDesc = RAPIER.ColliderDesc.capsule(0.55, 0.36);
     this.playerCollider = this.world.createCollider(colDesc, this.playerBody);
   }
 
-  public addStaticBox(box: StaticBoxCollider): void {
-    this.staticBoxes.push(box);
+  private _createRapierBoxCollider(box: StaticBoxCollider): RAPIER.Collider | null {
+    if (!this.world || box.disabled) return null;
     const colDesc = RAPIER.ColliderDesc.cuboid(box.hx, box.hy, box.hz).setTranslation(box.cx, box.cy, box.cz);
-    this.world.createCollider(colDesc);
-  }
-
-  public registerBVHMesh(mesh: THREE.Mesh): void {
-    const geom = mesh.geometry as THREE.BufferGeometry & { boundsTree?: MeshBVH; computeBoundsTree?: () => void };
-    if (!geom.boundsTree && geom.computeBoundsTree) {
-      geom.computeBoundsTree();
+    if (box.yaw && Math.abs(box.yaw) > 1e-5) {
+      const half = box.yaw * 0.5;
+      colDesc.setRotation({ x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) });
     }
-    this.bvhColliders.push(mesh);
+    return this.world.createCollider(colDesc);
   }
 
   /**
-   * Resolves horizontal capsule collision cleanly against all Sector 7 static cover boxes + arena bounds.
-   * Zero heap allocations inside frame loop.
+   * Registers a static AABB or Y-rotated OBB collider and returns its collider index.
+   */
+  public addStaticBox(box: StaticBoxCollider): number {
+    const yaw = box.yaw ?? 0;
+    const hasYaw = Math.abs(yaw) > 1e-5;
+    const cosY = hasYaw ? Math.cos(yaw) : 1;
+    const sinY = hasYaw ? Math.sin(yaw) : 0;
+    const entry: InternalStaticBox = {
+      ...box,
+      yaw,
+      disabled: Boolean(box.disabled),
+      _hasYaw: hasYaw,
+      _cosY: cosY,
+      _sinY: sinY,
+      _broadHx: hasYaw ? Math.abs(box.hx * cosY) + Math.abs(box.hz * sinY) : box.hx,
+      _broadHz: hasYaw ? Math.abs(box.hx * sinY) + Math.abs(box.hz * cosY) : box.hz
+    };
+
+    const idx = this._internalBoxes.length;
+    this._internalBoxes.push(entry);
+    this.staticBoxes.push(entry);
+    this._rapierColliders.push(this._createRapierBoxCollider(entry));
+    return idx;
+  }
+
+  /** Alias for addStaticBox supporting rotated OBB colliders via `yaw`. */
+  public addStaticBoxCollider(box: StaticBoxCollider): number {
+    return this.addStaticBox(box);
+  }
+
+  /** Enables or disables a static box collider (e.g. when a destructible barrel or crate is destroyed). */
+  public setStaticBoxDisabled(index: number, disabled: boolean): void {
+    const entry = this._internalBoxes[index];
+    if (!entry || Boolean(entry.disabled) === disabled) return;
+    entry.disabled = disabled;
+
+    if (disabled) {
+      const col = this._rapierColliders[index];
+      if (col && this.world) {
+        this.world.removeCollider(col, false);
+        this._rapierColliders[index] = null;
+      }
+    } else if (!this._rapierColliders[index]) {
+      this._rapierColliders[index] = this._createRapierBoxCollider(entry);
+    }
+  }
+
+  public registerBVHMesh(mesh: THREE.Mesh): void {
+    const geom = mesh.geometry as BVHBufferGeometry;
+    if (!geom.boundsTree && geom.computeBoundsTree) {
+      geom.computeBoundsTree();
+    }
+    if (!this.bvhColliders.includes(mesh)) {
+      this.bvhColliders.push(mesh);
+    }
+  }
+
+  public unregisterBVHMesh(mesh: THREE.Mesh, disposeGeometry = false): void {
+    const idx = this.bvhColliders.indexOf(mesh);
+    if (idx !== -1) {
+      this.bvhColliders.splice(idx, 1);
+    }
+    const geom = mesh.geometry as BVHBufferGeometry | undefined;
+    if (geom) {
+      if (geom.boundsTree && geom.disposeBoundsTree) {
+        geom.disposeBoundsTree();
+      }
+      if (disposeGeometry) {
+        geom.dispose();
+      }
+    }
+  }
+
+  /**
+   * Checks whether a circle at `pos` overlaps any active waist-high cover box and computes
+   * a smooth parabolic vault lift height (zero heap allocations).
+   */
+  public checkVaultBarrier(pos: THREE.Vector3, radius: number, outResult?: VaultCheckResult): boolean {
+    if (outResult) {
+      outResult.vaulting = false;
+      outResult.vaultHeight = 0;
+      outResult.barrierTopY = 0;
+      outResult.progress = 0;
+      outResult.colliderIndex = -1;
+    }
+
+    let found = false;
+    const px = pos.x;
+    const pz = pos.z;
+    const py = pos.y;
+
+    for (let i = 0; i < this._internalBoxes.length; i++) {
+      const b = this._internalBoxes[i];
+      if (b.disabled || !b.isWaistHigh) continue;
+      if (py > b.cy + b.hy + 0.35 || py + 1.85 < b.cy - b.hy) continue;
+
+      const relX = px - b.cx;
+      const relZ = pz - b.cz;
+      if (Math.abs(relX) > b._broadHx + radius || Math.abs(relZ) > b._broadHz + radius) continue;
+
+      const lx = b._hasYaw ? relX * b._cosY - relZ * b._sinY : relX;
+      const lz = b._hasYaw ? relX * b._sinY + relZ * b._cosY : relZ;
+
+      const clx = lx < -b.hx ? -b.hx : lx > b.hx ? b.hx : lx;
+      const clz = lz < -b.hz ? -b.hz : lz > b.hz ? b.hz : lz;
+      const ox = lx - clx;
+      const oz = lz - clz;
+      if (ox * ox + oz * oz < radius * radius) {
+        found = true;
+        if (outResult) {
+          const topY = b.cy + b.hy;
+          const thinAlongZ = b.hz <= b.hx;
+          const halfThick = (thinAlongZ ? b.hz : b.hx) + radius;
+          const localAcross = thinAlongZ ? lz : lx;
+          const t = Math.max(0, Math.min(1, (localAcross + halfThick) / Math.max(0.01, halfThick * 2)));
+          const height = Math.sin(t * Math.PI) * (topY + 0.16);
+          if (!outResult.vaulting || height > outResult.vaultHeight) {
+            outResult.vaulting = true;
+            outResult.vaultHeight = height;
+            outResult.barrierTopY = topY;
+            outResult.progress = t;
+            outResult.colliderIndex = i;
+          }
+        } else {
+          return true;
+        }
+      }
+    }
+
+    return found;
+  }
+
+  /**
+   * Resolves horizontal capsule collision cleanly against all static AABB + rotated OBB boxes
+   * and dynamic arena bounds. Zero heap allocations inside frame loop.
+   * When `canVaultWaistHigh` is true and `outVaultInfo` is supplied, populates smooth parabolic
+   * vault elevation data over waist-high cover.
    */
   public resolveCircleMovement(
     pos: THREE.Vector3,
     dx: number,
     dz: number,
     radius: number,
-    canVaultWaistHigh = false
+    canVaultWaistHigh = false,
+    outVaultInfo?: VaultCheckResult
   ): void {
     let nx = pos.x + dx;
     let nz = pos.z + dz;
 
-    // Sector 7 arena outer boundary (160m x 120m => x in [-78.5, 78.5], z in [-58.5, 58.5])
-    if (nx < -78.2) nx = -78.2;
-    if (nx > 78.2) nx = 78.2;
-    if (nz < -58.2) nz = -58.2;
-    if (nz > 58.2) nz = 58.2;
+    if (outVaultInfo) {
+      outVaultInfo.vaulting = false;
+      outVaultInfo.vaultHeight = 0;
+      outVaultInfo.barrierTopY = 0;
+      outVaultInfo.progress = 0;
+      outVaultInfo.colliderIndex = -1;
+    }
 
-    for (let i = 0; i < this.staticBoxes.length; i++) {
-      const b = this.staticBoxes[i];
-      if (canVaultWaistHigh && b.isWaistHigh) continue;
-      if (pos.y > b.cy + b.hy + 0.1) continue; // Standing on elevated platform / watchtower
+    // Clamp against active arena bounds
+    const bnd = this._bounds;
+    if (nx < bnd.minX) nx = bnd.minX;
+    if (nx > bnd.maxX) nx = bnd.maxX;
+    if (nz < bnd.minZ) nz = bnd.minZ;
+    if (nz > bnd.maxZ) nz = bnd.maxZ;
 
-      const minX = b.cx - b.hx - radius;
-      const maxX = b.cx + b.hx + radius;
-      const minZ = b.cz - b.hz - radius;
-      const maxZ = b.cz + b.hz + radius;
+    const py = pos.y;
+    const rSq = radius * radius;
 
-      if (nx > minX && nx < maxX && nz > minZ && nz < maxZ) {
-        const penLeft = nx - minX;
-        const penRight = maxX - nx;
-        const penBack = nz - minZ;
-        const penFront = maxZ - nz;
+    for (let i = 0; i < this._internalBoxes.length; i++) {
+      const b = this._internalBoxes[i];
+      if (b.disabled) continue;
+      // Standing above elevated platform / watchtower OR walking cleanly beneath overhead bridge/catwalk
+      if (py > b.cy + b.hy + 0.1) continue;
+      if (py + 1.85 < b.cy - b.hy) continue;
+
+      // Fast broadphase AABB reject (zero trig!)
+      const relX = nx - b.cx;
+      const relZ = nz - b.cz;
+      if (Math.abs(relX) > b._broadHx + radius || Math.abs(relZ) > b._broadHz + radius) continue;
+
+      // Transform circle center into box local frame (identity for axis-aligned boxes)
+      let lx = b._hasYaw ? relX * b._cosY - relZ * b._sinY : relX;
+      let lz = b._hasYaw ? relX * b._sinY + relZ * b._cosY : relZ;
+
+      const clx = lx < -b.hx ? -b.hx : lx > b.hx ? b.hx : lx;
+      const clz = lz < -b.hz ? -b.hz : lz > b.hz ? b.hz : lz;
+      const ox = lx - clx;
+      const oz = lz - clz;
+      const distSq = ox * ox + oz * oz;
+
+      if (distSq >= rSq) continue;
+
+      if (canVaultWaistHigh && b.isWaistHigh) {
+        if (outVaultInfo) {
+          const topY = b.cy + b.hy;
+          const thinAlongZ = b.hz <= b.hx;
+          const halfThick = (thinAlongZ ? b.hz : b.hx) + radius;
+          const localAcross = thinAlongZ ? lz : lx;
+          const t = Math.max(0, Math.min(1, (localAcross + halfThick) / Math.max(0.01, halfThick * 2)));
+          const height = Math.sin(t * Math.PI) * (topY + 0.16);
+          if (!outVaultInfo.vaulting || height > outVaultInfo.vaultHeight) {
+            outVaultInfo.vaulting = true;
+            outVaultInfo.vaultHeight = height;
+            outVaultInfo.barrierTopY = topY;
+            outVaultInfo.progress = t;
+            outVaultInfo.colliderIndex = i;
+          }
+        }
+        continue;
+      }
+
+      if (distSq > 1e-8) {
+        // Smooth radial push-out off edges & corners
+        const invDist = radius / Math.sqrt(distSq);
+        lx = clx + ox * invDist;
+        lz = clz + oz * invDist;
+      } else {
+        // Circle center is inside the box: push to nearest face
+        const penLeft = lx + b.hx + radius;
+        const penRight = b.hx + radius - lx;
+        const penBack = lz + b.hz + radius;
+        const penFront = b.hz + radius - lz;
         const minPen = Math.min(penLeft, penRight, penBack, penFront);
-        if (minPen === penLeft) nx = minX;
-        else if (minPen === penRight) nx = maxX;
-        else if (minPen === penBack) nz = minZ;
-        else nz = maxZ;
+        if (minPen === penLeft) lx = -b.hx - radius;
+        else if (minPen === penRight) lx = b.hx + radius;
+        else if (minPen === penBack) lz = -b.hz - radius;
+        else lz = b.hz + radius;
+      }
+
+      // Transform resolved local coordinates back to world space
+      if (b._hasYaw) {
+        nx = b.cx + lx * b._cosY + lz * b._sinY;
+        nz = b.cz - lx * b._sinY + lz * b._cosY;
+      } else {
+        nx = b.cx + lx;
+        nz = b.cz + lz;
       }
     }
+
+    // Re-clamp final position inside arena boundaries
+    if (nx < bnd.minX) nx = bnd.minX;
+    if (nx > bnd.maxX) nx = bnd.maxX;
+    if (nz < bnd.minZ) nz = bnd.minZ;
+    if (nz > bnd.maxZ) nz = bnd.maxZ;
 
     pos.x = nx;
     pos.z = nz;
@@ -116,6 +409,7 @@ export class PhysicsWorld {
   }
 
   public step(dt: number): void {
+    if (!this.world) return;
     this.world.timestep = Math.min(dt, 0.05);
     this.world.step();
   }
@@ -142,6 +436,41 @@ export class PhysicsWorld {
     return maxDistance;
   }
 
+  /**
+   * Zero-allocation detailed static BVH raycast populating hit point, world-space surface normal,
+   * and hit mesh (for flare/mine wall bounces, surface decals, and destructible prop hits).
+   */
+  public raycastStaticDetailed(
+    origin: THREE.Vector3,
+    direction: THREE.Vector3,
+    maxDistance: number,
+    outHit: StaticRaycastHit
+  ): boolean {
+    this._raycaster.near = 0.05;
+    this._raycaster.far = maxDistance;
+    this._raycaster.set(origin, direction);
+    this._hits.length = 0;
+    this._raycaster.intersectObjects(this.bvhColliders, false, this._hits);
+    if (this._hits.length > 0) {
+      const hit = this._hits[0];
+      outHit.hit = true;
+      outHit.distance = hit.distance;
+      outHit.point.copy(hit.point);
+      outHit.mesh = hit.object as THREE.Mesh;
+      if (hit.face) {
+        this._normalMat.getNormalMatrix(hit.object.matrixWorld);
+        outHit.normal.copy(hit.face.normal).applyMatrix3(this._normalMat).normalize();
+      } else {
+        outHit.normal.set(0, 1, 0);
+      }
+      return true;
+    }
+    outHit.hit = false;
+    outHit.distance = maxDistance;
+    outHit.mesh = null;
+    return false;
+  }
+
   public hasLineOfSight(from: THREE.Vector3, to: THREE.Vector3): boolean {
     this._dir.subVectors(to, from);
     const dist = this._dir.length();
@@ -149,5 +478,57 @@ export class PhysicsWorld {
     this._dir.divideScalar(dist);
     const hitDist = this.raycastStatic(from, this._dir, dist - 0.15);
     return hitDist >= dist - 0.25;
+  }
+
+  /**
+   * Disposes all BVH boundsTrees, clears static colliders, resets bounds/height callbacks,
+   * and cleanly recreates the Rapier WASM world for leak-free arena swaps.
+   */
+  public reset(): void {
+    this._disposeAllBVHTrees();
+    this.bvhColliders.length = 0;
+    this.staticBoxes.length = 0;
+    this._internalBoxes.length = 0;
+    this._rapierColliders.length = 0;
+    this._groundCollider = null;
+    this.playerBody = undefined!;
+    this.playerCollider = undefined!;
+
+    this._bounds.minX = DEFAULT_ARENA_BOUNDS.minX;
+    this._bounds.maxX = DEFAULT_ARENA_BOUNDS.maxX;
+    this._bounds.minZ = DEFAULT_ARENA_BOUNDS.minZ;
+    this._bounds.maxZ = DEFAULT_ARENA_BOUNDS.maxZ;
+    this._groundHeightFn = () => 0;
+
+    if (this._rapierInitialized) {
+      this._createRapierWorld();
+    }
+  }
+
+  /**
+   * Permanently releases all BVH boundsTrees and frees the Rapier WASM world.
+   */
+  public dispose(): void {
+    this._disposeAllBVHTrees();
+    this.bvhColliders.length = 0;
+    this.staticBoxes.length = 0;
+    this._internalBoxes.length = 0;
+    this._rapierColliders.length = 0;
+    this._groundCollider = null;
+    this.playerBody = undefined!;
+    this.playerCollider = undefined!;
+    if (this.world) {
+      this.world.free();
+      this.world = undefined!;
+    }
+  }
+
+  private _disposeAllBVHTrees(): void {
+    for (let i = 0; i < this.bvhColliders.length; i++) {
+      const geom = this.bvhColliders[i]?.geometry as BVHBufferGeometry | undefined;
+      if (geom?.boundsTree && geom.disposeBoundsTree) {
+        geom.disposeBoundsTree();
+      }
+    }
   }
 }

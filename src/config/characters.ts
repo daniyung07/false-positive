@@ -35,6 +35,16 @@ export interface SurvivorProfile {
   healSpeedMult: number;
   ammoYieldMult: number;
   noiseMult: number;
+  /** ADS acquisition speed multiplier (Marcus "Zero" = 1.45) */
+  adsSpeedMult: number;
+  /** Bio-scanner lock-on delay multiplier (Leo "Ghost" = 1.85 delays Purge scanner lock) */
+  scannerLockDelayMult: number;
+  /** Stagger/knockback reduction ratio 0..1 (Jax "Rhino" = 0.75 resists Brute/boss knockback) */
+  staggerResist: number;
+  /** Optional recoil multiplier (Marcus "Zero" = 0.78) */
+  recoilMult?: number;
+  /** Optional bleed immunity (Dr. Talia "Doc" = true) */
+  bleedImmune?: boolean;
   modelUrl: string;
   clipMap: {
     idle: string;
@@ -65,7 +75,7 @@ export const SURVIVORS: SurvivorProfile[] = [
     startingFlares: 3,
     startingMedkits: 2,
     passiveTitle: 'Combat Conditioning',
-    passiveDesc: 'High stamina (+30%), faster ADS acquisition, and tighter M4A1 recoil stability.',
+    passiveDesc: 'High stamina (+30%), faster ADS acquisition (1.45×), and tighter M4A1 recoil stability.',
     activeId: 'tactical_pulse',
     activeTitle: 'Tactical Pulse',
     activeDesc: 'Pings all Purge Corps radio patrols & special infected across Sector 7 for 8s.',
@@ -76,6 +86,11 @@ export const SURVIVORS: SurvivorProfile[] = [
     healSpeedMult: 1.0,
     ammoYieldMult: 1.0,
     noiseMult: 1.05,
+    adsSpeedMult: 1.45,
+    scannerLockDelayMult: 1.0,
+    staggerResist: 0.2,
+    recoilMult: 0.78,
+    bleedImmune: false,
     modelUrl: 'assets/models/soldier.glb',
     clipMap: { idle: 'Idle', walk: 'Walk', run: 'Run' },
     visual: {
@@ -103,7 +118,7 @@ export const SURVIVORS: SurvivorProfile[] = [
     passiveDesc: '50% resistance to Bio-Spitter acid & toxic gas; faster field patching.',
     activeId: 'cbrn_visor_trap',
     activeTitle: 'NVG Visor + Proximity Trap',
-    activeDesc: 'Toggles green-phosphor CBRN thermal vision and drops a shock-wire mine.',
+    activeDesc: 'Toggles green-phosphor CBRN thermal vision and drops an armed shock-wire proximity mine.',
     activeCooldown: 16,
     personalArc: 'Containment engineer who discovered Ward 5 air-lock failure was triggered deliberately.',
     acidResist: 0.5,
@@ -111,6 +126,11 @@ export const SURVIVORS: SurvivorProfile[] = [
     healSpeedMult: 1.15,
     ammoYieldMult: 1.0,
     noiseMult: 1.0,
+    adsSpeedMult: 1.0,
+    scannerLockDelayMult: 1.0,
+    staggerResist: 0.25,
+    recoilMult: 1.0,
+    bleedImmune: false,
     modelUrl: 'assets/models/soldier.glb',
     clipMap: { idle: 'Idle', walk: 'Walk', run: 'Run' },
     visual: {
@@ -135,10 +155,10 @@ export const SURVIVORS: SurvivorProfile[] = [
     startingFlares: 3,
     startingMedkits: 2,
     passiveTitle: 'Silent Predator',
-    passiveDesc: 'Near-silent Compound Bow shots, +40% headshot crit multiplier, -35% acoustic profile.',
+    passiveDesc: 'Near-silent Compound Bow shots, +40% headshot crit, -35% noise, delayed bio-scanner lock-on.',
     activeId: 'steady_breath',
     activeTitle: 'Steady Breath',
-    activeDesc: 'Silent sprint + precision focus window (+35% crit & zero weapon sway for 6s).',
+    activeDesc: 'Silent sprint + precision focus window (+35% crit & 0.1× weapon sway for 6s).',
     activeCooldown: 16,
     personalArc: 'Perimeter scout bitten extracting a whistleblower; carries off-grid rooftop LZ coordinates.',
     acidResist: 0.0,
@@ -146,6 +166,11 @@ export const SURVIVORS: SurvivorProfile[] = [
     healSpeedMult: 1.0,
     ammoYieldMult: 1.0,
     noiseMult: 0.65,
+    adsSpeedMult: 1.15,
+    scannerLockDelayMult: 1.85,
+    staggerResist: 0.0,
+    recoilMult: 0.92,
+    bleedImmune: false,
     modelUrl: 'assets/models/soldier.glb',
     clipMap: { idle: 'Idle', walk: 'Walk', run: 'Run' },
     visual: {
@@ -170,10 +195,10 @@ export const SURVIVORS: SurvivorProfile[] = [
     startingFlares: 2,
     startingMedkits: 3,
     passiveTitle: 'Clinical Immunity',
-    passiveDesc: '+30% medkit speed, bleed immunity, and enhanced bio-hazard control.',
+    passiveDesc: '+35% medkit potency, bleed immunity, and enhanced bio-hazard control.',
     activeId: 'biochem_surge',
     activeTitle: 'Adrenaline & Bio-Chem Surge',
-    activeDesc: 'Burst heals +35 HP, accelerates reload, and deploys a disorienting chem-shroud.',
+    activeDesc: 'Burst heals +35 HP, accelerates reload, and deploys a disorienting chem-shroud that breaks LOS.',
     activeCooldown: 20,
     personalArc: 'Carries the encrypted clinical drive proving asymptomatic immunity — Purge Corps wants it erased.',
     acidResist: 0.35,
@@ -181,6 +206,11 @@ export const SURVIVORS: SurvivorProfile[] = [
     healSpeedMult: 1.35,
     ammoYieldMult: 1.0,
     noiseMult: 0.9,
+    adsSpeedMult: 1.05,
+    scannerLockDelayMult: 1.15,
+    staggerResist: 0.1,
+    recoilMult: 1.0,
+    bleedImmune: true,
     modelUrl: 'assets/models/soldier.glb',
     clipMap: { idle: 'Idle', walk: 'Walk', run: 'Run' },
     visual: {
@@ -205,7 +235,7 @@ export const SURVIVORS: SurvivorProfile[] = [
     startingFlares: 3,
     startingMedkits: 2,
     passiveTitle: 'EOD-9 Ballistic Bulk',
-    passiveDesc: 'Highest HP & armor, stagger resistance vs Armored Brutes, +25% scavenged ammo yield.',
+    passiveDesc: 'Highest HP & armor, 75% stagger resistance vs Armored Brutes, +25% scavenged ammo yield.',
     activeId: 'shrapnel_lure',
     activeTitle: 'Noise-Maker Shrapnel Lure',
     activeDesc: 'Throws an acoustic lure mine pulling infected packs for 3s before heavy shrapnel blast.',
@@ -216,6 +246,11 @@ export const SURVIVORS: SurvivorProfile[] = [
     healSpeedMult: 1.0,
     ammoYieldMult: 1.25,
     noiseMult: 1.15,
+    adsSpeedMult: 0.9,
+    scannerLockDelayMult: 0.9,
+    staggerResist: 0.75,
+    recoilMult: 0.9,
+    bleedImmune: false,
     modelUrl: 'assets/models/soldier.glb',
     clipMap: { idle: 'Idle', walk: 'Walk', run: 'Run' },
     visual: {

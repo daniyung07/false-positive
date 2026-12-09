@@ -5,12 +5,21 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: false,
-    chunkSizeWarningLimit: 1200,
+    chunkSizeWarningLimit: 4800,
     rollupOptions: {
       output: {
-        manualChunks: {
-          three: ['three'],
-          physics: ['@dimforge/rapier3d-compat', 'three-mesh-bvh', 'navcat']
+        manualChunks(id) {
+          if (id.includes('node_modules/three/') || id.includes('node_modules\\three\\')) {
+            return 'three';
+          }
+          if (
+            id.includes('@dimforge/rapier3d-compat') ||
+            id.includes('three-mesh-bvh') ||
+            id.includes('navcat')
+          ) {
+            return 'physics';
+          }
+          return undefined;
         }
       }
     }

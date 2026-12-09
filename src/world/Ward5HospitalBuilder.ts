@@ -1,0 +1,1997 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import type { AssetLoader } from '../engine/AssetLoader';
+import type { PhysicsWorld, StaticBoxCollider } from '../engine/PhysicsWorld';
+import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/TSLOcclusion';
+import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
+import type {
+  ArenaBounds,
+  ArenaChopper,
+  ArenaData,
+  CoverNode,
+  DestructibleProp,
+  MinimapFeature,
+  MinimapRect,
+  NavOffMeshLink,
+  ShootableLight
+} from './ArenaTypes';
+
+// Module-level zero-allocation scratch objects for frame updates & build helpers
+const _sPos = new THREE.Vector3();
+const _sQuat = new THREE.Quaternion();
+const _sScale = new THREE.Vector3();
+const _sEuler = new THREE.Euler();
+const _sMat = new THREE.Matrix4();
+const _sZeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
+const _sWorldPt = new THREE.Vector3();
+const _sColor = new THREE.Color();
+
+function ensureUV1(geom: THREE.BufferGeometry): THREE.BufferGeometry {
+  const uv = geom.getAttribute('uv');
+  if (uv && !geom.getAttribute('uv1')) {
+    geom.setAttribute('uv1', uv.clone());
+  }
+  return geom;
+}
+
+/**
+ * Merges temporary BufferGeometries and disposes EVERY input geometry immediately to prevent GPU leaks.
+ */
+function mergeAndDispose(
+  parts: THREE.BufferGeometry[],
+  options?: { ensureUv1?: boolean; nonIndexed?: boolean }
+): THREE.BufferGeometry {
+  const ensureUv1 = options?.ensureUv1 ?? true;
+  const forceNonIndexed = options?.nonIndexed ?? false;
+
+  let anyIndexed = false;
+  let anyNonIndexed = false;
+  for (let i = 0; i < parts.length; i++) {
+    if (parts[i].index) anyIndexed = true;
+    else anyNonIndexed = true;
+  }
+  const convertAllToNonIndexed = forceNonIndexed || (anyIndexed && anyNonIndexed);
+
+  const normalized: THREE.BufferGeometry[] = [];
+  const tempToDispose: THREE.BufferGeometry[] = [];
+
+  for (let i = 0; i < parts.length; i++) {
+    const src = parts[i];
+    if (convertAllToNonIndexed && src.index) {
+      const ni = src.toNonIndexed();
+      normalized.push(ni);
+      tempToDispose.push(ni);
+    } else {
+      normalized.push(src);
+    }
+  }
+
+  const merged = mergeGeometries(normalized, false);
+
+  for (let i = 0; i < parts.length; i++) {
+    parts[i].dispose();
+  }
+  for (let i = 0; i < tempToDispose.length; i++) {
+    tempToDispose[i].dispose();
+  }
+
+  if (!merged) {
+    throw new Error('[Ward5HospitalBuilder] mergeGeometries returned null');
+  }
+  if (ensureUv1) {
+    ensureUV1(merged);
+  }
+  return merged;
+}
+
+function makePositionedBox(
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  ry = 0
+): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(w, h, d);
+  _sMat.makeRotationY(ry);
+  _sMat.setPosition(x, y, z);
+  g.applyMatrix4(_sMat);
+  return g;
+}
+
+function makePositionedCylinder(
+  rt: number,
+  rb: number,
+  h: number,
+  segs: number,
+  x: number,
+  y: number,
+  z: number,
+  rx = 0,
+  rz = 0
+): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(rt, rb, h, segs);
+  _sEuler.set(rx, 0, rz);
+  _sQuat.setFromEuler(_sEuler);
+  _sPos.set(x, y, z);
+  _sScale.set(1, 1, 1);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  g.applyMatrix4(_sMat);
+  return g;
+}
+
+function applyUniformVertexColor(geom: THREE.BufferGeometry, colorHex: number): THREE.BufferGeometry {
+  const count = geom.attributes.position.count;
+  const colors = new Float32Array(count * 3);
+  _sColor.setHex(colorHex);
+  for (let i = 0; i < count; i++) {
+    const i3 = i * 3;
+    colors[i3] = _sColor.r;
+    colors[i3 + 1] = _sColor.g;
+    colors[i3 + 2] = _sColor.b;
+  }
+  geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geom;
+}
+
+function createIsotropicBillboardGeometry(): THREE.BufferGeometry {
+  const pXY = new THREE.PlaneGeometry(1, 1);
+  const pYZ = new THREE.PlaneGeometry(1, 1);
+  pYZ.rotateY(Math.PI / 2);
+  const pXZ = new THREE.PlaneGeometry(1, 1);
+  pXZ.rotateX(-Math.PI / 2);
+  return mergeAndDispose([pXY, pYZ, pXZ], { ensureUv1: false });
+}
+
+function createClinicalTileTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+
+  // Grime-stained pale hospital linoleum tile base
+  ctx.fillStyle = '#aeb9b4';
+  ctx.fillRect(0, 0, 512, 512);
+
+  let seed = 5501;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  const tile = 64;
+  for (let ty = 0; ty < 512; ty += tile) {
+    for (let tx = 0; tx < 512; tx += tile) {
+      const alt = ((tx / tile + ty / tile) % 2) === 0;
+      const tone = alt ? 168 + Math.floor(rand() * 14) : 152 + Math.floor(rand() * 14);
+      ctx.fillStyle = `rgb(${tone - 4}, ${tone + 5}, ${tone + 1})`;
+      ctx.fillRect(tx + 2, ty + 2, tile - 4, tile - 4);
+    }
+  }
+
+  // Dark recessed clinical grout seams
+  ctx.strokeStyle = 'rgba(42, 50, 48, 0.65)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i <= 512; i += tile) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 512);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(512, i);
+    ctx.stroke();
+  }
+
+  // Scuff marks & institutional water grime
+  for (let i = 0; i < 90; i++) {
+    const gx = rand() * 512;
+    const gy = rand() * 512;
+    const gr = 12 + rand() * 34;
+    ctx.fillStyle = `rgba(38, 44, 42, ${(0.06 + rand() * 0.12).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(gx, gy, gr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Subtle quarantine bio-streaks / dried crimson boot scuffs
+  for (let i = 0; i < 16; i++) {
+    const bx = rand() * 512;
+    const by = rand() * 512;
+    ctx.fillStyle = `rgba(98, 18, 18, ${(0.16 + rand() * 0.22).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.ellipse(bx, by, 6 + rand() * 18, 3 + rand() * 10, rand() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(16, 16);
+  tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createClinicalWallTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+
+  // Upper peeling off-white hospital plaster
+  ctx.fillStyle = '#adb4ae';
+  ctx.fillRect(0, 0, 512, 136);
+
+  // Lower institutional sage-teal glazed tile wainscot
+  ctx.fillStyle = '#5c7570';
+  ctx.fillRect(0, 146, 512, 110);
+
+  // Biohazard yellow/dark quarantine corridor bumper rail
+  ctx.fillStyle = '#c89e28';
+  ctx.fillRect(0, 134, 512, 12);
+  ctx.fillStyle = '#1b1f21';
+  for (let x = -16; x < 528; x += 32) {
+    ctx.beginPath();
+    ctx.moveTo(x, 146);
+    ctx.lineTo(x + 12, 146);
+    ctx.lineTo(x + 22, 134);
+    ctx.lineTo(x + 10, 134);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Vertical institutional panel seams & grime streaks
+  ctx.strokeStyle = 'rgba(28, 36, 35, 0.32)';
+  ctx.lineWidth = 2;
+  for (let x = 0; x < 512; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 256);
+    ctx.stroke();
+  }
+
+  // Floor-edge water damage gradient
+  const grime = ctx.createLinearGradient(0, 190, 0, 256);
+  grime.addColorStop(0, 'rgba(24, 28, 26, 0)');
+  grime.addColorStop(1, 'rgba(24, 28, 26, 0.52)');
+  ctx.fillStyle = grime;
+  ctx.fillRect(0, 190, 512, 66);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
+  tex.anisotropy = 4;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createWard5SignTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#121a1d';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.strokeStyle = '#36d6b8';
+  ctx.lineWidth = 7;
+  ctx.strokeRect(5, 5, 502, 118);
+  ctx.fillStyle = '#cc3228';
+  ctx.fillRect(14, 14, 484, 24);
+  ctx.fillStyle = '#f4f7f8';
+  ctx.font = 'bold 15px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('BIO-CONTAINMENT LOCKDOWN  //  PROTOCOL 5-DELTA', 256, 31);
+  ctx.fillStyle = '#d8f6ef';
+  ctx.font = 'bold 34px sans-serif';
+  ctx.fillText('WARD 5 — POSITIVE STAGE 2', 256, 78);
+  ctx.fillStyle = '#f2b830';
+  ctx.font = 'bold 16px monospace';
+  ctx.fillText('OBSERVATION WING  •  RESPIRATORY & EXPOSURE HAZARD', 256, 106);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createHazardStripeTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#d49e1f';
+  ctx.fillRect(0, 0, 256, 64);
+  ctx.fillStyle = '#181a1c';
+  for (let x = -64; x < 320; x += 48) {
+    ctx.beginPath();
+    ctx.moveTo(x, 64);
+    ctx.lineTo(x + 24, 64);
+    ctx.lineTo(x + 56, 0);
+    ctx.lineTo(x + 32, 0);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createMedevacChopperTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#4e5c57';
+  ctx.fillRect(0, 0, 512, 256);
+
+  ctx.strokeStyle = 'rgba(20,26,24,0.45)';
+  ctx.lineWidth = 2;
+  for (let x = 0; x < 512; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, 256);
+    ctx.stroke();
+  }
+  for (let y = 0; y < 256; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#e8ecef';
+  ctx.fillRect(360, 80, 74, 74);
+  ctx.fillStyle = '#d42c24';
+  ctx.fillRect(387, 90, 20, 54);
+  ctx.fillRect(370, 107, 54, 20);
+
+  ctx.fillStyle = 'rgba(240,220,130,0.88)';
+  ctx.font = 'bold 24px monospace';
+  ctx.fillText('MEDEVAC-05', 42, 130);
+  ctx.fillStyle = 'rgba(220,235,230,0.72)';
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText('WARD 5 AIRLIFT // QUARANTINE EVAC', 42, 152);
+  ctx.fillStyle = '#36d6b8';
+  ctx.fillRect(0, 212, 512, 10);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createCryoMistTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  const g = ctx.createRadialGradient(32, 32, 3, 32, 32, 31);
+  g.addColorStop(0.0, 'rgba(175,212,218,0.42)');
+  g.addColorStop(0.55, 'rgba(130,166,174,0.20)');
+  g.addColorStop(1.0, 'rgba(80,104,112,0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Builds Field 1: Ward 5 Quarantine Hospital (110 m x 90 m, defaultNight: true).
+ * - West Triage & Observation Bay (Player Spawn) with shattered safety glass & biohazard header signage.
+ * - Central Glass Nurse Station Figure-8 Loop with tiled floors, waist-high triage dividers, and flickering lights.
+ * - North Morgue & Quarantine Wing (Red Zone) with cold-storage cabinets, overturned surgical tables & red beacons.
+ * - South Aegis Triage Barricade (Yellow Zone) with fortified jersey barriers, ambulance wrecks & 2 elevated mezzanine perches (y = 3.8 m).
+ * - East Ambulance Courtyard Helipad (Extraction LZ) with green beacons & compact 4-DC merged UH-60 Black Hawk.
+ * - Draw calls: 26 DC idle / 30 DC during extraction (<= 32 DC thermal invariant).
+ */
+export function buildWard5HospitalArena(
+  assets: AssetLoader,
+  physics: PhysicsWorld,
+  useNodeMaterials = true
+): ArenaData {
+  const group = new THREE.Group();
+  group.name = 'Ward5_QuarantineHospital';
+
+  const bounds: ArenaBounds = {
+    minX: -53.2,
+    maxX: 53.2,
+    minZ: -43.2,
+    maxZ: 43.2
+  };
+  const helipadCenter = new THREE.Vector3(40, 0.35, 0);
+
+  const getGroundHeight = (x: number, z: number): number => {
+    // Raised concrete medevac helipad (20m x 20m centered at (40, 0), top at y = 0.35m)
+    if (Math.abs(x - 40) <= 10.1 && Math.abs(z) <= 10.1) {
+      return 0.35;
+    }
+    return 0;
+  };
+
+  physics.setBounds(bounds);
+  physics.setGroundHeightFn(getGroundHeight);
+
+  const navMeshes: THREE.Mesh[] = [];
+  const vaultLinks: NavOffMeshLink[] = [];
+  const minimapRects: MinimapRect[] = [];
+  const minimapFeatures: MinimapFeature[] = [];
+  const beaconMeshes: THREE.Mesh[] = [];
+  const destructibles: DestructibleProp[] = [];
+  const shootableLights: ShootableLight[] = [];
+  const coverNodes: CoverNode[] = [];
+
+  const ownedGeometries: THREE.BufferGeometry[] = [];
+  const ownedMaterials: THREE.Material[] = [];
+  const ownedTextures: THREE.Texture[] = [];
+  const orphanProxyMeshes: THREE.Mesh[] = [];
+  const destructibleById = new Map<string, DestructibleProp>();
+  const destructibleBvhById = new Map<string, THREE.Mesh>();
+  const lightById = new Map<string, ShootableLight>();
+  const lightIndexById = new Map<string, number>();
+
+  const trackGeom = <T extends THREE.BufferGeometry>(g: T): T => {
+    ownedGeometries.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    ownedMaterials.push(m);
+    return m;
+  };
+  const trackTex = <T extends THREE.Texture>(t: T): T => {
+    ownedTextures.push(t);
+    return t;
+  };
+
+  // Reuse cached Poly Haven 1K PBR sets (owned by AssetLoader — never disposed here!)
+  const concreteTex = assets.loadPBRSet('concrete', 6, 4);
+  const asphaltTex = assets.loadPBRSet('asphalt', 10, 14);
+  const metalTex = assets.loadPBRSet('metal', 3, 2);
+  const rustTex = assets.loadPBRSet('rust', 3, 2);
+  const woodTex = assets.loadPBRSet('wood', 2, 2);
+  const corrugatedTex = assets.loadPBRSet('corrugated', 4, 2);
+
+  // Procedural hospital textures (owned & disposed cleanly)
+  const tileTex = trackTex(createClinicalTileTexture());
+  const clinicalWallTex = trackTex(createClinicalWallTexture());
+
+  const clinicalFloorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: tileTex,
+      normalMap: concreteTex.nor,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughnessMap: concreteTex.arm,
+      metalnessMap: concreteTex.arm,
+      aoMap: concreteTex.arm,
+      aoMapIntensity: 0.62,
+      roughness: 0.42,
+      metalness: 0.14,
+      color: 0xc2d0cc
+    })
+  );
+
+  const courtyardAsphaltMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: asphaltTex.diff,
+      normalMap: asphaltTex.nor,
+      roughnessMap: asphaltTex.arm,
+      metalnessMap: asphaltTex.arm,
+      aoMap: asphaltTex.arm,
+      aoMapIntensity: 0.72,
+      roughness: 0.76,
+      metalness: 0.16,
+      color: 0x9aa4ae
+    })
+  );
+
+  const clinicalWallCutawayMat = trackMat(
+    createCutawayStandardMaterial(
+      {
+        map: clinicalWallTex,
+        normalMap: concreteTex.nor,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        roughnessMap: concreteTex.arm,
+        metalnessMap: concreteTex.arm,
+        aoMap: concreteTex.arm,
+        aoMapIntensity: 0.68,
+        roughness: 0.78,
+        metalness: 0.1,
+        color: 0xc6cfcb
+      },
+      useNodeMaterials
+    )
+  );
+
+  const roofCutawayMat = trackMat(
+    createCutawayStandardMaterial(
+      {
+        map: corrugatedTex.diff,
+        normalMap: corrugatedTex.nor,
+        roughnessMap: corrugatedTex.arm,
+        metalnessMap: corrugatedTex.arm,
+        aoMap: corrugatedTex.arm,
+        aoMapIntensity: 0.7,
+        roughness: 0.75,
+        metalness: 0.48,
+        color: 0x7d8a90
+      },
+      useNodeMaterials
+    )
+  );
+
+  const concreteMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: concreteTex.diff,
+      normalMap: concreteTex.nor,
+      roughnessMap: concreteTex.arm,
+      metalnessMap: concreteTex.arm,
+      aoMap: concreteTex.arm,
+      aoMapIntensity: 0.72,
+      roughness: 0.85,
+      metalness: 0.12,
+      color: 0xaab2b8
+    })
+  );
+
+  const clinicalSteelMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: metalTex.diff,
+      normalMap: metalTex.nor,
+      roughnessMap: metalTex.arm,
+      metalnessMap: metalTex.arm,
+      aoMap: metalTex.arm,
+      aoMapIntensity: 0.7,
+      roughness: 0.46,
+      metalness: 0.74,
+      color: 0x8d9ea6
+    })
+  );
+
+  const rustCanisterMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: rustTex.diff,
+      normalMap: rustTex.nor,
+      roughnessMap: rustTex.arm,
+      metalnessMap: rustTex.arm,
+      aoMap: rustTex.arm,
+      aoMapIntensity: 0.65,
+      roughness: 0.58,
+      metalness: 0.52,
+      color: 0xffffff
+    })
+  );
+
+  const medCrateMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: woodTex.diff,
+      normalMap: woodTex.nor,
+      roughnessMap: woodTex.arm,
+      metalnessMap: woodTex.arm,
+      aoMap: woodTex.arm,
+      aoMapIntensity: 0.68,
+      roughness: 0.84,
+      metalness: 0.08,
+      color: 0x8ea89c
+    })
+  );
+
+  const glassMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x7ac4cf,
+      emissive: 0x103038,
+      emissiveIntensity: 0.25,
+      roughness: 0.16,
+      metalness: 0.2,
+      transparent: true,
+      opacity: 0.36,
+      side: THREE.DoubleSide
+    })
+  );
+
+  // =========================================================================
+  // MINIMAP REGISTRATION HELPERS (legacy minimapRects + dynamic minimapFeatures)
+  // =========================================================================
+  const addMinimapRect = (rect: MinimapRect, label?: string) => {
+    minimapRects.push(rect);
+    const fillMap: Record<MinimapRect['kind'], string> = {
+      zone_red: 'rgba(215, 52, 42, 0.17)',
+      zone_yellow: 'rgba(232, 178, 48, 0.15)',
+      helipad: 'rgba(46, 214, 108, 0.20)',
+      railcar: '#5e463b',
+      watchtower: '#d49d35',
+      building: '#39474d',
+      barrier: '#6d8088'
+    };
+    const strokeMap: Partial<Record<MinimapRect['kind'], string>> = {
+      helipad: 'rgba(65, 240, 128, 0.72)'
+    };
+    minimapFeatures.push({
+      type: 'rect',
+      x: rect.x,
+      z: rect.z,
+      w: rect.w,
+      h: rect.h,
+      angle: rect.angle,
+      kind: rect.kind,
+      fill: fillMap[rect.kind],
+      stroke: strokeMap[rect.kind],
+      lineWidth: rect.kind === 'helipad' ? 1.3 : undefined,
+      label,
+      labelColor: rect.kind === 'helipad' ? 'rgba(240, 210, 78, 0.92)' : undefined
+    });
+  };
+
+  // Highlight zones on radar
+  addMinimapRect({ x: -4, z: -32, w: 54, h: 24, kind: 'zone_red' });
+  addMinimapRect({ x: -2, z: 32, w: 52, h: 24, kind: 'zone_yellow' });
+  addMinimapRect({ x: 40, z: 0, w: 22, h: 22, kind: 'helipad' }, 'H');
+  minimapFeatures.push({
+    type: 'rect',
+    x: -2,
+    z: 0,
+    w: 10,
+    h: 8,
+    kind: 'corridor',
+    fill: 'rgba(54, 214, 184, 0.14)',
+    stroke: 'rgba(54, 214, 184, 0.55)',
+    lineWidth: 1,
+    label: 'HUB',
+    labelColor: 'rgba(130, 242, 224, 0.85)'
+  });
+
+  const registerStaticCollider = (box: StaticBoxCollider, minimapKind?: MinimapRect['kind']): number => {
+    const idx = physics.addStaticBoxCollider(box);
+    if (minimapKind) {
+      addMinimapRect({
+        x: box.cx,
+        z: box.cz,
+        w: box.hx * 2,
+        h: box.hz * 2,
+        angle: box.yaw,
+        kind: minimapKind
+      });
+    }
+    return idx;
+  };
+
+  // =========================================================================
+  // 1. FLOORS: Interior Clinical Hospital Tiles (1 DC) + East Ambulance Courtyard (1 DC)
+  // =========================================================================
+  const interiorFloorGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(80, 92)));
+  interiorFloorGeom.rotateX(-Math.PI / 2);
+  interiorFloorGeom.translate(-15, 0, 0);
+  const interiorFloorMesh = new THREE.Mesh(interiorFloorGeom, clinicalFloorMat);
+  interiorFloorMesh.receiveShadow = true;
+  interiorFloorMesh.name = 'Ward5_ClinicalFloor';
+  interiorFloorMesh.updateMatrixWorld(true);
+  group.add(interiorFloorMesh);
+  physics.registerBVHMesh(interiorFloorMesh);
+  navMeshes.push(interiorFloorMesh);
+
+  const courtyardGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(34, 92)));
+  courtyardGeom.rotateX(-Math.PI / 2);
+  courtyardGeom.translate(40, 0, 0);
+  const courtyardMesh = new THREE.Mesh(courtyardGeom, courtyardAsphaltMat);
+  courtyardMesh.receiveShadow = true;
+  courtyardMesh.name = 'Ward5_CourtyardFloor';
+  courtyardMesh.updateMatrixWorld(true);
+  group.add(courtyardMesh);
+  physics.registerBVHMesh(courtyardMesh);
+  navMeshes.push(courtyardMesh);
+
+  // Structural merge buckets
+  const clinicalWallParts: THREE.BufferGeometry[] = [];
+  const concreteParts: THREE.BufferGeometry[] = [];
+  const roofParts: THREE.BufferGeometry[] = [];
+  const steelParts: THREE.BufferGeometry[] = [];
+  const glassParts: THREE.BufferGeometry[] = [];
+  const monitorParts: THREE.BufferGeometry[] = [];
+
+  // =========================================================================
+  // 2. PERIMETER CONTAINMENT WALLS (110m x 90m)
+  // =========================================================================
+  const perimWalls: Array<[number, number, number, number, number, number]> = [
+    [110, 4.6, 1.2, 0, 2.3, -45],
+    [110, 4.6, 1.2, 0, 2.3, 45],
+    [1.2, 4.6, 90, -55, 2.3, 0],
+    [1.2, 4.6, 90, 55, 2.3, 0]
+  ];
+  for (const [w, h, d, x, y, z] of perimWalls) {
+    concreteParts.push(makePositionedBox(w, h, d, x, y, z));
+  }
+  for (let px = -48; px <= 48; px += 16) {
+    concreteParts.push(makePositionedBox(1.1, 5.0, 1.6, px, 2.5, -44.6));
+    concreteParts.push(makePositionedBox(1.1, 5.0, 1.6, px, 2.5, 44.6));
+  }
+
+  // =========================================================================
+  // 3. ZONE A: WEST TRIAGE & OBSERVATION BAY (Player Spawn)
+  // =========================================================================
+  const westTriageWalls: Array<[number, number, number, number, number, number]> = [
+    // North & South observation room walls
+    [22, 4.2, 1.0, -42, 2.1, -18],
+    [22, 4.2, 1.0, -42, 2.1, 18],
+    // East shattered observation glass bulkhead along x = -30 with twin wide doorways & breached center bay
+    [1.0, 4.2, 4.0, -30, 2.1, -16],
+    [1.0, 1.15, 4.4, -30, 0.575, -5.6], // Low wall below shattered glass north window
+    [1.0, 1.15, 4.4, -30, 0.575, 5.6],  // Low wall below shattered glass south window
+    [1.0, 4.2, 4.0, -30, 2.1, 16]
+  ];
+  for (const [w, h, d, x, y, z] of westTriageWalls) {
+    clinicalWallParts.push(makePositionedBox(w, h, d, x, y, z));
+    registerStaticCollider(
+      { cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2, isWaistHigh: h < 1.3 },
+      h < 1.3 ? 'barrier' : 'building'
+    );
+  }
+  // Shattered safety glass panes & steel mullions framing the observation room windows
+  glassParts.push(
+    makePositionedBox(0.12, 1.6, 1.8, -30, 2.2, -6.4),
+    makePositionedBox(0.12, 1.1, 1.2, -30, 1.85, -4.4),
+    makePositionedBox(0.12, 1.5, 1.7, -30, 2.15, 6.4),
+    makePositionedBox(0.12, 1.0, 1.3, -30, 1.8, 4.4)
+  );
+  steelParts.push(
+    makePositionedBox(0.24, 4.35, 0.24, -30, 2.175, -3.5),
+    makePositionedBox(0.24, 4.35, 0.24, -30, 2.175, 3.5),
+    makePositionedBox(0.32, 0.35, 36, -30, 4.35, 0),
+    // Vertical gantry brackets anchoring rooftop signage cleanly above doorway clearance
+    makePositionedBox(0.2, 0.36, 0.2, -30.15, 4.56, -2.5),
+    makePositionedBox(0.2, 0.36, 0.2, -30.15, 4.56, 2.5)
+  );
+  // Roof overhang over West Triage annex (cutaway!)
+  roofParts.push(makePositionedBox(22, 0.32, 36, -42, 4.35, 0));
+
+  // Biohazard Parapet Gantry Sign mounted neatly above Observation Arch roofline (y = 4.625..5.875m; 1 DC, TOP/ISO cutaway)
+  const signTex = trackTex(createWard5SignTexture());
+  const signMat = trackMat(
+    createCutawayStandardMaterial(
+      {
+        map: signTex,
+        emissive: 0x16443d,
+        emissiveIntensity: 0.45,
+        roughness: 0.48,
+        metalness: 0.22
+      },
+      useNodeMaterials
+    )
+  );
+  const signGeom = trackGeom(ensureUV1(new THREE.BoxGeometry(0.24, 1.25, 6.2)));
+  const signMesh = new THREE.Mesh(signGeom, signMat);
+  signMesh.position.set(-30.15, 5.25, 0);
+  signMesh.name = 'Ward5_EntryGantrySign';
+  group.add(signMesh);
+
+  // =========================================================================
+  // 4. ZONE B: CENTRAL GLASS NURSE STATION FIGURE-8 LOOP
+  // =========================================================================
+  // Central Nurse Station Hub at (-2, 0): waist-high counters on West & East sides (vaultable!)
+  // plus 4 corner structural columns + shattered upper glass screens + glowing clinical monitors.
+  const nurseCounters: Array<[number, number, number, number, number, number]> = [
+    [0.85, 1.12, 6.4, -7, 0.56, 0], // West waist-high triage counter
+    [0.85, 1.12, 6.4, 3, 0.56, 0],  // East waist-high triage counter
+    [2.8, 1.12, 0.85, -5.2, 0.56, -4.0], // NW desk corner
+    [2.8, 1.12, 0.85, 1.2, 0.56, -4.0],  // NE desk corner
+    [2.8, 1.12, 0.85, -5.2, 0.56, 4.0],  // SW desk corner
+    [2.8, 1.12, 0.85, 1.2, 0.56, 4.0]    // SE desk corner
+  ];
+  for (const [w, h, d, x, y, z] of nurseCounters) {
+    concreteParts.push(makePositionedBox(w, h, d, x, y, z));
+    registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2, isWaistHigh: true }, 'barrier');
+  }
+  // Vault links across West & East nurse station counters for agile Infected!
+  vaultLinks.push(
+    { start: [-9.2, 0.1, 0], end: [-4.8, 0.1, 0], kind: 'vault', radius: 1.35 },
+    { start: [0.8, 0.1, 0], end: [5.2, 0.1, 0], kind: 'vault', radius: 1.35 }
+  );
+  // Cover nodes around Central Nurse Station hub
+  coverNodes.push(
+    { position: new THREE.Vector3(-8.2, 0, -1.6), normal: new THREE.Vector3(-1, 0, 0), isWaistHigh: true },
+    { position: new THREE.Vector3(-8.2, 0, 1.6), normal: new THREE.Vector3(-1, 0, 0), isWaistHigh: true },
+    { position: new THREE.Vector3(4.2, 0, -1.6), normal: new THREE.Vector3(1, 0, 0), isWaistHigh: true },
+    { position: new THREE.Vector3(4.2, 0, 1.6), normal: new THREE.Vector3(1, 0, 0), isWaistHigh: true },
+    { position: new THREE.Vector3(-5.2, 0, -5.2), normal: new THREE.Vector3(0, 0, -1), isWaistHigh: true },
+    { position: new THREE.Vector3(1.2, 0, 5.2), normal: new THREE.Vector3(0, 0, 1), isWaistHigh: true }
+  );
+
+  // Corner columns + overhead ring beam + shattered nurse-station glass panels + glowing medical monitors
+  for (const [cx, cz] of [[-7, -4], [3, -4], [-7, 4], [3, 4]]) {
+    clinicalWallParts.push(makePositionedBox(0.95, 4.2, 0.95, cx, 2.1, cz));
+    registerStaticCollider({ cx, cy: 2.1, cz, hx: 0.48, hy: 2.1, hz: 0.48 });
+  }
+  steelParts.push(
+    makePositionedBox(10.6, 0.35, 0.35, -2, 4.05, -4),
+    makePositionedBox(10.6, 0.35, 0.35, -2, 4.05, 4),
+    makePositionedBox(0.35, 0.35, 8.4, -7, 4.05, 0),
+    makePositionedBox(0.35, 0.35, 8.4, 3, 4.05, 0)
+  );
+  glassParts.push(
+    makePositionedBox(0.1, 1.25, 2.1, -7, 2.05, -1.8),
+    makePositionedBox(0.1, 0.95, 1.8, 3, 1.9, 1.9),
+    makePositionedBox(2.0, 1.2, 0.1, -5.2, 2.0, -4.0),
+    makePositionedBox(2.0, 1.2, 0.1, 1.2, 2.0, 4.0)
+  );
+  monitorParts.push(
+    makePositionedBox(0.28, 0.55, 0.95, -6.3, 1.48, -1.8),
+    makePositionedBox(0.28, 0.55, 0.95, -6.3, 1.48, 1.8),
+    makePositionedBox(0.28, 0.55, 0.95, 2.3, 1.48, 0),
+    makePositionedBox(0.9, 0.52, 0.25, -5.2, 1.45, -3.3)
+  );
+
+  // Figure-8 Loop Structural Wing Columns & Triage Dividers (left & right loops around central hub)
+  const loopPillars: Array<[number, number, number, number, number, number]> = [
+    [1.6, 4.2, 1.6, -18, 2.1, -9],
+    [1.6, 4.2, 1.6, -18, 2.1, 9],
+    [1.6, 4.2, 1.6, 13, 2.1, -9],
+    [1.6, 4.2, 1.6, 13, 2.1, 9],
+    // Partial clinical room partition baffles creating figure-8 flanks with wide sightlines
+    [6.5, 3.8, 0.9, -18, 1.9, 0],
+    [5.5, 3.8, 0.9, 13, 1.9, 0]
+  ];
+  for (const [w, h, d, x, y, z] of loopPillars) {
+    clinicalWallParts.push(makePositionedBox(w, h, d, x, y, z));
+    registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
+    coverNodes.push(
+      { position: new THREE.Vector3(x, 0, z - d / 2 - 0.95), normal: new THREE.Vector3(0, 0, -1), isWaistHigh: false },
+      { position: new THREE.Vector3(x, 0, z + d / 2 + 0.95), normal: new THREE.Vector3(0, 0, 1), isWaistHigh: false }
+    );
+  }
+
+  // =========================================================================
+  // 5. ZONE C: NORTH MORGUE & QUARANTINE WING (Red Zone — Infected Territory)
+  // =========================================================================
+  // Heavy bulkhead wall along z = -19 with 3 wide doorway breaches at x = -22, x = -2, x = +15
+  const northBulkhead: Array<[number, number, number, number, number, number]> = [
+    [12, 4.2, 1.0, -12, 2.1, -19],
+    [11, 4.2, 1.0, 6.5, 2.1, -19],
+    [6.0, 4.2, 1.0, 21.5, 2.1, -19],
+    // Interior morgue cold-storage dividing walls
+    [1.0, 4.2, 12, -16, 2.1, -38],
+    [1.0, 4.2, 12, 8, 2.1, -38],
+    [1.0, 4.2, 24, -32, 2.1, -32]
+  ];
+  for (const [w, h, d, x, y, z] of northBulkhead) {
+    clinicalWallParts.push(makePositionedBox(w, h, d, x, y, z));
+    registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
+  }
+  // Stainless steel morgue cold-storage locker banks along North wall (z = -43.2)
+  for (const mx of [-24, -4, 15]) {
+    steelParts.push(makePositionedBox(8.2, 2.8, 1.2, mx, 1.4, -43.4));
+    registerStaticCollider({ cx: mx, cy: 1.4, cz: -43.4, hx: 4.1, hy: 1.4, hz: 0.65 });
+  }
+  // Cutaway corridor ceiling slabs over North Morgue
+  roofParts.push(
+    makePositionedBox(56, 0.32, 10, -4, 4.35, -39),
+    makePositionedBox(56, 0.32, 6, -4, 4.35, -22)
+  );
+  for (let tx = -28; tx <= 20; tx += 8) {
+    steelParts.push(makePositionedBox(0.32, 0.42, 25, tx, 4.1, -31));
+  }
+
+  // =========================================================================
+  // 6. ZONE D: SOUTH AEGIS TRIAGE BARRICADE (Yellow Zone + 2 Mezzanine Overlooks)
+  // =========================================================================
+  // Wall along z = +19 with 3 wide tactical checkpoint lanes at x = -21, x = -2, x = +15
+  // Keep segments at 3.2m height so South Mezzanine snipers (eye height y = 5.3m) have clear commanding sightlines!
+  const southBulkhead: Array<[number, number, number, number, number, number]> = [
+    [11, 3.2, 1.0, -11.5, 1.6, 19],
+    [11, 3.2, 1.0, 6.5, 1.6, 19],
+    [6.0, 3.2, 1.0, 21.5, 1.6, 19],
+    [1.0, 4.2, 24, -32, 2.1, 32]
+  ];
+  for (const [w, h, d, x, y, z] of southBulkhead) {
+    clinicalWallParts.push(makePositionedBox(w, h, d, x, y, z));
+    registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
+  }
+
+  // 2 Elevated Mezzanine Security Overlooks (y = 3.8m) with steel ladders & climb off-mesh links!
+  const mezzanineCoords: Array<[number, number]> = [
+    [-14, 33],
+    [14, 33]
+  ];
+  const watchtowerPerches: THREE.Vector3[] = [];
+  for (const [mx, mz] of mezzanineCoords) {
+    watchtowerPerches.push(new THREE.Vector3(mx, 3.8, mz));
+    // Base pad + 4 steel support columns + concrete deck at y = 3.65m (top y = 3.8m)
+    concreteParts.push(makePositionedBox(5.6, 0.35, 4.8, mx, 0.175, mz));
+    for (const [ox, oz] of [[-2.35, -2.0], [2.35, -2.0], [-2.35, 2.0], [2.35, 2.0]]) {
+      steelParts.push(makePositionedBox(0.32, 4.8, 0.32, mx + ox, 2.4, mz + oz));
+    }
+    concreteParts.push(makePositionedBox(5.4, 0.3, 4.6, mx, 3.65, mz));
+    // Waist-high ballistic parapet rails on North/East/West, split South rail for ladder access
+    steelParts.push(makePositionedBox(5.4, 0.98, 0.22, mx, 4.28, mz - 2.18));
+    steelParts.push(makePositionedBox(2.0, 0.98, 0.22, mx - 1.7, 4.28, mz + 2.18));
+    steelParts.push(makePositionedBox(2.0, 0.98, 0.22, mx + 1.7, 4.28, mz + 2.18));
+    steelParts.push(makePositionedBox(0.22, 0.98, 4.6, mx - 2.58, 4.28, mz));
+    steelParts.push(makePositionedBox(0.22, 0.98, 4.6, mx + 2.58, 4.28, mz));
+    roofParts.push(makePositionedBox(5.8, 0.22, 5.0, mx, 6.2, mz));
+
+    // Steel access ladder on South face
+    steelParts.push(makePositionedBox(0.08, 3.85, 0.08, mx - 0.35, 1.925, mz + 2.4));
+    steelParts.push(makePositionedBox(0.08, 3.85, 0.08, mx + 0.35, 1.925, mz + 2.4));
+    for (let rungY = 0.4; rungY <= 3.65; rungY += 0.4) {
+      steelParts.push(makePositionedBox(0.74, 0.06, 0.06, mx, rungY, mz + 2.42));
+    }
+
+    registerStaticCollider({ cx: mx, cy: 1.85, cz: mz, hx: 2.75, hy: 1.85, hz: 2.35 }, 'watchtower');
+    vaultLinks.push({
+      start: [mx, 0.1, mz + 3.45],
+      end: [mx, 3.8, mz + 0.3],
+      kind: 'climb',
+      radius: 1.5
+    });
+  }
+
+  // =========================================================================
+  // 7. ZONE E: EAST HOSPITAL FACADE & AMBULANCE COURTYARD HELIPAD (Extraction LZ)
+  // =========================================================================
+  // East exterior facade at x = +24 with 3 wide ambulance bay exits (z in [-26,-19], [-4,4], [19,26])
+  const eastFacade: Array<[number, number, number, number, number, number]> = [
+    [1.1, 4.4, 15, 24, 2.2, -36.5],
+    [1.1, 4.4, 13, 24, 2.2, -11.5],
+    [1.1, 4.4, 13, 24, 2.2, 11.5],
+    [1.1, 4.4, 15, 24, 2.2, 36.5]
+  ];
+  for (const [w, h, d, x, y, z] of eastFacade) {
+    clinicalWallParts.push(makePositionedBox(w, h, d, x, y, z));
+    registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
+  }
+  // Ambulance canopy roof extending slightly over main East exit
+  roofParts.push(makePositionedBox(7.5, 0.3, 14, 27.8, 4.35, 0));
+  steelParts.push(
+    makePositionedBox(0.35, 4.35, 0.35, 31.2, 2.175, -6.5),
+    makePositionedBox(0.35, 4.35, 0.35, 31.2, 2.175, 6.5)
+  );
+
+  // Raised concrete Medevac Helipad (20m x 20m centered at (40, 0), top y = 0.35m)
+  concreteParts.push(makePositionedBox(20, 0.35, 20, helipadCenter.x, 0.175, helipadCenter.z));
+
+  // Helipad markings + clinical triage floor guide lines (merged 1 DC)
+  const padMarkMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xe6bc36,
+      emissive: 0x453508,
+      emissiveIntensity: 0.32,
+      roughness: 0.72,
+      metalness: 0.05
+    })
+  );
+  const markParts: THREE.BufferGeometry[] = [
+    // Yellow H on Medevac Helipad
+    makePositionedBox(1.0, 0.04, 7.2, helipadCenter.x - 2.3, 0.37, helipadCenter.z),
+    makePositionedBox(1.0, 0.04, 7.2, helipadCenter.x + 2.3, 0.37, helipadCenter.z),
+    makePositionedBox(4.6, 0.04, 1.0, helipadCenter.x, 0.37, helipadCenter.z),
+    makePositionedBox(17.2, 0.04, 0.42, helipadCenter.x, 0.37, helipadCenter.z - 8.6),
+    makePositionedBox(17.2, 0.04, 0.42, helipadCenter.x, 0.37, helipadCenter.z + 8.6),
+    makePositionedBox(0.42, 0.04, 17.2, helipadCenter.x - 8.6, 0.37, helipadCenter.z),
+    makePositionedBox(0.42, 0.04, 17.2, helipadCenter.x + 8.6, 0.37, helipadCenter.z),
+    // Triage floor guide strips leading from West Observation -> Nurse Hub -> East LZ
+    makePositionedBox(18, 0.02, 0.22, -38, 0.015, -10.5),
+    makePositionedBox(18, 0.02, 0.22, -38, 0.015, 10.5),
+    makePositionedBox(16, 0.02, 0.22, 16, 0.015, 0)
+  ];
+  const padMarksMesh = new THREE.Mesh(trackGeom(mergeAndDispose(markParts, { ensureUv1: false })), padMarkMat);
+  padMarksMesh.receiveShadow = true;
+  group.add(padMarksMesh);
+
+  // =========================================================================
+  // 8. INSTANCED HOSPITAL GURNEYS & SURGICAL TABLES (12 waist-high cover props, 1 DC!)
+  // =========================================================================
+  const gurneySpecs: Array<[number, number, number]> = [
+    [-40, -11, 0.12], [-39, 10, -0.18], [-25, -9, 0.05], [-25, 9, -0.08],
+    [-12, -13, 0.35], [6, -13, -0.25], [-12, 13, -0.2], [7, 13, 0.28],
+    [-24, -31, 0.45], [-6, -29, -0.35], [14, -28, 0.22], [18, 5, Math.PI / 2]
+  ];
+  const gurneyGeom = trackGeom(
+    mergeAndDispose(
+      [
+        // Steel frame legs & caster crossbars
+        applyUniformVertexColor(makePositionedBox(2.2, 0.1, 0.92, 0, 0.72, 0), 0x8ea0a8),
+        applyUniformVertexColor(makePositionedBox(0.1, 0.72, 0.1, -0.95, 0.36, -0.38), 0x73828a),
+        applyUniformVertexColor(makePositionedBox(0.1, 0.72, 0.1, 0.95, 0.36, -0.38), 0x73828a),
+        applyUniformVertexColor(makePositionedBox(0.1, 0.72, 0.1, -0.95, 0.36, 0.38), 0x73828a),
+        applyUniformVertexColor(makePositionedBox(0.1, 0.72, 0.1, 0.95, 0.36, 0.38), 0x73828a),
+        applyUniformVertexColor(makePositionedBox(1.9, 0.08, 0.72, 0, 0.28, 0), 0x627078),
+        // Clinical vinyl mattress pad + side rails
+        applyUniformVertexColor(makePositionedBox(2.12, 0.2, 0.86, 0, 0.88, 0), 0xcfdad6),
+        applyUniformVertexColor(makePositionedBox(1.85, 0.16, 0.06, 0, 1.04, -0.44), 0x9ab0b8),
+        applyUniformVertexColor(makePositionedBox(1.85, 0.16, 0.06, 0, 1.04, 0.44), 0x9ab0b8)
+      ],
+      { ensureUv1: false }
+    )
+  );
+  const gurneyMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.56,
+      metalness: 0.42
+    })
+  );
+  const gurneysInst = new THREE.InstancedMesh(gurneyGeom, gurneyMat, gurneySpecs.length);
+  gurneysInst.castShadow = true;
+  gurneysInst.receiveShadow = true;
+
+  const dummy = new THREE.Object3D();
+  const propProxyParts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < gurneySpecs.length; i++) {
+    const [gx, gz, gry] = gurneySpecs[i];
+    dummy.position.set(gx, 0, gz);
+    dummy.rotation.set(0, gry, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    gurneysInst.setMatrixAt(i, dummy.matrix);
+
+    registerStaticCollider(
+      { cx: gx, cy: 0.56, cz: gz, hx: 1.15, hy: 0.56, hz: 0.5, yaw: gry, isWaistHigh: true },
+      'barrier'
+    );
+    propProxyParts.push(makePositionedBox(2.26, 1.12, 0.98, gx, 0.56, gz, gry));
+
+    const sinY = Math.sin(gry);
+    const cosY = Math.cos(gry);
+    vaultLinks.push({
+      start: [gx - sinY * 1.65, 0.1, gz - cosY * 1.65],
+      end: [gx + sinY * 1.65, 0.1, gz + cosY * 1.65],
+      kind: 'vault',
+      radius: 1.25
+    });
+    coverNodes.push(
+      {
+        position: new THREE.Vector3(gx + sinY * 1.15, 0, gz + cosY * 1.15),
+        normal: new THREE.Vector3(sinY, 0, cosY),
+        isWaistHigh: true
+      },
+      {
+        position: new THREE.Vector3(gx - sinY * 1.15, 0, gz - cosY * 1.15),
+        normal: new THREE.Vector3(-sinY, 0, -cosY),
+        isWaistHigh: true
+      }
+    );
+  }
+  gurneysInst.instanceMatrix.needsUpdate = true;
+  gurneysInst.computeBoundingSphere();
+  group.add(gurneysInst);
+
+  // =========================================================================
+  // 9. INSTANCED AEGIS JERSEY BARRIERS (12 waist-high barricades, 2 DC)
+  // =========================================================================
+  const barrierSpecs: Array<[number, number, number]> = [
+    [-21, 22, 0.12], [-6, 23, 0], [8, 23, -0.08], [18, 22, -0.15],
+    [-4, 30, 0.08], [6, 31, -0.08], [-18, -21, 0.1], [14, -21, -0.12],
+    [28, -9, Math.PI / 2], [28, 9, Math.PI / 2], [32, -16, 0.25], [32, 16, -0.25]
+  ];
+  const barrierGeom = trackGeom(
+    mergeAndDispose([
+      makePositionedBox(3.2, 0.44, 0.8, 0, 0.22, 0),
+      makePositionedBox(3.15, 0.64, 0.4, 0, 0.76, 0)
+    ])
+  );
+  const barriersInst = new THREE.InstancedMesh(barrierGeom, concreteMat, barrierSpecs.length);
+  barriersInst.castShadow = true;
+  barriersInst.receiveShadow = true;
+
+  const hazardTex = trackTex(createHazardStripeTexture());
+  const stripeMat = trackMat(new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.7 }));
+  const stripeGeom = trackGeom(new THREE.BoxGeometry(3.17, 0.16, 0.42));
+  const stripeInst = new THREE.InstancedMesh(stripeGeom, stripeMat, barrierSpecs.length);
+
+  for (let i = 0; i < barrierSpecs.length; i++) {
+    const [bx, bz, bry] = barrierSpecs[i];
+    dummy.position.set(bx, 0, bz);
+    dummy.rotation.set(0, bry, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    barriersInst.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(bx, 0.95, bz);
+    dummy.updateMatrix();
+    stripeInst.setMatrixAt(i, dummy.matrix);
+
+    registerStaticCollider(
+      { cx: bx, cy: 0.55, cz: bz, hx: 1.62, hy: 0.55, hz: 0.42, yaw: bry, isWaistHigh: true },
+      'barrier'
+    );
+    propProxyParts.push(makePositionedBox(3.22, 1.1, 0.82, bx, 0.55, bz, bry));
+
+    const sinY = Math.sin(bry);
+    const cosY = Math.cos(bry);
+    vaultLinks.push({
+      start: [bx - sinY * 1.75, 0.1, bz - cosY * 1.75],
+      end: [bx + sinY * 1.75, 0.1, bz + cosY * 1.75],
+      kind: 'vault',
+      radius: 1.3
+    });
+    coverNodes.push(
+      {
+        position: new THREE.Vector3(bx + sinY * 1.05, 0, bz + cosY * 1.05),
+        normal: new THREE.Vector3(sinY, 0, cosY),
+        isWaistHigh: true
+      },
+      {
+        position: new THREE.Vector3(bx - sinY * 1.05, 0, bz - cosY * 1.05),
+        normal: new THREE.Vector3(-sinY, 0, -cosY),
+        isWaistHigh: true
+      }
+    );
+  }
+  barriersInst.instanceMatrix.needsUpdate = true;
+  barriersInst.computeBoundingSphere();
+  stripeInst.instanceMatrix.needsUpdate = true;
+  stripeInst.computeBoundingSphere();
+  group.add(barriersInst, stripeInst);
+
+  // =========================================================================
+  // 10. WRECKED TRIAGE AMBULANCES (2 full-height cover vehicles, 1 DC!)
+  // =========================================================================
+  const ambulanceSpecs: Array<[number, number, number]> = [
+    [-2, 39.5, 0.18],
+    [35, -28, -0.45]
+  ];
+  const ambulanceGeom = trackGeom(
+    mergeAndDispose(
+      [
+        // Box cargo medical module + cab + red medical stripe + wheels
+        applyUniformVertexColor(makePositionedBox(2.45, 2.05, 3.85, 0, 1.48, -0.55), 0xcbd2d4),
+        applyUniformVertexColor(makePositionedBox(2.5, 0.28, 3.88, 0, 1.45, -0.55), 0xb82822),
+        applyUniformVertexColor(makePositionedBox(2.25, 1.45, 1.85, 0, 1.18, 2.2), 0xb9c2c6),
+        applyUniformVertexColor(makePositionedBox(2.05, 0.62, 0.9, 0, 1.52, 2.35), 0x263842),
+        applyUniformVertexColor(makePositionedBox(1.4, 0.2, 0.35, 0, 2.58, 0.9), 0xdd2c24),
+        applyUniformVertexColor(makePositionedCylinder(0.42, 0.42, 0.34, 10, -1.16, 0.42, 1.8, 0, Math.PI / 2), 0x222528),
+        applyUniformVertexColor(makePositionedCylinder(0.42, 0.42, 0.34, 10, 1.16, 0.42, 1.8, 0, Math.PI / 2), 0x222528),
+        applyUniformVertexColor(makePositionedCylinder(0.42, 0.42, 0.34, 10, -1.16, 0.42, -1.65, 0, Math.PI / 2), 0x222528),
+        applyUniformVertexColor(makePositionedCylinder(0.42, 0.42, 0.34, 10, 1.16, 0.42, -1.65, 0, Math.PI / 2), 0x222528)
+      ],
+      { ensureUv1: false }
+    )
+  );
+  const ambulanceMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.62,
+      metalness: 0.32
+    })
+  );
+  const ambulancesInst = new THREE.InstancedMesh(ambulanceGeom, ambulanceMat, ambulanceSpecs.length);
+  ambulancesInst.castShadow = true;
+  ambulancesInst.receiveShadow = true;
+  for (let i = 0; i < ambulanceSpecs.length; i++) {
+    const [ax, az, ary] = ambulanceSpecs[i];
+    dummy.position.set(ax, 0, az);
+    dummy.rotation.set(0, ary, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    ambulancesInst.setMatrixAt(i, dummy.matrix);
+
+    registerStaticCollider({ cx: ax, cy: 1.25, cz: az, hx: 1.32, hy: 1.25, hz: 2.95, yaw: ary }, 'railcar');
+    propProxyParts.push(makePositionedBox(2.55, 2.5, 5.8, ax, 1.25, az, ary));
+
+    const cosY = Math.cos(ary);
+    const sinY = Math.sin(ary);
+    coverNodes.push(
+      {
+        position: new THREE.Vector3(ax + cosY * 2.05, 0, az - sinY * 2.05),
+        normal: new THREE.Vector3(cosY, 0, -sinY),
+        isWaistHigh: false
+      },
+      {
+        position: new THREE.Vector3(ax - cosY * 2.05, 0, az + sinY * 2.05),
+        normal: new THREE.Vector3(-cosY, 0, sinY),
+        isWaistHigh: false
+      }
+    );
+  }
+  ambulancesInst.instanceMatrix.needsUpdate = true;
+  ambulancesInst.computeBoundingSphere();
+  group.add(ambulancesInst);
+
+  // Register combined static prop collision proxy (gurneys + barriers + ambulances -> 0 DC!)
+  const propsCollisionProxy = new THREE.Mesh(
+    mergeAndDispose(propProxyParts, { ensureUv1: false, nonIndexed: true })
+  );
+  propsCollisionProxy.name = 'Ward5_PropsCollisionProxy';
+  propsCollisionProxy.updateMatrixWorld(true);
+  physics.registerBVHMesh(propsCollisionProxy);
+  navMeshes.push(propsCollisionProxy);
+  orphanProxyMeshes.push(propsCollisionProxy);
+
+  // =========================================================================
+  // 11. DESTRUCTIBLES: 8 EXPLOSIVE OXYGEN/BIO-FUEL CANISTERS + 8 MEDICAL CRATES (2 DC)
+  // =========================================================================
+  const canisterCoords: Array<[number, number]> = [
+    [-34, -12], [-22, -14], [-10, -24], [8, -28],
+    [16, -8], [-12, 26], [10, 27], [30, 3]
+  ];
+  const canisterGeom = trackGeom(
+    mergeAndDispose([
+      makePositionedCylinder(0.32, 0.34, 1.04, 10, 0, 0.52, 0),
+      makePositionedCylinder(0.14, 0.24, 0.16, 8, 0, 1.1, 0)
+    ])
+  );
+  const canistersInst = new THREE.InstancedMesh(canisterGeom, rustCanisterMat, canisterCoords.length);
+  canistersInst.receiveShadow = true;
+
+  const destructNavParts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < canisterCoords.length; i++) {
+    const [cx, cz] = canisterCoords[i];
+    dummy.position.set(cx, 0, cz);
+    dummy.rotation.set(0, i * 0.7, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    canistersInst.setMatrixAt(i, dummy.matrix);
+    canistersInst.setColorAt(i, _sColor.setHex(i % 2 === 0 ? 0xd02e24 : 0xb83824));
+
+    const colliderIndex = registerStaticCollider({
+      cx,
+      cy: 0.56,
+      cz,
+      hx: 0.38,
+      hy: 0.56,
+      hz: 0.38,
+      isWaistHigh: true,
+      label: `ward5_canister_${i}`
+    });
+
+    const id = `ward5_canister_${i}`;
+    const prop: DestructibleProp = {
+      id,
+      kind: 'barrel',
+      position: new THREE.Vector3(cx, 0.56, cz),
+      radius: 0.44,
+      height: 1.16,
+      hp: 35,
+      maxHp: 35,
+      alive: true,
+      instanceIndex: i,
+      mesh: canistersInst,
+      colliderIndex,
+      explosive: true,
+      blastRadius: 6.2,
+      blastDamage: 185
+    };
+    destructibles.push(prop);
+    destructibleById.set(id, prop);
+
+    const rawBox = makePositionedBox(0.76, 1.16, 0.76, cx, 0.58, cz);
+    const niBox = rawBox.toNonIndexed();
+    rawBox.dispose();
+    const bvh = new THREE.Mesh(niBox);
+    bvh.userData.destructibleId = id;
+    bvh.updateMatrixWorld(true);
+    physics.registerBVHMesh(bvh);
+    destructibleBvhById.set(id, bvh);
+    orphanProxyMeshes.push(bvh);
+
+    destructNavParts.push(makePositionedBox(0.8, 1.16, 0.8, cx, 0.58, cz));
+  }
+  canistersInst.instanceMatrix.needsUpdate = true;
+  if (canistersInst.instanceColor) canistersInst.instanceColor.needsUpdate = true;
+  canistersInst.computeBoundingSphere();
+  group.add(canistersInst);
+
+  const crateCoords: Array<[number, number, number]> = [
+    [-46, -12, 0.15], [-46, 12, -0.2], [-22, -36, 0.2], [2, -33, -0.1],
+    [18, -16, 0.3], [-22, 30, 0.1], [20, 32, -0.25], [34, 10, 0.2]
+  ];
+  const crateGeom = trackGeom(ensureUV1(new THREE.BoxGeometry(1.35, 0.98, 1.05)));
+  const cratesInst = new THREE.InstancedMesh(crateGeom, medCrateMat, crateCoords.length);
+  cratesInst.castShadow = true;
+  cratesInst.receiveShadow = true;
+
+  for (let i = 0; i < crateCoords.length; i++) {
+    const [cx, cz, cry] = crateCoords[i];
+    dummy.position.set(cx, 0.49, cz);
+    dummy.rotation.set(0, cry, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    cratesInst.setMatrixAt(i, dummy.matrix);
+
+    const colliderIndex = registerStaticCollider({
+      cx,
+      cy: 0.49,
+      cz,
+      hx: 0.7,
+      hy: 0.49,
+      hz: 0.56,
+      yaw: cry,
+      isWaistHigh: true,
+      label: `ward5_crate_${i}`
+    });
+
+    const id = `ward5_crate_${i}`;
+    const prop: DestructibleProp = {
+      id,
+      kind: 'crate',
+      position: new THREE.Vector3(cx, 0.49, cz),
+      radius: 0.84,
+      height: 0.98,
+      hp: 50,
+      maxHp: 50,
+      alive: true,
+      instanceIndex: i,
+      mesh: cratesInst,
+      colliderIndex,
+      explosive: false
+    };
+    destructibles.push(prop);
+    destructibleById.set(id, prop);
+
+    const rawBox = makePositionedBox(1.38, 1.0, 1.08, cx, 0.5, cz, cry);
+    const niBox = rawBox.toNonIndexed();
+    rawBox.dispose();
+    const bvh = new THREE.Mesh(niBox);
+    bvh.userData.destructibleId = id;
+    bvh.updateMatrixWorld(true);
+    physics.registerBVHMesh(bvh);
+    destructibleBvhById.set(id, bvh);
+    orphanProxyMeshes.push(bvh);
+
+    destructNavParts.push(makePositionedBox(1.4, 1.0, 1.1, cx, 0.5, cz, cry));
+  }
+  cratesInst.instanceMatrix.needsUpdate = true;
+  cratesInst.computeBoundingSphere();
+  group.add(cratesInst);
+
+  const destructNavProxy = new THREE.Mesh(
+    mergeAndDispose(destructNavParts, { ensureUv1: false, nonIndexed: true })
+  );
+  destructNavProxy.name = 'Ward5_DestructNavProxy';
+  destructNavProxy.updateMatrixWorld(true);
+  navMeshes.push(destructNavProxy);
+  orphanProxyMeshes.push(destructNavProxy);
+
+  // =========================================================================
+  // 12. EMISSIVE BEACONS, CLINICAL MONITORS & 5 SHOOTABLE EMERGENCY FLOODLIGHTS
+  // =========================================================================
+  const greenBeaconMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x22e868,
+      emissive: 0x1ee660,
+      emissiveIntensity: 2.0,
+      roughness: 0.35
+    })
+  );
+  const greenBeaconParts: THREE.BufferGeometry[] = [];
+  const helipadHaloPositions: Array<[number, number, number]> = [];
+  for (let bx = -9.0; bx <= 9.0; bx += 6) {
+    for (const bz of [-9.0, 9.0]) {
+      const gx = helipadCenter.x + bx;
+      const gz = helipadCenter.z + bz;
+      greenBeaconParts.push(makePositionedCylinder(0.14, 0.18, 0.12, 8, gx, 0.41, gz));
+      helipadHaloPositions.push([gx, 0.49, gz]);
+    }
+  }
+  const greenBeaconsMesh = new THREE.Mesh(
+    trackGeom(mergeAndDispose(greenBeaconParts, { ensureUv1: false })),
+    greenBeaconMat
+  );
+  group.add(greenBeaconsMesh);
+  beaconMeshes.push(greenBeaconsMesh);
+
+  const redBeaconMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xff2820,
+      emissive: 0xff1e16,
+      emissiveIntensity: 2.4,
+      roughness: 0.25
+    })
+  );
+  const redStrobePositions: Array<[number, number, number]> = [
+    [-22, 3.8, -18.4],
+    [14, 3.8, -18.4],
+    [-4, 3.8, -36],
+    [-29.4, 3.8, -11],
+    [-29.4, 3.8, 11]
+  ];
+  const redBeaconParts: THREE.BufferGeometry[] = [];
+  for (const [rx, ry, rz] of redStrobePositions) {
+    const sg = new THREE.SphereGeometry(0.22, 8, 8);
+    sg.translate(rx, ry, rz);
+    redBeaconParts.push(sg);
+  }
+  const redBeaconsMesh = new THREE.Mesh(
+    trackGeom(mergeAndDispose(redBeaconParts, { ensureUv1: false })),
+    redBeaconMat
+  );
+  group.add(redBeaconsMesh);
+  beaconMeshes.push(redBeaconsMesh);
+
+  const cyanMonitorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x36d6b8,
+      emissive: 0x26bfa4,
+      emissiveIntensity: 1.85,
+      roughness: 0.2
+    })
+  );
+  const cyanMonitorsMesh = new THREE.Mesh(
+    trackGeom(mergeAndDispose(monitorParts, { ensureUv1: false })),
+    cyanMonitorMat
+  );
+  group.add(cyanMonitorsMesh);
+
+  // 5 Shootable Overhead Emergency Fluorescent / Floodlight Fixtures
+  const lightSpecs: Array<[number, number, number, number]> = [
+    [-14, 4.2, -8, 0xb8f0f8],  // NW Nurse loop cold fluorescent
+    [10, 4.2, 8, 0xb8f0f8],    // SE Nurse loop cold fluorescent
+    [-4, 4.2, -30, 0xff8c7a],  // North Morgue quarantine emergency flood
+    [0, 4.2, 25, 0xffe0a8],    // South Aegis barricade floodlight
+    [32, 7.6, -12, 0xcce8ff]   // East Courtyard medevac approach pole flood
+  ];
+  const lampHeadMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xeafaff }));
+  const lampHeadGeom = trackGeom(new THREE.BoxGeometry(1.5, 0.2, 0.42));
+  const lampHeadInst = new THREE.InstancedMesh(lampHeadGeom, lampHeadMat, lightSpecs.length);
+
+  const coldBeamMat = trackMat(createVolumetricBeamMaterial(0xb4ecf8, 0.2, useNodeMaterials));
+  const redBeamMat = trackMat(createVolumetricBeamMaterial(0xff7260, 0.22, useNodeMaterials));
+  const warmBeamMat = trackMat(createVolumetricBeamMaterial(0xffdfa6, 0.22, useNodeMaterials));
+
+  const interiorConeGeom = trackGeom(new THREE.CylinderGeometry(0.45, 3.6, 4.15, 16, 1, true));
+  interiorConeGeom.translate(0, -2.075, 0);
+  const courtyardConeGeom = trackGeom(new THREE.CylinderGeometry(0.52, 5.2, 7.6, 18, 1, true));
+  courtyardConeGeom.translate(0, -3.8, 0);
+
+  // Courtyard floodlight pole
+  steelParts.push(
+    makePositionedCylinder(0.13, 0.2, 7.7, 8, 32, 3.85, -12),
+    makePositionedBox(1.7, 0.2, 0.3, 32, 7.68, -12)
+  );
+
+  const HELIPAD_HALO_OFFSET = 0; // 8 slots [0..7]
+  const LAMP_HALO_OFFSET = helipadHaloPositions.length; // 5 slots [8..12]
+  const RED_STROBE_OFFSET = LAMP_HALO_OFFSET + lightSpecs.length; // 5 slots [13..17]
+  const HUB_GLOW_OFFSET = RED_STROBE_OFFSET + redStrobePositions.length; // 1 slot [18]
+  const CHOPPER_GLOW_OFFSET = HUB_GLOW_OFFSET + 1; // 4 slots [19..22]
+  const TOTAL_GLOW_INSTANCES = CHOPPER_GLOW_OFFSET + 4;
+
+  for (let i = 0; i < lightSpecs.length; i++) {
+    const [lx, ly, lz, colHex] = lightSpecs[i];
+    if (ly < 5) {
+      steelParts.push(makePositionedBox(1.7, 0.14, 0.48, lx, ly + 0.12, lz));
+    }
+
+    dummy.position.set(lx, ly, lz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    lampHeadInst.setMatrixAt(i, dummy.matrix);
+
+    const beamMat = colHex === 0xff8c7a ? redBeamMat : colHex === 0xffe0a8 ? warmBeamMat : coldBeamMat;
+    const beamGeom = ly > 5 ? courtyardConeGeom : interiorConeGeom;
+    const beamMesh = new THREE.Mesh(beamGeom, beamMat);
+    beamMesh.position.set(lx, ly, lz);
+    beamMesh.name = `Ward5_EmergencyBeam_${i}`;
+    group.add(beamMesh);
+
+    const lightId = `ward5_light_${i}`;
+    const light: ShootableLight = {
+      id: lightId,
+      position: new THREE.Vector3(lx, ly, lz),
+      alive: true,
+      beamMesh,
+      haloIndex: LAMP_HALO_OFFSET + i,
+      radius: 1.2
+    };
+    shootableLights.push(light);
+    lightById.set(lightId, light);
+    lightIndexById.set(lightId, i);
+  }
+  lampHeadInst.instanceMatrix.needsUpdate = true;
+  lampHeadInst.computeBoundingSphere();
+  group.add(lampHeadInst);
+
+  // =========================================================================
+  // 13. POOLED BILLBOARDS: ADDITIVE GLOWS (1 DC) + CRYO MORGUE MIST (1 DC)
+  // =========================================================================
+  const billboardGeom = trackGeom(createIsotropicBillboardGeometry());
+  const glowTex = trackTex(createRadialGlowTexture('rgba(255,255,255,0.96)', 'rgba(215,245,255,0.20)'));
+  const glowFlameMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      map: glowTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    })
+  );
+  const glowFlameInst = new THREE.InstancedMesh(billboardGeom, glowFlameMat, TOTAL_GLOW_INSTANCES);
+  glowFlameInst.name = 'Ward5_PooledGlowBillboards';
+  glowFlameInst.frustumCulled = false;
+
+  for (let i = 0; i < helipadHaloPositions.length; i++) {
+    glowFlameInst.setColorAt(HELIPAD_HALO_OFFSET + i, _sColor.setHex(0x32ff76));
+  }
+  for (let i = 0; i < lightSpecs.length; i++) {
+    glowFlameInst.setColorAt(LAMP_HALO_OFFSET + i, _sColor.setHex(lightSpecs[i][3]));
+  }
+  for (let i = 0; i < redStrobePositions.length; i++) {
+    glowFlameInst.setColorAt(RED_STROBE_OFFSET + i, _sColor.setHex(0xff2c20));
+  }
+  glowFlameInst.setColorAt(HUB_GLOW_OFFSET, _sColor.setHex(0x36d6b8));
+  glowFlameInst.setColorAt(CHOPPER_GLOW_OFFSET, _sColor.setHex(0xff3b2f));
+  glowFlameInst.setColorAt(CHOPPER_GLOW_OFFSET + 1, _sColor.setHex(0xff2218));
+  glowFlameInst.setColorAt(CHOPPER_GLOW_OFFSET + 2, _sColor.setHex(0x22ff66));
+  glowFlameInst.setColorAt(CHOPPER_GLOW_OFFSET + 3, _sColor.setHex(0xff8438));
+  if (glowFlameInst.instanceColor) glowFlameInst.instanceColor.needsUpdate = true;
+  group.add(glowFlameInst);
+
+  // Cold cryo-vent mist plumes in North Morgue & broken steam pipes (1 DC)
+  const cryoVents: Array<[number, number]> = [
+    [-24, -40], [-4, -40], [15, -40], [-28, -2], [18, -14]
+  ];
+  const MIST_PUFFS_PER_VENT = 3;
+  const mistTex = trackTex(createCryoMistTexture());
+  const mistMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      map: mistTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    })
+  );
+  const steamMistInst = new THREE.InstancedMesh(billboardGeom, mistMat, cryoVents.length * MIST_PUFFS_PER_VENT);
+  steamMistInst.name = 'Ward5_PooledCryoMist';
+  steamMistInst.frustumCulled = false;
+  group.add(steamMistInst);
+
+  // =========================================================================
+  // 14. MERGED STATIC STRUCTURAL MESHES (5 DC: clinical walls, concrete, roof, steel, glass)
+  // =========================================================================
+  const clinicalWallsMesh = new THREE.Mesh(
+    trackGeom(mergeAndDispose(clinicalWallParts)),
+    clinicalWallCutawayMat
+  );
+  clinicalWallsMesh.castShadow = true;
+  clinicalWallsMesh.receiveShadow = true;
+  clinicalWallsMesh.name = 'Ward5_ClinicalCutawayWalls';
+  clinicalWallsMesh.updateMatrixWorld(true);
+  group.add(clinicalWallsMesh);
+  physics.registerBVHMesh(clinicalWallsMesh);
+  navMeshes.push(clinicalWallsMesh);
+
+  const concreteMesh = new THREE.Mesh(trackGeom(mergeAndDispose(concreteParts)), concreteMat);
+  concreteMesh.castShadow = true;
+  concreteMesh.receiveShadow = true;
+  concreteMesh.name = 'Ward5_ConcreteStructures';
+  concreteMesh.updateMatrixWorld(true);
+  group.add(concreteMesh);
+  physics.registerBVHMesh(concreteMesh);
+  navMeshes.push(concreteMesh);
+
+  const roofMesh = new THREE.Mesh(trackGeom(mergeAndDispose(roofParts)), roofCutawayMat);
+  roofMesh.castShadow = false;
+  roofMesh.receiveShadow = true;
+  roofMesh.name = 'Ward5_CutawayRoofs';
+  roofMesh.updateMatrixWorld(true);
+  group.add(roofMesh);
+  physics.registerBVHMesh(roofMesh);
+
+  const steelMesh = new THREE.Mesh(trackGeom(mergeAndDispose(steelParts)), clinicalSteelMat);
+  steelMesh.castShadow = false;
+  steelMesh.receiveShadow = true;
+  steelMesh.name = 'Ward5_ClinicalSteelInfra';
+  group.add(steelMesh);
+
+  const glassMesh = new THREE.Mesh(trackGeom(mergeAndDispose(glassParts, { ensureUv1: false })), glassMat);
+  glassMesh.name = 'Ward5_ShatteredObservationGlass';
+  group.add(glassMesh);
+
+  // =========================================================================
+  // 15. UH-60 MEDEVAC BLACK HAWK (Compact 4-DC merged assembly!)
+  // =========================================================================
+  const chopperTex = trackTex(createMedevacChopperTexture());
+  const chopperMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: chopperTex,
+      vertexColors: true,
+      color: 0xffffff,
+      roughness: 0.72,
+      metalness: 0.3
+    })
+  );
+  const chopper = buildUH60Helicopter(chopperMat, useNodeMaterials, trackGeom, trackMat);
+  chopper.group.position.set(helipadCenter.x, 38, helipadCenter.z);
+  chopper.group.visible = false;
+  group.add(chopper.group);
+
+  // =========================================================================
+  // 16. TACTICAL SPAWN, OBJECTIVE & SCAVENGE COORDINATES
+  // =========================================================================
+  const playerSpawn = new THREE.Vector3(-44, 0, 0);
+  const zombieSpawns = [
+    new THREE.Vector3(-24, 0, -36),
+    new THREE.Vector3(-10, 0, -38),
+    new THREE.Vector3(3, 0, -37),
+    new THREE.Vector3(16, 0, -34),
+    new THREE.Vector3(-22, 0, -24),
+    new THREE.Vector3(0, 0, -24),
+    new THREE.Vector3(18, 0, -14)
+  ];
+  const humanSpawns = [
+    new THREE.Vector3(-20, 0, 26),
+    new THREE.Vector3(-2, 0, 26),
+    new THREE.Vector3(15, 0, 26),
+    new THREE.Vector3(-8, 0, 39),
+    new THREE.Vector3(8, 0, 39),
+    new THREE.Vector3(30, 0, 22)
+  ];
+  const supplyPoints = [
+    new THREE.Vector3(-39, 0, -6),
+    new THREE.Vector3(-14, 0, -6),
+    new THREE.Vector3(9, 0, -4),
+    new THREE.Vector3(-12, 0, 10),
+    new THREE.Vector3(3, 0, 24),
+    new THREE.Vector3(31, 0, 12)
+  ];
+  const bioDrivePoints = [
+    new THREE.Vector3(-8, 0, -34),
+    new THREE.Vector3(-2, 0, 0),
+    new THREE.Vector3(2, 0, 34)
+  ];
+  const radioLogPoints = [
+    new THREE.Vector3(-44, 0, 12),
+    new THREE.Vector3(-22, 0, -28),
+    new THREE.Vector3(14, 0, -33),
+    new THREE.Vector3(-14, 0, 8),
+    new THREE.Vector3(10, 0, 10),
+    new THREE.Vector3(31, 0, -14)
+  ];
+
+  // =========================================================================
+  // 17. ZERO-ALLOCATION ENVIRONMENT ANIMATION (Flickering fluorescents, red strobes, cryo mist, UH-60)
+  // =========================================================================
+  let lastIsNight = true;
+  let lastExtractionActive = false;
+  let lastAnimatedElapsed = -1;
+
+  const setBillboardMatrix = (
+    inst: THREE.InstancedMesh,
+    index: number,
+    px: number,
+    py: number,
+    pz: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    rotY = 0
+  ) => {
+    _sPos.set(px, py, pz);
+    _sEuler.set(0, rotY, 0);
+    _sQuat.setFromEuler(_sEuler);
+    _sScale.set(sx, sy, sz);
+    _sMat.compose(_sPos, _sQuat, _sScale);
+    inst.setMatrixAt(index, _sMat);
+  };
+
+  const animateEnvironment = (elapsed: number, isNight: boolean, extractionActive: boolean) => {
+    if (elapsed === lastAnimatedElapsed && isNight === lastIsNight && extractionActive === lastExtractionActive) {
+      return;
+    }
+    lastAnimatedElapsed = elapsed;
+
+    const pulse = 0.65 + 0.35 * Math.sin(elapsed * (extractionActive ? 7.5 : 3.2));
+    greenBeaconMat.emissiveIntensity = extractionActive ? 1.6 + pulse * 2.4 : 1.15 + pulse * 0.65;
+    const redStrobeWave = Math.sin(elapsed * 5.6) > 0.25 ? 1.0 : 0.18;
+    redBeaconMat.emissiveIntensity = 0.65 + redStrobeWave * 2.3;
+    cyanMonitorMat.emissiveIntensity = 1.55 + 0.35 * Math.sin(elapsed * 3.1);
+
+    const nightScale = isNight ? 1.25 : 0.92;
+
+    // 1. Helipad perimeter green halos (8 pooled instances)
+    const padScale = (extractionActive ? 1.08 + pulse * 0.52 : 0.92 + pulse * 0.22) * nightScale;
+    for (let i = 0; i < helipadHaloPositions.length; i++) {
+      const h = helipadHaloPositions[i];
+      setBillboardMatrix(glowFlameInst, HELIPAD_HALO_OFFSET + i, h[0], h[1], h[2], padScale, padScale, padScale);
+    }
+
+    // 2. Shootable overhead fluorescent / emergency lamps (subtle survival-horror flicker on fixtures 0 & 2!)
+    const baseLampScale = isNight ? 3.5 : 2.4;
+    for (let i = 0; i < shootableLights.length; i++) {
+      const light = shootableLights[i];
+      const slot = LAMP_HALO_OFFSET + i;
+      if (!light.alive) {
+        glowFlameInst.setMatrixAt(slot, _sZeroMat);
+      } else {
+        let flicker = 1.0;
+        if (i === 0 || i === 2) {
+          const fWave = Math.sin(elapsed * 19.0 + i * 3.7) * Math.cos(elapsed * 7.3 + i);
+          flicker = fWave > 0.72 ? 0.35 : 0.96 + 0.06 * Math.sin(elapsed * 11.0 + i);
+          if (light.beamMesh) {
+            light.beamMesh.visible = flicker > 0.5;
+          }
+        }
+        const s = baseLampScale * flicker;
+        setBillboardMatrix(glowFlameInst, slot, light.position.x, light.position.y + 0.04, light.position.z, s, s, s);
+      }
+    }
+
+    // 3. Quarantine crimson strobe halos (5 pooled instances)
+    const strobeScale = (0.85 + redStrobeWave * 1.45) * nightScale;
+    for (let i = 0; i < redStrobePositions.length; i++) {
+      const r = redStrobePositions[i];
+      setBillboardMatrix(glowFlameInst, RED_STROBE_OFFSET + i, r[0], r[1], r[2], strobeScale, strobeScale, strobeScale);
+    }
+
+    // 4. Central Nurse Station cyan ambient console glow
+    const hubS = (2.6 + 0.22 * Math.sin(elapsed * 2.8)) * nightScale;
+    setBillboardMatrix(glowFlameInst, HUB_GLOW_OFFSET, -2, 1.95, 0, hubS, hubS * 0.7, hubS);
+
+    // 5. Cold cryo-vent mist plumes in Morgue & broken pipes
+    for (let v = 0; v < cryoVents.length; v++) {
+      const [vx, vz] = cryoVents[v];
+      const base = v * MIST_PUFFS_PER_VENT;
+      for (let k = 0; k < MIST_PUFFS_PER_VENT; k++) {
+        const phase = (elapsed * 0.26 + k / MIST_PUFFS_PER_VENT + v * 0.19) % 1.0;
+        const env = Math.sin(phase * Math.PI);
+        const s = (1.1 + phase * 2.0) * env;
+        const px = vx + Math.sin(elapsed * 0.9 + v + k * 1.8) * 0.45;
+        const py = 0.55 + phase * 2.1;
+        const pz = vz + phase * 0.75;
+        setBillboardMatrix(steamMistInst, base + k, px, py, pz, s, s * 0.75, s, phase * 1.4 + k);
+      }
+    }
+
+    // 6. UH-60 Black Hawk pooled nav/strobe/cabin glows (0 extra DC!)
+    if (chopper.group.visible) {
+      chopper.group.updateMatrixWorld();
+      const cs = chopper.strobeMat.opacity > 0.5 ? 1.55 : 0.32;
+      _sWorldPt.set(0, 4.18, -10.2).applyMatrix4(chopper.group.matrixWorld);
+      setBillboardMatrix(glowFlameInst, CHOPPER_GLOW_OFFSET, _sWorldPt.x, _sWorldPt.y, _sWorldPt.z, cs, cs, cs);
+
+      _sWorldPt.set(-2.45, 1.78, 1.0).applyMatrix4(chopper.group.matrixWorld);
+      setBillboardMatrix(glowFlameInst, CHOPPER_GLOW_OFFSET + 1, _sWorldPt.x, _sWorldPt.y, _sWorldPt.z, 0.88, 0.88, 0.88);
+
+      _sWorldPt.set(2.45, 1.78, 1.0).applyMatrix4(chopper.group.matrixWorld);
+      setBillboardMatrix(glowFlameInst, CHOPPER_GLOW_OFFSET + 2, _sWorldPt.x, _sWorldPt.y, _sWorldPt.z, 0.88, 0.88, 0.88);
+
+      _sWorldPt.set(0, 1.45, -0.4).applyMatrix4(chopper.group.matrixWorld);
+      setBillboardMatrix(glowFlameInst, CHOPPER_GLOW_OFFSET + 3, _sWorldPt.x, _sWorldPt.y, _sWorldPt.z, 2.2, 1.5, 2.2);
+    } else {
+      glowFlameInst.setMatrixAt(CHOPPER_GLOW_OFFSET, _sZeroMat);
+      glowFlameInst.setMatrixAt(CHOPPER_GLOW_OFFSET + 1, _sZeroMat);
+      glowFlameInst.setMatrixAt(CHOPPER_GLOW_OFFSET + 2, _sZeroMat);
+      glowFlameInst.setMatrixAt(CHOPPER_GLOW_OFFSET + 3, _sZeroMat);
+    }
+
+    glowFlameInst.instanceMatrix.needsUpdate = true;
+    steamMistInst.instanceMatrix.needsUpdate = true;
+  };
+
+  animateEnvironment(0, true, false);
+
+  const update = (_dt: number, elapsed: number, isNight: boolean): void => {
+    lastIsNight = isNight;
+    animateEnvironment(elapsed, isNight, lastExtractionActive);
+  };
+
+  const updateVisuals = (timeSec: number, chopperAltitude: number, extractionActive: boolean): void => {
+    lastExtractionActive = extractionActive;
+
+    if (extractionActive || chopperAltitude < 34) {
+      chopper.group.visible = true;
+      chopper.group.position.set(
+        helipadCenter.x + Math.sin(timeSec * 0.45) * Math.max(0, (chopperAltitude - 2.5) * 0.2),
+        Math.max(2.0, chopperAltitude),
+        helipadCenter.z + Math.cos(timeSec * 0.38) * Math.max(0, (chopperAltitude - 2.5) * 0.18)
+      );
+      chopper.group.rotation.y = Math.PI * 0.72 + Math.sin(timeSec * 0.6) * 0.06;
+      chopper.group.rotation.z = Math.sin(timeSec * 0.85) * 0.04;
+      chopper.mainRotor.rotation.y = timeSec * 26.0;
+      chopper.tailRotor.rotation.x = timeSec * 38.0;
+      chopper.spotlightCone.rotation.z = Math.sin(timeSec * 1.4) * 0.18;
+      chopper.strobeMat.opacity = Math.sin(timeSec * 8.0) > 0.65 ? 1.0 : 0.15;
+    } else {
+      chopper.group.visible = false;
+    }
+
+    animateEnvironment(timeSec, lastIsNight, extractionActive);
+  };
+
+  // =========================================================================
+  // 18. INTERACTIVE DESTRUCTIBLES & SHOOTABLE LIGHTS
+  // =========================================================================
+  const damageDestructible = (id: string, dmg: number): { destroyed: boolean; prop: DestructibleProp } | null => {
+    const prop = destructibleById.get(id);
+    if (!prop || !prop.alive || dmg <= 0) return null;
+
+    prop.hp = Math.max(0, prop.hp - dmg);
+    if (prop.hp > 0) {
+      return { destroyed: false, prop };
+    }
+
+    prop.alive = false;
+    if (prop.mesh) {
+      prop.mesh.setMatrixAt(prop.instanceIndex, _sZeroMat);
+      prop.mesh.instanceMatrix.needsUpdate = true;
+    }
+    if (prop.colliderIndex !== undefined) {
+      physics.setStaticBoxDisabled(prop.colliderIndex, true);
+    }
+    const bvhProxy = destructibleBvhById.get(id);
+    if (bvhProxy) {
+      physics.unregisterBVHMesh(bvhProxy, true);
+      destructibleBvhById.delete(id);
+    }
+
+    return { destroyed: true, prop };
+  };
+
+  const shatterLight = (id: string): boolean => {
+    const light = lightById.get(id);
+    if (!light || !light.alive) return false;
+
+    light.alive = false;
+    if (light.beamMesh) {
+      light.beamMesh.visible = false;
+    }
+    if (light.haloIndex !== undefined) {
+      glowFlameInst.setMatrixAt(light.haloIndex, _sZeroMat);
+      glowFlameInst.instanceMatrix.needsUpdate = true;
+    }
+    const idx = lightIndexById.get(id);
+    if (idx !== undefined) {
+      lampHeadInst.setMatrixAt(idx, _sZeroMat);
+      lampHeadInst.instanceMatrix.needsUpdate = true;
+    }
+    return true;
+  };
+
+  // =========================================================================
+  // 19. FULL LEAK-FREE ARENA DISPOSAL
+  // =========================================================================
+  let disposed = false;
+  const dispose = (): void => {
+    if (disposed) return;
+    disposed = true;
+
+    physics.unregisterBVHMesh(interiorFloorMesh, false);
+    physics.unregisterBVHMesh(courtyardMesh, false);
+    physics.unregisterBVHMesh(clinicalWallsMesh, false);
+    physics.unregisterBVHMesh(concreteMesh, false);
+    physics.unregisterBVHMesh(roofMesh, false);
+
+    for (let i = 0; i < orphanProxyMeshes.length; i++) {
+      physics.unregisterBVHMesh(orphanProxyMeshes[i], true);
+    }
+    orphanProxyMeshes.length = 0;
+    destructibleBvhById.clear();
+
+    for (let i = 0; i < ownedGeometries.length; i++) {
+      const g = ownedGeometries[i] as THREE.BufferGeometry & { disposeBoundsTree?: () => void };
+      g.disposeBoundsTree?.();
+      g.dispose();
+    }
+    ownedGeometries.length = 0;
+
+    for (let i = 0; i < ownedMaterials.length; i++) {
+      ownedMaterials[i].dispose();
+    }
+    ownedMaterials.length = 0;
+    clearTrackedMaterials();
+
+    for (let i = 0; i < ownedTextures.length; i++) {
+      ownedTextures[i].dispose();
+    }
+    ownedTextures.length = 0;
+
+    group.removeFromParent();
+    group.clear();
+  };
+
+  return {
+    id: 'ward5',
+    name: 'WARD 5: QUARANTINE HOSPITAL',
+    bounds,
+    group,
+    navMeshes,
+    vaultLinks,
+    minimapRects,
+    minimapFeatures,
+    destructibles,
+    shootableLights,
+    coverNodes,
+    playerSpawn,
+    zombieSpawns,
+    humanSpawns,
+    watchtowerPerches,
+    supplyPoints,
+    bioDrivePoints,
+    radioLogPoints,
+    helipadCenter,
+    chopper,
+    beaconMeshes,
+    getGroundHeight,
+    update,
+    updateVisuals,
+    damageDestructible,
+    shatterLight,
+    dispose
+  };
+}
+
+/**
+ * Compact 4-draw-call merged UH-60 Black Hawk (hull + main rotor + tail rotor + Fresnel searchlight).
+ */
+function buildUH60Helicopter(
+  bodyMat: THREE.Material,
+  useNodeMaterials: boolean,
+  trackGeom: <T extends THREE.BufferGeometry>(g: T) => T,
+  trackMat: <T extends THREE.Material>(m: T) => T
+): ArenaChopper {
+  const g = new THREE.Group();
+  g.name = 'MEDEVAC05_UH60_BlackHawk';
+
+  const fuselageParts: THREE.BufferGeometry[] = [
+    applyUniformVertexColor(makePositionedBox(2.9, 2.25, 7.6, 0, 1.5, 0), 0xffffff),
+    applyUniformVertexColor(makePositionedBox(2.2, 1.45, 2.8, 0, 1.15, 4.7), 0xffffff),
+    applyUniformVertexColor(makePositionedBox(1.5, 0.85, 1.4, 0, 0.9, 6.2), 0xffffff),
+    applyUniformVertexColor(makePositionedBox(0.92, 0.96, 7.2, 0, 1.9, -6.7), 0xffffff),
+    applyUniformVertexColor(makePositionedBox(0.28, 2.35, 1.65, 0, 2.95, -10.0), 0xffffff),
+    applyUniformVertexColor(makePositionedBox(3.6, 0.24, 0.9, 0, 1.85, -9.8), 0xffffff),
+    applyUniformVertexColor(makePositionedBox(4.8, 0.36, 1.35, 0, 1.75, 1.0), 0xffffff),
+    applyUniformVertexColor(makePositionedCylinder(0.55, 0.55, 2.8, 10, -1.0, 2.55, 0.4, Math.PI / 2), 0xd8dfd8),
+    applyUniformVertexColor(makePositionedCylinder(0.55, 0.55, 2.8, 10, 1.0, 2.55, 0.4, Math.PI / 2), 0xd8dfd8),
+    applyUniformVertexColor(makePositionedBox(0.2, 0.85, 0.24, -1.55, 0.88, 1.2), 0x777f7d),
+    applyUniformVertexColor(makePositionedBox(0.2, 0.85, 0.24, 1.55, 0.88, 1.2), 0x777f7d),
+    applyUniformVertexColor(makePositionedCylinder(0.46, 0.46, 0.36, 12, -1.68, 0.46, 1.2, 0, Math.PI / 2), 0x2a2d30),
+    applyUniformVertexColor(makePositionedCylinder(0.46, 0.46, 0.36, 12, 1.68, 0.46, 1.2, 0, Math.PI / 2), 0x2a2d30),
+    applyUniformVertexColor(makePositionedBox(2.15, 0.92, 1.85, 0, 1.78, 4.15), 0x42b8b0),
+    applyUniformVertexColor(makePositionedBox(2.96, 1.15, 2.5, 0, 1.45, -0.4), 0xff8c42)
+  ];
+  const hullGeom = trackGeom(mergeAndDispose(fuselageParts, { ensureUv1: false }));
+  const hull = new THREE.Mesh(hullGeom, bodyMat);
+  hull.castShadow = true;
+  g.add(hull);
+
+  const cabinLight = new THREE.PointLight(0xff8438, 4.5, 18, 1.4);
+  cabinLight.position.set(0, 1.35, -0.4);
+  cabinLight.castShadow = false;
+  g.add(cabinLight);
+
+  const strobeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 1.0 }));
+  const bladeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.68, metalness: 0.35 }));
+
+  const mainRotorGeom = trackGeom(
+    mergeAndDispose(
+      [
+        makePositionedBox(13.4, 0.08, 0.42, 0, 0, 0),
+        makePositionedBox(0.42, 0.08, 13.4, 0, 0, 0),
+        makePositionedCylinder(0.48, 0.52, 0.28, 10, 0, 0.06, 0)
+      ],
+      { ensureUv1: false }
+    )
+  );
+  const mainRotor = new THREE.Mesh(mainRotorGeom, bladeMat);
+  mainRotor.position.set(0, 3.18, 0.4);
+  g.add(mainRotor);
+
+  const tailRotorGeom = trackGeom(
+    mergeAndDispose(
+      [
+        makePositionedBox(0.08, 2.5, 0.22, 0, 0, 0),
+        makePositionedBox(0.08, 0.22, 2.5, 0, 0, 0)
+      ],
+      { ensureUv1: false }
+    )
+  );
+  const tailRotor = new THREE.Mesh(tailRotorGeom, bladeMat);
+  tailRotor.position.set(0.38, 3.25, -10.0);
+  g.add(tailRotor);
+
+  const spotGeom = trackGeom(new THREE.CylinderGeometry(0.42, 6.2, 24, 20, 1, true));
+  spotGeom.translate(0, -12, 0);
+  const spotMat = trackMat(createVolumetricBeamMaterial(0xd8f0ff, 0.28, useNodeMaterials));
+  const spotlightCone = new THREE.Mesh(spotGeom, spotMat);
+  spotlightCone.position.set(0, 0.45, 4.2);
+  g.add(spotlightCone);
+
+  return { group: g, mainRotor, tailRotor, spotlightCone, strobeMat };
+}

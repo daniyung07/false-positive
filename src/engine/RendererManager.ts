@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { WebGPURenderer } from 'three/webgpu';
+import { PMREMGenerator as WebGPUPMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import {
   HARD_PERF_LIMITS,
@@ -20,6 +20,47 @@ export interface RendererStats {
   dynamicScale: number;
 }
 
+const ATMOSPHERE_LIGHTING = {
+  day: {
+    bgHex: 0x566068,
+    fogHex: 0x6c7378,
+    fogDensity: 0.0058,
+    sunColor: 0xffeed8,
+    sunIntensity: 2.35,
+    sunIntensityFastRec: 2.45,
+    hemiSky: 0xc6d8ea,
+    hemiGround: 0x5c554c,
+    hemiIntensity: 1.08,
+    hemiIntensityFastRec: 1.48,
+    bounceColor: 0x88a8c8,
+    bounceIntensity: 0.72,
+    exposure: 1.16,
+    envIntensity: 1.05
+  },
+  night: {
+    bgHex: 0x0b121c,
+    fogHex: 0x0e1622,
+    fogDensity: 0.0095,
+    sunColor: 0x8db2de,
+    sunIntensity: 1.35,
+    sunIntensityFastRec: 1.55,
+    hemiSky: 0x527298,
+    hemiGround: 0x262f3c,
+    hemiIntensity: 0.72,
+    hemiIntensityFastRec: 1.05,
+    bounceColor: 0x4f6d96,
+    bounceIntensity: 0.24,
+    exposure: 1.14,
+    envIntensity: 0.52
+  },
+  nvg: {
+    fogHex: 0x0a2e14,
+    fogDensityDay: 0.0048,
+    fogDensityNight: 0.0068,
+    exposure: 1.52
+  }
+} as const;
+
 export class RendererManager {
   public renderer!: WebGPURenderer | THREE.WebGLRenderer;
   public isWebGPURenderer = false;
@@ -27,8 +68,10 @@ export class RendererManager {
   public scene: THREE.Scene;
   public sunLight: THREE.DirectionalLight;
   public hemiLight: THREE.HemisphereLight;
+  public bounceFill: THREE.DirectionalLight;
   public atmosphere: QuarantineAtmosphere;
   public preset: ThermalPreset;
+  public onPresetChange?: (preset: ThermalPreset) => void;
 
   private container: HTMLElement;
   private dynamicScale = 1.0;
@@ -37,32 +80,63 @@ export class RendererManager {
   private fpsTimer = 0;
   private currentFps = 60;
   private lastRenderTime = 0;
+  private pmremGenerator: WebGPUPMREMGenerator | THREE.PMREMGenerator | null = null;
+  private currentEnvRT: THREE.RenderTarget | null = null;
   private currentEnvTex: THREE.Texture | null = null;
+  private envLoadSeq = 0;
   private nvgMode = false;
   private nightMode = false;
+  private disposed = false;
+
+  private lastDrawCalls = 0;
+  private lastTriangles = 0;
+
+  private fastRecActive = false;
+  private fastRecSceneSig = -1;
+  private fastRecOriginalMaterials = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+  private fastRecReplacementMaterials = new Map<THREE.Material, THREE.MeshPhongMaterial>();
 
   private readonly _sunOffset = new THREE.Vector3(38, 56, 26);
+  private readonly _lightFwd = new THREE.Vector3();
+  private readonly _lightRight = new THREE.Vector3();
+  private readonly _lightUp = new THREE.Vector3();
+  private readonly _worldUp = new THREE.Vector3(0, 1, 0);
 
   constructor(container: HTMLElement, initialPreset: ThermalPresetId = 'balanced') {
     this.container = container;
     this.preset = THERMAL_PRESETS[initialPreset];
 
+    // Precompute orthonormal light-space basis for exact shadow texel snapping (zero per-frame allocs)
+    this._lightFwd.copy(this._sunOffset).normalize();
+    this._lightRight.crossVectors(this._worldUp, this._lightFwd).normalize();
+    this._lightUp.crossVectors(this._lightFwd, this._lightRight).normalize();
+
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x28323c);
-    this.scene.fog = new THREE.FogExp2(0x4b5660, 0.0078);
+    this.scene.background = new THREE.Color(ATMOSPHERE_LIGHTING.day.bgHex);
+    this.scene.fog = new THREE.FogExp2(ATMOSPHERE_LIGHTING.day.fogHex, ATMOSPHERE_LIGHTING.day.fogDensity);
 
     // Rich overcast sky/ground ambient bounce so shadowed walls keep architectural detail
-    this.hemiLight = new THREE.HemisphereLight(0xc2d6ea, 0x4b463e, 1.15);
+    this.hemiLight = new THREE.HemisphereLight(
+      ATMOSPHERE_LIGHTING.day.hemiSky,
+      ATMOSPHERE_LIGHTING.day.hemiGround,
+      ATMOSPHERE_LIGHTING.day.hemiIntensity
+    );
     this.scene.add(this.hemiLight);
 
     // Subtle cool opposite sky-fill bounce light (zero shadow cost, kills pure #000000 shadow sides!)
-    const bounceFill = new THREE.DirectionalLight(0x88a8c8, 0.72);
-    bounceFill.position.set(-44, 24, -36);
-    bounceFill.castShadow = false;
-    this.scene.add(bounceFill);
+    this.bounceFill = new THREE.DirectionalLight(
+      ATMOSPHERE_LIGHTING.day.bounceColor,
+      ATMOSPHERE_LIGHTING.day.bounceIntensity
+    );
+    this.bounceFill.position.set(-44, 24, -36);
+    this.bounceFill.castShadow = false;
+    this.scene.add(this.bounceFill);
 
     // Thermal Guardrail #4: At most ONE shadow-casting DirectionalLight with tight frustum tracking player
-    this.sunLight = new THREE.DirectionalLight(0xfff1dc, 2.45);
+    this.sunLight = new THREE.DirectionalLight(
+      ATMOSPHERE_LIGHTING.day.sunColor,
+      ATMOSPHERE_LIGHTING.day.sunIntensity
+    );
     this.sunLight.position.copy(this._sunOffset);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(this.preset.shadowMapSize, this.preset.shadowMapSize);
@@ -97,6 +171,7 @@ export class RendererManager {
       await gpuRenderer.init();
       this.renderer = gpuRenderer;
       this.isWebGPURenderer = true;
+      this.pmremGenerator = new WebGPUPMREMGenerator(gpuRenderer);
 
       // Detect whether active backend is WebGPU or WebGL2 fallback
       const backend = (gpuRenderer as unknown as { backend?: { isWebGPUBackend?: boolean } }).backend;
@@ -125,17 +200,23 @@ export class RendererManager {
       });
       this.renderer = glRenderer;
       this.isWebGPURenderer = false;
+      this.pmremGenerator = new THREE.PMREMGenerator(glRenderer);
       this.backendName = 'WebGL2';
+    }
+
+    // Manual per-frame info reset so drawCalls/triangles stay exact on external rAF & synchronous frames
+    if (this.renderer.info) {
+      this.renderer.info.autoReset = false;
     }
 
     // Preserve FULL PBR, crisp ACES Filmic tone mapping, and real dynamic shadows everywhere!
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = hdCapture ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = hdCapture ? THREE.BasicShadowMap : THREE.PCFShadowMap;
     if (hdCapture) {
       this.sunLight.shadow.mapSize.set(512, 512);
     }
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.14;
+    this.renderer.toneMappingExposure = ATMOSPHERE_LIGHTING.day.exposure;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     this.dynamicScale = 1.0;
@@ -151,24 +232,81 @@ export class RendererManager {
     this.container.appendChild(dom);
   }
 
-  public async loadEnvironmentHDRI(url: string, nightMode = false): Promise<void> {
+  public getActivePreset(): ThermalPreset {
+    return this.preset;
+  }
+
+  public isUsingNodeMaterials(): boolean {
+    return this.isWebGPURenderer;
+  }
+
+  public isNightMode(): boolean {
+    return this.nightMode;
+  }
+
+  public setNightMode(nightMode: boolean): void {
     this.nightMode = nightMode;
-    this.atmosphere.setNightMode(nightMode);
+    const cfg = nightMode ? ATMOSPHERE_LIGHTING.night : ATMOSPHERE_LIGHTING.day;
+    const baseSun = this.fastRecActive ? cfg.sunIntensityFastRec : cfg.sunIntensity;
+
+    this.atmosphere.setNightMode(nightMode, baseSun);
+
     // Keep SkyDome as the visible sky (NEVER put tourist buildings as scene.background!)
-    this.scene.background = new THREE.Color(nightMode ? 0x0b121c : 0x566068);
-
-    if (this.scene.fog instanceof THREE.FogExp2) {
-      this.scene.fog.color.setHex(nightMode ? 0x0e1622 : 0x6c7378);
-      this.scene.fog.density = nightMode ? 0.0095 : 0.0058;
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.setHex(cfg.bgHex);
+    } else {
+      this.scene.background = new THREE.Color(cfg.bgHex);
     }
-    this.sunLight.intensity = nightMode ? (this.fastRecActive ? 1.55 : 1.35) : (this.fastRecActive ? 2.45 : 2.35);
-    this.sunLight.color.setHex(nightMode ? 0x8db2de : 0xffeed8); // Warm golden overcast sun / cold stormy moonlight
-    this.hemiLight.color.setHex(nightMode ? 0x527298 : 0xc6d8ea);
-    this.hemiLight.groundColor.setHex(nightMode ? 0x262f3c : 0x5c554c);
-    this.hemiLight.intensity = nightMode ? (this.fastRecActive ? 1.05 : 0.72) : (this.fastRecActive ? 1.48 : 1.08);
-    this.renderer.toneMappingExposure = nightMode ? 1.14 : 1.16;
 
+    this.sunLight.intensity = baseSun;
+    this.sunLight.color.setHex(cfg.sunColor);
+
+    this.hemiLight.color.setHex(cfg.hemiSky);
+    this.hemiLight.groundColor.setHex(cfg.hemiGround);
+    this.hemiLight.intensity = this.fastRecActive ? cfg.hemiIntensityFastRec : cfg.hemiIntensity;
+
+    this.bounceFill.color.setHex(cfg.bounceColor);
+    this.bounceFill.intensity = cfg.bounceIntensity;
+
+    this.scene.environmentIntensity = cfg.envIntensity;
+    this.applyFogAndExposure();
+  }
+
+  private applyFogAndExposure(): void {
+    const cfg = this.nightMode ? ATMOSPHERE_LIGHTING.night : ATMOSPHERE_LIGHTING.day;
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      if (this.nvgMode) {
+        this.scene.fog.color.setHex(ATMOSPHERE_LIGHTING.nvg.fogHex);
+        this.scene.fog.density = this.nightMode
+          ? ATMOSPHERE_LIGHTING.nvg.fogDensityNight
+          : ATMOSPHERE_LIGHTING.nvg.fogDensityDay;
+      } else {
+        this.scene.fog.color.setHex(cfg.fogHex);
+        this.scene.fog.density = cfg.fogDensity;
+      }
+    }
+    if (this.renderer) {
+      this.renderer.toneMappingExposure = this.nvgMode ? ATMOSPHERE_LIGHTING.nvg.exposure : cfg.exposure;
+    }
+  }
+
+  private disposeEnvironmentTextures(): void {
+    if (this.currentEnvRT) {
+      this.currentEnvRT.dispose();
+      this.currentEnvRT = null;
+    }
+    if (this.currentEnvTex) {
+      this.currentEnvTex.dispose();
+      this.currentEnvTex = null;
+    }
+  }
+
+  public async loadEnvironmentHDRI(url: string, nightMode = false): Promise<void> {
+    this.setNightMode(nightMode);
+
+    const loadSeq = ++this.envLoadSeq;
     if (this.fastRecActive) {
+      this.disposeEnvironmentTextures();
       this.scene.environment = null;
       return;
     }
@@ -176,15 +314,33 @@ export class RendererManager {
     try {
       const loader = new HDRLoader();
       const hdr = await loader.loadAsync(url);
+      if (loadSeq !== this.envLoadSeq || this.disposed) {
+        hdr.dispose();
+        return;
+      }
       hdr.mapping = THREE.EquirectangularReflectionMapping;
 
-      if (this.currentEnvTex) {
-        this.currentEnvTex.dispose();
+      this.disposeEnvironmentTextures();
+
+      // Use PMREM-prefiltered HDRI strictly for physically based metallic & wet-asphalt reflections!
+      if (this.pmremGenerator) {
+        try {
+          const envRT = this.pmremGenerator.fromEquirectangular(hdr);
+          hdr.dispose();
+          this.currentEnvRT = envRT;
+          this.scene.environment = envRT.texture;
+        } catch (pmremErr) {
+          console.warn('[RendererManager] PMREM generation failed, using equirectangular HDRI:', pmremErr);
+          this.currentEnvTex = hdr;
+          this.scene.environment = hdr;
+        }
+      } else {
+        this.currentEnvTex = hdr;
+        this.scene.environment = hdr;
       }
-      this.currentEnvTex = hdr;
-      // Use HDRI strictly for physically based metallic & wet-asphalt reflections!
-      this.scene.environment = hdr;
-      this.scene.environmentIntensity = nightMode ? 0.52 : 1.05;
+
+      const cfg = this.nightMode ? ATMOSPHERE_LIGHTING.night : ATMOSPHERE_LIGHTING.day;
+      this.scene.environmentIntensity = cfg.envIntensity;
     } catch (err) {
       console.warn('[RendererManager] HDRI load failed, keeping procedural lighting:', err);
     }
@@ -192,10 +348,7 @@ export class RendererManager {
 
   public setNightVision(enabled: boolean): void {
     this.nvgMode = enabled;
-    if (this.scene.fog instanceof THREE.FogExp2) {
-      this.scene.fog.color.setHex(enabled ? 0x0a2e14 : this.nightMode ? 0x0b121b : 0x525e68);
-    }
-    this.renderer.toneMappingExposure = enabled ? 1.52 : this.nightMode ? 1.12 : 1.20;
+    this.applyFogAndExposure();
   }
 
   public isNightVision(): boolean {
@@ -208,7 +361,8 @@ export class RendererManager {
     this.applyPixelRatio();
 
     // Update shadow map budget
-    this.sunLight.shadow.mapSize.set(this.preset.shadowMapSize, this.preset.shadowMapSize);
+    const shadowSize = this.fastRecActive ? 512 : this.preset.shadowMapSize;
+    this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
     const d = this.preset.shadowDistance;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
@@ -219,6 +373,8 @@ export class RendererManager {
       this.sunLight.shadow.map.dispose();
       this.sunLight.shadow.map = null;
     }
+
+    this.onPresetChange?.(this.preset);
   }
 
   public setFpsCap(fps: number): void {
@@ -233,12 +389,26 @@ export class RendererManager {
   }
 
   public updateSunTarget(playerPos: THREE.Vector3): void {
-    // Snap shadow camera target to texel grid to prevent shimmering
-    const snap = 1.0;
-    const tx = Math.round(playerPos.x / snap) * snap;
-    const tz = Math.round(playerPos.z / snap) * snap;
-    this.sunLight.target.position.set(tx, 0, tz);
-    this.sunLight.position.set(tx + this._sunOffset.x, this._sunOffset.y, tz + this._sunOffset.z);
+    // Snap shadow camera target to exact shadow-map texel grid in light-camera space to eliminate shimmering & popping
+    const shadowFrustumHalf = (this.sunLight.shadow.camera.right - this.sunLight.shadow.camera.left) * 0.5;
+    const shadowMapSize = Math.max(1, this.sunLight.shadow.mapSize.x);
+    const texelSize = (shadowFrustumHalf * 2) / shadowMapSize;
+
+    const px = playerPos.x;
+    const pz = playerPos.z;
+    const u = px * this._lightRight.x + pz * this._lightRight.z;
+    const v = px * this._lightUp.x + pz * this._lightUp.z;
+    const w = px * this._lightFwd.x + pz * this._lightFwd.z;
+
+    const snappedU = Math.round(u / texelSize) * texelSize;
+    const snappedV = Math.round(v / texelSize) * texelSize;
+
+    const tx = this._lightRight.x * snappedU + this._lightUp.x * snappedV + this._lightFwd.x * w;
+    const ty = this._lightRight.y * snappedU + this._lightUp.y * snappedV + this._lightFwd.y * w;
+    const tz = this._lightRight.z * snappedU + this._lightUp.z * snappedV + this._lightFwd.z * w;
+
+    this.sunLight.target.position.set(tx, ty, tz);
+    this.sunLight.position.set(tx + this._sunOffset.x, ty + this._sunOffset.y, tz + this._sunOffset.z);
     this.sunLight.target.updateMatrixWorld();
   }
 
@@ -251,20 +421,49 @@ export class RendererManager {
     return true;
   }
 
-  private lastDrawCalls = 0;
-  private lastTriangles = 0;
+  public setFastRecActive(enabled: boolean): void {
+    if (this.fastRecActive === enabled) return;
+    this.fastRecActive = enabled;
+    if (!enabled) {
+      this.disposeFastRecMaterials(true);
+    } else {
+      this.fastRecSceneSig = -1;
+      this.syncFastRecMaterials();
+    }
+    this.applyPixelRatio();
+  }
 
-  private fastRecActive = false;
+  public syncFastRecMaterials(): void {
+    if (!this.fastRecActive) return;
+    this.fastRecSceneSig = this.computeSceneChildrenSignature();
+    this.upgradeHdRecPhongMaterials();
+  }
+
+  private computeSceneChildrenSignature(): number {
+    const children = this.scene.children;
+    let sig = children.length;
+    for (let i = 0; i < children.length; i++) {
+      sig = (sig * 31 + children[i].id) | 0;
+    }
+    return sig;
+  }
 
   public render(camera: THREE.Camera, frameDeltaMs: number): void {
     if (this.fastRecActive) {
-      this.upgradeHdRecPhongMaterials();
+      const sig = this.computeSceneChildrenSignature();
+      if (sig !== this.fastRecSceneSig) {
+        this.fastRecSceneSig = sig;
+        this.upgradeHdRecPhongMaterials();
+      }
+    }
+    if (this.renderer.info && typeof this.renderer.info.reset === 'function') {
+      this.renderer.info.reset();
     }
     this.renderer.render(this.scene, camera);
     const renderInfo = this.renderer.info.render as unknown as { drawCalls?: number; calls: number; triangles: number };
-    const dc = typeof renderInfo.drawCalls === 'number' && renderInfo.drawCalls > 0 ? renderInfo.drawCalls : renderInfo.calls;
-    if (dc > 0) this.lastDrawCalls = dc;
-    if (renderInfo.triangles > 0) this.lastTriangles = renderInfo.triangles;
+    const dc = this.isWebGPURenderer ? (renderInfo.drawCalls ?? 0) : renderInfo.calls;
+    this.lastDrawCalls = dc;
+    this.lastTriangles = renderInfo.triangles;
 
     // Rolling frame time + dynamic resolution scaling when frame time > 20ms
     this.rollingFrameMs = this.rollingFrameMs * 0.92 + Math.min(frameDeltaMs, 80) * 0.08;
@@ -287,57 +486,93 @@ export class RendererManager {
     }
   }
 
+  private getOrCreateFastRecPhong(src: THREE.Material): THREE.Material {
+    if (!(src as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
+      return src;
+    }
+    const cached = this.fastRecReplacementMaterials.get(src);
+    if (cached) return cached;
+
+    const s = src as THREE.MeshStandardMaterial;
+    // Respect PBR roughness physically so matte fabric/polymer/EOTech never blows out like plastic!
+    const smooth = Math.max(0, 1 - s.roughness);
+    const specStrength = Math.min(0.42, smooth * smooth * (0.18 + s.metalness * 0.34));
+    const shininess = Math.max(6, Math.round(6 + smooth * smooth * 56));
+    const phong = new THREE.MeshPhongMaterial({
+      color: s.color,
+      map: s.map,
+      specular: new THREE.Color().setScalar(specStrength),
+      shininess,
+      emissive: s.emissive,
+      emissiveMap: s.emissiveMap,
+      emissiveIntensity: s.emissiveIntensity,
+      transparent: s.transparent,
+      opacity: s.opacity,
+      side: s.side,
+      vertexColors: s.vertexColors,
+      fog: s.fog,
+      depthWrite: s.depthWrite
+    });
+    this.fastRecReplacementMaterials.set(src, phong);
+    return phong;
+  }
+
   private upgradeHdRecPhongMaterials(): void {
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (!mesh.isMesh || !mesh.material) return;
+      if (this.fastRecOriginalMaterials.has(mesh)) return;
+
       // Save double CPU vertex skinning in shadow pass on distant enemies during software-VM capture
       if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
         mesh.castShadow = false;
       }
-      const convert = (m: THREE.Material): THREE.Material => {
-        if ((m as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
-          const s = m as THREE.MeshStandardMaterial;
-          // Respect PBR roughness physically so matte fabric/polymer/EOTech never blows out like plastic!
-          const smooth = Math.max(0, 1 - s.roughness);
-          const specStrength = Math.min(0.42, smooth * smooth * (0.18 + s.metalness * 0.34));
-          const shininess = Math.max(6, Math.round(6 + smooth * smooth * 56));
-          return new THREE.MeshPhongMaterial({
-            color: s.color,
-            map: s.map,
-            specular: new THREE.Color().setScalar(specStrength),
-            shininess,
-            emissive: s.emissive,
-            emissiveMap: s.emissiveMap,
-            emissiveIntensity: s.emissiveIntensity,
-            transparent: s.transparent,
-            opacity: s.opacity,
-            side: s.side,
-            vertexColors: s.vertexColors,
-            fog: s.fog,
-            depthWrite: s.depthWrite
-          });
-        }
-        return m;
-      };
+
       if (Array.isArray(mesh.material)) {
         let changed = false;
-        const next = mesh.material.map((m) => {
-          const nm = convert(m);
+        const original = mesh.material;
+        const next = original.map((m) => {
+          const nm = this.getOrCreateFastRecPhong(m);
           if (nm !== m) changed = true;
           return nm;
         });
-        if (changed) mesh.material = next;
+        if (changed) {
+          this.fastRecOriginalMaterials.set(mesh, original);
+          mesh.material = next;
+        }
       } else {
-        const nm = convert(mesh.material);
-        if (nm !== mesh.material) mesh.material = nm;
+        const original = mesh.material;
+        const nm = this.getOrCreateFastRecPhong(original);
+        if (nm !== original) {
+          this.fastRecOriginalMaterials.set(mesh, original);
+          mesh.material = nm;
+        }
       }
     });
   }
 
+  private disposeFastRecMaterials(restoreOriginals: boolean): void {
+    if (restoreOriginals) {
+      for (const [mesh, originalMat] of this.fastRecOriginalMaterials) {
+        mesh.material = originalMat;
+      }
+    }
+    this.fastRecOriginalMaterials.clear();
+    for (const replacement of this.fastRecReplacementMaterials.values()) {
+      replacement.dispose();
+    }
+    this.fastRecReplacementMaterials.clear();
+    this.fastRecSceneSig = -1;
+  }
+
   private applyPixelRatio(): void {
+    if (!this.renderer) return;
     const base = Math.min(window.devicePixelRatio || 1, this.preset.maxPixelRatio);
     this.renderer.setPixelRatio(this.fastRecActive ? 0.9 : Math.max(0.75, base * this.dynamicScale));
+  }
+
+  public getDrawCalls(): number {
+    return this.lastDrawCalls;
   }
 
   public getStats(): RendererStats {
@@ -354,9 +589,27 @@ export class RendererManager {
   }
 
   public dispose(): void {
-    if (this.currentEnvTex) {
-      this.currentEnvTex.dispose();
+    if (this.disposed) return;
+    this.disposed = true;
+    this.envLoadSeq++;
+    this.onPresetChange = undefined;
+
+    this.disposeFastRecMaterials(true);
+    this.disposeEnvironmentTextures();
+    if (this.pmremGenerator) {
+      this.pmremGenerator.dispose();
+      this.pmremGenerator = null;
     }
-    this.renderer.dispose();
+    this.scene.environment = null;
+
+    if (this.sunLight.shadow.map) {
+      this.sunLight.shadow.map.dispose();
+      this.sunLight.shadow.map = null;
+    }
+
+    this.atmosphere.dispose();
+    if (this.renderer) {
+      this.renderer.dispose();
+    }
   }
 }

@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { getSurvivorById, type SurvivorId, type SurvivorProfile } from '../config/characters';
-import { WEAPONS, type WeaponId, type WeaponSpec } from '../config/weapons';
+import { computeFalloffMultiplier, WEAPONS, type WeaponId, type WeaponSpec } from '../config/weapons';
 import type { AssetLoader, RiggedActorInstance } from '../engine/AssetLoader';
-import type { AudioManager } from '../engine/AudioManager';
+import type { AudioManager, FootstepSurface } from '../engine/AudioManager';
 import type { VFXPool } from '../engine/ObjectPool';
-import type { PhysicsWorld } from '../engine/PhysicsWorld';
+import type { PhysicsWorld, StaticRaycastHit } from '../engine/PhysicsWorld';
 import type { UnifiedInput } from '../input/UnifiedInput';
+import type { ArenaData, DestructibleProp } from '../world/ArenaTypes';
 import type { CameraController } from './CameraController';
 import type { CombatActor, FactionMatrix } from './FactionMatrix';
 import { buildDetailedFpsViewmodel, type FpsWeaponRig } from './ViewmodelBuilder';
@@ -15,6 +16,13 @@ export interface WeaponRuntimeState {
   mag: number;
   reserve: number;
 }
+
+export type HitMarkerKind = 'none' | 'body' | 'head' | 'kill' | 'headkill' | 'shield';
+
+type ExtendedInputState = UnifiedInput['state'] & {
+  selectSlot0JustPressed?: boolean;
+  selectSlot1JustPressed?: boolean;
+};
 
 export class PlayerController {
   public profile: SurvivorProfile;
@@ -44,10 +52,22 @@ export class PlayerController {
   public reloadTimer = 0;
   public fireCooldown = 0;
   public meleeCooldown = 0;
+
+  // Authoritative hitmarker & kill-confirm / shield-ricochet telemetry for HUD
   public hitMarkerTimer = 0;
   public hitMarkerHeadshot = false;
+  public lastHitKind: HitMarkerKind = 'none';
+  public lastHitTime = 0;
+
+  // Directional damage tracking for HUD damage arc around crosshair
+  public readonly lastDamageWorldPos = new THREE.Vector3();
+  public lastDamageTime = 0;
+  public lastDamageTimer = 0;
   public damageFlash = 0;
   public bioScannerFlash = 0;
+
+  // Leo "Ghost" Compound Bow draw-charge telemetry (0..1)
+  public bowCharge = 0;
 
   public actor: CombatActor;
   public rigged: RiggedActorInstance | null = null;
@@ -59,6 +79,7 @@ export class PlayerController {
   private vfx: VFXPool;
   private factions: FactionMatrix;
   private cameraCtrl: CameraController;
+  private activeArena: ArenaData | null = null;
 
   private activeWeaponWorldModel: THREE.Group | null = null;
   private activeWeaponFpsRig: FpsWeaponRig | null = null;
@@ -66,36 +87,93 @@ export class PlayerController {
   private verticalVel = 0;
   private grounded = true;
   private slideTimer = 0;
+  private _slideTiltSign = 1;
   private prevCrouch = false;
   private readonly _slideDir = new THREE.Vector3();
+
+  // Discrete acid hazard tick timer (fixes 60 Hz acid spam -> 0.35s cadence!)
+  private acidTickTimer = 0.1;
+
+  // Player stagger, movement slow & smooth knockback state
+  private staggerSlowTimer = 0;
+  private staggerSlowMult = 1.0;
+  private staggerKickCooldown = 0;
+  private readonly _knockVel = new THREE.Vector3();
+
+  // Compound Bow draw-charge state
+  private bowDrawing = false;
+  private bowFullHoldTimer = 0;
+  private bowDrawAudioPlayed = false;
+
+  // Stride-synced tactical footstep state
+  private footstepTimer = 0.15;
 
   // Competitive shooter center-crosshair feedback
   public aimingAtEnemy = false;
   public crosshairSpread = 0;
+
   public get isSliding(): boolean {
     return this.slideTimer > 0;
   }
 
-  // Zero-allocation scratch vectors
+  public get hasRecentDamage(): boolean {
+    return this.lastDamageTimer > 0;
+  }
+
+  public get elenaNvgActive(): boolean {
+    return this.nvgActive;
+  }
+
+  public set elenaNvgActive(enabled: boolean) {
+    this.setNvgActive(enabled);
+  }
+
+  public get scannerLockDelayMult(): number {
+    return this.profile.scannerLockDelayMult;
+  }
+
+  public get isStaggered(): boolean {
+    return this.staggerSlowTimer > 0;
+  }
+
+  // Zero-allocation scratch vectors & raycast hit buffer
   private readonly _moveFwd = new THREE.Vector3();
   private readonly _moveRight = new THREE.Vector3();
   private readonly _moveDir = new THREE.Vector3();
   private readonly _aimOrigin = new THREE.Vector3();
   private readonly _aimDir = new THREE.Vector3();
+  private readonly _pelletDir = new THREE.Vector3();
+  private readonly _endPoint = new THREE.Vector3();
   private readonly _muzzlePos = new THREE.Vector3();
   private readonly _ejectPos = new THREE.Vector3();
   private readonly _camUp = new THREE.Vector3(0, 1, 0);
   private readonly _camRight = new THREE.Vector3();
   private readonly _hitPoint = new THREE.Vector3();
   private readonly _flareVel = new THREE.Vector3();
+  private readonly _trapOrigin = new THREE.Vector3();
+  private readonly _trapVel = new THREE.Vector3();
+  private readonly _meleeOrigin = new THREE.Vector3();
+  private readonly _meleeTarget = new THREE.Vector3();
+  private readonly _knockScratch = new THREE.Vector3();
   private readonly _groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.15);
   private readonly _mouseRaycaster = new THREE.Raycaster();
   private readonly _mousePlaneHit = new THREE.Vector3();
   private readonly _mouseNdc = new THREE.Vector2();
   private readonly _toActor = new THREE.Vector3();
+  private readonly _staticHit: StaticRaycastHit = {
+    hit: false,
+    distance: 0,
+    point: new THREE.Vector3(),
+    normal: new THREE.Vector3(0, 1, 0),
+    mesh: null
+  };
 
   public onStatusToast: ((msg: string) => void) | null = null;
   public onNvgToggle: ((enabled: boolean) => void) | null = null;
+  public onWorldHit: ((hitPos: THREE.Vector3) => void) | null = null;
+  public onCrateDestroyed: ((pos: THREE.Vector3) => void) | null = null;
+  public onBarrelExploded: ((pos: THREE.Vector3, radius: number) => void) | null = null;
+  public onLightShattered: ((pos: THREE.Vector3, lightId: string) => void) | null = null;
 
   constructor(
     scene: THREE.Scene,
@@ -113,6 +191,7 @@ export class PlayerController {
     this.factions = factions;
     this.cameraCtrl = cameraCtrl;
     this.profile = getSurvivorById(survivorId);
+    this.cameraCtrl.adsSpeedMultiplier = this.profile.adsSpeedMult;
 
     this.weapons = [
       this.createWeaponState(this.profile.primaryWeapon),
@@ -136,8 +215,18 @@ export class PlayerController {
       alive: true,
       height: 1.78,
       radius: 0.42,
-      takeDamage: (amount, attackerFaction, attackerName, hitPos) => {
-        this.applyDamage(amount, attackerFaction, attackerName, hitPos);
+      takeDamage: (amount, attackerFaction, attackerName, hitPos, _isHeadshot, stagger = 0, attacker) => {
+        this.applyDamage(amount, attackerFaction, attackerName, hitPos, false, attacker);
+        if (stagger > 0.25) {
+          const src = attacker ? attacker.position : hitPos;
+          this._knockScratch.set(this.position.x - src.x, 0, this.position.z - src.z);
+          if (this._knockScratch.lengthSq() > 0.0004) {
+            this._knockScratch.normalize();
+            this.applyStagger(stagger, stagger >= 0.7 ? 0.5 : 0.28, this._knockScratch);
+          } else {
+            this.applyStagger(stagger, stagger >= 0.7 ? 0.5 : 0.28);
+          }
+        }
       }
     };
     this.factions.registerActor(this.actor);
@@ -157,6 +246,81 @@ export class PlayerController {
   }
 
   /**
+   * Binds the active arena for destructible barrels/crates, shootable floodlights, and surface footsteps.
+   */
+  public setArena(arena: ArenaData | null): void {
+    this.activeArena = arena;
+  }
+
+  /**
+   * Direct weapon slot selection (Digit1 -> slot 0, Digit2 -> slot 1).
+   */
+  public selectWeaponSlot(slot: 0 | 1): void {
+    if (this.activeSlot === slot) return;
+    this.activeSlot = slot;
+    this.reloadTimer = 0;
+    this.resetBowDrawState();
+    this.equipWeaponMeshes(this.currentWeaponState.id);
+    this.audio.playReload();
+  }
+
+  /**
+   * Toggles between primary (slot 0) and secondary (slot 1) weapons.
+   */
+  public swapWeapon(): void {
+    this.selectWeaponSlot(this.activeSlot === 0 ? 1 : 0);
+  }
+
+  /**
+   * Cleanly sets or toggles Elena's CBRN Thermal/NVG Visor state without double-triggering traps.
+   */
+  public setNvgActive(enabled: boolean): void {
+    if (this.nvgActive === enabled) return;
+    this.nvgActive = enabled;
+    if (enabled) {
+      // Keep weapon spotlight off under phosphor NVG so Night Stalkers don't blow out bloom
+      this.flashlightOn = false;
+    }
+    this.onNvgToggle?.(this.nvgActive);
+  }
+
+  public toggleElenaNvg(): boolean {
+    this.setNvgActive(!this.nvgActive);
+    this.onStatusToast?.(`CBRN THERMAL NVG VISOR ${this.nvgActive ? 'ON' : 'OFF'}`);
+    return this.nvgActive;
+  }
+
+  /**
+   * Populates world-space flashlight origin & normalized forward direction (zero allocations).
+   * Returns true when the tactical flashlight beam is actively illuminating the scene.
+   */
+  public getFlashlightPose(outPos: THREE.Vector3, outDir: THREE.Vector3): boolean {
+    if (!this.flashlightOn || !this.alive) return false;
+    outPos.set(this.position.x, this.position.y + 1.48, this.position.z);
+    const cosP = Math.cos(this.cameraCtrl.pitch);
+    outDir.set(
+      Math.sin(this.yaw) * cosP,
+      Math.sin(this.cameraCtrl.pitch),
+      Math.cos(this.yaw) * cosP
+    );
+    const lenSq = outDir.lengthSq();
+    if (lenSq > 0.0001) {
+      outDir.divideScalar(Math.sqrt(lenSq));
+    } else {
+      outDir.copy(this.forward);
+    }
+    return true;
+  }
+
+  private resetBowDrawState(): void {
+    this.bowCharge = 0;
+    this.bowDrawing = false;
+    this.bowFullHoldTimer = 0;
+    this.bowDrawAudioPlayed = false;
+    this.activeWeaponFpsRig?.setBowCharge(0);
+  }
+
+  /**
    * Blueprint VRAM Guardrail: Loads only the selected survivor on demand and explicitly disposes
    * the previous survivor's geometries & cloned materials on swap!
    */
@@ -167,7 +331,10 @@ export class PlayerController {
       this.rigged = null;
     }
 
+    const wasNvg = this.nvgActive;
     this.profile = getSurvivorById(survivorId);
+    this.cameraCtrl.adsSpeedMultiplier = this.profile.adsSpeedMult;
+
     this.maxHp = this.profile.maxHp;
     this.hp = this.maxHp;
     this.maxArmor = this.profile.maxArmor;
@@ -179,11 +346,36 @@ export class PlayerController {
     this.antigenMeter = 18;
     this.alive = true;
     this.reloadTimer = 0;
+    this.fireCooldown = 0;
+    this.meleeCooldown = 0;
     this.perkCooldown = 0;
     this.tacticalPulseTimer = 0;
     this.steadyBreathTimer = 0;
     this.biochemSurgeTimer = 0;
-    this.nvgActive = false;
+    this.acidTickTimer = 0.1;
+    this.staggerSlowTimer = 0;
+    this.staggerSlowMult = 1.0;
+    this.staggerKickCooldown = 0;
+    this._knockVel.set(0, 0, 0);
+    this.slideTimer = 0;
+    this.verticalVel = 0;
+    this.grounded = true;
+    this.hitMarkerTimer = 0;
+    this.hitMarkerHeadshot = false;
+    this.lastHitKind = 'none';
+    this.lastHitTime = 0;
+    this.lastDamageTimer = 0;
+    this.lastDamageTime = 0;
+    this.damageFlash = 0;
+    this.bioScannerFlash = 0;
+    this.footstepTimer = 0.15;
+    this.resetBowDrawState();
+    this.cameraCtrl.setSlideState(false);
+
+    if (wasNvg) {
+      this.nvgActive = false;
+      this.onNvgToggle?.(false);
+    }
 
     this.weapons = [
       this.createWeaponState(this.profile.primaryWeapon),
@@ -193,6 +385,9 @@ export class PlayerController {
 
     if (spawnPos) {
       this.position.copy(spawnPos);
+      if (this.activeArena) {
+        this.position.y = Math.max(spawnPos.y, this.activeArena.getGroundHeight(spawnPos.x, spawnPos.z));
+      }
     }
 
     this.actor.name = this.profile.callsign;
@@ -243,14 +438,50 @@ export class PlayerController {
     this.rigged.root.visible = mode !== 'fps';
   }
 
+  /**
+   * Applies heavy-hit stagger, movement slow, wall-safe knockback impulse, and camera tilt kick,
+   * scaled down cleanly by `this.profile.staggerResist` (Jax "Rhino" resists 75% of Brute stagger!).
+   */
+  public applyStagger(intensity: number, slowDuration = 0.4, knockDir?: THREE.Vector3): void {
+    if (!this.alive || intensity <= 0) return;
+    const resist = THREE.MathUtils.clamp(this.profile.staggerResist, 0, 0.95);
+    const effIntensity = intensity * (1 - resist);
+    const effSlow = slowDuration * (1 - resist * 0.85);
+
+    if (effIntensity < 0.08 && effSlow < 0.08) return;
+
+    if (effSlow > 0.05) {
+      this.staggerSlowTimer = Math.max(this.staggerSlowTimer, effSlow);
+      const targetMult = THREE.MathUtils.clamp(1 - effIntensity * 0.42, 0.46, 0.92);
+      this.staggerSlowMult = Math.min(this.staggerSlowMult, targetMult);
+    }
+
+    if (knockDir && effIntensity > 0.12 && this.staggerKickCooldown <= 0) {
+      const lenSq = knockDir.x * knockDir.x + knockDir.z * knockDir.z;
+      if (lenSq > 0.0001) {
+        const inv = 1 / Math.sqrt(lenSq);
+        const impulse = Math.min(8.0, effIntensity * 6.8);
+        this._knockVel.x += knockDir.x * inv * impulse;
+        this._knockVel.z += knockDir.z * inv * impulse;
+      }
+    }
+
+    // Dedupe same-frame camera kick when takeDamage + onHitPlayer both fire for one heavy blow
+    if (this.staggerKickCooldown <= 0 && effIntensity >= 0.14) {
+      this.staggerKickCooldown = 0.08;
+      this.cameraCtrl.triggerStaggerKick(effIntensity);
+    }
+  }
+
   public applyDamage(
     amount: number,
     attackerFaction: 'PLAYER_IMMUNE' | 'INFECTED' | 'PURGE_CORPS',
     attackerName: string,
     hitPos: THREE.Vector3,
-    isAcid = false
+    isAcid = false,
+    attacker?: CombatActor
   ): void {
-    if (!this.alive) return;
+    if (!this.alive || amount <= 0) return;
     let dmg = amount;
     if (isAcid) {
       dmg *= 1 - this.profile.acidResist;
@@ -258,7 +489,7 @@ export class PlayerController {
 
     // Symbiosis Surge: infected hits spike Antigen Meter instead of turning player!
     if (attackerFaction === 'INFECTED') {
-      this.antigenMeter = Math.min(100, this.antigenMeter + 12);
+      this.antigenMeter = Math.min(100, this.antigenMeter + (isAcid ? 4.5 : 12));
     }
 
     if (this.armor > 0 && !isAcid) {
@@ -269,9 +500,24 @@ export class PlayerController {
 
     this.hp = Math.max(0, this.hp - dmg);
     this.actor.hp = this.hp;
-    this.damageFlash = 1.0;
-    this.cameraCtrl.addShake(0.18);
-    this.vfx.spawnBurst(hitPos, 0xcc1818, 6, 3.8, 0.8);
+    this.damageFlash = isAcid ? Math.max(this.damageFlash, 0.55) : 1.0;
+
+    // Directional Damage Tracking (prefer attacker world position, fallback hitPos)
+    const srcPos = attacker ? attacker.position : hitPos;
+    const ddx = srcPos.x - this.position.x;
+    const ddz = srcPos.z - this.position.z;
+    if (ddx * ddx + ddz * ddz > 0.01) {
+      this.lastDamageWorldPos.copy(srcPos);
+      this.lastDamageTime = performance.now();
+      this.lastDamageTimer = 0.72;
+    } else if (!isAcid) {
+      this.lastDamageWorldPos.copy(hitPos);
+      this.lastDamageTime = performance.now();
+      this.lastDamageTimer = 0.72;
+    }
+
+    this.cameraCtrl.addShake(isAcid ? 0.07 : 0.18);
+    this.vfx.spawnBurst(hitPos, isAcid ? 0x62ff2e : 0xcc1818, isAcid ? 4 : 6, isAcid ? 2.8 : 3.8, 0.8);
 
     if (this.hp <= 0) {
       this.alive = false;
@@ -294,29 +540,77 @@ export class PlayerController {
     this.onStatusToast?.('SUPPLY CACHE ACQUIRED — AMMO, ARMOR, FLARE + MEDKIT');
   }
 
+  /**
+   * Grants instant bonus loot dropped from a shattered wooden crate (respects survivor ammoYieldMult & healSpeedMult).
+   */
+  public grantCrateDrop(kind: 'ammo' | 'medkit'): void {
+    if (kind === 'ammo') {
+      const mult = this.profile.ammoYieldMult;
+      for (const w of this.weapons) {
+        const spec = WEAPONS[w.id];
+        const add = Math.max(1, Math.round(spec.magSize * 1.25 * mult));
+        w.reserve = Math.min(spec.maxReserve, w.reserve + add);
+      }
+      this.armor = Math.min(this.maxArmor, this.armor + 12);
+      this.audio.playPickup();
+      this.onStatusToast?.('CRATE SALVAGE — BONUS AMMO & ARMOR PLATES');
+    } else {
+      const healAmt = Math.round(35 * this.profile.healSpeedMult);
+      if (this.hp < this.maxHp - 5) {
+        this.hp = Math.min(this.maxHp, this.hp + healAmt);
+        this.actor.hp = this.hp;
+        this.audio.playPickup();
+        this.onStatusToast?.(`CRATE SALVAGE — FIELD MEDKIT (+${healAmt} HP)`);
+      } else {
+        this.medkits = Math.min(4, this.medkits + 1);
+        this.audio.playPickup();
+        this.onStatusToast?.('CRATE SALVAGE — +1 TRAUMA MEDKIT STOWED');
+      }
+    }
+  }
+
   public update(
     dt: number,
     input: UnifiedInput,
     physics: PhysicsWorld,
     symbiosisEnabled: boolean,
-    timeSec: number
+    timeSec: number,
+    arena?: ArenaData
   ): void {
+    if (arena) this.activeArena = arena;
+    const currentArena = arena ?? this.activeArena ?? undefined;
+
     if (!this.alive) return;
-    const st = input.state;
+    const st = input.state as ExtendedInputState;
 
     // Decay transient feedback timers
     this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     this.meleeCooldown = Math.max(0, this.meleeCooldown - dt);
     this.perkCooldown = Math.max(0, this.perkCooldown - dt);
     this.hitMarkerTimer = Math.max(0, this.hitMarkerTimer - dt);
+    if (this.hitMarkerTimer <= 0) {
+      this.lastHitKind = 'none';
+    }
+    this.lastDamageTimer = Math.max(0, this.lastDamageTimer - dt);
     this.damageFlash = Math.max(0, this.damageFlash - dt * 2.4);
     this.bioScannerFlash = Math.max(0, this.bioScannerFlash - dt * 1.4);
     this.tacticalPulseTimer = Math.max(0, this.tacticalPulseTimer - dt);
     this.steadyBreathTimer = Math.max(0, this.steadyBreathTimer - dt);
     this.biochemSurgeTimer = Math.max(0, this.biochemSurgeTimer - dt);
+    this.staggerKickCooldown = Math.max(0, this.staggerKickCooldown - dt);
+
+    if (this.staggerSlowTimer > 0) {
+      this.staggerSlowTimer = Math.max(0, this.staggerSlowTimer - dt);
+      if (this.staggerSlowTimer <= 0) {
+        this.staggerSlowMult = 1.0;
+      }
+    }
 
     // Slow Antigen decay
     this.antigenMeter = Math.max(12, this.antigenMeter - dt * 0.65);
+
+    // Check armed Elena proximity shock-wire traps against all hostile actors (zero allocations)
+    this.vfx.checkProximityTraps(this.factions.actors);
 
     // 1. Camera Cycling (V / R3)
     if (st.cameraCycleJustPressed) {
@@ -325,9 +619,13 @@ export class PlayerController {
       this.onStatusToast?.(`CAMERA: ${next.toUpperCase()}`);
     }
 
-    // 2. Flashlight Toggle (T / D-Pad Up)
+    // 2. Flashlight / Elena CBRN Thermal NVG Toggle (T / D-Pad Up)
     if (st.flashlightJustPressed) {
-      this.flashlightOn = !this.flashlightOn;
+      if (this.profile.id === 'elena') {
+        this.toggleElenaNvg();
+      } else {
+        this.flashlightOn = !this.flashlightOn;
+      }
     }
 
     // 3. Medkit Heal (H / D-Pad Down)
@@ -340,12 +638,13 @@ export class PlayerController {
       this.onStatusToast?.(`TRAUMA KIT APPLIED (+${healAmt} HP)`);
     }
 
-    // 4. Weapon Swap (1/2/Scroll/Y)
-    if (st.swapJustPressed) {
-      this.activeSlot = this.activeSlot === 0 ? 1 : 0;
-      this.reloadTimer = 0;
-      this.equipWeaponMeshes(this.currentWeaponState.id);
-      this.audio.playReload();
+    // 4. Direct Weapon Slot Selection (1 / 2) & Weapon Swap (Scroll / Y)
+    if (st.selectSlot0JustPressed) {
+      this.selectWeaponSlot(0);
+    } else if (st.selectSlot1JustPressed) {
+      this.selectWeaponSlot(1);
+    } else if (st.swapJustPressed) {
+      this.swapWeapon();
     }
 
     // 5. Aiming & Orientation (Fixed Center Crosshair in TPP/FPP + CODM/Free Fire Aim Assist)
@@ -361,7 +660,10 @@ export class PlayerController {
       );
 
       // Subtle COD Mobile / Free Fire aim magnetism when shooting, ADSing, or tracking on Touch/Gamepad
-      if (isAssistDevice && (st.firing || st.ads || Math.abs(st.aimDeltaX) > 0.0005 || Math.abs(st.aimDeltaY) > 0.0005)) {
+      if (
+        isAssistDevice &&
+        (st.firing || st.ads || Math.abs(st.aimDeltaX) > 0.0005 || Math.abs(st.aimDeltaY) > 0.0005)
+      ) {
         this.applyCompetitiveAimAssist(dt, physics, st.firing || st.ads);
       }
       this.yaw = this.cameraCtrl.yaw;
@@ -374,6 +676,7 @@ export class PlayerController {
         this.yaw = Math.atan2(ax, az);
         this.cameraCtrl.yaw = this.yaw;
       } else if (!input.pointerLocked && input.activeDevice === 'kbm') {
+        this._groundPlane.constant = -(this.position.y + 1.15);
         this._mouseNdc.set(st.mouseNdcX, st.mouseNdcY);
         this._mouseRaycaster.setFromCamera(this._mouseNdc, this.cameraCtrl.activeCamera);
         if (this._mouseRaycaster.ray.intersectPlane(this._groundPlane, this._mousePlaneHit)) {
@@ -391,7 +694,7 @@ export class PlayerController {
       this.cameraCtrl.pitch = -0.04;
     }
 
-    // 6. Locomotion (WASD / Left Stick / Touch Stick) + Sprint + Crouch / Tactical Slide + Vault/Jump
+    // 6. Locomotion (WASD / Left Stick / Touch Stick) + Sprint + Crouch / Tactical Slide + Multi-Level Elevation
     this.cameraCtrl.getMovementBasis(this._moveFwd, this._moveRight);
     this._moveDir.set(0, 0, 0);
     this._moveDir.addScaledVector(this._moveFwd, -st.moveY);
@@ -421,11 +724,20 @@ export class PlayerController {
     // CODM Tactical Slide: tapping Crouch while sprinting triggers a low-profile burst slide!
     const crouchJustEngaged = st.crouch && !this.prevCrouch;
     this.prevCrouch = st.crouch;
-    const wantsSprint = st.sprint && moveMag > 0.25 && !st.ads && !st.crouch && this.stamina > 6 && this.slideTimer <= 0;
+    const wantsSprint =
+      st.sprint && moveMag > 0.25 && !st.ads && !st.crouch && this.stamina > 6 && this.slideTimer <= 0;
 
-    if (crouchJustEngaged && st.sprint && moveMag > 0.35 && this.grounded && this.slideTimer <= 0 && this.stamina >= 12) {
+    if (
+      crouchJustEngaged &&
+      st.sprint &&
+      moveMag > 0.35 &&
+      this.grounded &&
+      this.slideTimer <= 0 &&
+      this.stamina >= 12
+    ) {
       this.slideTimer = 0.52;
       this._slideDir.copy(this._moveDir);
+      this._slideTiltSign = st.moveX < -0.1 ? -1 : 1;
       this.stamina = Math.max(0, this.stamina - 14);
     }
 
@@ -437,72 +749,123 @@ export class PlayerController {
       }
     }
 
+    // Feed slide state into CameraController for subtle FOV widening & banking roll!
+    this.cameraCtrl.setSlideState(this.slideTimer > 0, this._slideTiltSign);
+
     if (wantsSprint) {
       this.stamina = Math.max(0, this.stamina - 22 * dt);
     } else if (this.slideTimer <= 0) {
       this.stamina = Math.min(this.maxStamina, this.stamina + 18 * dt);
     }
 
-    let speed = this.profile.moveSpeed;
+    let speed = this.profile.moveSpeed * this.staggerSlowMult;
     if (this.slideTimer > 0) speed *= this.profile.sprintMult * 1.18;
     else if (wantsSprint) speed *= this.profile.sprintMult;
     else if (st.crouch) speed *= 0.56;
     else if (st.ads) speed *= 0.68;
 
-    // Jump / Vault waist-high cover
+    // Jump / Vault waist-high cover & Multi-Level Ground Elevation (Sector 7 Helipad / Sektor-9 Ramps & Catwalks!)
+    const preGroundY = physics.getGroundHeight(this.position.x, this.position.z);
     if (st.jumpJustPressed && this.grounded) {
       this.verticalVel = 6.2;
       this.grounded = false;
     }
-    if (!this.grounded) {
+
+    const canVault = !this.grounded || this.position.y > preGroundY + 0.35;
+    const moveVecX =
+      (this.slideTimer > 0 ? this._slideDir.x * speed : this._moveDir.x * speed * moveMag) + this._knockVel.x;
+    const moveVecZ =
+      (this.slideTimer > 0 ? this._slideDir.z * speed : this._moveDir.z * speed * moveMag) + this._knockVel.z;
+
+    physics.resolveCircleMovement(this.position, moveVecX * dt, moveVecZ * dt, 0.42, canVault);
+
+    // Exponentially damp knockback velocity cleanly
+    const knockDamp = Math.max(0, 1 - dt * 11.5);
+    this._knockVel.x *= knockDamp;
+    this._knockVel.z *= knockDamp;
+    if (this._knockVel.lengthSq() < 0.002) {
+      this._knockVel.set(0, 0, 0);
+    }
+
+    // Re-sample ground height at resolved horizontal position for smooth ramp & catwalk climbing
+    const groundY = physics.getGroundHeight(this.position.x, this.position.z);
+    if (this.grounded) {
+      const dy = groundY - this.position.y;
+      if (dy < -1.1) {
+        // Stepped off elevated catwalk/ledge -> fall smoothly under gravity
+        this.grounded = false;
+        this.verticalVel = 0;
+      } else {
+        this.position.y = THREE.MathUtils.lerp(this.position.y, groundY, Math.min(1, dt * 18));
+        if (Math.abs(this.position.y - groundY) < 0.012) {
+          this.position.y = groundY;
+        }
+      }
+    } else {
       this.verticalVel -= 18.0 * dt;
       this.position.y += this.verticalVel * dt;
-      if (this.position.y <= 0) {
-        this.position.y = 0;
+      if (this.position.y <= groundY) {
+        this.position.y = groundY;
         this.verticalVel = 0;
         this.grounded = true;
+        this.audio.playFootstep(this.resolveFootstepSurface(currentArena), true);
       }
     }
 
-    const canVault = !this.grounded || this.position.y > 0.35;
-    const moveVecX = this.slideTimer > 0 ? this._slideDir.x * speed : this._moveDir.x * speed * moveMag;
-    const moveVecZ = this.slideTimer > 0 ? this._slideDir.z * speed : this._moveDir.z * speed * moveMag;
-    physics.resolveCircleMovement(
-      this.position,
-      moveVecX * dt,
-      moveVecZ * dt,
-      0.42,
-      canVault
-    );
     physics.syncPlayerBody(this.position);
 
-    // Dynamic competitive crosshair bloom (tightens on ADS/crouch, expands on sprint/recoil)
+    // Dynamic competitive crosshair bloom (tightens on ADS/crouch/bow-draw, expands on sprint/recoil)
     const targetSpread = st.ads
       ? 0.15
-      : (moveMag * (wantsSprint ? 0.85 : 0.45) + this.cameraCtrl.recoilPitch * 5.2 + (st.crouch ? -0.15 : 0));
+      : moveMag * (wantsSprint ? 0.85 : 0.45) +
+        this.cameraCtrl.recoilPitch * 5.2 +
+        (st.crouch ? -0.15 : 0) -
+        this.bowCharge * 0.28;
     this.crosshairSpread = THREE.MathUtils.lerp(
       this.crosshairSpread,
       THREE.MathUtils.clamp(targetSpread, 0, 1.35),
       Math.min(1, dt * 14)
     );
 
-    // Footstep acoustic emission when sprinting (suppressed during Leo's Steady Breath)
-    if (wantsSprint && this.steadyBreathTimer <= 0 && Math.random() < dt * 2.4) {
-      this.factions.emitSound(this.position, 14 * this.profile.noiseMult, 0.45, 'PLAYER_IMMUNE');
+    // Stride-synced tactical footsteps + sprint acoustic emission (suppressed during Leo's Steady Breath)
+    if (this.grounded && moveMag > 0.18 && this.slideTimer <= 0) {
+      this.footstepTimer -= dt;
+      if (this.footstepTimer <= 0) {
+        const strideSec = wantsSprint ? 0.31 : st.crouch ? 0.62 : 0.46;
+        this.footstepTimer = strideSec;
+        this.audio.playFootstep(this.resolveFootstepSurface(currentArena), wantsSprint);
+        if (wantsSprint && this.steadyBreathTimer <= 0) {
+          this.factions.emitSound(this.position, 14 * this.profile.noiseMult, 0.45, 'PLAYER_IMMUNE');
+        }
+      }
+    } else {
+      this.footstepTimer = Math.min(this.footstepTimer, 0.12);
     }
 
-    // 7. Acid Pool Hazard Check (Elena resists 50%)
+    // 7. Discrete 0.35s Acid Pool Hazard Tick (fixes 60 Hz acid spam! Elena resists 50%)
+    let acidPoolPos: THREE.Vector3 | null = null;
     for (let i = 0; i < this.vfx.acidPools.length; i++) {
       const p = this.vfx.acidPools[i];
       if (!p.active) continue;
       const dx = this.position.x - p.pos.x;
       const dz = this.position.z - p.pos.z;
-      if (dx * dx + dz * dz < p.radius * p.radius) {
-        this.applyDamage(18 * dt, 'INFECTED', 'Bio-Spitter Acid', this.position, true);
+      if (dx * dx + dz * dz < p.radius * p.radius && Math.abs(this.position.y - p.pos.y) < 1.85) {
+        acidPoolPos = p.pos;
+        break;
       }
     }
+    if (acidPoolPos) {
+      this.acidTickTimer -= dt;
+      if (this.acidTickTimer <= 0) {
+        this.acidTickTimer = 0.35;
+        // 18 DPS * 0.35s = 6.3 damage per discrete tick (matches Purge Corps 0.35s cadence)
+        this.applyDamage(6.3, 'INFECTED', 'Bio-Spitter Acid', acidPoolPos, true);
+      }
+    } else {
+      this.acidTickTimer = Math.max(0.08, this.acidTickTimer - dt);
+    }
 
-    // 8. Reload Logic (Symbiosis Surge >= 60% grants +20% reload speed!)
+    // 8. Reload Logic (Symbiosis Surge >= 60% grants +20% reload speed, Talia Bio-Chem Surge grants 1.45x!)
     const wState = this.currentWeaponState;
     const wSpec = this.currentWeaponSpec;
     if (this.reloadTimer > 0) {
@@ -517,8 +880,12 @@ export class PlayerController {
         wState.reserve -= load;
         this.reloadTimer = 0;
       }
+      if (wSpec.id === 'compound_bow') {
+        this.resetBowDrawState();
+      }
     } else if (st.reloadJustPressed && wState.mag < wSpec.magSize && wState.reserve > 0) {
       this.reloadTimer = wSpec.reloadTime;
+      this.resetBowDrawState();
       this.audio.playReload();
     }
 
@@ -526,14 +893,21 @@ export class PlayerController {
     this.aimingAtEnemy = this.checkAimOverEnemy(physics);
     input.adsFrictionActive = this.aimingAtEnemy;
 
-    // 10. Firing Weapon (LMB / RT > 0.25 / Touch Fire)
-    const triggerPulled = wSpec.automatic ? st.firing : st.fireJustPressed;
-    if (triggerPulled && this.fireCooldown <= 0 && this.reloadTimer <= 0) {
-      if (wState.mag > 0) {
-        this.fireWeapon(wState, wSpec, st.ads, physics, input);
-      } else if (wState.reserve > 0) {
-        this.reloadTimer = wSpec.reloadTime;
-        this.audio.playReload();
+    // 10. Firing Weapon & Compound Bow Draw-Charge Feel
+    if (wSpec.id === 'compound_bow') {
+      this.updateCompoundBowFiring(dt, wState, wSpec, st, physics, input, currentArena);
+    } else {
+      if (this.bowCharge > 0 || this.bowDrawing) {
+        this.resetBowDrawState();
+      }
+      const triggerPulled = wSpec.automatic ? st.firing : st.fireJustPressed;
+      if (triggerPulled && this.fireCooldown <= 0 && this.reloadTimer <= 0) {
+        if (wState.mag > 0) {
+          this.fireWeapon(wState, wSpec, st.ads, physics, input, currentArena, 0);
+        } else if (wState.reserve > 0) {
+          this.reloadTimer = wSpec.reloadTime;
+          this.audio.playReload();
+        }
       }
     }
 
@@ -543,14 +917,14 @@ export class PlayerController {
       this._muzzlePos.set(this.position.x, this.position.y + 1.45, this.position.z);
       this._flareVel.copy(this.forward).multiplyScalar(15.5);
       this._flareVel.y = 6.2;
-      this.vfx.spawnFlare(this._muzzlePos, this._flareVel, false, true);
+      this.vfx.spawnFlare(this._muzzlePos, this._flareVel, false, true, 'flare');
       this.audio.playFlareToss();
       this.onStatusToast?.('DISTRACTION FLARE THROWN (28m ACOUSTIC LURE)');
     }
 
-    // 12. Melee Shove / Combat Knife (F / RB)
+    // 12. Animated LOS-Checked Melee Shove / Combat Knife (F / RB)
     if (st.meleeJustPressed && this.meleeCooldown <= 0) {
-      this.performMelee(input);
+      this.performMelee(input, physics, currentArena);
     }
 
     // 13. Survivor Active Perk (Q / D-Pad Left / Touch Perk)
@@ -563,7 +937,8 @@ export class PlayerController {
       this.rigged.root.position.copy(this.position);
       this.rigged.root.rotation.y = this.yaw;
 
-      const targetAnim = moveMag < 0.12 && this.slideTimer <= 0 ? 'Idle' : wantsSprint || this.slideTimer > 0 ? 'Run' : 'Walk';
+      const targetAnim =
+        moveMag < 0.12 && this.slideTimer <= 0 ? 'Idle' : wantsSprint || this.slideTimer > 0 ? 'Run' : 'Walk';
       if (targetAnim !== this.currentAnim && this.rigged.actions[targetAnim]) {
         this.rigged.actions[this.currentAnim]?.fadeOut(0.16);
         this.rigged.actions[targetAnim].reset().fadeIn(0.16).play();
@@ -579,16 +954,21 @@ export class PlayerController {
       );
     }
 
-    // Update detailed First-Person Viewmodel (recoil kick, reload mag tilt, muzzle flash star, sway)
+    // Update detailed First-Person Viewmodel (recoil kick, reload mag tilt, muzzle flash star, sway, steady breath, bow charge)
     if (this.activeWeaponFpsRig) {
-      const reloadRatio = this.reloadTimer > 0 ? THREE.MathUtils.clamp(this.reloadTimer / wSpec.reloadTime, 0, 1) : 0;
+      const reloadRatio =
+        this.reloadTimer > 0 ? THREE.MathUtils.clamp(this.reloadTimer / wSpec.reloadTime, 0, 1) : 0;
+      const steadyActive = this.steadyBreathTimer > 0;
+      this.activeWeaponFpsRig.steadyBreathActive = steadyActive;
+      this.activeWeaponFpsRig.setBowCharge(wSpec.id === 'compound_bow' ? this.bowCharge : 0);
       this.activeWeaponFpsRig.update(
         dt,
         this.cameraCtrl.recoilPitch,
         reloadRatio,
         st.ads,
         moveMag,
-        timeSec
+        timeSec,
+        steadyActive
       );
     }
 
@@ -604,7 +984,8 @@ export class PlayerController {
       this.flashlight.target.updateMatrixWorld();
     }
 
-    // 15. Update Active Camera
+    // 15. Update Active Camera (passing survivor adsSpeedMult!)
+    this.cameraCtrl.adsSpeedMultiplier = this.profile.adsSpeedMult;
     this.cameraCtrl.update(
       dt,
       this.position,
@@ -614,8 +995,110 @@ export class PlayerController {
       st.crouch || this.slideTimer > 0,
       physics,
       moveMag,
-      timeSec
+      timeSec,
+      this.profile.adsSpeedMult
     );
+  }
+
+  /**
+   * Leo "Ghost" Compound Bow draw-charge handler:
+   * - Holding ADS smoothly pre-draws the bow string (0..1) with audio creak; tapping Fire releases immediately at current charge!
+   * - Holding Fire (hipfire or ADS) draws the bow smoothly; releasing Fire OR holding briefly past full draw fires a crisp precision arrow (up to 1.35x charge bonus!).
+   * - Quick tap-fire still fires cleanly on release so mobile/touch ergonomics remain snappy.
+   */
+  private updateCompoundBowFiring(
+    dt: number,
+    wState: WeaponRuntimeState,
+    wSpec: WeaponSpec,
+    st: ExtendedInputState,
+    physics: PhysicsWorld,
+    input: UnifiedInput,
+    arena?: ArenaData
+  ): void {
+    if (this.reloadTimer > 0 || this.fireCooldown > 0) {
+      return;
+    }
+
+    if (wState.mag <= 0) {
+      if ((st.fireJustPressed || st.firing) && wState.reserve > 0) {
+        this.reloadTimer = wSpec.reloadTime;
+        this.audio.playReload();
+      }
+      this.resetBowDrawState();
+      return;
+    }
+
+    const drawRate = 1 / 0.54; // Full draw in 0.54s
+
+    // ADS pre-draw + instant shot on fire press
+    if (st.ads && !this.bowDrawing) {
+      if (!this.bowDrawAudioPlayed) {
+        this.audio.playBowDraw();
+        this.bowDrawAudioPlayed = true;
+      }
+      this.bowCharge = Math.min(1.0, this.bowCharge + dt * drawRate);
+      if (st.fireJustPressed) {
+        const charge = this.bowCharge;
+        this.fireWeapon(wState, wSpec, true, physics, input, arena, charge);
+        this.resetBowDrawState();
+        return;
+      }
+    }
+
+    // Hold-fire draw & release (works seamlessly for mouse, gamepad RT, and mobile touch FIRE+DRAG)
+    if (st.firing) {
+      if (!this.bowDrawing) {
+        this.bowDrawing = true;
+        this.bowFullHoldTimer = 0;
+        if (!this.bowDrawAudioPlayed) {
+          this.audio.playBowDraw();
+          this.bowDrawAudioPlayed = true;
+        }
+        // Start with small base charge so quick taps feel crisp
+        this.bowCharge = Math.max(this.bowCharge, 0.12);
+      } else {
+        this.bowCharge = Math.min(1.0, this.bowCharge + dt * drawRate);
+        if (this.bowCharge >= 0.999) {
+          this.bowFullHoldTimer += dt;
+          // Auto-release after holding full draw briefly (great for touch/gamepad ergonomics!)
+          if (this.bowFullHoldTimer >= 0.34) {
+            const charge = this.bowCharge;
+            this.fireWeapon(wState, wSpec, st.ads, physics, input, arena, charge);
+            this.resetBowDrawState();
+            return;
+          }
+        }
+      }
+    } else if (this.bowDrawing) {
+      // Released trigger -> fire precision arrow at accumulated draw charge!
+      const charge = this.bowCharge;
+      this.fireWeapon(wState, wSpec, st.ads, physics, input, arena, charge);
+      this.resetBowDrawState();
+      return;
+    } else if (st.fireJustPressed) {
+      // Crisp single-frame tap-fire (touch ergonomics / synthetic quick-tap)
+      this.fireWeapon(wState, wSpec, st.ads, physics, input, arena, Math.max(0.15, this.bowCharge));
+      this.resetBowDrawState();
+      return;
+    } else if (!st.ads && this.bowCharge > 0) {
+      // Smoothly let down bowstring if player cancels ADS without firing
+      this.bowCharge = Math.max(0, this.bowCharge - dt * 2.8);
+      if (this.bowCharge <= 0.01) {
+        this.bowCharge = 0;
+        this.bowDrawAudioPlayed = false;
+      }
+    }
+  }
+
+  private resolveFootstepSurface(arena?: ArenaData): FootstepSurface {
+    if (arena?.id === 'ward5') return 'tile';
+    if (arena?.id === 'sektor9') {
+      return this.position.y > 0.7 ? 'metal' : 'asphalt';
+    }
+    // Sector 7: elevated concrete helipad -> asphalt; central ballast switchyard tracks -> gravel
+    if (this.position.y > 0.2) return 'asphalt';
+    if (Math.abs(this.position.z) < 18 && Math.abs(this.position.x) < 48) return 'gravel';
+    return 'asphalt';
   }
 
   /**
@@ -722,7 +1205,9 @@ export class PlayerController {
     wSpec: WeaponSpec,
     isAds: boolean,
     physics: PhysicsWorld,
-    input: UnifiedInput
+    input: UnifiedInput,
+    arena?: ArenaData,
+    bowCharge = 0
   ): void {
     wState.mag--;
     this.fireCooldown = 60 / wSpec.fireRateRpm;
@@ -735,8 +1220,15 @@ export class PlayerController {
       'PLAYER_IMMUNE'
     );
     this.audio.playWeaponFire(wSpec.id, 1.0);
-    this.cameraCtrl.addRecoil(wSpec.recoilKick * (this.profile.id === 'marcus' ? 0.78 : 1.0));
-    input.triggerRumble(wSpec.category === 'shotgun' ? 115 : 55, 0.2, wSpec.category === 'shotgun' ? 0.65 : 0.35);
+    this.cameraCtrl.addRecoil(wSpec.recoilKick * (this.profile.recoilMult ?? 1.0));
+    if (wSpec.id === 'compound_bow' && bowCharge > 0.2) {
+      this.cameraCtrl.addFovPunch(-1.6 * bowCharge);
+    }
+    input.triggerRumble(
+      wSpec.category === 'shotgun' ? 115 : 55,
+      0.2,
+      wSpec.category === 'shotgun' ? 0.65 : 0.35
+    );
 
     // Compute ray origin & exact fixed center-screen aim direction
     if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
@@ -780,25 +1272,49 @@ export class PlayerController {
       }
     }
 
-    const baseSpread = (isAds ? wSpec.adsSpreadRad : wSpec.spreadRad) * (this.steadyBreathTimer > 0 ? 0.25 : 1.0);
-    let anyHit = false;
+    const bowChargeTighten = wSpec.id === 'compound_bow' ? 1 - bowCharge * 0.55 : 1.0;
+    const bowChargeDamageMult = wSpec.id === 'compound_bow' ? 1.0 + bowCharge * 0.35 : 1.0;
+    const baseSpread =
+      (isAds ? wSpec.adsSpreadRad : wSpec.spreadRad) *
+      (this.steadyBreathTimer > 0 ? 0.25 : 1.0) *
+      bowChargeTighten;
+
+    let anyBodyHit = false;
     let anyHeadshot = false;
+    let anyKill = false;
+    let anyHeadKill = false;
+    let anyShieldBlock = false;
+    let anyPropHit = false;
 
     for (let p = 0; p < wSpec.pellets; p++) {
-      const dir = this._aimDir.clone();
-      dir.x += (Math.random() - 0.5) * baseSpread * 2;
-      dir.y += (Math.random() - 0.5) * baseSpread * (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho' ? 0.35 : 2.0);
-      dir.z += (Math.random() - 0.5) * baseSpread * 2;
-      dir.normalize();
+      // Zero-allocation scratch pellet ray direction!
+      this._pelletDir.copy(this._aimDir);
+      this._pelletDir.x += (Math.random() - 0.5) * baseSpread * 2;
+      this._pelletDir.y +=
+        (Math.random() - 0.5) *
+        baseSpread *
+        (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho' ? 0.35 : 2.0);
+      this._pelletDir.z += (Math.random() - 0.5) * baseSpread * 2;
+      this._pelletDir.normalize();
 
-      // 1. BVH static environment hit test
-      const wallDist = physics.raycastStatic(this._aimOrigin, dir, wSpec.range, this._hitPoint);
+      // 1. BVH static environment hit test (detailed hit also exposes destructibleId on proxy mesh!)
+      const staticHit = physics.raycastStaticDetailed(
+        this._aimOrigin,
+        this._pelletDir,
+        wSpec.range,
+        this._staticHit
+      );
+      const wallDist = staticHit ? this._staticHit.distance : wSpec.range;
+      if (staticHit) {
+        this._hitPoint.copy(this._staticHit.point);
+      }
+
       let bestDist = wallDist;
       let hitActor: CombatActor | null = null;
       let isHeadshot = false;
-      let blockedByShield = false;
+      let hitRelY = 0;
 
-      // 2. Test all hostile actors along the ray (cylindrical capsule + head sphere)
+      // 2. Test all hostile actors along the ray (cylindrical capsule + head/torso/shin hit zones)
       for (let i = 0; i < this.factions.actors.length; i++) {
         const a = this.factions.actors[i];
         if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
@@ -809,67 +1325,147 @@ export class PlayerController {
         const ox = cx - this._aimOrigin.x;
         const oy = cy - this._aimOrigin.y;
         const oz = cz - this._aimOrigin.z;
-        const proj = ox * dir.x + oy * dir.y + oz * dir.z;
+        const proj = ox * this._pelletDir.x + oy * this._pelletDir.y + oz * this._pelletDir.z;
         if (proj < 0.2 || proj > bestDist) continue;
 
-        const px = this._aimOrigin.x + dir.x * proj;
-        const py = this._aimOrigin.y + dir.y * proj;
-        const pz = this._aimOrigin.z + dir.z * proj;
+        const px = this._aimOrigin.x + this._pelletDir.x * proj;
+        const py = this._aimOrigin.y + this._pelletDir.y * proj;
+        const pz = this._aimOrigin.z + this._pelletDir.z * proj;
 
         const horizDist = Math.hypot(px - cx, pz - cz);
-        const hitRadius = a.radius + (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho' ? 0.42 : 0.28);
+        const hitRadius =
+          a.radius + (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho' ? 0.42 : 0.28);
         const withinY = py >= a.position.y - 0.15 && py <= a.position.y + a.height + 0.35;
 
         if (horizDist <= hitRadius && withinY) {
           bestDist = proj;
           hitActor = a;
+          hitRelY = py - a.position.y;
           const elevatedPrecision =
             (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho') &&
             isAds &&
             horizDist < a.radius * 0.58;
           isHeadshot = py >= a.position.y + a.height * 0.74 || elevatedPrecision;
-
-          if (a.hasFrontalShield) {
-            const incomingDot = -(dir.x * a.forward.x + dir.z * a.forward.z);
-            blockedByShield = incomingDot > 0.45 && !isHeadshot && wSpec.category !== 'shotgun';
-          } else {
-            blockedByShield = false;
-          }
         }
       }
 
-      const endPoint = this._aimOrigin.clone().addScaledVector(dir, bestDist);
+      // Zero-allocation scratch endpoint!
+      this._endPoint.copy(this._aimOrigin).addScaledVector(this._pelletDir, bestDist);
+
       const showWorldFlash = p === 0 && wSpec.muzzleFlash && this.cameraCtrl.mode !== 'fps';
-      this.vfx.spawnTracer(this._muzzlePos, endPoint, wSpec.tracerColor, showWorldFlash);
+      this.vfx.spawnTracer(this._muzzlePos, this._endPoint, wSpec.tracerColor, showWorldFlash);
       if (p === 0 && wSpec.muzzleFlash && this.cameraCtrl.mode === 'fps') {
-        this.vfx.muzzleLight.position.copy(this._muzzlePos);
-        this.vfx.muzzleLight.color.setHex(0xffbc58);
-        this.vfx.muzzleLight.intensity = 8.5;
+        // Fixed stuck FPS muzzle light: always trigger with guaranteed decay duration!
+        this.vfx.triggerMuzzleLight(this._muzzlePos, 0xffbc58, 8.5, 0.05);
       }
+
+      const falloffMult = computeFalloffMultiplier(wSpec, bestDist);
 
       if (hitActor) {
-        if (blockedByShield) {
-          this.vfx.spawnBurst(endPoint, 0xffd266, 7, 6.2, 0.7);
-          hitActor.takeDamage(wSpec.damage * 0.12, 'PLAYER_IMMUNE', this.profile.callsign, endPoint, false, wSpec.staggerPower * 0.3);
-        } else {
-          let dmg = wSpec.damage;
-          if (isHeadshot) {
-            dmg *= wSpec.headshotMult + this.profile.headshotBonus + (this.steadyBreathTimer > 0 ? 0.35 : 0);
+        const wasAlive = hitActor.alive;
+        let dmg = wSpec.damage * falloffMult * bowChargeDamageMult;
+
+        // Detect authoritative frontal shield block (matches HumanSquadAI's exact frontal check & exposed-shin < 0.52m rule!)
+        let frontalShieldBlocked = false;
+        if (hitActor.hasFrontalShield && !isHeadshot && hitRelY >= 0.52) {
+          const dx = this.position.x - hitActor.position.x;
+          const dz = this.position.z - hitActor.position.z;
+          const len = Math.hypot(dx, dz);
+          if (len > 0.05) {
+            const dot = (dx / len) * hitActor.forward.x + (dz / len) * hitActor.forward.z;
+            frontalShieldBlocked = dot > 0.35;
           }
-          hitActor.takeDamage(dmg, 'PLAYER_IMMUNE', this.profile.callsign, endPoint, isHeadshot, wSpec.staggerPower);
-          anyHit = true;
+        }
+
+        if (isHeadshot) {
+          dmg *= wSpec.headshotMult + this.profile.headshotBonus + (this.steadyBreathTimer > 0 ? 0.35 : 0);
+        } else if (hitRelY < 0.52 && !hitActor.hasFrontalShield) {
+          // Lower-limb hit zone (0.82x on unshielded targets; Shield Enforcers receive full dmg so HumanSquadAI applies 0.90x + 1.4s shin stagger!)
+          dmg *= 0.82;
+        }
+
+        // Pass FULL calculated damage + exact hitPos + `this.actor` (7th arg) so HumanSquadAI & ZombieAI
+        // handle Shield block/shin-stagger, Brute back weakspot, Specimen-0 dorsal Phase-2, and Warden vents authoritatively!
+        hitActor.takeDamage(
+          dmg,
+          'PLAYER_IMMUNE',
+          this.profile.callsign,
+          this._endPoint,
+          isHeadshot,
+          wSpec.staggerPower,
+          this.actor
+        );
+
+        const killed = wasAlive && !hitActor.alive;
+        if (killed) {
+          anyKill = true;
+          if (isHeadshot) anyHeadKill = true;
+        }
+        if (frontalShieldBlocked) {
+          anyShieldBlock = true;
+        } else {
+          anyBodyHit = true;
           if (isHeadshot) anyHeadshot = true;
         }
-      } else if (wallDist < wSpec.range) {
-        this.vfx.spawnBurst(endPoint, 0xffc864, 5, 5.2, 0.65);
-        if (p < 2) this.vfx.spawnImpactDecal(endPoint, dir);
+      } else {
+        // 3. Test Shootable Floodlights & Destructible World Props (barrels / wooden crates)
+        let handledWorldTarget = false;
+        if (arena) {
+          handledWorldTarget = this.tryHitShootableLight(arena, bestDist);
+          if (!handledWorldTarget) {
+            const propDmg = wSpec.damage * falloffMult * bowChargeDamageMult;
+            handledWorldTarget = this.tryHitDestructibleProp(arena, staticHit, wallDist, propDmg);
+          }
+          if (handledWorldTarget) {
+            anyPropHit = true;
+          }
+        }
+
+        if (!handledWorldTarget && wallDist < wSpec.range) {
+          this.vfx.spawnBurst(this._endPoint, 0xffc864, 5, 5.2, 0.65);
+          if (p < 2) this.vfx.spawnImpactDecal(this._endPoint, this._pelletDir);
+          this.onWorldHit?.(this._endPoint);
+        }
       }
     }
 
-    if (anyHit) {
+    // Authoritative hitmarker kind & audio feedback priority
+    const now = performance.now();
+    if (anyHeadKill) {
+      this.lastHitKind = 'headkill';
+      this.lastHitTime = now;
+      this.hitMarkerTimer = 0.28;
+      this.hitMarkerHeadshot = true;
+      this.audio.playKillConfirm(true);
+    } else if (anyKill) {
+      this.lastHitKind = 'kill';
+      this.lastHitTime = now;
+      this.hitMarkerTimer = 0.24;
+      this.hitMarkerHeadshot = false;
+      this.audio.playKillConfirm(false);
+    } else if (anyHeadshot) {
+      this.lastHitKind = 'head';
+      this.lastHitTime = now;
+      this.hitMarkerTimer = 0.2;
+      this.hitMarkerHeadshot = true;
+      this.audio.playHitMarker(true);
+    } else if (anyBodyHit) {
+      this.lastHitKind = 'body';
+      this.lastHitTime = now;
       this.hitMarkerTimer = 0.18;
-      this.hitMarkerHeadshot = anyHeadshot;
-      this.audio.playHitMarker(anyHeadshot);
+      this.hitMarkerHeadshot = false;
+      this.audio.playHitMarker(false);
+    } else if (anyShieldBlock) {
+      this.lastHitKind = 'shield';
+      this.lastHitTime = now;
+      this.hitMarkerTimer = 0.2;
+      this.hitMarkerHeadshot = false;
+    } else if (anyPropHit) {
+      this.lastHitKind = 'body';
+      this.lastHitTime = now;
+      this.hitMarkerTimer = 0.14;
+      this.hitMarkerHeadshot = false;
+      this.audio.playHitMarker(false);
     }
 
     // Auto-reload on bow after shot
@@ -878,31 +1474,311 @@ export class PlayerController {
     }
   }
 
-  private performMelee(input: UnifiedInput): void {
-    this.meleeCooldown = 0.75;
-    this.audio.playHitMarker(false);
-    input.triggerRumble(90, 0.35, 0.55);
+  private tryHitShootableLight(arena: ArenaData, maxDist: number): boolean {
+    const lights = arena.shootableLights;
+    if (!lights || lights.length === 0) return false;
+
+    for (let i = 0; i < lights.length; i++) {
+      const light = lights[i];
+      if (!light.alive) continue;
+      const ox = light.position.x - this._aimOrigin.x;
+      const oy = light.position.y - this._aimOrigin.y;
+      const oz = light.position.z - this._aimOrigin.z;
+      const proj = ox * this._pelletDir.x + oy * this._pelletDir.y + oz * this._pelletDir.z;
+      if (proj < 0.3 || proj > maxDist + 0.65) continue;
+
+      const px = this._aimOrigin.x + this._pelletDir.x * proj;
+      const py = this._aimOrigin.y + this._pelletDir.y * proj;
+      const pz = this._aimOrigin.z + this._pelletDir.z * proj;
+      const dx = px - light.position.x;
+      const dy = py - light.position.y;
+      const dz = pz - light.position.z;
+      const hitRad = Math.max(0.55, light.radius + 0.32);
+      if (dx * dx + dy * dy + dz * dz <= hitRad * hitRad) {
+        if (arena.shatterLight(light.id)) {
+          this.vfx.spawnBurst(light.position, 0xd8f0ff, 16, 6.8, 1.05);
+          this.audio.playShieldRicochet(light.position);
+          this.factions.emitSound(light.position, 14, 0.5, 'PLAYER_IMMUNE', false);
+          this.onLightShattered?.(light.position, light.id);
+          this.onStatusToast?.('FLOODLIGHT SHATTERED — SHADOW ZONE CREATED');
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  private tryHitDestructibleProp(
+    arena: ArenaData,
+    staticHit: boolean,
+    wallDist: number,
+    damage: number
+  ): boolean {
+    const props = arena.destructibles;
+    if (!props || props.length === 0) return false;
+
+    // Fast path: direct BVH userData match on per-prop collision proxy!
+    const bvhPropId =
+      staticHit && this._staticHit.mesh
+        ? (this._staticHit.mesh.userData?.destructibleId as string | undefined)
+        : undefined;
+    if (bvhPropId) {
+      return this.applyDamageToDestructible(arena, bvhPropId, damage, this._staticHit.point, 0);
+    }
+
+    // Fallback ray-cylinder test for arenas without per-prop userData tagging
+    let bestProp: DestructibleProp | null = null;
+    let bestProj = wallDist + 0.45;
+    for (let i = 0; i < props.length; i++) {
+      const prop = props[i];
+      if (!prop.alive) continue;
+      const ox = prop.position.x - this._aimOrigin.x;
+      const oy = prop.position.y - this._aimOrigin.y;
+      const oz = prop.position.z - this._aimOrigin.z;
+      const proj = ox * this._pelletDir.x + oy * this._pelletDir.y + oz * this._pelletDir.z;
+      if (proj < 0.25 || proj > bestProj) continue;
+
+      const px = this._aimOrigin.x + this._pelletDir.x * proj;
+      const py = this._aimOrigin.y + this._pelletDir.y * proj;
+      const pz = this._aimOrigin.z + this._pelletDir.z * proj;
+      const horiz = Math.hypot(px - prop.position.x, pz - prop.position.z);
+      const halfH = prop.height * 0.55 + 0.15;
+      if (horiz <= prop.radius + 0.28 && Math.abs(py - prop.position.y) <= halfH) {
+        bestProj = proj;
+        bestProp = prop;
+      }
+    }
+
+    if (bestProp) {
+      return this.applyDamageToDestructible(arena, bestProp.id, damage, this._endPoint, 0);
+    }
+    return false;
+  }
+
+  private applyDamageToDestructible(
+    arena: ArenaData,
+    propId: string,
+    damage: number,
+    hitPos: THREE.Vector3,
+    chainDepth: number
+  ): boolean {
+    const res = arena.damageDestructible(propId, damage);
+    if (!res) return false;
+
+    const { destroyed, prop } = res;
+    if (!destroyed) {
+      this.vfx.spawnBurst(hitPos, prop.kind === 'barrel' ? 0xff9b38 : 0xc69b6d, 7, 5.2, 0.8);
+      return true;
+    }
+
+    if (prop.kind === 'barrel' || prop.explosive) {
+      this.triggerBarrelExplosion(prop, arena, chainDepth);
+    } else {
+      // Breakable wooden supply crate -> wood splinters + instant bonus pickup drop!
+      this.vfx.spawnBurst(prop.position, 0xc49562, 16, 6.2, 1.15);
+      this.audio.playPickup();
+      this.onCrateDestroyed?.(prop.position);
+    }
+    return true;
+  }
+
+  private triggerBarrelExplosion(prop: DestructibleProp, arena: ArenaData, chainDepth: number): void {
+    const blastPos = prop.position;
+    const blastRadius = prop.blastRadius ?? 7.5;
+    const blastDamage = prop.blastDamage ?? 210;
+
+    this.vfx.spawnShockwaveRing(blastPos, blastRadius, 0xff5a1f, 0.52);
+    this.vfx.spawnBurst(blastPos, 0xff7722, 26, 9.5, 1.55);
+    this.vfx.spawnBurst(blastPos, 0xffd266, 14, 12.0, 1.0);
+    this.vfx.triggerMuzzleLight(blastPos, 0xff7722, 14.0, 0.16);
+    this.audio.playBarrelExplosion(blastPos);
+
+    // Distance-scaled camera shake
+    const playerDist = this.position.distanceTo(blastPos);
+    if (playerDist < 32) {
+      this.cameraCtrl.addShake(Math.max(0.1, 0.36 * (1 - playerDist / 32)));
+    }
+
+    // 65m acoustic lure drawing BOTH Infected swarms & Purge Corps squads!
+    this.factions.emitSound(blastPos, 65, 2.0, 'PLAYER_IMMUNE', false);
+
+    // AoE damage to BOTH Infected AND Purge Corps (and capped self-splash if standing right next to barrel)
+    let killedAny = false;
+    for (let i = 0; i < this.factions.actors.length; i++) {
+      const a = this.factions.actors[i];
+      if (!a.alive) continue;
+      const d = a.position.distanceTo(blastPos);
+      if (a.faction === 'PLAYER_IMMUNE') {
+        if (d < blastRadius * 0.55) {
+          const splash = 36 * (1 - d / (blastRadius * 0.55));
+          this.applyDamage(splash, 'PLAYER_IMMUNE', 'Fuel Drum Blast', blastPos, false);
+          this._knockScratch.subVectors(this.position, blastPos);
+          this._knockScratch.y = 0;
+          this.applyStagger(0.7, 0.35, this._knockScratch);
+        }
+        continue;
+      }
+      if (d < blastRadius) {
+        const wasAlive = a.alive;
+        const fall = 1 - (d / blastRadius) * 0.62;
+        a.takeDamage(blastDamage * fall, 'PLAYER_IMMUNE', this.profile.callsign, a.position, false, 1.6, this.actor);
+        if (wasAlive && !a.alive) killedAny = true;
+      }
+    }
+
+    if (killedAny) {
+      this.lastHitKind = 'kill';
+      this.lastHitTime = performance.now();
+      this.hitMarkerTimer = 0.28;
+      this.hitMarkerHeadshot = false;
+      this.audio.playKillConfirm(false);
+    }
+
+    // Chain-reaction detonations on nearby barrels & shattering adjacent crates!
+    if (chainDepth < 4) {
+      this.damageDestructiblesInRadius(blastPos, blastRadius * 0.95, 145, arena, chainDepth + 1);
+    }
+
+    this.onBarrelExploded?.(blastPos, blastRadius);
+    if (chainDepth === 0) {
+      this.onStatusToast?.('FUEL BARREL DETONATED — 65m ACOUSTIC SHOCKWAVE');
+    }
+  }
+
+  /**
+   * Applies radial explosion damage to arena destructibles (used by chain-reaction barrels & Jax's shrapnel lures!).
+   */
+  public damageDestructiblesInRadius(
+    center: THREE.Vector3,
+    radius: number,
+    maxDamage: number,
+    arena?: ArenaData,
+    chainDepth = 0
+  ): void {
+    const targetArena = arena ?? this.activeArena;
+    if (!targetArena || !targetArena.destructibles.length) return;
+    const rSq = radius * radius;
+    for (let i = 0; i < targetArena.destructibles.length; i++) {
+      const prop = targetArena.destructibles[i];
+      if (!prop.alive) continue;
+      const dx = prop.position.x - center.x;
+      const dz = prop.position.z - center.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq <= rSq) {
+        const fall = 1 - (Math.sqrt(dSq) / Math.max(0.1, radius)) * 0.55;
+        this.applyDamageToDestructible(targetArena, prop.id, maxDamage * fall, prop.position, chainDepth);
+      }
+    }
+  }
+
+  private performMelee(input: UnifiedInput, physics: PhysicsWorld, arena?: ArenaData): void {
+    this.meleeCooldown = 0.72;
+    this.activeWeaponFpsRig?.triggerMeleeSlash();
+    input.triggerRumble(85, 0.3, 0.5);
+
+    this._meleeOrigin.set(this.position.x, this.position.y + 1.28, this.position.z);
 
     let hitAny = false;
+    let killedAny = false;
     for (let i = 0; i < this.factions.actors.length; i++) {
       const a = this.factions.actors[i];
       if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
       const dx = a.position.x - this.position.x;
       const dz = a.position.z - this.position.z;
+      const dy = Math.abs(a.position.y - this.position.y);
+      if (dy > 2.0) continue;
       const dist = Math.hypot(dx, dz);
       if (dist <= 2.65) {
         const dot = (dx * this.forward.x + dz * this.forward.z) / Math.max(0.01, dist);
         if (dot > 0.25) {
-          a.takeDamage(55, 'PLAYER_IMMUNE', this.profile.callsign, a.position, false, 1.4);
+          // BVH Line-of-Sight check: NEVER slice through concrete walls or closed doors!
+          this._meleeTarget.set(a.position.x, a.position.y + a.height * 0.55, a.position.z);
+          if (!physics.hasLineOfSight(this._meleeOrigin, this._meleeTarget)) continue;
+
+          const wasAlive = a.alive;
+          a.takeDamage(65, 'PLAYER_IMMUNE', this.profile.callsign, this._meleeTarget, false, 1.4, this.actor);
           hitAny = true;
+          if (wasAlive && !a.alive) killedAny = true;
         }
       }
     }
-    if (hitAny) {
+
+    // Allow combat knife to smash nearby wooden supply crates cleanly
+    if (arena && arena.destructibles.length > 0) {
+      for (let i = 0; i < arena.destructibles.length; i++) {
+        const prop = arena.destructibles[i];
+        if (!prop.alive || prop.kind !== 'crate') continue;
+        const dx = prop.position.x - this.position.x;
+        const dz = prop.position.z - this.position.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist <= 2.45) {
+          const dot = (dx * this.forward.x + dz * this.forward.z) / Math.max(0.01, dist);
+          if (dot > 0.3) {
+            this.applyDamageToDestructible(arena, prop.id, 65, prop.position, 0);
+            hitAny = true;
+          }
+        }
+      }
+    }
+
+    // Play hitmarker/kill audio ONLY when a target is actually hit (never on empty-air whiff!)
+    if (killedAny) {
+      this.lastHitKind = 'kill';
+      this.lastHitTime = performance.now();
+      this.hitMarkerTimer = 0.24;
+      this.hitMarkerHeadshot = false;
+      this.audio.playKillConfirm(false);
+    } else if (hitAny) {
+      this.lastHitKind = 'body';
+      this.lastHitTime = performance.now();
       this.hitMarkerTimer = 0.18;
       this.hitMarkerHeadshot = false;
+      this.audio.playHitMarker(false);
     }
   }
+
+  private handleShockTrapTrigger = (trapPos: THREE.Vector3): void => {
+    const zapRadius = 4.6;
+    this.audio.playShockZap(trapPos);
+    this.factions.emitSound(trapPos, 24, 0.9, 'PLAYER_IMMUNE', false);
+
+    let zappedCount = 0;
+    let killedAny = false;
+    for (let i = 0; i < this.factions.actors.length; i++) {
+      const a = this.factions.actors[i];
+      if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
+      const dx = a.position.x - trapPos.x;
+      const dz = a.position.z - trapPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist <= zapRadius && Math.abs(a.position.y - trapPos.y) < 2.6) {
+        const wasAlive = a.alive;
+        const fall = 1 - (dist / zapRadius) * 0.4;
+        a.takeDamage(115 * fall, 'PLAYER_IMMUNE', this.profile.callsign, a.position, false, 1.5, this.actor);
+        a.applyStun?.(2.6);
+        zappedCount++;
+        if (wasAlive && !a.alive) killedAny = true;
+      }
+    }
+
+    if (killedAny) {
+      this.lastHitKind = 'kill';
+      this.lastHitTime = performance.now();
+      this.hitMarkerTimer = 0.26;
+      this.hitMarkerHeadshot = false;
+      this.audio.playKillConfirm(false);
+    } else if (zappedCount > 0) {
+      this.lastHitKind = 'body';
+      this.lastHitTime = performance.now();
+      this.hitMarkerTimer = 0.2;
+      this.hitMarkerHeadshot = false;
+      this.audio.playHitMarker(false);
+    }
+    this.onStatusToast?.(
+      zappedCount > 0
+        ? `SHOCK-WIRE TRAP DETONATED — ${zappedCount} TARGET${zappedCount > 1 ? 'S' : ''} STUNNED!`
+        : 'SHOCK-WIRE TRAP TRIGGERED!'
+    );
+  };
 
   private activateSurvivorPerk(input: UnifiedInput): void {
     this.perkCooldown = this.profile.activeCooldown;
@@ -911,43 +1787,89 @@ export class PlayerController {
     switch (this.profile.activeId) {
       case 'tactical_pulse':
         this.tacticalPulseTimer = 8.5;
+        // Expanding 3D cyan radar ring + minimap reveal!
+        this.vfx.spawnShockwaveRing(this.position, 48, 0x38bdf8, 0.9);
+        this.vfx.spawnBurst(this.position, 0x38bdf8, 10, 4.2, 1.0);
         this.audio.playPickup();
-        this.onStatusToast?.('TACTICAL PULSE — ALL PURGE PATROLS & SPECIALS PINGED (8s)');
+        this.onStatusToast?.('TACTICAL PULSE — 3D RADAR WAVE & PATROL PING (8.5s)');
         break;
       case 'cbrn_visor_trap':
-        this.nvgActive = !this.nvgActive;
-        this.onNvgToggle?.(this.nvgActive);
-        // Drop a proximity wire trap at feet that lures & blasts nearby rushers
-        this.vfx.spawnFlare(
-          new THREE.Vector3(this.position.x, 0.15, this.position.z),
-          new THREE.Vector3(this.forward.x * 5, 2.2, this.forward.z * 5),
-          true,
-          true
+        // Decoupled cleanly from NVG toggle (Flashlight key T toggles Elena's CBRN Thermal/NVG Visor!)
+        this._trapOrigin.set(
+          this.position.x + this.forward.x * 0.65,
+          this.position.y + 0.55,
+          this.position.z + this.forward.z * 0.65
         );
+        this._trapVel.set(this.forward.x * 4.2, 2.2, this.forward.z * 4.2);
+        this.vfx.spawnProximityTrap(this._trapOrigin, {
+          velocity: this._trapVel,
+          triggerRadius: 3.4,
+          duration: 45.0,
+          armDelay: 0.45,
+          ownerIsPlayer: true,
+          onTrigger: this.handleShockTrapTrigger
+        });
         this.audio.playFlareToss();
-        this.onStatusToast?.(`CBRN VISOR ${this.nvgActive ? 'ON' : 'OFF'} + PROXIMITY TRAP DEPLOYED`);
+        this.onStatusToast?.('PROXIMITY SHOCK-WIRE TRAP ARMED (T FOR CBRN NVG VISOR)');
         break;
       case 'steady_breath':
         this.steadyBreathTimer = 6.5;
+        if (this.activeWeaponFpsRig) {
+          this.activeWeaponFpsRig.steadyBreathActive = true;
+        }
         this.audio.playPickup();
-        this.onStatusToast?.('STEADY BREATH — SILENT SPRINT & +35% HEADSHOT FOCUS');
+        this.onStatusToast?.('STEADY BREATH — 0.1× SWAY, SILENT SPRINT & +35% CRIT');
         break;
       case 'biochem_surge':
         this.biochemSurgeTimer = 7.0;
         this.hp = Math.min(this.maxHp, this.hp + 35);
         this.actor.hp = this.hp;
+        // Real 7.5m disorienting Bio-Chem Shroud cloud breaking Purge Corps LOS & disorienting enemies inside!
+        this.vfx.spawnChemCloud(this.position, 7.5, 9.0, 0x2ec4b6);
+        this.vfx.spawnShockwaveRing(this.position, 7.5, 0x2ec4b6, 0.55);
         this.vfx.spawnBurst(this.position, 0x2ec4b6, 16, 4.5, 1.4);
+        this.factions.registerSmokeZone(this.position, 7.5, 9.0, true, 'PLAYER_IMMUNE');
+        for (let i = 0; i < this.factions.actors.length; i++) {
+          const a = this.factions.actors[i];
+          if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
+          const dx = a.position.x - this.position.x;
+          const dz = a.position.z - this.position.z;
+          if (dx * dx + dz * dz <= 7.5 * 7.5) {
+            a.applyDisorient?.(3.2);
+          }
+        }
         this.audio.playPickup();
-        this.onStatusToast?.('BIO-CHEM SURGE — +35 HP & RAPID RELOAD');
+        this.onStatusToast?.('BIO-CHEM SURGE — +35 HP, 1.45× RELOAD & 7.5m SHROUD CLOUD');
         break;
       case 'shrapnel_lure':
         this._muzzlePos.set(this.position.x, this.position.y + 1.4, this.position.z);
         this._flareVel.copy(this.forward).multiplyScalar(14.0);
         this._flareVel.y = 5.8;
-        this.vfx.spawnFlare(this._muzzlePos, this._flareVel, true, true);
+        this.vfx.spawnFlare(this._muzzlePos, this._flareVel, true, true, 'lure_mine');
         this.audio.playFlareToss();
-        this.onStatusToast?.('NOISE-MAKER SHRAPNEL LURE DEPLOYED — 3s DETONATION');
+        this.onStatusToast?.('NOISE-MAKER SHRAPNEL LURE DEPLOYED — 3.2s DETONATION');
         break;
     }
+  }
+
+  public dispose(): void {
+    if (this.rigged) {
+      this.scene.remove(this.rigged.root);
+      this.assets.disposeObjectHierarchy(this.rigged.root);
+      this.rigged = null;
+    }
+    if (this.activeWeaponWorldModel && this.activeWeaponWorldModel.parent) {
+      this.activeWeaponWorldModel.parent.remove(this.activeWeaponWorldModel);
+      this.assets.disposeObjectHierarchy(this.activeWeaponWorldModel);
+      this.activeWeaponWorldModel = null;
+    }
+    if (this.activeWeaponFpsRig && this.activeWeaponFpsRig.root.parent) {
+      this.activeWeaponFpsRig.root.parent.remove(this.activeWeaponFpsRig.root);
+      this.assets.disposeObjectHierarchy(this.activeWeaponFpsRig.root);
+      this.activeWeaponFpsRig = null;
+    }
+    this.scene.remove(this.flashlight);
+    this.scene.remove(this.flashlight.target);
+    this.factions.unregisterActor(this.actor);
   }
 }

@@ -43,6 +43,12 @@ export const THERMAL_PRESETS: Record<ThermalPresetId, ThermalPreset> = {
   }
 };
 
+export const DEFAULT_THERMAL_PRESET_ID: ThermalPresetId = 'balanced';
+
+export function getThermalPreset(id: ThermalPresetId): ThermalPreset {
+  return THERMAL_PRESETS[id] ?? THERMAL_PRESETS[DEFAULT_THERMAL_PRESET_ID];
+}
+
 export const HARD_PERF_LIMITS = {
   MAX_DRAW_CALLS: 100,
   MAX_ACTIVE_ZOMBIES: 18,

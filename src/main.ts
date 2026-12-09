@@ -1,14 +1,15 @@
 import './styles.css';
 import * as THREE from 'three';
-import { SURVIVORS, type SurvivorId } from './config/characters';
+import { type SurvivorId } from './config/characters';
 import type { ThermalPresetId } from './config/thermalPresets';
 import { AssetLoader } from './engine/AssetLoader';
 import { AudioManager } from './engine/AudioManager';
 import { NavMeshManager } from './engine/NavMeshManager';
-import { VFXPool } from './engine/ObjectPool';
-import { PhysicsWorld } from './engine/PhysicsWorld';
+import { VFXPool, type WallRaycastHit } from './engine/ObjectPool';
+import { PhysicsWorld, type StaticRaycastHit } from './engine/PhysicsWorld';
 import { RendererManager } from './engine/RendererManager';
-import { AIDirector, type GameModeId } from './gameplay/AIDirector';
+import { clearTrackedMaterials } from './engine/TSLOcclusion';
+import { AIDirector, type BranchingEndingId, type GameModeId } from './gameplay/AIDirector';
 import { CameraController, type CameraModeId } from './gameplay/CameraController';
 import { FactionMatrix } from './gameplay/FactionMatrix';
 import { HumanSquadManager } from './gameplay/HumanSquadAI';
@@ -16,40 +17,89 @@ import { PlayerController } from './gameplay/PlayerController';
 import { ZombieManager } from './gameplay/ZombieAI';
 import { UnifiedInput } from './input/UnifiedInput';
 import type { TouchVisibilityMode } from './input/TouchControls';
-import { GameHUD } from './ui/HUD';
+import { GameHUD, type CombatHUDUpdateOptions } from './ui/HUD';
 import { CircularMinimap } from './ui/Minimap';
-import { buildSector7Arena } from './world/Sector7Builder';
+import { buildArena, getArenaMeta, type ArenaData, type ArenaId } from './world/ArenaRegistry';
 
 type AppState = 'start' | 'deploy' | 'playing' | 'paused';
+
+export interface FPDebugBossInfo {
+  id: string;
+  name: string;
+  faction: string;
+  hp: number;
+  maxHp: number;
+  phase: number;
+  status: string;
+}
+
+export interface FPDebugStats {
+  fps: number;
+  drawCalls: number;
+  triangles: number;
+  backend: string;
+  arenaId: ArenaId;
+  arenaName: string;
+  survivorId: SurvivorId;
+  cameraMode: CameraModeId;
+  nightMode: boolean;
+  nvgActive: boolean;
+  appState: AppState;
+  endingModalOpen: boolean;
+  matchEnded: boolean;
+  activeZombies: number;
+  activeHumans: number;
+  bosses: FPDebugBossInfo[];
+  playerPos: [number, number, number];
+  playerHp: number;
+  playerMaxHp: number;
+  playerArmor: number;
+  flares: number;
+  medkits: number;
+  perkCooldown: number;
+  navReady: boolean;
+  navOffMeshLinks: number;
+  presetId: ThermalPresetId;
+}
+
+export interface FPDebugAPI {
+  getStats: () => FPDebugStats;
+  selectArena: (id: ArenaId) => Promise<void>;
+  selectSurvivor: (id: SurvivorId) => Promise<void>;
+  deploy: (mode?: GameModeId) => Promise<void>;
+  setCameraMode: (mode: CameraModeId) => void;
+  setNightMode: (night: boolean) => Promise<void>;
+  setTurntableAngle: (rad: number | null) => void;
+  togglePause: (open?: boolean) => void;
+  triggerFire: () => void;
+  triggerPerk: () => void;
+  triggerFlare: () => void;
+}
+
+declare global {
+  interface Window {
+    __FP_DEBUG__?: FPDebugAPI;
+    __FALSE_POSITIVE__?: Record<string, unknown>;
+  }
+}
 
 async function bootstrap(): Promise<void> {
   const viewport = document.getElementById('viewport')!;
   const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   const initialPreset: ThermalPresetId = isMobile ? 'cool' : 'balanced';
 
-  // 1. Core Thermal WebGPU / WebGL2 Renderer + Poly Haven HDRI
+  // 1. Core Thermal WebGPU / WebGL2 Renderer + Atmosphere
   const rendererMgr = new RendererManager(viewport, initialPreset);
   await rendererMgr.init();
 
   const assets = new AssetLoader(rendererMgr.renderer);
   await assets.initMeshopt();
 
-  let nightStorm = false;
-  await rendererMgr.loadEnvironmentHDRI(assets.resolveUrl('assets/hdri/overcast_industrial_courtyard_1k.hdr'), false);
-
-  // 2. Rapier WASM Physics + three-mesh-bvh + Sector 7 Urban Transit Yard (160m x 120m)
+  // 2. Rapier WASM Physics + three-mesh-bvh + NavCat + Pooled VFX + Spatial Audio + Faction Matrix + Input
   const physics = new PhysicsWorld();
   await physics.init();
 
-  const sector = buildSector7Arena(assets, physics, rendererMgr.isWebGPURenderer);
-  rendererMgr.scene.add(sector.group);
-  physics.createPlayerCapsule(sector.playerSpawn.x, 1.0, sector.playerSpawn.z);
-
-  // 3. Pure-JS navcat NavMesh with off-mesh vault connections across Sector 7 barricades
   const nav = new NavMeshManager();
-  nav.buildFromMeshes(sector.navMeshes, sector.vaultLinks);
-
-  // 4. Pooled VFX, Audio, Three-Way Faction Matrix, Unified Gamepad + KB/M Input
   const vfx = new VFXPool(rendererMgr.scene);
   const audio = new AudioManager();
   const factions = new FactionMatrix();
@@ -59,30 +109,356 @@ async function bootstrap(): Promise<void> {
   rendererMgr.scene.add(cameraCtrl.perspCamera);
   cameraCtrl.setMode('tps');
 
-  // 5. Player Controller (5 Realistic Survivors), Pooled Zombies (<=18), Pooled Purge Corps (<=8), Adaptive AI Director
+  // Wire Thermal Preset budgets & Night Storm lightning thunderclaps
+  const initialThermal = rendererMgr.getActivePreset();
+  vfx.applyThermalPreset(initialThermal.maxDecals, initialThermal.enableFogParticles);
+  rendererMgr.onPresetChange = (preset) => {
+    vfx.applyThermalPreset(preset.maxDecals, preset.enableFogParticles);
+    syncAtmosphereRain();
+  };
+  rendererMgr.atmosphere.onLightningFlash = (intensity) => {
+    audio.playThunder(intensity);
+  };
+
+  // 3. Player Controller (5 Realistic Survivors), Pooled Zombies (<=18), Pooled Purge Corps (<=8)
   const player = new PlayerController(rendererMgr.scene, assets, audio, vfx, factions, cameraCtrl, 'marcus');
   const zombies = new ZombieManager(rendererMgr.scene, assets, audio, vfx, factions, nav);
   const humans = new HumanSquadManager(rendererMgr.scene, assets, audio, vfx, factions, nav);
-  const director = new AIDirector(rendererMgr.scene, sector, zombies, humans, factions, audio, vfx);
-  const minimap = new CircularMinimap(document.getElementById('minimap-canvas') as HTMLCanvasElement, sector);
 
-  await player.loadSurvivor('marcus', sector.playerSpawn);
+  // Non-shadow Deploy-Menu showcase key light (honors 1-shadow-light thermal rule; visible ONLY on deploy turntable!)
+  const turntableSpotlight = new THREE.SpotLight(0xfff1dc, 18.0, 18, Math.PI * 0.24, 0.55, 1.4);
+  turntableSpotlight.castShadow = false;
+  turntableSpotlight.visible = false;
+  rendererMgr.scene.add(turntableSpotlight);
+  rendererMgr.scene.add(turntableSpotlight.target);
 
+  // Zero-allocation persistent scratch buffers for per-frame simulation & raycasting
+  const _camForward = new THREE.Vector3(0, 0, -1);
+  const _flashPos = new THREE.Vector3();
+  const _flashDir = new THREE.Vector3(0, 0, 1);
+  const _arenaCenter = new THREE.Vector3(0, 0, 0);
+  const _cullFrustum = new THREE.Frustum();
+  const _cullProjMatrix = new THREE.Matrix4();
+  const _cullSphere = new THREE.Sphere();
+  const turntableOrigin = new THREE.Vector3();
+
+  const _vfxStaticHit: StaticRaycastHit = {
+    hit: false,
+    distance: 0,
+    point: new THREE.Vector3(),
+    normal: new THREE.Vector3(0, 1, 0),
+    mesh: null
+  };
+  const _vfxWallHitOut: WallRaycastHit = {
+    distance: 0,
+    normal: _vfxStaticHit.normal
+  };
+  const vfxWallRaycastFn = (
+    origin: THREE.Vector3,
+    dir: THREE.Vector3,
+    maxDist: number
+  ): WallRaycastHit | null => {
+    if (physics.raycastStaticDetailed(origin, dir, maxDist, _vfxStaticHit)) {
+      _vfxWallHitOut.distance = _vfxStaticHit.distance;
+      return _vfxWallHitOut;
+    }
+    return null;
+  };
+
+  // App, arena, lighting, and modal state
   let appState: AppState = 'start';
   let selectedSurvivor: SurvivorId = 'marcus';
   let selectedMode: GameModeId = 'crossfire_sandbox';
-  let survivorIndex = 0;
+  let nightStorm = false;
+  let endingModalOpen = false;
+  let matchEnded = false;
+  let turntableAngleOverride: number | null = null;
+  let timeSec = 0;
 
-  // Live 3D Turntable camera positioned at Sector 7 Helipad for Survivor Selection showcase
-  const turntableOrigin = new THREE.Vector3(sector.helipadCenter.x, 0.35, sector.helipadCenter.z);
+  let activeArenaId: ArenaId = 'sector7';
+  let activeArena!: ArenaData;
+  let director!: AIDirector;
+  let minimap!: CircularMinimap;
+  let hud: GameHUD | null = null;
 
-  const hud = new GameHUD({
+  let arenaSwitchInProgress = false;
+  let pendingArenaSwitch: { id: ArenaId; force: boolean; preserveLighting: boolean } | null = null;
+
+  // Serialized survivor loader so rapid deploy-menu clicks never overlap meshes
+  let survivorLoadChain: Promise<void> = Promise.resolve();
+  let survivorLoadSeq = 0;
+  function loadSurvivorSafe(id: SurvivorId, spawnPos: THREE.Vector3): Promise<void> {
+    const seq = ++survivorLoadSeq;
+    const posSnap = spawnPos.clone();
+    survivorLoadChain = survivorLoadChain.then(async () => {
+      if (seq !== survivorLoadSeq) return;
+      await player.loadSurvivor(id, posSnap);
+      if (appState === 'deploy' && player.rigged) {
+        player.rigged.root.position.copy(turntableOrigin);
+        player.rigged.root.visible = true;
+        if (turntableAngleOverride !== null) {
+          player.rigged.root.rotation.y = turntableAngleOverride;
+        }
+      }
+      rendererMgr.syncFastRecMaterials();
+    });
+    return survivorLoadChain;
+  }
+
+  // Persistent HUD options object (zero per-frame allocations)
+  const hudOptions: CombatHUDUpdateOptions = {
+    cameraForward: _camForward,
+    helipadPos: undefined,
+    arenaName: ''
+  };
+
+  function syncAtmosphereRain(isNight = nightStorm): void {
+    const allowRain =
+      activeArenaId !== 'ward5' &&
+      isNight &&
+      rendererMgr.getActivePreset().enableFogParticles;
+    rendererMgr.atmosphere.setRainEnabled(allowRain);
+  }
+
+  async function applyLightingMode(isNight: boolean): Promise<void> {
+    nightStorm = isNight;
+    player.flashlightOn = isNight && !player.elenaNvgActive;
+    syncAtmosphereRain(isNight);
+    rendererMgr.setNightMode(isNight);
+    hud?.setLightingUI(isNight);
+    const url = isNight
+      ? assets.resolveUrl('assets/hdri/st_peters_square_night_1k.hdr')
+      : assets.resolveUrl('assets/hdri/overcast_industrial_courtyard_1k.hdr');
+    await rendererMgr.loadEnvironmentHDRI(url, isNight);
+    syncAtmosphereRain(nightStorm);
+  }
+
+  function repositionTurntableAnchors(arena: ArenaData): void {
+    const padY = arena.getGroundHeight(arena.helipadCenter.x, arena.helipadCenter.z);
+    turntableOrigin.set(arena.helipadCenter.x, padY, arena.helipadCenter.z);
+    turntableSpotlight.position.set(turntableOrigin.x + 2.2, turntableOrigin.y + 4.4, turntableOrigin.z + 3.6);
+    turntableSpotlight.target.position.set(turntableOrigin.x, turntableOrigin.y + 1.05, turntableOrigin.z);
+    turntableSpotlight.target.updateMatrixWorld();
+
+    _arenaCenter.set(
+      (arena.bounds.minX + arena.bounds.maxX) * 0.5,
+      0,
+      (arena.bounds.minZ + arena.bounds.maxZ) * 0.5
+    );
+    hudOptions.helipadPos = arena.helipadCenter;
+    hudOptions.arenaName = arena.name;
+  }
+
+  // Unified multi-arena boot + hot-swap pipeline (guarded against rapid overlapping clicks)
+  async function mountArena(
+    id: ArenaId,
+    opts?: { isBoot?: boolean; force?: boolean; preserveLighting?: boolean }
+  ): Promise<void> {
+    const isBoot = Boolean(opts?.isBoot);
+    const force = Boolean(opts?.force);
+    const preserveLighting = Boolean(opts?.preserveLighting);
+
+    if (!isBoot && arenaSwitchInProgress) {
+      pendingArenaSwitch = { id, force, preserveLighting };
+      return;
+    }
+    if (!isBoot && !force && id === activeArenaId) {
+      hud?.setSelectedArena(id);
+      return;
+    }
+
+    arenaSwitchInProgress = true;
+    try {
+      if (!isBoot) {
+        zombies.clearAll();
+        humans.clearAll();
+        vfx.reset();
+        director.reset();
+        director.view.victory = false;
+        director.view.endingChoicesAvailable = false;
+        endingModalOpen = false;
+        matchEnded = false;
+        hud?.showEndingModal(false);
+        hud?.showGameOver(false);
+
+        // Remove any lingering non-player actors and reset faction telemetry/stimuli
+        for (let i = factions.actors.length - 1; i >= 0; i--) {
+          if (factions.actors[i].faction !== 'PLAYER_IMMUNE') {
+            factions.actors.splice(i, 1);
+          }
+        }
+        factions.reset();
+
+        if (activeArena) {
+          rendererMgr.scene.remove(activeArena.group);
+          activeArena.dispose();
+        }
+        clearTrackedMaterials();
+        physics.reset();
+      }
+
+      activeArenaId = id;
+      activeArena = buildArena(id, assets, physics, rendererMgr.isUsingNodeMaterials(), rendererMgr.scene);
+
+      physics.setBounds(activeArena.bounds);
+      physics.setGroundHeightFn(activeArena.getGroundHeight);
+      nav.buildFromMeshes(activeArena.navMeshes, activeArena.vaultLinks);
+
+      vfx.setGroundHeightFn(activeArena.getGroundHeight);
+      vfx.setWallRaycastFn(vfxWallRaycastFn);
+
+      humans.setCoverNodes(activeArena.coverNodes);
+      player.setArena(activeArena);
+
+      if (!director) {
+        director = new AIDirector(rendererMgr.scene, activeArena, zombies, humans, factions, audio, vfx);
+      } else {
+        director.setArena(activeArena);
+      }
+
+      if (!minimap) {
+        minimap = new CircularMinimap(document.getElementById('minimap-canvas') as HTMLCanvasElement, activeArena);
+      } else {
+        minimap.rebuild(activeArena);
+      }
+
+      const spawnY = activeArena.getGroundHeight(activeArena.playerSpawn.x, activeArena.playerSpawn.z);
+      physics.createPlayerCapsule(activeArena.playerSpawn.x, spawnY + 1.0, activeArena.playerSpawn.z);
+      repositionTurntableAnchors(activeArena);
+
+      if (appState === 'deploy') {
+        player.position.copy(turntableOrigin);
+        if (player.rigged) {
+          player.rigged.root.position.copy(turntableOrigin);
+          player.rigged.root.visible = true;
+        }
+      } else if (!isBoot) {
+        player.position.set(activeArena.playerSpawn.x, spawnY, activeArena.playerSpawn.z);
+        if (player.rigged) {
+          player.rigged.root.position.copy(player.position);
+        }
+      }
+
+      const meta = getArenaMeta(id);
+      const targetNight = preserveLighting ? nightStorm : meta.defaultNight;
+      await applyLightingMode(targetNight);
+      hud?.setSelectedArena(id);
+
+      activeArena.update(0, timeSec, rendererMgr.isNightMode());
+      activeArena.updateVisuals(timeSec, 42, false);
+      rendererMgr.syncFastRecMaterials();
+    } finally {
+      arenaSwitchInProgress = false;
+      if (pendingArenaSwitch) {
+        const next = pendingArenaSwitch;
+        pendingArenaSwitch = null;
+        if (next.force || next.id !== activeArenaId) {
+          await mountArena(next.id, { force: next.force, preserveLighting: next.preserveLighting });
+        }
+      }
+    }
+  }
+
+  async function switchArena(id: ArenaId): Promise<void> {
+    await mountArena(id);
+  }
+
+  // Initial Sector 7 boot via the exact same unified arena pipeline
+  await mountArena('sector7', { isBoot: true });
+  await loadSurvivorSafe(selectedSurvivor, activeArena.playerSpawn);
+
+  // Wire combat, destructibles & AI Director callbacks
+  zombies.onHitPlayer = (stagger, slowDuration, knockDir) => {
+    player.applyStagger(stagger, slowDuration, knockDir);
+  };
+  player.onCrateDestroyed = (pos) => {
+    director.spawnCrateDrop(pos);
+  };
+
+  // Persistent zero-allocation VFX callbacks (no per-frame arrow closures inside animate/step!)
+  const onFlareEmitSound = (pos: THREE.Vector3, radius: number, intensity: number): void => {
+    factions.emitSound(pos, radius, intensity, 'PLAYER_IMMUNE', true);
+  };
+
+  const onLureMineDetonate = (blastPos: THREE.Vector3): void => {
+    audio.playExplosion(blastPos);
+    cameraCtrl.addShake(0.32);
+    factions.emitSound(blastPos, 68, 1.8, 'PLAYER_IMMUNE', false);
+    for (let i = 0; i < factions.actors.length; i++) {
+      const a = factions.actors[i];
+      if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
+      const d = a.position.distanceTo(blastPos);
+      if (d < 8.5) {
+        a.takeDamage(
+          (1 - d / 8.5) * 260,
+          'PLAYER_IMMUNE',
+          player.profile.callsign,
+          a.position,
+          false,
+          1.5,
+          player.actor
+        );
+      }
+    }
+    // Chain-detonate nearby explosive barrels & shatter crates!
+    player.damageDestructiblesInRadius(blastPos, 8.5, 220, activeArena);
+  };
+
+  function resumeFromPause(): void {
+    appState = 'playing';
+    hud?.setScreen('playing');
+    audio.setPaused(endingModalOpen || matchEnded);
+    if (
+      !endingModalOpen &&
+      !matchEnded &&
+      input.activeDevice === 'kbm' &&
+      (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')
+    ) {
+      input.requestPointerLockSafe();
+    }
+  }
+
+  function showGameOverModal(): void {
+    const v = director.view;
+    hud?.showGameOver(
+      true,
+      v.victory ? 'EXTRACTED' : 'KIA',
+      v.victory ? v.victoryTitle : 'TERMINATED',
+      v.victory ? v.victorySummary : `${player.profile.callsign} down in ${activeArena.name}.`,
+      `SCORE ${v.score} · KILLS ${factions.playerKills} · 3-WAY ${factions.crossfireKills}`
+    );
+  }
+
+  function syncMatchAndEndingModals(): void {
+    const nowEnded = director.view.victory || !player.alive;
+    if (nowEnded) {
+      if (!matchEnded) {
+        matchEnded = true;
+        endingModalOpen = false;
+        hud?.showEndingModal(false);
+        input.exitPointerLock();
+        audio.setPaused(true);
+        showGameOverModal();
+      }
+      return;
+    }
+
+    if (director.view.endingChoicesAvailable && !endingModalOpen) {
+      endingModalOpen = true;
+      input.exitPointerLock();
+      audio.setPaused(true);
+      hud?.showEndingModal(true);
+    }
+  }
+
+  hud = new GameHUD({
     onAudioUnlockStart: () => {
       audio.unlock();
+      audio.setPaused(false);
       input.touch.requestMobileFullscreen();
       appState = 'deploy';
-      hud.setScreen('deploy');
-      // Place active survivor on illuminated concrete helipad turntable
+      hud?.setScreen('deploy');
+      // Place active survivor flush on the active arena's illuminated helipad turntable
       player.position.copy(turntableOrigin);
       if (player.rigged) {
         player.rigged.root.position.copy(turntableOrigin);
@@ -91,8 +467,10 @@ async function bootstrap(): Promise<void> {
     },
     onSelectSurvivor: (id) => {
       selectedSurvivor = id;
-      survivorIndex = SURVIVORS.findIndex((s) => s.id === id);
-      void player.loadSurvivor(id, turntableOrigin);
+      void loadSurvivorSafe(id, turntableOrigin);
+    },
+    onSelectArena: (id) => {
+      void switchArena(id);
     },
     onSelectMode: (mode) => {
       selectedMode = mode;
@@ -105,25 +483,33 @@ async function bootstrap(): Promise<void> {
       void deployMatch();
     },
     onResume: () => {
-      appState = 'playing';
-      hud.setScreen('playing');
-      if (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps') {
-        input.requestPointerLockSafe();
-      }
+      resumeFromPause();
     },
     onReturnToMenu: () => {
       input.exitPointerLock();
+      input.resetTransientStates();
+      endingModalOpen = false;
+      matchEnded = false;
+      hud?.showEndingModal(false);
+      hud?.showGameOver(false);
+      zombies.clearAll();
+      humans.clearAll();
+      vfx.reset();
+      director.reset();
+      director.view.victory = false;
+      director.view.endingChoicesAvailable = false;
+      audio.setPaused(false);
       appState = 'deploy';
-      hud.setScreen('deploy');
-      void player.loadSurvivor(selectedSurvivor, turntableOrigin);
+      hud?.setScreen('deploy');
+      void loadSurvivorSafe(selectedSurvivor, turntableOrigin);
     },
     onSetThermalPreset: (preset) => {
       rendererMgr.setPreset(preset);
-      hud.setPresetUI(preset);
+      hud?.setPresetUI(preset);
     },
     onSetTouchMode: (mode: TouchVisibilityMode) => {
       input.touch.setVisibilityMode(mode);
-      hud.setTouchModeUI(mode);
+      hud?.setTouchModeUI(mode);
     },
     onSetCameraMode: (mode: CameraModeId) => {
       cameraCtrl.setMode(mode);
@@ -131,13 +517,7 @@ async function bootstrap(): Promise<void> {
       input.touch.setCameraMode(mode);
     },
     onToggleLighting: () => {
-      nightStorm = !nightStorm;
-      player.flashlightOn = nightStorm;
-      hud.setLightingUI(nightStorm);
-      const url = nightStorm
-        ? assets.resolveUrl('assets/hdri/st_peters_square_night_1k.hdr')
-        : assets.resolveUrl('assets/hdri/overcast_industrial_courtyard_1k.hdr');
-      void rendererMgr.loadEnvironmentHDRI(url, nightStorm);
+      void applyLightingMode(!nightStorm);
     },
     onSandboxSliders: (z, h) => {
       director.sandboxTargetZombies = z;
@@ -146,8 +526,36 @@ async function bootstrap(): Promise<void> {
     onDeadzoneChange: (dz) => {
       input.innerDeadzone = dz;
     },
-    onSelectEnding: (id) => {
-      director.selectBranchingEnding(id);
+    onSensitivityChange: (mult) => {
+      input.setSensitivity(mult);
+    },
+    onMasterVolumeChange: (vol) => {
+      audio.setMasterVolume(vol);
+    },
+    onModalOpen: () => {
+      input.exitPointerLock();
+    },
+    onSelectEnding: (choiceId: BranchingEndingId) => {
+      director.selectBranchingEnding(choiceId);
+      endingModalOpen = false;
+      hud?.showEndingModal(false);
+
+      const nowEnded = director.view.victory || !player.alive;
+      if (nowEnded) {
+        matchEnded = true;
+        input.exitPointerLock();
+        audio.setPaused(true);
+        showGameOverModal();
+      } else {
+        // Seamlessly resume combat for Broadcast Truth (35s Uplink Defense) or Scorched Earth (Boss Elimination)!
+        matchEnded = false;
+        appState = 'playing';
+        hud?.setScreen('playing');
+        audio.setPaused(false);
+        if (input.activeDevice === 'kbm' && (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')) {
+          input.requestPointerLockSafe();
+        }
+      }
     },
     onRetry: () => {
       void deployMatch();
@@ -157,59 +565,103 @@ async function bootstrap(): Promise<void> {
   // Top-right settings gear also opens Pause when clicked with mouse on desktop
   document.getElementById('tc-pause')?.addEventListener('click', () => {
     if (document.body.classList.contains('touch-active')) return;
-    if (appState === 'playing') {
+    if (appState === 'playing' && !endingModalOpen && !matchEnded) {
       appState = 'paused';
-      hud.setScreen('paused');
+      hud?.setScreen('paused');
+      audio.setPaused(true);
       input.exitPointerLock();
     }
   });
 
   hud.setPresetUI(initialPreset);
-  hud.setLightingUI(false);
+  hud.setLightingUI(nightStorm);
+  hud.setSelectedArena(activeArenaId);
+  hud.setSensitivityUI(input.sensitivityMultiplier);
+  hud.setMasterVolumeUI(audio.getMasterVolume());
 
-  player.onStatusToast = (msg) => hud.showRadioMessage(msg, 3.6);
+  player.onStatusToast = (msg) => hud?.showRadioMessage(msg, 3.6);
   player.onNvgToggle = (enabled) => {
     rendererMgr.setNightVision(enabled);
-    hud.setNightVisionUI(enabled);
+    hud?.setNightVisionUI(enabled);
   };
-  director.onRadioMessage = (msg) => hud.showRadioMessage(msg, 5.2);
+  director.onRadioMessage = (msg, sender) => hud?.showRadioMessage(msg, sender, 5.2);
 
   factions.onBioScannerTrigger = () => {
     player.bioScannerFlash = 2.6;
     audio.playBioScannerAlert();
-    hud.showRadioMessage('[AEGIS BIO-SCANNER] POSITIVE — STAGE 2 DETECTED! PURGE CORPS IN SWEEP_ALERT!', 4.2);
+    hud?.showRadioMessage('POSITIVE — STAGE 2 DETECTED! PURGE CORPS IN SWEEP_ALERT!', 'AEGIS BIO-SCANNER', 4.2);
   };
 
-  // Chrome 130+ Pointer Lock Esc unlock -> clean pause menu hook
+  // Chrome 130+ Pointer Lock Esc unlock -> clean pause menu hook (never interrupts Ending or GameOver modals!)
   input.setOnPointerUnlock(() => {
-    if (appState === 'playing' && (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')) {
+    const isEnded = matchEnded || director.view.victory || !player.alive;
+    if (
+      appState === 'playing' &&
+      !endingModalOpen &&
+      !isEnded &&
+      (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')
+    ) {
       appState = 'paused';
-      hud.setScreen('paused');
+      hud?.setScreen('paused');
+      audio.setPaused(true);
     }
   });
 
   // Clicking canvas in FPS/TPS engages Pointer Lock cleanly on desktop
   rendererMgr.renderer.domElement.addEventListener('click', () => {
-    if (appState === 'playing' && (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')) {
+    const isEnded = matchEnded || director.view.victory || !player.alive;
+    if (
+      appState === 'playing' &&
+      !endingModalOpen &&
+      !isEnded &&
+      (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')
+    ) {
       input.requestPointerLockSafe();
     }
   });
 
+  let deployInProgress = false;
   async function deployMatch(): Promise<void> {
-    audio.unlock();
-    rendererMgr.setNightVision(false);
-    hud.setNightVisionUI(false);
+    if (deployInProgress) return;
+    deployInProgress = true;
+    try {
+      audio.unlock();
+      audio.setPaused(false);
+      input.resetTransientStates();
+      hud?.clearCommsArchive();
+      endingModalOpen = false;
+      matchEnded = false;
+      hud?.showEndingModal(false);
+      hud?.showGameOver(false);
+      rendererMgr.setNightVision(false);
+      hud?.setNightVisionUI(false);
 
-    await player.loadSurvivor(selectedSurvivor, sector.playerSpawn);
-    player.yaw = Math.PI / 2;
-    cameraCtrl.yaw = Math.PI / 2;
-    cameraCtrl.pitch = -0.04;
-    await director.startMode(selectedMode, player);
+      // Restore shattered barrels, crates, and floodlights cleanly on match retry/re-deploy
+      const arenaDamaged =
+        activeArena.destructibles.some((d) => !d.alive || d.hp < d.maxHp) ||
+        activeArena.shootableLights.some((l) => !l.alive);
+      if (arenaDamaged) {
+        await mountArena(activeArenaId, { force: true, preserveLighting: true });
+      }
 
-    appState = 'playing';
-    hud.setScreen('playing');
-    if (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps') {
-      input.requestPointerLockSafe();
+      const spawnY = activeArena.getGroundHeight(activeArena.playerSpawn.x, activeArena.playerSpawn.z);
+      physics.createPlayerCapsule(activeArena.playerSpawn.x, spawnY + 1.0, activeArena.playerSpawn.z);
+
+      await loadSurvivorSafe(selectedSurvivor, activeArena.playerSpawn);
+      player.flashlightOn = nightStorm && !player.elenaNvgActive;
+      player.yaw = Math.PI / 2;
+      cameraCtrl.yaw = Math.PI / 2;
+      cameraCtrl.pitch = -0.04;
+      await director.startMode(selectedMode, player);
+      rendererMgr.syncFastRecMaterials();
+
+      appState = 'playing';
+      hud?.setScreen('playing');
+      if (input.activeDevice === 'kbm' && (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')) {
+        input.requestPointerLockSafe();
+      }
+    } finally {
+      deployInProgress = false;
     }
   }
 
@@ -221,11 +673,116 @@ async function bootstrap(): Promise<void> {
   let captureMode = false;
   let simTimeScale = 1.0;
   let virtualInputOverride: Partial<UnifiedInput['state']> | null = null;
+  const debugPulses = {
+    fire: false,
+    perk: false,
+    flare: false
+  };
 
-  // Expose live diagnostic & showcase inspection API for automated verification & gameplay capture
-  (window as unknown as Record<string, unknown>).__FALSE_POSITIVE__ = {
+  // Typed QA / Playwright / Pictorial Review Inspection Hook
+  const fpDebugApi: FPDebugAPI = {
+    getStats: (): FPDebugStats => {
+      const rStats = rendererMgr.getStats();
+      const activeBosses = factions.getActiveBosses();
+      const bosses: FPDebugBossInfo[] = activeBosses.map((b) => ({
+        id: b.id,
+        name: b.name,
+        faction: b.faction,
+        hp: Math.round(b.hp),
+        maxHp: Math.round(b.maxHp),
+        phase: b.bossPhase ?? 1,
+        status: b.bossStatusLabel ?? ''
+      }));
+      return {
+        fps: rStats.fps,
+        drawCalls: rStats.drawCalls,
+        triangles: rStats.triangles,
+        backend: rStats.backend,
+        arenaId: activeArenaId,
+        arenaName: activeArena.name,
+        survivorId: player.profile.id,
+        cameraMode: cameraCtrl.mode,
+        nightMode: rendererMgr.isNightMode(),
+        nvgActive: player.elenaNvgActive,
+        appState,
+        endingModalOpen,
+        matchEnded,
+        activeZombies: zombies.activeCount,
+        activeHumans: humans.activeCount,
+        bosses,
+        playerPos: [
+          Number(player.position.x.toFixed(2)),
+          Number(player.position.y.toFixed(2)),
+          Number(player.position.z.toFixed(2))
+        ],
+        playerHp: Math.round(player.hp),
+        playerMaxHp: Math.round(player.maxHp),
+        playerArmor: Math.round(player.armor),
+        flares: player.flares,
+        medkits: player.medkits,
+        perkCooldown: Number(player.perkCooldown.toFixed(2)),
+        navReady: nav.ready,
+        navOffMeshLinks: nav.offMeshLinkCount,
+        presetId: rStats.presetId
+      };
+    },
+    selectArena: async (id: ArenaId) => {
+      await switchArena(id);
+    },
+    selectSurvivor: async (id: SurvivorId) => {
+      selectedSurvivor = id;
+      hud?.setSelectedSurvivor(id);
+      await loadSurvivorSafe(id, appState === 'deploy' ? turntableOrigin : player.position);
+    },
+    deploy: async (mode?: GameModeId) => {
+      if (mode) {
+        selectedMode = mode;
+        hud?.setSelectedMode(mode);
+      }
+      await deployMatch();
+    },
+    setCameraMode: (mode: CameraModeId) => {
+      cameraCtrl.setMode(mode);
+      player.syncVisibilityForCamera(mode);
+      input.touch.setCameraMode(mode);
+    },
+    setNightMode: async (night: boolean) => {
+      await applyLightingMode(night);
+    },
+    setTurntableAngle: (rad: number | null) => {
+      turntableAngleOverride = rad;
+      if (rad !== null && player.rigged) {
+        player.rigged.root.rotation.y = rad;
+      }
+    },
+    togglePause: (open?: boolean) => {
+      const shouldOpen = open !== undefined ? open : appState !== 'paused';
+      if (shouldOpen) {
+        appState = 'paused';
+        hud?.setScreen('paused');
+        audio.setPaused(true);
+        input.exitPointerLock();
+      } else {
+        resumeFromPause();
+      }
+    },
+    triggerFire: () => {
+      debugPulses.fire = true;
+    },
+    triggerPerk: () => {
+      debugPulses.perk = true;
+    },
+    triggerFlare: () => {
+      debugPulses.flare = true;
+    }
+  };
+  window.__FP_DEBUG__ = fpDebugApi;
+
+  // Preserve backward-compatible inspection API for existing verification & gameplay capture scripts
+  const legacyApi: Record<string, unknown> = {
     getState: () => ({
       appState,
+      arenaId: activeArenaId,
       cameraMode: cameraCtrl.mode,
       survivor: player.profile.id,
       mode: director.mode,
@@ -242,54 +799,52 @@ async function bootstrap(): Promise<void> {
     }),
     unlockAudioAndOpenMenu: () => {
       audio.unlock();
+      audio.setPaused(false);
       appState = 'deploy';
-      hud.setScreen('deploy');
+      hud?.setScreen('deploy');
       player.position.copy(turntableOrigin);
       if (player.rigged) {
         player.rigged.root.position.copy(turntableOrigin);
         player.rigged.root.visible = true;
       }
     },
+    selectArena: async (id: ArenaId) => {
+      await switchArena(id);
+    },
     selectSurvivor: async (id: SurvivorId) => {
       selectedSurvivor = id;
-      hud.setSelectedSurvivor(id);
-      await player.loadSurvivor(id, appState === 'deploy' ? turntableOrigin : player.position);
+      hud?.setSelectedSurvivor(id);
+      await loadSurvivorSafe(id, appState === 'deploy' ? turntableOrigin : player.position);
     },
     deploy: async (mode: GameModeId, survivor?: SurvivorId) => {
       if (survivor) {
         selectedSurvivor = survivor;
-        hud.setSelectedSurvivor(survivor);
+        hud?.setSelectedSurvivor(survivor);
       }
       selectedMode = mode;
-      hud.setSelectedMode(mode);
+      hud?.setSelectedMode(mode);
       await deployMatch();
     },
     setCameraMode: (m: CameraModeId) => {
       cameraCtrl.setMode(m);
       player.syncVisibilityForCamera(m);
+      input.touch.setCameraMode(m);
     },
     setThermalPreset: (p: ThermalPresetId) => {
       rendererMgr.setPreset(p);
-      hud.setPresetUI(p);
+      hud?.setPresetUI(p);
     },
     setTouchMode: (mode: TouchVisibilityMode) => {
       input.touch.setVisibilityMode(mode);
-      hud.setTouchModeUI(mode);
-      input.touch.syncVisibility(appState === 'playing', input.gamepadConnected);
+      hud?.setTouchModeUI(mode);
+      input.touch.syncVisibility(appState === 'playing' && !endingModalOpen && !matchEnded, input.gamepadConnected);
     },
     setNightStorm: async (night: boolean) => {
-      nightStorm = night;
-      player.flashlightOn = night;
-      hud.setLightingUI(night);
-      const url = night
-        ? assets.resolveUrl('assets/hdri/st_peters_square_night_1k.hdr')
-        : assets.resolveUrl('assets/hdri/overcast_industrial_courtyard_1k.hdr');
-      await rendererMgr.loadEnvironmentHDRI(url, night);
+      await applyLightingMode(night);
     },
     triggerExtraction: () => director.triggerExtractionClimax(player),
     setPause: (paused: boolean) => {
-      appState = paused ? 'paused' : 'playing';
-      hud.setScreen(appState);
+      fpDebugApi.togglePause(paused);
     },
     setCaptureMode: (enabled: boolean) => {
       captureMode = enabled;
@@ -320,79 +875,112 @@ async function bootstrap(): Promise<void> {
     zombies,
     humans,
     director,
-    sector,
     input,
     physics
   };
+  Object.defineProperty(legacyApi, 'sector', {
+    get: () => activeArena,
+    enumerable: true
+  });
+  window.__FALSE_POSITIVE__ = legacyApi;
 
   // =========================================================================
-  // MAIN FRAME LOOP (Thermal FPS Cap + Deterministic Step Support)
+  // MAIN FRAME LOOP (Thermal FPS Cap + Zero Per-Frame Allocations)
   // =========================================================================
   let lastPerfMs = performance.now();
-  let timeSec = 0;
-  const cullFrustum = new THREE.Frustum();
-  const cullProjMatrix = new THREE.Matrix4();
-  const cullSphere = new THREE.Sphere();
 
   function stepSimulationAndRender(dt: number, skipRender = false): void {
     const frameDeltaMs = dt * 1000;
-    timeSec += dt;
-    audio.simClockSec += dt;
-    audio.combatAudioEnabled = appState === 'playing';
+    const nowEndedBeforeStep = matchEnded || director.view.victory || !player.alive;
+    const combatPaused = appState !== 'playing' || endingModalOpen || nowEndedBeforeStep;
+
+    audio.setPaused(appState === 'paused' || endingModalOpen || nowEndedBeforeStep);
+    audio.combatAudioEnabled = !combatPaused;
+
+    if (appState !== 'paused') {
+      timeSec += dt;
+    }
+    if (!combatPaused) {
+      audio.simClockSec += dt;
+    }
 
     input.touch.setCameraMode(cameraCtrl.mode);
-    input.touch.syncVisibility(
-      appState === 'playing' && !director.view.victory && !director.view.endingChoicesAvailable && player.alive,
-      input.gamepadConnected
-    );
+    input.touch.syncVisibility(appState === 'playing' && !endingModalOpen && !nowEndedBeforeStep, input.gamepadConnected);
 
     const st = input.poll(dt);
     if (virtualInputOverride) {
       Object.assign(st, virtualInputOverride);
     }
-    hud.updateGamepadBanner(input.gamepadConnected, input.gamepadLabel);
+    if (debugPulses.fire) {
+      st.firing = true;
+      st.fireJustPressed = true;
+      debugPulses.fire = false;
+    }
+    if (debugPulses.perk) {
+      st.perkJustPressed = true;
+      debugPulses.perk = false;
+    }
+    if (debugPulses.flare) {
+      st.flareJustPressed = true;
+      debugPulses.flare = false;
+    }
+
+    hud?.updateGamepadBanner(input.gamepadConnected, input.gamepadLabel);
+    turntableSpotlight.visible = appState === 'deploy';
 
     if (appState === 'start') {
+      if (hud?.handleStartGateInput(st)) return;
+
       const ang = timeSec * 0.14;
-      cameraCtrl.perspCamera.fov = 38;
-      cameraCtrl.perspCamera.updateProjectionMatrix();
-      cameraCtrl.perspCamera.position.set(Math.cos(ang) * 44, 24, Math.sin(ang) * 34);
-      cameraCtrl.perspCamera.lookAt(0, 1.5, -4);
-      sector.updateVisuals(timeSec, 42, false);
+      const b = activeArena.bounds;
+      const orbitRx = Math.min(44, (b.maxX - b.minX) * 0.3);
+      const orbitRz = Math.min(34, (b.maxZ - b.minZ) * 0.3);
+      if (Math.abs(cameraCtrl.perspCamera.fov - 38) > 0.01) {
+        cameraCtrl.perspCamera.fov = 38;
+        cameraCtrl.perspCamera.updateProjectionMatrix();
+      }
+      cameraCtrl.perspCamera.position.set(
+        _arenaCenter.x + Math.cos(ang) * orbitRx,
+        24,
+        _arenaCenter.z + Math.sin(ang) * orbitRz
+      );
+      cameraCtrl.perspCamera.lookAt(_arenaCenter.x, 1.5, _arenaCenter.z - 4);
+
+      cameraCtrl.perspCamera.getWorldDirection(_camForward);
+      audio.setListenerPose(cameraCtrl.perspCamera.position, _camForward);
+
+      activeArena.update(dt, timeSec, rendererMgr.isNightMode());
+      activeArena.updateVisuals(timeSec, 42, false);
       rendererMgr.atmosphere.update(dt, timeSec, cameraCtrl.perspCamera.position, rendererMgr.sunLight);
-      rendererMgr.updateSunTarget(new THREE.Vector3(0, 0, 0));
+      rendererMgr.updateSunTarget(_arenaCenter);
       if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs);
       return;
     }
 
     if (appState === 'deploy') {
-      if (st.menuUp || st.menuLeft) {
-        survivorIndex = (survivorIndex + SURVIVORS.length - 1) % SURVIVORS.length;
-        selectedSurvivor = SURVIVORS[survivorIndex].id;
-        hud.setSelectedSurvivor(selectedSurvivor);
-        void player.loadSurvivor(selectedSurvivor, turntableOrigin);
-      } else if (st.menuDown || st.menuRight) {
-        survivorIndex = (survivorIndex + 1) % SURVIVORS.length;
-        selectedSurvivor = SURVIVORS[survivorIndex].id;
-        hud.setSelectedSurvivor(selectedSurvivor);
-        void player.loadSurvivor(selectedSurvivor, turntableOrigin);
-      } else if (st.menuConfirm) {
-        void deployMatch();
+      if (hud?.handleDeployMenuInput(st) && appState !== 'deploy') {
         return;
       }
 
       if (player.rigged) {
         player.rigged.root.position.copy(turntableOrigin);
-        player.rigged.root.rotation.y = timeSec * 0.72;
+        player.rigged.root.rotation.y = turntableAngleOverride !== null ? turntableAngleOverride : timeSec * 0.72;
         player.rigged.mixer.update(dt);
         assets.applyTacticalAimPose(player.rigged, -0.04, 0, false);
       }
 
-      cameraCtrl.perspCamera.fov = 34;
-      cameraCtrl.perspCamera.updateProjectionMatrix();
+      if (Math.abs(cameraCtrl.perspCamera.fov - 34) > 0.01) {
+        cameraCtrl.perspCamera.fov = 34;
+        cameraCtrl.perspCamera.updateProjectionMatrix();
+      }
       cameraCtrl.perspCamera.position.set(turntableOrigin.x, turntableOrigin.y + 1.52, turntableOrigin.z + 4.15);
       cameraCtrl.perspCamera.lookAt(turntableOrigin.x, turntableOrigin.y + 1.02, turntableOrigin.z);
-      sector.updateVisuals(timeSec, 42, false);
+
+      cameraCtrl.perspCamera.getWorldDirection(_camForward);
+      audio.setListenerPose(cameraCtrl.perspCamera.position, _camForward);
+
+      activeArena.update(dt, timeSec, rendererMgr.isNightMode());
+      activeArena.updateVisuals(timeSec, 42, false);
       rendererMgr.atmosphere.update(dt, timeSec, cameraCtrl.perspCamera.position, rendererMgr.sunLight);
       rendererMgr.updateSunTarget(turntableOrigin);
       if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs);
@@ -401,58 +989,98 @@ async function bootstrap(): Promise<void> {
 
     if (appState === 'paused') {
       if (st.pauseJustPressed || st.menuBack) {
-        appState = 'playing';
-        hud.setScreen('playing');
+        resumeFromPause();
       }
-      if (!skipRender) rendererMgr.render(cameraCtrl.activeCamera, frameDeltaMs);
+      if (!skipRender) {
+        rendererMgr.render(cameraCtrl.activeCamera, frameDeltaMs);
+        hud?.updateCombatHUD(
+          0,
+          player,
+          cameraCtrl.mode,
+          false,
+          factions,
+          zombies,
+          humans,
+          director,
+          rendererMgr.getStats(),
+          input,
+          hudOptions
+        );
+      }
       return;
     }
 
-    if (st.pauseJustPressed) {
+    // Playing state
+    if (st.pauseJustPressed && !endingModalOpen && !nowEndedBeforeStep) {
       appState = 'paused';
-      hud.setScreen('paused');
+      hud?.setScreen('paused');
+      audio.setPaused(true);
       input.exitPointerLock();
+      if (!skipRender) {
+        hud?.updateCombatHUD(
+          0,
+          player,
+          cameraCtrl.mode,
+          false,
+          factions,
+          zombies,
+          humans,
+          director,
+          rendererMgr.getStats(),
+          input,
+          hudOptions
+        );
+      }
       return;
     }
 
-    const symbiosisOn = director.modules.mod_symbiosis_surge;
-    const scannerRangeMult = symbiosisOn && player.antigenMeter >= 60 ? 1.8 : 1.0;
+    syncMatchAndEndingModals();
 
-    player.update(dt, input, physics, symbiosisOn, timeSec);
-    physics.step(dt);
-    factions.update(dt);
+    const activeCam = cameraCtrl.activeCamera;
+    if (!endingModalOpen && !matchEnded) {
+      const symbiosisOn = director.modules.mod_symbiosis_surge;
+      const symbiosisSurging = symbiosisOn && player.antigenMeter >= 60;
+      const playerSymbiosisRangeMult = symbiosisSurging ? 1.8 : 1.0;
+      const bioScannerThroughCover = symbiosisSurging;
 
-    vfx.update(
-      dt,
-      (pos, radius, intensity) => {
-        factions.emitSound(pos, radius, intensity, 'PLAYER_IMMUNE', true);
-      },
-      (blastPos) => {
-        audio.playExplosion();
-        cameraCtrl.addShake(0.32);
-        factions.emitSound(blastPos, 68, 1.8, 'PLAYER_IMMUNE', false);
-        for (let i = 0; i < factions.actors.length; i++) {
-          const a = factions.actors[i];
-          if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
-          const d = a.position.distanceTo(blastPos);
-          if (d < 8.5) {
-            a.takeDamage((1 - d / 8.5) * 260, 'PLAYER_IMMUNE', player.profile.callsign, a.position, false, 1.5);
-          }
-        }
-      },
-      cameraCtrl.activeCamera.position
-    );
+      player.update(dt, input, physics, symbiosisOn, timeSec, activeArena);
+      physics.step(dt);
+      factions.update(dt);
 
-    zombies.update(dt, physics);
-    humans.update(dt, physics, timeSec, scannerRangeMult);
-    director.update(dt, player, timeSec);
-    rendererMgr.atmosphere.update(dt, timeSec, cameraCtrl.activeCamera.position, rendererMgr.sunLight);
+      const postCam = cameraCtrl.activeCamera;
+      postCam.getWorldDirection(_camForward);
+      audio.setListenerPose(postCam.position, _camForward);
 
+      const flOn = player.getFlashlightPose(_flashPos, _flashDir);
+      zombies.setFlashlightState(flOn, _flashPos, _flashDir);
+
+      vfx.update(dt, onFlareEmitSound, onLureMineDetonate, postCam.position);
+      zombies.update(dt, physics);
+      humans.update(
+        dt,
+        physics,
+        timeSec,
+        playerSymbiosisRangeMult,
+        bioScannerThroughCover,
+        player.scannerLockDelayMult
+      );
+
+      activeArena.update(dt, timeSec, rendererMgr.isNightMode());
+      director.update(dt, player, timeSec);
+      rendererMgr.atmosphere.update(dt, timeSec, postCam.position, rendererMgr.sunLight);
+
+      syncMatchAndEndingModals();
+    } else {
+      activeCam.getWorldDirection(_camForward);
+      audio.setListenerPose(activeCam.position, _camForward);
+    }
+
+    const renderCam = cameraCtrl.activeCamera;
     if (!skipRender) {
       // Zero-allocation camera frustum culling (keeps dying actors visible while crumpling!)
-      cameraCtrl.activeCamera.updateMatrixWorld();
-      cullProjMatrix.multiplyMatrices(cameraCtrl.activeCamera.projectionMatrix, cameraCtrl.activeCamera.matrixWorldInverse);
-      cullFrustum.setFromProjectionMatrix(cullProjMatrix);
+      renderCam.updateMatrixWorld();
+      _cullProjMatrix.multiplyMatrices(renderCam.projectionMatrix, renderCam.matrixWorldInverse);
+      _cullFrustum.setFromProjectionMatrix(_cullProjMatrix);
       for (let i = 0; i < zombies.agents.length; i++) {
         const z = zombies.agents[i];
         if (!z.rigged) continue;
@@ -460,9 +1088,9 @@ async function bootstrap(): Promise<void> {
           z.rigged.root.visible = false;
           continue;
         }
-        cullSphere.center.set(z.position.x, z.position.y + 1.05, z.position.z);
-        cullSphere.radius = 2.2;
-        z.rigged.root.visible = cullFrustum.intersectsSphere(cullSphere);
+        _cullSphere.center.set(z.position.x, z.position.y + 1.05, z.position.z);
+        _cullSphere.radius = 2.2;
+        z.rigged.root.visible = _cullFrustum.intersectsSphere(_cullSphere);
       }
       for (let i = 0; i < humans.agents.length; i++) {
         const h = humans.agents[i];
@@ -471,17 +1099,17 @@ async function bootstrap(): Promise<void> {
           h.rigged.root.visible = false;
           continue;
         }
-        cullSphere.center.set(h.position.x, h.position.y + 1.05, h.position.z);
-        cullSphere.radius = 2.2;
-        h.rigged.root.visible = cullFrustum.intersectsSphere(cullSphere);
+        _cullSphere.center.set(h.position.x, h.position.y + 1.05, h.position.z);
+        _cullSphere.radius = 2.2;
+        h.rigged.root.visible = _cullFrustum.intersectsSphere(_cullSphere);
       }
 
       rendererMgr.updateSunTarget(player.position);
-      rendererMgr.render(cameraCtrl.activeCamera, frameDeltaMs);
+      rendererMgr.render(renderCam, frameDeltaMs);
       minimap.render(player, factions, director, timeSec);
 
-      hud.updateCombatHUD(
-        dt,
+      hud?.updateCombatHUD(
+        endingModalOpen || matchEnded ? 0 : dt,
         player,
         cameraCtrl.mode,
         st.ads,
@@ -490,9 +1118,16 @@ async function bootstrap(): Promise<void> {
         humans,
         director,
         rendererMgr.getStats(),
-        input
+        input,
+        hudOptions
       );
-      input.touch.syncBadges(player.flares, player.medkits, player.perkCooldown <= 0, st.crouch || player.isSliding);
+      input.touch.syncBadges(
+        player.flares,
+        player.medkits,
+        player.perkCooldown <= 0,
+        st.crouch || player.isSliding,
+        player.flashlightOn || player.elenaNvgActive
+      );
     }
   }
 

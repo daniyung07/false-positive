@@ -1,3 +1,5 @@
+import type { WeaponId } from './weapons';
+
 export type FactionId = 'PLAYER_IMMUNE' | 'INFECTED' | 'PURGE_CORPS';
 
 export type ZombieCategoryId =
@@ -24,6 +26,10 @@ export interface ZombieSpec {
   chargeSpeed?: number;
   attackDamage: number;
   attackRange: number;
+  /** Strict close-quarters melee reach (prevents Bio-Spitter phantom 4.4m slap!) */
+  meleeRange?: number;
+  /** Minimum distance for ranged acid spit */
+  spitMinRange?: number;
   attackCooldown: number;
   sightRange: number;
   fovCos: number;
@@ -34,6 +40,12 @@ export interface ZombieSpec {
   emissiveIntensity: number;
   scoreValue: number;
   canVault: boolean;
+  /** Damage multiplier when hitting back/dorsal weakspot */
+  backWeakspotMult?: number;
+  /** Damage multiplier when hitting frontal armored torso */
+  frontalArmorMult?: number;
+  /** Movement slow duration (s) applied on close-range grab hits */
+  grabSlowDuration?: number;
   isBoss?: boolean;
 }
 
@@ -41,13 +53,22 @@ export interface HumanSpec {
   id: HumanClassId;
   name: string;
   role: string;
+  weaponId: WeaponId;
   maxHp: number;
   speed: number;
   damage: number;
+  /** Number of pellets per shot (CQB Breacher fires 5-pellet shotgun spread) */
+  pellets?: number;
   fireRate: number;
   burstCount: number;
   magSize: number;
   reloadTime: number;
+  /** Watchman laser lock-on telegraph duration (s) before firing */
+  lockOnTime?: number;
+  /** Commander Vance overheating vent cooldown (s) after burst */
+  overheatCooldown?: number;
+  /** Weakspot damage multiplier when boss cooling vents flare */
+  ventWeakspotMult?: number;
   engageRange: number;
   sightRange: number;
   fovCos: number;
@@ -70,6 +91,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     speed: 2.1,
     attackDamage: 14,
     attackRange: 1.75,
+    meleeRange: 1.75,
     attackCooldown: 1.2,
     sightRange: 24,
     fovCos: 0.2,
@@ -79,7 +101,8 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
     scoreValue: 100,
-    canVault: false
+    canVault: false,
+    grabSlowDuration: 0.8
   },
   sprinter: {
     id: 'sprinter',
@@ -88,7 +111,8 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     maxHp: 75,
     speed: 5.8,
     attackDamage: 16,
-    attackRange: 1.8,
+    attackRange: 1.85,
+    meleeRange: 1.85,
     attackCooldown: 0.78,
     sightRange: 30,
     fovCos: 0.1,
@@ -108,6 +132,8 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     speed: 2.6,
     attackDamage: 18,
     attackRange: 18.0,
+    meleeRange: 2.0,
+    spitMinRange: 4.5,
     attackCooldown: 3.4,
     sightRange: 32,
     fovCos: 0.25,
@@ -122,12 +148,13 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
   stalker: {
     id: 'stalker',
     name: 'Night Stalker',
-    role: 'Shadow Ambush Lurker',
+    role: 'Shadow Ambush Flanker',
     maxHp: 110,
-    speed: 4.8,
+    speed: 4.85,
     attackDamage: 22,
-    attackRange: 1.9,
-    attackCooldown: 0.95,
+    attackRange: 1.95,
+    meleeRange: 1.95,
+    attackCooldown: 0.92,
     sightRange: 28,
     fovCos: 0.0,
     hearingMult: 1.25,
@@ -147,6 +174,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     chargeSpeed: 6.5,
     attackDamage: 34,
     attackRange: 2.4,
+    meleeRange: 2.4,
     attackCooldown: 1.65,
     sightRange: 30,
     fovCos: 0.25,
@@ -156,7 +184,9 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     accentEmissive: 0x000000,
     emissiveIntensity: 0.0,
     scoreValue: 500,
-    canVault: false
+    canVault: false,
+    backWeakspotMult: 1.65,
+    frontalArmorMult: 0.65
   },
   specimen0: {
     id: 'specimen0',
@@ -167,6 +197,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     chargeSpeed: 7.4,
     attackDamage: 46,
     attackRange: 3.2,
+    meleeRange: 3.2,
     attackCooldown: 1.75,
     sightRange: 48,
     fovCos: -0.2,
@@ -177,6 +208,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
     emissiveIntensity: 0.0,
     scoreValue: 2000,
     canVault: true,
+    backWeakspotMult: 1.6,
     isBoss: true
   }
 };
@@ -186,9 +218,11 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     id: 'trooper',
     name: 'CBRN Patrol Trooper',
     role: 'Tactical Squad Rifleman',
+    weaponId: 'm4a1',
     maxHp: 110,
     speed: 3.6,
     damage: 11,
+    pellets: 1,
     fireRate: 0.14,
     burstCount: 3,
     magSize: 24,
@@ -206,10 +240,12 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     id: 'breacher',
     name: 'CQB Breacher',
     role: 'Aggressive Flush Rusher',
+    weaponId: 'benelli_m4',
     maxHp: 150,
     speed: 4.3,
     damage: 24,
-    fireRate: 0.65,
+    pellets: 5,
+    fireRate: 0.72,
     burstCount: 2,
     magSize: 8,
     reloadTime: 2.5,
@@ -226,9 +262,11 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     id: 'shield',
     name: 'Ballistic Shield Enforcer',
     role: 'Armored Squad Bulwark',
+    weaponId: 'glock17_sup',
     maxHp: 180,
     speed: 2.5,
     damage: 13,
+    pellets: 1,
     fireRate: 0.38,
     burstCount: 3,
     magSize: 15,
@@ -247,17 +285,20 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     id: 'watchman',
     name: 'Perimeter Watchman',
     role: 'Elevated Sniper Overwatch',
+    weaponId: 'remington_700',
     maxHp: 90,
     speed: 2.8,
-    damage: 45,
-    fireRate: 2.2,
+    damage: 60,
+    pellets: 1,
+    fireRate: 2.35,
     burstCount: 1,
     magSize: 5,
     reloadTime: 2.8,
-    engageRange: 64,
-    sightRange: 72,
+    lockOnTime: 0.9,
+    engageRange: 66,
+    sightRange: 74,
     fovCos: 0.45,
-    noiseRadius: 65,
+    noiseRadius: 68,
     scale: 0.98,
     armorTint: 0x2c332d,
     visorColor: 0xff2222,
@@ -268,13 +309,17 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     id: 'warden',
     name: 'Commander Vance — "The Warden"',
     role: 'Purge Corps Directive-9 Boss',
+    weaponId: 'm4a1',
     maxHp: 750,
     speed: 3.1,
     damage: 16,
-    fireRate: 0.12,
-    burstCount: 6,
+    pellets: 1,
+    fireRate: 0.11,
+    burstCount: 8,
     magSize: 48,
-    reloadTime: 3.0,
+    reloadTime: 2.6,
+    overheatCooldown: 2.6,
+    ventWeakspotMult: 2.2,
     engageRange: 44,
     sightRange: 56,
     fovCos: 0.1,

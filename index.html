@@ -28,7 +28,7 @@
     <!-- Minimalist Single-Tap Audio Unlock Start Screen -->
     <section id="start-gate" class="overlay-screen visible" role="dialog" aria-label="Start Game">
       <div class="start-center">
-        <div class="title-badge">SECTOR 7 · DIRECTIVE 9</div>
+        <div id="start-badge" class="title-badge">SECTOR 7 · DIRECTIVE 9</div>
         <h1 class="hero-title">FALSE POSITIVE</h1>
         <button id="btn-audio-start" class="start-cta" type="button">
           TAP OR CLICK TO START
@@ -40,7 +40,7 @@
       <div class="credit-footer">Powered by Poly Haven</div>
     </section>
 
-    <!-- Clean 3D Live Turntable Survivor & Mode Select -->
+    <!-- Clean 3D Live Turntable Survivor, Arena & Mode Select -->
     <section id="deploy-menu" class="overlay-screen" aria-label="Survivor and Mode Selection">
       <header class="menu-header">
         <div class="menu-brand">FALSE POSITIVE</div>
@@ -51,7 +51,7 @@
       </header>
 
       <div class="turntable-grid">
-        <aside class="menu-col">
+        <aside id="nav-sec-survivor" class="menu-col">
           <div class="section-label">SURVIVOR</div>
           <div id="survivor-list" class="survivor-list"></div>
           <div id="survivor-dossier" class="dossier-box"></div>
@@ -60,33 +60,79 @@
         <div></div>
 
         <aside class="menu-col">
-          <div class="section-label">MODE</div>
-          <div id="mode-list" class="mode-list"></div>
-          <div class="section-label" style="margin-top:4px;">MODULES</div>
-          <div id="story-module-toggles"></div>
+          <div id="nav-sec-arena" class="nav-subsec">
+            <div class="section-label">ARENA</div>
+            <div id="arena-list" class="arena-list"></div>
+            <div id="arena-tooltip" class="menu-tooltip"></div>
+          </div>
+
+          <div id="nav-sec-mode" class="nav-subsec">
+            <div class="section-label">MODE</div>
+            <div id="mode-list" class="mode-list"></div>
+            <div id="mode-tooltip" class="menu-tooltip"></div>
+          </div>
+
+          <div id="nav-sec-modules" class="nav-subsec">
+            <div class="section-label">MODULES</div>
+            <div id="story-module-toggles"></div>
+            <div id="module-tooltip" class="menu-tooltip"></div>
+          </div>
         </aside>
       </div>
 
       <footer class="menu-footer">
-        <span class="footer-hint">V / R3 Camera · G / LB Flare · Q / ◀ Perk</span>
+        <span class="footer-hint">V / R3 Camera · G / LB Flare · Q / ◀ Perk · 1/2 Weapons · LB/RB Menu</span>
         <button id="btn-deploy" class="btn-primary" type="button">DEPLOY ▶</button>
       </footer>
     </section>
 
-    <!-- Competitive Shooter HUD (COD Mobile / Free Fire Layout — Zero Text Clutter, Zero Overlap) -->
+    <!-- Competitive Shooter HUD (COD Mobile / Free Fire Layout — Clean & Uncluttered) -->
     <section id="hud" aria-label="Combat HUD">
-      <!-- Top-Left: Radar Minimap + Match Pill + Clean Non-Overlapping Killfeed -->
+      <!-- Top-Left: Radar Minimap + Match Objective Pill (with integrated progress & LZ bearing) + Killfeed -->
       <div class="hud-top-left">
         <div class="minimap-wrap">
           <canvas id="minimap-canvas" width="128" height="128"></canvas>
         </div>
         <div class="top-meta-col">
-          <div class="obj-pill">
-            <span id="hud-obj-title">CROSSFIRE</span>
-            <span class="pill-sep">·</span>
-            <span id="hud-score">0</span>
+          <div id="hud-obj-pill" class="obj-pill">
+            <div class="obj-pill-row">
+              <span id="hud-obj-title">CROSSFIRE</span>
+              <span class="pill-sep">·</span>
+              <span id="hud-score">0</span>
+              <span id="hud-lz-nav" class="lz-nav" style="display:none">
+                <span id="hud-lz-arrow" class="lz-arrow">▲</span>
+                <span id="hud-lz-dist">0m</span>
+              </span>
+            </div>
+            <div id="hud-obj-progress-wrap" class="obj-progress-track" style="display:none">
+              <div id="hud-obj-progress-fill" class="obj-progress-fill" style="width:0%"></div>
+            </div>
           </div>
           <div id="hud-killfeed" class="killfeed"></div>
+        </div>
+      </div>
+
+      <!-- Top-Center: Compact Boss Health Bars (Hidden when no bosses are active) -->
+      <div id="hud-boss-bars" class="boss-bars-wrap" style="display:none" aria-label="Boss Health">
+        <div id="boss-bar-0" class="boss-card" style="display:none">
+          <div class="boss-card-head">
+            <span id="boss-name-0" class="boss-name">SPECIMEN-0</span>
+            <span id="boss-badge-0" class="boss-badge" style="display:none"></span>
+            <span id="boss-hp-txt-0" class="boss-hp-txt">100%</span>
+          </div>
+          <div class="boss-track">
+            <div id="boss-fill-0" class="boss-fill" style="width:100%"></div>
+          </div>
+        </div>
+        <div id="boss-bar-1" class="boss-card" style="display:none">
+          <div class="boss-card-head">
+            <span id="boss-name-1" class="boss-name">COMMANDER VANCE — THE WARDEN</span>
+            <span id="boss-badge-1" class="boss-badge" style="display:none"></span>
+            <span id="boss-hp-txt-1" class="boss-hp-txt">100%</span>
+          </div>
+          <div class="boss-track">
+            <div id="boss-fill-1" class="boss-fill warden" style="width:100%"></div>
+          </div>
         </div>
       </div>
 
@@ -111,7 +157,14 @@
         </button>
       </div>
 
-      <!-- Fixed Center Competitive Crosshair (Dynamic 4-Tick Bloom + Red Enemy Target Lock + Holo ADS) -->
+      <!-- Directional Damage Indicator Arc (rotates toward attacker relative to camera yaw) -->
+      <div id="damage-indicator" class="damage-indicator" style="opacity:0">
+        <svg viewBox="0 0 120 120" class="damage-arc-svg" aria-hidden="true">
+          <path d="M 30 19 A 50 50 0 0 1 90 19" fill="none" stroke="rgba(255, 44, 36, 0.92)" stroke-width="5.5" stroke-linecap="round" />
+        </svg>
+      </div>
+
+      <!-- Fixed Center Competitive Crosshair (Dynamic 4-Tick Bloom + Red Enemy Target Lock + Holo ADS + Bow Charge) -->
       <div id="reticle">
         <div id="reticle-ring" class="reticle-cross">
           <span class="rt-tick rt-top"></span>
@@ -121,12 +174,21 @@
           <div class="reticle-dot"></div>
         </div>
         <div id="hitmarker"></div>
+        <div id="bow-charge-wrap" class="bow-charge-wrap" style="opacity:0">
+          <div id="bow-charge-fill" class="bow-charge-fill" style="width:0%"></div>
+        </div>
       </div>
 
-      <div id="radio-bar"></div>
+      <!-- Sleek 1-Line Translucent Radio / Intel Subtitle Ticker (Toggleable in Pause Settings) -->
+      <div id="radio-bar" aria-live="polite">
+        <span id="radio-sender" class="radio-sender"></span>
+        <span id="radio-text" class="radio-text"></span>
+      </div>
 
-      <!-- Bottom-Center Competitive Core (PUBG / Free Fire / CODM Style: Slim Vitals + Tappable Weapon Tray) -->
+      <!-- Bottom-Center Competitive Core (PUBG / Free Fire / CODM Style: Active Buffs + Slim Vitals + Tappable Weapon Tray) -->
       <div class="hud-bottom-center">
+        <div id="hud-buffs" class="hud-buffs"></div>
+
         <div class="vitals-compact">
           <div class="vitals-top">
             <span id="hud-callsign" class="callsign-mini">ZERO</span>
@@ -140,6 +202,7 @@
               <div class="vital-track slim"><div id="bar-armor" class="vital-fill fill-armor" style="width:100%"></div></div>
               <div class="vital-track slim" id="row-antigen"><div id="bar-antigen" class="vital-fill fill-antigen" style="width:18%"></div></div>
             </div>
+            <div class="vital-track micro"><div id="bar-stamina" class="vital-fill fill-stamina" style="width:100%"></div></div>
             <span id="num-armor" class="sr-only">40</span>
             <span id="num-antigen" class="sr-only">18%</span>
           </div>
@@ -184,7 +247,7 @@
           </svg>
         </button>
 
-        <!-- Compact Tactical Quick-Slots (Flare, Medkit, Active Perk) -->
+        <!-- Compact Tactical Quick-Slots (Flare, Medkit, Active Perk, Flashlight/NVG) -->
         <div class="tc-tactical-strip">
           <button id="tc-flare" class="tc-btn tc-mini tc-flare" type="button" aria-label="Throw Flare">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -201,6 +264,14 @@
           <button id="tc-perk" class="tc-btn tc-mini tc-perk ready" type="button" aria-label="Active Perk">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+            </svg>
+          </button>
+          <button id="tc-light" class="tc-btn tc-mini tc-light" type="button" aria-label="Toggle Flashlight or NVG">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 18h6" />
+              <path d="M10 21h4" />
+              <path d="M8 14l-1.5-5h11L16 14z" />
+              <path d="M12 2v3M5 5l2 2M19 5l-2 2" />
             </svg>
           </button>
         </div>
@@ -228,6 +299,13 @@
               <path d="M7 13l3-3 4 1 3-3M10 10l-1 5 4 4M14 11l3 5" />
             </svg>
           </button>
+          <!-- Melee Combat Knife -->
+          <button id="tc-melee" class="tc-btn tc-melee" type="button" aria-label="Melee Knife">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 4L9 14l-2 6 6-2L20 7l-1-3z" />
+              <path d="M8 13l3 3" />
+            </svg>
+          </button>
           <!-- Crouch / Tactical Slide -->
           <button id="tc-crouch" class="tc-btn tc-crouch" type="button" aria-label="Crouch or Slide">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -246,7 +324,7 @@
       </div>
     </section>
 
-    <!-- Pause, Camera, Thermal Control & Telemetry Modal -->
+    <!-- Pause, Camera, Thermal Control, Audio/Controls & Comms Archive Modal -->
     <div id="pause-modal" role="dialog" aria-label="Pause and Settings">
       <div class="modal-card">
         <div class="modal-head">
@@ -282,11 +360,29 @@
           </button>
         </div>
 
-        <div class="section-label">TOUCH CONTROLS</div>
-        <div class="touch-mode-row">
+        <div class="section-label">TOUCH CONTROLS &amp; HUD</div>
+        <div class="touch-hud-row">
           <button id="btn-touch-auto" class="btn-secondary active" type="button">AUTO</button>
           <button id="btn-touch-on" class="btn-secondary" type="button">ON</button>
           <button id="btn-touch-off" class="btn-secondary" type="button">OFF</button>
+          <button id="btn-radio-subtitles" class="btn-secondary active" type="button">RADIO: ON</button>
+        </div>
+
+        <div class="section-label">SENSITIVITY &amp; AUDIO</div>
+        <div class="slider-row">
+          <span>SENSITIVITY</span>
+          <input id="slider-sensitivity" type="range" min="0.4" max="2.2" step="0.05" value="1.0" />
+          <strong id="val-sensitivity">1.00×</strong>
+        </div>
+        <div class="slider-row">
+          <span>MASTER VOL</span>
+          <input id="slider-volume" type="range" min="0" max="100" step="5" value="80" />
+          <strong id="val-volume">80%</strong>
+        </div>
+        <div class="slider-row">
+          <span>DEADZONE</span>
+          <input id="slider-deadzone" type="range" min="0.06" max="0.28" step="0.02" value="0.14" />
+          <strong id="val-deadzone">0.14</strong>
         </div>
 
         <div class="section-label">CROSSFIRE SANDBOX</div>
@@ -300,16 +396,16 @@
           <input id="slider-humans" type="range" min="0" max="8" value="6" />
           <strong id="val-humans">6</strong>
         </div>
-        <div class="slider-row">
-          <span>DEADZONE</span>
-          <input id="slider-deadzone" type="range" min="0.06" max="0.28" step="0.02" value="0.14" />
-          <strong id="val-deadzone">0.14</strong>
+
+        <div class="section-label">COMMS LOG</div>
+        <div id="pause-comms-log" class="comms-log">
+          <div class="comms-empty">No radio transmissions logged yet.</div>
         </div>
 
         <div id="hud-controls-bar" class="controls-bar"></div>
 
         <div class="modal-actions">
-          <button id="btn-pause-lighting" class="btn-secondary" type="button">DAY / NIGHT</button>
+          <button id="btn-pause-lighting" class="btn-secondary" type="button">LIGHT: DAY</button>
           <button id="btn-to-menu" class="btn-secondary" type="button">MENU</button>
           <button id="btn-resume" class="btn-primary" type="button">RESUME</button>
         </div>
@@ -327,11 +423,11 @@
         </button>
         <button id="btn-end-truth" class="select-card" type="button">
           <div class="select-card-title">Broadcast the Truth</div>
-          <div class="select-card-sub">Transmit Dr. Voss's immunity proof.</div>
+          <div class="select-card-sub">Hold the helipad uplink for 35s to transmit Dr. Voss's immunity proof.</div>
         </button>
         <button id="btn-end-scorched" class="select-card" type="button">
           <div class="select-card-title">Scorched Earth</div>
-          <div class="select-card-sub">Eliminate The Warden &amp; Specimen-0.</div>
+          <div class="select-card-sub">Eliminate both Commander Vance (The Warden) &amp; Specimen-0.</div>
         </button>
       </div>
     </div>

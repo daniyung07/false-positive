@@ -1,17 +1,49 @@
 import * as THREE from 'three';
 import {
-  DEFAULT_QUERY_FILTER,
   OffMeshConnectionDirection,
   addOffMeshConnection,
+  createDefaultQueryFilter,
   findPath,
+  isOffMeshConnectionConnected,
+  type DefaultQueryFilter,
   type NavMesh
 } from 'navcat';
 import { generateSoloNavMesh } from 'navcat/blocks';
 import { getPositionsAndIndices } from 'navcat/three';
+import type { NavOffMeshLink } from '../world/ArenaTypes';
+
+/** Walkable polygon flag assigned by navcat generateSoloNavMesh (area 0 -> flag 1). */
+export const NAV_FLAG_WALK = 1;
+/** Off-mesh waist-high barrier vault flag (traversable ONLY when canVault === true). */
+export const NAV_FLAG_VAULT = 2;
+/** Off-mesh ladder / stair / watchtower climb link flag (traversable by agile & humanoid actors). */
+export const NAV_FLAG_CLIMB = 4;
+
+const NAV_AREA_VAULT = 1;
+const NAV_AREA_CLIMB = 2;
+
+/** Reusable module-level scratch tuples so computeNextWaypoint performs zero array allocations. */
+const _startTuple: [number, number, number] = [0, 0, 0];
+const _endTuple: [number, number, number] = [0, 0, 0];
+
+const PATH_CACHE_TTL_MS = 350;
+const TARGET_DRIFT_SQ_THRESHOLD = 1.44; // 1.2m target movement invalidates cached waypoint
+const WAYPOINT_REACHED_SQ_THRESHOLD = 0.56; // 0.75m arrival refreshes next leg
+
+interface CachedWaypointEntry {
+  toX: number;
+  toZ: number;
+  wpX: number;
+  wpY: number;
+  wpZ: number;
+  canVault: boolean;
+  found: boolean;
+  timestampMs: number;
+}
 
 /**
- * Pure-JS NavCat NavMesh Manager with Off-Mesh Vault/Climb Connections
- * for Sector 7 railcars, waist-high barricades, and multi-faction crowd routing.
+ * Pure-JS NavCat NavMesh Manager with Flag-Filtered Off-Mesh Vault & Climb Connections
+ * for multi-arena obstacle routing, barrier vaulting, and zero-GC crowd pathfinding.
  */
 export class NavMeshManager {
   public navMesh: NavMesh | null = null;
@@ -20,8 +52,28 @@ export class NavMeshManager {
   public buildTimeMs = 0;
 
   private readonly _halfExtents: [number, number, number] = [3.5, 4.0, 3.5];
+  private readonly _walkOnlyFilter: DefaultQueryFilter;
+  private readonly _vaultCapableFilter: DefaultQueryFilter;
+  private readonly _pathCache = new Map<string | number, CachedWaypointEntry>();
 
-  public buildFromMeshes(walkableAndObstacleMeshes: THREE.Mesh[], vaultLinks: Array<{ start: [number, number, number]; end: [number, number, number] }>): void {
+  constructor() {
+    // Non-vaulters (Shamblers, Spitters, Brutes, Purge Troopers) strictly exclude vault links
+    // so navcat routes them AROUND waist-high jersey barriers instead of into them.
+    this._walkOnlyFilter = createDefaultQueryFilter();
+    this._walkOnlyFilter.includeFlags = NAV_FLAG_WALK | NAV_FLAG_CLIMB;
+    this._walkOnlyFilter.excludeFlags = NAV_FLAG_VAULT;
+
+    // Vaulters (Rabid Sprinters, Night Stalkers, Specimen-0) can traverse waist-high vault links.
+    this._vaultCapableFilter = createDefaultQueryFilter();
+    this._vaultCapableFilter.includeFlags = NAV_FLAG_WALK | NAV_FLAG_VAULT | NAV_FLAG_CLIMB;
+    this._vaultCapableFilter.excludeFlags = 0;
+  }
+
+  public buildFromMeshes(
+    walkableAndObstacleMeshes: THREE.Mesh[],
+    vaultLinks: NavOffMeshLink[]
+  ): void {
+    this.reset();
     const t0 = performance.now();
     try {
       const [positions, indices] = getPositionsAndIndices(walkableAndObstacleMeshes);
@@ -56,17 +108,24 @@ export class NavMeshManager {
 
       this.navMesh = result.navMesh;
 
-      // Register bidirectional off-mesh vault/climb connections across barricades & railcar gaps
-      for (const link of vaultLinks) {
-        addOffMeshConnection(this.navMesh, {
+      // Register flag-tagged off-mesh vault & climb connections
+      for (let i = 0; i < vaultLinks.length; i++) {
+        const link = vaultLinks[i];
+        const isClimb = link.kind === 'climb';
+        const connId = addOffMeshConnection(this.navMesh, {
           start: link.start,
           end: link.end,
-          radius: 0.9,
-          direction: OffMeshConnectionDirection.BIDIRECTIONAL,
-          area: 0,
-          flags: 1
+          radius: link.radius ?? (isClimb ? 1.5 : 1.35),
+          direction:
+            link.bidirectional === false
+              ? OffMeshConnectionDirection.START_TO_END
+              : OffMeshConnectionDirection.BIDIRECTIONAL,
+          area: isClimb ? NAV_AREA_CLIMB : NAV_AREA_VAULT,
+          flags: isClimb ? NAV_FLAG_CLIMB : NAV_FLAG_VAULT
         });
-        this.offMeshLinkCount++;
+        if (isOffMeshConnectionConnected(this.navMesh, connId)) {
+          this.offMeshLinkCount++;
+        }
       }
 
       this.ready = true;
@@ -78,33 +137,113 @@ export class NavMeshManager {
   }
 
   /**
-   * Computes next steering waypoint using navcat findPath (returns true if NavMesh path found).
+   * Computes next steering waypoint using navcat findPath with zero per-call tuple allocations.
+   * - `canVault`: when `false` (default), excludes waist-high vault links so agents route around barriers;
+   *   when `true`, enables off-mesh vault links across jersey barriers.
+   * - `actorKey`: optional actor identifier enabling a 0.35s zero-GC waypoint cache.
    */
   public computeNextWaypoint(
     from: THREE.Vector3,
     to: THREE.Vector3,
-    outWaypoint: THREE.Vector3
+    outWaypoint: THREE.Vector3,
+    canVault = false,
+    actorKey?: string | number
   ): boolean {
     if (!this.navMesh || !this.ready) {
       outWaypoint.copy(to);
       return false;
     }
 
-    const res = findPath(
-      this.navMesh,
-      [from.x, from.y, from.z],
-      [to.x, to.y, to.z],
-      this._halfExtents,
-      DEFAULT_QUERY_FILTER
-    );
+    let cacheEntry: CachedWaypointEntry | undefined;
+    let nowMs = 0;
 
-    if (res.success && res.path.length >= 2) {
-      const next = res.path[1].position;
-      outWaypoint.set(next[0], next[1], next[2]);
-      return true;
+    if (actorKey !== undefined) {
+      nowMs = performance.now();
+      cacheEntry = this._pathCache.get(actorKey);
+      if (cacheEntry && cacheEntry.canVault === canVault && nowMs - cacheEntry.timestampMs < PATH_CACHE_TTL_MS) {
+        const dToX = to.x - cacheEntry.toX;
+        const dToZ = to.z - cacheEntry.toZ;
+        const dWpX = from.x - cacheEntry.wpX;
+        const dWpZ = from.z - cacheEntry.wpZ;
+        if (
+          dToX * dToX + dToZ * dToZ < TARGET_DRIFT_SQ_THRESHOLD &&
+          dWpX * dWpX + dWpZ * dWpZ > WAYPOINT_REACHED_SQ_THRESHOLD
+        ) {
+          outWaypoint.set(cacheEntry.wpX, cacheEntry.wpY, cacheEntry.wpZ);
+          return cacheEntry.found;
+        }
+      }
     }
 
-    outWaypoint.copy(to);
-    return false;
+    _startTuple[0] = from.x;
+    _startTuple[1] = from.y;
+    _startTuple[2] = from.z;
+    _endTuple[0] = to.x;
+    _endTuple[1] = to.y;
+    _endTuple[2] = to.z;
+
+    const filter = canVault ? this._vaultCapableFilter : this._walkOnlyFilter;
+    const res = findPath(this.navMesh, _startTuple, _endTuple, this._halfExtents, filter);
+
+    let found = false;
+    if (res.success && res.path.length >= 2) {
+      let pickIdx = 1;
+      if (res.path.length >= 3) {
+        const p1 = res.path[1].position;
+        const dx1 = p1[0] - from.x;
+        const dz1 = p1[2] - from.z;
+        if (dx1 * dx1 + dz1 * dz1 < 0.36) {
+          pickIdx = 2;
+        }
+      }
+      const next = res.path[pickIdx].position;
+      outWaypoint.set(next[0], next[1], next[2]);
+      found = true;
+    } else {
+      outWaypoint.copy(to);
+    }
+
+    if (actorKey !== undefined) {
+      if (!cacheEntry) {
+        cacheEntry = {
+          toX: to.x,
+          toZ: to.z,
+          wpX: outWaypoint.x,
+          wpY: outWaypoint.y,
+          wpZ: outWaypoint.z,
+          canVault,
+          found,
+          timestampMs: nowMs
+        };
+        this._pathCache.set(actorKey, cacheEntry);
+      } else {
+        cacheEntry.toX = to.x;
+        cacheEntry.toZ = to.z;
+        cacheEntry.wpX = outWaypoint.x;
+        cacheEntry.wpY = outWaypoint.y;
+        cacheEntry.wpZ = outWaypoint.z;
+        cacheEntry.canVault = canVault;
+        cacheEntry.found = found;
+        cacheEntry.timestampMs = nowMs;
+      }
+    }
+
+    return found;
+  }
+
+  public clearPathCache(): void {
+    this._pathCache.clear();
+  }
+
+  public reset(): void {
+    this.navMesh = null;
+    this.ready = false;
+    this.offMeshLinkCount = 0;
+    this.buildTimeMs = 0;
+    this._pathCache.clear();
+  }
+
+  public dispose(): void {
+    this.reset();
   }
 }

@@ -1,4 +1,18 @@
 import * as THREE from 'three';
+import { MeshBasicNodeMaterial } from 'three/webgpu';
+import {
+  Fn,
+  abs,
+  clamp,
+  dot,
+  float,
+  materialOpacity,
+  normalView,
+  positionViewDirection,
+  pow,
+  smoothstep,
+  uv
+} from 'three/tsl';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 function createStormSkyTexture(night: boolean): THREE.CanvasTexture {
@@ -102,22 +116,48 @@ function createStormSkyTexture(night: boolean): THREE.CanvasTexture {
 }
 
 /**
+ * Shared TSL volumetric beam alpha function:
+ * computes smooth Fresnel grazing fade (`normalView`, `positionViewDirection`) and smooth vertical fade (`uv().y`),
+ * multiplied by `materialOpacity` so callers can animate opacity at runtime if desired.
+ */
+const volumetricBeamOpacityNode = Fn(() => {
+  const vY = uv().y;
+  const ndotv = clamp(abs(dot(normalView, positionViewDirection)), float(0.0001), float(1.0));
+  const fresnel = pow(ndotv, float(2.15));
+  const bottomRamp = smoothstep(float(0.0), float(0.92), vY);
+  const topCapFade = float(1.0).sub(smoothstep(float(0.90), float(1.0), vY));
+  const vertFade = pow(bottomRamp.max(float(0.0001)), float(1.45))
+    .mul(smoothstep(float(0.0), float(0.02), vY))
+    .mul(topCapFade);
+  return materialOpacity.mul(fresnel).mul(vertFade);
+});
+
+/**
  * Atmospheric Quarantine Sky Dome + Distant Layered Industrial Metropolis Skyline + Night Storm Rain & Lightning.
  */
 export class QuarantineAtmosphere {
   public group: THREE.Group;
+  /** Optional callback fired on each Night Storm lightning strike peak (e.g. for spatial thunderclap audio). */
+  public onLightningFlash?: (intensity: number) => void;
+
   private skyMesh: THREE.Mesh;
   private skyMat: THREE.MeshBasicMaterial;
   private daySkyTex: THREE.CanvasTexture;
   private nightSkyTex: THREE.CanvasTexture;
+  private skylineMesh: THREE.Mesh;
   private skylineMat: THREE.MeshBasicMaterial;
+  private winTex: THREE.CanvasTexture;
+  private beaconsMesh: THREE.Mesh;
   private beaconMat: THREE.MeshBasicMaterial;
   private rainLines: THREE.LineSegments;
   private rainMat: THREE.LineBasicMaterial;
   private rainPositions: Float32Array;
   private nightMode = false;
+  private rainEnabled = true;
+  private baseSunIntensity = 1.35;
   private lightningFlash = 0;
   private nextLightningTimer = 4.5;
+  private disposed = false;
 
   private readonly rainCount = 340;
 
@@ -147,6 +187,8 @@ export class QuarantineAtmosphere {
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();
+    const pos = new THREE.Vector3();
+    const unitScale = new THREE.Vector3(1, 1, 1);
 
     let seed = 7331;
     const rand = () => {
@@ -158,7 +200,8 @@ export class QuarantineAtmosphere {
       const g = new THREE.BoxGeometry(w, h, d);
       e.set(0, ry, 0);
       q.setFromEuler(e);
-      m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1, 1, 1));
+      pos.set(x, y, z);
+      m.compose(pos, q, unitScale);
       g.applyMatrix4(m);
       bldgParts.push(g);
     };
@@ -226,28 +269,32 @@ export class QuarantineAtmosphere {
         wctx.fillRect(wx, wy, 10, 6);
       }
     }
-    const winTex = new THREE.CanvasTexture(winCanvas);
-    winTex.wrapS = THREE.RepeatWrapping;
-    winTex.wrapT = THREE.RepeatWrapping;
-    winTex.repeat.set(1, 2);
-    winTex.colorSpace = THREE.SRGBColorSpace;
+    this.winTex = new THREE.CanvasTexture(winCanvas);
+    this.winTex.wrapS = THREE.RepeatWrapping;
+    this.winTex.wrapT = THREE.RepeatWrapping;
+    this.winTex.repeat.set(1, 2);
+    this.winTex.colorSpace = THREE.SRGBColorSpace;
 
     this.skylineMat = new THREE.MeshBasicMaterial({
       color: 0x707d88,
-      map: winTex,
+      map: this.winTex,
       fog: true
     });
-    const skylineMesh = new THREE.Mesh(mergeGeometries(bldgParts, false), this.skylineMat);
-    skylineMesh.frustumCulled = false;
-    this.group.add(skylineMesh);
+    const mergedSkylineGeom = mergeGeometries(bldgParts, false);
+    for (let i = 0; i < bldgParts.length; i++) bldgParts[i].dispose();
+    this.skylineMesh = new THREE.Mesh(mergedSkylineGeom, this.skylineMat);
+    this.skylineMesh.frustumCulled = false;
+    this.group.add(this.skylineMesh);
 
     this.beaconMat = new THREE.MeshBasicMaterial({
       color: 0xff2218,
       fog: false
     });
-    const beaconsMesh = new THREE.Mesh(mergeGeometries(beaconParts, false), this.beaconMat);
-    beaconsMesh.frustumCulled = false;
-    this.group.add(beaconsMesh);
+    const mergedBeaconGeom = mergeGeometries(beaconParts, false);
+    for (let i = 0; i < beaconParts.length; i++) beaconParts[i].dispose();
+    this.beaconsMesh = new THREE.Mesh(mergedBeaconGeom, this.beaconMat);
+    this.beaconsMesh.frustumCulled = false;
+    this.group.add(this.beaconsMesh);
 
     // 3. Atmospheric Falling Storm Rain Streaks (active in Night Storm; 1 draw call LineSegments)
     this.rainPositions = new Float32Array(this.rainCount * 6);
@@ -279,17 +326,37 @@ export class QuarantineAtmosphere {
     scene.add(this.group);
   }
 
-  public setNightMode(night: boolean): void {
+  public setBaseSunIntensity(intensity: number): void {
+    this.baseSunIntensity = intensity;
+  }
+
+  public setRainEnabled(enabled: boolean): void {
+    this.rainEnabled = enabled;
+    this.rainLines.visible = this.nightMode && this.rainEnabled;
+  }
+
+  public setNightMode(night: boolean, baseSunIntensity?: number): void {
     this.nightMode = night;
+    if (baseSunIntensity !== undefined) {
+      this.baseSunIntensity = baseSunIntensity;
+    }
     this.skyMat.map = night ? this.nightSkyTex : this.daySkyTex;
     this.skyMat.color.setHex(0xffffff);
     this.skyMat.needsUpdate = true;
     this.skylineMat.color.setHex(night ? 0x526478 : 0x8a959e);
-    this.rainLines.visible = night;
+    this.rainLines.visible = night && this.rainEnabled;
     this.lightningFlash = 0;
   }
 
-  public update(dt: number, timeSec: number, cameraPos: THREE.Vector3, sunLight?: THREE.DirectionalLight): void {
+  public update(
+    dt: number,
+    timeSec: number,
+    cameraPos: THREE.Vector3,
+    sunLight?: THREE.DirectionalLight,
+    baseSunIntensity?: number
+  ): void {
+    if (this.disposed) return;
+
     // Keep sky dome centered on camera horizontally & drift storm clouds gently
     this.skyMesh.position.set(cameraPos.x, 0, cameraPos.z);
     this.skyMesh.rotation.y = timeSec * 0.008;
@@ -304,56 +371,103 @@ export class QuarantineAtmosphere {
       if (this.nextLightningTimer <= 0) {
         this.lightningFlash = 0.85 + Math.random() * 0.35;
         this.nextLightningTimer = 5.5 + Math.random() * 7.5;
+        this.onLightningFlash?.(this.lightningFlash);
       }
       if (this.lightningFlash > 0) {
         this.lightningFlash = Math.max(0, this.lightningFlash - dt * 3.8);
       }
       const boost = 1.0 + this.lightningFlash * 1.15;
       this.skyMat.color.setRGB(boost * 0.92, boost * 0.98, boost * 1.12);
+      if (baseSunIntensity !== undefined) {
+        this.baseSunIntensity = baseSunIntensity;
+      }
       if (sunLight) {
-        sunLight.intensity = 1.75 + this.lightningFlash * 2.4;
+        // Add lightning flash delta on top of configured base night sun intensity (never clobbers RendererManager!)
+        sunLight.intensity = this.baseSunIntensity + this.lightningFlash * 2.4;
       }
 
       // Advance rain streaks wrapped around the player/camera box
-      const fall = dt * 23.0;
-      const windX = -dt * 3.4;
-      const windZ = -dt * 1.8;
-      const cx = cameraPos.x;
-      const cz = cameraPos.z;
-      const pos = this.rainPositions;
-      for (let i = 0; i < this.rainCount; i++) {
-        const idx = i * 6;
-        let x = pos[idx] + windX;
-        let y = pos[idx + 1] - fall;
-        let z = pos[idx + 2] + windZ;
-        if (y < 0.2) {
-          y += 19.5;
-          x = cx + (Math.random() - 0.5) * 42;
-          z = cz + (Math.random() - 0.5) * 42;
-        }
-        if (Math.abs(x - cx) > 24) x = cx + (Math.random() - 0.5) * 42;
-        if (Math.abs(z - cz) > 24) z = cz + (Math.random() - 0.5) * 42;
+      if (this.rainLines.visible) {
+        const fall = dt * 23.0;
+        const windX = -dt * 3.4;
+        const windZ = -dt * 1.8;
+        const cx = cameraPos.x;
+        const cz = cameraPos.z;
+        const pos = this.rainPositions;
+        for (let i = 0; i < this.rainCount; i++) {
+          const idx = i * 6;
+          let x = pos[idx] + windX;
+          let y = pos[idx + 1] - fall;
+          let z = pos[idx + 2] + windZ;
+          if (y < 0.2) {
+            y += 19.5;
+            x = cx + (Math.random() - 0.5) * 42;
+            z = cz + (Math.random() - 0.5) * 42;
+          }
+          if (Math.abs(x - cx) > 24) x = cx + (Math.random() - 0.5) * 42;
+          if (Math.abs(z - cz) > 24) z = cz + (Math.random() - 0.5) * 42;
 
-        pos[idx] = x;
-        pos[idx + 1] = y;
-        pos[idx + 2] = z;
-        pos[idx + 3] = x - 0.14;
-        pos[idx + 4] = y - 0.92;
-        pos[idx + 5] = z - 0.07;
+          pos[idx] = x;
+          pos[idx + 1] = y;
+          pos[idx + 2] = z;
+          pos[idx + 3] = x - 0.14;
+          pos[idx + 4] = y - 0.92;
+          pos[idx + 5] = z - 0.07;
+        }
+        (this.rainLines.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
       }
-      (this.rainLines.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     } else {
       this.skyMat.color.setHex(0xffffff);
     }
   }
+
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.onLightningFlash = undefined;
+    this.group.removeFromParent();
+
+    this.daySkyTex.dispose();
+    this.nightSkyTex.dispose();
+    this.winTex.dispose();
+
+    this.skyMesh.geometry.dispose();
+    this.skylineMesh.geometry.dispose();
+    this.beaconsMesh.geometry.dispose();
+    this.rainLines.geometry.dispose();
+
+    this.skyMat.dispose();
+    this.skylineMat.dispose();
+    this.beaconMat.dispose();
+    this.rainMat.dispose();
+  }
 }
 
 /**
- * Custom Soft-Fresnel Volumetric Light Beam ShaderMaterial.
- * Smoothly fades grazing cylinder edges AND vertical distance so light beams look like real
- * volumetric fog shafts instead of flat hard-edged polygon triangles!
+ * Soft-Fresnel Volumetric Light Beam Material.
+ * Uses TSL `MeshBasicNodeMaterial` (`three/webgpu` + `three/tsl`) when `useNodeMaterials` is true (default),
+ * with a legacy `THREE.ShaderMaterial` fallback strictly when `useNodeMaterials === false` (`WebGLRenderer`).
+ * Smoothly fades grazing cylinder edges AND vertical distance so light beams look like real volumetric fog shafts.
  */
-export function createVolumetricBeamMaterial(colorHex: number, opacity = 0.24): THREE.ShaderMaterial {
+export function createVolumetricBeamMaterial(
+  colorHex: number,
+  opacity = 0.24,
+  useNodeMaterials = true
+): THREE.Material {
+  if (useNodeMaterials) {
+    const mat = new MeshBasicNodeMaterial({
+      color: colorHex,
+      opacity,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      fog: false
+    });
+    mat.opacityNode = volumetricBeamOpacityNode();
+    return mat;
+  }
+
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -383,9 +497,12 @@ export function createVolumetricBeamMaterial(colorHex: number, opacity = 0.24): 
       varying vec3 vViewDir;
       void main() {
         // Grazing angle fade kills sharp geometric side edges completely!
-        float fresnel = pow(abs(dot(normalize(vNormalView), normalize(vViewDir))), 2.15);
+        float ndotv = clamp(abs(dot(normalize(vNormalView), normalize(vViewDir))), 0.0001, 1.0);
+        float fresnel = pow(ndotv, 2.15);
         // Smooth vertical falloff: brightest near lamp head (vUv.y = 1), fading softly to 0 at ground (vUv.y = 0)
-        float vertFade = pow(smoothstep(0.0, 0.92, vUv.y), 1.45) * smoothstep(1.0, 0.90, vUv.y);
+        float bottomRamp = smoothstep(0.0, 0.92, vUv.y);
+        float topCapFade = 1.0 - smoothstep(0.90, 1.0, vUv.y);
+        float vertFade = pow(max(bottomRamp, 0.0001), 1.45) * smoothstep(0.0, 0.02, vUv.y) * topCapFade;
         float alpha = fresnel * vertFade * uOpacity;
         gl_FragColor = vec4(uColor, alpha);
       }
