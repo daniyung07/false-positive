@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ANDROID_DIR="$ROOT_DIR/android"
 WWW_DIR="$ANDROID_DIR/app/src/main/assets/www"
-OUT_APK="${FP_OUT_APK:-$ROOT_DIR/FALSE_POSITIVE_v1.7.1.apk}"
+OUT_APK="${FP_OUT_APK:-$ROOT_DIR/FALSE_POSITIVE_v1.7.2.apk}"
 
 export ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"

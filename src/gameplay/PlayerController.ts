@@ -8,6 +8,7 @@ import {
 } from '../config/buffs';
 import { getSurvivorById, type SurvivorId, type SurvivorProfile } from '../config/characters';
 import { getEnemyHitboxByName } from '../config/enemies';
+import { detectMobileDevice } from '../config/thermalPresets';
 import { computeFalloffMultiplier, WEAPONS, type WeaponId, type WeaponSpec } from '../config/weapons';
 import type { AssetLoader, RiggedActorInstance } from '../engine/AssetLoader';
 import type { AudioManager, FootstepSurface } from '../engine/AudioManager';
@@ -186,11 +187,13 @@ export class PlayerController {
     colliderIndex: -1
   };
 
-  // 1-Tap ADS Fire, ADS entry snap timer & Smooth Vertical Recoil Recovery state
+  // 1-Tap ADS Fire, ADS entry snap timer, sticky ADS lock & Smooth Vertical Recoil Recovery state
+  private readonly isMobileDevice: boolean;
   private oneTapAdsExplicit = false;
   private oneTapAdsReleaseTimer = 0;
   private prevEffectiveAds = false;
   private adsJustEnteredTimer = 0;
+  private lockedAssistActor: CombatActor | null = null;
   private pendingRecoilPitch = 0;
   private recoilRecoveryDelay = 0;
 
@@ -276,6 +279,7 @@ export class PlayerController {
   private readonly _aimDir = new THREE.Vector3();
   private readonly _aaCamPos = new THREE.Vector3();
   private readonly _aaCamFwd = new THREE.Vector3();
+  private readonly _aaHeadOrigin = new THREE.Vector3();
   private readonly _aaToTarget = new THREE.Vector3();
   private readonly _aaTargetPt = new THREE.Vector3();
   private readonly _pelletDir = new THREE.Vector3();
@@ -366,10 +370,8 @@ export class PlayerController {
     this.maxStamina = this.profile.staminaMax;
     this.stamina = this.maxStamina;
     this.cameraCtrl.adsSpeedMultiplier = this.getEffectiveAdsSpeedMult();
-    this.oneTapAdsFire =
-      typeof navigator !== 'undefined' &&
-      (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
-        (typeof window !== 'undefined' && 'ontouchstart' in window && (navigator.maxTouchPoints ?? 0) > 0));
+    this.isMobileDevice = detectMobileDevice();
+    this.oneTapAdsFire = this.isMobileDevice;
 
     this.weapons = [
       this.createWeaponState(this.profile.primaryWeapon),
@@ -630,6 +632,7 @@ export class PlayerController {
   }
 
   private resetAimAssistDiag(): void {
+    this.lockedAssistActor = null;
     this.aimAssistDiag.active = false;
     this.aimAssistDiag.pulling = false;
     this.aimAssistDiag.targetName = '';
@@ -1429,7 +1432,8 @@ export class PlayerController {
 
     // Auto-track touch vs desktop default for COD Mobile 1-Tap ADS Fire unless explicitly toggled in Settings
     if (!this.oneTapAdsExplicit) {
-      this.oneTapAdsFire = input.activeDevice === 'touch';
+      this.oneTapAdsFire =
+        input.activeDevice === 'touch' || (this.isMobileDevice && !input.gamepadConnected);
     }
 
     // Decay transient feedback, power-up & combat callout timers
@@ -1527,22 +1531,28 @@ export class PlayerController {
       interactedThisFrame = Boolean(this.onInteractPressed(this.position));
     }
 
-    // 4c. COD Mobile "1-Tap ADS Fire" resolution (Right Fire -> auto-ADS + 0.18s release grace; Left Fire -> instant hip-fire!)
+    // 4c. COD Mobile "1-Tap ADS Fire" resolution:
+    // Right Primary Fire -> instant auto-ADS immediately overriding sprint + 0.28s release grace (0.22s for Compound Bow after release);
+    // Left Fire -> instant hip-fire! Only hipFiring, reloadTimer > 0, or slideTimer > 0 suppress 1-Tap ADS.
     const rawFiring = Boolean(st.firing || st.firePressed);
     const hipFiring = Boolean(st.hipFirePressed);
     const rightPrimaryFiring = rawFiring && !hipFiring;
+    const isTouchFireMode =
+      input.activeDevice === 'touch' || (this.isMobileDevice && !input.gamepadConnected);
     const allowOneTapAds =
       this.oneTapAdsFire &&
-      input.activeDevice === 'touch' &&
+      isTouchFireMode &&
+      !hipFiring &&
       this.reloadTimer <= 0 &&
-      !st.sprint &&
       this.slideTimer <= 0;
 
+    const isCompoundBow = this.currentWeaponSpec.id === 'compound_bow';
     if (allowOneTapAds) {
       if (rightPrimaryFiring) {
-        this.oneTapAdsReleaseTimer = 0.18;
-      } else if (hipFiring) {
-        this.oneTapAdsReleaseTimer = 0;
+        this.oneTapAdsReleaseTimer = isCompoundBow ? 0.22 : 0.28;
+      } else if (isCompoundBow && this.bowDrawing && this.oneTapAdsReleaseTimer > 0) {
+        // Keep 1-Tap ADS active cleanly while drawing the bow and for 0.22s after release!
+        this.oneTapAdsReleaseTimer = 0.22;
       } else if (this.oneTapAdsReleaseTimer > 0) {
         this.oneTapAdsReleaseTimer = Math.max(0, this.oneTapAdsReleaseTimer - dt);
       }
@@ -1551,22 +1561,29 @@ export class PlayerController {
     }
 
     const effectiveAds =
-      st.ads || (this.oneTapAdsReleaseTimer > 0 && !hipFiring && this.reloadTimer <= 0 && !st.sprint);
+      st.ads || (this.oneTapAdsReleaseTimer > 0 && !hipFiring && this.reloadTimer <= 0 && this.slideTimer <= 0);
     this.isAdsActive = effectiveAds;
     if (effectiveAds && !this.prevEffectiveAds) {
-      this.adsJustEnteredTimer = 0.14;
+      this.adsJustEnteredTimer = 0.26;
     } else if (!effectiveAds) {
       this.adsJustEnteredTimer = 0;
+      this.lockedAssistActor = null;
     } else if (this.adsJustEnteredTimer > 0) {
       this.adsJustEnteredTimer = Math.max(0, this.adsJustEnteredTimer - dt);
     }
     this.prevEffectiveAds = effectiveAds;
-    // Sync effective ADS (including 1-Tap ADS Fire!) back to UnifiedInput so its ADS Sensitivity slider governs cleanly
+
+    // Capture the binary ADS sensitivity scalar UnifiedInput.poll() applied this frame BEFORE updating externalAdsActive,
+    // so right-hand fire-drag sensitivity glides smoothly with CameraController.adsLerp & FOV zoom with ZERO step jump!
+    const rawBinaryAdsScale =
+      st.ads || input.externalAdsActive ? input.adsSensitivityMultiplier : 1.0;
+    // Sync effective ADS (including 1-Tap ADS Fire!) back to UnifiedInput
     input.externalAdsActive = effectiveAds;
 
     // 5. Aiming, Optical FOV-Proportional Sensitivity, Balanced Aim Assist & Smooth Recoil Recovery
     if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
-      const isAssistDevice = input.activeDevice !== 'kbm';
+      // Desktop KBM stays 100% mouse-pure; mobile devices & touch/gamepad always keep aim assist available
+      const isAssistDevice = this.isMobileDevice || input.activeDevice !== 'kbm';
       const assistEnabled = isAssistDevice && this.aimAssistLevel !== 'off';
 
       // Honest center-crosshair detection (mobileHitboxPadding === 0.0, NEVER inflates hitboxes!)
@@ -1579,10 +1596,17 @@ export class PlayerController {
         }
       }
 
-      // Dynamically scale look sensitivity by tan(currentFov/2) / tan(baseFov/2) during ADS so 2.5x–3.9x optics stay rock-steady!
+      // Smoothly blend ADS sensitivity slider + optical tan(currentFov/2) / tan(baseFov/2) scaling with adsLerp
+      const targetSmoothAdsScale = THREE.MathUtils.lerp(
+        1.0,
+        input.adsSensitivityMultiplier,
+        this.cameraCtrl.adsLerp
+      );
+      const adsScaleCorrection =
+        rawBinaryAdsScale > 1e-4 ? targetSmoothAdsScale / rawBinaryAdsScale : 1.0;
       const zoomSensScale =
         effectiveAds || this.cameraCtrl.adsLerp > 0.01 ? this.cameraCtrl.getZoomSensitivityScale() : 1.0;
-      const sensMult = frictionMult * zoomSensScale;
+      const sensMult = frictionMult * adsScaleCorrection * zoomSensScale;
       const userYawDelta = -st.aimDeltaX * sensMult;
       const userPitchDelta = -st.aimDeltaY * sensMult;
 
@@ -2188,7 +2212,25 @@ export class PlayerController {
       }
     }
 
-    // Update detailed First-Person Viewmodel (recoil kick, reload mag eject, muzzle flash star, sway, steady breath, bow charge, sprint cant)
+    // 14b. Update Active Camera FIRST so CameraController.adsLerp & recoilPitch reflect the exact current frame
+    // before FpsWeaponRig.update runs (ZERO 1-frame phase mismatch between camera zoom & FPP weapon ADS raise!)
+    const effAdsSpeedMult = this.getEffectiveAdsSpeedMult();
+    this.cameraCtrl.adsSpeedMultiplier = effAdsSpeedMult;
+    this.cameraCtrl.update(
+      dt,
+      this.position,
+      this.yaw,
+      effectiveAds,
+      wSpec.adsFovMult,
+      st.crouch || this.slideTimer > 0,
+      physics,
+      moveMag,
+      timeSec,
+      effAdsSpeedMult
+    );
+    input.touch.setAdsBlend(this.cameraCtrl.adsLerp, effectiveAds);
+
+    // 15. Update detailed First-Person Viewmodel in exact lockstep with CameraController.adsLerp
     if (this.activeWeaponFpsRig) {
       const reloadRatio =
         this.reloadTimer > 0 ? THREE.MathUtils.clamp(this.reloadTimer / wSpec.reloadTime, 0, 1) : 0;
@@ -2203,7 +2245,8 @@ export class PlayerController {
         moveMag,
         timeSec,
         steadyActive,
-        wantsSprint || this.slideTimer > 0
+        wantsSprint || this.slideTimer > 0,
+        this.cameraCtrl.adsLerp
       );
     }
 
@@ -2233,22 +2276,6 @@ export class PlayerController {
         this.flashlightBeamMesh.lookAt(this._endPoint);
       }
     }
-
-    // 15. Update Active Camera (passing effective survivor + tac_grip adsSpeedMult & effectiveAds!)
-    const effAdsSpeedMult = this.getEffectiveAdsSpeedMult();
-    this.cameraCtrl.adsSpeedMultiplier = effAdsSpeedMult;
-    this.cameraCtrl.update(
-      dt,
-      this.position,
-      this.yaw,
-      effectiveAds,
-      wSpec.adsFovMult,
-      st.crouch || this.slideTimer > 0,
-      physics,
-      moveMag,
-      timeSec,
-      effAdsSpeedMult
-    );
   }
 
   /**
@@ -2610,11 +2637,34 @@ export class PlayerController {
   }
 
   /**
-   * Balanced, moderate Touch & Gamepad aim assist (strictly disabled on desktop KBM & 'off'):
+   * Computes exact parallax-compensated target yaw for FPP eye or TPP right-shoulder pivot
+   * so the fixed center-screen ray passes dead-on through `(targetX, targetZ)` at all distances 1.0m–58m.
+   */
+  private computeParallaxDesiredYaw(
+    targetX: number,
+    targetZ: number,
+    isTps: boolean,
+    shoulder: number
+  ): number {
+    if (isTps) {
+      const vx = targetX - this._aaHeadOrigin.x;
+      const vz = targetZ - this._aaHeadOrigin.z;
+      const horizDist = Math.hypot(vx, vz);
+      if (horizDist > shoulder + 0.12) {
+        return Math.atan2(vx, vz) + Math.asin(THREE.MathUtils.clamp(shoulder / horizDist, -0.95, 0.95));
+      }
+    }
+    return Math.atan2(targetX - this._aaCamPos.x, targetZ - this._aaCamPos.z);
+  }
+
+  /**
+   * Responsive COD-Mobile / Free Fire Touch & Gamepad ADS Aim-Assist Lock-On (strictly disabled on desktop KBM & 'off'):
    * - Zero hitbox inflation (`mobileHitboxPadding === 0.0`).
-   * - Requires active stick/look/ADS/fire input and BVH line-of-sight (NEVER pulls through walls!).
-   * - Moderate angular tracking cap (`0.048 rad/s` standard / `0.084 rad/s` strong) + gentle 0.14s ADS snap boost (<= 0.18 rad/s).
-   * - Manual drag in the opposite direction immediately wins (0.15x assist attenuation).
+   * - Authoritative BVH line-of-sight guard (NEVER locks or pulls through walls!).
+   * - Exact FPP eye & TPP right-shoulder parallax compensation so center crosshair lands dead-on upper chest (0.70× height) at 1.0m–58m.
+   * - Crisp 0.26s ADS snap-lock (2.2 / 3.2 rad/s, exp(-18*dt)) + sticky sustained ADS tracking lock (0.95 / 1.45 rad/s, exp(-12*dt))
+   *   with +3° hysteresis, automatic kill-transfer snap within 9°, strong opposite-drag release, and upward headshot micro-drag freedom!
+   * - Balanced gentle hip-fire tracking (0.22 / 0.38 rad/s).
    * Zero per-frame heap allocations.
    */
   private applyBalancedAimAssist(
@@ -2635,6 +2685,10 @@ export class PlayerController {
 
     if (dt <= 0) return;
 
+    if (!effectiveAds) {
+      this.lockedAssistActor = null;
+    }
+
     const st = input.state;
     const movingStick = Math.hypot(st.moveX, st.moveY) > 0.1;
     const aimingInput =
@@ -2650,89 +2704,184 @@ export class PlayerController {
     const cosP = Math.cos(curPitch);
     this._aaCamFwd.set(Math.sin(curYaw) * cosP, Math.sin(curPitch), Math.cos(curYaw) * cosP);
 
-    if (this.cameraCtrl.mode === 'fps') {
-      const eyeH = this.slideTimer > 0 ? 0.94 : st.crouch ? 1.12 : 1.66;
-      this._aaCamPos.set(this.position.x, this.position.y + eyeH, this.position.z);
-    } else {
-      this.cameraCtrl.perspCamera.getWorldPosition(this._aaCamPos);
-      if (this._aaCamPos.distanceToSquared(this.position) > 64) {
-        const pivotH = this.slideTimer > 0 ? 0.98 : st.crouch ? 1.18 : 1.62;
-        this._aaCamPos.set(this.position.x, this.position.y + pivotH, this.position.z);
-      } else {
-        const toPlayer =
-          (this.position.x - this._aaCamPos.x) * this._aaCamFwd.x +
-          (this.position.z - this._aaCamPos.z) * this._aaCamFwd.z;
-        const advance = Math.max(0, toPlayer - 0.15);
-        this._aaCamPos.addScaledVector(this._aaCamFwd, advance);
-      }
+    const isTps = this.cameraCtrl.mode === 'tps';
+    const shoulder = isTps ? this.cameraCtrl.tpsShoulderOffset : 0;
+    // Exact center-crosshair ray pivot matching CameraController & computeCenterAimRay in BOTH FPP and TPP!
+    this.cameraCtrl.getAimPivotOrigin(this._aaCamPos, this.position, curYaw);
+    if (isTps) {
+      this.cameraCtrl.getTpsHeadOrigin(this._aaHeadOrigin, this.position);
     }
 
     const strong = this.aimAssistLevel === 'strong';
-    const maxConeDeg = strong ? 6.5 : 4.5;
-    const minCos = Math.cos((maxConeDeg * Math.PI) / 180);
+    const maxConeDeg = effectiveAds ? (strong ? 15.0 : 11.0) : strong ? 9.0 : 6.5;
+    const minDist = 1.0;
+    const maxDist = Math.min(58, this.currentWeaponSpec.range);
+    const minDistSq = minDist * minDist;
+    const maxDistSq = maxDist * maxDist;
     const RAD2DEG = 180 / Math.PI;
 
     let bestActor: CombatActor | null = null;
     let bestAngleDeg = maxConeDeg + 0.001;
-    let bestDirX = 0;
-    let bestDirY = 0;
-    let bestDirZ = 1;
+    let lockedTargetJustDied = false;
+    let brokenActor: CombatActor | null = null;
 
-    for (let i = 0; i < this.factions.actors.length; i++) {
-      const a = this.factions.actors[i];
-      if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
+    // 1. Validate existing sticky ADS lock first (+3° hysteresis, BVH LOS, strong opposite-drag release)
+    if (effectiveAds && this.lockedAssistActor !== null) {
+      const locked = this.lockedAssistActor;
+      if (!locked.alive || locked.faction === 'PLAYER_IMMUNE') {
+        lockedTargetJustDied = true;
+        this.lockedAssistActor = null;
+      } else {
+        const tx = locked.position.x;
+        const ty = locked.position.y + locked.height * 0.7;
+        const tz = locked.position.z;
+        this._aaTargetPt.set(tx, ty, tz);
+        this._aaToTarget.subVectors(this._aaTargetPt, this._aaCamPos);
+        const distSq = this._aaToTarget.lengthSq();
+        if (distSq >= minDistSq && distSq <= maxDistSq) {
+          const dist = Math.sqrt(distSq);
+          const dot = this._aaCamFwd.dot(this._aaToTarget) / dist;
+          const angleDeg = Math.acos(THREE.MathUtils.clamp(dot, -1, 1)) * RAD2DEG;
+          if (angleDeg <= maxConeDeg + 3.0 && physics.hasLineOfSight(this._aaCamPos, this._aaTargetPt)) {
+            const lockedYaw = this.computeParallaxDesiredYaw(tx, tz, isTps, shoulder);
+            let lockedNeedYaw = lockedYaw - curYaw;
+            while (lockedNeedYaw > Math.PI) lockedNeedYaw -= Math.PI * 2;
+            while (lockedNeedYaw < -Math.PI) lockedNeedYaw += Math.PI * 2;
+            if (Math.abs(userYawDelta) > 0.018 && userYawDelta * lockedNeedYaw < 0) {
+              brokenActor = locked;
+              this.lockedAssistActor = null;
+            } else {
+              bestActor = locked;
+              bestAngleDeg = angleDeg;
+            }
+          } else {
+            this.lockedAssistActor = null;
+          }
+        } else {
+          this.lockedAssistActor = null;
+        }
+      }
+    }
 
-      // Aim point: upper torso/chest (0.68x height)
-      this._aaTargetPt.set(a.position.x, a.position.y + a.height * 0.68, a.position.z);
-      this._aaToTarget.subVectors(this._aaTargetPt, this._aaCamPos);
-      const distSq = this._aaToTarget.lengthSq();
-      if (distSq < 1.8 * 1.8 || distSq > 42 * 42) continue;
+    // 2. Acquire closest-angle visible hostile inside acquisition cone
+    if (!bestActor) {
+      const minCos = Math.cos((maxConeDeg * Math.PI) / 180);
+      for (let i = 0; i < this.factions.actors.length; i++) {
+        const a = this.factions.actors[i];
+        if (!a.alive || a.faction === 'PLAYER_IMMUNE' || a === brokenActor) continue;
 
-      const dist = Math.sqrt(distSq);
-      this._aaToTarget.divideScalar(dist);
+        // Upper torso/chest aim point (0.70x height)
+        this._aaTargetPt.set(a.position.x, a.position.y + a.height * 0.7, a.position.z);
+        this._aaToTarget.subVectors(this._aaTargetPt, this._aaCamPos);
+        const distSq = this._aaToTarget.lengthSq();
+        if (distSq < minDistSq || distSq > maxDistSq) continue;
 
-      const dot = this._aaCamFwd.dot(this._aaToTarget);
-      if (dot < minCos) continue;
+        const dist = Math.sqrt(distSq);
+        const dot = this._aaCamFwd.dot(this._aaToTarget) / dist;
+        if (dot < minCos) continue;
 
-      const angleDeg = Math.acos(THREE.MathUtils.clamp(dot, -1, 1)) * RAD2DEG;
-      if (angleDeg > maxConeDeg || angleDeg >= bestAngleDeg) continue;
+        const angleDeg = Math.acos(THREE.MathUtils.clamp(dot, -1, 1)) * RAD2DEG;
+        if (angleDeg > maxConeDeg || angleDeg >= bestAngleDeg) continue;
 
-      // Authoritative BVH line-of-sight guard: NEVER pull through walls or closed doors!
-      if (!physics.hasLineOfSight(this._aaCamPos, this._aaTargetPt)) continue;
+        // Authoritative BVH line-of-sight guard: NEVER locks through walls or closed doors!
+        if (!physics.hasLineOfSight(this._aaCamPos, this._aaTargetPt)) continue;
 
-      bestActor = a;
-      bestAngleDeg = angleDeg;
-      bestDirX = this._aaToTarget.x;
-      bestDirY = this._aaToTarget.y;
-      bestDirZ = this._aaToTarget.z;
+        bestActor = a;
+        bestAngleDeg = angleDeg;
+      }
+
+      if (bestActor && effectiveAds) {
+        this.lockedAssistActor = bestActor;
+        // Trigger a fresh crisp 0.16s re-snap if our locked target just died and another hostile stands within 9° in LOS!
+        if (lockedTargetJustDied && bestAngleDeg <= 9.0) {
+          this.adsJustEnteredTimer = Math.max(this.adsJustEnteredTimer, 0.16);
+        }
+      }
     }
 
     if (!bestActor) return;
 
-    const desiredYaw = Math.atan2(bestDirX, bestDirZ);
+    // 3. Exact parallax-compensated desired (yaw, pitch) placing the center reticle DEAD-ON upper chest in FPP & TPP!
+    const tx = bestActor.position.x;
+    const ty = bestActor.position.y + bestActor.height * 0.7;
+    const tz = bestActor.position.z;
+    let desiredYaw: number;
+    let desiredPitch: number;
+    let headTopPitch: number;
+
+    if (isTps) {
+      const vx = tx - this._aaHeadOrigin.x;
+      const vz = tz - this._aaHeadOrigin.z;
+      const horizDist = Math.hypot(vx, vz);
+      if (horizDist > shoulder + 0.12) {
+        const baseYaw = Math.atan2(vx, vz);
+        const shoulderAngle = Math.asin(THREE.MathUtils.clamp(shoulder / horizDist, -0.95, 0.95));
+        desiredYaw = baseYaw + shoulderAngle;
+        const rayHoriz = Math.sqrt(Math.max(0.04, horizDist * horizDist - shoulder * shoulder));
+        desiredPitch = Math.atan2(ty - this._aaHeadOrigin.y, rayHoriz);
+        headTopPitch = Math.atan2(bestActor.position.y + bestActor.height * 0.94 - this._aaHeadOrigin.y, rayHoriz);
+      } else {
+        const dx = tx - this._aaCamPos.x;
+        const dz = tz - this._aaCamPos.z;
+        const h = Math.max(0.05, Math.hypot(dx, dz));
+        desiredYaw = Math.atan2(dx, dz);
+        desiredPitch = Math.atan2(ty - this._aaCamPos.y, h);
+        headTopPitch = Math.atan2(bestActor.position.y + bestActor.height * 0.94 - this._aaCamPos.y, h);
+      }
+    } else {
+      const dx = tx - this._aaCamPos.x;
+      const dz = tz - this._aaCamPos.z;
+      const h = Math.max(0.05, Math.hypot(dx, dz));
+      desiredYaw = Math.atan2(dx, dz);
+      desiredPitch = Math.atan2(ty - this._aaCamPos.y, h);
+      headTopPitch = Math.atan2(bestActor.position.y + bestActor.height * 0.94 - this._aaCamPos.y, h);
+    }
+
     let needYaw = desiredYaw - curYaw;
     while (needYaw > Math.PI) needYaw -= Math.PI * 2;
     while (needYaw < -Math.PI) needYaw += Math.PI * 2;
-
-    const desiredPitch = Math.asin(THREE.MathUtils.clamp(bestDirY, -0.999, 0.999));
     const needPitch = desiredPitch - curPitch;
 
-    const baseRate = strong ? 0.084 : 0.048;
-    const adsSnapBoost = this.adsJustEnteredTimer > 0;
-    const maxRate = adsSnapBoost ? (strong ? 0.18 : 0.14) : baseRate;
+    // 4. Crisp ADS Snap-Lock -> Sticky Sustained ADS Tracking -> Balanced Hip-Fire Tracking
     const clampedDt = Math.min(dt, 0.05);
+    const adsSnapBoost = effectiveAds && this.adsJustEnteredTimer > 0;
+    let maxRate: number;
+    let followK: number;
+    if (adsSnapBoost) {
+      maxRate = strong ? 3.2 : 2.2;
+      followK = 18.0;
+    } else if (effectiveAds) {
+      maxRate = strong ? 1.45 : 0.95;
+      followK = 12.0;
+    } else {
+      maxRate = strong ? 0.38 : 0.22;
+      followK = 7.5;
+    }
+
     const maxStep = maxRate * clampedDt;
-    const followAlpha = 1 - Math.exp(-(adsSnapBoost ? 10.0 : 6.5) * clampedDt);
+    const followAlpha = 1 - Math.exp(-followK * clampedDt);
 
     let pullYaw = THREE.MathUtils.clamp(needYaw * followAlpha, -maxStep, maxStep);
-    let pullPitch = THREE.MathUtils.clamp(needPitch * followAlpha, -maxStep * 0.75, maxStep * 0.75);
+    let pullPitch = THREE.MathUtils.clamp(needPitch * followAlpha, -maxStep * 0.85, maxStep * 0.85);
 
-    // Opposite-direction manual drag immediately overrides assist
-    if (userYawDelta * needYaw < 0 && Math.abs(userYawDelta) > 0.0003) {
+    // Opposite-direction manual drag immediately wins;
+    // upward micro-drag (userPitchDelta > 0.0004) cleanly allows lifting onto the enemy's head for headshots!
+    if (userYawDelta * needYaw < 0 && Math.abs(userYawDelta) > 0.0004) {
       pullYaw *= 0.15;
     }
-    if (userPitchDelta * needPitch < 0 && Math.abs(userPitchDelta) > 0.0003) {
+    if (userPitchDelta > 0.0004 && needPitch < 0) {
+      pullPitch *= 0.05;
+    } else if (userPitchDelta * needPitch < 0 && Math.abs(userPitchDelta) > 0.0004) {
       pullPitch *= 0.15;
+    } else if (
+      !adsSnapBoost &&
+      effectiveAds &&
+      curPitch > desiredPitch &&
+      curPitch <= headTopPitch &&
+      Math.abs(needYaw) < 0.04
+    ) {
+      // Crosshair already lifted into headshot band while horizontally locked -> soften downward return to chest
+      pullPitch *= 0.25;
     }
 
     this.cameraCtrl.addLookInput(pullYaw, pullPitch, -1.08, 1.08);
@@ -3400,6 +3549,7 @@ export class PlayerController {
 
   public dispose(): void {
     this.hasSavedPreAimPose = false;
+    this.lockedAssistActor = null;
     if (this.rigged) {
       this.scene.remove(this.rigged.root);
       this.assets.disposeObjectHierarchy(this.rigged.root);

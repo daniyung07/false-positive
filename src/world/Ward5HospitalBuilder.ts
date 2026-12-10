@@ -4,6 +4,13 @@ import type { AssetLoader } from '../engine/AssetLoader';
 import type { PhysicsWorld, StaticBoxCollider } from '../engine/PhysicsWorld';
 import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/TSLOcclusion';
 import { createArenaPBRMaterial } from './ArenaMaterials';
+import {
+  buildBioCanisterGeometry,
+  buildFramedMilitaryCrateGeometry,
+  buildHospitalGurneyGeometry,
+  buildJerseyBarrierGeometry,
+  buildWreckedAmbulanceGeometry
+} from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import type {
   ArenaBounds,
@@ -1397,29 +1404,13 @@ export function buildWard5HospitalArena(
     [-12, -13, 0.35], [6, -13, -0.25], [-12, 13, -0.2], [7, 13, 0.28],
     [-24, -31, 0.45], [-6, -29, -0.35], [14, -28, 0.22], [18, 5, Math.PI / 2]
   ];
-  const gurneyGeom = trackGeom(
-    mergeAndDispose(
-      [
-        // Steel frame legs & caster crossbars
-        applyUniformVertexColor(makePositionedBox(2.2, 0.1, 0.92, 0, 0.72, 0), 0x8ea0a8),
-        applyUniformVertexColor(makePositionedBox(0.1, 0.72, 0.1, -0.95, 0.36, -0.38), 0x73828a),
-        applyUniformVertexColor(makePositionedBox(0.1, 0.72, 0.1, 0.95, 0.36, -0.38), 0x73828a),
-        applyUniformVertexColor(makePositionedBox(0.1, 0.72, 0.1, -0.95, 0.36, 0.38), 0x73828a),
-        applyUniformVertexColor(makePositionedBox(0.1, 0.72, 0.1, 0.95, 0.36, 0.38), 0x73828a),
-        applyUniformVertexColor(makePositionedBox(1.9, 0.08, 0.72, 0, 0.28, 0), 0x627078),
-        // Clinical vinyl mattress pad + side rails
-        applyUniformVertexColor(makePositionedBox(2.12, 0.2, 0.86, 0, 0.88, 0), 0xcfdad6),
-        applyUniformVertexColor(makePositionedBox(1.85, 0.16, 0.06, 0, 1.04, -0.44), 0x9ab0b8),
-        applyUniformVertexColor(makePositionedBox(1.85, 0.16, 0.06, 0, 1.04, 0.44), 0x9ab0b8)
-      ],
-      { ensureUv1: false }
-    )
-  );
+  const gurneyGeom = trackGeom(buildHospitalGurneyGeometry());
   const gurneyMat = trackMat(
     new THREE.MeshStandardMaterial({
+      color: 0xffffff,
       vertexColors: true,
-      roughness: 0.56,
-      metalness: 0.42
+      roughness: 0.48,
+      metalness: 0.46
     })
   );
   const gurneysInst = new THREE.InstancedMesh(gurneyGeom, gurneyMat, gurneySpecs.length);
@@ -1475,19 +1466,14 @@ export function buildWard5HospitalArena(
     [-4, 30, 0.08], [6, 31, -0.08], [-18, -21, 0.1], [14, -21, -0.12],
     [28, -9, Math.PI / 2], [28, 9, Math.PI / 2], [32, -16, 0.25], [32, 16, -0.25]
   ];
-  const barrierGeom = trackGeom(
-    mergeAndDispose([
-      makePositionedBox(3.2, 0.44, 0.8, 0, 0.22, 0),
-      makePositionedBox(3.15, 0.64, 0.4, 0, 0.76, 0)
-    ])
-  );
+  const barrierGeom = trackGeom(buildJerseyBarrierGeometry(3.2));
   const barriersInst = new THREE.InstancedMesh(barrierGeom, concreteMat, barrierSpecs.length);
   barriersInst.castShadow = true;
   barriersInst.receiveShadow = true;
 
   const hazardTex = trackTex(createHazardStripeTexture());
   const stripeMat = trackMat(new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.7 }));
-  const stripeGeom = trackGeom(new THREE.BoxGeometry(3.17, 0.16, 0.42));
+  const stripeGeom = trackGeom(new THREE.BoxGeometry(3.17, 0.16, 0.415));
   const stripeInst = new THREE.InstancedMesh(stripeGeom, stripeMat, barrierSpecs.length + 2);
 
   for (let i = 0; i < barrierSpecs.length; i++) {
@@ -1556,28 +1542,13 @@ export function buildWard5HospitalArena(
     [-2, 39.5, 0.18],
     [35, -28, -0.45]
   ];
-  const ambulanceGeom = trackGeom(
-    mergeAndDispose(
-      [
-        // Box cargo medical module + cab + red medical stripe + wheels
-        applyUniformVertexColor(makePositionedBox(2.45, 2.05, 3.85, 0, 1.48, -0.55), 0xcbd2d4),
-        applyUniformVertexColor(makePositionedBox(2.5, 0.28, 3.88, 0, 1.45, -0.55), 0xb82822),
-        applyUniformVertexColor(makePositionedBox(2.25, 1.45, 1.85, 0, 1.18, 2.2), 0xb9c2c6),
-        applyUniformVertexColor(makePositionedBox(2.05, 0.62, 0.9, 0, 1.52, 2.35), 0x263842),
-        applyUniformVertexColor(makePositionedBox(1.4, 0.2, 0.35, 0, 2.58, 0.9), 0xdd2c24),
-        applyUniformVertexColor(makePositionedCylinder(0.42, 0.42, 0.34, 10, -1.16, 0.42, 1.8, 0, Math.PI / 2), 0x222528),
-        applyUniformVertexColor(makePositionedCylinder(0.42, 0.42, 0.34, 10, 1.16, 0.42, 1.8, 0, Math.PI / 2), 0x222528),
-        applyUniformVertexColor(makePositionedCylinder(0.42, 0.42, 0.34, 10, -1.16, 0.42, -1.65, 0, Math.PI / 2), 0x222528),
-        applyUniformVertexColor(makePositionedCylinder(0.42, 0.42, 0.34, 10, 1.16, 0.42, -1.65, 0, Math.PI / 2), 0x222528)
-      ],
-      { ensureUv1: false }
-    )
-  );
+  const ambulanceGeom = trackGeom(buildWreckedAmbulanceGeometry());
   const ambulanceMat = trackMat(
     new THREE.MeshStandardMaterial({
+      color: 0xffffff,
       vertexColors: true,
-      roughness: 0.62,
-      metalness: 0.32
+      roughness: 0.54,
+      metalness: 0.36
     })
   );
   const ambulancesInst = new THREE.InstancedMesh(ambulanceGeom, ambulanceMat, ambulanceSpecs.length);
@@ -1630,12 +1601,7 @@ export function buildWard5HospitalArena(
     [-34, -12], [-22, -14], [-10, -24], [8, -28],
     [16, -8], [-12, 26], [10, 27], [30, 3]
   ];
-  const canisterGeom = trackGeom(
-    mergeAndDispose([
-      makePositionedCylinder(0.32, 0.34, 1.04, 10, 0, 0.52, 0),
-      makePositionedCylinder(0.14, 0.24, 0.16, 8, 0, 1.1, 0)
-    ])
-  );
+  const canisterGeom = trackGeom(buildBioCanisterGeometry(0.34, 1.08));
   const canistersInst = new THREE.InstancedMesh(canisterGeom, rustCanisterMat, canisterCoords.length);
   canistersInst.receiveShadow = true;
 
@@ -1701,7 +1667,7 @@ export function buildWard5HospitalArena(
     [-46, -12, 0.15], [-46, 12, -0.2], [-22, -36, 0.2], [2, -33, -0.1],
     [18, -16, 0.3], [-24, 27.5, 0.1], [20, 32, -0.25], [34, 10, 0.2]
   ];
-  const crateGeom = trackGeom(ensureUV1(new THREE.BoxGeometry(1.35, 0.98, 1.05)));
+  const crateGeom = trackGeom(buildFramedMilitaryCrateGeometry(1.35, 0.98, 1.05));
   const cratesInst = new THREE.InstancedMesh(crateGeom, medCrateMat, crateCoords.length);
   cratesInst.castShadow = true;
   cratesInst.receiveShadow = true;

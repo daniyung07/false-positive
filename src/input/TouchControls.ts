@@ -159,6 +159,8 @@ export class TouchControls {
   private lastLightLabel = 'LIGHT';
   private lastNvgMode = false;
   private externalSprinting = false;
+  private externalAdsActive = false;
+  private adsBlend = 0;
   private activeCameraMode: 'tps' | 'fps' | 'elevated' | 'ortho' = 'tps';
 
   public readonly snapshot: TouchInputSnapshot = {
@@ -308,11 +310,23 @@ export class TouchControls {
     }
   }
 
+  /** Syncs live effective ADS state & smooth 0..1 ADS blend from PlayerController/CameraController. */
+  public setAdsBlend(adsLerp: number, effectiveAds?: boolean): void {
+    this.adsBlend = adsLerp < 0 ? 0 : adsLerp > 1 ? 1 : adsLerp;
+    if (effectiveAds !== undefined) {
+      this.externalAdsActive = effectiveAds;
+    }
+  }
+
   /** Dynamically switches `#tc-crouch` micro-label between `SLIDE` (amber glow while sprinting) and `CROUCH`. */
   public setSlideHint(isSprinting: boolean, crouching = false): void {
     this.externalSprinting = isSprinting;
     const slideVis =
-      !this.adsToggled && this.moveY <= 0.18 && (this.sprintingNow || this.externalSprinting);
+      !this.adsToggled &&
+      !this.externalAdsActive &&
+      this.fireRightTouchId === null &&
+      this.moveY <= 0.18 &&
+      (this.sprintingNow || this.externalSprinting);
     this.applySlideHintVisual(slideVis, crouching);
   }
 
@@ -366,6 +380,8 @@ export class TouchControls {
     }
     const effectiveSprinting =
       !this.adsToggled &&
+      !this.externalAdsActive &&
+      this.fireRightTouchId === null &&
       this.moveY <= 0.18 &&
       (this.sprintingNow || this.externalSprinting || Boolean(isSprinting));
     this.applySlideHintVisual(effectiveSprinting, crouching);
@@ -386,6 +402,8 @@ export class TouchControls {
     this.autoSprintLocked = false;
     this.sprintingNow = false;
     this.externalSprinting = false;
+    this.externalAdsActive = false;
+    this.adsBlend = 0;
     this.slideJustPressed = false;
     this.crouchJustPressed = false;
     this.aimDeltaX = 0;
@@ -432,6 +450,8 @@ export class TouchControls {
     const stickMag = Math.hypot(this.moveX, this.moveY);
     this.sprintingNow =
       !this.adsToggled &&
+      !this.externalAdsActive &&
+      !primaryFiring &&
       this.moveY <= 0.18 &&
       (this.autoSprintLocked || this.sprint || stickMag > 0.58);
 
@@ -492,11 +512,13 @@ export class TouchControls {
 
   /**
    * COD Mobile / Free Fire speed acceleration (zero allocations):
-   * micro-adjustments stay surgical while fast flick swipes turn 180° crisply.
+   * micro-adjustments stay surgical while fast flick swipes turn 180° crisply,
+   * tapering smoothly with live ADS blend so fire-drag never jumps mid-drag!
    */
   private accelerateDelta(ddx: number, ddy: number): void {
     const speed = Math.hypot(ddx, ddy);
-    const boost = 1 + Math.min(0.95, speed * 0.024);
+    const maxBoost = 0.95 * (1 - 0.5 * this.adsBlend);
+    const boost = 1 + Math.min(maxBoost, speed * 0.024);
     this.accelOutX = ddx * boost;
     this.accelOutY = ddy * boost * 0.85;
   }
@@ -620,10 +642,15 @@ export class TouchControls {
             const ny = dist > 0.001 ? dy / dist : 0;
             const norm = clampedDist / this.stickMaxRadius;
 
-            // Yellow Auto-Sprint Lock engagement when pushing thumb far upward (dragY < -72px)
-            if (dy < -this.autoSprintLockThresholdPx && Math.abs(dx) < 62) {
+            // Yellow Auto-Sprint Lock engagement when pushing thumb far upward (dragY < -72px) — suppressed during 1-Tap ADS fire!
+            if (
+              this.fireRightTouchId === null &&
+              !this.adsToggled &&
+              dy < -this.autoSprintLockThresholdPx &&
+              Math.abs(dx) < 62
+            ) {
               this.autoSprintLocked = true;
-            } else if (dy > -52) {
+            } else if (dy > -52 || this.fireRightTouchId !== null) {
               this.autoSprintLocked = false;
             }
 
@@ -638,7 +665,11 @@ export class TouchControls {
               this.moveY = ny * scaled;
               this.sprint = this.autoSprintLocked || (norm > 0.68 && ny <= 0.15);
               this.sprintingNow =
-                !this.adsToggled && ny <= 0.18 && (this.autoSprintLocked || this.sprint || norm > 0.58);
+                !this.adsToggled &&
+                !this.externalAdsActive &&
+                this.fireRightTouchId === null &&
+                ny <= 0.18 &&
+                (this.autoSprintLocked || this.sprint || norm > 0.58);
               if (this.sprint) {
                 this.cancelAds();
               }
@@ -647,7 +678,12 @@ export class TouchControls {
             // Update yellow Auto-Sprint Lock indicator position & state
             if (this.autoSprintLocked) {
               this.positionSprintLock(this.moveOriginX, this.moveOriginY - 78, 'locked');
-            } else if (dy < -this.autoSprintHintThresholdPx && Math.abs(dx) < 66) {
+            } else if (
+              this.fireRightTouchId === null &&
+              !this.adsToggled &&
+              dy < -this.autoSprintHintThresholdPx &&
+              Math.abs(dx) < 66
+            ) {
               this.positionSprintLock(this.moveOriginX, this.moveOriginY - 78, 'hint');
             } else {
               this.hideSprintLockVisual();
@@ -791,8 +827,15 @@ export class TouchControls {
           if (this.isGameplayTouchBlocked()) return;
           e.preventDefault();
           e.stopPropagation();
+          if (this.fireRightTouchId !== null) return;
           const t = e.changedTouches[0];
           if (!t) return;
+          // Engaging Right Primary 1-Tap ADS Fire cancels hands-free auto-sprint lock cleanly
+          // so releasing fire doesn't unexpectedly yank the player forward!
+          if (this.autoSprintLocked) {
+            this.cancelAutoSprint();
+          }
+          this.sprintingNow = false;
           this.fireRightTouchId = t.identifier;
           this.fireOriginX = t.clientX;
           this.fireOriginY = t.clientY;
@@ -896,6 +939,8 @@ export class TouchControls {
       const forwardSprintPush = stickMag > 0.58 && this.moveY <= 0.18;
       const isSprinting =
         !this.adsToggled &&
+        !this.externalAdsActive &&
+        this.fireRightTouchId === null &&
         this.moveY <= 0.18 &&
         (this.sprintingNow || this.autoSprintLocked || this.sprint || forwardSprintPush);
       if (isSprinting) {

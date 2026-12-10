@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import storyData from '../data/storyModules.json';
 import type { HumanClassId, ZombieCategoryId } from '../config/enemies';
 import { WEAPONS } from '../config/weapons';
@@ -13,6 +12,14 @@ import type {
   ArenaZone,
   GameModeId
 } from '../world/ArenaTypes';
+import {
+  buildAmmoCanPickupGeometry,
+  buildBioDrivePickupGeometry,
+  buildMedkitPickupGeometry,
+  buildRadioLogPickupGeometry,
+  buildSupplyCachePickupGeometry,
+  createPickupSurfaceTexture
+} from '../world/PropGeometry';
 import type { FactionMatrix } from './FactionMatrix';
 import type { HumanSquadManager } from './HumanSquadAI';
 import type { PlayerController } from './PlayerController';
@@ -191,60 +198,6 @@ interface CharacterNarrativeData {
 const PICKUP_KINDS: readonly PickupKind[] = ['supply', 'biodrive', 'radiolog', 'ammo', 'medkit'];
 const MAX_PICKUP_INSTANCES_PER_KIND = 32;
 
-const _pxMat = new THREE.Matrix4();
-const _pxPos = new THREE.Vector3();
-const _pxEuler = new THREE.Euler();
-const _pxQuat = new THREE.Quaternion();
-const _pxScale = new THREE.Vector3(1, 1, 1);
-const _pxColor = new THREE.Color();
-
-function xformPickupGeom(
-  geom: THREE.BufferGeometry,
-  px = 0,
-  py = 0,
-  pz = 0,
-  rx = 0,
-  ry = 0,
-  rz = 0,
-  colorHex = 0xffffff
-): THREE.BufferGeometry {
-  const g = geom.index ? geom.toNonIndexed() : geom;
-  if (g !== geom) geom.dispose();
-
-  _pxPos.set(px, py, pz);
-  _pxEuler.set(rx, ry, rz);
-  _pxQuat.setFromEuler(_pxEuler);
-  _pxMat.compose(_pxPos, _pxQuat, _pxScale);
-  g.applyMatrix4(_pxMat);
-
-  if (!g.getAttribute('normal')) {
-    g.computeVertexNormals();
-  }
-
-  const count = g.getAttribute('position').count;
-  const colors = new Float32Array(count * 3);
-  _pxColor.setHex(colorHex);
-  for (let i = 0; i < count; i++) {
-    const o = i * 3;
-    colors[o] = _pxColor.r;
-    colors[o + 1] = _pxColor.g;
-    colors[o + 2] = _pxColor.b;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  return g;
-}
-
-function mergePickupParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const merged = mergeGeometries(parts, false);
-  for (let i = 0; i < parts.length; i++) {
-    parts[i].dispose();
-  }
-  if (!merged) {
-    throw new Error('AIDirector: mergeGeometries returned null for pickup archetype.');
-  }
-  return merged;
-}
-
 export interface StoryModuleToggles {
   mod_ghost_broadcast: boolean;
   mod_survivor_stakes: boolean;
@@ -336,6 +289,7 @@ export interface DirectorStateView {
 interface SharedPickupAssets {
   geometries: THREE.BufferGeometry[];
   materials: THREE.Material[];
+  textures: THREE.Texture[];
   instancedMeshes: Record<PickupKind, THREE.InstancedMesh>;
   convoyPillarGeom: THREE.CylinderGeometry;
   convoyPillarMat: THREE.MeshBasicMaterial;
@@ -4270,89 +4224,81 @@ export class AIDirector {
   private getOrCreateSharedAssets(): SharedPickupAssets {
     if (this.sharedAssets) return this.sharedAssets;
 
-    // 1. Supply Cache — single merged vertex-colored BufferGeometry (case + lid + clasps + red cross + beacon ring)
-    const supplyGeom = mergePickupParts([
-      xformPickupGeom(new THREE.BoxGeometry(0.76, 0.36, 0.48), 0, 0.22, 0, 0, 0, 0, 0x4b5c43),
-      xformPickupGeom(new THREE.BoxGeometry(0.8, 0.08, 0.52), 0, 0.42, 0, 0, 0, 0, 0x252b31),
-      xformPickupGeom(new THREE.BoxGeometry(0.06, 0.14, 0.06), -0.22, 0.35, 0.24, 0, 0, 0, 0x9aa4ae),
-      xformPickupGeom(new THREE.BoxGeometry(0.06, 0.14, 0.06), 0.22, 0.35, 0.24, 0, 0, 0, 0x9aa4ae),
-      xformPickupGeom(new THREE.BoxGeometry(0.22, 0.024, 0.064), 0, 0.472, 0, 0, 0, 0, 0xe83b2e),
-      xformPickupGeom(new THREE.BoxGeometry(0.064, 0.024, 0.22), 0, 0.472, 0, 0, 0, 0, 0xe83b2e),
-      xformPickupGeom(new THREE.TorusGeometry(0.52, 0.028, 6, 20), 0, 0.04, 0, Math.PI / 2, 0, 0, 0x52ff88)
-    ]);
+    // Shared 256×256 procedural brushed tactical metal / ballistic canvas micro-texture
+    // + linear-space bumpMap clone (WebGPU & WebGL2 safe, zero extra draw calls!).
+    const pickupSurfaceTex = createPickupSurfaceTexture();
+    const pickupBumpTex = pickupSurfaceTex.clone();
+    pickupBumpTex.colorSpace = THREE.NoColorSpace;
+    pickupBumpTex.needsUpdate = true;
+
+    // 1. Supply Cache — Heavy chamfered Pelican/military tactical footlocker + 32-seg holo-ring (1 DC)
+    const supplyGeom = buildSupplyCachePickupGeometry();
     const supplyMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
+      map: pickupSurfaceTex,
+      bumpMap: pickupBumpTex,
+      bumpScale: 0.014,
       emissive: 0x164224,
-      emissiveIntensity: 0.32,
-      roughness: 0.62,
-      metalness: 0.28
+      emissiveIntensity: 0.34,
+      roughness: 0.56,
+      metalness: 0.32
     });
 
-    // 2. Bio-Drive — single merged vertex-colored BufferGeometry (gunmetal caps + ribs + glowing cryo core + cyan ring)
-    const biodriveGeom = mergePickupParts([
-      xformPickupGeom(new THREE.CylinderGeometry(0.22, 0.25, 0.14, 10), 0, 0.14, 0, 0, 0, 0, 0x32404d),
-      xformPickupGeom(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 10), 0, 0.62, 0, 0, 0, 0, 0x32404d),
-      xformPickupGeom(new THREE.CylinderGeometry(0.145, 0.145, 0.38, 10), 0, 0.38, 0, 0, 0, 0, 0x3ef4ff),
-      xformPickupGeom(new THREE.BoxGeometry(0.036, 0.42, 0.036), 0.19, 0.38, 0, 0, 0, 0, 0x4b5b6b),
-      xformPickupGeom(new THREE.BoxGeometry(0.036, 0.42, 0.036), -0.19, 0.38, 0, 0, 0, 0, 0x4b5b6b),
-      xformPickupGeom(new THREE.TorusGeometry(0.54, 0.032, 6, 20), 0, 0.04, 0, Math.PI / 2, 0, 0, 0x26f0ff)
-    ]);
+    // 2. Bio-Drive — 24-seg precision cryo containment cylinder + cooling fins + titanium roll-cage (1 DC)
+    const biodriveGeom = buildBioDrivePickupGeometry();
     const biodriveMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
+      map: pickupSurfaceTex,
+      bumpMap: pickupBumpTex,
+      bumpScale: 0.012,
       emissive: 0x1498b8,
       emissiveIntensity: 0.72,
-      roughness: 0.3,
-      metalness: 0.45
+      roughness: 0.28,
+      metalness: 0.52
     });
 
-    // 3. Ghost Broadcast Radio Log — single merged vertex-colored BufferGeometry (chassis + antenna + amber screen + ring)
-    const radiologGeom = mergePickupParts([
-      xformPickupGeom(new THREE.BoxGeometry(0.32, 0.44, 0.18), 0, 0.24, 0, 0, 0, 0, 0x363d44),
-      xformPickupGeom(new THREE.CylinderGeometry(0.012, 0.016, 0.58, 6), 0.1, 0.68, 0, 0, 0, 0, 0x22262b),
-      xformPickupGeom(new THREE.BoxGeometry(0.14, 0.06, 0.04), 0, 0.38, 0.09, 0, 0, 0, 0xffc63d),
-      xformPickupGeom(new THREE.BoxGeometry(0.22, 0.14, 0.03), 0, 0.18, 0.085, 0, 0, 0, 0x24282e),
-      xformPickupGeom(new THREE.TorusGeometry(0.5, 0.028, 6, 20), 0, 0.04, 0, Math.PI / 2, 0, 0, 0xffb833)
-    ]);
+    // 3. Ghost Broadcast Radio Log — Detailed PRC-152 military field transceiver + spring whip antenna (1 DC)
+    const radiologGeom = buildRadioLogPickupGeometry();
     const radiologMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
+      map: pickupSurfaceTex,
+      bumpMap: pickupBumpTex,
+      bumpScale: 0.014,
       emissive: 0x704208,
       emissiveIntensity: 0.48,
-      roughness: 0.52,
-      metalness: 0.38
+      roughness: 0.48,
+      metalness: 0.42
     });
 
-    // 4. Tactical Ammo Can Drop / Armory Crate — single merged vertex-colored BufferGeometry (high-visibility golden glow!)
-    const ammoGeom = mergePickupParts([
-      xformPickupGeom(new THREE.BoxGeometry(0.5, 0.3, 0.3), 0, 0.19, 0, 0, 0, 0, 0x5c6844),
-      xformPickupGeom(new THREE.BoxGeometry(0.52, 0.08, 0.12), 0, 0.36, 0, 0, 0, 0, 0xffcc38),
-      xformPickupGeom(new THREE.TorusGeometry(0.5, 0.032, 6, 20), 0, 0.04, 0, Math.PI / 2, 0, 0, 0xffd23a)
-    ]);
+    // 4. Tactical Ammo Can Drop / Armory Crate — Authentic M2A1 steel ammo box + 4 brass cartridges (1 DC)
+    const ammoGeom = buildAmmoCanPickupGeometry();
     const ammoMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
+      map: pickupSurfaceTex,
+      bumpMap: pickupBumpTex,
+      bumpScale: 0.015,
       emissive: 0x9c7208,
-      emissiveIntensity: 0.68,
-      roughness: 0.44,
-      metalness: 0.36
+      emissiveIntensity: 0.64,
+      roughness: 0.42,
+      metalness: 0.44
     });
 
-    // 5. Trauma Medkit Drop — single merged vertex-colored BufferGeometry
-    const medkitGeom = mergePickupParts([
-      xformPickupGeom(new THREE.BoxGeometry(0.44, 0.26, 0.34), 0, 0.18, 0, 0, 0, 0, 0xe2eaee),
-      xformPickupGeom(new THREE.BoxGeometry(0.2, 0.024, 0.06), 0, 0.322, 0, 0, 0, 0, 0xe6362c),
-      xformPickupGeom(new THREE.BoxGeometry(0.06, 0.024, 0.2), 0, 0.322, 0, 0, 0, 0, 0xe6362c),
-      xformPickupGeom(new THREE.TorusGeometry(0.46, 0.026, 6, 20), 0, 0.04, 0, Math.PI / 2, 0, 0, 0x2ce67a)
-    ]);
+    // 5. Trauma Medkit Drop — Contoured hard-shell EMT trauma case + embossed medical cross (1 DC)
+    const medkitGeom = buildMedkitPickupGeometry();
     const medkitMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
+      map: pickupSurfaceTex,
+      bumpMap: pickupBumpTex,
+      bumpScale: 0.011,
       emissive: 0x164a2a,
       emissiveIntensity: 0.32,
-      roughness: 0.48,
-      metalness: 0.14
+      roughness: 0.42,
+      metalness: 0.18
     });
 
     const makeInstanced = (kind: PickupKind, geom: THREE.BufferGeometry, mat: THREE.MeshStandardMaterial) => {
@@ -4413,6 +4359,7 @@ export class AIDirector {
         convoyPillarMat,
         convoyRingMat
       ],
+      textures: [pickupSurfaceTex, pickupBumpTex],
       instancedMeshes,
       convoyPillarGeom,
       convoyPillarMat,
@@ -4556,6 +4503,9 @@ export class AIDirector {
       }
       for (let i = 0; i < this.sharedAssets.materials.length; i++) {
         this.sharedAssets.materials[i].dispose();
+      }
+      for (let i = 0; i < this.sharedAssets.textures.length; i++) {
+        this.sharedAssets.textures[i].dispose();
       }
       this.sharedAssets = null;
     }

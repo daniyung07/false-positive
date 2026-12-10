@@ -4,6 +4,12 @@ import type { AssetLoader } from '../engine/AssetLoader';
 import type { PhysicsWorld, StaticBoxCollider } from '../engine/PhysicsWorld';
 import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/TSLOcclusion';
 import { createArenaPBRMaterial } from './ArenaMaterials';
+import {
+  buildArmoredHumveeGeometry,
+  buildFramedMilitaryCrateGeometry,
+  buildJerseyBarrierGeometry,
+  buildRibbedSteelDrumGeometry
+} from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import {
   DEFAULT_ARENA_BOUNDS,
@@ -1053,25 +1059,16 @@ export function buildSector7Arena(
     [22, 26, 2.82],
     [40, -14, -0.55]
   ];
-  const humveeParts: THREE.BufferGeometry[] = [
-    makePositionedBox(2.25, 0.85, 4.75, 0, 0.92, 0),
-    makePositionedBox(2.15, 0.78, 2.35, 0, 1.72, -0.25),
-    makePositionedBox(1.95, 0.65, 1.45, 0, 1.15, 1.6),
-    makePositionedBox(2.38, 0.35, 0.25, 0, 0.78, 2.42),
-    makePositionedCylinder(0.46, 0.46, 0.38, 12, -1.12, 0.46, 1.48, 0, Math.PI / 2),
-    makePositionedCylinder(0.46, 0.46, 0.38, 12, 1.12, 0.46, 1.48, 0, Math.PI / 2),
-    makePositionedCylinder(0.46, 0.46, 0.38, 12, -1.12, 0.46, -1.48, 0, Math.PI / 2),
-    makePositionedCylinder(0.46, 0.46, 0.38, 12, 1.12, 0.46, -1.48, 0, Math.PI / 2)
-  ];
   const humveeMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x3b4437,
-      roughness: 0.66,
-      metalness: 0.38
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.56,
+      metalness: 0.42
     })
   );
   const humveeInst = new THREE.InstancedMesh(
-    trackGeom(mergeAndDispose(humveeParts, { ensureUv1: false })),
+    trackGeom(buildArmoredHumveeGeometry()),
     humveeMat,
     vehicleSpecs.length
   );
@@ -1221,19 +1218,14 @@ export function buildSector7Arena(
     [-8, 25, 0.2], [16, 22, 0], [36, 25, -0.22], [16, 33, 0],
     [43, -9, Math.PI / 2], [43, 5, Math.PI / 2], [48, -14, 0.15], [48, 12, -0.15]
   ];
-  const barrierGeom = trackGeom(
-    mergeAndDispose([
-      makePositionedBox(3.4, 0.45, 0.82, 0, 0.225, 0),
-      makePositionedBox(3.35, 0.65, 0.42, 0, 0.77, 0)
-    ])
-  );
+  const barrierGeom = trackGeom(buildJerseyBarrierGeometry(3.4));
   const barriersInst = new THREE.InstancedMesh(barrierGeom, concreteMat, barrierSpecs.length);
   barriersInst.castShadow = true;
   barriersInst.receiveShadow = true;
 
   const hazardTex = trackTex(createHazardStripeTexture());
   const stripeMat = trackMat(new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.7 }));
-  const stripeGeom = trackGeom(new THREE.BoxGeometry(3.37, 0.16, 0.44));
+  const stripeGeom = trackGeom(new THREE.BoxGeometry(3.37, 0.16, 0.415));
   const stripeInst = new THREE.InstancedMesh(stripeGeom, stripeMat, barrierSpecs.length);
 
   const barrierProxyParts: THREE.BufferGeometry[] = [];
@@ -1322,7 +1314,7 @@ export function buildSector7Arena(
     [-55, -12], [-54, -11.2], [-30, -25], [-12, -31], [11, -33],
     [-25, -8], [4, -9], [18, 9], [-8, 18], [28, 30], [44, 15], [52, -17]
   ];
-  const barrelGeom = trackGeom(ensureUV1(new THREE.CylinderGeometry(0.36, 0.38, 1.05, 10)));
+  const barrelGeom = trackGeom(buildRibbedSteelDrumGeometry(0.37, 1.05));
   const barrelInst = new THREE.InstancedMesh(barrelGeom, rustSteelMat, barrelCoords.length);
   barrelInst.castShadow = false;
   barrelInst.receiveShadow = true;
@@ -1400,7 +1392,7 @@ export function buildSector7Arena(
     [-10, -10, 0.2], [16, -9, -0.1], [-16, 10, 0.4], [14, 38, 0],
     [30, 34, 0.25], [46, -1, 0], [50, 9, -0.3]
   ];
-  const crateGeom = trackGeom(ensureUV1(new THREE.BoxGeometry(1.45, 1.05, 1.15)));
+  const crateGeom = trackGeom(buildFramedMilitaryCrateGeometry(1.45, 1.05, 1.15));
   const crateInst = new THREE.InstancedMesh(crateGeom, woodMat, crateCoords.length);
   crateInst.castShadow = true;
   crateInst.receiveShadow = true;

@@ -4,6 +4,13 @@ import type { AssetLoader } from '../engine/AssetLoader';
 import type { PhysicsWorld, StaticBoxCollider } from '../engine/PhysicsWorld';
 import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/TSLOcclusion';
 import { createArenaPBRMaterial } from './ArenaMaterials';
+import {
+  buildChemicalVatParts,
+  buildFramedMilitaryCrateGeometry,
+  buildIndustrialTurbineParts,
+  buildJerseyBarrierGeometry,
+  buildRibbedSteelDrumGeometry
+} from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import type {
   ArenaBounds,
@@ -955,20 +962,8 @@ export function buildSektor9FactoryArena(
   for (const [tx, tz] of turbineCenters) {
     // Reinforced concrete generator pedestal
     concreteParts.push(makePositionedBox(11.2, 1.1, 4.1, tx, 0.55, tz));
-    // Massive horizontal rusted cylindrical turbine casing + stator ribs + exhaust manifolds
-    rustParts.push(
-      makePositionedCylinder(1.55, 1.55, 9.4, 14, tx, 2.5, tz, 0, Math.PI / 2),
-      makePositionedCylinder(1.85, 1.85, 1.8, 14, tx - 3.0, 2.5, tz, 0, Math.PI / 2),
-      makePositionedCylinder(1.85, 1.85, 1.8, 14, tx + 3.0, 2.5, tz, 0, Math.PI / 2),
-      makePositionedBox(2.2, 2.9, 3.2, tx - 4.4, 2.5, tz),
-      makePositionedBox(2.2, 2.9, 3.2, tx + 4.4, 2.5, tz),
-      makePositionedCylinder(0.42, 0.42, 3.4, 8, tx, 4.6, tz)
-    );
-    steelParts.push(
-      makePositionedBox(11.4, 0.24, 4.3, tx, 1.15, tz),
-      makePositionedCylinder(0.28, 0.28, 3.8, 8, tx - 2.0, 3.9, tz - 1.5),
-      makePositionedCylinder(0.28, 0.28, 3.8, 8, tx + 2.0, 3.9, tz + 1.5)
-    );
+    // Massive horizontal 24-seg rusted cylindrical turbine casing + stator cooling rings + flanged manifolds
+    buildIndustrialTurbineParts(tx, tz, rustParts, steelParts);
     registerStaticCollider({ cx: tx, cy: 2.1, cz: tz, hx: 5.65, hy: 2.1, hz: 2.1 }, 'railcar');
     catwalkRailProxyParts.push(makePositionedBox(11.3, 4.2, 4.2, tx, 2.1, tz));
 
@@ -1016,11 +1011,7 @@ export function buildSektor9FactoryArena(
   ];
   for (const [vx, vz, vr] of vatSpecs) {
     concreteParts.push(makePositionedBox(vr * 2.1, 0.55, vr * 2.1, vx, 0.275, vz));
-    rustParts.push(
-      makePositionedCylinder(vr, vr, 5.2, 14, vx, 3.15, vz),
-      makePositionedCylinder(vr * 0.65, vr, 0.7, 14, vx, 6.1, vz)
-    );
-    steelParts.push(makePositionedCylinder(0.24, 0.24, 6.8, 8, vx + vr + 0.2, 3.4, vz));
+    buildChemicalVatParts(vx, vz, vr, rustParts, steelParts);
     registerStaticCollider({ cx: vx, cy: 2.8, cz: vz, hx: vr + 0.15, hy: 2.8, hz: vr + 0.15 }, 'building');
     catwalkRailProxyParts.push(makePositionedBox(vr * 2.1, 5.6, vr * 2.1, vx, 2.8, vz));
     minimapFeatures.push({
@@ -1191,19 +1182,14 @@ export function buildSektor9FactoryArena(
     [-22, 36, 0.1], [-10, 36, 0], [6, 36, 0], [18, 36, -0.1],
     [40, -10, Math.PI / 2], [40, 10, Math.PI / 2]
   ];
-  const barrierGeom = trackGeom(
-    mergeAndDispose([
-      makePositionedBox(3.4, 0.45, 0.82, 0, 0.225, 0),
-      makePositionedBox(3.35, 0.65, 0.42, 0, 0.77, 0)
-    ])
-  );
+  const barrierGeom = trackGeom(buildJerseyBarrierGeometry(3.4));
   const barriersInst = new THREE.InstancedMesh(barrierGeom, concreteStructMat, barrierSpecs.length);
   barriersInst.castShadow = true;
   barriersInst.receiveShadow = true;
 
   const hazardTex = trackTex(createHazardStripeTexture());
   const stripeMat = trackMat(new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.7 }));
-  const stripeGeom = trackGeom(new THREE.BoxGeometry(3.37, 0.16, 0.44));
+  const stripeGeom = trackGeom(new THREE.BoxGeometry(3.37, 0.16, 0.415));
   const stripeInst = new THREE.InstancedMesh(stripeGeom, stripeMat, barrierSpecs.length);
 
   for (let i = 0; i < barrierSpecs.length; i++) {
@@ -1269,7 +1255,7 @@ export function buildSektor9FactoryArena(
     [-28, 16], [18, 14], [-10, -35], [14, 38],
     [-8, -29.6], [44, -14] // Note: (-8, -29.6) sits on North Elevated Catwalk (y = 3.4m)!
   ];
-  const drumGeom = trackGeom(ensureUV1(new THREE.CylinderGeometry(0.37, 0.39, 1.08, 10)));
+  const drumGeom = trackGeom(buildRibbedSteelDrumGeometry(0.38, 1.08));
   const drumsInst = new THREE.InstancedMesh(drumGeom, rustedMachineryMat, drumCoords.length);
   drumsInst.receiveShadow = true;
 
@@ -1344,7 +1330,7 @@ export function buildSektor9FactoryArena(
     [22, 6, 0.15], [-20, -37, 0.3], [12, -37, -0.2], [-18, 42, 0.15],
     [8, -29.5, 0.05], [44, 14, -0.3] // Note: (8, -29.5) sits on North Elevated Catwalk (y = 3.4m)!
   ];
-  const crateGeom = trackGeom(ensureUV1(new THREE.BoxGeometry(1.45, 1.06, 1.16)));
+  const crateGeom = trackGeom(buildFramedMilitaryCrateGeometry(1.45, 1.06, 1.16));
   const cratesInst = new THREE.InstancedMesh(crateGeom, woodCrateMat, crateCoords.length);
   cratesInst.castShadow = true;
   cratesInst.receiveShadow = true;

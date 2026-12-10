@@ -265,6 +265,10 @@ function xformGeom(
   if (!g.getAttribute('normal')) {
     g.computeVertexNormals();
   }
+  if (!g.getAttribute('uv')) {
+    const count = g.getAttribute('position').count;
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+  }
 
   if (colorHex !== undefined) {
     const posAttr = g.getAttribute('position');
@@ -295,6 +299,145 @@ function mergeAndDispose(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
     throw new Error('AssetLoader: mergeGeometries returned null due to mismatched attributes.');
   }
   return merged;
+}
+
+/**
+ * Analytical 12-edge, 8-corner CNC-chamfered cuboid (44 tris, watertight, exact outer bounds `w × h × d`)
+ * so world firearms catch crisp specular highlights along receivers, slides, stocks, handguards, and optics!
+ */
+function makeWorldChamferedBox(
+  w: number,
+  h: number,
+  d: number,
+  bevel?: number
+): THREE.BufferGeometry {
+  const hx = w * 0.5;
+  const hy = h * 0.5;
+  const hz = d * 0.5;
+  const b = Math.min(bevel ?? Math.min(hx, hy, hz) * 0.22, hx * 0.44, hy * 0.44, hz * 0.44);
+  if (b <= 1e-6) {
+    return new THREE.BoxGeometry(w, h, d);
+  }
+  const ix = hx - b;
+  const iy = hy - b;
+  const iz = hz - b;
+
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const UV_SCALE = 4.5;
+
+  const vx = (sx: number, sy: number, sz: number): [number, number, number] => [sx * hx, sy * iy, sz * iz];
+  const vy = (sx: number, sy: number, sz: number): [number, number, number] => [sx * ix, sy * hy, sz * iz];
+  const vz = (sx: number, sy: number, sz: number): [number, number, number] => [sx * ix, sy * iy, sz * hz];
+
+  const pushTri = (
+    a: [number, number, number],
+    bPt: [number, number, number],
+    c: [number, number, number],
+    outX: number,
+    outY: number,
+    outZ: number
+  ) => {
+    const abx = bPt[0] - a[0];
+    const aby = bPt[1] - a[1];
+    const abz = bPt[2] - a[2];
+    const acx = c[0] - a[0];
+    const acy = c[1] - a[1];
+    const acz = c[2] - a[2];
+    let nx = aby * acz - abz * acy;
+    let ny = abz * acx - abx * acz;
+    let nz = abx * acy - aby * acx;
+    let p1 = bPt;
+    let p2 = c;
+    if (nx * outX + ny * outY + nz * outZ < 0) {
+      p1 = c;
+      p2 = bPt;
+      nx = -nx;
+      ny = -ny;
+      nz = -nz;
+    }
+    const len = Math.hypot(nx, ny, nz) || 1;
+    nx /= len;
+    ny /= len;
+    nz /= len;
+    const ax = Math.abs(nx);
+    const ay = Math.abs(ny);
+    const az = Math.abs(nz);
+    const pts = [a, p1, p2];
+    for (let i = 0; i < 3; i++) {
+      const p = pts[i];
+      positions.push(p[0], p[1], p[2]);
+      normals.push(nx, ny, nz);
+      if (ax >= ay && ax >= az) {
+        uvs.push(p[2] * UV_SCALE, p[1] * UV_SCALE);
+      } else if (ay >= ax && ay >= az) {
+        uvs.push(p[0] * UV_SCALE, p[2] * UV_SCALE);
+      } else {
+        uvs.push(p[0] * UV_SCALE, p[1] * UV_SCALE);
+      }
+    }
+  };
+
+  const pushQuad = (
+    a: [number, number, number],
+    bPt: [number, number, number],
+    c: [number, number, number],
+    dPt: [number, number, number],
+    outX: number,
+    outY: number,
+    outZ: number
+  ) => {
+    pushTri(a, bPt, c, outX, outY, outZ);
+    pushTri(a, c, dPt, outX, outY, outZ);
+  };
+
+  pushQuad(vx(1, -1, 1), vx(1, -1, -1), vx(1, 1, -1), vx(1, 1, 1), 1, 0, 0);
+  pushQuad(vx(-1, -1, -1), vx(-1, -1, 1), vx(-1, 1, 1), vx(-1, 1, -1), -1, 0, 0);
+  pushQuad(vy(-1, 1, 1), vy(1, 1, 1), vy(1, 1, -1), vy(-1, 1, -1), 0, 1, 0);
+  pushQuad(vy(-1, -1, -1), vy(1, -1, -1), vy(1, -1, 1), vy(-1, -1, 1), 0, -1, 0);
+  pushQuad(vz(-1, -1, 1), vz(1, -1, 1), vz(1, 1, 1), vz(-1, 1, 1), 0, 0, 1);
+  pushQuad(vz(1, -1, -1), vz(-1, -1, -1), vz(-1, 1, -1), vz(1, 1, -1), 0, 0, -1);
+
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      pushQuad(vx(sx, sy, -1), vx(sx, sy, 1), vy(sx, sy, 1), vy(sx, sy, -1), sx, sy, 0);
+    }
+  }
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      pushQuad(vx(sx, -1, sz), vx(sx, 1, sz), vz(sx, 1, sz), vz(sx, -1, sz), sx, 0, sz);
+    }
+  }
+  for (const sy of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      pushQuad(vy(-1, sy, sz), vy(1, sy, sz), vz(1, sy, sz), vz(-1, sy, sz), 0, sy, sz);
+    }
+  }
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        pushTri(vx(sx, sy, sz), vy(sx, sy, sz), vz(sx, sy, sz), sx, sy, sz);
+      }
+    }
+  }
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  return g;
+}
+
+function makeWorldLathePart(
+  profile: ReadonlyArray<readonly [number, number]>,
+  segments = 16
+): THREE.BufferGeometry {
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i < profile.length; i++) {
+    pts.push(new THREE.Vector2(Math.max(0.00015, profile[i][0]), profile[i][1]));
+  }
+  return new THREE.LatheGeometry(pts, segments);
 }
 
 /**
@@ -433,41 +576,89 @@ function mergeSameMaterialSkinnedMeshes(scene: THREE.Object3D): void {
   }
 }
 
-function createWeaponSurfaceTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#d4d8de';
-  ctx.fillRect(0, 0, 128, 128);
+function createWeaponSurfaceTextures(): {
+  map: THREE.CanvasTexture;
+  normalMap: THREE.CanvasTexture;
+} {
+  const S = 256;
+  const height = new Float32Array(S * S);
 
-  let seed = 313;
+  let seed = 3137;
   const rand = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
 
-  for (let y = 0; y < 128; y += 2) {
-    const v = Math.floor(196 + rand() * 34);
-    ctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
-    ctx.fillRect(0, y, 128, 2);
+  const rowBias = new Float32Array(S);
+  for (let y = 0; y < S; y++) {
+    rowBias[y] = (rand() - 0.5) * 0.34;
   }
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-  ctx.lineWidth = 1;
-  for (let i = 0; i < 20; i++) {
-    const y = rand() * 128;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(128, y);
-    ctx.stroke();
+  for (let y = 0; y < S; y++) {
+    const smoothRow =
+      rowBias[(y + S - 1) & (S - 1)] * 0.22 + rowBias[y] * 0.56 + rowBias[(y + 1) & (S - 1)] * 0.22;
+    let streak = 0;
+    for (let x = 0; x < S; x++) {
+      streak = streak * 0.84 + (rand() - 0.5) * 0.24;
+      const grain = (rand() - 0.5) * 0.26;
+      height[y * S + x] = THREE.MathUtils.clamp(0.5 + smoothRow + streak + grain, 0, 1);
+    }
   }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2, 2);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  const diffCanvas = document.createElement('canvas');
+  diffCanvas.width = S;
+  diffCanvas.height = S;
+  const diffCtx = diffCanvas.getContext('2d')!;
+  const diffImg = diffCtx.createImageData(S, S);
+  const diffData = diffImg.data;
+
+  const normCanvas = document.createElement('canvas');
+  normCanvas.width = S;
+  normCanvas.height = S;
+  const normCtx = normCanvas.getContext('2d')!;
+  const normImg = normCtx.createImageData(S, S);
+  const normData = normImg.data;
+
+  const strength = 2.4;
+  for (let y = 0; y < S; y++) {
+    const ym = (y + S - 1) & (S - 1);
+    const yp = (y + 1) & (S - 1);
+    for (let x = 0; x < S; x++) {
+      const xm = (x + S - 1) & (S - 1);
+      const xp = (x + 1) & (S - 1);
+      const h = height[y * S + x];
+      const o = (y * S + x) * 4;
+
+      const lum = Math.floor(190 + h * 52);
+      diffData[o] = lum;
+      diffData[o + 1] = Math.min(255, lum + 2);
+      diffData[o + 2] = Math.min(255, lum + 4);
+      diffData[o + 3] = 255;
+
+      const dx = (height[y * S + xp] - height[y * S + xm]) * strength;
+      const dy = (height[yp * S + x] - height[ym * S + x]) * strength;
+      const invLen = 1 / Math.hypot(dx, dy, 1.0);
+      normData[o] = Math.floor((-dx * invLen * 0.5 + 0.5) * 255);
+      normData[o + 1] = Math.floor((-dy * invLen * 0.5 + 0.5) * 255);
+      normData[o + 2] = Math.floor((invLen * 0.5 + 0.5) * 255);
+      normData[o + 3] = 255;
+    }
+  }
+  diffCtx.putImageData(diffImg, 0, 0);
+  normCtx.putImageData(normImg, 0, 0);
+
+  const map = new THREE.CanvasTexture(diffCanvas);
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 2);
+  map.colorSpace = THREE.SRGBColorSpace;
+
+  const normalMap = new THREE.CanvasTexture(normCanvas);
+  normalMap.wrapS = THREE.RepeatWrapping;
+  normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.repeat.set(2, 2);
+  normalMap.colorSpace = THREE.NoColorSpace;
+
+  return { map, normalMap };
 }
 
 function basenameOf(url: string): string {
@@ -519,6 +710,7 @@ export class AssetLoader {
   private attachmentMatCache = new Map<string, THREE.MeshStandardMaterial>();
 
   private weaponSurfaceTex: THREE.CanvasTexture;
+  private weaponNormalTex: THREE.CanvasTexture;
   private sharedWeaponMat: THREE.MeshStandardMaterial;
   private sharedLaserGeom: THREE.CylinderGeometry;
   private sharedLaserMat: THREE.MeshBasicMaterial;
@@ -538,13 +730,17 @@ export class AssetLoader {
     }
     this.gltfLoader.setKTX2Loader(this.ktx2Loader);
 
-    this.weaponSurfaceTex = createWeaponSurfaceTexture();
+    const weaponMaps = createWeaponSurfaceTextures();
+    this.weaponSurfaceTex = weaponMaps.map;
+    this.weaponNormalTex = weaponMaps.normalMap;
     this.sharedWeaponMat = new THREE.MeshStandardMaterial({
       map: this.weaponSurfaceTex,
+      normalMap: this.weaponNormalTex,
+      normalScale: new THREE.Vector2(0.38, 0.38),
       color: 0xffffff,
       vertexColors: true,
-      roughness: 0.56,
-      metalness: 0.44
+      roughness: 0.52,
+      metalness: 0.48
     });
     this.sharedWeaponMat.userData.sharedMaterial = true;
 
@@ -1455,191 +1651,379 @@ export class AssetLoader {
   }
 
   /**
-   * Builds detailed multi-part vertex-colored weapon BufferGeometries merged into 1 draw call each.
-   * Supports all 5 player weapons plus the `remington_700` scoped bolt-action sniper rifle!
+   * Builds high-detail multi-part vertex-colored weapon BufferGeometries merged into 1 draw call each.
+   * Supports all 6 player weapons plus the `remington_700` scoped bolt-action sniper rifle!
    */
   private getMergedWeaponGeometry(weaponId: WorldWeaponModelId): THREE.BufferGeometry {
     const cached = this.weaponGeomCache.get(weaponId);
     if (cached) return cached;
 
-    const STEEL = 0x3b424b;
-    const DARK_STEEL = 0x22272d;
-    const POLYMER = 0x24282d;
-    const FDE = 0x8c785c;
-    const OD_CHASSIS = 0x454f3d;
-    const LENS = 0x2a6c8a;
-    const BRASS = 0xb58d46;
-    const SHELL_RED = 0x8f2420;
-    const FLETCH = 0x3ba8c4;
+    const STEEL = 0x424a54;
+    const DARK_STEEL = 0x242a31;
+    const MATTE_BLACK = 0x1a1e24;
+    const POLYMER = 0x272c32;
+    const FDE = 0x8f7b5e;
+    const OD_CHASSIS = 0x485340;
+    const LENS = 0x2c7394;
+    const BRASS = 0xb99148;
+    const SHELL_RED = 0x962620;
+    const FLETCH = 0x3bb0ce;
 
     const parts: THREE.BufferGeometry[] = [];
 
     if (weaponId === 'm4a1') {
       parts.push(
-        xformGeom(new THREE.BoxGeometry(0.056, 0.072, 0.24), 0, 0.012, 0.0, 0, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.048, 0.042, 0.16), 0, -0.036, 0.03, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.028, 0.014, 0.50), 0, 0.053, 0.13, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.052, 0.056, 0.25), 0, 0.014, 0.26, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.062, 0.026, 0.21), 0, 0.012, 0.26, 0, 0, 0, FDE),
-        xformGeom(new THREE.BoxGeometry(0.044, 0.026, 0.085), 0.008, 0.056, 0.32, 0, 0, 0, FDE),
-        xformGeom(new THREE.BoxGeometry(0.030, 0.088, 0.038), 0, -0.056, 0.27, 0.18, 0, 0, POLYMER),
-        xformGeom(new THREE.CylinderGeometry(0.011, 0.013, 0.30, 8), 0, 0.016, 0.50, Math.PI / 2, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.026, 0.044, 0.026), 0, 0.030, 0.42, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.018, 0.017, 0.085, 8), 0, 0.016, 0.67, Math.PI / 2, 0, 0, STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.018, 0.018, 0.22, 8), 0, 0.018, -0.21, Math.PI / 2, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.056, 0.112, 0.16), 0, -0.012, -0.27, 0, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.042, 0.118, 0.024), 0, -0.014, -0.355, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.030, 0.10, 0.064), 0, -0.095, 0.068, 0.10, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.029, 0.095, 0.062), 0, -0.175, 0.086, 0.24, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.032, 0.108, 0.044), 0, -0.084, -0.072, -0.30, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.016, 0.008, 0.065), 0, -0.068, -0.01, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.046, 0.048, 0.088), 0, 0.080, 0.03, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.034, 0.030, 0.012), 0, 0.084, 0.065, 0, 0, 0, LENS),
-        xformGeom(new THREE.BoxGeometry(0.026, 0.032, 0.022), 0, 0.070, -0.08, 0, 0, 0, DARK_STEEL)
+        // Chamfered forged upper/lower receiver + magwell funnel + shell deflector + forward assist
+        xformGeom(makeWorldChamferedBox(0.056, 0.052, 0.245, 0.007), 0, 0.018, 0.0, 0, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.048, 0.044, 0.165, 0.006), 0, -0.032, 0.03, 0, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.016, 0.02, 0.028, 0.004), -0.031, 0.022, -0.035, 0, 0.32, 0, DARK_STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.0075, 0.008, 0.036, 14), -0.032, 0.012, -0.068, Math.PI * 0.45, 0, -0.22, STEEL),
+        // Full top Picatinny rail spine + octagonal chamfered M-LOK handguard + FDE rail panels + PEQ-15
+        xformGeom(makeWorldChamferedBox(0.026, 0.012, 0.50, 0.0025), 0, 0.051, 0.13, 0, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.053, 0.056, 0.255, 0.011), 0, 0.014, 0.26, 0, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.062, 0.022, 0.21, 0.005), 0, 0.012, 0.26, 0, 0, 0, FDE),
+        xformGeom(makeWorldChamferedBox(0.042, 0.025, 0.086, 0.005), 0.008, 0.056, 0.32, 0, 0, 0, FDE),
+        xformGeom(new THREE.CylinderGeometry(0.006, 0.006, 0.014, 14), 0.008, 0.057, 0.366, Math.PI / 2, 0, 0, LENS),
+        // Angled tactical foregrip
+        xformGeom(makeWorldChamferedBox(0.030, 0.088, 0.038, 0.006), 0, -0.056, 0.27, 0.18, 0, 0, POLYMER),
+        // Smooth 16-seg fluted barrel + gas block + gas tube + stepped 16-seg multi-port compensator
+        xformGeom(new THREE.CylinderGeometry(0.011, 0.013, 0.30, 16), 0, 0.016, 0.50, Math.PI / 2, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.0045, 0.0045, 0.22, 12), 0, 0.034, 0.30, Math.PI / 2, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.026, 0.042, 0.028, 0.0045), 0, 0.028, 0.42, 0, 0, 0, DARK_STEEL),
+        xformGeom(
+          makeWorldLathePart(
+            [
+              [0.012, -0.045],
+              [0.0185, -0.04],
+              [0.0185, -0.014],
+              [0.0145, -0.01],
+              [0.0185, 0.006],
+              [0.0185, 0.038],
+              [0.012, 0.044]
+            ],
+            16
+          ),
+          0,
+          0.016,
+          0.672,
+          Math.PI / 2,
+          0,
+          0,
+          STEEL
+        ),
+        // Smooth 16-seg buffer tube + SOPMOD crane stock with twin cheek tubes & rubber buttpad
+        xformGeom(new THREE.CylinderGeometry(0.017, 0.018, 0.22, 16), 0, 0.018, -0.21, Math.PI / 2, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.052, 0.11, 0.16, 0.01), 0, -0.012, -0.27, 0, 0, 0, POLYMER),
+        xformGeom(new THREE.CylinderGeometry(0.017, 0.018, 0.155, 16), -0.022, 0.012, -0.27, Math.PI / 2, 0, 0, FDE),
+        xformGeom(new THREE.CylinderGeometry(0.017, 0.018, 0.155, 16), 0.022, 0.012, -0.27, Math.PI / 2, 0, 0, FDE),
+        xformGeom(makeWorldChamferedBox(0.044, 0.118, 0.024, 0.006), 0, -0.014, -0.355, 0, 0, 0, MATTE_BLACK),
+        // Curved 2-segment chamfered PMAG + floorplate + ergonomic pistol grip + trigger guard
+        xformGeom(makeWorldChamferedBox(0.030, 0.10, 0.064, 0.005), 0, -0.095, 0.068, 0.10, 0, 0, FDE),
+        xformGeom(makeWorldChamferedBox(0.029, 0.095, 0.062, 0.005), 0, -0.175, 0.086, 0.24, 0, 0, FDE),
+        xformGeom(makeWorldChamferedBox(0.034, 0.014, 0.068, 0.003), 0, -0.224, 0.098, 0.24, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.032, 0.108, 0.044, 0.007), 0, -0.084, -0.072, -0.30, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.016, 0.008, 0.066, 0.002), 0, -0.068, -0.01, 0, 0, 0, DARK_STEEL),
+        // Beveled EOTech holographic sight hood + battery cylinder + sapphire lens + rear backup sight
+        xformGeom(makeWorldChamferedBox(0.048, 0.022, 0.092, 0.004), 0, 0.066, 0.034, 0, 0, 0, MATTE_BLACK),
+        xformGeom(new THREE.CylinderGeometry(0.009, 0.009, 0.052, 14), 0, 0.066, 0.076, 0, 0, Math.PI / 2, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.046, 0.034, 0.064, 0.005), 0, 0.09, 0.022, 0, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.034, 0.026, 0.012, 0.002), 0, 0.09, 0.052, 0, 0, 0, LENS),
+        xformGeom(makeWorldChamferedBox(0.026, 0.028, 0.022, 0.004), 0, 0.068, -0.08, 0, 0, 0, DARK_STEEL)
       );
     } else if (weaponId === 'benelli_m4') {
       parts.push(
-        xformGeom(new THREE.BoxGeometry(0.056, 0.074, 0.26), 0, 0.006, 0.02, 0, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.026, 0.012, 0.18), 0, 0.047, 0.02, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.032, 0.028, 0.026), 0, 0.058, -0.06, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.016, 0.017, 0.58, 8), 0, 0.024, 0.42, Math.PI / 2, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.021, 0.019, 0.055, 8), 0, 0.024, 0.72, Math.PI / 2, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.016, 0.034, 0.024), 0, 0.048, 0.66, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.014, 0.014, 0.50, 8), 0, -0.010, 0.39, Math.PI / 2, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.036, 0.052, 0.024), 0, 0.007, 0.56, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.054, 0.056, 0.24), 0, -0.010, 0.28, 0, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.012, 0.042, 0.115), 0.034, 0.006, 0.02, 0, 0, 0, POLYMER),
-        xformGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.044, 6), 0.040, 0.008, -0.015, 0, 0, 0, SHELL_RED),
-        xformGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.044, 6), 0.040, 0.008, 0.012, 0, 0, 0, SHELL_RED),
-        xformGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.044, 6), 0.040, 0.008, 0.039, 0, 0, 0, SHELL_RED),
-        xformGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.044, 6), 0.040, 0.008, 0.066, 0, 0, 0, SHELL_RED),
-        xformGeom(new THREE.BoxGeometry(0.014, 0.014, 0.105), 0.040, 0.030, 0.025, 0, 0, 0, BRASS),
-        xformGeom(new THREE.BoxGeometry(0.034, 0.105, 0.046), 0, -0.072, -0.10, -0.34, 0, 0, POLYMER),
-        xformGeom(new THREE.CylinderGeometry(0.016, 0.016, 0.26, 8), 0, -0.004, -0.23, Math.PI / 2, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.044, 0.052, 0.14), 0, 0.014, -0.26, 0, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.046, 0.125, 0.065), 0, -0.026, -0.35, 0.06, 0, 0, POLYMER)
+        // Chamfered shotgun receiver + top rail + ghost-ring rear sight (20-seg!)
+        xformGeom(makeWorldChamferedBox(0.056, 0.074, 0.262, 0.008), 0, 0.006, 0.02, 0, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.026, 0.011, 0.18, 0.0025), 0, 0.047, 0.02, 0, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.032, 0.014, 0.026, 0.003), 0, 0.052, -0.06, 0, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.TorusGeometry(0.012, 0.0028, 8, 20), 0, 0.066, -0.06, 0, 0, 0, MATTE_BLACK),
+        // Smooth 16-seg heavy barrel + stepped breacher choke + front sight wings + 16-seg underbarrel mag tube
+        xformGeom(new THREE.CylinderGeometry(0.016, 0.017, 0.58, 16), 0, 0.024, 0.42, Math.PI / 2, 0, 0, DARK_STEEL),
+        xformGeom(
+          makeWorldLathePart(
+            [
+              [0.0165, -0.03],
+              [0.0215, -0.025],
+              [0.0215, 0.005],
+              [0.019, 0.01],
+              [0.021, 0.026],
+              [0.015, 0.03]
+            ],
+            16
+          ),
+          0,
+          0.024,
+          0.722,
+          Math.PI / 2,
+          0,
+          0,
+          MATTE_BLACK
+        ),
+        xformGeom(makeWorldChamferedBox(0.018, 0.032, 0.024, 0.003), 0, 0.048, 0.66, 0, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.014, 0.014, 0.50, 16), 0, -0.010, 0.39, Math.PI / 2, 0, 0, STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.016, 0.015, 0.032, 16), 0, -0.010, 0.648, Math.PI / 2, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.036, 0.054, 0.026, 0.005), 0, 0.007, 0.56, 0, 0, 0, MATTE_BLACK),
+        // Contoured chamfered ribbed forend + carrier plate
+        xformGeom(makeWorldChamferedBox(0.054, 0.056, 0.244, 0.011), 0, -0.010, 0.28, 0, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.012, 0.042, 0.118, 0.003), 0.034, 0.006, 0.02, 0, 0, 0, MATTE_BLACK),
+        // 4 smooth 14-seg red 12ga side-saddle shells with individual 14-seg brass rims!
+        xformGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.042, 14), 0.040, 0.006, -0.015, 0, 0, 0, SHELL_RED),
+        xformGeom(new THREE.CylinderGeometry(0.0092, 0.0092, 0.011, 14), 0.040, 0.030, -0.015, 0, 0, 0, BRASS),
+        xformGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.042, 14), 0.040, 0.006, 0.012, 0, 0, 0, SHELL_RED),
+        xformGeom(new THREE.CylinderGeometry(0.0092, 0.0092, 0.011, 14), 0.040, 0.030, 0.012, 0, 0, 0, BRASS),
+        xformGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.042, 14), 0.040, 0.006, 0.039, 0, 0, 0, SHELL_RED),
+        xformGeom(new THREE.CylinderGeometry(0.0092, 0.0092, 0.011, 14), 0.040, 0.030, 0.039, 0, 0, 0, BRASS),
+        xformGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.042, 14), 0.040, 0.006, 0.066, 0, 0, 0, SHELL_RED),
+        xformGeom(new THREE.CylinderGeometry(0.0092, 0.0092, 0.011, 14), 0.040, 0.030, 0.066, 0, 0, 0, BRASS),
+        // Ergonomic pistol grip + 16-seg collapsible M1014 stock tube + cheek rest + buttpad
+        xformGeom(makeWorldChamferedBox(0.034, 0.105, 0.046, 0.007), 0, -0.072, -0.10, -0.34, 0, 0, POLYMER),
+        xformGeom(new THREE.CylinderGeometry(0.016, 0.016, 0.26, 16), 0, -0.004, -0.23, Math.PI / 2, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.044, 0.052, 0.145, 0.009), 0, 0.014, -0.26, 0, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.046, 0.125, 0.068, 0.009), 0, -0.026, -0.35, 0.06, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.048, 0.128, 0.018, 0.005), 0, -0.028, -0.388, 0.06, 0, 0, MATTE_BLACK)
       );
     } else if (weaponId === 'compound_bow') {
       // Strictly 1.040m world height (upper cam top +0.520m, lower cam bottom -0.520m),
-      // ergonomic palm grip centered at (0, 0, 0), limbs sweeping backward to cams at z = -0.150,
-      // bowstring at z = -0.194, and right-handed archer arrow/sight on inner side (x = -0.022) nocked flush on string!
+      // ergonomic palm grip centered at (0, 0, 0.008), limbs sweeping backward to cams at z = -0.150,
+      // bowstring at z = -0.194, and right-handed archer arrow/sight on inner side (x = -0.020) nocked flush on string!
       parts.push(
-        // Ergonomic polymer palm grip centered at (0, 0, 0.008)
-        xformGeom(new THREE.BoxGeometry(0.028, 0.16, 0.044), 0, 0.0, 0.008, 0, 0, 0, POLYMER),
-        // Machined upper & lower CNC riser struts
-        xformGeom(new THREE.BoxGeometry(0.030, 0.17, 0.040), 0, 0.145, 0.020, 0.12, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.030, 0.17, 0.040), 0, -0.145, 0.016, -0.12, 0, 0, STEEL),
-        // Sight ring mounted cleanly on archer sighting side (-X) above arrow shelf
-        xformGeom(new THREE.TorusGeometry(0.026, 0.0055, 6, 12), -0.024, 0.072, 0.068, 0, 0, 0, DARK_STEEL),
-        // Forward vibration stabilizer rod + brass end damper
-        xformGeom(new THREE.CylinderGeometry(0.009, 0.011, 0.22, 8), 0, -0.088, 0.135, Math.PI / 2, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.016, 0.016, 0.040, 8), 0, -0.088, 0.250, Math.PI / 2, 0, 0, BRASS),
-        // Dual split swept carbon upper & lower limbs
-        xformGeom(new THREE.BoxGeometry(0.010, 0.30, 0.032), -0.014, 0.335, -0.068, -0.50, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.010, 0.30, 0.032), 0.014, 0.335, -0.068, -0.50, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.010, 0.30, 0.032), -0.014, -0.335, -0.068, 0.50, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.010, 0.30, 0.032), 0.014, -0.335, -0.068, 0.50, 0, 0, DARK_STEEL),
-        // Twin anodized brass eccentric cams (r = 0.048 at y = ±0.472 -> exact total height 1.040m!)
-        xformGeom(new THREE.CylinderGeometry(0.048, 0.048, 0.020, 12), 0, 0.472, -0.150, 0, 0, Math.PI / 2, BRASS),
-        xformGeom(new THREE.CylinderGeometry(0.048, 0.048, 0.020, 12), 0, -0.472, -0.150, 0, 0, Math.PI / 2, BRASS),
-        // Taut silver bowstring spanning cam-to-cam at z = -0.194
-        xformGeom(new THREE.CylinderGeometry(0.0032, 0.0032, 0.944, 6), 0, 0, -0.194, 0, 0, 0, 0xd8dce2),
-        // Twin dark power cables behind riser
-        xformGeom(new THREE.CylinderGeometry(0.0026, 0.0026, 0.91, 6), -0.012, 0, -0.145, 0, 0, 0, 0x565d66),
-        xformGeom(new THREE.CylinderGeometry(0.0026, 0.0026, 0.91, 6), 0.012, 0, -0.145, 0, 0, 0, 0x565d66),
-        // Carbon hunting arrow on inner archer rest (-X = -0.020): nock flush on string (z = -0.194) -> broadhead tip (z = +0.55)
-        xformGeom(new THREE.CylinderGeometry(0.0048, 0.0048, 0.72, 6), -0.020, 0.042, 0.166, Math.PI / 2, 0, 0, 0x1e2228),
-        xformGeom(new THREE.ConeGeometry(0.013, 0.054, 4), -0.020, 0.042, 0.548, Math.PI / 2, 0, 0, 0x9aa4b0),
-        xformGeom(new THREE.BoxGeometry(0.024, 0.0035, 0.064), -0.020, 0.042, -0.148, 0, 0, 0, FLETCH),
-        xformGeom(new THREE.BoxGeometry(0.0035, 0.024, 0.064), -0.020, 0.042, -0.148, 0, 0, 0, FLETCH)
+        // Ergonomic chamfered polymer palm grip centered at (0, 0, 0.008)
+        xformGeom(makeWorldChamferedBox(0.028, 0.16, 0.044, 0.007), 0, 0.0, 0.008, 0, 0, 0, POLYMER),
+        // Skeletonized CNC-machined dual-rail upper & lower riser truss + limb pockets
+        xformGeom(makeWorldChamferedBox(0.028, 0.175, 0.018, 0.004), 0, 0.145, 0.030, 0.12, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.024, 0.17, 0.015, 0.0035), 0, 0.145, 0.006, 0.12, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.028, 0.175, 0.018, 0.004), 0, -0.145, 0.026, -0.12, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.024, 0.17, 0.015, 0.0035), 0, -0.145, 0.002, -0.12, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.036, 0.052, 0.046, 0.006), 0, 0.222, 0.004, -0.25, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.036, 0.052, 0.046, 0.006), 0, -0.222, 0.002, 0.25, 0, 0, DARK_STEEL),
+        // Smooth 20-seg sight ring + dovetail mounting arm cleanly on archer sighting side (-X)
+        xformGeom(makeWorldChamferedBox(0.028, 0.01, 0.048, 0.002), -0.012, 0.072, 0.048, 0, 0.35, 0, MATTE_BLACK),
+        xformGeom(new THREE.TorusGeometry(0.026, 0.0045, 10, 20), -0.024, 0.072, 0.068, 0, 0, 0, MATTE_BLACK),
+        // Smooth 16-seg carbon stabilizer rod + vibration damper + brass end weight
+        xformGeom(new THREE.CylinderGeometry(0.009, 0.011, 0.22, 16), 0, -0.088, 0.135, Math.PI / 2, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.016, 0.016, 0.040, 16), 0, -0.088, 0.250, Math.PI / 2, 0, 0, BRASS),
+        // Curved split twin carbon upper & lower limbs (2 angled chamfered segments per limb!)
+        xformGeom(makeWorldChamferedBox(0.010, 0.16, 0.030, 0.0025), -0.014, 0.285, -0.034, -0.38, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.010, 0.16, 0.030, 0.0025), 0.014, 0.285, -0.034, -0.38, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.0095, 0.16, 0.026, 0.0022), -0.014, 0.398, -0.098, -0.60, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.0095, 0.16, 0.026, 0.0022), 0.014, 0.398, -0.098, -0.60, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.010, 0.16, 0.030, 0.0025), -0.014, -0.285, -0.034, 0.38, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.010, 0.16, 0.030, 0.0025), 0.014, -0.285, -0.034, 0.38, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.0095, 0.16, 0.026, 0.0022), -0.014, -0.398, -0.098, 0.60, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.0095, 0.16, 0.026, 0.0022), 0.014, -0.398, -0.098, 0.60, 0, 0, MATTE_BLACK),
+        // Twin spoked anodized brass eccentric cams (outer radius 0.048 at y = ±0.472 -> exact total height 1.040m!)
+        xformGeom(new THREE.TorusGeometry(0.043, 0.005, 8, 20), 0, 0.472, -0.150, 0, Math.PI / 2, 0, BRASS),
+        xformGeom(new THREE.CylinderGeometry(0.014, 0.014, 0.018, 16), 0, 0.472, -0.150, 0, 0, Math.PI / 2, DARK_STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.005, 0.005, 0.034, 14), 0, 0.472, -0.150, 0, 0, Math.PI / 2, STEEL),
+        xformGeom(makeWorldChamferedBox(0.008, 0.084, 0.008, 0.002), 0, 0.472, -0.150, 0.35, 0, 0, BRASS),
+        xformGeom(makeWorldChamferedBox(0.008, 0.084, 0.008, 0.002), 0, 0.472, -0.150, 1.92, 0, 0, BRASS),
+        xformGeom(new THREE.TorusGeometry(0.043, 0.005, 8, 20), 0, -0.472, -0.150, 0, Math.PI / 2, 0, BRASS),
+        xformGeom(new THREE.CylinderGeometry(0.014, 0.014, 0.018, 16), 0, -0.472, -0.150, 0, 0, Math.PI / 2, DARK_STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.005, 0.005, 0.034, 14), 0, -0.472, -0.150, 0, 0, Math.PI / 2, STEEL),
+        xformGeom(makeWorldChamferedBox(0.008, 0.084, 0.008, 0.002), 0, -0.472, -0.150, 0.35, 0, 0, BRASS),
+        xformGeom(makeWorldChamferedBox(0.008, 0.084, 0.008, 0.002), 0, -0.472, -0.150, 1.92, 0, 0, BRASS),
+        // Taut silver bowstring & twin dark power cables (12-seg!)
+        xformGeom(new THREE.CylinderGeometry(0.0032, 0.0032, 0.944, 12), 0, 0, -0.194, 0, 0, 0, 0xd8dce2),
+        xformGeom(new THREE.CylinderGeometry(0.0026, 0.0026, 0.91, 12), -0.012, 0, -0.145, 0, 0, 0, 0x565d66),
+        xformGeom(new THREE.CylinderGeometry(0.0026, 0.0026, 0.91, 12), 0.012, 0, -0.145, 0, 0, 0, 0x565d66),
+        // Smooth 14-seg carbon hunting arrow on inner archer rest (-X = -0.020): nock flush on string -> broadhead tip (z = +0.55)
+        xformGeom(new THREE.CylinderGeometry(0.0048, 0.0048, 0.72, 14), -0.020, 0.042, 0.166, Math.PI / 2, 0, 0, 0x1e2228),
+        xformGeom(new THREE.CylinderGeometry(0.0056, 0.0054, 0.022, 14), -0.020, 0.042, 0.518, Math.PI / 2, 0, 0, BRASS),
+        xformGeom(new THREE.ConeGeometry(0.013, 0.056, 3), -0.020, 0.042, 0.548, Math.PI / 2, 0, 0, 0x9aa4b0),
+        xformGeom(makeWorldChamferedBox(0.024, 0.0032, 0.066, 0.0006), -0.020, 0.042, -0.148, 0, 0, 0, FLETCH),
+        xformGeom(makeWorldChamferedBox(0.0032, 0.024, 0.066, 0.0006), -0.020, 0.042, -0.148, 0, 0, 0, FLETCH)
       );
     } else if (weaponId === 'glock17_sup') {
       parts.push(
-        xformGeom(new THREE.BoxGeometry(0.034, 0.040, 0.21), 0, 0.024, 0.06, 0, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.028, 0.024, 0.044), 0, 0.052, -0.005, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.020, 0.015, 0.008), 0, 0.054, 0.012, 0, 0, 0, LENS),
-        xformGeom(new THREE.BoxGeometry(0.032, 0.024, 0.19), 0, -0.006, 0.05, 0, 0, 0, POLYMER),
-        xformGeom(new THREE.CylinderGeometry(0.014, 0.014, 0.08, 8), 0, -0.026, 0.115, Math.PI / 2, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.032, 0.112, 0.046), 0, -0.066, -0.028, -0.26, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.035, 0.020, 0.050), 0, -0.122, -0.044, -0.26, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.014, 0.007, 0.055), 0, -0.038, 0.025, 0, 0, 0, POLYMER),
-        xformGeom(new THREE.CylinderGeometry(0.010, 0.010, 0.03, 8), 0, 0.022, 0.175, Math.PI / 2, 0, 0, BRASS),
-        xformGeom(new THREE.CylinderGeometry(0.0185, 0.0185, 0.19, 10), 0, 0.022, 0.28, Math.PI / 2, 0, 0, DARK_STEEL)
+        // Chamfered beveled steel slide + micro RMR reflex optic & lens
+        xformGeom(makeWorldChamferedBox(0.034, 0.040, 0.212, 0.006), 0, 0.024, 0.06, 0, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.036, 0.022, 0.006, 0.0012), 0, 0.022, -0.02, 0, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.036, 0.022, 0.006, 0.0012), 0, 0.022, -0.008, 0, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.036, 0.022, 0.006, 0.0012), 0, 0.022, 0.004, 0, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.028, 0.024, 0.046, 0.004), 0, 0.052, -0.005, 0, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.020, 0.015, 0.008, 0.0015), 0, 0.054, 0.014, 0, 0, 0, LENS),
+        // Sculpted chamfered polymer frame, under-rail 16-seg weapon light, grip, flared magwell & trigger guard
+        xformGeom(makeWorldChamferedBox(0.032, 0.024, 0.192, 0.0045), 0, -0.006, 0.05, 0, 0, 0, POLYMER),
+        xformGeom(new THREE.CylinderGeometry(0.014, 0.014, 0.082, 16), 0, -0.026, 0.115, Math.PI / 2, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.011, 0.011, 0.004, 14), 0, -0.026, 0.157, Math.PI / 2, 0, 0, LENS),
+        xformGeom(makeWorldChamferedBox(0.032, 0.112, 0.046, 0.007), 0, -0.066, -0.028, -0.26, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.036, 0.020, 0.052, 0.0045), 0, -0.122, -0.044, -0.26, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.014, 0.007, 0.056, 0.002), 0, -0.038, 0.025, 0, 0, 0, POLYMER),
+        // Smooth 14-seg threaded brass barrel collar + 16-seg knurled cylindrical tactical suppressor!
+        xformGeom(new THREE.CylinderGeometry(0.010, 0.010, 0.032, 14), 0, 0.022, 0.175, Math.PI / 2, 0, 0, BRASS),
+        xformGeom(
+          makeWorldLathePart(
+            [
+              [0.012, -0.096],
+              [0.0192, -0.092],
+              [0.0192, -0.068],
+              [0.018, -0.064],
+              [0.0185, 0.065],
+              [0.0194, 0.069],
+              [0.019, 0.09],
+              [0.013, 0.096]
+            ],
+            16
+          ),
+          0,
+          0.022,
+          0.282,
+          Math.PI / 2,
+          0,
+          0,
+          MATTE_BLACK
+        )
       );
     } else if (weaponId === 'remington_700') {
       parts.push(
-        xformGeom(new THREE.BoxGeometry(0.052, 0.064, 0.48), 0, -0.012, 0.12, 0, 0, 0, OD_CHASSIS),
-        xformGeom(new THREE.BoxGeometry(0.046, 0.095, 0.26), 0, -0.026, -0.24, 0.04, 0, 0, OD_CHASSIS),
-        xformGeom(new THREE.BoxGeometry(0.042, 0.032, 0.13), 0, 0.032, -0.23, 0, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.048, 0.112, 0.024), 0, -0.032, -0.375, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.034, 0.105, 0.046), 0, -0.086, -0.08, -0.28, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.032, 0.095, 0.086), 0, -0.080, 0.075, 0.05, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 10), 0, 0.024, 0.04, Math.PI / 2, 0, 0, STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.007, 0.007, 0.065, 6), -0.034, 0.018, -0.03, 0, 0, 1.15, 0x8d959e),
-        xformGeom(new THREE.SphereGeometry(0.014, 8, 6), -0.064, 0.004, -0.03, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.013, 0.017, 0.68, 10), 0, 0.026, 0.56, Math.PI / 2, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.034, 0.026, 0.080), 0, 0.026, 0.92, 0, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.042, 0.024, 0.044), 0, -0.052, 0.34, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 6), -0.026, -0.058, 0.44, Math.PI / 2, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 6), 0.026, -0.058, 0.44, Math.PI / 2, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.026, 0.038, 0.022), 0, 0.058, -0.02, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.026, 0.038, 0.022), 0, 0.058, 0.13, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.019, 0.019, 0.26, 10), 0, 0.088, 0.05, Math.PI / 2, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.030, 0.021, 0.11, 10), 0, 0.088, 0.22, Math.PI / 2, 0, 0, STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.024, 0.020, 0.075, 10), 0, 0.088, -0.11, Math.PI / 2, 0, 0, STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.011, 0.011, 0.022, 8), 0, 0.114, 0.055, 0, 0, 0, BRASS),
-        xformGeom(new THREE.CylinderGeometry(0.025, 0.025, 0.008, 10), 0, 0.088, 0.275, Math.PI / 2, 0, 0, LENS)
+        // Sculpted OD tactical chassis forend, buttstock, cheek riser, rubber buttpad, pistol grip & box mag
+        xformGeom(makeWorldChamferedBox(0.052, 0.064, 0.484, 0.009), 0, -0.012, 0.12, 0, 0, 0, OD_CHASSIS),
+        xformGeom(makeWorldChamferedBox(0.046, 0.095, 0.264, 0.009), 0, -0.026, -0.24, 0.04, 0, 0, OD_CHASSIS),
+        xformGeom(makeWorldChamferedBox(0.042, 0.032, 0.134, 0.007), 0, 0.032, -0.23, 0, 0, 0, FDE),
+        xformGeom(makeWorldChamferedBox(0.048, 0.112, 0.024, 0.005), 0, -0.032, -0.375, 0, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.034, 0.105, 0.046, 0.007), 0, -0.086, -0.08, -0.28, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.032, 0.095, 0.086, 0.005), 0, -0.080, 0.075, 0.05, 0, 0, DARK_STEEL),
+        // Smooth 16-seg cylindrical action receiver + swept bolt handle & 14-seg tactical bolt knob
+        xformGeom(new THREE.CylinderGeometry(0.022, 0.022, 0.24, 16), 0, 0.024, 0.04, Math.PI / 2, 0, 0, STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.007, 0.007, 0.065, 14), -0.034, 0.018, -0.03, 0, 0, 1.15, 0x8d959e),
+        xformGeom(new THREE.SphereGeometry(0.014, 14, 12), -0.064, 0.004, -0.03, 0, 0, 0, MATTE_BLACK),
+        // Smooth 16-seg heavy tapered barrel + chamfered chambered tactical muzzle brake
+        xformGeom(new THREE.CylinderGeometry(0.013, 0.0175, 0.68, 16), 0, 0.026, 0.56, Math.PI / 2, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.034, 0.026, 0.082, 0.005), 0, 0.026, 0.92, 0, 0, 0, STEEL),
+        // Folded twin 14-seg tactical bipod legs + mount block
+        xformGeom(makeWorldChamferedBox(0.042, 0.024, 0.044, 0.004), 0, -0.052, 0.34, 0, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.008, 0.0085, 0.22, 14), -0.026, -0.058, 0.44, Math.PI / 2, 0, 0, MATTE_BLACK),
+        xformGeom(new THREE.CylinderGeometry(0.008, 0.0085, 0.22, 14), 0.026, -0.058, 0.44, Math.PI / 2, 0, 0, MATTE_BLACK),
+        // Chamfered dual scope rings + smooth 16-seg Lathe telescopic sniper scope + brass turrets + sapphire objective lens
+        xformGeom(makeWorldChamferedBox(0.028, 0.038, 0.024, 0.004), 0, 0.058, -0.02, 0, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.028, 0.038, 0.024, 0.004), 0, 0.058, 0.13, 0, 0, 0, MATTE_BLACK),
+        xformGeom(
+          makeWorldLathePart(
+            [
+              [0.0245, -0.215],
+              [0.0245, -0.155],
+              [0.0195, -0.13],
+              [0.0195, 0.075],
+              [0.023, 0.095],
+              [0.0305, 0.145],
+              [0.031, 0.205],
+              [0.026, 0.21]
+            ],
+            16
+          ),
+          0,
+          0.088,
+          0.068,
+          Math.PI / 2,
+          0,
+          0,
+          DARK_STEEL
+        ),
+        xformGeom(new THREE.CylinderGeometry(0.011, 0.011, 0.022, 14), 0, 0.114, 0.055, 0, 0, 0, BRASS),
+        xformGeom(new THREE.CylinderGeometry(0.0095, 0.0095, 0.020, 14), -0.026, 0.088, 0.055, 0, 0, Math.PI / 2, DARK_STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.0255, 0.0255, 0.008, 16), 0, 0.088, 0.278, Math.PI / 2, 0, 0, LENS)
       );
     } else if (weaponId === 'vector_45') {
-      // Iconic 1-DC merged KRISS Vector .45 ACP (tall monolithic upper, angled Super-V counterweight lower,
-      // forward-canted extended .45 stick mag, low-bore shrouded barrel & compact folding stock)
+      // Iconic 1-DC merged KRISS Vector .45 ACP (chamfered monolithic upper, angled Super-V counterweight lower,
+      // forward-canted extended .45 stick mag, shrouded 16-seg integral suppressor & folding skeleton stock)
       const VECTOR_TAN = 0x9b8a6f;
       parts.push(
-        // Tall monolithic upper receiver + top Picatinny rail
-        xformGeom(new THREE.BoxGeometry(0.05, 0.052, 0.30), 0, 0.020, 0.05, 0, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.026, 0.008, 0.29), 0, 0.048, 0.05, 0, 0, 0, DARK_STEEL),
-        // Signature deep angled vertical Super-V lower housing / recoil block ahead of trigger!
-        xformGeom(new THREE.BoxGeometry(0.046, 0.112, 0.128), 0, -0.048, 0.135, 0.16, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.052, 0.048, 0.095), 0, -0.034, 0.135, 0.16, 0, 0, VECTOR_TAN),
-        // Forward shroud & ergonomic support foregrip section (aligns cleanly with Mixamo left support hand at z~0.23!)
-        xformGeom(new THREE.BoxGeometry(0.044, 0.068, 0.115), 0, -0.020, 0.235, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.028, 0.068, 0.036), 0, -0.068, 0.235, 0.18, 0, 0, POLYMER),
-        // Low-axis barrel + iconic rectangular CRB/Osprey shroud-suppressor
-        xformGeom(new THREE.BoxGeometry(0.036, 0.042, 0.155), 0, -0.016, 0.360, 0, 0, 0, DARK_STEEL),
-        // Left-side charging handle
-        xformGeom(new THREE.BoxGeometry(0.020, 0.016, 0.038), 0.032, 0.022, 0.155, 0, 0, 0, POLYMER),
-        // Signature extended forward-angled .45 ACP stick magazine
-        xformGeom(new THREE.BoxGeometry(0.024, 0.175, 0.040), 0, -0.172, 0.158, 0.22, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.028, 0.022, 0.046), 0, -0.260, 0.178, 0.22, 0, 0, POLYMER),
+        // Chamfered monolithic upper receiver + top Picatinny rail spine
+        xformGeom(makeWorldChamferedBox(0.05, 0.052, 0.302, 0.007), 0, 0.020, 0.05, 0, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.026, 0.008, 0.29, 0.002), 0, 0.048, 0.05, 0, 0, 0, DARK_STEEL),
+        // Signature chamfered angled vertical Super-V lower housing / recoil counterweight block
+        xformGeom(makeWorldChamferedBox(0.046, 0.112, 0.128, 0.0075), 0, -0.048, 0.135, 0.16, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.052, 0.048, 0.096, 0.0055), 0, -0.034, 0.135, 0.16, 0, 0, VECTOR_TAN),
+        // Forward ventilated shroud & angled support foregrip (aligns cleanly with Mixamo left support hand at z~0.23!)
+        xformGeom(makeWorldChamferedBox(0.044, 0.068, 0.115, 0.007), 0, -0.020, 0.235, 0, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.028, 0.068, 0.036, 0.006), 0, -0.068, 0.235, 0.18, 0, 0, POLYMER),
+        // Low-axis smooth 16-seg integral cylindrical suppressor + knurled collar
+        xformGeom(
+          makeWorldLathePart(
+            [
+              [0.015, -0.078],
+              [0.0195, -0.074],
+              [0.0195, -0.05],
+              [0.0185, -0.046],
+              [0.0185, 0.056],
+              [0.0195, 0.06],
+              [0.0185, 0.074],
+              [0.012, 0.078]
+            ],
+            16
+          ),
+          0,
+          -0.016,
+          0.362,
+          Math.PI / 2,
+          0,
+          0,
+          MATTE_BLACK
+        ),
+        // Left-side folding charging handle
+        xformGeom(makeWorldChamferedBox(0.020, 0.016, 0.038, 0.0035), 0.032, 0.022, 0.155, 0, 0, 0, POLYMER),
+        // Signature chamfered extended forward-angled .45 ACP stick magazine + bumper pad
+        xformGeom(makeWorldChamferedBox(0.024, 0.175, 0.040, 0.004), 0, -0.172, 0.158, 0.22, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.029, 0.024, 0.048, 0.0045), 0, -0.260, 0.178, 0.22, 0, 0, MATTE_BLACK),
         // High rear pistol grip (centered cleanly on FIREARM_SOCKET_POS right palm!) + trigger guard
-        xformGeom(new THREE.BoxGeometry(0.034, 0.104, 0.044), 0, -0.072, -0.068, -0.28, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.016, 0.008, 0.090), 0, -0.056, 0.015, 0, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.034, 0.104, 0.044, 0.007), 0, -0.072, -0.068, -0.28, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.016, 0.008, 0.090, 0.002), 0, -0.056, 0.015, 0, 0, 0, POLYMER),
         // Compact KRISS folding side-hinge skeletal stock
-        xformGeom(new THREE.BoxGeometry(0.048, 0.050, 0.036), 0, 0.016, -0.115, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.020, 0.018, 0.185), 0, 0.028, -0.210, 0, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.016, 0.014, 0.185), 0, -0.016, -0.210, 0.14, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.040, 0.102, 0.028), 0, 0.004, -0.305, 0, 0, 0, DARK_STEEL),
-        // Compact low-profile open micro-reflex red-dot sight on top rail
-        xformGeom(new THREE.BoxGeometry(0.034, 0.032, 0.056), 0, 0.068, 0.025, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.024, 0.018, 0.010), 0, 0.071, 0.046, 0, 0, 0, LENS)
+        xformGeom(makeWorldChamferedBox(0.048, 0.050, 0.036, 0.006), 0, 0.016, -0.115, 0, 0, 0, MATTE_BLACK),
+        xformGeom(new THREE.CylinderGeometry(0.008, 0.008, 0.048, 14), -0.026, 0.016, -0.118, 0, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.020, 0.018, 0.185, 0.004), 0, 0.028, -0.210, 0, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.016, 0.014, 0.185, 0.0035), 0, -0.016, -0.210, 0.14, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.040, 0.102, 0.028, 0.006), 0, 0.004, -0.305, 0, 0, 0, MATTE_BLACK),
+        // Beveled low-profile open micro-reflex red-dot sight on top rail
+        xformGeom(makeWorldChamferedBox(0.034, 0.032, 0.056, 0.005), 0, 0.068, 0.025, 0, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.024, 0.018, 0.010, 0.002), 0, 0.071, 0.048, 0, 0, 0, LENS)
       );
     } else {
+      // HK MP5A3 SMG — Chamfered stamped steel receiver, 16-seg tubular cocking tube, compact suppressor,
+      // 20-seg hooded front sight, rear drum diopter, curved 3-seg banana mag & twin-rod A3 stock!
       parts.push(
-        xformGeom(new THREE.BoxGeometry(0.048, 0.068, 0.28), 0, 0.008, 0.03, 0, 0, 0, STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.014, 0.014, 0.24, 8), 0, 0.042, 0.20, Math.PI / 2, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.006, 0.006, 0.045, 6), 0.026, 0.048, 0.25, 0, 0, -0.75, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.050, 0.052, 0.18), 0, -0.002, 0.24, -0.08, 0, 0, POLYMER),
-        xformGeom(new THREE.CylinderGeometry(0.012, 0.012, 0.18, 8), 0, 0.010, 0.36, Math.PI / 2, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.TorusGeometry(0.016, 0.004, 6, 10), 0, 0.054, 0.34, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.024, 0.105, 0.038), 0, -0.075, 0.105, 0.16, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.023, 0.100, 0.036), 0, -0.160, 0.132, 0.36, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.034, 0.102, 0.044), 0, -0.076, -0.068, -0.28, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.052, 0.064, 0.042), 0, 0.008, -0.125, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.006, 0.006, 0.20, 6), -0.024, 0.014, -0.22, Math.PI / 2, 0, 0, STEEL),
-        xformGeom(new THREE.CylinderGeometry(0.006, 0.006, 0.20, 6), 0.024, 0.014, -0.22, Math.PI / 2, 0, 0, STEEL),
-        xformGeom(new THREE.BoxGeometry(0.042, 0.104, 0.030), 0, -0.010, -0.32, 0, 0, 0, POLYMER),
-        xformGeom(new THREE.BoxGeometry(0.034, 0.034, 0.064), 0, 0.062, 0.02, 0, 0, 0, DARK_STEEL),
-        xformGeom(new THREE.BoxGeometry(0.024, 0.020, 0.010), 0, 0.065, 0.046, 0, 0, 0, LENS)
+        xformGeom(makeWorldChamferedBox(0.048, 0.068, 0.282, 0.0075), 0, 0.008, 0.03, 0, 0, 0, STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.014, 0.014, 0.24, 16), 0, 0.042, 0.20, Math.PI / 2, 0, 0, DARK_STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.0065, 0.0065, 0.046, 14), 0.026, 0.048, 0.25, 0, 0, -0.75, POLYMER),
+        // Sloped triangular tropical polymer forend
+        xformGeom(makeWorldChamferedBox(0.052, 0.052, 0.184, 0.011), 0, -0.002, 0.24, -0.08, 0, 0, POLYMER),
+        // Smooth 16-seg barrel + tri-lug compact suppressor/flash-hider
+        xformGeom(new THREE.CylinderGeometry(0.012, 0.012, 0.16, 16), 0, 0.010, 0.34, Math.PI / 2, 0, 0, DARK_STEEL),
+        xformGeom(
+          makeWorldLathePart(
+            [
+              [0.013, -0.046],
+              [0.0185, -0.04],
+              [0.0185, 0.038],
+              [0.013, 0.046]
+            ],
+            16
+          ),
+          0,
+          0.010,
+          0.41,
+          Math.PI / 2,
+          0,
+          0,
+          MATTE_BLACK
+        ),
+        // Iconic 20-seg hooded circular front sight & 16-seg rotary drum rear diopter
+        xformGeom(new THREE.TorusGeometry(0.016, 0.0038, 8, 20), 0, 0.054, 0.34, 0, 0, 0, MATTE_BLACK),
+        xformGeom(new THREE.CylinderGeometry(0.011, 0.011, 0.015, 16), 0, 0.048, -0.068, 0.35, 0, 0, MATTE_BLACK),
+        // Smooth 3-segment curved chamfered 30-rd banana magazine + floorplate
+        xformGeom(makeWorldChamferedBox(0.024, 0.075, 0.038, 0.004), 0, -0.062, 0.100, 0.14, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.0235, 0.072, 0.037, 0.004), 0, -0.125, 0.118, 0.28, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.023, 0.068, 0.036, 0.004), 0, -0.180, 0.144, 0.42, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.028, 0.012, 0.042, 0.003), 0, -0.212, 0.158, 0.42, 0, 0, MATTE_BLACK),
+        // Ergonomic SEF pistol grip + retractable A3 twin 14-seg steel stock rods + contoured buttpad
+        xformGeom(makeWorldChamferedBox(0.034, 0.102, 0.044, 0.007), 0, -0.076, -0.068, -0.28, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.052, 0.064, 0.044, 0.007), 0, 0.008, -0.125, 0, 0, 0, MATTE_BLACK),
+        xformGeom(new THREE.CylinderGeometry(0.006, 0.006, 0.20, 14), -0.024, 0.014, -0.22, Math.PI / 2, 0, 0, STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.006, 0.006, 0.20, 14), 0.024, 0.014, -0.22, Math.PI / 2, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.042, 0.104, 0.032, 0.007), 0, -0.010, -0.32, 0, 0, 0, POLYMER),
+        // Beveled micro-reflex red-dot optic + sapphire lens
+        xformGeom(makeWorldChamferedBox(0.034, 0.034, 0.064, 0.005), 0, 0.062, 0.02, 0, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.024, 0.020, 0.010, 0.002), 0, 0.065, 0.048, 0, 0, 0, LENS)
       );
     }
 
@@ -2544,6 +2928,7 @@ export class AssetLoader {
     this.sharedLaserGeom.dispose();
     this.sharedLaserMat.dispose();
     this.weaponSurfaceTex.dispose();
+    this.weaponNormalTex.dispose();
     this.ktx2Loader.dispose();
   }
 }
