@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.FalsePositive" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/fp_bg</item>
+        <item name="android:colorBackground">@color/fp_bg</item>
+        <item name="android:statusBarColor">@color/fp_bg</item>
+        <item name="android:navigationBarColor">@color/fp_bg</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+</resources>

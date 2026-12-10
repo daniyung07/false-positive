@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fp_bg">#0B0E11</color>
+    <color name="fp_accent_red">#E03C32</color>
+    <color name="fp_accent_amber">#E2A43B</color>
+</resources>

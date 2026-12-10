@@ -8,7 +8,8 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --port 4173 --host"
+    "preview": "vite preview --port 4173 --host",
+    "apk": "bash scripts/build-apk.sh"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

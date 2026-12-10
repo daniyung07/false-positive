@@ -6,3 +6,13 @@ dist/
 .env
 .env.local
 .DS_Store
+*.apk
+*.aab
+*.jks
+*.keystore
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/www/
+
