@@ -1505,11 +1505,6 @@ export function buildDetailedFpsViewmodel(
   muzzleFlash.add(flashMesh);
   weaponGroup.add(muzzleFlash);
 
-  const muzzleLight = new THREE.PointLight(0xffb44c, 0, 12, 1.5);
-  muzzleLight.position.set(0, muzzleY + 0.04, muzzleZ + 0.1);
-  muzzleLight.castShadow = false;
-  weaponGroup.add(muzzleLight);
-
   let flashTimer = 0;
   let kickZ = 0;
   let kickRotX = 0;
@@ -1561,15 +1556,6 @@ export function buildDetailedFpsViewmodel(
       intensity;
     muzzleFlash.scale.setScalar(sc);
     muzzleFlash.rotation.z = Math.random() * Math.PI * 2;
-    muzzleLight.intensity = hasFlash
-      ? (weaponId === 'benelli_m4'
-          ? 6.8
-          : weaponId === 'glock17_sup'
-          ? 1.0
-          : weaponId === 'vector_45'
-          ? 3.2
-          : 4.8) * intensity
-      : 0;
     kickZ = Math.min(
       0.085,
       kickZ +
@@ -1628,12 +1614,10 @@ export function buildDetailedFpsViewmodel(
     ) => {
       if (flashTimer > 0) {
         flashTimer -= dt;
-        muzzleLight.intensity = Math.max(0, muzzleLight.intensity * (1 - Math.min(1, dt * 22)));
         const fadeRatio = Math.max(0.35, flashTimer / 0.082);
         muzzleFlash.scale.multiplyScalar(0.92 + 0.08 * fadeRatio);
         if (flashTimer <= 0) {
           muzzleFlash.visible = false;
-          muzzleLight.intensity = 0;
         }
       }
 

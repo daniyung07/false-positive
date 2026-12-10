@@ -37,12 +37,12 @@
       "introBeats": [
         {
           "atSec": 0.0,
-          "speaker": "AEGIS INTERCOM",
-          "clipId": "aegis_ch1",
-          "line": "Ward 5 lockdown engaged. Stage-2 carrier detected. Sealing all bulkheads — Purge sterilization team inbound."
+          "speaker": "DR. VOSS · RADIO",
+          "clipId": "voss_ch1",
+          "line": "Encrypted band — you're immune, it's a false positive! Hack the Nurse Console, throw an emergency breaker, and blow the East Gate to Sector 7!"
         },
         {
-          "atSec": 4.2,
+          "atSec": 8.0,
           "speaker": "DR. VOSS · RADIO",
           "clipId": "voss_ch1",
           "line": "Encrypted band — you're immune, it's a false positive! Hack the Nurse Console, throw an emergency breaker, and blow the East Gate to Sector 7!"
@@ -71,12 +71,12 @@
       "introBeats": [
         {
           "atSec": 0.0,
-          "speaker": "PURGE RADIO · INTERCEPT",
-          "clipId": "aegis_ch2",
-          "line": "Sweep-2 alert! Ward 5 fugitive confirmed in Sector 7 Switchyard. Seal the Freight Spur — shoot on sight!"
+          "speaker": "DR. VOSS · RADIO",
+          "clipId": "voss_ch2",
+          "line": "Purge troopers and Infected are tearing into each other across the tracks! Sabotage the Yellow Zone Bio-Scanner Relay and pull my Bio-Drive from Red Freight Depot!"
         },
         {
-          "atSec": 4.2,
+          "atSec": 8.0,
           "speaker": "DR. VOSS · RADIO",
           "clipId": "voss_ch2",
           "line": "Purge troopers and Infected are tearing into each other across the tracks! Sabotage the Yellow Zone Bio-Scanner Relay and pull my Bio-Drive from Red Freight Depot!"
@@ -105,12 +105,12 @@
       "introBeats": [
         {
           "atSec": 0.0,
-          "speaker": "COMMANDER VANCE · PA",
-          "clipId": "aegis_ch3",
-          "line": "No carrier leaves Sektor-9 alive. Hold both catwalk jammers until dawn firebombing wipes this valley to ash!"
+          "speaker": "EVAC-09 PILOT · RADIO",
+          "clipId": "pilot_inbound",
+          "line": "EVAC-09 circling blind above the smoke! Climb the steel ramps to North and South Catwalks, smash BOTH Signal Jammers, and pop the helipad flare!"
         },
         {
-          "atSec": 4.2,
+          "atSec": 8.0,
           "speaker": "EVAC-09 PILOT · RADIO",
           "clipId": "pilot_inbound",
           "line": "EVAC-09 circling blind above the smoke! Climb the steel ramps to North and South Catwalks, smash BOTH Signal Jammers, and pop the helipad flare!"

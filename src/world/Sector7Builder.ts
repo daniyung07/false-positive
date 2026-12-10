@@ -2368,12 +2368,6 @@ function buildUH60Helicopter(
   hull.castShadow = true;
   g.add(hull);
 
-  // Non-shadow cabin ambient PointLight (0 DC)
-  const cabinLight = new THREE.PointLight(0xff8438, 4.5, 18, 1.4);
-  cabinLight.position.set(0, 1.35, -0.4);
-  cabinLight.castShadow = false;
-  g.add(cabinLight);
-
   // Kept for backward-compatible ArenaChopper contract (drives pooled tail strobe scale in animateEnvironment)
   const strobeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 1.0 }));
 

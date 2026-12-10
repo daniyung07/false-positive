@@ -471,23 +471,13 @@ async function bootstrap(): Promise<void> {
       `${survivorId}_ch2`,
       `${survivorId}_ch3`,
       `${survivorId}_stake`,
-      'aegis_ch1',
-      'aegis_ch2',
-      'aegis_ch3',
-      'aegis_scanner_alert',
-      'aegis_gate_open',
+      'voss_ch1',
       'voss_ch2',
       'voss_ch3',
       'pilot_inbound',
       'pilot_touchdown',
-      'purge_spot_player',
-      'purge_spot_infected',
-      'purge_flank',
-      'purge_reload',
-      'purge_man_down',
-      'warden_spawn',
-      'warden_overheat',
-      'warden_reinforce'
+      'aegis_gate_open',
+      'aegis_scanner_alert'
     ];
     audio.preloadVoiceClips(clips);
   }

@@ -90,7 +90,9 @@ public class MainActivity extends Activity {
         webView.setHapticFeedbackEnabled(false);
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
-        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        // NOTE: Do NOT call setLayerType(LAYER_TYPE_HARDWARE) — android:hardwareAccelerated="true"
+        // already renders Chromium WebView on GPU; forcing an extra HWUI hardware layer causes a
+        // redundant full-screen FBO copy on every 60fps WebGL frame (major Adreno/Mali bottleneck).
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             // Keep Android System WebView renderer process at top foreground priority
             // so the OS never deprioritizes or throttles game JS/WebGL onto efficiency cores!

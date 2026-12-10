@@ -130,21 +130,26 @@ export class RendererManager {
     this.scene.background = new THREE.Color(ATMOSPHERE_LIGHTING.day.bgHex);
     this.scene.fog = new THREE.FogExp2(ATMOSPHERE_LIGHTING.day.fogHex, ATMOSPHERE_LIGHTING.day.fogDensity);
 
-    // Rich overcast sky/ground ambient bounce so shadowed walls keep architectural detail
+    // Rich overcast sky/ground ambient bounce so shadowed walls keep architectural detail.
+    // On mobile GPUs, fold bounceFill energy directly into HemisphereLight (0 extra direct-light GGX pass per pixel!).
+    const dayHemiIntensity = this.isMobileDevice
+      ? ATMOSPHERE_LIGHTING.day.hemiIntensity + ATMOSPHERE_LIGHTING.day.bounceIntensity * 0.62
+      : ATMOSPHERE_LIGHTING.day.hemiIntensity;
     this.hemiLight = new THREE.HemisphereLight(
       ATMOSPHERE_LIGHTING.day.hemiSky,
       ATMOSPHERE_LIGHTING.day.hemiGround,
-      ATMOSPHERE_LIGHTING.day.hemiIntensity
+      dayHemiIntensity
     );
     this.scene.add(this.hemiLight);
 
-    // Subtle cool opposite sky-fill bounce light (zero shadow cost, kills pure #000000 shadow sides!)
+    // Subtle cool opposite sky-fill bounce light on desktop (disabled on mobile where hemiLight carries its fill)
     this.bounceFill = new THREE.DirectionalLight(
       ATMOSPHERE_LIGHTING.day.bounceColor,
       ATMOSPHERE_LIGHTING.day.bounceIntensity
     );
     this.bounceFill.position.set(-44, 24, -36);
     this.bounceFill.castShadow = false;
+    this.bounceFill.visible = !this.isMobileDevice;
     this.scene.add(this.bounceFill);
 
     // Thermal Guardrail #4: At most ONE shadow-casting DirectionalLight with tight frustum tracking player.
@@ -228,6 +233,7 @@ export class RendererManager {
       const glRenderer = new THREE.WebGLRenderer({
         antialias: !hdCapture,
         powerPreference: this.preset.powerPreference,
+        precision: this.isMobileDevice ? 'mediump' : 'highp',
         stencil: false
       });
       glRenderer.setOpaqueSort((a, b) => {
@@ -306,10 +312,12 @@ export class RendererManager {
 
     this.hemiLight.color.setHex(cfg.hemiSky);
     this.hemiLight.groundColor.setHex(cfg.hemiGround);
-    this.hemiLight.intensity = this.fastRecActive ? cfg.hemiIntensityFastRec : cfg.hemiIntensity;
+    const baseHemi = this.fastRecActive ? cfg.hemiIntensityFastRec : cfg.hemiIntensity;
+    this.hemiLight.intensity = this.isMobileDevice ? baseHemi + cfg.bounceIntensity * 0.62 : baseHemi;
 
     this.bounceFill.color.setHex(cfg.bounceColor);
     this.bounceFill.intensity = cfg.bounceIntensity;
+    this.bounceFill.visible = !this.isMobileDevice;
 
     this.scene.environmentIntensity = cfg.envIntensity;
     this.applyFogAndExposure();

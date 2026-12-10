@@ -53,7 +53,7 @@ type VoiceAudioBridge = Omit<AudioManager, 'speakVoiceLine'> & {
   playRadioChirp?: (style?: 'comms' | 'aegis' | 'overwatch') => void;
 };
 
-const CHAPTER_INTRO_DURATION = 8.6;
+const CHAPTER_INTRO_DURATION = 13.4;
 const GATE_TRANSIT_DURATION = 2.6;
 const GATE_TRANSIT_MIDPOINT = 1.35;
 const ENDING_FLYOUT_DURATION = 5.5;
@@ -267,14 +267,14 @@ export class CinematicDirector {
     this._lookStart.copy(cp.lookTarget);
     this._lookEnd.set(arena.playerSpawn.x + 12, arena.playerSpawn.y + 1.5, arena.playerSpawn.z);
 
-    // Beat 1: External Aegis Intercom / Vance PA / Intercepted Radio alert; Beat 2: Solo survivor internal monologue
+    // Beat 1: Friendly Overwatch / EVAC-09 radio briefing; Beat 2: Solo survivor internal monologue
     const introBeats = chapter?.introBeats ?? [];
-    this.beat1Speaker = introBeats[0]?.speaker ?? 'AEGIS INTERCOM';
+    this.beat1Speaker = introBeats[0]?.speaker ?? 'DR. VOSS · RADIO';
     this.beat1Line =
       introBeats[0]?.line ??
       `Entering ${arena.name}. Containment protocols active — break out alone and reach the East Transit Gate.`;
     this.beat1VoiceRole = resolveBeatVoiceRole(this.beat1Speaker);
-    this.beat1ClipId = introBeats[0]?.clipId ?? `aegis_ch${chClamped}`;
+    this.beat1ClipId = introBeats[0]?.clipId ?? (chClamped === 3 ? 'pilot_inbound' : `voss_ch${chClamped}`);
 
     const chKey = String(chClamped);
     const survivorPrefix = normalizeSurvivorClipPrefix(survivorId);
@@ -285,7 +285,7 @@ export class CinematicDirector {
       'I am on my own in this sector. Keep moving toward the extraction route.';
     this.beat2VoiceRole = resolveSurvivorVoiceRole(survivorId);
     this.beat2ClipId = `${survivorPrefix}_ch${chClamped}`;
-    this.beat2SwitchSec = introBeats[1]?.atSec && introBeats[1].atSec > 1.5 ? introBeats[1].atSec : 4.2;
+    this.beat2SwitchSec = introBeats[1]?.atSec && introBeats[1].atSec > 1.5 ? introBeats[1].atSec : 8.0;
 
     this.state.active = true;
     this.state.kind = 'chapter_intro';

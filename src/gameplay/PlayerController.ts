@@ -201,9 +201,8 @@ export class PlayerController {
   private staggerKickCooldown = 0;
   private readonly _knockVel = new THREE.Vector3();
 
-  // Compound Bow draw-charge state
+  // Compound Bow draw-charge state (strict hold-to-draw, release-only-on-thumb-lift)
   private bowDrawing = false;
-  private bowFullHoldTimer = 0;
   private bowDrawAudioPlayed = false;
 
   // Stride-synced tactical footstep state
@@ -715,7 +714,6 @@ export class PlayerController {
   private resetBowDrawState(): void {
     this.bowCharge = 0;
     this.bowDrawing = false;
-    this.bowFullHoldTimer = 0;
     this.bowDrawAudioPlayed = false;
     this.activeWeaponFpsRig?.setBowCharge(0);
     const bowAction =
@@ -2178,11 +2176,12 @@ export class PlayerController {
   }
 
   /**
-   * Leo "Ghost" Compound Bow draw-charge handler:
-   * - Holding explicit ADS pre-draws the bow string (0..1) with audio creak; tapping Fire releases immediately at current charge!
-   * - Holding Fire (hipfire, ADS, or 1-Tap ADS Fire on touch) draws the bow smoothly while zooming into the open 3-pin sight ring;
-   *   releasing Fire OR holding briefly past full draw fires a crisp precision arrow (up to 1.35x charge bonus!).
-   * - Quick tap-fire still fires cleanly on release so mobile/touch ergonomics remain snappy.
+   * Leo "Ghost" Compound Bow draw-and-release handler:
+   * - Pressing & holding FIRE (hipfire, 1-Tap ADS Fire, or while already scoped in ADS) draws the bowstring
+   *   smoothly to 100% (0.40s) and HOLDS steady indefinitely while the player's thumb remains on the Fire button
+   *   so they can drag-aim cleanly onto moving heads (NEVER fires on press, NEVER auto-releases while held!).
+   * - Arrow releases ONLY when the player lifts their thumb off the Fire button (`!rawFiring && this.bowDrawing`).
+   * - Preserves `effectiveAds` accuracy on the release frame via `oneTapAdsReleaseTimer` or explicit ADS.
    */
   private updateCompoundBowFiring(
     dt: number,
@@ -2208,61 +2207,41 @@ export class PlayerController {
       return;
     }
 
-    const drawRate = 1 / 0.54; // Full draw in 0.54s
+    const drawRate = 1 / 0.4; // Snappy full draw in 0.40s, then holds steady until thumb leaves Fire
 
-    // Explicit ADS pre-draw + instant shot on fire press (does NOT short-circuit 1-Tap ADS hold-to-draw!)
-    if (st.ads && !this.bowDrawing) {
-      if (!this.bowDrawAudioPlayed) {
-        this.audio.playBowDraw();
-        this.bowDrawAudioPlayed = true;
-      }
-      this.bowCharge = Math.min(1.0, this.bowCharge + dt * drawRate);
-      if (st.fireJustPressed) {
-        const charge = this.bowCharge;
-        this.fireWeapon(wState, wSpec, true, physics, input, arena, charge);
-        this.resetBowDrawState();
-        return;
-      }
-    }
-
-    // Hold-fire draw & release (works seamlessly for mouse, gamepad RT, and mobile 1-Tap ADS FIRE+DRAG)
     if (rawFiring) {
+      // Holding Fire (hipfire, 1-Tap ADS Fire, OR scoped ADS): draw string & hold indefinitely until release!
       if (!this.bowDrawing) {
         this.bowDrawing = true;
-        this.bowFullHoldTimer = 0;
         if (!this.bowDrawAudioPlayed) {
           this.audio.playBowDraw();
           this.bowDrawAudioPlayed = true;
         }
-        // Start with small base charge so quick taps feel crisp
-        this.bowCharge = Math.max(this.bowCharge, 0.12);
+        this.bowCharge = Math.max(this.bowCharge, 0.18);
       } else {
         this.bowCharge = Math.min(1.0, this.bowCharge + dt * drawRate);
-        if (this.bowCharge >= 0.999) {
-          this.bowFullHoldTimer += dt;
-          // Auto-release after holding full draw briefly (great for touch/gamepad ergonomics!)
-          if (this.bowFullHoldTimer >= 0.34) {
-            const charge = this.bowCharge;
-            this.fireWeapon(wState, wSpec, effectiveAds, physics, input, arena, charge);
-            this.resetBowDrawState();
-            return;
-          }
-        }
       }
-    } else if (this.bowDrawing) {
-      // Released trigger -> fire precision arrow at accumulated draw charge!
+      return;
+    }
+
+    if (this.bowDrawing) {
+      // Thumb left the Fire button -> release precision arrow immediately at accumulated draw charge!
       const charge = this.bowCharge;
       this.fireWeapon(wState, wSpec, effectiveAds, physics, input, arena, charge);
       this.resetBowDrawState();
       return;
-    } else if (st.fireJustPressed) {
-      // Crisp single-frame tap-fire (touch ergonomics / synthetic quick-tap)
-      this.fireWeapon(wState, wSpec, effectiveAds, physics, input, arena, Math.max(0.15, this.bowCharge));
+    }
+
+    if (st.fireJustPressed) {
+      // Single-frame tap-and-release edge case (pressed & released between two animation frames)
+      this.fireWeapon(wState, wSpec, effectiveAds, physics, input, arena, Math.max(0.22, this.bowCharge));
       this.resetBowDrawState();
       return;
-    } else if (!st.ads && this.bowCharge > 0) {
-      // Smoothly let down bowstring if player cancels ADS without firing
-      this.bowCharge = Math.max(0, this.bowCharge - dt * 2.8);
+    }
+
+    if (this.bowCharge > 0) {
+      // Smoothly relax bowstring when neither drawing nor firing
+      this.bowCharge = Math.max(0, this.bowCharge - dt * 3.0);
       if (this.bowCharge <= 0.01) {
         this.bowCharge = 0;
         this.bowDrawAudioPlayed = false;
@@ -2765,7 +2744,7 @@ export class PlayerController {
     }
 
     const bowChargeTighten = wSpec.id === 'compound_bow' ? 1 - bowCharge * 0.55 : 1.0;
-    const bowChargeDamageMult = wSpec.id === 'compound_bow' ? 1.0 + bowCharge * 0.35 : 1.0;
+    const bowChargeDamageMult = wSpec.id === 'compound_bow' ? 1.0 + bowCharge * 0.4 : 1.0;
     const shotDamageMult =
       bowChargeDamageMult *
       this.getOverclockDamageMult() *
@@ -2876,8 +2855,8 @@ export class PlayerController {
           anyKill = true;
           if (isHeadshot) anyHeadKill = true;
           this.emitCombatKill(hitActor, isHeadshot);
-          // Automatic +1 arrow recovery on Compound Bow kills within 22m so archers never run dry!
-          if (wSpec.id === 'compound_bow' && bestDist <= 22.0 && wState.reserve < effectiveMaxReserve) {
+          // Automatic +1 arrow recovery on Compound Bow kills within 30m so archers stay lethal!
+          if (wSpec.id === 'compound_bow' && bestDist <= 30.0 && wState.reserve < effectiveMaxReserve) {
             wState.reserve = Math.min(effectiveMaxReserve, wState.reserve + 1);
             this.onStatusToast?.('+1 ARROW RECOVERED');
           }
