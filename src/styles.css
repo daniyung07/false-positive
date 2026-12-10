@@ -723,13 +723,15 @@ body.cinematic-active #hud {
   align-items: flex-start;
   justify-content: center;
   color: var(--wp-color);
-  filter: drop-shadow(0 0 5px var(--wp-color));
   pointer-events: none;
 }
 .wp-arrow svg {
   width: 14px;
   height: 9px;
   transform: translateY(-8px);
+  stroke: rgba(5, 10, 16, 0.88);
+  stroke-width: 1.6;
+  paint-order: stroke fill;
 }
 .world-waypoint.offscreen .wp-arrow {
   display: flex;
@@ -742,7 +744,6 @@ body.cinematic-active #hud {
   display: flex;
   align-items: center;
   justify-content: center;
-  filter: drop-shadow(0 0 6px var(--wp-color)) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.92));
 }
 .wp-diamond-svg {
   width: 100%;
@@ -750,9 +751,9 @@ body.cinematic-active #hud {
   display: block;
 }
 .wp-diamond-outer {
-  fill: rgba(7, 12, 18, 0.72);
+  fill: rgba(5, 10, 16, 0.88);
   stroke: var(--wp-color);
-  stroke-width: 2.2;
+  stroke-width: 2.5;
 }
 .wp-diamond-inner {
   fill: var(--wp-color);
@@ -1010,19 +1011,18 @@ body.cinematic-active #hud {
   width: 100%;
   height: 100%;
   display: block;
-  filter: drop-shadow(0 0 7px var(--wedge-glow));
 }
 .dmg-wedge-arc {
   fill: var(--wedge-color);
-  fill-opacity: 0.86;
-  stroke: rgba(255, 255, 255, 0.28);
-  stroke-width: 0.8;
+  fill-opacity: 0.94;
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1.1;
 }
 .dmg-wedge-tip {
   fill: #ffffff;
-  fill-opacity: 0.92;
+  fill-opacity: 0.98;
   stroke: var(--wedge-color);
-  stroke-width: 1.2;
+  stroke-width: 1.4;
 }
 
 #hitmarker {
@@ -2847,7 +2847,6 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
   height: 20px;
   flex-shrink: 0;
   pointer-events: none;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
 }
 .tc-label {
   font-family: var(--font-mono);

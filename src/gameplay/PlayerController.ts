@@ -145,6 +145,8 @@ export class PlayerController {
   public actor: CombatActor;
   public rigged: RiggedActorInstance | null = null;
   public flashlight: THREE.SpotLight;
+  public flashlightBeamMesh: THREE.Mesh;
+  private flashlightNightMode = false;
 
   private scene: THREE.Scene;
   private assets: AssetLoader;
@@ -375,11 +377,44 @@ export class PlayerController {
     ];
     this.syncActiveWeaponAdsFov(this.currentWeaponSpec);
 
-    // Tactical weapon-mounted flashlight (castShadow = false to honor 1-shadow-light thermal rule)
-    this.flashlight = new THREE.SpotLight(0xeef6ff, 12.0, 34, Math.PI * 0.22, 0.55, 1.4);
+    // Tactical weapon-mounted flashlight (castShadow = false; .visible starts false -> NUM_SPOT_LIGHTS=0 in Daytime!)
+    this.flashlight = new THREE.SpotLight(0xeef6ff, 0.0, 34, Math.PI * 0.22, 0.55, 1.4);
     this.flashlight.castShadow = false;
+    this.flashlight.visible = false;
     this.scene.add(this.flashlight);
     this.scene.add(this.flashlight.target);
+
+    // Lightweight additive volumetric beam cone for Daytime flashlight toggles (0 SpotLight recompiles, 0 ALU overhead!)
+    const beamLen = 7.5;
+    const beamGeom = new THREE.ConeGeometry(1.15, beamLen, 12, 4, true);
+    beamGeom.translate(0, -beamLen * 0.5, 0);
+    beamGeom.rotateX(-Math.PI / 2);
+    const beamPos = beamGeom.getAttribute('position');
+    const beamColors = new Float32Array(beamPos.count * 3);
+    for (let i = 0; i < beamPos.count; i++) {
+      const t = THREE.MathUtils.clamp(beamPos.getZ(i) / beamLen, 0, 1);
+      const fade = Math.pow(1 - t, 1.8) * (0.35 + 0.65 * Math.min(1, t / 0.14));
+      beamColors[i * 3] = fade;
+      beamColors[i * 3 + 1] = fade * 0.98;
+      beamColors[i * 3 + 2] = fade;
+    }
+    beamGeom.setAttribute('color', new THREE.BufferAttribute(beamColors, 3));
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xd8ecff,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.2,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    this.flashlightBeamMesh = new THREE.Mesh(beamGeom, beamMat);
+    this.flashlightBeamMesh.name = 'player_flashlight_beam';
+    this.flashlightBeamMesh.castShadow = false;
+    this.flashlightBeamMesh.receiveShadow = false;
+    this.flashlightBeamMesh.frustumCulled = false;
+    this.flashlightBeamMesh.visible = false;
+    this.scene.add(this.flashlightBeamMesh);
 
     this.actor = {
       id: 'player_immune',
@@ -679,6 +714,7 @@ export class PlayerController {
     if (enabled) {
       // Keep weapon spotlight off under phosphor NVG so Night Stalkers don't blow out bloom
       this.flashlightOn = false;
+      this.syncFlashlightState(this.flashlightNightMode);
     }
     this.onNvgToggle?.(this.nvgActive);
   }
@@ -687,6 +723,27 @@ export class PlayerController {
     this.setNvgActive(!this.nvgActive);
     this.onStatusToast?.(`CBRN THERMAL NVG VISOR ${this.nvgActive ? 'ON' : 'OFF'}`);
     return this.nvgActive;
+  }
+
+  /**
+   * Synchronizes flashlight rendering mode BEFORE `prewarmShaders()` so gameplay flashlight toggles
+   * trigger ZERO GLSL shader recompiles:
+   * - Night mode (`nightMode === true`): `flashlight.visible = true` permanently, modulating `.intensity` only.
+   * - Day mode (`nightMode === false`): `flashlight.visible = false` permanently (`NUM_SPOT_LIGHTS = 0`),
+   *   showing/hiding the lightweight additive `flashlightBeamMesh` cone instead.
+   */
+  public syncFlashlightState(nightMode: boolean): void {
+    this.flashlightNightMode = nightMode;
+    const activeFlash = this.flashlightOn && this.alive && !this.cameraCtrl.showcaseMode;
+    if (nightMode) {
+      this.flashlight.visible = true;
+      this.flashlight.intensity = activeFlash ? 14.0 : 0.0;
+      this.flashlightBeamMesh.visible = false;
+    } else {
+      this.flashlight.visible = false;
+      this.flashlight.intensity = 0.0;
+      this.flashlightBeamMesh.visible = activeFlash;
+    }
   }
 
   /**
@@ -1096,6 +1153,7 @@ export class PlayerController {
   public setShowcaseMode(active: boolean): void {
     this.cameraCtrl.setShowcaseMode(active);
     this.syncVisibilityForCamera(this.cameraCtrl.mode);
+    this.syncFlashlightState(this.flashlightNightMode);
   }
 
   /**
@@ -1913,8 +1971,11 @@ export class PlayerController {
       this.audio.playReload();
     }
 
-    // 9. Center-Crosshair Target Detection (PlayerController handles unified Touch/Gamepad friction directly to avoid double-damping!)
-    this.aimingAtEnemy = this.checkAimOverEnemy(physics);
+    // 9. Center-Crosshair Target Detection (fps/tps already evaluated at step 5 with identical perspCamera matrixWorld;
+    // run here only for elevated/ortho top-down modes after yaw updates in steps 5–6!)
+    if (this.cameraCtrl.mode !== 'fps' && this.cameraCtrl.mode !== 'tps') {
+      this.aimingAtEnemy = this.checkAimOverEnemy(physics);
+    }
     input.adsFrictionActive = false;
 
     // 10. Firing Weapon & Compound Bow Draw-Charge Feel
@@ -2146,16 +2207,31 @@ export class PlayerController {
       );
     }
 
-    // Update weapon-mounted flashlight
-    this.flashlight.visible = this.flashlightOn;
-    if (this.flashlightOn) {
-      this.flashlight.position.set(this.position.x, this.position.y + 1.48, this.position.z);
-      this.flashlight.target.position.set(
-        this.position.x + this.forward.x * 16,
-        this.position.y + 1.0 + Math.sin(this.cameraCtrl.pitch) * 10,
-        this.position.z + this.forward.z * 16
-      );
-      this.flashlight.target.updateMatrixWorld();
+    // Update weapon-mounted flashlight with ZERO mid-combat GLSL shader recompiles:
+    // - Night mode: SpotLight stays visible=true permanently; only intensity toggles (14.0 vs 0.0).
+    // - Daytime: SpotLight stays visible=false permanently (NUM_SPOT_LIGHTS=0); toggle lightweight beam cone!
+    const activeFlash = this.flashlightOn && this.alive && !this.cameraCtrl.showcaseMode;
+    if (this.flashlightNightMode) {
+      this.flashlight.intensity = activeFlash ? 14.0 : 0.0;
+      this.flashlightBeamMesh.visible = false;
+      if (activeFlash) {
+        this.flashlight.position.set(this.position.x, this.position.y + 1.48, this.position.z);
+        this.flashlight.target.position.set(
+          this.position.x + this.forward.x * 16,
+          this.position.y + 1.0 + Math.sin(this.cameraCtrl.pitch) * 10,
+          this.position.z + this.forward.z * 16
+        );
+        this.flashlight.target.updateMatrixWorld();
+      }
+    } else {
+      this.flashlight.intensity = 0.0;
+      this.flashlightBeamMesh.visible = activeFlash;
+      if (activeFlash) {
+        this.getFlashlightPose(this._aimOrigin, this._aimDir);
+        this.flashlightBeamMesh.position.copy(this._aimOrigin).addScaledVector(this._aimDir, 0.32);
+        this._endPoint.copy(this._aimOrigin).addScaledVector(this._aimDir, 8.0);
+        this.flashlightBeamMesh.lookAt(this._endPoint);
+      }
     }
 
     // 15. Update Active Camera (passing effective survivor + tac_grip adsSpeedMult & effectiveAds!)
@@ -3341,6 +3417,9 @@ export class PlayerController {
     }
     this.scene.remove(this.flashlight);
     this.scene.remove(this.flashlight.target);
+    this.scene.remove(this.flashlightBeamMesh);
+    this.flashlightBeamMesh.geometry.dispose();
+    (this.flashlightBeamMesh.material as THREE.Material).dispose();
     this.factions.unregisterActor(this.actor);
   }
 }

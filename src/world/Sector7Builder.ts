@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { AssetLoader } from '../engine/AssetLoader';
 import type { PhysicsWorld, StaticBoxCollider } from '../engine/PhysicsWorld';
 import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/TSLOcclusion';
+import { createArenaPBRMaterial } from './ArenaMaterials';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import {
   DEFAULT_ARENA_BOUNDS,
@@ -446,46 +447,43 @@ export function buildSector7Arena(
   const woodTex = assets.loadPBRSet('wood', 2, 2);
   const metalTex = assets.loadPBRSet('metal', 3, 2);
 
-  // PBR Materials with ARM packed R=AO, G=Roughness, B=Metalness (+ uv1 generated on all meshes)
+  // PBR Materials with single-fetch ARM (R=AO, G=Roughness, B=Metalness on WebGL2)
   const asphaltMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: asphaltTex.diff,
       normalMap: asphaltTex.nor,
-      roughnessMap: asphaltTex.arm,
-      metalnessMap: asphaltTex.arm,
-      aoMap: asphaltTex.arm,
+      armMap: asphaltTex.arm,
       aoMapIntensity: 0.72,
-      roughness: 0.84,
+      roughness: 0.82,
       metalness: 0.14,
-      color: 0xaab2ba
+      color: 0x909aa4,
+      useNodeMaterials
     })
   );
 
   const gravelMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: gravelTex.diff,
       normalMap: gravelTex.nor,
-      roughnessMap: gravelTex.arm,
-      metalnessMap: gravelTex.arm,
-      aoMap: gravelTex.arm,
+      armMap: gravelTex.arm,
       aoMapIntensity: 0.7,
       roughness: 0.94,
       metalness: 0.08,
-      color: 0x9b9286
+      color: 0x8d8478,
+      useNodeMaterials
     })
   );
 
   const concreteMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: concreteTex.diff,
       normalMap: concreteTex.nor,
-      roughnessMap: concreteTex.arm,
-      metalnessMap: concreteTex.arm,
-      aoMap: concreteTex.arm,
+      armMap: concreteTex.arm,
       aoMapIntensity: 0.72,
       roughness: 0.86,
       metalness: 0.12,
-      color: 0xb2b8bc
+      color: 0x9fa6ac,
+      useNodeMaterials
     })
   );
 
@@ -525,59 +523,55 @@ export function buildSector7Arena(
 
   const railcarTex = trackTex(createRailcarTexture());
   const railcarSteelMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: railcarTex,
       normalMap: corrugatedTex.nor,
       normalScale: new THREE.Vector2(1.25, 1.25),
-      roughnessMap: corrugatedTex.arm,
-      metalnessMap: corrugatedTex.arm,
-      aoMap: corrugatedTex.arm,
+      armMap: corrugatedTex.arm,
       aoMapIntensity: 0.6,
       roughness: 0.76,
       metalness: 0.42,
-      color: 0xffffff
+      color: 0xffffff,
+      useNodeMaterials
     })
   );
 
   const rustSteelMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: rustTex.diff,
       normalMap: rustTex.nor,
-      roughnessMap: rustTex.arm,
-      metalnessMap: rustTex.arm,
-      aoMap: rustTex.arm,
+      armMap: rustTex.arm,
       aoMapIntensity: 0.72,
       roughness: 0.82,
       metalness: 0.62,
-      color: 0xc29e88
+      color: 0xc29e88,
+      useNodeMaterials
     })
   );
 
   const darkSteelMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: metalTex.diff,
       normalMap: metalTex.nor,
-      roughnessMap: metalTex.arm,
-      metalnessMap: metalTex.arm,
-      aoMap: metalTex.arm,
+      armMap: metalTex.arm,
       aoMapIntensity: 0.75,
       roughness: 0.56,
       metalness: 0.78,
-      color: 0x6f7c86
+      color: 0x6f7c86,
+      useNodeMaterials
     })
   );
 
   const woodMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: woodTex.diff,
       normalMap: woodTex.nor,
-      roughnessMap: woodTex.arm,
-      metalnessMap: woodTex.arm,
-      aoMap: woodTex.arm,
+      armMap: woodTex.arm,
       aoMapIntensity: 0.7,
       roughness: 0.9,
       metalness: 0.08,
-      color: 0xa0886d
+      color: 0xa0886d,
+      useNodeMaterials
     })
   );
 

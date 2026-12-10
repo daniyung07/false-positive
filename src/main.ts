@@ -280,7 +280,7 @@ async function bootstrap(): Promise<void> {
   await physics.init();
 
   const nav = new NavMeshManager();
-  const vfx = new VFXPool(rendererMgr.scene);
+  const vfx = new VFXPool(rendererMgr.scene, rendererMgr.isMobileDevice);
   const audio = new AudioManager();
 
   // Deterministic fixed-step video-capture state & audio event log (strictly gated behind fixedStepMode -> zero live overhead!)
@@ -464,14 +464,23 @@ async function bootstrap(): Promise<void> {
     return rawPlayFootstep(surface, sprinting);
   };
 
+  let voicePreloadSeq = 0;
+  let voicePreloadTimer: number | null = null;
   function preloadCoreVoiceClips(survivorId: SurvivorId): void {
     if (!audio.isUnlocked()) return;
-    const clips: VoiceClipId[] = [
-      `${survivorId}_ch1`,
+    const seq = ++voicePreloadSeq;
+    if (voicePreloadTimer !== null) {
+      window.clearTimeout(voicePreloadTimer);
+      voicePreloadTimer = null;
+    }
+
+    // Immediately warm only the 2 opening Chapter 1 clips so Start/Deploy never fires 11+ simultaneous MP3 decodes
+    audio.preloadVoiceClips([`${survivorId}_ch1`, 'voss_ch1']);
+
+    const deferredClips: VoiceClipId[] = [
       `${survivorId}_ch2`,
       `${survivorId}_ch3`,
       `${survivorId}_stake`,
-      'voss_ch1',
       'voss_ch2',
       'voss_ch3',
       'pilot_inbound',
@@ -479,7 +488,20 @@ async function bootstrap(): Promise<void> {
       'aegis_gate_open',
       'aegis_scanner_alert'
     ];
-    audio.preloadVoiceClips(clips);
+    let idx = 0;
+    const stepQueue = (): void => {
+      if (seq !== voicePreloadSeq || idx >= deferredClips.length) {
+        voicePreloadTimer = null;
+        return;
+      }
+      audio.preloadVoiceClips([deferredClips[idx++]]);
+      if (idx < deferredClips.length) {
+        voicePreloadTimer = window.setTimeout(stepQueue, 600);
+      } else {
+        voicePreloadTimer = null;
+      }
+    };
+    voicePreloadTimer = window.setTimeout(stepQueue, 600);
   }
 
   const cinematics = new CinematicDirector(audio);
@@ -612,12 +634,12 @@ async function bootstrap(): Promise<void> {
   let oneTapAdsUserToggled = false;
   let lastSyncedOneTapAds = player.oneTapAdsFire;
 
-  // Non-shadow Deploy-Menu showcase key light (honors 1-shadow-light thermal rule; visible ONLY on deploy turntable!)
-  const turntableSpotlight = new THREE.SpotLight(0xfff1dc, 18.0, 18, Math.PI * 0.24, 0.55, 1.4);
-  turntableSpotlight.castShadow = false;
-  turntableSpotlight.visible = false;
-  rendererMgr.scene.add(turntableSpotlight);
-  rendererMgr.scene.add(turntableSpotlight.target);
+  // Persistent list of idle VFX/beam objects temporarily revealed during shader prewarm (0 mid-combat shader compiles!)
+  const prewarmObjects: THREE.Object3D[] = [...vfx.getOwnedMeshes(), player.flashlightBeamMesh];
+  function prewarmSceneShaders(cam: THREE.Camera): void {
+    player.syncFlashlightState(nightStorm);
+    rendererMgr.prewarmShaders(cam, prewarmObjects);
+  }
 
   // Zero-allocation persistent scratch buffers for per-frame simulation, waypoints, raycasting & QA hooks
   const _camForward = new THREE.Vector3(0, 0, -1);
@@ -757,6 +779,10 @@ async function bootstrap(): Promise<void> {
   function setAppState(next: AppState): void {
     appState = next;
     const isShowcase = next === 'start' || next === 'deploy';
+    rendererMgr.setDeployShowcaseBoost(next === 'deploy');
+    if (next === 'deploy') {
+      rendererMgr.markShadowDirty();
+    }
     player.setShowcaseMode(isShowcase);
     if (isShowcase && player.rigged) {
       assets.restorePreAimPose(player.rigged);
@@ -815,6 +841,7 @@ async function bootstrap(): Promise<void> {
   async function applyLightingMode(isNight: boolean): Promise<void> {
     nightStorm = isNight;
     player.flashlightOn = isNight && !player.elenaNvgActive;
+    player.syncFlashlightState(isNight);
     syncAtmosphereRain(isNight);
     rendererMgr.setNightMode(isNight);
     hud?.setLightingUI(isNight);
@@ -823,14 +850,14 @@ async function bootstrap(): Promise<void> {
       : assets.resolveUrl('assets/hdri/overcast_industrial_courtyard_1k.hdr');
     await rendererMgr.loadEnvironmentHDRI(url, isNight);
     syncAtmosphereRain(nightStorm);
+    if (!arenaSwitchInProgress && activeArena) {
+      prewarmSceneShaders(cameraCtrl.activeCamera);
+    }
   }
 
   function repositionTurntableAnchors(arena: ArenaData): void {
     const padY = arena.getGroundHeight(arena.helipadCenter.x, arena.helipadCenter.z);
     turntableOrigin.set(arena.helipadCenter.x, padY, arena.helipadCenter.z);
-    turntableSpotlight.position.set(turntableOrigin.x + 2.2, turntableOrigin.y + 4.4, turntableOrigin.z + 3.6);
-    turntableSpotlight.target.position.set(turntableOrigin.x, turntableOrigin.y + 1.05, turntableOrigin.z);
-    turntableSpotlight.target.updateMatrixWorld();
 
     _arenaCenter.set(
       (arena.bounds.minX + arena.bounds.maxX) * 0.5,
@@ -951,8 +978,9 @@ async function bootstrap(): Promise<void> {
       activeArena.update(0, timeSec, rendererMgr.isNightMode());
       activeArena.updateVisuals(timeSec, 42, false);
       rendererMgr.syncFastRecMaterials();
+      rendererMgr.markShadowDirty();
       if (!isBoot) {
-        rendererMgr.prewarmShaders(cameraCtrl.perspCamera);
+        prewarmSceneShaders(cameraCtrl.perspCamera);
       }
     } finally {
       arenaSwitchInProgress = false;
@@ -974,7 +1002,8 @@ async function bootstrap(): Promise<void> {
   await mountArena('sector7', { isBoot: true });
   await loadSurvivorSafe(selectedSurvivor, activeArena.playerSpawn);
   player.setGearBuffs(gearBuffs, false);
-  rendererMgr.prewarmShaders(cameraCtrl.perspCamera);
+  rendererMgr.markShadowDirty();
+  prewarmSceneShaders(cameraCtrl.perspCamera);
 
   // Wire combat, destructibles & AI Director callbacks
   zombies.onHitPlayer = (stagger, slowDuration, knockDir) => {
@@ -982,6 +1011,10 @@ async function bootstrap(): Promise<void> {
   };
   player.onCrateDestroyed = (pos) => {
     director.spawnCrateDrop(pos);
+    rendererMgr.markShadowDirty();
+  };
+  player.onBarrelExploded = () => {
+    rendererMgr.markShadowDirty();
   };
 
   // Persistent zero-allocation VFX callbacks (no per-frame arrow closures inside animate/step!)
@@ -1156,6 +1189,7 @@ async function bootstrap(): Promise<void> {
         cameraCtrl.yaw = Math.PI / 2;
         cameraCtrl.pitch = -0.04;
         player.flashlightOn = nightStorm && !player.elenaNvgActive;
+        player.syncFlashlightState(nightStorm);
         if (player.rigged) {
           player.rigged.root.position.copy(player.position);
           player.rigged.root.rotation.set(0, player.yaw, 0);
@@ -1172,7 +1206,8 @@ async function bootstrap(): Promise<void> {
           director.view.score = savedScore;
         }
         rendererMgr.syncFastRecMaterials();
-        rendererMgr.prewarmShaders(cameraCtrl.perspCamera);
+        rendererMgr.markShadowDirty();
+        prewarmSceneShaders(cameraCtrl.perspCamera);
       })();
     };
 
@@ -1654,6 +1689,7 @@ async function bootstrap(): Promise<void> {
       player.resetForMatch(activeArena.playerSpawn);
       player.setGearBuffs(gearBuffs, false);
       player.flashlightOn = nightStorm && !player.elenaNvgActive;
+      player.syncFlashlightState(nightStorm);
       player.yaw = Math.PI / 2;
       cameraCtrl.yaw = Math.PI / 2;
       cameraCtrl.pitch = -0.04;
@@ -1665,7 +1701,8 @@ async function bootstrap(): Promise<void> {
       applyThermalPresetBudgets(rendererMgr.getActivePreset());
       await director.startMode(effectiveMode, player);
       rendererMgr.syncFastRecMaterials();
-      rendererMgr.prewarmShaders(cameraCtrl.activeCamera);
+      rendererMgr.markShadowDirty();
+      prewarmSceneShaders(cameraCtrl.activeCamera);
 
       matchEnded = false;
       endingModalOpen = false;
@@ -2673,7 +2710,6 @@ async function bootstrap(): Promise<void> {
     }
 
     hud?.updateGamepadBanner(input.gamepadConnected, input.gamepadLabel);
-    turntableSpotlight.visible = appState === 'deploy';
 
     if (appState === 'start') {
       if (cameraCtrl.fpsViewmodelAnchor.visible) {
@@ -2703,6 +2739,7 @@ async function bootstrap(): Promise<void> {
       activeArena.update(dt, timeSec, rendererMgr.isNightMode());
       activeArena.updateVisuals(timeSec, 42, false);
       rendererMgr.atmosphere.update(dt, timeSec, cameraCtrl.perspCamera.position, rendererMgr.sunLight);
+      vfx.clearContactShadows();
       rendererMgr.updateSunTarget(_arenaCenter);
       if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
       return;
@@ -2751,6 +2788,11 @@ async function bootstrap(): Promise<void> {
         cameraCtrl.perspCamera.position,
         rendererMgr.sunLight
       );
+      if (rendererMgr.isMobileDevice || !rendererMgr.getActivePreset().shadowsEnabled) {
+        vfx.updateContactShadows(player, null, null);
+      } else {
+        vfx.clearContactShadows();
+      }
       rendererMgr.updateSunTarget(turntableOrigin);
       if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
       return;
@@ -2856,6 +2898,11 @@ async function bootstrap(): Promise<void> {
 
         if (!skipRender) {
           applyActorFrustumCulling(cameraCtrl.perspCamera, kindBeforeUpdate === 'ending_flyout');
+          if (rendererMgr.isMobileDevice || !rendererMgr.getActivePreset().shadowsEnabled) {
+            vfx.updateContactShadows(player, zombies.agents, humans.agents);
+          } else {
+            vfx.clearContactShadows();
+          }
           rendererMgr.updateSunTarget(
             kindBeforeUpdate === 'ending_flyout' ? activeArena.helipadCenter : player.position
           );
@@ -2965,6 +3012,11 @@ async function bootstrap(): Promise<void> {
     const renderCam = cameraCtrl.activeCamera;
     if (!skipRender) {
       applyActorFrustumCulling(renderCam);
+      if (rendererMgr.isMobileDevice || !rendererMgr.getActivePreset().shadowsEnabled) {
+        vfx.updateContactShadows(player, zombies.agents, humans.agents);
+      } else {
+        vfx.clearContactShadows();
+      }
 
       rendererMgr.updateSunTarget(player.position);
       rendererMgr.render(renderCam, frameDeltaMs, performance.now() - simStartMs);
@@ -3000,7 +3052,7 @@ async function bootstrap(): Promise<void> {
 
       if (!cinematics.isActive() && !transitInProgress) {
         minimapAccumSec += dt;
-        const minimapInterval = rendererMgr.isMobileDevice ? 0.05 : 0.033;
+        const minimapInterval = rendererMgr.isMobileDevice ? 0.083 : 0.033;
         if (minimapAccumSec >= minimapInterval) {
           minimapAccumSec = 0;
           minimap.render(player, factions, director, timeSec);

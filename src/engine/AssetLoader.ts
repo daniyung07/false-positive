@@ -7,6 +7,7 @@ import type { WebGPURenderer } from 'three/webgpu';
 import type { WeaponId } from '../config/weapons';
 import type { SurvivorProfile } from '../config/characters';
 import type { HumanSpec, ZombieSpec } from '../config/enemies';
+import { detectMobileDevice } from '../config/thermalPresets';
 
 export type WorldWeaponModelId = WeaponId | 'remington_700';
 export type HitFlashVariant = 'crimson' | 'acid' | 'spark';
@@ -503,7 +504,10 @@ export class AssetLoader {
   private sharedAnimPromise: Promise<Map<string, THREE.AnimationClip>> | null = null;
   private adaptedClipCache = new Map<string, THREE.AnimationClip>();
 
+  private readonly isMobile: boolean;
   private pbrCache = new Map<string, PBRTextureSet>();
+  private basePbrTexCache = new Map<string, THREE.Texture>();
+  private basePbrPendingClones = new Map<string, THREE.Texture[]>();
   private weaponGeomCache = new Map<WorldWeaponModelId, THREE.BufferGeometry>();
   private tacticalTexCache = new Map<string, THREE.CanvasTexture>();
 
@@ -521,12 +525,12 @@ export class AssetLoader {
   private disposed = false;
 
   constructor(renderer: WebGPURenderer | THREE.WebGLRenderer) {
+    this.isMobile = detectMobileDevice();
     this.cdnPrefix = (import.meta.env.VITE_ASSET_CDN_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 
     this.texLoader = new THREE.TextureLoader();
     this.gltfLoader = new GLTFLoader();
     this.ktx2Loader = new KTX2Loader();
-    this.ktx2Loader.setTranscoderPath('./decoders/');
     try {
       this.ktx2Loader.detectSupport(renderer as unknown as THREE.WebGLRenderer);
     } catch {
@@ -923,17 +927,52 @@ export class AssetLoader {
     const existing = this.pbrCache.get(key);
     if (existing) return existing;
 
-    const isMobile =
-      typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    const isMobile = this.isMobile;
     const targetAniso = isMobile ? 2 : 4;
 
     const configure = (url: string, isSRGB: boolean): THREE.Texture => {
-      const tex = this.texLoader.load(this.resolveUrl(url));
+      const resolvedUrl = this.resolveUrl(url);
+      let baseTex = this.basePbrTexCache.get(resolvedUrl);
+      if (!baseTex) {
+        const pendingClones: THREE.Texture[] = [];
+        this.basePbrPendingClones.set(resolvedUrl, pendingClones);
+        baseTex = this.texLoader.load(resolvedUrl, (loaded) => {
+          const clones = this.basePbrPendingClones.get(resolvedUrl);
+          if (clones) {
+            this.basePbrPendingClones.delete(resolvedUrl);
+            const ver = Math.max(1, loaded.version);
+            for (let i = 0; i < clones.length; i++) {
+              clones[i].version = ver;
+            }
+          }
+        });
+        baseTex.wrapS = THREE.RepeatWrapping;
+        baseTex.wrapT = THREE.RepeatWrapping;
+        baseTex.anisotropy = targetAniso;
+        baseTex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        if (isMobile) {
+          baseTex.minFilter = THREE.LinearMipmapNearestFilter;
+        }
+        this.basePbrTexCache.set(resolvedUrl, baseTex);
+      }
+
+      const tex = baseTex.clone();
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.repeat.set(repeatX, repeatY);
       tex.anisotropy = targetAniso;
       tex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      if (isMobile) {
+        tex.minFilter = THREE.LinearMipmapNearestFilter;
+      }
+      if (baseTex.image) {
+        tex.version = Math.max(1, baseTex.version);
+      } else {
+        const pending = this.basePbrPendingClones.get(resolvedUrl);
+        if (pending) {
+          pending.push(tex);
+        }
+      }
       return tex;
     };
 
@@ -1093,7 +1132,7 @@ export class AssetLoader {
           sourceDiffuseMap = origMat.map;
         }
 
-        sm.castShadow = (options.castShadow ?? false) && !isVisorSubmesh;
+        sm.castShadow = !this.isMobile && (options.castShadow ?? false) && !isVisorSubmesh;
         sm.receiveShadow = !isVisorSubmesh;
         sm.frustumCulled = false;
         meshes.push(sm);
@@ -2472,6 +2511,11 @@ export class AssetLoader {
       set.arm.dispose();
     }
     this.pbrCache.clear();
+    for (const baseTex of this.basePbrTexCache.values()) {
+      baseTex.dispose();
+    }
+    this.basePbrTexCache.clear();
+    this.basePbrPendingClones.clear();
 
     for (const gltf of this.gltfCache.values()) {
       gltf.scene.traverse((child) => {

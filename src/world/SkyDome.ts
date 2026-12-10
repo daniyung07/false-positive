@@ -1,277 +1,382 @@
 import * as THREE from 'three';
-import { MeshBasicNodeMaterial } from 'three/webgpu';
+import { MeshBasicNodeMaterial, type Node } from 'three/webgpu';
 import {
   Fn,
   abs,
   clamp,
+  cos,
   dot,
+  exp,
   float,
+  floor,
+  fract,
   materialOpacity,
+  max,
+  mix,
   normalView,
+  normalize,
+  positionLocal,
   positionViewDirection,
   pow,
+  screenCoordinate,
+  sin,
   smoothstep,
-  uv
+  sqrt,
+  uniform,
+  uv,
+  vec2,
+  vec3
 } from 'three/tsl';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-interface SkyGradientStop {
-  t: number;
-  r: number;
-  g: number;
-  b: number;
-}
-
-const NIGHT_SKY_STOPS: readonly SkyGradientStop[] = [
-  { t: 0.0, r: 6, g: 10, b: 20 },
-  { t: 0.24, r: 15, g: 23, b: 39 },
-  { t: 0.43, r: 28, g: 38, b: 56 },
-  { t: 0.495, r: 59, g: 36, b: 32 }, // Distant burning quarantine city horizon glow
-  { t: 0.55, r: 18, g: 24, b: 34 },
-  { t: 1.0, r: 8, g: 12, b: 20 }
-];
-
-const DAY_SKY_STOPS: readonly SkyGradientStop[] = [
-  { t: 0.0, r: 42, g: 60, b: 80 },
-  { t: 0.22, r: 77, g: 97, b: 115 },
-  { t: 0.4, r: 133, g: 145, b: 153 },
-  { t: 0.475, r: 191, g: 169, b: 141 }, // Warm sunlit overcast horizon break
-  { t: 0.515, r: 153, g: 146, b: 137 },
-  { t: 0.58, r: 102, g: 110, b: 117 },
-  { t: 1.0, r: 74, g: 82, b: 90 }
-];
-
-function sampleSmoothSkyGradient(
-  stops: readonly SkyGradientStop[],
-  v: number,
-  outRgb: [number, number, number]
-): void {
-  if (v <= stops[0].t) {
-    outRgb[0] = stops[0].r;
-    outRgb[1] = stops[0].g;
-    outRgb[2] = stops[0].b;
-    return;
-  }
-  const last = stops.length - 1;
-  if (v >= stops[last].t) {
-    outRgb[0] = stops[last].r;
-    outRgb[1] = stops[last].g;
-    outRgb[2] = stops[last].b;
-    return;
-  }
-  for (let i = 0; i < last; i++) {
-    const a = stops[i];
-    const b = stops[i + 1];
-    if (v >= a.t && v <= b.t) {
-      const u = (v - a.t) / (b.t - a.t);
-      // C1-continuous Hermite smoothstep eliminates Mach-band creases at gradient stop junctions
-      const s = u * u * (3 - 2 * u);
-      outRgb[0] = a.r + (b.r - a.r) * s;
-      outRgb[1] = a.g + (b.g - a.g) * s;
-      outRgb[2] = a.b + (b.b - a.b) * s;
-      return;
-    }
-  }
+interface SkyGLUniforms {
+  [uniform: string]: THREE.IUniform<number>;
+  uTime: THREE.IUniform<number>;
+  uNightMix: THREE.IUniform<number>;
+  uLightningFlash: THREE.IUniform<number>;
 }
 
 /**
- * High-frequency Interleaved Gradient Noise (IGN) sample in [0, 1).
- * Paired into a zero-mean Triangular-PDF (TPDF) ordered dither (±1.5 / 255) that breaks up 8-bit
- * quantization bands smoothly without visible Bayer grid patterns.
+ * Analytical High-Precision WebGL2 GPU Atmospheric Sky Shader.
+ * Evaluates Day & Night Storm gradients, perspective-projected 2-octave drifting FBM storm clouds,
+ * upper-left volumetric sun/moon halo, seamless burning-city horizon ember patches, real-time
+ * lightning cloud illumination, ACES tone mapping, sRGB output, and screen-space IGN TPDF dither
+ * (±0.5/255) — ZERO CanvasTexture VRAM, ZERO moiré rings, ZERO 8-bit banding.
  */
-function interleavedGradientNoise(x: number, y: number): number {
-  const f = (0.06711056 * x + 0.00583715 * y) % 1;
-  const g = (52.9829189 * f) % 1;
-  return g < 0 ? g + 1 : g;
+function createWebGLSkyMaterial(uniforms: SkyGLUniforms): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    precision: 'highp',
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    toneMapped: true,
+    uniforms,
+    vertexShader: /* glsl */ `
+      precision highp float;
+      varying vec3 vLocalDir;
+      void main() {
+        vLocalDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform float uTime;
+      uniform float uNightMix;
+      uniform float uLightningFlash;
+      varying vec3 vLocalDir;
+
+      // Sin-free 2D hash (deterministic across Adreno/Mali/Apple/Desktop GPUs, zero banding)
+      float skyHash(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      // C2-continuous quintic value noise
+      float skyNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+        float a = skyHash(i);
+        float b = skyHash(i + vec2(1.0, 0.0));
+        float c = skyHash(i + vec2(0.0, 1.0));
+        float d = skyHash(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+      }
+
+      // Screen-space Interleaved Gradient Noise for TPDF 8-bit dither
+      float fpIgn(vec2 p) {
+        return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+      }
+
+      void main() {
+        vec3 dir = normalize(vLocalDir);
+        float elev = dir.y;
+        float upper = clamp(elev, 0.0, 1.0);
+
+        // Exact linear-space sky palettes (ACESFilmic + sRGB output applied at end)
+        // Day: #24364a zenith -> #4e6274 mid-sky -> #c8a882 warm sunlit overcast horizon
+        vec3 dayZenith   = vec3(0.0176, 0.0369, 0.0685);
+        vec3 dayMid      = vec3(0.0762, 0.1221, 0.1746);
+        vec3 dayHorizon  = vec3(0.5776, 0.3916, 0.2232);
+        vec3 dayBelow    = vec3(0.1070, 0.1329, 0.1620);
+        vec3 dayNadir    = vec3(0.0343, 0.0467, 0.0612);
+
+        vec3 dayCol = mix(dayHorizon, dayMid, smoothstep(0.0, 0.28, upper));
+        dayCol = mix(dayCol, dayZenith, smoothstep(0.18, 0.85, upper));
+        dayCol = mix(dayCol, dayBelow, smoothstep(0.0, -0.10, elev));
+        dayCol = mix(dayCol, dayNadir, smoothstep(-0.08, -0.45, elev));
+
+        // Night Storm: #060b16 ink-indigo zenith -> #142034 brooding slate -> #46221c burning horizon
+        vec3 nightZenith  = vec3(0.0018, 0.0033, 0.0080);
+        vec3 nightMid     = vec3(0.0070, 0.0144, 0.0343);
+        vec3 nightHorizon = vec3(0.0612, 0.0160, 0.0116);
+        vec3 nightBelow   = vec3(0.0044, 0.0075, 0.0160);
+        vec3 nightNadir   = vec3(0.0018, 0.0030, 0.0060);
+
+        vec3 nightCol = mix(nightHorizon, nightMid, smoothstep(0.0, 0.24, upper));
+        nightCol = mix(nightCol, nightZenith, smoothstep(0.16, 0.78, upper));
+        nightCol = mix(nightCol, nightBelow, smoothstep(0.0, -0.09, elev));
+        nightCol = mix(nightCol, nightNadir, smoothstep(-0.08, -0.42, elev));
+
+        vec3 skyCol = mix(dayCol, nightCol, uNightMix);
+
+        // Perspective-projected 2-octave gently drifting FBM storm clouds (zero zenith pinch!)
+        vec2 cloudUv = dir.xz / (max(elev, 0.05) + 0.22);
+        vec2 p1 = cloudUv * 0.62 + vec2(uTime * 0.014, uTime * 0.006);
+        vec2 rotUv = vec2(cloudUv.x * 0.8 - cloudUv.y * 0.6, cloudUv.x * 0.6 + cloudUv.y * 0.8);
+        vec2 p2 = rotUv * 1.45 + vec2(uTime * 0.024, -uTime * 0.009);
+        float n1 = skyNoise(p1);
+        float n2 = skyNoise(p2);
+        float fbm = n1 * 0.65 + n2 * 0.35;
+
+        float cloudMask = smoothstep(0.36, 0.78, fbm) * smoothstep(0.02, 0.22, elev);
+        float cloudLitMask = smoothstep(0.45, 0.85, n2);
+
+        // Upper-left sun / storm-moon direction relative to East-facing spawn (+X)
+        vec3 sunDir = normalize(vec3(0.62, 0.34, -0.71));
+        float sunDot = max(dot(dir, sunDir), 0.0);
+
+        // Cloud shading (lit silver-warm undersides in Day, brooding slate rims in Night Storm)
+        vec3 dayCloudDark   = vec3(0.0262, 0.0452, 0.0723);
+        vec3 dayCloudLit    = vec3(0.7157, 0.5972, 0.4564);
+        float dayLitFactor  = clamp(cloudLitMask * 0.55 + pow(sunDot, 3.0) * 0.55 + (1.0 - smoothstep(0.05, 0.45, upper)) * 0.35, 0.0, 1.0);
+        vec3 dayCloudCol    = mix(dayCloudDark, dayCloudLit, dayLitFactor);
+
+        vec3 nightCloudDark = vec3(0.0024, 0.0048, 0.0123);
+        vec3 nightCloudLit  = vec3(0.0168, 0.0395, 0.0931);
+        float nightLitFac   = clamp(cloudLitMask * 0.55 + pow(sunDot, 4.0) * 0.55, 0.0, 1.0);
+        vec3 nightCloudCol  = mix(nightCloudDark, nightCloudLit, nightLitFac);
+
+        vec3 cloudCol = mix(dayCloudCol, nightCloudCol, uNightMix);
+        skyCol = mix(skyCol, cloudCol, cloudMask * mix(0.52, 0.62, uNightMix));
+
+        // Soft volumetric sun halo (Day) / brooding moon break (Night)
+        float sunBroad = pow(sunDot, 7.0);
+        float sunTight = pow(sunDot, 42.0);
+        float sunCore  = smoothstep(0.9965, 0.9996, sunDot);
+        float aboveH   = smoothstep(-0.04, 0.08, elev);
+        float cloudAtten = 1.0 - cloudMask * 0.45;
+
+        vec3 daySunHalo = vec3(0.7913, 0.5149, 0.2542);
+        vec3 daySunCore = vec3(1.0000, 0.8714, 0.6584);
+        vec3 daySunAdd  = (daySunHalo * sunBroad * 0.42 + daySunCore * (sunTight * 0.58 + sunCore * 0.45) * cloudAtten) * aboveH;
+
+        vec3 nightMoon  = vec3(0.1981, 0.3712, 0.6584);
+        vec3 nightMoonAdd = nightMoon * (sunBroad * 0.22 + sunTight * 0.45 * cloudAtten) * aboveH;
+        skyCol += mix(daySunAdd, nightMoonAdd, uNightMix);
+
+        // Seamless 360-deg burning quarantine city horizon ember patches + warm Day horizon glow
+        float hBand = exp(-abs(elev - 0.015) * 14.5) * smoothstep(-0.12, 0.005, elev);
+        float w1 = 0.5 + 0.5 * sin(dir.x * 4.7 + dir.z * 3.1 + 0.6);
+        float w2 = 0.5 + 0.5 * cos(dir.z * 6.1 - dir.x * 3.5 + 1.5);
+        float emberMask = pow(clamp(w1 * 0.62 + w2 * 0.54 - 0.14, 0.0, 1.0), 2.1);
+        float emberFlicker = 0.92 + 0.08 * sin(uTime * 1.8 + dir.x * 6.5 - dir.z * 4.2);
+
+        vec3 nightEmber = vec3(0.5841, 0.0437, 0.0103);
+        vec3 emberGlow = nightEmber * (emberMask * hBand * emberFlicker * 0.58 + cloudMask * exp(-upper * 5.2) * emberMask * 0.16);
+        vec3 dayMistGlow = daySunHalo * hBand * 0.12;
+        skyCol += mix(dayMistGlow, emberGlow, uNightMix);
+
+        // Real-time Night Storm cloud lightning flash
+        float flashSky = smoothstep(-0.02, 0.18, elev);
+        float flashCloud = 0.35 + cloudMask * 0.75 + cloudLitMask * 0.45;
+        vec3 lightningCol = vec3(0.3419, 0.5520, 1.0000);
+        skyCol += lightningCol * uLightningFlash * flashSky * flashCloud * 0.85 * uNightMix;
+
+        gl_FragColor = vec4(skyCol, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+
+        // Subtle screen-space IGN TPDF dither (±0.5/255 in 8-bit sRGB space -> zero sky banding!)
+        float d1 = fpIgn(gl_FragCoord.xy);
+        float d2 = fpIgn(gl_FragCoord.xy + vec2(17.0, 31.0));
+        gl_FragColor.rgb += (d1 + d2 - 1.0) * (0.5 / 255.0);
+      }
+    `
+  });
 }
 
-function createStormSkyTexture(night: boolean, compact = false): THREE.CanvasTexture {
-  const w = compact ? 1024 : 2048;
-  const h = compact ? 512 : 1024;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d')!;
-  const sc = w / 2048;
+// Shared TSL procedural helpers inlined cleanly inside parameterless skyColorNode = Fn(...)
+type SkyFloatUniform = ReturnType<typeof uniform<'float'>>;
 
-  // 1. Render smooth multi-layered painterly storm clouds onto an alpha-only scratch canvas
-  // so base sky, sun break, and horizon glows are evaluated in pure floating-point with zero 8-bit pre-banding.
-  ctx.clearRect(0, 0, w, h);
-  let seed = night ? 9123 : 4217;
-  const rand = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-  for (let i = 0; i < 240; i++) {
-    const cx = rand() * w;
-    const cy = (50 + Math.pow(rand(), 0.72) * 430) * sc;
-    const rx = (110 + rand() * 300) * sc;
-    const ry = (26 + rand() * 72) * sc;
-    const bright = rand() > 0.48;
-    const col = night
-      ? bright
-        ? `rgba(48, 68, 98, ${(0.09 + rand() * 0.12).toFixed(2)})`
-        : `rgba(8, 12, 22, ${(0.18 + rand() * 0.2).toFixed(2)})`
-      : bright
-      ? `rgba(240, 232, 218, ${(0.12 + rand() * 0.16).toFixed(2)})`
-      : `rgba(52, 64, 78, ${(0.14 + rand() * 0.18).toFixed(2)})`;
-    for (const ox of [-w, 0, w]) {
-      const gx = cx + ox;
-      if (gx + rx < 0 || gx - rx > w) continue;
-      ctx.save();
-      ctx.translate(gx, cy);
-      ctx.scale(1, ry / rx);
-      const rg = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
-      rg.addColorStop(0, col);
-      rg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = rg;
-      ctx.beginPath();
-      ctx.arc(0, 0, rx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-  }
+function tslSkyHash(p: Node<'vec2'>): Node<'float'> {
+  const p3 = fract(vec3(p.x, p.y, p.x).mul(float(0.1031)));
+  const p3Shifted = p3.add(dot(p3, vec3(p3.y, p3.z, p3.x).add(float(33.33))));
+  return fract(p3Shifted.x.add(p3Shifted.y).mul(p3Shifted.z));
+}
 
-  // 2. Float-precision atmospheric sky + periodic sun/moon halo + distant horizon ember spots + TPDF dithering (±1.5/255)
-  const img = ctx.getImageData(0, 0, w, h);
-  const data = img.data;
-  const stops = night ? NIGHT_SKY_STOPS : DAY_SKY_STOPS;
-  const rowRgb: [number, number, number] = [0, 0, 0];
+function tslSkyNoise(p: Node<'vec2'>): Node<'float'> {
+  const i = floor(p);
+  const f = fract(p);
+  const u = f.mul(f).mul(f).mul(f.mul(f.mul(float(6.0)).sub(float(15.0))).add(float(10.0)));
+  const a = tslSkyHash(i);
+  const b = tslSkyHash(i.add(vec2(1.0, 0.0)));
+  const c = tslSkyHash(i.add(vec2(0.0, 1.0)));
+  const d = tslSkyHash(i.add(vec2(1.0, 1.0)));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
 
-  const sunX = w * 0.24;
-  const sunY = h * 0.3;
-  const sunRadius = 360 * sc;
-  const sunInvR = 1 / sunRadius;
-  const sunInnerR = night ? 175 : 255;
-  const sunInnerG = night ? 212 : 245;
-  const sunInnerB = night ? 250 : 218;
-  const sunInnerA = night ? 0.42 : 0.68;
-  const sunMidR = night ? 92 : 248;
-  const sunMidG = night ? 132 : 224;
-  const sunMidB = night ? 185 : 185;
-  const sunMidA = night ? 0.18 : 0.28;
+function tslIgn(p: Node<'vec2'>): Node<'float'> {
+  return fract(float(52.9829189).mul(fract(dot(p, vec2(0.06711056, 0.00583715)))));
+}
 
-  const fireCentersX = [
-    0.08 * w,
-    0.225 * w,
-    0.37 * w,
-    0.515 * w,
-    0.66 * w,
-    0.805 * w,
-    0.95 * w
-  ];
-  const fireY = h * 0.495;
-  const fireRadius = 230 * sc;
-  const fireInvR = 1 / fireRadius;
-  const fireR = 235;
-  const fireG = night ? 92 : 162;
-  const fireB = night ? 26 : 96;
-  const firePeakA = night ? 0.42 : 0.2;
-  const halfW = w * 0.5;
+function createTSLSkyMaterial(
+  uTime: SkyFloatUniform,
+  uNightMix: SkyFloatUniform,
+  uLightningFlash: SkyFloatUniform
+): MeshBasicNodeMaterial {
+  const skyColorNode = Fn(() => {
+    const dir = normalize(positionLocal);
+    const elev = dir.y;
+    const upper = clamp(elev, float(0.0), float(1.0));
 
-  for (let y = 0; y < h; y++) {
-    sampleSmoothSkyGradient(stops, y / (h - 1), rowRgb);
-    const baseR = rowRgb[0];
-    const baseG = rowRgb[1];
-    const baseB = rowRgb[2];
-    const dySun = y - sunY;
-    const dySunSq = dySun * dySun;
-    const inSunBand = Math.abs(dySun) < sunRadius;
-    const dyFire = y - fireY;
-    const dyFireSq = dyFire * dyFire;
-    const inFireBand = Math.abs(dyFire) < fireRadius;
-    const rowOff = y * w * 4;
+    // Day sky palette (linear RGB)
+    const dayZenith = vec3(0.0176, 0.0369, 0.0685);
+    const dayMid = vec3(0.0762, 0.1221, 0.1746);
+    const dayHorizon = vec3(0.5776, 0.3916, 0.2232);
+    const dayBelow = vec3(0.107, 0.1329, 0.162);
+    const dayNadir = vec3(0.0343, 0.0467, 0.0612);
 
-    for (let x = 0; x < w; x++) {
-      const idx = rowOff + x * 4;
-      const ca = data[idx + 3] * (1 / 255);
-      const invCa = 1 - ca;
+    const dayCol1 = mix(dayHorizon, dayMid, smoothstep(float(0.0), float(0.28), upper));
+    const dayCol2 = mix(dayCol1, dayZenith, smoothstep(float(0.18), float(0.85), upper));
+    const dayCol3 = mix(dayCol2, dayBelow, smoothstep(float(0.0), float(-0.1), elev));
+    const dayCol = mix(dayCol3, dayNadir, smoothstep(float(-0.08), float(-0.45), elev));
 
-      // Composite pre-rendered painterly clouds over exact floating-point sky gradient
-      let r = baseR * invCa + data[idx] * ca;
-      let g = baseG * invCa + data[idx + 1] * ca;
-      let b = baseB * invCa + data[idx + 2] * ca;
+    // Night Storm sky palette (linear RGB)
+    const nightZenith = vec3(0.0018, 0.0033, 0.008);
+    const nightMid = vec3(0.007, 0.0144, 0.0343);
+    const nightHorizon = vec3(0.0612, 0.016, 0.0116);
+    const nightBelow = vec3(0.0044, 0.0075, 0.016);
+    const nightNadir = vec3(0.0018, 0.003, 0.006);
 
-      // Seamless periodic sun / storm-moon break (exact float smoothstep falloff -> 0 radial rings!)
-      if (inSunBand) {
-        let dx = Math.abs(x - sunX);
-        if (dx > halfW) dx = w - dx;
-        if (dx < sunRadius) {
-          const dist = Math.sqrt(dx * dx + dySunSq);
-          if (dist < sunRadius) {
-            const u = dist * sunInvR;
-            let sr: number;
-            let sg: number;
-            let sb: number;
-            let sa: number;
-            if (u < 0.31) {
-              const t = u / 0.31;
-              const s = t * t * (3 - 2 * t);
-              sr = sunInnerR + (sunMidR - sunInnerR) * s;
-              sg = sunInnerG + (sunMidG - sunInnerG) * s;
-              sb = sunInnerB + (sunMidB - sunInnerB) * s;
-              sa = sunInnerA + (sunMidA - sunInnerA) * s;
-            } else {
-              const t = (u - 0.31) / 0.69;
-              const fall = 1 - t * t * (3 - 2 * t);
-              sr = sunMidR;
-              sg = sunMidG;
-              sb = sunMidB;
-              sa = sunMidA * fall;
-            }
-            const invSa = 1 - sa;
-            r = r * invSa + sr * sa;
-            g = g * invSa + sg * sa;
-            b = b * invSa + sb * sa;
-          }
-        }
-      }
+    const nightCol1 = mix(nightHorizon, nightMid, smoothstep(float(0.0), float(0.24), upper));
+    const nightCol2 = mix(nightCol1, nightZenith, smoothstep(float(0.16), float(0.78), upper));
+    const nightCol3 = mix(nightCol2, nightBelow, smoothstep(float(0.0), float(-0.09), elev));
+    const nightCol = mix(nightCol3, nightNadir, smoothstep(float(-0.08), float(-0.42), elev));
 
-      // Seamless periodic quarantined-city horizon fire glow spots
-      if (inFireBand) {
-        for (let fi = 0; fi < fireCentersX.length; fi++) {
-          let dx = Math.abs(x - fireCentersX[fi]);
-          if (dx > halfW) dx = w - dx;
-          if (dx >= fireRadius) continue;
-          const dist = Math.sqrt(dx * dx + dyFireSq);
-          if (dist >= fireRadius) continue;
-          const u = dist * fireInvR;
-          const fall = 1 - u * u * (3 - 2 * u);
-          const fa = firePeakA * fall;
-          const invFa = 1 - fa;
-          r = r * invFa + fireR * fa;
-          g = g * invFa + fireG * fa;
-          b = b * invFa + fireB * fa;
-        }
-      }
+    const baseSky = mix(dayCol, nightCol, uNightMix);
 
-      // Triangular-PDF ordered dithering (±1.5 / 255 in 8-bit space) eliminates 100% of sky banding
-      const n1 = interleavedGradientNoise(x, y);
-      const n2 = interleavedGradientNoise(x + 17, y + 31);
-      const dither = (n1 + n2 - 1.0) * 1.5;
+    // 2-octave perspective-projected drifting FBM storm clouds
+    const cloudDenom = max(elev, float(0.05)).add(float(0.22));
+    const cloudUv = vec2(dir.x, dir.z).div(cloudDenom);
+    const p1 = cloudUv.mul(float(0.62)).add(vec2(uTime.mul(float(0.014)), uTime.mul(float(0.006))));
+    const rotUv = vec2(
+      cloudUv.x.mul(float(0.8)).sub(cloudUv.y.mul(float(0.6))),
+      cloudUv.x.mul(float(0.6)).add(cloudUv.y.mul(float(0.8)))
+    );
+    const p2 = rotUv.mul(float(1.45)).add(vec2(uTime.mul(float(0.024)), uTime.mul(float(-0.009))));
+    const n1 = tslSkyNoise(p1);
+    const n2 = tslSkyNoise(p2);
+    const fbm = n1.mul(float(0.65)).add(n2.mul(float(0.35)));
 
-      const or = r + dither;
-      const og = g + dither;
-      const ob = b + dither;
-      data[idx] = or <= 0 ? 0 : or >= 255 ? 255 : (or + 0.5) | 0;
-      data[idx + 1] = og <= 0 ? 0 : og >= 255 ? 255 : (og + 0.5) | 0;
-      data[idx + 2] = ob <= 0 ? 0 : ob >= 255 ? 255 : (ob + 0.5) | 0;
-      data[idx + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
+    const cloudMask = smoothstep(float(0.36), float(0.78), fbm).mul(smoothstep(float(0.02), float(0.22), elev));
+    const cloudLitMask = smoothstep(float(0.45), float(0.85), n2);
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.format = THREE.RGBAFormat;
-  tex.type = THREE.UnsignedByteType;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.generateMipmaps = false;
-  tex.minFilter = THREE.LinearFilter;
-  tex.magFilter = THREE.LinearFilter;
-  tex.needsUpdate = true;
-  return tex;
+    const sunDir = normalize(vec3(0.62, 0.34, -0.71));
+    const sunDot = max(dot(dir, sunDir), float(0.0));
+
+    const dayCloudDark = vec3(0.0262, 0.0452, 0.0723);
+    const dayCloudLit = vec3(0.7157, 0.5972, 0.4564);
+    const dayLitFactor = clamp(
+      cloudLitMask
+        .mul(float(0.55))
+        .add(pow(sunDot, float(3.0)).mul(float(0.55)))
+        .add(float(1.0).sub(smoothstep(float(0.05), float(0.45), upper)).mul(float(0.35))),
+      float(0.0),
+      float(1.0)
+    );
+    const dayCloudCol = mix(dayCloudDark, dayCloudLit, dayLitFactor);
+
+    const nightCloudDark = vec3(0.0024, 0.0048, 0.0123);
+    const nightCloudLit = vec3(0.0168, 0.0395, 0.0931);
+    const nightLitFactor = clamp(
+      cloudLitMask.mul(float(0.55)).add(pow(sunDot, float(4.0)).mul(float(0.55))),
+      float(0.0),
+      float(1.0)
+    );
+    const nightCloudCol = mix(nightCloudDark, nightCloudLit, nightLitFactor);
+
+    const cloudCol = mix(dayCloudCol, nightCloudCol, uNightMix);
+    const skyWithClouds = mix(baseSky, cloudCol, cloudMask.mul(mix(float(0.52), float(0.62), uNightMix)));
+
+    // Volumetric sun / storm-moon halo
+    const sunBroad = pow(sunDot, float(7.0));
+    const sunTight = pow(sunDot, float(42.0));
+    const sunCore = smoothstep(float(0.9965), float(0.9996), sunDot);
+    const aboveH = smoothstep(float(-0.04), float(0.08), elev);
+    const cloudAtten = float(1.0).sub(cloudMask.mul(float(0.45)));
+
+    const daySunHalo = vec3(0.7913, 0.5149, 0.2542);
+    const daySunCore = vec3(1.0, 0.8714, 0.6584);
+    const daySunAdd = daySunHalo
+      .mul(sunBroad.mul(float(0.42)))
+      .add(daySunCore.mul(sunTight.mul(float(0.58)).add(sunCore.mul(float(0.45))).mul(cloudAtten)))
+      .mul(aboveH);
+
+    const nightMoon = vec3(0.1981, 0.3712, 0.6584);
+    const nightMoonAdd = nightMoon
+      .mul(sunBroad.mul(float(0.22)).add(sunTight.mul(float(0.45)).mul(cloudAtten)))
+      .mul(aboveH);
+
+    const skyWithSun = skyWithClouds.add(mix(daySunAdd, nightMoonAdd, uNightMix));
+
+    // Seamless burning quarantine city horizon ember glow + subtle Day warm horizon mist
+    const hBand = exp(abs(elev.sub(float(0.015))).mul(float(-14.5))).mul(
+      smoothstep(float(-0.12), float(0.005), elev)
+    );
+    const w1 = float(0.5).add(
+      float(0.5).mul(sin(dir.x.mul(float(4.7)).add(dir.z.mul(float(3.1))).add(float(0.6))))
+    );
+    const w2 = float(0.5).add(
+      float(0.5).mul(cos(dir.z.mul(float(6.1)).sub(dir.x.mul(float(3.5))).add(float(1.5))))
+    );
+    const emberMask = pow(
+      clamp(w1.mul(float(0.62)).add(w2.mul(float(0.54))).sub(float(0.14)), float(0.0), float(1.0)),
+      float(2.1)
+    );
+    const emberFlicker = float(0.92).add(
+      float(0.08).mul(
+        sin(uTime.mul(float(1.8)).add(dir.x.mul(float(6.5))).sub(dir.z.mul(float(4.2))))
+      )
+    );
+    const nightEmber = vec3(0.5841, 0.0437, 0.0103);
+    const emberGlow = nightEmber.mul(
+      emberMask
+        .mul(hBand)
+        .mul(emberFlicker)
+        .mul(float(0.58))
+        .add(cloudMask.mul(exp(upper.mul(float(-5.2)))).mul(emberMask).mul(float(0.16)))
+    );
+    const dayMistGlow = daySunHalo.mul(hBand.mul(float(0.12)));
+    const skyWithHorizon = skyWithSun.add(mix(dayMistGlow, emberGlow, uNightMix));
+
+    // Real-time Night Storm cloud lightning flash
+    const flashSky = smoothstep(float(-0.02), float(0.18), elev);
+    const flashCloud = float(0.35).add(cloudMask.mul(float(0.75))).add(cloudLitMask.mul(float(0.45)));
+    const lightningCol = vec3(0.3419, 0.552, 1.0);
+    const skyLit = skyWithHorizon.add(
+      lightningCol.mul(uLightningFlash).mul(flashSky).mul(flashCloud).mul(float(0.85)).mul(uNightMix)
+    );
+
+    // Subtle screen-space IGN TPDF dither (perceptually matched ±0.5/255 sRGB -> zero banding!)
+    const sc = screenCoordinate;
+    const d1 = tslIgn(sc);
+    const d2 = tslIgn(sc.add(vec2(17.0, 31.0)));
+    const tpdf = d1.add(d2).sub(float(1.0)).mul(float(0.5 / 255.0));
+    const ditherAmp = vec3(0.18, 0.18, 0.18).add(sqrt(max(skyLit, vec3(0.0001, 0.0001, 0.0001))).mul(float(1.35)));
+    return max(skyLit.add(ditherAmp.mul(tpdf)), vec3(0.0, 0.0, 0.0));
+  });
+
+  const mat = new MeshBasicNodeMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    toneMapped: true
+  });
+  mat.colorNode = skyColorNode();
+  return mat;
 }
 
 /**
@@ -284,7 +389,7 @@ const volumetricBeamOpacityNode = Fn(() => {
   const ndotv = clamp(abs(dot(normalView, positionViewDirection)), float(0.0001), float(1.0));
   const fresnel = pow(ndotv, float(2.15));
   const bottomRamp = smoothstep(float(0.0), float(0.92), vY);
-  const topCapFade = float(1.0).sub(smoothstep(float(0.90), float(1.0), vY));
+  const topCapFade = float(1.0).sub(smoothstep(float(0.9), float(1.0), vY));
   const vertFade = pow(bottomRamp.max(float(0.0001)), float(1.45))
     .mul(smoothstep(float(0.0), float(0.02), vY))
     .mul(topCapFade);
@@ -292,7 +397,8 @@ const volumetricBeamOpacityNode = Fn(() => {
 });
 
 /**
- * Atmospheric Quarantine Sky Dome + Distant Layered Industrial Metropolis Skyline + Night Storm Rain & Lightning.
+ * Atmospheric Quarantine Sky Dome (Analytical GPU Shader) + Distant Layered Industrial Metropolis Skyline
+ * + Night Storm Rain & Lightning.
  */
 export class QuarantineAtmosphere {
   public group: THREE.Group;
@@ -300,10 +406,17 @@ export class QuarantineAtmosphere {
   public onLightningFlash?: (intensity: number) => void;
 
   private skyMesh: THREE.Mesh;
-  private skyMat: THREE.MeshBasicMaterial;
-  private daySkyTex: THREE.CanvasTexture;
-  private nightSkyTex: THREE.CanvasTexture | null = null;
-  private readonly compactSky: boolean;
+  private skyMat: THREE.ShaderMaterial | MeshBasicNodeMaterial;
+  private usingNodeMaterial = false;
+  private readonly glSkyUniforms: SkyGLUniforms = {
+    uTime: { value: 0.0 },
+    uNightMix: { value: 0.0 },
+    uLightningFlash: { value: 0.0 }
+  };
+  private readonly uSkyTime = uniform(0.0);
+  private readonly uSkyNight = uniform(0.0);
+  private readonly uSkyLightning = uniform(0.0);
+
   private skylineMesh: THREE.Mesh;
   private skylineMat: THREE.MeshBasicMaterial;
   private winTex: THREE.CanvasTexture;
@@ -321,22 +434,14 @@ export class QuarantineAtmosphere {
 
   private readonly rainCount = 340;
 
-  constructor(scene: THREE.Scene, compactSky = false) {
-    this.compactSky = compactSky;
+  constructor(scene: THREE.Scene, _compactSky = false) {
     this.group = new THREE.Group();
     this.group.name = 'QuarantineAtmosphere';
 
-    // 1. Pre-Baked High-Speed Overcast / Night Storm Sky Dome (1 ultra-fast draw call, 48x32 prevents zenith UV pinch!)
-    // Night sky texture is lazy-baked on first Night Storm transition to save 8MB VRAM in Day mode.
-    this.daySkyTex = createStormSkyTexture(false, compactSky);
-    const skyGeom = new THREE.SphereGeometry(280, 48, 32);
-    this.skyMat = new THREE.MeshBasicMaterial({
-      map: this.daySkyTex,
-      color: 0xffffff,
-      side: THREE.BackSide,
-      depthWrite: false,
-      fog: false
-    });
+    // 1. Analytical High-Precision Procedural GPU Sky Dome (0 CanvasTexture VRAM, 0 moiré rings, 1 draw call)
+    // Defaults to WebGL2 ShaderMaterial; RendererManager.init() upgrades to TSL MeshBasicNodeMaterial on WebGPU.
+    const skyGeom = new THREE.SphereGeometry(280, 32, 24);
+    this.skyMat = createWebGLSkyMaterial(this.glSkyUniforms);
     this.skyMesh = new THREE.Mesh(skyGeom, this.skyMat);
     this.skyMesh.frustumCulled = false;
     this.skyMesh.renderOrder = -10;
@@ -423,7 +528,7 @@ export class QuarantineAtmosphere {
       for (let wx = 8; wx < 248; wx += 16) {
         const r = ((wx * 37 + wy * 19) % 101) / 101;
         if (floorActive && r > 0.78) {
-          wctx.fillStyle = r > 0.90 ? '#d9ab6c' : '#85a9c2';
+          wctx.fillStyle = r > 0.9 ? '#d9ab6c' : '#85a9c2';
         } else {
           wctx.fillStyle = '#161c24';
         }
@@ -487,6 +592,21 @@ export class QuarantineAtmosphere {
     scene.add(this.group);
   }
 
+  /**
+   * Selects the active sky shader backend cleanly once RendererManager.init() resolves
+   * WebGPURenderer (TSL MeshBasicNodeMaterial) vs WebGL2 (highp ShaderMaterial).
+   */
+  public setUseNodeMaterials(useNodeMaterials: boolean): void {
+    if (this.disposed || this.usingNodeMaterial === useNodeMaterials) return;
+    this.usingNodeMaterial = useNodeMaterials;
+    const prevMat = this.skyMat;
+    this.skyMat = useNodeMaterials
+      ? createTSLSkyMaterial(this.uSkyTime, this.uSkyNight, this.uSkyLightning)
+      : createWebGLSkyMaterial(this.glSkyUniforms);
+    this.skyMesh.material = this.skyMat;
+    prevMat.dispose();
+  }
+
   public setBaseSunIntensity(intensity: number): void {
     this.baseSunIntensity = intensity;
   }
@@ -501,12 +621,12 @@ export class QuarantineAtmosphere {
     if (baseSunIntensity !== undefined) {
       this.baseSunIntensity = baseSunIntensity;
     }
-    if (night && !this.nightSkyTex) {
-      this.nightSkyTex = createStormSkyTexture(true, this.compactSky);
-    }
-    this.skyMat.map = night && this.nightSkyTex ? this.nightSkyTex : this.daySkyTex;
-    this.skyMat.color.setHex(0xffffff);
-    this.skyMat.needsUpdate = true;
+    const nightMix = night ? 1.0 : 0.0;
+    this.glSkyUniforms.uNightMix.value = nightMix;
+    this.uSkyNight.value = nightMix;
+    this.glSkyUniforms.uLightningFlash.value = 0.0;
+    this.uSkyLightning.value = 0.0;
+
     this.skylineMat.color.setHex(night ? 0x526478 : 0x8a959e);
     this.rainLines.visible = night && this.rainEnabled;
     this.lightningFlash = 0;
@@ -521,9 +641,10 @@ export class QuarantineAtmosphere {
   ): void {
     if (this.disposed) return;
 
-    // Keep sky dome centered on camera horizontally & drift storm clouds gently
+    // Keep sky dome centered on camera horizontally while procedural storm clouds drift smoothly via uTime
     this.skyMesh.position.set(cameraPos.x, 0, cameraPos.z);
-    this.skyMesh.rotation.y = timeSec * 0.008;
+    this.glSkyUniforms.uTime.value = timeSec;
+    this.uSkyTime.value = timeSec;
 
     // Subtle aviation warning strobe pulse
     const strobe = Math.sin(timeSec * 3.4) > 0.55 ? 1.0 : 0.25;
@@ -540,8 +661,9 @@ export class QuarantineAtmosphere {
       if (this.lightningFlash > 0) {
         this.lightningFlash = Math.max(0, this.lightningFlash - dt * 3.8);
       }
-      const boost = 1.0 + this.lightningFlash * 1.15;
-      this.skyMat.color.setRGB(boost * 0.92, boost * 0.98, boost * 1.12);
+      this.glSkyUniforms.uLightningFlash.value = this.lightningFlash;
+      this.uSkyLightning.value = this.lightningFlash;
+
       if (baseSunIntensity !== undefined) {
         this.baseSunIntensity = baseSunIntensity;
       }
@@ -581,7 +703,8 @@ export class QuarantineAtmosphere {
         (this.rainLines.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
       }
     } else {
-      this.skyMat.color.setHex(0xffffff);
+      this.glSkyUniforms.uLightningFlash.value = 0.0;
+      this.uSkyLightning.value = 0.0;
     }
   }
 
@@ -591,9 +714,6 @@ export class QuarantineAtmosphere {
     this.onLightningFlash = undefined;
     this.group.removeFromParent();
 
-    this.daySkyTex.dispose();
-    this.nightSkyTex?.dispose();
-    this.nightSkyTex = null;
     this.winTex.dispose();
 
     this.skyMesh.geometry.dispose();

@@ -257,9 +257,69 @@ function createChemCloudTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+function createFlareGlowTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 128, 128);
+
+  const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+  g.addColorStop(0.0, 'rgba(255, 255, 255, 0.96)');
+  g.addColorStop(0.22, 'rgba(255, 255, 255, 0.68)');
+  g.addColorStop(0.55, 'rgba(255, 255, 255, 0.28)');
+  g.addColorStop(0.84, 'rgba(255, 255, 255, 0.08)');
+  g.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(64, 64, 62, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle emissive inner ring for unmistakable tactical beacon readability
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(64, 64, 24, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createContactShadowTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 64, 64);
+
+  const g = ctx.createRadialGradient(32, 32, 3, 32, 32, 30);
+  g.addColorStop(0.0, 'rgba(6, 9, 14, 0.58)');
+  g.addColorStop(0.45, 'rgba(6, 9, 14, 0.36)');
+  g.addColorStop(0.76, 'rgba(6, 9, 14, 0.12)');
+  g.addColorStop(1.0, 'rgba(6, 9, 14, 0.0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(32, 32, 30, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export interface ContactShadowActorLike {
+  alive: boolean;
+  position: THREE.Vector3;
+  rigged?: { root: THREE.Object3D } | null;
+  spec?: { id?: string; isBoss?: boolean };
+}
+
 const CHEM_PUFFS_PER_CLOUD = 5;
 const MAX_CHEM_CLOUDS = 8;
 const DUST_MOTE_COUNT = 48;
+const MAX_CONTACT_SHADOWS = 32;
 
 /**
  * AAA Zero-Allocation VFX & Ballistic Pool:
@@ -268,9 +328,11 @@ const DUST_MOTE_COUNT = 48;
  * - Ground height & wall bounce physics for multi-level arenas & realistic throwables
  * - Thermal preset enforcement (`maxDecals`, `enableFogParticles`)
  * - Shockwave rings, Bio-Chem shrouds / smoke grenades, proximity shock-wire traps, & parabolic acid spit projectiles
+ * - 1-DC InstancedMesh grounded contact shadow pool + mobile zero-PointLight flare glow pool
  */
 export class VFXPool {
   private scene: THREE.Scene;
+  private readonly isMobile: boolean;
   private disposed = false;
   private simTime = 0;
 
@@ -303,6 +365,7 @@ export class VFXPool {
   public acidPools: AcidPoolSlot[] = [];
 
   private flareMesh: THREE.InstancedMesh;
+  private flareGlowMesh: THREE.InstancedMesh;
   public flares: FlareSlot[] = [];
 
   private shockwaveMesh: THREE.InstancedMesh;
@@ -318,6 +381,10 @@ export class VFXPool {
 
   private dustMesh: THREE.InstancedMesh;
   private dustSeeds: DustMoteSeed[] = [];
+
+  private contactShadowMesh: THREE.InstancedMesh;
+  private contactShadowCursor = 0;
+  private prevContactShadowCount = 0;
 
   private ownedTextures: THREE.Texture[] = [];
   private ownedMeshes: THREE.InstancedMesh[] = [];
@@ -337,8 +404,9 @@ export class VFXPool {
   private readonly _zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
   private readonly _tmpColor = new THREE.Color();
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, isMobile = false) {
     this.scene = scene;
+    this.isMobile = isMobile;
 
     // 1. Sleek Tapered Incandescent Tracers (48 instances = 1 draw call when active, 0 when idle)
     const tracerGeom = new THREE.CylinderGeometry(0.006, 0.011, 1.0, 5, 1, true);
@@ -586,13 +654,59 @@ export class VFXPool {
       this.dustMesh.setMatrixAt(i, this._zeroMatrix);
     }
 
+    // 12. Crisp Emissive Additive Ground Light-Pool Glow Rings for Active Flares / Lures / Shock Traps (1 DC when active!)
+    const flareGlowGeom = new THREE.PlaneGeometry(1.0, 1.0);
+    flareGlowGeom.rotateX(-Math.PI / 2);
+    const flareGlowTex = createFlareGlowTexture();
+    this.ownedTextures.push(flareGlowTex);
+    const flareGlowMat = new THREE.MeshBasicMaterial({
+      map: flareGlowTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: this.isMobile ? 0.88 : 0.48,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1
+    });
+    this.flareGlowMesh = this.registerInstancedPool(flareGlowGeom, flareGlowMat, 12);
+    for (let i = 0; i < 12; i++) {
+      this.flareGlowMesh.setMatrixAt(i, this._zeroMatrix);
+      this.flareGlowMesh.setColorAt(i, this._tmpColor.setHex(0xff3b2f));
+    }
+
+    // 13. 1-DC Grounded Soft Radial Contact Shadow Pool (player + all visible zombies & humans -> 1 DC total!)
+    const contactGeom = new THREE.PlaneGeometry(1.0, 1.0);
+    contactGeom.rotateX(-Math.PI / 2);
+    const contactTex = createContactShadowTexture();
+    this.ownedTextures.push(contactTex);
+    const contactMat = new THREE.MeshBasicMaterial({
+      map: contactTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 1.0,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1
+    });
+    this.contactShadowMesh = this.registerInstancedPool(contactGeom, contactMat, MAX_CONTACT_SHADOWS);
+    for (let i = 0; i < MAX_CONTACT_SHADOWS; i++) {
+      this.contactShadowMesh.setMatrixAt(i, this._zeroMatrix);
+    }
+
+    // On mobile, omit PointLights from the scene completely (NUM_POINT_LIGHTS = 0 -> eliminates 2 full GGX
+    // PointLight BRDF loops per pixel every frame!), compensated visually by richer muzzle flashes & flare ground glow pools!
     this.muzzleLight = new THREE.PointLight(0xffb454, 0, 14, 1.8);
     this.muzzleLight.castShadow = false;
-    scene.add(this.muzzleLight);
-
     this.flareLight = new THREE.PointLight(0xff3824, 0, 18, 1.8);
     this.flareLight.castShadow = false;
-    scene.add(this.flareLight);
+    if (this.isMobile) {
+      this.muzzleLight.visible = false;
+      this.flareLight.visible = false;
+    } else {
+      scene.add(this.muzzleLight);
+      scene.add(this.flareLight);
+    }
   }
 
   private registerInstancedPool(
@@ -607,6 +721,82 @@ export class VFXPool {
     this.scene.add(mesh);
     this.ownedMeshes.push(mesh);
     return mesh;
+  }
+
+  /**
+   * Returns all owned instanced VFX meshes so `RendererManager.prewarmShaders()` can temporarily compile
+   * every pool's shader ONCE before gameplay (0 mid-combat shader compiles on first shot or flare throw!).
+   */
+  public getOwnedMeshes(): readonly THREE.Object3D[] {
+    return this.ownedMeshes;
+  }
+
+  private pushContactShadow(x: number, y: number, z: number, radius: number): void {
+    if (this.contactShadowCursor >= MAX_CONTACT_SHADOWS) return;
+    const idx = this.contactShadowCursor++;
+    const floorY = this.getGroundY(x, z);
+    const heightAboveGround = Math.max(0, y - floorY);
+    const airScale = Math.max(0.32, 1.0 - heightAboveGround * 0.25);
+    const diameter = radius * 2.0 * airScale;
+    this._dummy.position.set(x, floorY + 0.024, z);
+    this._dummy.rotation.set(0, 0, 0);
+    this._dummy.scale.set(diameter, 1, diameter);
+    this._dummy.updateMatrix();
+    this.contactShadowMesh.setMatrixAt(idx, this._dummy.matrix);
+  }
+
+  /**
+   * Updates the single-draw-call grounded contact shadow pool for player + all visible alive actors (zero allocations!).
+   */
+  public updateContactShadows(
+    player: ContactShadowActorLike | null,
+    zombies: readonly ContactShadowActorLike[] | null,
+    humans: readonly ContactShadowActorLike[] | null
+  ): void {
+    if (this.disposed) return;
+    this.contactShadowCursor = 0;
+
+    if (player && player.alive && player.rigged && player.rigged.root.visible) {
+      this.pushContactShadow(player.position.x, player.position.y, player.position.z, 0.72);
+    }
+    if (zombies) {
+      for (let i = 0; i < zombies.length; i++) {
+        const z = zombies[i];
+        if (!z.alive || !z.rigged || !z.rigged.root.visible) continue;
+        const rad = z.spec?.isBoss ? 1.18 : z.spec?.id === 'brute' ? 0.94 : 0.66;
+        this.pushContactShadow(z.position.x, z.position.y, z.position.z, rad);
+      }
+    }
+    if (humans) {
+      for (let i = 0; i < humans.length; i++) {
+        const h = humans[i];
+        if (!h.alive || !h.rigged || !h.rigged.root.visible) continue;
+        const rad = h.spec?.isBoss ? 0.96 : 0.68;
+        this.pushContactShadow(h.position.x, h.position.y, h.position.z, rad);
+      }
+    }
+
+    const count = this.contactShadowCursor;
+    for (let i = count; i < this.prevContactShadowCount; i++) {
+      this.contactShadowMesh.setMatrixAt(i, this._zeroMatrix);
+    }
+    if (count > 0 || this.prevContactShadowCount > 0) {
+      this.contactShadowMesh.instanceMatrix.needsUpdate = true;
+    }
+    this.prevContactShadowCount = count;
+    this.contactShadowMesh.visible = count > 0;
+  }
+
+  public clearContactShadows(): void {
+    if (this.prevContactShadowCount > 0) {
+      for (let i = 0; i < this.prevContactShadowCount; i++) {
+        this.contactShadowMesh.setMatrixAt(i, this._zeroMatrix);
+      }
+      this.contactShadowMesh.instanceMatrix.needsUpdate = true;
+      this.prevContactShadowCount = 0;
+    }
+    this.contactShadowCursor = 0;
+    this.contactShadowMesh.visible = false;
   }
 
   private getGroundY(x: number, z: number): number {
@@ -661,7 +851,7 @@ export class VFXPool {
   }
 
   /**
-   * Triggers the shared non-shadow muzzle flash PointLight with a guaranteed decay timer
+   * Triggers the shared non-shadow muzzle flash PointLight (desktop) with a guaranteed decay timer
    * so FPS shots never leave stuck floating orange lights in midair.
    */
   public triggerMuzzleLight(
@@ -670,6 +860,7 @@ export class VFXPool {
     intensity = 9.5,
     duration = 0.05
   ): void {
+    if (this.isMobile) return;
     this.muzzleLight.position.copy(pos);
     this.muzzleLight.color.setHex(colorHex);
     this.muzzleLight.intensity = intensity;
@@ -705,7 +896,7 @@ export class VFXPool {
 
     if (showFlash) {
       this.triggerMuzzleLight(from, 0xffb855, 9.5, 0.05);
-      this.spawnWorldMuzzleFlash(from, 0.95);
+      this.spawnWorldMuzzleFlash(from, this.isMobile ? 1.24 : 0.95);
     }
   }
 
@@ -714,9 +905,10 @@ export class VFXPool {
     this.worldFlashCursor = (this.worldFlashCursor + 1) % this.worldFlashes.length;
     const f = this.worldFlashes[idx];
     f.active = true;
-    f.life = 0.048;
+    f.life = this.isMobile ? 0.056 : 0.048;
     f.pos.copy(pos);
-    f.scale = scale * (0.85 + Math.random() * 0.35);
+    const mobileBoost = this.isMobile ? 1.18 : 1.0;
+    f.scale = scale * mobileBoost * (0.85 + Math.random() * 0.35);
     f.rotZ = Math.random() * Math.PI * 2;
     this.worldFlashMesh.visible = true;
   }
@@ -843,9 +1035,13 @@ export class VFXPool {
 
     const colorHex =
       resolvedKind === 'lure_mine' ? 0xff9a24 : resolvedKind === 'shock_trap' ? 0x26b8d8 : 0xff3b2f;
-    this.flareMesh.setColorAt(idx, this._tmpColor.setHex(colorHex));
+    this._tmpColor.setHex(colorHex);
+    this.flareMesh.setColorAt(idx, this._tmpColor);
     if (this.flareMesh.instanceColor) this.flareMesh.instanceColor.needsUpdate = true;
     this.flareMesh.visible = true;
+    this.flareGlowMesh.setColorAt(idx, this._tmpColor);
+    if (this.flareGlowMesh.instanceColor) this.flareGlowMesh.instanceColor.needsUpdate = true;
+    this.flareGlowMesh.visible = true;
     return slot;
   }
 
@@ -913,6 +1109,8 @@ export class VFXPool {
           if (this.triggerProximityTrap(f)) {
             this.flareMesh.setMatrixAt(i, this._zeroMatrix);
             this.flareMesh.instanceMatrix.needsUpdate = true;
+            this.flareGlowMesh.setMatrixAt(i, this._zeroMatrix);
+            this.flareGlowMesh.instanceMatrix.needsUpdate = true;
             onZap?.(this._impactPos, rad);
             triggered++;
           }
@@ -1281,7 +1479,9 @@ export class VFXPool {
           f.armTimer -= dt;
           if (f.armTimer <= 0) {
             f.armed = true;
-            this.flareMesh.setColorAt(i, this._tmpColor.setHex(0x38eeff));
+            this._tmpColor.setHex(0x38eeff);
+            this.flareMesh.setColorAt(i, this._tmpColor);
+            this.flareGlowMesh.setColorAt(i, this._tmpColor);
             flareColorDirty = true;
             this.spawnShockwaveRing(f.pos, f.triggerRadius * 0.55, 0x38e8ff, 0.28);
           }
@@ -1311,6 +1511,7 @@ export class VFXPool {
         f.active = false;
         f.onTrigger = undefined;
         this.flareMesh.setMatrixAt(i, this._zeroMatrix);
+        this.flareGlowMesh.setMatrixAt(i, this._zeroMatrix);
         continue;
       }
 
@@ -1338,24 +1539,49 @@ export class VFXPool {
       }
       this._dummy.updateMatrix();
       this.flareMesh.setMatrixAt(i, this._dummy.matrix);
-    }
-    if (flareDirty) this.flareMesh.instanceMatrix.needsUpdate = true;
-    if (flareColorDirty && this.flareMesh.instanceColor) this.flareMesh.instanceColor.needsUpdate = true;
-    this.flareMesh.visible = flareActive > 0;
 
-    // Priority dynamic light: burning flares/lures take precedence over armed shock-wire traps
-    const chosenLight = primaryLightFlare ?? trapLightFlare;
-    if (chosenLight) {
-      this.flareLight.position.set(chosenLight.pos.x, chosenLight.pos.y + 0.6, chosenLight.pos.z);
-      if (chosenLight.kind === 'shock_trap') {
-        this.flareLight.color.setHex(0x38e8ff);
-        this.flareLight.intensity = chosenLight.armed ? 3.2 + Math.sin(this.simTime * 10.0) * 1.3 : 1.5;
+      // Vivid additive ground light-pool glow ring so flares/lures/traps light up arenas even with 0 PointLights on mobile!
+      const glowFloorY = this.getGroundY(f.pos.x, f.pos.z) + 0.036;
+      const flicker =
+        f.kind === 'shock_trap'
+          ? (f.armed ? 1.0 + 0.16 * Math.sin(this.simTime * 9.0 + i) : 0.65)
+          : 1.0 + 0.14 * Math.sin(this.simTime * 26.0 + i * 1.7);
+      const glowDiameter =
+        f.kind === 'shock_trap'
+          ? (this.isMobile ? 4.4 : 3.2) * flicker
+          : (f.isShrapnelLure ? (this.isMobile ? 6.8 : 4.8) : this.isMobile ? 7.8 : 5.2) * flicker;
+      this._dummy.position.set(f.pos.x, glowFloorY, f.pos.z);
+      this._dummy.rotation.set(0, this.simTime * 0.9 + i, 0);
+      this._dummy.scale.set(glowDiameter, 1, glowDiameter);
+      this._dummy.updateMatrix();
+      this.flareGlowMesh.setMatrixAt(i, this._dummy.matrix);
+    }
+    if (flareDirty) {
+      this.flareMesh.instanceMatrix.needsUpdate = true;
+      this.flareGlowMesh.instanceMatrix.needsUpdate = true;
+    }
+    if (flareColorDirty) {
+      if (this.flareMesh.instanceColor) this.flareMesh.instanceColor.needsUpdate = true;
+      if (this.flareGlowMesh.instanceColor) this.flareGlowMesh.instanceColor.needsUpdate = true;
+    }
+    this.flareMesh.visible = flareActive > 0;
+    this.flareGlowMesh.visible = flareActive > 0;
+
+    // Priority dynamic light (desktop only — mobile uses flareGlowMesh with NUM_POINT_LIGHTS=0!)
+    if (!this.isMobile) {
+      const chosenLight = primaryLightFlare ?? trapLightFlare;
+      if (chosenLight) {
+        this.flareLight.position.set(chosenLight.pos.x, chosenLight.pos.y + 0.6, chosenLight.pos.z);
+        if (chosenLight.kind === 'shock_trap') {
+          this.flareLight.color.setHex(0x38e8ff);
+          this.flareLight.intensity = chosenLight.armed ? 3.2 + Math.sin(this.simTime * 10.0) * 1.3 : 1.5;
+        } else {
+          this.flareLight.color.setHex(chosenLight.isShrapnelLure ? 0xff9922 : 0xff3222);
+          this.flareLight.intensity = 6.5 + Math.sin(this.simTime * 28.0) * 2.2;
+        }
       } else {
-        this.flareLight.color.setHex(chosenLight.isShrapnelLure ? 0xff9922 : 0xff3222);
-        this.flareLight.intensity = 6.5 + Math.sin(this.simTime * 28.0) * 2.2;
+        this.flareLight.intensity = 0;
       }
-    } else {
-      this.flareLight.intensity = 0;
     }
 
     // 9. Expanding Tactical Shockwave Rings
@@ -1535,6 +1761,8 @@ export class VFXPool {
     this.muzzleLightLife = 0;
     this.muzzleLight.intensity = 0;
     this.flareLight.intensity = 0;
+    this.contactShadowCursor = 0;
+    this.prevContactShadowCount = 0;
 
     for (let i = 0; i < this.tracers.length; i++) {
       this.tracers[i].active = false;
@@ -1564,6 +1792,7 @@ export class VFXPool {
       this.flares[i].active = false;
       this.flares[i].onTrigger = undefined;
       this.flareMesh.setMatrixAt(i, this._zeroMatrix);
+      this.flareGlowMesh.setMatrixAt(i, this._zeroMatrix);
     }
     for (let i = 0; i < this.shockwaves.length; i++) {
       this.shockwaves[i].active = false;
@@ -1582,6 +1811,9 @@ export class VFXPool {
     }
     for (let i = 0; i < DUST_MOTE_COUNT; i++) {
       this.dustMesh.setMatrixAt(i, this._zeroMatrix);
+    }
+    for (let i = 0; i < MAX_CONTACT_SHADOWS; i++) {
+      this.contactShadowMesh.setMatrixAt(i, this._zeroMatrix);
     }
 
     for (let i = 0; i < this.ownedMeshes.length; i++) {

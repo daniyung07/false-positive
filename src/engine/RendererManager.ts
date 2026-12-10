@@ -28,18 +28,18 @@ const ATMOSPHERE_LIGHTING = {
   day: {
     bgHex: 0x566068,
     fogHex: 0x6c7378,
-    fogDensity: 0.0058,
-    sunColor: 0xffeed8,
-    sunIntensity: 2.35,
-    sunIntensityFastRec: 2.45,
-    hemiSky: 0xc6d8ea,
-    hemiGround: 0x5c554c,
-    hemiIntensity: 1.08,
-    hemiIntensityFastRec: 1.48,
-    bounceColor: 0x88a8c8,
-    bounceIntensity: 0.72,
-    exposure: 1.16,
-    envIntensity: 1.05
+    fogDensity: 0.0056,
+    sunColor: 0xfff0d4,
+    sunIntensity: 2.65,
+    sunIntensityFastRec: 2.7,
+    hemiSky: 0xd0e2f4,
+    hemiGround: 0x6a6156,
+    hemiIntensity: 1.18,
+    hemiIntensityFastRec: 1.54,
+    bounceColor: 0x8caed0,
+    bounceIntensity: 0.78,
+    exposure: 1.18,
+    envIntensity: 1.12
   },
   night: {
     bgHex: 0x0b121c,
@@ -96,11 +96,11 @@ export class RendererManager {
   private envLoadSeq = 0;
   private nvgMode = false;
   private nightMode = false;
+  private deployShowcaseBoost = false;
   private disposed = false;
 
   private lastDrawCalls = 0;
   private lastTriangles = 0;
-  private shadowFrameCounter = 0;
   private lastShadowTargetX = Number.NaN;
   private lastShadowTargetZ = Number.NaN;
 
@@ -208,6 +208,7 @@ export class RendererManager {
       }
       const gpuRenderer = new WebGPURenderer({
         antialias: true,
+        alpha: false,
         powerPreference: this.preset.powerPreference
       });
       await gpuRenderer.init();
@@ -230,11 +231,26 @@ export class RendererManager {
       if (!hdCapture && !mobileNativeFallback) {
         console.warn('[RendererManager] WebGPURenderer unavailable, falling back to WebGL2Renderer:', err);
       }
-      const glRenderer = new THREE.WebGLRenderer({
+      const canvas = document.createElement('canvas');
+      const glContextAttrs: WebGLContextAttributes = {
+        alpha: false,
+        depth: true,
+        stencil: false,
         antialias: !hdCapture,
-        powerPreference: this.preset.powerPreference,
-        precision: this.isMobileDevice ? 'mediump' : 'highp',
-        stencil: false
+        premultipliedAlpha: false,
+        preserveDrawingBuffer: false,
+        powerPreference: this.preset.powerPreference
+      };
+      const glContext = canvas.getContext('webgl2', glContextAttrs);
+      const glRenderer = new THREE.WebGLRenderer({
+        canvas,
+        ...(glContext ? { context: glContext } : {}),
+        antialias: !hdCapture,
+        alpha: false,
+        depth: true,
+        stencil: false,
+        precision: 'highp',
+        powerPreference: this.preset.powerPreference
       });
       glRenderer.setOpaqueSort((a, b) => {
         const matA = a.material?.id ?? 0;
@@ -247,6 +263,8 @@ export class RendererManager {
       this.pmremGenerator = new THREE.PMREMGenerator(glRenderer);
       this.backendName = 'WebGL2';
     }
+
+    this.atmosphere.setUseNodeMaterials(this.isWebGPURenderer);
 
     // Manual per-frame info reset so drawCalls/triangles stay exact on external rAF & synchronous frames
     if (this.renderer.info) {
@@ -293,12 +311,31 @@ export class RendererManager {
     return this.nightMode;
   }
 
+  private getEffectiveBaseSunIntensity(): number {
+    const cfg = this.nightMode ? ATMOSPHERE_LIGHTING.night : ATMOSPHERE_LIGHTING.day;
+    const baseSun = this.fastRecActive ? cfg.sunIntensityFastRec : cfg.sunIntensity;
+    if (!this.deployShowcaseBoost) return baseSun;
+    return baseSun * (this.nightMode ? 1.38 : 1.18);
+  }
+
+  /**
+   * Gently lifts directional key intensity during Deploy turntable showcase instead of toggling a SpotLight
+   * (zero GLSL shader permutation recompiles when transitioning Deploy -> Combat!).
+   */
+  public setDeployShowcaseBoost(active: boolean): void {
+    if (this.deployShowcaseBoost === active) return;
+    this.deployShowcaseBoost = active;
+    const effSun = this.getEffectiveBaseSunIntensity();
+    this.sunLight.intensity = effSun;
+    this.atmosphere.setBaseSunIntensity(effSun);
+  }
+
   public setNightMode(nightMode: boolean): void {
     this.nightMode = nightMode;
     const cfg = nightMode ? ATMOSPHERE_LIGHTING.night : ATMOSPHERE_LIGHTING.day;
-    const baseSun = this.fastRecActive ? cfg.sunIntensityFastRec : cfg.sunIntensity;
+    const effSun = this.getEffectiveBaseSunIntensity();
 
-    this.atmosphere.setNightMode(nightMode, baseSun);
+    this.atmosphere.setNightMode(nightMode, effSun);
 
     // Keep SkyDome as the visible sky (NEVER put tourist buildings as scene.background!)
     if (this.scene.background instanceof THREE.Color) {
@@ -307,7 +344,7 @@ export class RendererManager {
       this.scene.background = new THREE.Color(cfg.bgHex);
     }
 
-    this.sunLight.intensity = baseSun;
+    this.sunLight.intensity = effSun;
     this.sunLight.color.setHex(cfg.sunColor);
 
     this.hemiLight.color.setHex(cfg.hemiSky);
@@ -424,7 +461,6 @@ export class RendererManager {
         sm.needsUpdate = this.preset.shadowsEnabled;
       }
     }
-    this.shadowFrameCounter = 0;
     this.lastShadowTargetX = Number.NaN;
     this.lastShadowTargetZ = Number.NaN;
 
@@ -445,6 +481,21 @@ export class RendererManager {
     this.onPresetChange?.(this.preset);
   }
 
+  /**
+   * Marks static-cached mobile architectural shadows dirty so arena mounts, preset switches,
+   * or destructible collapses trigger a clean 1-frame shadow rebake on the next render.
+   */
+  public markShadowDirty(): void {
+    this.lastShadowTargetX = Number.NaN;
+    this.lastShadowTargetZ = Number.NaN;
+    if (this.renderer && this.preset.shadowsEnabled) {
+      const sm = this.renderer.shadowMap as { needsUpdate?: boolean };
+      if (typeof sm.needsUpdate === 'boolean') {
+        sm.needsUpdate = true;
+      }
+    }
+  }
+
   public setFpsCap(fps: number): void {
     this.preset = { ...this.preset, fpsCap: fps, targetFps: fps };
     this.frameCreditMs = 0;
@@ -460,11 +511,19 @@ export class RendererManager {
 
   /**
    * Pre-compiles scene PBR, SkinnedMesh, InstancedMesh, and shadow GLSL shaders ONCE on arena mount
-   * so the first combat frame and first gunshots never hitch on mobile OpenGL ES / ANGLE compilers.
+   * so the first combat frame, first shots, flare throws, and flashlight toggles trigger 0 shader compiles.
+   * Temporarily reveals any idle VFX/beam objects passed in `extraObjects` during `compile()` and restores them immediately.
    */
-  public prewarmShaders(camera: THREE.Camera): void {
+  public prewarmShaders(camera: THREE.Camera, extraObjects?: readonly THREE.Object3D[]): void {
     if (!this.renderer || this.disposed) return;
+    const prevVis: boolean[] | null = extraObjects && extraObjects.length > 0 ? new Array(extraObjects.length) : null;
     try {
+      if (extraObjects && prevVis) {
+        for (let i = 0; i < extraObjects.length; i++) {
+          prevVis[i] = extraObjects[i].visible;
+          extraObjects[i].visible = true;
+        }
+      }
       const r = this.renderer as unknown as {
         compile?: (scene: THREE.Scene, camera: THREE.Camera) => void;
       };
@@ -473,6 +532,12 @@ export class RendererManager {
       }
     } catch {
       // Safe fallback if driver defers compilation
+    } finally {
+      if (extraObjects && prevVis) {
+        for (let i = 0; i < extraObjects.length; i++) {
+          extraObjects[i].visible = prevVis[i];
+        }
+      }
     }
   }
 
@@ -488,13 +553,31 @@ export class RendererManager {
       return;
     }
 
+    const px = playerPos.x;
+    const pz = playerPos.z;
+
+    // On mobile WebGL2, architectural shadows are static-cached: only shift & rebake the shadow frustum
+    // on initial mount / markShadowDirty() or once the player travels > 4.5m from the last baked center!
+    const mobileStaticShadows = this.isMobileDevice && !this.isWebGPURenderer && Boolean(this.renderer);
+    if (mobileStaticShadows) {
+      const dx = px - this.lastShadowTargetX;
+      const dz = pz - this.lastShadowTargetZ;
+      if (Number.isFinite(dx) && dx * dx + dz * dz <= 20.25) {
+        return;
+      }
+      this.lastShadowTargetX = px;
+      this.lastShadowTargetZ = pz;
+      const sm = this.renderer.shadowMap as { needsUpdate?: boolean };
+      if (typeof sm.needsUpdate === 'boolean') {
+        sm.needsUpdate = true;
+      }
+    }
+
     // Snap shadow camera target to exact shadow-map texel grid in light-camera space to eliminate shimmering & popping
     const shadowFrustumHalf = (this.sunLight.shadow.camera.right - this.sunLight.shadow.camera.left) * 0.5;
     const shadowMapSize = Math.max(1, this.sunLight.shadow.mapSize.x);
     const texelSize = (shadowFrustumHalf * 2) / shadowMapSize;
 
-    const px = playerPos.x;
-    const pz = playerPos.z;
     const u = px * this._lightRight.x + pz * this._lightRight.z;
     const v = px * this._lightUp.x + pz * this._lightUp.z;
     const w = px * this._lightFwd.x + pz * this._lightFwd.z;
@@ -509,17 +592,6 @@ export class RendererManager {
     this.sunLight.target.position.set(tx, ty, tz);
     this.sunLight.position.set(tx + this._sunOffset.x, ty + this._sunOffset.y, tz + this._sunOffset.z);
     this.sunLight.target.updateMatrixWorld();
-
-    if (this.isMobileDevice && !this.isWebGPURenderer && this.renderer) {
-      const dx = px - this.lastShadowTargetX;
-      const dz = pz - this.lastShadowTargetZ;
-      if (!Number.isFinite(dx) || dx * dx + dz * dz > 6.25) {
-        const sm = this.renderer.shadowMap as { needsUpdate?: boolean };
-        if (typeof sm.needsUpdate === 'boolean') sm.needsUpdate = true;
-      }
-      this.lastShadowTargetX = px;
-      this.lastShadowTargetZ = pz;
-    }
   }
 
   /**
@@ -610,12 +682,6 @@ export class RendererManager {
         this.upgradeHdRecPhongMaterials();
       }
     }
-    if (this.isMobileDevice && !this.isWebGPURenderer && this.preset.shadowsEnabled) {
-      const sm = this.renderer.shadowMap as { needsUpdate?: boolean };
-      if ((this.shadowFrameCounter++ & 1) === 0 && typeof sm.needsUpdate === 'boolean') {
-        sm.needsUpdate = true;
-      }
-    }
     const renderStartMs = performance.now();
     if (this.renderer.info && typeof this.renderer.info.reset === 'function') {
       this.renderer.info.reset();
@@ -646,7 +712,7 @@ export class RendererManager {
       const isLowCap = this.preset.fpsCap < 55;
       const highMs = isLowCap
         ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH, (1000 / this.preset.fpsCap) * 1.28)
-        : Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH, 26.5);
+        : HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH;
       const lowMs = isLowCap
         ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW, (1000 / this.preset.fpsCap) * 1.02)
         : HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW;
@@ -747,7 +813,11 @@ export class RendererManager {
 
   private applyPixelRatio(): void {
     if (!this.renderer) return;
-    const base = Math.min(window.devicePixelRatio || 1, this.preset.maxPixelRatio);
+    const presetDprCap =
+      this.isMobileDevice && this.preset.id === 'balanced'
+        ? Math.min(1.35, this.preset.maxDpr)
+        : this.preset.maxDpr;
+    const base = Math.min(window.devicePixelRatio || 1, presetDprCap);
     const minEffectiveDpr = Math.max(0.5, base * this.preset.minDynamicScale);
     const targetDpr = this.fastRecActive ? 0.9 : Math.max(minEffectiveDpr, base * this.dynamicScale);
     if (Math.abs(targetDpr - this.renderer.getPixelRatio()) > 0.005) {

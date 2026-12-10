@@ -12,6 +12,7 @@ import {
   length,
   materialOpacity
 } from 'three/tsl';
+import { detectMobileDevice } from '../config/thermalPresets';
 
 /**
  * Shared TSL & WebGL2 Wall-Occlusion Cutaway Uniforms.
@@ -160,29 +161,44 @@ export function createCutawayStandardMaterial(
   useNodeMaterial = true
 ): THREE.Material {
   if (!useNodeMaterial) {
+    const hasPackedAo = Boolean(params.roughnessMap && params.aoMap === params.roughnessMap);
+    const hasPackedMetal = Boolean(params.roughnessMap && params.metalnessMap === params.roughnessMap);
+    const roughVal = params.roughness ?? 0.85;
+    const metalVal = params.metalness ?? 0.1;
+    const applyPackedMetal = hasPackedMetal && metalVal > 0.01;
+    const useSingleFetchArm = hasPackedAo || hasPackedMetal;
+    const useAnalyticalMatteIbl = detectMobileDevice() && roughVal >= 0.78 && metalVal <= 0.18;
+    const aoIntensityVal = params.aoMapIntensity ?? 1.0;
+
     const mat = new THREE.MeshStandardMaterial({
       color: params.color ?? 0xffffff,
       map: params.map ?? null,
       normalMap: params.normalMap ?? null,
       ...(params.normalScale !== undefined ? { normalScale: params.normalScale } : {}),
       roughnessMap: params.roughnessMap ?? null,
-      metalnessMap: params.metalnessMap ?? null,
-      aoMap: params.aoMap ?? null,
-      aoMapIntensity: params.aoMapIntensity ?? 1.0,
-      roughness: params.roughness ?? 0.85,
-      metalness: params.metalness ?? 0.1,
+      metalnessMap: hasPackedMetal ? null : (params.metalnessMap ?? null),
+      aoMap: hasPackedAo ? null : (params.aoMap ?? null),
+      aoMapIntensity: aoIntensityVal,
+      roughness: roughVal,
+      metalness: metalVal,
       emissive: params.emissive !== undefined ? new THREE.Color(params.emissive) : new THREE.Color(0x000000),
       emissiveIntensity: params.emissiveIntensity ?? 0,
       transparent: cutawayEnabledState,
       depthWrite: true
     });
 
-    mat.customProgramCacheKey = () => 'fp_wall_cutaway_webgl2_v1';
+    const programCacheKey = useSingleFetchArm || useAnalyticalMatteIbl
+      ? `fp_wall_cutaway_webgl2_arm_${hasPackedAo ? 1 : 0}_${applyPackedMetal ? 1 : 0}_${useAnalyticalMatteIbl ? 1 : 0}_v3`
+      : 'fp_wall_cutaway_webgl2_v1';
+    mat.customProgramCacheKey = () => programCacheKey;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uCutawayPlayerPos = webglCutawayUniforms.uCutawayPlayerPos;
       shader.uniforms.uCutawayCameraPos = webglCutawayUniforms.uCutawayCameraPos;
       shader.uniforms.uCutawayEnabled = webglCutawayUniforms.uCutawayEnabled;
       shader.uniforms.uCutawayRadius = webglCutawayUniforms.uCutawayRadius;
+      if (hasPackedAo) {
+        shader.uniforms.uFpArmAoIntensity = { value: aoIntensityVal };
+      }
 
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -204,14 +220,14 @@ fpCutawayWp = modelMatrix * fpCutawayWp;
 vCutawayWorldPos = fpCutawayWp.xyz;`
         );
 
-      shader.fragmentShader = shader.fragmentShader
+      let frag = shader.fragmentShader
         .replace(
           '#include <common>',
           `#include <common>
 uniform vec3 uCutawayPlayerPos;
 uniform vec3 uCutawayCameraPos;
 uniform float uCutawayEnabled;
-uniform float uCutawayRadius;
+uniform float uCutawayRadius;${hasPackedAo ? '\nuniform float uFpArmAoIntensity;' : ''}
 varying vec3 vCutawayWorldPos;`
         )
         .replace(
@@ -231,6 +247,74 @@ if ( uCutawayEnabled > 0.5 ) {
   diffuseColor.a *= cCutFactor;
 }`
         );
+
+      if (useSingleFetchArm) {
+        frag = frag.replace(
+          '#include <roughnessmap_fragment>',
+          `float roughnessFactor = roughness;
+vec3 fpArm = vec3( 1.0 );
+#ifdef USE_ROUGHNESSMAP
+  fpArm = texture2D( roughnessMap, vRoughnessMapUv ).rgb;
+  roughnessFactor *= fpArm.g;
+#endif`
+        );
+
+        if (applyPackedMetal) {
+          frag = frag.replace(
+            '#include <metalnessmap_fragment>',
+            `float metalnessFactor = metalness;
+#ifdef USE_ROUGHNESSMAP
+  metalnessFactor *= fpArm.b;
+#endif`
+          );
+        }
+
+        if (hasPackedAo) {
+          frag = frag.replace(
+            '#include <aomap_fragment>',
+            `#include <aomap_fragment>
+#ifdef USE_ROUGHNESSMAP
+  float fpAmbientOcclusion = ( fpArm.r - 1.0 ) * uFpArmAoIntensity + 1.0;
+  reflectedLight.indirectDiffuse *= fpAmbientOcclusion;
+  #if defined( USE_CLEARCOAT )
+    clearcoatSpecularIndirect *= fpAmbientOcclusion;
+  #endif
+  #if defined( USE_SHEEN )
+    sheenSpecularIndirect *= fpAmbientOcclusion;
+  #endif
+  #if defined( USE_ENVMAP ) && defined( STANDARD )
+    float fpDotNV = saturate( dot( geometryNormal, geometryViewDir ) );
+    reflectedLight.indirectSpecular *= computeSpecularOcclusion( fpDotNV, fpAmbientOcclusion, material.roughness );
+  #endif
+#endif`
+          );
+        }
+      }
+
+      if (useAnalyticalMatteIbl) {
+        frag = frag.replace(
+          '#include <lights_fragment_maps>',
+          `#if defined( RE_IndirectDiffuse )
+  #ifdef USE_LIGHTMAP
+    vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );
+    vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity;
+    irradiance += lightMapIrradiance;
+  #endif
+  #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
+    #if defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG )
+      float fpIblUp = clamp( transformNormalByInverseViewMatrix( geometryNormal, viewMatrix ).y * 0.5 + 0.5, 0.0, 1.0 );
+      iblIrradiance += mix( vec3( 0.24, 0.25, 0.27 ), vec3( 0.50, 0.55, 0.62 ), fpIblUp ) * envMapIntensity;
+    #endif
+  #endif
+#endif
+#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+  float fpSpecUp = clamp( transformNormalByInverseViewMatrix( geometryNormal, viewMatrix ).y * 0.5 + 0.5, 0.0, 1.0 );
+  radiance += mix( vec3( 0.08, 0.09, 0.10 ), vec3( 0.18, 0.21, 0.25 ), fpSpecUp ) * envMapIntensity;
+#endif`
+        );
+      }
+
+      shader.fragmentShader = frag;
     };
 
     return trackCutawayMaterial(mat);

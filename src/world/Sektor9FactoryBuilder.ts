@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { AssetLoader } from '../engine/AssetLoader';
 import type { PhysicsWorld, StaticBoxCollider } from '../engine/PhysicsWorld';
 import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/TSLOcclusion';
+import { createArenaPBRMaterial } from './ArenaMaterials';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import type {
   ArenaBounds,
@@ -471,44 +472,41 @@ export function buildSektor9FactoryArena(
   const containerTex = trackTex(createContainerTexture());
 
   const factoryFloorMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: concreteTex.diff,
       normalMap: concreteTex.nor,
-      roughnessMap: concreteTex.arm,
-      metalnessMap: concreteTex.arm,
-      aoMap: concreteTex.arm,
-      aoMapIntensity: 0.72,
-      roughness: 0.82,
+      armMap: concreteTex.arm,
+      aoMapIntensity: 0.74,
+      roughness: 0.74,
       metalness: 0.16,
-      color: 0x9aa0a4
+      color: 0x828b92,
+      useNodeMaterials
     })
   );
 
   const craneYardMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: asphaltTex.diff,
       normalMap: asphaltTex.nor,
-      roughnessMap: asphaltTex.arm,
-      metalnessMap: asphaltTex.arm,
-      aoMap: asphaltTex.arm,
+      armMap: asphaltTex.arm,
       aoMapIntensity: 0.72,
-      roughness: 0.84,
+      roughness: 0.82,
       metalness: 0.14,
-      color: 0xa2aab2
+      color: 0x8c959e,
+      useNodeMaterials
     })
   );
 
   const catwalkDeckMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: catwalkTex,
       normalMap: metalTex.nor,
-      roughnessMap: metalTex.arm,
-      metalnessMap: metalTex.arm,
-      aoMap: metalTex.arm,
+      armMap: metalTex.arm,
       aoMapIntensity: 0.65,
       roughness: 0.56,
       metalness: 0.74,
-      color: 0xb8c2ca
+      color: 0xb8c2ca,
+      useNodeMaterials
     })
   );
 
@@ -547,87 +545,81 @@ export function buildSektor9FactoryArena(
   );
 
   const concreteStructMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: concreteTex.diff,
       normalMap: concreteTex.nor,
-      roughnessMap: concreteTex.arm,
-      metalnessMap: concreteTex.arm,
-      aoMap: concreteTex.arm,
+      armMap: concreteTex.arm,
       aoMapIntensity: 0.72,
       roughness: 0.86,
       metalness: 0.12,
-      color: 0xa8aeb2
+      color: 0x969ea4,
+      useNodeMaterials
     })
   );
 
   const rustedMachineryMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: rustTex.diff,
       normalMap: rustTex.nor,
-      roughnessMap: rustTex.arm,
-      metalnessMap: rustTex.arm,
-      aoMap: rustTex.arm,
+      armMap: rustTex.arm,
       aoMapIntensity: 0.74,
       roughness: 0.78,
       metalness: 0.64,
-      color: 0xb8967e
+      color: 0xb8967e,
+      useNodeMaterials
     })
   );
 
   const darkSteelMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: metalTex.diff,
       normalMap: metalTex.nor,
-      roughnessMap: metalTex.arm,
-      metalnessMap: metalTex.arm,
-      aoMap: metalTex.arm,
+      armMap: metalTex.arm,
       aoMapIntensity: 0.75,
       roughness: 0.54,
       metalness: 0.78,
-      color: 0x6c7a86
+      color: 0x6c7a86,
+      useNodeMaterials
     })
   );
 
   const yellowCraneMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: metalTex.diff,
       normalMap: metalTex.nor,
-      roughnessMap: metalTex.arm,
-      metalnessMap: metalTex.arm,
-      aoMap: metalTex.arm,
+      armMap: metalTex.arm,
       aoMapIntensity: 0.65,
       roughness: 0.58,
       metalness: 0.56,
-      color: 0xdca024
+      color: 0xdca024,
+      useNodeMaterials
     })
   );
 
   const containerMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: containerTex,
       normalMap: corrugatedTex.nor,
       normalScale: new THREE.Vector2(1.15, 1.15),
-      roughnessMap: corrugatedTex.arm,
-      metalnessMap: corrugatedTex.arm,
-      aoMap: corrugatedTex.arm,
+      armMap: corrugatedTex.arm,
       aoMapIntensity: 0.65,
       roughness: 0.74,
       metalness: 0.44,
-      color: 0xffffff
+      color: 0xffffff,
+      useNodeMaterials
     })
   );
 
   const woodCrateMat = trackMat(
-    new THREE.MeshStandardMaterial({
+    createArenaPBRMaterial({
       map: woodTex.diff,
       normalMap: woodTex.nor,
-      roughnessMap: woodTex.arm,
-      metalnessMap: woodTex.arm,
-      aoMap: woodTex.arm,
+      armMap: woodTex.arm,
       aoMapIntensity: 0.7,
       roughness: 0.88,
       metalness: 0.08,
-      color: 0xa48c70
+      color: 0xa48c70,
+      useNodeMaterials
     })
   );
 

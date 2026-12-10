@@ -10,8 +10,8 @@ android {
         applicationId "com.falsepositive.shooter"
         minSdk 26
         targetSdk 35
-        versionCode 9
-        versionName "1.7.0"
+        versionCode 10
+        versionName "1.7.1"
     }
 
     signingConfigs {
@@ -31,8 +31,9 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
-            shrinkResources false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             debuggable false
             def ksPath = System.getenv("FP_KEYSTORE_PATH")
             if (ksPath != null && !ksPath.isEmpty()) {
@@ -47,6 +48,10 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        noCompress 'glb', 'mp3', 'jpg', 'jpeg', 'png', 'webp', 'ktx2', 'wasm', 'hdr'
     }
 
     packaging {

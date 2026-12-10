@@ -1402,7 +1402,7 @@ export class HumanSquadManager {
     if (!a.laserLine.visible) return;
 
     if (a.muzzleObj) {
-      a.rigged.root.updateMatrixWorld(true);
+      a.muzzleObj.updateWorldMatrix(true, false);
       a.muzzleObj.getWorldPosition(this._muzzle);
     } else {
       this._muzzle.set(
@@ -1667,7 +1667,7 @@ export class HumanSquadManager {
     a.burstRemaining--;
 
     if (a.muzzleObj) {
-      a.rigged.root.updateMatrixWorld(true);
+      a.muzzleObj.updateWorldMatrix(true, false);
       a.muzzleObj.getWorldPosition(this._muzzle);
     } else {
       this._muzzle.set(
