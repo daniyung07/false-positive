@@ -705,6 +705,7 @@ async function bootstrap(): Promise<void> {
   let activeArena!: ArenaData;
   let director!: AIDirector;
   let minimap!: CircularMinimap;
+  let minimapAccumSec = 99;
   let hud: GameHUD | null = null;
 
   let arenaSwitchInProgress = false;
@@ -719,8 +720,11 @@ async function bootstrap(): Promise<void> {
     vfx.applyThermalPreset(preset.maxDecals, preset.enableFogParticles);
     syncAtmosphereRain();
 
-    const cappedZ = Math.min(desiredSandboxZombies, preset.maxZombies);
-    const cappedH = Math.min(desiredSandboxHumans, preset.maxHumans);
+    // Keep mobile GPUs well below skinned-triangle saturation while preserving full HIGH 1.5x sharpness
+    const maxZ = rendererMgr.isMobileDevice ? Math.min(preset.maxZombies, 12) : preset.maxZombies;
+    const maxH = rendererMgr.isMobileDevice ? Math.min(preset.maxHumans, 6) : preset.maxHumans;
+    const cappedZ = Math.min(desiredSandboxZombies, maxZ);
+    const cappedH = Math.min(desiredSandboxHumans, maxH);
     if (director) {
       director.sandboxTargetZombies = cappedZ;
       director.sandboxTargetHumans = cappedH;
@@ -731,18 +735,18 @@ async function bootstrap(): Promise<void> {
     const zVal = document.getElementById('val-zombies');
     const hVal = document.getElementById('val-humans');
     if (zSlider) {
-      zSlider.max = String(preset.maxZombies);
+      zSlider.max = String(maxZ);
       zSlider.value = String(cappedZ);
     }
     if (hSlider) {
-      hSlider.max = String(preset.maxHumans);
+      hSlider.max = String(maxH);
       hSlider.value = String(cappedH);
     }
     if (zVal) zVal.textContent = String(cappedZ);
     if (hVal) hVal.textContent = String(cappedH);
 
-    trimExcessZombies(preset.maxZombies, player.position);
-    trimExcessHumans(preset.maxHumans, player.position);
+    trimExcessZombies(maxZ, player.position);
+    trimExcessHumans(maxH, player.position);
     hud?.setPresetUI(preset.id);
   }
 
@@ -2474,19 +2478,26 @@ async function bootstrap(): Promise<void> {
     _cullFrustum.setFromProjectionMatrix(_cullProjMatrix);
     const isFlyout = endingFlyoutActive;
     const isLite = rendererMgr.getActivePreset().id === 'lite';
+    const isMob = rendererMgr.isMobileDevice;
     const maxDistSq = isFlyout
       ? 38 * 38
       : activeArenaId === 'ward5'
         ? isLite
-          ? 32 * 32
-          : 40 * 40
+          ? 30 * 30
+          : isMob
+            ? 35 * 35
+            : 40 * 40
         : activeArenaId === 'sektor9'
           ? isLite
-            ? 48 * 48
-            : 66 * 66
+            ? 46 * 46
+            : isMob
+              ? 54 * 54
+              : 66 * 66
           : isLite
-            ? 54 * 54
-            : 95 * 95;
+            ? 50 * 50
+            : isMob
+              ? 64 * 64
+              : 95 * 95;
     const refPos = isFlyout
       ? activeArena.helipadCenter
       : cinematics.isActive()
@@ -2990,7 +3001,12 @@ async function bootstrap(): Promise<void> {
       }
 
       if (!cinematics.isActive() && !transitInProgress) {
-        minimap.render(player, factions, director, timeSec);
+        minimapAccumSec += dt;
+        const minimapInterval = rendererMgr.isMobileDevice ? 0.05 : 0.033;
+        if (minimapAccumSec >= minimapInterval) {
+          minimapAccumSec = 0;
+          minimap.render(player, factions, director, timeSec);
+        }
 
         hud?.updateCombatHUD(
           endingModalOpen || matchEnded || hudEditorOpen ? 0 : dt,

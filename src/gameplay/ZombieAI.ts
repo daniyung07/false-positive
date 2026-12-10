@@ -63,6 +63,8 @@ export interface ZombieAgent {
   unstickDirX: number;
   unstickDirZ: number;
   needsInitialRoam: boolean;
+  animSkipAccum: number;
+  animLodFlip: boolean;
 }
 
 /**
@@ -288,7 +290,9 @@ export class ZombieManager {
       unstickTimer: 0,
       unstickDirX: 0,
       unstickDirZ: 0,
-      needsInitialRoam: true
+      needsInitialRoam: true,
+      animSkipAccum: 0,
+      animLodFlip: false
     };
 
     const actor: CombatActor = {
@@ -1190,7 +1194,30 @@ export class ZombieManager {
         const refSpeed = nextAnim === 'sprint' ? 4.8 : nextAnim === 'run' ? 3.0 : 2.0;
         animSpeed = THREE.MathUtils.clamp(actualSpeed / refSpeed, 0.95, 1.45);
       }
-      a.rigged.mixer.update(dt * animSpeed);
+      if (!a.rigged.root.visible) {
+        a.animSkipAccum = Math.min(0.2, a.animSkipAccum + dt * animSpeed);
+        continue;
+      }
+      let stepAnimDt = dt * animSpeed + a.animSkipAccum;
+      let farFromPlayer = false;
+      for (let pi = 0; pi < this.factions.actors.length; pi++) {
+        const pa = this.factions.actors[pi];
+        if (pa.faction === 'PLAYER_IMMUNE') {
+          const dpx = a.position.x - pa.position.x;
+          const dpz = a.position.z - pa.position.z;
+          farFromPlayer = dpx * dpx + dpz * dpz > 484; // > 22m
+          break;
+        }
+      }
+      if (farFromPlayer && a.lungeTimer <= 0 && a.roarTimer <= 0) {
+        a.animLodFlip = !a.animLodFlip;
+        if (a.animLodFlip) {
+          a.animSkipAccum = Math.min(0.15, stepAnimDt);
+          continue;
+        }
+      }
+      a.animSkipAccum = 0;
+      a.rigged.mixer.update(Math.min(0.16, stepAnimDt));
 
       // Subtle additive organic head twitch / duck posture (real Mixamo mocap drives all limbs!)
       const lungeVal =

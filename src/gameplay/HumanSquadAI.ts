@@ -78,6 +78,8 @@ export interface HumanAgent {
   needsInitialPatrol: boolean;
   hasCustomSweepTarget: boolean;
   lastAlertUpdateSec: number;
+  animSkipAccum: number;
+  animLodFlip: boolean;
 }
 
 /**
@@ -256,7 +258,9 @@ export class HumanSquadManager {
       unstickDirZ: 0,
       needsInitialPatrol: !isPerchedSniper,
       hasCustomSweepTarget: false,
-      lastAlertUpdateSec: -1
+      lastAlertUpdateSec: -1,
+      animSkipAccum: 0,
+      animLodFlip: false
     };
 
     const actor: CombatActor = {
@@ -1170,7 +1174,31 @@ export class HumanSquadManager {
         const refSpd = moveFast ? Math.max(3.0, a.spec.speed) : Math.max(2.0, a.spec.speed * 0.7);
         animScale = THREE.MathUtils.clamp((actualSpeed / refSpd) * (moveFast ? 1.24 : 1.18), 1.12, 1.3);
       }
-      a.rigged.mixer.update(dt * animScale);
+      if (!a.rigged.root.visible) {
+        a.animSkipAccum = Math.min(0.2, a.animSkipAccum + dt * animScale);
+        this.updateWatchmanLaser(a, target && a.hasTargetLos ? target : null, physics, timeSec);
+        continue;
+      }
+      let stepAnimDt = dt * animScale + a.animSkipAccum;
+      let farFromPlayer = false;
+      for (let pi = 0; pi < this.factions.actors.length; pi++) {
+        const pa = this.factions.actors[pi];
+        if (pa.faction === 'PLAYER_IMMUNE') {
+          const dpx = a.position.x - pa.position.x;
+          const dpz = a.position.z - pa.position.z;
+          farFromPlayer = dpx * dpx + dpz * dpz > 484; // > 22m
+          break;
+        }
+      }
+      if (farFromPlayer && !a.isPerchedSniper && !a.spec.isBoss) {
+        a.animLodFlip = !a.animLodFlip;
+        if (a.animLodFlip) {
+          a.animSkipAccum = Math.min(0.15, stepAnimDt);
+          continue;
+        }
+      }
+      a.animSkipAccum = 0;
+      a.rigged.mixer.update(Math.min(0.16, stepAnimDt));
 
       // Subtle additive upper-body pitch tilt on Spine2 & Head so rifle aims cleanly at target!
       const aimPitch =

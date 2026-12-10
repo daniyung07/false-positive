@@ -95,6 +95,9 @@ export class RendererManager {
 
   private lastDrawCalls = 0;
   private lastTriangles = 0;
+  private shadowFrameCounter = 0;
+  private lastShadowTargetX = Number.NaN;
+  private lastShadowTargetZ = Number.NaN;
 
   private fastRecActive = false;
   private fastRecSceneSig = -1;
@@ -168,9 +171,27 @@ export class RendererManager {
     const hdCapture = params.get('hdRec') === '1' || params.get('fastRec') === '1';
     this.fastRecActive = hdCapture;
 
-    // Thermal Guardrail #1: WebGPURenderer (three/webgpu) with automatic WebGL2 fallback + material-first opaque sort
+    // Thermal Guardrail #1: WebGPURenderer (three/webgpu) with automatic WebGL2 fallback + material-first opaque sort.
+    // On mobile GPUs (Adreno/Mali TBDR), if genuine hardware WebGPU is absent, prefer native THREE.WebGLRenderer
+    // so hardware on-chip MSAA runs directly on the default backbuffer without WebGLBackend's expensive offscreen MSAA blit pass.
+    let mobileNativeFallback = false;
     try {
       if (hdCapture) throw new Error('hdCapture-webgl2');
+      if (this.isMobileDevice) {
+        let hasHardwareWebGPU = false;
+        try {
+          const navGpu = (navigator as Navigator & { gpu?: { requestAdapter?: () => Promise<unknown> } }).gpu;
+          if (navGpu && typeof navGpu.requestAdapter === 'function') {
+            hasHardwareWebGPU = Boolean(await navGpu.requestAdapter());
+          }
+        } catch {
+          hasHardwareWebGPU = false;
+        }
+        if (!hasHardwareWebGPU) {
+          mobileNativeFallback = true;
+          throw new Error('mobile-native-webgl2');
+        }
+      }
       const gpuRenderer = new WebGPURenderer({
         antialias: true,
         powerPreference: this.preset.powerPreference
@@ -192,7 +213,7 @@ export class RendererManager {
         return (a.z ?? 0) - (b.z ?? 0);
       });
     } catch (err) {
-      if (!hdCapture) {
+      if (!hdCapture && !mobileNativeFallback) {
         console.warn('[RendererManager] WebGPURenderer unavailable, falling back to WebGL2Renderer:', err);
       }
       const glRenderer = new THREE.WebGLRenderer({
@@ -219,6 +240,11 @@ export class RendererManager {
     // Preserve FULL PBR & ACES Filmic tone mapping; toggle shadow pass cleanly from active thermal preset
     this.renderer.shadowMap.enabled = this.preset.shadowsEnabled;
     this.renderer.shadowMap.type = hdCapture ? THREE.BasicShadowMap : THREE.PCFShadowMap;
+    if (this.isMobileDevice && !this.isWebGPURenderer && this.preset.shadowsEnabled) {
+      const sm = this.renderer.shadowMap as { autoUpdate?: boolean; needsUpdate?: boolean };
+      if (typeof sm.autoUpdate === 'boolean') sm.autoUpdate = false;
+      if (typeof sm.needsUpdate === 'boolean') sm.needsUpdate = true;
+    }
     if (hdCapture) {
       this.sunLight.shadow.mapSize.set(512, 512);
     }
@@ -374,12 +400,15 @@ export class RendererManager {
       this.renderer.shadowMap.enabled = this.preset.shadowsEnabled;
       const sm = this.renderer.shadowMap as { autoUpdate?: boolean; needsUpdate?: boolean };
       if (typeof sm.autoUpdate === 'boolean') {
-        sm.autoUpdate = this.preset.shadowsEnabled;
+        sm.autoUpdate = this.preset.shadowsEnabled && !(this.isMobileDevice && !this.isWebGPURenderer);
       }
       if (typeof sm.needsUpdate === 'boolean') {
         sm.needsUpdate = this.preset.shadowsEnabled;
       }
     }
+    this.shadowFrameCounter = 0;
+    this.lastShadowTargetX = Number.NaN;
+    this.lastShadowTargetZ = Number.NaN;
 
     // Update shadow map budget & free shadow RT VRAM immediately when disabled or resized
     const shadowSize = this.fastRecActive ? 512 : this.preset.shadowMapSize;
@@ -442,6 +471,17 @@ export class RendererManager {
     this.sunLight.target.position.set(tx, ty, tz);
     this.sunLight.position.set(tx + this._sunOffset.x, ty + this._sunOffset.y, tz + this._sunOffset.z);
     this.sunLight.target.updateMatrixWorld();
+
+    if (this.isMobileDevice && !this.isWebGPURenderer && this.renderer) {
+      const dx = px - this.lastShadowTargetX;
+      const dz = pz - this.lastShadowTargetZ;
+      if (!Number.isFinite(dx) || dx * dx + dz * dz > 6.25) {
+        const sm = this.renderer.shadowMap as { needsUpdate?: boolean };
+        if (typeof sm.needsUpdate === 'boolean') sm.needsUpdate = true;
+      }
+      this.lastShadowTargetX = px;
+      this.lastShadowTargetZ = pz;
+    }
   }
 
   public shouldRenderFrame(nowMs: number): boolean {
@@ -487,6 +527,12 @@ export class RendererManager {
       if (sig !== this.fastRecSceneSig) {
         this.fastRecSceneSig = sig;
         this.upgradeHdRecPhongMaterials();
+      }
+    }
+    if (this.isMobileDevice && !this.isWebGPURenderer && this.preset.shadowsEnabled) {
+      const sm = this.renderer.shadowMap as { needsUpdate?: boolean };
+      if ((this.shadowFrameCounter++ & 1) === 0 && typeof sm.needsUpdate === 'boolean') {
+        sm.needsUpdate = true;
       }
     }
     if (this.renderer.info && typeof this.renderer.info.reset === 'function') {
