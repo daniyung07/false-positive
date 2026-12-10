@@ -779,10 +779,20 @@ export function buildSektor9FactoryArena(
     [1.2, 5.8, 3.5, -42, 2.9, 4.25],
     [1.2, 5.8, 12, -42, 2.9, 22]
   ];
+  const westLoadingWallNavParts: THREE.BufferGeometry[] = [];
   for (const [w, h, d, x, y, z] of westLoadingWalls) {
     corrugatedParts.push(makePositionedBox(w, h, d, x, y, z));
+    westLoadingWallNavParts.push(makePositionedBox(w, h, d, x, y, z));
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
   }
+  // 0-DC NavMesh-only obstacle proxy for ground-level West Loading Bay walls (keeps y = 10.1m roof eaves out of NavMesh!)
+  const westLoadingWallsNavProxy = new THREE.Mesh(
+    mergeAndDispose(westLoadingWallNavParts, { ensureUv1: false, nonIndexed: true })
+  );
+  westLoadingWallsNavProxy.name = 'Sektor9_WestLoadingWallsNavProxy';
+  westLoadingWallsNavProxy.updateMatrixWorld(true);
+  navMeshes.push(westLoadingWallsNavProxy);
+  orphanProxyMeshes.push(westLoadingWallsNavProxy);
   // Rolled-up corrugated dock shutters along West perimeter wall + dock-side loading awning (kept clear of Foundry sign sightlines!)
   corrugatedParts.push(
     makePositionedBox(0.6, 4.4, 8.0, -69.1, 2.2, -12),

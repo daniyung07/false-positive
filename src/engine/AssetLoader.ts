@@ -15,6 +15,7 @@ export type ActorActionName =
   | 'idle'
   | 'walk'
   | 'run'
+  | 'sprint'
   | 'crouch'
   | 'crouch_idle'
   | 'reload'
@@ -93,7 +94,7 @@ export interface RiggedActorInstance {
   currentActionName: ActorActionName;
   isDeadAnim: boolean;
   /**
-   * Smoothly crossfades to a canonical action ('idle'|'walk'|'run'|'crouch'|'crouch_idle'|'reload'|'bow'|'attack'|'roar'|'death')
+   * Smoothly crossfades to a canonical action ('idle'|'walk'|'run'|'sprint'|'crouch'|'crouch_idle'|'reload'|'bow'|'attack'|'roar'|'death')
    * or legacy capitalized ('Idle'|'Walk'|'Run'). One-shots ('attack'|'roar') auto-return to the active loop; 'death' clamps permanently.
    */
   playAction: (
@@ -477,6 +478,7 @@ function normalizeActionKey(raw: string): ActorActionName {
   const lower = raw.toLowerCase();
   if (lower === 'idle' || lower === 'human_idle' || lower === 'zombie_idle' || lower === 'mutant_idle') return 'idle';
   if (lower === 'walk' || lower === 'human_walk' || lower === 'zombie_walk') return 'walk';
+  if (lower === 'sprint' || lower === 'zombie_sprint') return 'sprint';
   if (lower === 'run' || lower === 'human_run' || lower === 'zombie_run' || lower === 'mutant_run') return 'run';
   if (lower === 'crouch' || lower === 'crouchwalk' || lower === 'human_crouchwalk') return 'crouch';
   if (lower === 'crouch_idle' || lower === 'crouchidle' || lower === 'human_crouchidle') return 'crouch_idle';
@@ -590,9 +592,10 @@ export class AssetLoader {
     modelKey: string,
     clipName: string,
     restHipsY: number,
-    boneNames: Set<string>
+    boneNames: Set<string>,
+    variantKey?: string
   ): THREE.AnimationClip | null {
-    const cacheKey = `${modelKey}::${clipName}`;
+    const cacheKey = variantKey ? `${modelKey}::${clipName}::${variantKey}` : `${modelKey}::${clipName}`;
     const cached = this.adaptedClipCache.get(cacheKey);
     if (cached) return cached;
 
@@ -1175,34 +1178,39 @@ export class AssetLoader {
       archetype === 'human'
         ? [
             ['idle', 'Human_Idle', 1.0],
-            ['walk', 'Human_Walk', 1.05],
-            ['run', 'Human_Run', 1.05],
-            ['crouch', 'Human_CrouchWalk', 1.0],
+            ['walk', 'Human_Walk', 1.28],
+            ['run', 'Human_Run', 1.22],
+            ['crouch', 'Human_CrouchWalk', 1.18],
             ['crouch_idle', 'Human_CrouchIdle', 1.0],
-            ['reload', 'Human_Reload', 1.35],
-            ['bow', 'Human_BowDraw', 1.15],
-            ['death', 'Human_Death', 1.50]
+            ['reload', 'Human_Reload', 1.65],
+            ['bow', 'Human_BowDraw', 1.25],
+            ['death', 'Human_Death', 1.65]
           ]
         : archetype === 'mutant'
         ? [
             ['idle', 'Mutant_Idle', 1.0],
-            ['walk', 'Zombie_Walk', 0.92],
-            ['run', 'Mutant_Run', 1.12],
-            ['attack', 'Mutant_Attack', 1.55],
-            ['roar', 'Mutant_Roar', 1.4],
-            ['death', 'Zombie_Death', 1.50]
+            ['walk', 'Zombie_Walk', 1.12],
+            ['run', 'Mutant_Run', 1.28],
+            ['sprint', 'Mutant_Run', 1.32],
+            ['attack', 'Mutant_Attack', 2.05],
+            ['roar', 'Mutant_Roar', 1.75],
+            ['death', 'Zombie_Death', 1.65]
           ]
         : [
             ['idle', 'Zombie_Idle', 1.0],
-            ['walk', 'Zombie_Walk', 1.0],
-            ['run', 'Zombie_Run', 1.25],
-            ['attack', 'Mutant_Attack', 1.65],
-            ['roar', 'Mutant_Roar', 1.45],
-            ['death', 'Zombie_Death', 1.50]
+            ['walk', 'Zombie_Walk', 1.22],
+            ['run', 'Zombie_Run', 1.38],
+            ['sprint', 'Zombie_Sprint', 1.18],
+            ['attack', 'Mutant_Attack', 2.15],
+            ['roar', 'Mutant_Roar', 1.85],
+            ['death', 'Zombie_Death', 1.65]
           ];
 
+    const usedClipNames = new Set<string>();
     for (const [key, clipName, defaultTimeScale] of clipPairs) {
-      const adapted = this.getOrAdaptSharedClip(modelFile, clipName, restHipsY, boneNames);
+      const variantKey = usedClipNames.has(clipName) ? key : undefined;
+      usedClipNames.add(clipName);
+      const adapted = this.getOrAdaptSharedClip(modelFile, clipName, restHipsY, boneNames, variantKey);
       if (adapted) {
         const act = mixer.clipAction(adapted);
         if (defaultTimeScale && defaultTimeScale !== 1.0) {
@@ -1224,6 +1232,7 @@ export class AssetLoader {
     if (actions.idle) actions.Idle = actions.idle;
     if (actions.walk) actions.Walk = actions.walk;
     if (actions.run) actions.Run = actions.run;
+    if (actions.sprint) actions.Sprint = actions.sprint;
 
     let oneShotActive = false;
     let desiredLoopAction: ActorActionName = 'idle';
@@ -1257,8 +1266,12 @@ export class AssetLoader {
       playAction: (rawName, fadeSec, loopOnce, forceInterrupt = false) => {
         const key = normalizeActionKey(rawName);
         if (actor.isDeadAnim) return false;
+        // Clear stale oneShotActive latch if caller revived a previously dead rig (cleared isDeadAnim)
+        if (actor.currentActionName === 'death' && key !== 'death') {
+          oneShotActive = false;
+        }
 
-        const targetAction = actor.actions[key];
+        const targetAction = actor.actions[key] ?? (key === 'sprint' ? actor.actions.run : undefined);
         if (!targetAction) return false;
 
         const isDeath = key === 'death';
@@ -1275,7 +1288,7 @@ export class AssetLoader {
           targetAction.clampWhenFinished = true;
           targetAction.enabled = true;
           if (prev && prev !== targetAction) {
-            prev.crossFadeTo(targetAction, fadeSec ?? 0.14, false);
+            prev.crossFadeTo(targetAction, fadeSec ?? 0.10, false);
           }
           targetAction.play();
           actor.activeAction = targetAction;
@@ -1291,7 +1304,7 @@ export class AssetLoader {
           targetAction.clampWhenFinished = false;
           targetAction.enabled = true;
           if (prev && prev !== targetAction) {
-            prev.crossFadeTo(targetAction, fadeSec ?? 0.10, false);
+            prev.crossFadeTo(targetAction, fadeSec ?? 0.07, false);
           }
           targetAction.play();
           actor.activeAction = targetAction;
@@ -1316,9 +1329,9 @@ export class AssetLoader {
         targetAction.clampWhenFinished = false;
         targetAction.enabled = true;
         if (prev && prev !== targetAction) {
-          prev.crossFadeTo(targetAction, fadeSec ?? 0.16, false);
+          prev.crossFadeTo(targetAction, fadeSec ?? 0.09, false);
         } else {
-          targetAction.fadeIn(fadeSec ?? 0.14);
+          targetAction.fadeIn(fadeSec ?? 0.09);
         }
         targetAction.play();
         actor.activeAction = targetAction;
@@ -1379,7 +1392,7 @@ export class AssetLoader {
           resumeAct.setLoop(THREE.LoopRepeat, Infinity);
           resumeAct.clampWhenFinished = false;
           resumeAct.enabled = true;
-          evt.action.crossFadeTo(resumeAct, 0.16, false);
+          evt.action.crossFadeTo(resumeAct, 0.08, false);
           resumeAct.play();
           actor.activeAction = resumeAct;
           actor.currentActionName = desiredLoopAction;
@@ -2138,7 +2151,8 @@ export class AssetLoader {
     actor: RiggedActorInstance,
     aimPitch: number,
     recoilKick: number,
-    isCrouching: boolean
+    isCrouching: boolean,
+    meleeSwingProgress = 0
   ): void {
     if (actor.isDeadAnim) {
       restorePreAimPose(actor);
@@ -2194,6 +2208,24 @@ export class AssetLoader {
 
     if (actor.headBone && !isReloading) {
       actor.headBone.rotation.x += headPitchDelta;
+    }
+
+    // Crisp TPP combat-knife melee slash swing across torso & right arm (100% idempotent via _preAimQuats!)
+    const meleeSwing = Number.isFinite(meleeSwingProgress) ? THREE.MathUtils.clamp(meleeSwingProgress, 0, 1) : 0;
+    if (meleeSwing > 0.001) {
+      if (actor.spine2Bone) {
+        actor.spine2Bone.rotation.y += meleeSwing * 0.42;
+        actor.spine2Bone.rotation.x += meleeSwing * 0.18;
+      }
+      if (actor.rightArmBone) {
+        actor.rightArmBone.rotation.x -= meleeSwing * 0.72;
+        actor.rightArmBone.rotation.y += meleeSwing * 0.58;
+        actor.rightArmBone.rotation.z -= meleeSwing * 0.34;
+      }
+      if (actor.rightForeArmBone) {
+        actor.rightForeArmBone.rotation.x -= meleeSwing * 0.38;
+        actor.rightForeArmBone.rotation.z += meleeSwing * 0.45;
+      }
     }
 
     // Shield Enforcer: keep left arm behind rear shield brace, right arm + Glock cleanly at right firing notch,

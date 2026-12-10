@@ -572,7 +572,7 @@ export class UnifiedInput {
     // Keyboard C / Ctrl while moving & sprinting -> slideJustPressed WITHOUT locking crouchToggled!
     if (kbCrouchEdge) {
       const kbMoving = Math.hypot(kbX, kbY) > 0.25;
-      if (kbMoving && kbSprinting && !this.crouchToggled) {
+      if (kbMoving && kbSprinting) {
         slideTriggered = true;
       } else {
         this.crouchToggled = !this.crouchToggled;
@@ -582,7 +582,7 @@ export class UnifiedInput {
     // Gamepad B / Circle while moving & sprinting -> slideJustPressed WITHOUT locking crouchToggled!
     if (padCrouchEdge) {
       const padMoving = Math.hypot(padMoveX, padMoveY) > 0.25;
-      if (padMoving && padSprintActive && !this.crouchToggled) {
+      if (padMoving && padSprintActive) {
         slideTriggered = true;
       } else {
         this.crouchToggled = !this.crouchToggled;
@@ -590,8 +590,13 @@ export class UnifiedInput {
     }
 
     // Touch crouch tap (only emitted by TouchControls when NOT sprinting)
-    if (t.crouchJustPressed) {
+    if (t.crouchJustPressed && !slideTriggered) {
       this.crouchToggled = !this.crouchToggled;
+    }
+
+    // Explicitly force crouchToggled off whenever a slide triggers (KB/Gamepad/Touch) so crouch never latches!
+    if (slideTriggered) {
+      this.crouchToggled = false;
     }
 
     // Jumping stands up from crouch cleanly while NEVER interrupting sprint!

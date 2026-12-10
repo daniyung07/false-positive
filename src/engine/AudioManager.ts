@@ -4,17 +4,20 @@ import {
   VOICE_MANIFEST,
   matchVoiceClipId,
   resolveVoiceClipId,
+  type SurvivorCalloutKind,
+  type SurvivorVoiceId,
   type VoiceClipId,
   type VoiceFilterStyle,
   type VoiceManifestEntry
 } from '../data/voiceManifest';
 
 export { VOICE_MANIFEST, matchVoiceClipId, resolveVoiceClipId };
-export type { VoiceClipId, VoiceFilterStyle, VoiceManifestEntry };
+export type { SurvivorCalloutKind, SurvivorVoiceId, VoiceClipId, VoiceFilterStyle, VoiceManifestEntry };
 
 export type AudioWeaponId = WeaponId | 'remington_700' | 'vector_45';
 export type FootstepSurface = 'asphalt' | 'metal' | 'tile' | 'gravel';
 export type RadioChirpStyle = 'comms' | 'aegis' | 'overwatch';
+export type KillMedalTier = 'double' | 'triple' | 'rampage' | 'headshot' | 'boss';
 export type VoiceRole =
   | 'player_male'
   | 'player_female'
@@ -59,11 +62,13 @@ export interface PlayVoiceClipOptions {
 }
 
 /**
- * Procedural Spatial 3D Tactical Web Audio Engine + Pre-Baked Microsoft Edge Neural TTS Voice Studio.
+ * Procedural Spatial 3D Tactical Web Audio Engine + Studio-Mastered Edge Neural TTS Voice Studio
+ * + Dynamic 128 BPM Adaptive Combat Music Engine.
  * - Unlocked via single start screen tap/click (`AudioContext.resume()`)
  * - Zero-allocation stereo panning (`StereoPannerNode`, clamped `[-0.85, 0.85]`) & inverse-distance attenuation (`1 / (1 + dist/refDist)`)
  * - 7 distinct multi-layered acoustic weapon signatures (incl. KRISS Vector .45 ACP), horror formant zombie vocals, & spatial Edge TTS squad comms
- * - On-demand cached Web Audio playback of 41 pre-baked Edge Neural TTS MP3 clips across 10 distinct voice actors with Clean / PA Intercom / Radio DSP chains
+ * - On-demand cached Web Audio playback of 79 studio-mastered Edge Neural TTS MP3 clips across 11 neural voices with Clean / PA Intercom / Realistic PTT+Squelch Radio DSP
+ * - Zero-allocation 128 BPM procedural adaptive combat music engine with automatic 0.35x voice ducking
  * - Seamless cosine-crossfaded ambient wind loop with clean pause ducking
  * - Ring-buffered `eventLog` (capped at 200 entries) & `MediaStreamAudioDestinationNode` capture hook (`getCaptureStream()` / `getAudioStream()`)
  */
@@ -87,6 +92,9 @@ export interface AudioLogEvent {
     | 'shock'
     | 'bow_draw'
     | 'kill'
+    | 'medal'
+    | 'powerup'
+    | 'overclock'
     | 'boss_alert'
     | 'radio'
     | 'voice'
@@ -99,12 +107,37 @@ export interface AudioLogEvent {
 
 const BASE_MASTER_GAIN = 0.42;
 const AMBIENT_WIND_GAIN = 0.06;
+const MUSIC_BASE_GAIN = 0.21;
+const MUSIC_VOICE_DUCK = 0.35;
+const MUSIC_STEP_SEC = 60 / 128 / 4; // 128 BPM 16th-note pulse (0.1171875s)
 const MAX_EVENT_LOG = 200;
 
+// Zero-alloc static pitch tables for 32-step (2-bar) D-minor tactical combat score
+// Bar 1: Dm driving pedal (D2=73.42, F2=87.31, G2=98.00, A2=110.00)
+// Bar 2: Bb1 -> C2 -> A1 tension turnaround (Bb1=58.27, C2=65.41, A1=55.00)
+const MUSIC_BASS_HZ = new Float32Array([
+  73.42, 73.42, 0, 73.42, 87.31, 0, 73.42, 98.0,
+  73.42, 73.42, 110.0, 0, 98.0, 87.31, 73.42, 65.41,
+  58.27, 58.27, 0, 58.27, 65.41, 0, 65.41, 73.42,
+  55.0, 55.0, 65.41, 0, 73.42, 87.31, 82.41, 69.3
+]);
+
+// High-intensity climax minor tension triad frequencies (4 chords x 3 voices: Dm, Dm/F, Gm, A7b9)
+const MUSIC_TRIAD_CHORDS = new Float32Array([
+  // Chord 0: D minor (D4, F4, A4)
+  293.66, 349.23, 440.0,
+  // Chord 1: Bb major 7 dark tension (Bb3, D4, F4)
+  233.08, 293.66, 349.23,
+  // Chord 2: G minor (G3, Bb3, D4)
+  196.0, 233.08, 293.66,
+  // Chord 3: A minor / Phrygian tension (A3, C#4, G4)
+  220.0, 277.18, 392.0
+]);
+
 const SOLDIER_BARK_CLIPS: Record<SoldierBarkEvent, readonly VoiceClipId[]> = {
-  spot_player: ['purge_spot_player'],
-  spot_infected: ['purge_spot_infected'],
-  flank: ['purge_flank'],
+  spot_player: ['purge_spot_player', 'purge_spot_player_2'],
+  spot_infected: ['purge_spot_infected', 'purge_spot_infected_2'],
+  flank: ['purge_flank', 'purge_flank_2'],
   reload: ['purge_reload'],
   man_down: ['purge_man_down'],
   warden_taunt: ['warden_spawn', 'warden_overheat', 'warden_reinforce']
@@ -118,12 +151,21 @@ export class AudioManager {
   private ambientSource: AudioBufferSourceNode | null = null;
   private ambientFilter: BiquadFilterNode | null = null;
   private ambientGain: GainNode | null = null;
+  private musicBusGain: GainNode | null = null;
   private streamDest: MediaStreamAudioDestinationNode | null = null;
 
   private unlocked = false;
   private muted = false;
   private paused = false;
   private masterVolume = 1.0;
+
+  // Procedural 128 BPM adaptive combat music state (scalar-only -> zero per-frame allocations)
+  private musicTargetIntensity = 0;
+  private musicIntensity = 0;
+  private musicStepAccum = 0;
+  private musicStepIndex = 0;
+  private musicDuckSmoothed = 1.0;
+  private musicLastAppliedGain = -1;
 
   // Pre-baked Microsoft Edge Neural TTS cache & Web Audio voice playback state
   private voiceEnabled = true;
@@ -135,7 +177,7 @@ export class AudioManager {
   private activeVoicePlaying = false;
   private voicePlaybackToken = 0;
 
-  // Last-resort browser Web Speech fallback & combat bark throttle state
+  // Last-resort browser Web Speech fallback & combat bark / survivor callout throttle state
   private cachedVoices: SpeechSynthesisVoice[] = [];
   private voicesBound = false;
   private pendingVoiceTimer: number | null = null;
@@ -149,6 +191,12 @@ export class AudioManager {
     reload: 0,
     man_down: 0,
     warden_taunt: 0
+  };
+  private survivorCalloutLastMs: Record<SurvivorCalloutKind, number> = {
+    killstreak: -20000,
+    boss: -20000,
+    lowhp: -20000,
+    breach: -20000
   };
 
   // Listener pose stored as raw floats (zero per-frame / per-call Vector3 allocations!)
@@ -193,6 +241,10 @@ export class AudioManager {
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = this.muted ? 0 : BASE_MASTER_GAIN * this.masterVolume;
       this.masterGain.connect(this.ctx.destination);
+      this.musicBusGain = this.ctx.createGain();
+      this.musicBusGain.gain.value = 0;
+      this.musicBusGain.connect(this.masterGain);
+      this.musicLastAppliedGain = 0;
       this.createNoiseBuffers();
       this.createRadioDriveCurve();
       this.startAmbientWind();
@@ -228,7 +280,7 @@ export class AudioManager {
   }
 
   /**
-   * Captures ALL Web Audio output (Edge Neural TTS voices, weapon SFX, zombie vocals, and wind)
+   * Captures ALL Web Audio output (Edge Neural TTS voices, adaptive music, weapon SFX, zombie vocals, and wind)
    * via `MediaStreamAudioDestinationNode` for gameplay video recording.
    */
   public getCaptureStream(): MediaStream | null {
@@ -280,7 +332,7 @@ export class AudioManager {
   }
 
   /**
-   * Cleanly ducks the ambient wind loop and cancels active speech when paused, restoring smoothly on resume.
+   * Cleanly ducks ambient wind and adaptive music and cancels active speech when paused, restoring smoothly on resume.
    */
   public setPaused(paused: boolean): void {
     if (this.paused === paused) return;
@@ -288,10 +340,19 @@ export class AudioManager {
     if (paused) {
       this.stopVoice();
     }
-    if (this.ctx && this.ambientGain) {
+    if (this.ctx) {
       const now = this.ctx.currentTime;
-      this.ambientGain.gain.cancelScheduledValues(now);
-      this.ambientGain.gain.setTargetAtTime(paused ? 0 : AMBIENT_WIND_GAIN, now, 0.06);
+      if (this.ambientGain) {
+        this.ambientGain.gain.cancelScheduledValues(now);
+        this.ambientGain.gain.setTargetAtTime(paused ? 0 : AMBIENT_WIND_GAIN, now, 0.06);
+      }
+      if (this.musicBusGain) {
+        this.musicBusGain.gain.cancelScheduledValues(now);
+        if (paused) {
+          this.musicBusGain.gain.setTargetAtTime(0, now, 0.05);
+          this.musicLastAppliedGain = 0;
+        }
+      }
     }
   }
 
@@ -1929,6 +1990,610 @@ export class AudioManager {
     hiss.start(now, Math.random() * 0.45, 0.078);
   }
 
+  /**
+   * Crisp mechanical military radio Push-To-Talk (PTT) key-in click + carrier lock pop.
+   */
+  private playRadioPttClick(dest: AudioNode, atTime: number, gainScale: number): void {
+    if (!this.ctx || !this.noiseBuffer) return;
+    const ctx = this.ctx;
+    const t = Math.max(ctx.currentTime, atTime);
+    const vol = Math.max(0.002, Math.min(1.4, gainScale));
+
+    // Mechanical PTT switch micro-click
+    const click = ctx.createOscillator();
+    click.type = 'triangle';
+    click.frequency.setValueAtTime(2480, t);
+    click.frequency.exponentialRampToValueAtTime(860, t + 0.012);
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(Math.max(0.002, 0.14 * vol), t);
+    cg.gain.exponentialRampToValueAtTime(0.001, t + 0.015);
+    click.connect(cg);
+    cg.connect(dest);
+    click.start(t);
+    click.stop(t + 0.018);
+
+    // Short 26ms carrier open static pop
+    const pop = ctx.createBufferSource();
+    pop.buffer = this.noiseBuffer;
+    const pf = ctx.createBiquadFilter();
+    pf.type = 'bandpass';
+    pf.frequency.value = 2320;
+    pf.Q.value = 2.6;
+    const pg = ctx.createGain();
+    pg.gain.setValueAtTime(Math.max(0.002, 0.11 * vol), t);
+    pg.gain.exponentialRampToValueAtTime(0.001, t + 0.026);
+    pop.connect(pf);
+    pf.connect(pg);
+    pg.connect(dest);
+    pop.start(t, Math.random() * 0.5, 0.03);
+  }
+
+  /**
+   * Short realistic radio squelch release crackle + PTT click-out triggered cleanly on natural radio clip completion.
+   */
+  private playRadioSquelchTail(
+    hasSpatialPos: boolean,
+    sx: number,
+    sy: number,
+    sz: number,
+    gainScale: number
+  ): void {
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.noiseBuffer) return;
+    let spatialScale = 1.0;
+    if (hasSpatialPos) {
+      if (!this.computeSpatialXYZ(sx, sy, sz, 26)) return;
+      spatialScale = this._spatialGain;
+    } else {
+      this._isSpatial = false;
+      this._spatialPan = 0;
+      this._spatialGain = 1.0;
+    }
+    const dest = this.getOutputDestination();
+    if (!dest) return;
+
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const vol = Math.max(0.002, Math.min(1.4, gainScale * spatialScale));
+
+    // 1. Crisp 58ms descending radio carrier squelch tail crackle
+    const squelch = ctx.createBufferSource();
+    squelch.buffer = this.noiseBuffer;
+    const sf = ctx.createBiquadFilter();
+    sf.type = 'bandpass';
+    sf.frequency.setValueAtTime(2480, now);
+    sf.frequency.exponentialRampToValueAtTime(1160, now + 0.056);
+    sf.Q.value = 2.2;
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(Math.max(0.002, 0.15 * vol), now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.058);
+    squelch.connect(sf);
+    sf.connect(sg);
+    sg.connect(dest);
+    squelch.start(now, Math.random() * 0.5, 0.064);
+
+    // 2. Mechanical PTT release click-out
+    const rel = ctx.createOscillator();
+    rel.type = 'triangle';
+    rel.frequency.setValueAtTime(1440, now + 0.014);
+    rel.frequency.exponentialRampToValueAtTime(620, now + 0.032);
+    const rg = ctx.createGain();
+    rg.gain.setValueAtTime(Math.max(0.002, 0.11 * vol), now + 0.014);
+    rg.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+    rel.connect(rg);
+    rg.connect(dest);
+    rel.start(now + 0.014);
+    rel.stop(now + 0.04);
+  }
+
+  /**
+   * Sets target adaptive combat music intensity in `[0, 1]`:
+   * - `< 0.25`: dark tense atmospheric sub pulse every 2 beats
+   * - `0.25..0.68`: driving tactical D-minor bassline + crisp hi-hat/snare pulse
+   * - `> 0.68`: boss / extraction climax pulsing synth-bass + minor tension triad stabs + punchy kick
+   */
+  public setMusicIntensity(level: number): void {
+    const safe = Number.isFinite(level) ? level : 0;
+    this.musicTargetIntensity = safe <= 0 ? 0 : safe >= 1 ? 1 : safe;
+  }
+
+  /**
+   * Drives the zero-allocation 128 BPM procedural adaptive combat music engine.
+   * Respects `unlocked`, `muted`, `paused`, `masterVolume`, and smoothly ducks to ~0.35x while `isVoicePlaying()` is true.
+   */
+  public updateMusic(dt: number): void {
+    if (!this.unlocked || this.paused || this.muted || !this.ctx || !this.musicBusGain) {
+      return;
+    }
+    if (this.masterVolume <= 0.005) {
+      if (this.musicLastAppliedGain !== 0) {
+        this.musicBusGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+        this.musicLastAppliedGain = 0;
+      }
+      return;
+    }
+
+    const clampedDt = dt > 0 ? (dt < 0.1 ? dt : 0.1) : 0;
+    const target = this.musicTargetIntensity;
+    const blendRate = target > this.musicIntensity ? 2.1 : 0.85;
+    this.musicIntensity += (target - this.musicIntensity) * Math.min(1, clampedDt * blendRate);
+
+    if (this.musicIntensity < 0.005 && target <= 0.005) {
+      this.musicIntensity = 0;
+      if (this.musicLastAppliedGain !== 0) {
+        this.musicBusGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08);
+        this.musicLastAppliedGain = 0;
+      }
+      return;
+    }
+
+    // Automatically duck music gain to ~0.35x whenever any Edge TTS voice clip or speech line is playing
+    const targetDuck = this.isVoicePlaying() ? MUSIC_VOICE_DUCK : 1.0;
+    const duckRate = targetDuck < this.musicDuckSmoothed ? 16.0 : 5.5;
+    this.musicDuckSmoothed += (targetDuck - this.musicDuckSmoothed) * Math.min(1, clampedDt * duckRate);
+
+    const desiredGain = MUSIC_BASE_GAIN * (0.42 + 0.58 * this.musicIntensity) * this.musicDuckSmoothed;
+    if (Math.abs(desiredGain - this.musicLastAppliedGain) > 0.002) {
+      this.musicBusGain.gain.setTargetAtTime(desiredGain, this.ctx.currentTime, 0.045);
+      this.musicLastAppliedGain = desiredGain;
+    }
+
+    this.musicStepAccum += clampedDt;
+    if (this.musicStepAccum >= MUSIC_STEP_SEC) {
+      const steps = Math.floor(this.musicStepAccum / MUSIC_STEP_SEC);
+      this.musicStepAccum -= steps * MUSIC_STEP_SEC;
+      this.triggerMusicStep(this.musicStepIndex, this.musicIntensity);
+      this.musicStepIndex = (this.musicStepIndex + 1) & 31;
+    }
+  }
+
+  private triggerMusicStep(step: number, intensity: number): void {
+    const ctx = this.ctx;
+    const bus = this.musicBusGain;
+    if (!ctx || !bus) return;
+    const now = ctx.currentTime;
+    const subStep = step & 15;
+
+    // Tier 1 (< 0.25): Dark tense atmospheric sub pulse every 2 beats (steps 0, 8, 16, 24)
+    if (intensity < 0.25) {
+      if ((step & 7) === 0) {
+        const rootHz = step < 16 ? 36.71 : 32.7; // D1 -> C1 ominous tension
+        const sub = ctx.createOscillator();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(rootHz * 1.04, now);
+        sub.frequency.exponentialRampToValueAtTime(rootHz, now + 0.42);
+        const sg = ctx.createGain();
+        sg.gain.setValueAtTime(0.001, now);
+        sg.gain.linearRampToValueAtTime(0.56, now + 0.045);
+        sg.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+        sub.connect(sg);
+        sg.connect(bus);
+        sub.start(now);
+        sub.stop(now + 0.58);
+
+        // Soft eerie dark drone breath overtone
+        const drone = ctx.createOscillator();
+        drone.type = 'triangle';
+        drone.frequency.setValueAtTime(rootHz * 2, now);
+        const df = ctx.createBiquadFilter();
+        df.type = 'lowpass';
+        df.frequency.setValueAtTime(190, now);
+        df.frequency.exponentialRampToValueAtTime(85, now + 0.48);
+        const dg = ctx.createGain();
+        dg.gain.setValueAtTime(0.001, now);
+        dg.gain.linearRampToValueAtTime(0.18, now + 0.08);
+        dg.gain.exponentialRampToValueAtTime(0.001, now + 0.52);
+        drone.connect(df);
+        df.connect(dg);
+        dg.connect(bus);
+        drone.start(now);
+        drone.stop(now + 0.55);
+      }
+      if (step === 0) {
+        // Subtle distant horror tension pulse (A3 muted)
+        const ping = ctx.createOscillator();
+        ping.type = 'sine';
+        ping.frequency.setValueAtTime(220, now);
+        const pg = ctx.createGain();
+        pg.gain.setValueAtTime(0.001, now);
+        pg.gain.linearRampToValueAtTime(0.07, now + 0.05);
+        pg.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+        ping.connect(pg);
+        pg.connect(bus);
+        ping.start(now);
+        ping.stop(now + 0.65);
+      }
+      return;
+    }
+
+    const isClimax = intensity > 0.68;
+    const tierDrive = isClimax
+      ? Math.min(1, (intensity - 0.68) / 0.32)
+      : Math.min(1, (intensity - 0.25) / 0.43);
+
+    // 1. Driving Tactical Synth-Bass (Tier 2 grooved 16ths / Tier 3 full high-octane pulsing 16ths)
+    let bassHz = MUSIC_BASS_HZ[step];
+    if (isClimax && bassHz <= 0) {
+      bassHz = step < 16 ? 73.42 : 55.0;
+    }
+    if (bassHz > 0) {
+      const octaveBoost = isClimax && (step & 3) === 2 ? 2.0 : 1.0;
+      const bass = ctx.createOscillator();
+      bass.type = 'sawtooth';
+      bass.frequency.setValueAtTime(bassHz * octaveBoost, now);
+
+      const bf = ctx.createBiquadFilter();
+      bf.type = 'lowpass';
+      const cutoffPeak = isClimax ? 680 + tierDrive * 520 : 280 + tierDrive * 320;
+      bf.frequency.setValueAtTime(cutoffPeak, now);
+      bf.frequency.exponentialRampToValueAtTime(115, now + 0.1);
+      bf.Q.value = isClimax ? 3.2 : 2.2;
+
+      const bg = ctx.createGain();
+      const bLevel = isClimax ? 0.34 : 0.24 + tierDrive * 0.08;
+      bg.gain.setValueAtTime(0.002, now);
+      bg.gain.linearRampToValueAtTime(bLevel, now + 0.008);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + (isClimax ? 0.11 : 0.105));
+
+      bass.connect(bf);
+      bf.connect(bg);
+      bg.connect(bus);
+      bass.start(now);
+      bass.stop(now + 0.118);
+    }
+
+    // 2. Punchy Tactical / Boss Kick Drum
+    const triggerKick = isClimax
+      ? subStep === 0 || subStep === 6 || subStep === 8 || subStep === 10 || (step >= 16 && subStep === 14)
+      : subStep === 0 || subStep === 10;
+    if (triggerKick) {
+      const kick = ctx.createOscillator();
+      kick.type = 'sine';
+      kick.frequency.setValueAtTime(isClimax ? 132 : 112, now);
+      kick.frequency.exponentialRampToValueAtTime(38, now + 0.105);
+      const kg = ctx.createGain();
+      const kLevel = isClimax ? 0.62 : 0.36 + tierDrive * 0.14;
+      kg.gain.setValueAtTime(kLevel, now);
+      kg.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      kick.connect(kg);
+      kg.connect(bus);
+      kick.start(now);
+      kick.stop(now + 0.125);
+    }
+
+    // 3. Crisp Tactical Snare on beats 2 & 4 (subStep 4, 12)
+    if ((subStep === 4 || subStep === 12) && this.noiseBuffer) {
+      const snNoise = ctx.createBufferSource();
+      snNoise.buffer = this.noiseBuffer;
+      const sf = ctx.createBiquadFilter();
+      sf.type = 'bandpass';
+      sf.frequency.setValueAtTime(isClimax ? 2150 : 1850, now);
+      sf.Q.value = 1.4;
+      const sg = ctx.createGain();
+      const sLevel = isClimax ? 0.32 : 0.16 + tierDrive * 0.11;
+      sg.gain.setValueAtTime(sLevel, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.088);
+      snNoise.connect(sf);
+      sf.connect(sg);
+      sg.connect(bus);
+      snNoise.start(now, (step * 0.037) % 0.85, 0.095);
+
+      const snBody = ctx.createOscillator();
+      snBody.type = 'triangle';
+      snBody.frequency.setValueAtTime(215, now);
+      snBody.frequency.exponentialRampToValueAtTime(118, now + 0.055);
+      const sbg = ctx.createGain();
+      sbg.gain.setValueAtTime(sLevel * 0.65, now);
+      sbg.gain.exponentialRampToValueAtTime(0.001, now + 0.062);
+      snBody.connect(sbg);
+      sbg.connect(bus);
+      snBody.start(now);
+      snBody.stop(now + 0.068);
+    }
+
+    // 4. Crisp 16th-Note Hi-Hat Pulse
+    if (this.noiseBuffer && (isClimax || (step & 1) === 1)) {
+      const accent = (step & 3) === 2;
+      const hat = ctx.createBufferSource();
+      hat.buffer = this.noiseBuffer;
+      const hf = ctx.createBiquadFilter();
+      hf.type = 'highpass';
+      hf.frequency.value = accent ? 6400 : 7600;
+      const hg = ctx.createGain();
+      const hLevel = (isClimax ? 0.14 : 0.09 + tierDrive * 0.04) * (accent ? 1.25 : 0.65);
+      hg.gain.setValueAtTime(hLevel, now);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + (accent ? 0.042 : 0.024));
+      hat.connect(hf);
+      hf.connect(hg);
+      hg.connect(bus);
+      hat.start(now, (step * 0.041) % 0.9, accent ? 0.048 : 0.028);
+    }
+
+    // 5. Tier 3 (> 0.68) Dramatic Minor Tension Triad Stabs (Boss / Extraction Climax)
+    if (isClimax && (subStep === 0 || subStep === 6 || subStep === 12)) {
+      const chordIdx = step < 8 ? 0 : step < 16 ? 1 : step < 24 ? 2 : 3;
+      const baseOffset = chordIdx * 3;
+      const stabFilter = ctx.createBiquadFilter();
+      stabFilter.type = 'lowpass';
+      stabFilter.frequency.setValueAtTime(2450 + tierDrive * 650, now);
+      stabFilter.frequency.exponentialRampToValueAtTime(420, now + 0.24);
+      stabFilter.Q.value = 1.6;
+
+      const stabGain = ctx.createGain();
+      const stabLevel = 0.16 + tierDrive * 0.08;
+      stabGain.gain.setValueAtTime(0.002, now);
+      stabGain.gain.linearRampToValueAtTime(stabLevel, now + 0.012);
+      stabGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+      stabFilter.connect(stabGain);
+      stabGain.connect(bus);
+
+      for (let v = 0; v < 3; v++) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(MUSIC_TRIAD_CHORDS[baseOffset + v], now);
+        osc.connect(stabFilter);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      }
+    }
+  }
+
+  /**
+   * Sleek rising Halo / Call of Duty harmonic kill-medal chime, distinct per tier.
+   */
+  public playKillMedal(tier: KillMedalTier): void {
+    this.logEvent({ kind: 'medal', flag: tier === 'headshot' || tier === 'boss' });
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.masterGain) return;
+    const ctx = this.ctx;
+    const dest = this.masterGain;
+    const now = ctx.currentTime;
+
+    if (tier === 'headshot') {
+      // Razor-crisp crystalline precision ping (D6 -> A6)
+      for (let i = 0; i < 2; i++) {
+        const t = now + i * 0.042;
+        const freq = i === 0 ? 1174.66 : 1760.0;
+        const osc = ctx.createOscillator();
+        osc.type = i === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.002, t);
+        g.gain.linearRampToValueAtTime(i === 0 ? 0.22 : 0.19, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + 0.18);
+      }
+      return;
+    }
+
+    if (tier === 'double') {
+      // Clean two-note ascending fifth chime (D5 -> A5)
+      for (let i = 0; i < 2; i++) {
+        const t = now + i * 0.068;
+        const freq = i === 0 ? 587.33 : 880.0;
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.002, t);
+        g.gain.linearRampToValueAtTime(0.24, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + 0.24);
+      }
+      return;
+    }
+
+    if (tier === 'triple') {
+      // Heroic three-note rising triad (D5 -> F#5 -> D6)
+      for (let i = 0; i < 3; i++) {
+        const t = now + i * 0.06;
+        const freq = i === 0 ? 587.33 : i === 1 ? 739.99 : 1174.66;
+        const osc = ctx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.002, t);
+        g.gain.linearRampToValueAtTime(0.23, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, t + (i === 2 ? 0.3 : 0.2));
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + 0.32);
+      }
+      return;
+    }
+
+    if (tier === 'rampage') {
+      // Electrifying four-note power arpeggio (D5 -> A5 -> D6 -> F#6) + subtle sub punch
+      const sub = ctx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(146.83, now);
+      sub.frequency.exponentialRampToValueAtTime(73.42, now + 0.24);
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(0.24, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      sub.connect(sg);
+      sg.connect(dest);
+      sub.start(now);
+      sub.stop(now + 0.3);
+
+      for (let i = 0; i < 4; i++) {
+        const t = now + i * 0.052;
+        const freq = i === 0 ? 587.33 : i === 1 ? 880.0 : i === 2 ? 1174.66 : 1479.98;
+        const osc = ctx.createOscillator();
+        osc.type = i === 3 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq, t);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.002, t);
+        g.gain.linearRampToValueAtTime(0.24, t + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.001, t + (i === 3 ? 0.38 : 0.22));
+        osc.connect(g);
+        g.connect(dest);
+        osc.start(t);
+        osc.stop(t + 0.4);
+      }
+      return;
+    }
+
+    // 'boss': Triumphant cinematic brass-chime chord + deep sub impact
+    const bossSub = ctx.createOscillator();
+    bossSub.type = 'sine';
+    bossSub.frequency.setValueAtTime(110, now);
+    bossSub.frequency.exponentialRampToValueAtTime(36.71, now + 0.48);
+    const bsg = ctx.createGain();
+    bsg.gain.setValueAtTime(0.42, now);
+    bsg.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+    bossSub.connect(bsg);
+    bsg.connect(dest);
+    bossSub.start(now);
+    bossSub.stop(now + 0.58);
+
+    const chordFilter = ctx.createBiquadFilter();
+    chordFilter.type = 'lowpass';
+    chordFilter.frequency.setValueAtTime(3400, now);
+    chordFilter.frequency.exponentialRampToValueAtTime(920, now + 0.65);
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.002, now);
+    cg.gain.linearRampToValueAtTime(0.26, now + 0.03);
+    cg.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+    chordFilter.connect(cg);
+    cg.connect(dest);
+
+    for (let i = 0; i < 4; i++) {
+      const freq = i === 0 ? 293.66 : i === 1 ? 440.0 : i === 2 ? 587.33 : 880.0;
+      const osc = ctx.createOscillator();
+      osc.type = i < 2 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freq, now + i * 0.028);
+      osc.connect(chordFilter);
+      osc.start(now + i * 0.028);
+      osc.stop(now + 0.75);
+    }
+  }
+
+  /**
+   * Bright electric synth arpeggio for combat power-up pickups (Overdrive, 2x Overcharge, Max Ammo & Armor).
+   */
+  public playPowerUp(): void {
+    this.logEvent({ kind: 'powerup' });
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.masterGain) return;
+    const ctx = this.ctx;
+    const dest = this.masterGain;
+    const now = ctx.currentTime;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1600, now);
+    filter.frequency.exponentialRampToValueAtTime(4800, now + 0.24);
+    filter.Q.value = 2.0;
+    filter.connect(dest);
+
+    // 5-note bright electric ascending arpeggio (D5 -> F#5 -> A5 -> D6 -> A6)
+    for (let i = 0; i < 5; i++) {
+      const t = now + i * 0.046;
+      const freq = i === 0 ? 587.33 : i === 1 ? 739.99 : i === 2 ? 880.0 : i === 3 ? 1174.66 : 1760.0;
+      const osc = ctx.createOscillator();
+      osc.type = i < 3 ? 'sawtooth' : 'triangle';
+      osc.frequency.setValueAtTime(freq, t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.002, t);
+      g.gain.linearRampToValueAtTime(i === 4 ? 0.22 : 0.16, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, t + (i === 4 ? 0.32 : 0.16));
+      osc.connect(g);
+      g.connect(filter);
+      osc.start(t);
+      osc.stop(t + 0.34);
+    }
+
+    // Warm resonant sub bloom
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(146.83, now);
+    sub.frequency.exponentialRampToValueAtTime(293.66, now + 0.22);
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.18, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+    sub.connect(sg);
+    sg.connect(dest);
+    sub.start(now);
+    sub.stop(now + 0.34);
+  }
+
+  /**
+   * Deep futuristic Pack-a-Punch harmonic power-up sweep for Armory Weapon Overclock (MK-II / MK-III).
+   */
+  public playOverclock(): void {
+    this.logEvent({ kind: 'overclock' });
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.masterGain) return;
+    const ctx = this.ctx;
+    const dest = this.masterGain;
+    const now = ctx.currentTime;
+
+    // 1. Deep magnetic turbine spin-up sweep (65 -> 293.66 Hz)
+    const sweepFilter = ctx.createBiquadFilter();
+    sweepFilter.type = 'lowpass';
+    sweepFilter.frequency.setValueAtTime(180, now);
+    sweepFilter.frequency.exponentialRampToValueAtTime(3400, now + 0.42);
+    sweepFilter.frequency.exponentialRampToValueAtTime(1100, now + 0.85);
+    sweepFilter.Q.value = 3.4;
+
+    const sweepGain = ctx.createGain();
+    sweepGain.gain.setValueAtTime(0.002, now);
+    sweepGain.gain.linearRampToValueAtTime(0.32, now + 0.28);
+    sweepGain.gain.setValueAtTime(0.28, now + 0.44);
+    sweepGain.gain.exponentialRampToValueAtTime(0.001, now + 0.88);
+    sweepFilter.connect(sweepGain);
+    sweepGain.connect(dest);
+
+    for (let i = 0; i < 2; i++) {
+      const turbine = ctx.createOscillator();
+      turbine.type = 'sawtooth';
+      const detune = i === 0 ? 1.0 : 1.007;
+      turbine.frequency.setValueAtTime(65.41 * detune, now);
+      turbine.frequency.exponentialRampToValueAtTime(293.66 * detune, now + 0.42);
+      turbine.connect(sweepFilter);
+      turbine.start(now);
+      turbine.stop(now + 0.9);
+    }
+
+    // 2. Mechanical bolt/capacitor lock-in burst + shimmering harmonic chord at +0.42s
+    const lockT = now + 0.42;
+    if (this.noiseBuffer) {
+      const snap = ctx.createBufferSource();
+      snap.buffer = this.noiseBuffer;
+      const sf = ctx.createBiquadFilter();
+      sf.type = 'bandpass';
+      sf.frequency.value = 2600;
+      sf.Q.value = 2.4;
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(0.26, lockT);
+      sg.gain.exponentialRampToValueAtTime(0.001, lockT + 0.08);
+      snap.connect(sf);
+      sf.connect(sg);
+      sg.connect(dest);
+      snap.start(lockT, 0.1, 0.09);
+    }
+
+    for (let i = 0; i < 4; i++) {
+      const freq = i === 0 ? 293.66 : i === 1 ? 440.0 : i === 2 ? 587.33 : 1174.66;
+      const chime = ctx.createOscillator();
+      chime.type = i === 3 ? 'sine' : 'triangle';
+      chime.frequency.setValueAtTime(freq, lockT);
+      const cg = ctx.createGain();
+      cg.gain.setValueAtTime(0.002, lockT);
+      cg.gain.linearRampToValueAtTime(i === 3 ? 0.18 : 0.15, lockT + 0.015);
+      cg.gain.exponentialRampToValueAtTime(0.001, lockT + 0.52);
+      chime.connect(cg);
+      cg.connect(dest);
+      chime.start(lockT);
+      chime.stop(lockT + 0.55);
+    }
+  }
+
   private bindSpeechVoices(): void {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     try {
@@ -2262,9 +2927,10 @@ export class AudioManager {
     src.buffer = buffer;
 
     const voiceGain = ctx.createGain();
+    // Calibrated for -14 LUFS studio-mastered MP3s: punchy & authoritative over combat without clipping
     const baseBusBoost =
-      entry.filter === 'clean' ? 1.48 : entry.filter === 'intercom' ? 1.42 : 1.38;
-    const finalGain = Math.max(0.01, Math.min(2.2, baseBusBoost * entry.gain * volumeScale * spatialGain));
+      entry.filter === 'clean' ? 1.24 : entry.filter === 'intercom' ? 1.2 : 1.18;
+    const finalGain = Math.max(0.01, Math.min(1.65, baseBusBoost * entry.gain * volumeScale * spatialGain));
     voiceGain.gain.value = finalGain;
     voiceGain.connect(dest);
 
@@ -2284,7 +2950,7 @@ export class AudioManager {
       peak.type = 'peaking';
       peak.frequency.value = 1650;
       peak.Q.value = 1.1;
-      peak.gain.value = 3.5;
+      peak.gain.value = 2.8;
 
       src.connect(hp);
       hp.connect(lp);
@@ -2300,7 +2966,7 @@ export class AudioManager {
       echoLp1.type = 'lowpass';
       echoLp1.frequency.value = 1900;
       const echoG1 = ctx.createGain();
-      echoG1.gain.value = 0.24;
+      echoG1.gain.value = 0.22;
       peak.connect(delay1);
       delay1.connect(echoLp1);
       echoLp1.connect(echoG1);
@@ -2313,25 +2979,25 @@ export class AudioManager {
       echoLp2.type = 'lowpass';
       echoLp2.frequency.value = 1350;
       const echoG2 = ctx.createGain();
-      echoG2.gain.value = 0.11;
+      echoG2.gain.value = 0.1;
       peak.connect(delay2);
       delay2.connect(echoLp2);
       echoLp2.connect(echoG2);
       echoG2.connect(voiceGain);
     } else if (entry.filter === 'radio') {
-      // Tactical Walkie-Talkie Radio: 500-2400 Hz bandpass + mild soft-clip saturation
+      // Tactical Walkie-Talkie Radio: 480-2550 Hz bandpass + warm soft-clip saturation + PTT click-in & squelch tail
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.value = 500;
+      hp.frequency.value = 480;
       hp.Q.value = 0.95;
 
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 2400;
-      lp.Q.value = 1.15;
+      lp.frequency.value = 2550;
+      lp.Q.value = 1.1;
 
       const preDrive = ctx.createGain();
-      preDrive.gain.value = 1.28;
+      preDrive.gain.value = 1.22;
 
       const shaper = ctx.createWaveShaper();
       if (!this.radioDriveCurve) this.createRadioDriveCurve();
@@ -2340,7 +3006,7 @@ export class AudioManager {
 
       const postLp = ctx.createBiquadFilter();
       postLp.type = 'lowpass';
-      postLp.frequency.value = 2550;
+      postLp.frequency.value = 2650;
       postLp.Q.value = 0.8;
 
       src.connect(hp);
@@ -2363,8 +3029,11 @@ export class AudioManager {
     this.activeVoiceGain = voiceGain;
     this.activeVoicePlaying = true;
 
+    const tailGainScale = Math.max(0.25, Math.min(1.15, volumeScale * entry.gain));
+
     src.onended = () => {
-      if (this.activeVoiceSource === src) {
+      const wasActive = this.activeVoiceSource === src;
+      if (wasActive) {
         this.activeVoiceSource = null;
         this.activeVoiceGain = null;
         this.activeVoicePlaying = false;
@@ -2373,6 +3042,10 @@ export class AudioManager {
         src.disconnect();
       } catch {
         // Safe cleanup
+      }
+      if (entry.filter === 'radio' && wasActive && token === this.voicePlaybackToken) {
+        // Authentic radio squelch crackle + PTT release click on natural clip finish
+        this.playRadioSquelchTail(hasSpatialPos, sx, sy, sz, tailGainScale);
       }
       if (entry.filter === 'intercom') {
         window.setTimeout(() => {
@@ -2393,6 +3066,10 @@ export class AudioManager {
 
     const startAt = Math.max(ctx.currentTime, requestedStartAt);
     try {
+      if (entry.filter === 'radio') {
+        // Crisp PTT click-in right as the carrier opens
+        this.playRadioPttClick(dest, Math.max(ctx.currentTime, startAt - 0.018), volumeScale * spatialGain);
+      }
       src.start(startAt);
       return true;
     } catch {
@@ -2551,7 +3228,30 @@ export class AudioManager {
   }
 
   /**
-   * Cleanly stops ambient audio loops, stops active Edge TTS & speech voices, releases caches,
+   * Plays a short punchy mid-fight callout for the active survivor (`{survivorId}_{killstreak|boss|lowhp|breach}`).
+   * Enforces a 10s per-channel cooldown and NEVER interrupts higher-priority story/cutscene voice lines.
+   */
+  public playSurvivorCallout(survivorId: string, kind: SurvivorCalloutKind): void {
+    if (!this.voiceEnabled || this.muted || this.paused || this.masterVolume <= 0.01) return;
+    if (this.isVoicePlaying()) return;
+
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const lastMs = this.survivorCalloutLastMs[kind];
+    if (nowMs - lastMs < 10000) return;
+
+    const normalized = survivorId.trim().toLowerCase();
+    const clipId = resolveVoiceClipId(`${normalized}_${kind}`);
+    if (!clipId) return;
+
+    this.survivorCalloutLastMs[kind] = nowMs;
+    void this.playVoiceClip(clipId, {
+      interrupt: false,
+      volumeScale: 0.96
+    });
+  }
+
+  /**
+   * Cleanly stops ambient audio loops, adaptive music, active Edge TTS & speech voices, releases caches,
    * disconnects nodes, and closes the Web Audio context.
    */
   public dispose(): void {
@@ -2568,16 +3268,29 @@ export class AudioManager {
     this.ambientSource?.disconnect();
     this.ambientFilter?.disconnect();
     this.ambientGain?.disconnect();
+    this.musicBusGain?.disconnect();
     this.masterGain?.disconnect();
     this.streamDest?.disconnect();
 
     this.ambientSource = null;
     this.ambientFilter = null;
     this.ambientGain = null;
+    this.musicBusGain = null;
     this.masterGain = null;
     this.streamDest = null;
     this.noiseBuffer = null;
     this.windBuffer = null;
+
+    this.musicTargetIntensity = 0;
+    this.musicIntensity = 0;
+    this.musicStepAccum = 0;
+    this.musicStepIndex = 0;
+    this.musicDuckSmoothed = 1.0;
+    this.musicLastAppliedGain = -1;
+    this.survivorCalloutLastMs.killstreak = -20000;
+    this.survivorCalloutLastMs.boss = -20000;
+    this.survivorCalloutLastMs.lowhp = -20000;
+    this.survivorCalloutLastMs.breach = -20000;
 
     if (this.ctx) {
       void this.ctx.close().catch(() => {});

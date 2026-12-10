@@ -293,7 +293,9 @@ export class TouchControls {
   /** Dynamically switches `#tc-crouch` micro-label between `SLIDE` (amber glow while sprinting) and `CROUCH`. */
   public setSlideHint(isSprinting: boolean, crouching = false): void {
     this.externalSprinting = isSprinting;
-    this.applySlideHintVisual(isSprinting, crouching);
+    const slideVis =
+      !this.adsToggled && this.moveY <= 0.18 && (this.sprintingNow || this.externalSprinting);
+    this.applySlideHintVisual(slideVis, crouching);
   }
 
   private applySlideHintVisual(isSprinting: boolean, crouching: boolean): void {
@@ -336,7 +338,9 @@ export class TouchControls {
     this.adsBtnEl?.classList.toggle('active', this.adsToggled);
     this.crouchBtnEl?.classList.toggle('active', crouching);
     const effectiveSprinting =
-      isSprinting !== undefined ? isSprinting : this.sprintingNow || this.externalSprinting;
+      !this.adsToggled &&
+      this.moveY <= 0.18 &&
+      (this.sprintingNow || this.externalSprinting || Boolean(isSprinting));
     this.applySlideHintVisual(effectiveSprinting, crouching);
     if (flashlightOn !== undefined) {
       this.lightBtnEl?.classList.toggle('active', flashlightOn);
@@ -398,7 +402,10 @@ export class TouchControls {
     }
 
     const stickMag = Math.hypot(this.moveX, this.moveY);
-    this.sprintingNow = this.autoSprintLocked || this.sprint || (stickMag > 0.68 && this.moveY <= 0.15);
+    this.sprintingNow =
+      !this.adsToggled &&
+      this.moveY <= 0.18 &&
+      (this.autoSprintLocked || this.sprint || stickMag > 0.58);
 
     s.active =
       this.anyActivityThisFrame ||
@@ -590,7 +597,8 @@ export class TouchControls {
               this.moveX = nx * scaled;
               this.moveY = ny * scaled;
               this.sprint = this.autoSprintLocked || (norm > 0.68 && ny <= 0.15);
-              this.sprintingNow = this.autoSprintLocked || this.sprint || (norm > 0.68 && ny <= 0.15);
+              this.sprintingNow =
+                !this.adsToggled && ny <= 0.18 && (this.autoSprintLocked || this.sprint || norm > 0.58);
               if (this.sprint) {
                 this.cancelAds();
               }
@@ -845,7 +853,11 @@ export class TouchControls {
     });
     this.bindTapButton('tc-crouch', () => {
       const stickMag = Math.hypot(this.moveX, this.moveY);
-      const isSprinting = this.sprintingNow || this.autoSprintLocked || this.sprint || stickMag > 0.68;
+      const forwardSprintPush = stickMag > 0.58 && this.moveY <= 0.18;
+      const isSprinting =
+        !this.adsToggled &&
+        this.moveY <= 0.18 &&
+        (this.sprintingNow || this.autoSprintLocked || this.sprint || forwardSprintPush);
       if (isSprinting) {
         // Non-locking Tactical Slide: emit slideJustPressed WITHOUT toggling crouchToggled or killing auto-sprint!
         this.slideJustPressed = true;

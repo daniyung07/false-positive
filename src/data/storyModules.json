@@ -15,15 +15,15 @@
       "act": 2,
       "title": "Act II — Crossfire Corridor",
       "zone": "Central Crossfire Zone & Purge Outpost",
-      "objective": "Commander Vance locked the perimeter! Use flares to turn Infected swarms against Purge Corps barricades and secure the Bio-Drive.",
-      "radioCue": "[PURGE RADIO · INTERCEPT] Bio-Drive telemetry tripped! Sweep-2 engaging SWEEP_ALERT — lock down sightlines and intercept the lone carrier!"
+      "objective": "Commander Vance locked the switchyard! Pit Infected swarms against Purge barricades, fry the Bio-Scanner Relay, and secure Dr. Voss's Bio-Drive.",
+      "radioCue": "[PURGE RADIO · INTERCEPT] Bio-Drive telemetry tripped! Sweep-2 engaging SWEEP_ALERT — lock down every rail lane and hunt the Ward 5 fugitive!"
     },
     {
       "act": 3,
       "title": "Act III — Protocol Zero",
       "zone": "East Crane Yard Helipad LZ",
       "objective": "Extraction flare ignited! Eliminate Commander Vance ('The Warden') and Specimen-0 OR hold the LZ for 45 seconds until EVAC-09 touchdown.",
-      "radioCue": "[EVAC-09 PILOT · RADIO] We read your flare! Descending through the smoke to East Crane LZ — hold for 45 seconds or take down Vance and Specimen-0!"
+      "radioCue": "[EVAC-09 PILOT · RADIO] Visual on your flare! Dropping through smelter smoke to East Crane LZ — hold 45 seconds or put Vance and Specimen-0 in the dirt!"
     }
   ],
   "campaignChapters": [
@@ -32,101 +32,102 @@
       "arenaId": "ward5",
       "eyebrow": "CHAPTER I · WARD 5 QUARANTINE HOSPITAL",
       "title": "TRIAGE BETRAYAL",
-      "subtitle": "Bio-Scanner Lockdown · Break Containment to Reach the East Ambulance Gate",
+      "subtitle": "False-Positive Lockdown · Survive Vance's Hijack & Breach the East Ambulance Gate",
       "nextArenaId": "sector7",
       "introBeats": [
         {
           "atSec": 0.0,
           "speaker": "AEGIS INTERCOM",
           "clipId": "aegis_ch1",
-          "line": "Attention Ward 5. Stage-2 capillary flare detected. Directive 9 is active — sealing all bulkheads. Purge sterilization team en route."
+          "line": "Ward 5 lockdown engaged. Stage-2 carrier detected. Sealing all bulkheads — Purge sterilization team inbound."
         },
         {
-          "atSec": 3.8,
+          "atSec": 4.2,
           "speaker": "DR. VOSS · RADIO",
-          "line": "Encrypted frequency — you're immune, it's a false positive! You're alone in Ward 5. Hack the Central Nurse Console, flip an emergency breaker, and breach the East Ambulance Gate to Sector 7!"
+          "clipId": "voss_ch1",
+          "line": "Encrypted band — you're immune, it's a false positive! Hack the Nurse Console, throw an emergency breaker, and blow the East Gate to Sector 7!"
         }
       ],
       "stages": {
         "stage1Title": "CH I · HACK NURSE STATION CONSOLE",
-        "stage1Detail": "Push past the West Observation ambush to the Central Glass Nurse Station and hack the Security Console [E / INTERACT].",
-        "stage2Title": "CH I · FLIP EMERGENCY POWER BREAKER",
-        "stage2Detail": "Purge Corps just breached South Triage while Infected pour out of North Morgue! Flip EITHER Emergency Power Breaker to power the East Gate.",
-        "stage3Title": "CH I · ENTER EAST AMBULANCE GATE → SECTOR 7",
-        "stage3Detail": "NEXT LEVEL UNLOCKED! East Ambulance Blast Gate is GREEN & OPEN — clear the courtyard and enter the gate to advance to Sector 7!"
+        "stage1Detail": "Fight past the West Observation ambush to the Central Glass Nurse Station and hack the Security Console [E / INTERACT].",
+        "stage2Title": "CH I · VANCE HIJACK — FLIP POWER BREAKER",
+        "stage2Detail": "Commander Vance hijacked the PA and dumped Purge breachers into South Triage as Morgue doors blow! Flip EITHER Emergency Power Breaker!",
+        "stage3Title": "CH I · BREACH EAST AMBULANCE GATE → SECTOR 7",
+        "stage3Detail": "NEXT LEVEL UNLOCKED! East Ambulance Blast Gate is GREEN & OPEN — punch through the courtyard ambush into Sector 7!"
       },
       "transitionTitle": "ENTERING SECTOR 7",
-      "transitionSubtitle": "Mission 2 · Quarantine Rail Switchyard",
+      "transitionSubtitle": "Chapter II · Quarantine Rail Switchyard",
       "transitionClipId": "voss_ch2",
-      "transitionRadio": "[DR. VOSS · RADIO] Ward 5 blast gate cleared! Push east along the ambulance highway into Sector 7 Urban Transit Yard."
+      "transitionRadio": "[DR. VOSS · RADIO] Ward 5 blast gate breached! Sprint east down the ambulance corridor into Sector 7 Switchyard."
     },
     {
       "chapter": 2,
       "arenaId": "sector7",
       "eyebrow": "CHAPTER II · SECTOR 7 URBAN TRANSIT YARD",
       "title": "CROSSFIRE CORRIDOR",
-      "subtitle": "Three-Way Rail Switchyard Battle · Unlock the Sektor-9 Armored Freight Spur",
+      "subtitle": "Three-Way Rail Switchyard War · Break Sweep-2 & Unlock the Sektor-9 Freight Spur",
       "nextArenaId": "sektor9",
       "introBeats": [
         {
           "atSec": 0.0,
           "speaker": "PURGE RADIO · INTERCEPT",
           "clipId": "aegis_ch2",
-          "line": "Intercepted Sweep-2 channel: lone Ward 5 escapee confirmed inside Sector 7 Switchyard! Lock down the East Freight Spur and sweep every rail lane!"
+          "line": "Sweep-2 alert! Ward 5 fugitive confirmed in Sector 7 Switchyard. Seal the Freight Spur — shoot on sight!"
         },
         {
-          "atSec": 3.8,
+          "atSec": 4.2,
           "speaker": "DR. VOSS · RADIO",
           "clipId": "voss_ch2",
-          "line": "Over encrypted radio: Infected and Purge troopers are tearing into each other across the switchyard. Sabotage the Yellow Zone Bio-Scanner Relay and pull my Bio-Drive from the Red Freight Depot!"
+          "line": "Purge troopers and Infected are tearing into each other across the tracks! Sabotage the Yellow Zone Bio-Scanner Relay and pull my Bio-Drive from Red Freight Depot!"
         }
       ],
       "stages": {
         "stage1Title": "CH II · SABOTAGE YELLOW ZONE BIO-SCANNER RELAY",
-        "stage1Detail": "Use the live three-way switchyard firefight as cover. Infiltrate the South Yellow Zone Outpost and sabotage the Bio-Scanner Relay [E / INTERACT].",
-        "stage2Title": "CH II · RECOVER ENCRYPTED FREIGHT BIO-DRIVE",
-        "stage2Detail": "Reinforcements clashing in the yard! Push north into the Red Zone Brick Freight Depot and recover Dr. Voss's Encrypted Bio-Drive.",
-        "stage3Title": "CH II · ENTER EAST FREIGHT GATE → SEKTOR-9",
-        "stage3Detail": "NEXT LEVEL UNLOCKED! East Armored Freight Gate is GREEN & OPEN — enter the track spur to advance to Sektor-9 Industrial Foundry!"
+        "stage1Detail": "Use the live three-way rail battle as cover. Storm the South Yellow Zone Outpost and sabotage the Bio-Scanner Relay [E / INTERACT].",
+        "stage2Title": "CH II · SWEEP-2 AMBUSH — RECOVER BIO-DRIVE",
+        "stage2Detail": "Vance locked the towers and unleashed Sweep-2! Cut north into the Red Zone Freight Depot and recover Dr. Voss's Encrypted Bio-Drive.",
+        "stage3Title": "CH II · BREACH EAST FREIGHT GATE → SEKTOR-9",
+        "stage3Detail": "NEXT LEVEL UNLOCKED! East Armored Freight Gate is GREEN & OPEN — surge down the track spur into Sektor-9 Foundry!"
       },
       "transitionTitle": "ENTERING SEKTOR-9 FOUNDRY",
-      "transitionSubtitle": "Mission 3 · Protocol Zero & Dawn Extraction",
-      "transitionClipId": "voss_ch3",
-      "transitionRadio": "[EVAC-09 PILOT · RADIO] We copy your freight gate breach! Push into Sektor-9 Foundry and kill both catwalk signal jammers so we can drop in for extraction."
+      "transitionSubtitle": "Chapter III · Protocol Zero & Dawn Extraction",
+      "transitionClipId": "aegis_gate_open",
+      "transitionRadio": "[EVAC-09 PILOT · RADIO] Freight gate breach confirmed! Push into Sektor-9 Foundry and kill both catwalk signal jammers so we can drop in!"
     },
     {
       "chapter": 3,
       "arenaId": "sektor9",
       "eyebrow": "CHAPTER III · SEKTOR-9 INDUSTRIAL FOUNDRY",
       "title": "PROTOCOL ZERO",
-      "subtitle": "Multi-Tier Catwalk Jammers · Final Showdown at East Crane Yard Helipad",
+      "subtitle": "Elevated Catwalk Jammers · Final Dual-Boss Reckoning at East Crane Helipad",
       "nextArenaId": null,
       "introBeats": [
         {
           "atSec": 0.0,
-          "speaker": "AEGIS INTERCOM · VANCE",
+          "speaker": "COMMANDER VANCE · PA",
           "clipId": "aegis_ch3",
-          "line": "No carrier leaves Sektor-9 alive. Hold both catwalk signal jammers online until dawn firebombing wipes this valley clean!"
+          "line": "No carrier leaves Sektor-9 alive. Hold both catwalk jammers until dawn firebombing wipes this valley to ash!"
         },
         {
-          "atSec": 3.8,
+          "atSec": 4.2,
           "speaker": "EVAC-09 PILOT · RADIO",
-          "clipId": "voss_ch3",
-          "line": "EVAC-09 circling overhead — our avionics are blind! Climb the steel ramps to the North and South Upper Catwalks, kill BOTH Signal Jammers, then ignite the East Crane Yard flare!"
+          "clipId": "pilot_inbound",
+          "line": "EVAC-09 circling blind above the smoke! Climb the steel ramps to North and South Catwalks, smash BOTH Signal Jammers, and pop the helipad flare!"
         }
       ],
       "stages": {
         "stage1Title": "CH III · DISABLE BOTH CATWALK SIGNAL JAMMERS",
-        "stage1Detail": "Climb the sloped steel ramps (+3.4m) to the elevated North & South Catwalks and disable BOTH Signal Jammers [E / INTERACT].",
+        "stage1Detail": "Climb the sloped steel ramps (+3.4m) to the elevated North & South Catwalks and destroy BOTH Signal Jammers [E / INTERACT].",
         "stage2Title": "CH III · IGNITE EAST CRANE EXTRACTION FLARE",
         "stage2Detail": "Signal jammers dead! Sprint to the East Crane Yard Helipad and ignite the Extraction Flare [E / INTERACT or step onto pad]!",
         "stage3Title": "CH III · PROTOCOL ZERO — DEFEAT VANCE & SPECIMEN-0",
-        "stage3Detail": "Eliminate Commander Vance and Specimen-0 OR survive the 45-second airlift countdown to choose the fate of Directive 9!"
+        "stage3Detail": "Eliminate Commander Vance and Specimen-0 OR hold the helipad for 45 seconds to decide the fate of Directive 9!"
       },
       "transitionTitle": "EXTRACTION LIFT-OFF",
       "transitionSubtitle": "EVAC-09 Ascending Above Sektor-9",
       "transitionClipId": "pilot_touchdown",
-      "transitionRadio": "[EVAC-09 PILOT · RADIO] Climbing out of Sektor-9 airspace — you made it out alive. Directive 9 is over."
+      "transitionRadio": "[EVAC-09 PILOT · RADIO] Wheels up out of Sektor-9 airspace — you beat the firestorm. Directive 9 is finished."
     }
   ],
   "characterNarratives": {
@@ -134,95 +135,95 @@
       "displayName": "SGT. MARCUS \"ZERO\" COLE",
       "callsign": "ZERO",
       "chapterIntros": {
-        "1": "Locked inside Ward 5 alone. I took a bite pulling civilians out, and my own Aegis platoon sealed the blast doors behind me. Time to hack that Nurse Console and fight my way east.",
-        "2": "Sector 7 Switchyard — Commander Vance's kill box. I'm on my own out here, so I'll let the infected break my old squad's perimeter first.",
-        "3": "Sektor-9 Foundry. This is where Vance hid the rail manifests and Specimen-0. Two catwalk jammers stand between me and that Black Hawk — I'm finishing what he started."
+        "1": "Locked inside Ward 5 bleeding from a false-positive scan. My own platoon wants me buried — watch me break out!",
+        "2": "Sector 7 Switchyard — Vance's private kill box. Let the horde crack my old squad's perimeter while I take their relay.",
+        "3": "Sektor-9 Foundry — where Vance bred Specimen-0 and buried the truth. Two catwalk jammers left, then I settle this face-to-face."
       },
       "midChapterBeats": {
-        "1": "[ZERO] Security log pulled — Vance signed the Ward 5 lockdown twenty minutes before my scanner even tripped. This wasn't triage; it was an execution.",
-        "2": "[ZERO] Relay fried. Half my old rifle platoon is on that comms net — sorry, boys, I'm not dying for Vance's cover-up.",
-        "3": "[ZERO] First jammer's slag. Vance is listening on command frequency — tell him Sergeant Cole is coming for his bird."
+        "1": "[ZERO] Vance signed the execution order twenty minutes before my scan even tripped. He didn't quarantine Ward 5 — he purged witnesses!",
+        "2": "[ZERO] Relay's cooked! Half my old rifle squad is screaming on Sweep-2 net — sorry boys, I'm not dying for Vance's lie.",
+        "3": "[ZERO] One jammer turned to slag! Hear Vance snarling on the PA? Tell him Sergeant Cole is walking straight onto his pad."
       },
       "epilogues": {
-        "cold_escape": "Sgt. Marcus \"Zero\" Cole pulled himself onto EVAC-09 as incendiary bombs erased Sektor-9 below. He survived his former platoon's hunt, haunted by the encrypted truth he left unspoken.",
-        "broadcast_truth": "Standing firm under heavy fire, Marcus transmitted Dr. Voss's ledger across every military channel. Aegis Command fractured within hours, exposing Directive 9 to the world as EVAC-09 lifted into dawn.",
-        "scorched_earth": "Marcus refused to leave until both Commander Vance and Specimen-0 fell on the smelting floor. With Directive 9's architect dead in the ash, Zero walked onto EVAC-09 as the last true soldier of Sector 7."
+        "cold_escape": "Sgt. Marcus \"Zero\" Cole hauled himself onto EVAC-09 as incendiary bombs swallowed Sektor-9. He outlived his former platoon's manhunt, carrying a silence heavier than lead.",
+        "broadcast_truth": "Holding the helipad through blinding crossfire, Marcus beamed Dr. Voss's ledger across every military band. Aegis Command fractured before sunrise as Directive 9 collapsed live on air.",
+        "scorched_earth": "Marcus stood his ground until both Commander Vance and Specimen-0 hit the smelting floor. With Directive 9's architect dead in the ash, Zero boarded EVAC-09 as the last true soldier of Sector 7."
       }
     },
     "elena": {
       "displayName": "ELENA \"SENTRY\" VANCE",
       "callsign": "SENTRY",
       "chapterIntros": {
-        "1": "I'm trapped alone in the wing I built. Ward 5's airlocks didn't fail — someone manually vented them from Command. I'm taking back the Nurse Console and cutting my way east.",
-        "2": "Sector 7's quarantine grid is patched straight into Aegis's bio-scanner towers. Once I short their Yellow Zone relay and pull Voss's drive, that freight gate opens.",
-        "3": "Sektor-9's catwalk jammers are running my brother's encryption keys. Nobody else is left to stop him — I'll climb those gantries, burn his hardware, and end this nightmare at the helipad."
+        "1": "Ward 5's airlocks were vented on purpose — my own brother Vance left me to die! Nurse Console first, then I cut east.",
+        "2": "Sector 7's bio-towers run on my quarantine blueprints. I'll short their Yellow Zone relay, take Voss's drive, and tear through his rail lane.",
+        "3": "Sektor-9's jammers are locked with my brother's command cipher. Nobody else is left to stop him — I'm burning his hardware and ending this at the pad."
       },
       "midChapterBeats": {
-        "1": "[SENTRY] Look at those valve timestamps — Commander Vance overrode my fail-safes personally. He turned a hospital into a lab experiment.",
-        "2": "[SENTRY] Bio-scanner relay is fried! Purge Corps just lost automated thermal tracking across the whole switchyard.",
-        "3": "[SENTRY] One signal jammer down — one left across the turbine hall. Steady breath, Elena — the M50 seal is holding."
+        "1": "[SENTRY] Overridden by Commander Vance's own keycard! He turned my containment hospital into a slaughterhouse — he answers to me now.",
+        "2": "[SENTRY] Scanner relay fried! Purge just lost thermal lock across the entire switchyard — moving north for Voss's drive.",
+        "3": "[SENTRY] First catwalk jammer's dead! Keep breathing, Elena — M50 seal is holding, and my brother is out of walls to hide behind."
       },
       "epilogues": {
-        "cold_escape": "Elena \"Sentry\" Vance sealed the chopper door behind her, watching her own containment blueprints vanish in smoke. She escaped Directive 9 alive, carrying the blueprint keys to the next quarantine zone.",
-        "broadcast_truth": "Elena hotwired EVAC-09's transmitter and blasted every overridden airlock log alongside Dr. Voss's clinical proof. Before the rotors cleared the ridge, Directive 9's cover-up collapsed on live international feeds.",
-        "scorched_earth": "Elena confronted her brother Commander Vance amid the catwalk smoke and put both The Warden and Specimen-0 down for good. She boarded EVAC-09 at sunrise knowing no airlock would ever be weaponized again."
+        "cold_escape": "Elena \"Sentry\" Vance slammed the chopper door shut as her own hospital blueprints vanished in flame. She escaped Directive 9 alive, clutching the override keys to every remaining quarantine sector.",
+        "broadcast_truth": "Elena wired EVAC-09's burst array and blasted Vance's airlock override logs alongside Dr. Voss's cure proof. Before the rotors cleared the canyon, Directive 9 imploded across global feeds.",
+        "scorched_earth": "Elena faced her brother Commander Vance through swirling smelter smoke and put both The Warden and Specimen-0 down forever. She lifted off at dawn knowing no airlock would ever be weaponized again."
       }
     },
     "leo": {
       "displayName": "LEO \"GHOST\" VOLKOV",
       "callsign": "GHOST",
       "chapterIntros": {
-        "1": "Bitten hauling Dr. Voss's courier across the wire, flagged Stage-2, and left alone to rot in Ward 5. Quiet arrows, dark halls — they won't hear me until the East Gate opens.",
-        "2": "Open rail yard ahead, snipers on the towers, infected in the brick depot. Just me and the boxcars — kill the scanner relay and vanish down the freight spur.",
-        "3": "The extraction coordinates end right here in Sektor-9. High catwalks, loud machines, nowhere to hide once that flare pops — good thing ghosts own the high ground."
+        "1": "Flagged Stage-2 and left to rot in Ward 5. Let Command send hunters into the dark — my arrows strike first.",
+        "2": "Open rail yard, watchtower snipers, shrieking packs in the brick depot. Kill the scanner relay, steal the drive, vanish like smoke.",
+        "3": "The trail ends in Sektor-9. Steel gantries, roaring turbines, nowhere to hide once that flare burns — good thing ghosts own the high ground."
       },
       "midChapterBeats": {
-        "1": "[GHOST] Console unlocked without tripping the silent alarm. Moving through the shadows for the emergency power breaker.",
-        "2": "[GHOST] Scanner tower's blind now. I'll let the Purge watchmen trade bullets with the depot horde while I grab the drive.",
-        "3": "[GHOST] Catwalk jammer silenced. One more transmitter across the foundry and EVAC-09 has a clean approach vector."
+        "1": "[GHOST] Console cracked and Vance is screaming over the speakers. Good — loud men never hear the bowstring.",
+        "2": "[GHOST] Watchtowers just went blind. Let Sweep-2 bleed against the depot swarm while I slip in for Voss's drive.",
+        "3": "[GHOST] First jammer silenced. One transmitter left across the rafters, then EVAC-09 gets a razor-clean approach."
       },
       "epilogues": {
-        "cold_escape": "Leo \"Ghost\" Volkov slipped aboard EVAC-09 before dawn smoke closed the canyon. No dossier survived with his real name — only rumors of a silent bowman who walked out of Directive 9 untouched.",
-        "broadcast_truth": "From the helipad's shadow line, Ghost kept the uplink pulsing while Voss's whistleblower files flooded every off-grid relay. By sunrise, dozens of hidden immune camps knew they weren't monsters.",
-        "scorched_earth": "Ghost stayed in the foundry haze until his final arrows claimed both Specimen-0 and Commander Vance. He climbed onto EVAC-09 without a word, leaving Directive 9 dead in the silent embers."
+        "cold_escape": "Leo \"Ghost\" Volkov slipped aboard EVAC-09 before dawn smoke sealed the valley. No military dossier survived with his name — only whispered stories of a bowman Directive 9 couldn't kill.",
+        "broadcast_truth": "From the helipad's shadow line, Ghost guarded the uplink until Voss's whistleblower cache flooded every off-grid relay. By sunrise, hidden immune sanctuaries across the coast knew they weren't monsters.",
+        "scorched_earth": "Ghost hunted through the foundry haze until his broadheads claimed both Specimen-0 and Commander Vance. He stepped onto EVAC-09 without a word, leaving Directive 9 dead in the embers."
       }
     },
     "talia": {
       "displayName": "DR. TALIA \"DOC\" LIN",
       "callsign": "DOC",
       "chapterIntros": {
-        "1": "I'm the only one left breathing in Ward 5 — my own lab's scanner condemned me. The capillary flare is an immune antibody bloom, not necrosis! I have to hack the Nurse Console and get this proof out.",
-        "2": "Dr. Voss hid the paired sequencing Bio-Drive inside Sector 7's Freight Depot before Purge Corps swept the yard. I need to kill their scanner relay and pull that drive intact.",
-        "3": "Everything starts and ends in Sektor-9 — this foundry is where Specimen-0 was weaponized. I'll kill both catwalk jammers so EVAC-09 can extract the cure data before firebombing."
+        "1": "They called my immunity a necrosis spike and sealed Ward 5! Hack the Nurse Console and carry this genome out alive.",
+        "2": "Voss hid the paired sequencing Bio-Drive inside Sector 7's Freight Depot before the sweep. Kill their scanner relay and pull that drive intact!",
+        "3": "Sektor-9 is where Vance weaponized Specimen-0. I'll kill both catwalk jammers so EVAC-09 extracts the cure data before firebombing!"
       },
       "midChapterBeats": {
-        "1": "[DOC] Patient records confirm it — fourteen asymptomatic immunes were purged here last night. I'm not leaving their proof behind.",
-        "2": "[DOC] Scanner relay offline! My antigen spike won't ping their watchtowers now — moving north to secure the sequencing drive.",
-        "3": "[DOC] First jammer disabled! My clinical ledger is queued for burst upload the moment that Black Hawk clears the foundry."
+        "1": "[DOC] Fourteen asymptomatic immunes executed on Ward 5's manifest last night! Vance is murdering the cure — I'm exposing every line.",
+        "2": "[DOC] Scanner relay's down! My antigen surge won't beacon their gunners now — pushing north for the sequencing Bio-Drive.",
+        "3": "[DOC] First jammer's offline! Clinical genome queued for burst transmission the second EVAC-09 breaks through the smoke."
       },
       "epilogues": {
-        "cold_escape": "Dr. Talia \"Doc\" Lin clutched the encrypted cryo-drive against her chest as EVAC-09 climbed out of the quarantine basin. The valley burned behind her, but humanity's true immunity genome survived.",
-        "broadcast_truth": "Talia held the LZ until every kilobyte of Dr. Voss's sequencing ledger hit civilian hospitals worldwide. Directive 9 ended mid-broadcast, replaced overnight by the first real vaccine protocol.",
-        "scorched_earth": "Refusing to let Vance bury her colleagues' work, Dr. Lin neutralized both Specimen-0 and Commander Vance before boarding EVAC-09. She left Sektor-9 with the cure in hand and the cover-up shattered forever."
+        "cold_escape": "Dr. Talia \"Doc\" Lin gripped the encrypted cryo-drive to her chest as EVAC-09 climbed clear of the firestorm. The valley burned below, but humanity's living immunity genome survived.",
+        "broadcast_truth": "Talia held the LZ under punishing fire until every kilobyte of Dr. Voss's sequencing ledger hit civilian labs worldwide. Directive 9 died mid-broadcast, replaced overnight by the first true vaccine.",
+        "scorched_earth": "Refusing to let Vance bury her colleagues' breakthrough, Dr. Lin brought down both Specimen-0 and Commander Vance on the crane pad. She left Sektor-9 with the cure intact and the cover-up shattered."
       }
     },
     "jax": {
       "displayName": "JAX \"RHINO\" OKAFOR",
       "callsign": "RHINO",
       "chapterIntros": {
-        "1": "They welded Ward 5 shut with me still inside and called it protocol. Good thing I brought heavy armor and a Benelli — time to crack that Nurse Console and blow the East Gate wide open.",
-        "2": "Sector 7 Switchyard is crawling with Purge barricades and screaming packs. I'll drop a flare between them, smash their scanner relay, and punch straight down the rail spur.",
-        "3": "Sektor-9 Foundry — steel catwalks, explosive fuel drums, and Commander Vance waiting at the helipad. I'll tear both signal jammers off those gantries and light the biggest flare they've ever seen."
+        "1": "Welded me in with a shotgun and armored plates? Bad mistake. Cracking that Nurse Console and tearing the East Gate off its hinges!",
+        "2": "Sector 7 Switchyard is packed with Purge barricades and rabid packs. Drop a flare between 'em, crush their relay, and bulldoze the freight spur!",
+        "3": "Sektor-9 Foundry — steel catwalks, fuel drums, and Vance waiting at the helipad. I'm ripping both jammers off those gantries and lighting the sky!"
       },
       "midChapterBeats": {
-        "1": "[RHINO] Security bypass is hot! Now I throw the power breaker and wake up those heavy blast doors.",
-        "2": "[RHINO] Scanner relay's toast! Hear that crossfire across the tracks? That's my kind of distraction.",
-        "3": "[RHINO] One catwalk jammer smashed to scrap! One more to go, then I hold that crane yard against the whole damn valley."
+        "1": "[RHINO] Vance thinks throwing a breach squad at me will hold Ward 5?! Let's flip that breaker and kick the ambulance doors in!",
+        "2": "[RHINO] Scanner relay smashed to scrap! Hear Purge and the horde chewing each other up across the tracks? Music to my ears!",
+        "3": "[RHINO] One jammer pulverized! Hear Vance talking tough on the PA? Tell him Rhino's bringing buckshot to the helipad!"
       },
       "epilogues": {
-        "cold_escape": "Jax \"Rhino\" Okafor hauled his scarred EOD rig aboard EVAC-09 as the foundry roof gave way behind him. He swore to come back with heavier charges for every wall Aegis ever built.",
-        "broadcast_truth": "Jax planted his boots on the helipad and soaked every incoming round until Dr. Voss's transmission hit 100%. The quarantine gates across three districts opened before EVAC-09 even touched down.",
-        "scorched_earth": "Rhino stared down both Specimen-0 and Commander Vance in a storm of buckshot and shrapnel until neither stood back up. When EVAC-09 finally lifted off, Sektor-9 belonged to the survivors."
+        "cold_escape": "Jax \"Rhino\" Okafor hauled his scarred EOD rig onto EVAC-09 as the foundry roof collapsed in flame. He swore to come back with heavier breaching charges for every wall Aegis ever raised.",
+        "broadcast_truth": "Jax planted his boots on the helipad and absorbed every storm of gunfire until Voss's broadcast hit 100%. Quarantine gates across three districts threw open before EVAC-09 even set down.",
+        "scorched_earth": "Rhino stared down Specimen-0 and Commander Vance in a thunderclap of buckshot and shrapnel until neither got back up. When EVAC-09 climbed into sunrise, Sektor-9 belonged to the survivors."
       }
     }
   },
@@ -230,14 +231,14 @@
     "mod_ghost_broadcast": {
       "enabled": true,
       "name": "The Ghost Broadcast",
-      "description": "Six collectible radio logs from whistleblower Dr. Voss revealing Directive 9 is a cover-up.",
+      "description": "Six unique voiced radio logs from whistleblower Dr. Voss exposing the Directive 9 conspiracy.",
       "logs": [
-        "[DR. VOSS · RADIO LOG 01] Kestrel Command knows asymptomatic immunity is real. They locked Ward 5 anyway.",
-        "[DR. VOSS · RADIO LOG 02] The forearm capillary flare trips the Stage-2 scanner, yet neural tissue stays 100% intact.",
-        "[DR. VOSS · RADIO LOG 03] Specimen-0 wasn't an accident in the Freight Depot — it was moved by rail from Sektor-9.",
-        "[DR. VOSS · RADIO LOG 04] Commander Vance received sealed sterilization orders 40 minutes before the morgue doors opened.",
-        "[DR. VOSS · RADIO LOG 05] If you reach the Extraction LZ uplink, broadcast my clinical ledger before dawn firebombing.",
-        "[DR. VOSS · RADIO LOG 06] Do not trust any Aegis clean-team. Lure the Infected swarms into their barricades — survive."
+        "[DR. VOSS · RADIO LOG 01] Kestrel Command knows asymptomatic immunity is real — our blood kills the pathogen cold. They locked Ward 5 to bury us!",
+        "[DR. VOSS · RADIO LOG 02] That forearm capillary flare trips Stage-2 scanners on purpose, yet neural scans stay one hundred percent clean. Every execution here was a false positive.",
+        "[DR. VOSS · RADIO LOG 03] Specimen-0 was no lab spill in Freight Depot — Aegis shipped it alive by armored rail straight out of Sektor-9's lower vats!",
+        "[DR. VOSS · RADIO LOG 04] Check the morgue override logs: Commander Vance signed full sterilization orders forty minutes BEFORE containment ever failed.",
+        "[DR. VOSS · RADIO LOG 05] Dawn firebombing is already authorized to erase Sector 7. Hit the Sektor-9 LZ uplink and broadcast my clinical ledger to every open frequency!",
+        "[DR. VOSS · RADIO LOG 06] Final transmission — never surrender to an Aegis clean-team. Toss flares into their firing lanes, let the swarms break Vance's line, and survive!"
       ]
     },
     "mod_survivor_stakes": {
@@ -245,19 +246,19 @@
       "name": "5 Survivor Personal Stakes",
       "description": "Tailors mid-run solo monologues and HUD dialogue to whichever of the 5 immune survivors you picked.",
       "briefings": {
-        "marcus": "[ZERO] Just me against my old Aegis platoon. They've got kill orders on my tag — stay sharp.",
-        "elena": "[SENTRY] Those containment seals were overridden from Command. Nobody's backing me up — watch the Spitter pools.",
-        "leo": "[GHOST] Solo run — stay off the open lanes. Full-draw bow kills won't wake the Sprinters nearby.",
-        "talia": "[DOC] I'm on my own here — keep the immunity proof safe. My antibody surge is spiking their bio-scanners.",
-        "jax": "[RHINO] Solo breach — watch those Purge firing perches. Drop a flare under their barricades and watch the fireworks."
+        "marcus": "[ZERO] Just me against my old Aegis platoon. They've got kill orders on my dog tag — stay sharp.",
+        "elena": "[SENTRY] My brother overrode every containment seal himself. Nobody's coming to save me — watch the Spitter pools.",
+        "leo": "[GHOST] Solo hunt — keep off the open rails. Full-draw bow kills won't wake the Sprinters nearby.",
+        "talia": "[DOC] Alone with the only cure proof left. My antibody surge is pinging their bio-scanners — keep moving!",
+        "jax": "[RHINO] Solo breach — eyes on those Purge firing perches. Drop a flare under their sandbags and watch the fireworks."
       }
     },
     "mod_scavenger_truce": {
       "enabled": true,
       "name": "Civilian Convoy Dilemma",
-      "description": "Timed mid-run distress flare from trapped scavengers pinned by 4 Rabid Sprinters; clearing the pack awards a heavy ammo & medkit drop.",
-      "distressCall": "[CIVILIAN RADIO] Anyone alive on this band?! Four Rabid Sprinters pinned our truck at the green flare — clear them and take our heavy ammo & trauma cache!",
-      "rewardCall": "[CIVILIAN CONVOY · RADIO] Sprinters down! Dropping our heavy ammo & trauma cache by the green flare — stay alive out there!"
+      "description": "Timed mid-run distress flare from trapped scavengers pinned by 4 Rabid Sprinters; clearing the pack awards heavy supplies & a Combat Power-Up.",
+      "distressCall": "[CIVILIAN RADIO] Anyone alive on this band?! Four Rabid Sprinters pinned our truck at the green flare — wipe them out and take our heavy ammo & trauma cache!",
+      "rewardCall": "[CIVILIAN CONVOY · RADIO] Sprinters down! Dropping our heavy ammo, trauma cache, and overdrive booster by the green flare — stay alive!"
     },
     "mod_symbiosis_surge": {
       "enabled": true,

@@ -105,6 +105,14 @@
             <div id="mode-list" class="mode-list"></div>
           </div>
 
+          <div id="nav-sec-buffs" class="nav-subsec">
+            <div class="section-label-row">
+              <div class="section-label">TACTICAL GEAR BUFFS</div>
+              <span id="deploy-buffs-count" class="buff-count-tag">3/4 ON</span>
+            </div>
+            <div id="deploy-buffs-grid" class="gear-buffs-grid"></div>
+          </div>
+
           <div id="nav-sec-modules" class="nav-subsec modules-collapsible">
             <button
               id="btn-story-options-toggle"
@@ -148,9 +156,14 @@
                 <span id="hud-lz-dist">0m</span>
               </span>
             </div>
+            <div id="hud-obj-subpill" class="obj-subpill" style="display:none"></div>
             <div id="hud-obj-progress-wrap" class="obj-progress-track" style="display:none">
               <div id="hud-obj-progress-fill" class="obj-progress-fill" style="width:0%"></div>
             </div>
+          </div>
+          <div id="hud-medal-pop" class="hud-medal-pop" aria-live="polite">
+            <span id="hud-medal-label" class="hud-medal-label"></span>
+            <span id="hud-medal-combo" class="hud-medal-combo" style="display:none"></span>
           </div>
           <div id="hud-killfeed" class="killfeed"></div>
         </div>
@@ -286,6 +299,12 @@
 
       <!-- Sleek Translucent Radio / Intel Subtitle Ticker -->
       <div id="radio-bar" aria-live="polite">
+        <span id="radio-eq" class="radio-eq" aria-hidden="true">
+          <i class="eq-bar eq-1"></i>
+          <i class="eq-bar eq-2"></i>
+          <i class="eq-bar eq-3"></i>
+          <i class="eq-bar eq-4"></i>
+        </span>
         <span id="radio-sender" class="radio-sender"></span>
         <span id="radio-text" class="radio-text"></span>
       </div>
@@ -520,7 +539,7 @@
             <span><strong id="stat-fps">60</strong> FPS</span>
             <span>DC <strong id="stat-dc" class="ok">0</strong>/100</span>
             <span id="stat-backend">WebGPU</span>
-            <span id="stat-preset">BALANCED</span>
+            <span id="stat-preset">HIGH 1.50×</span>
             <span>INF <strong id="cnt-zombies">0</strong> · PRG <strong id="cnt-humans">0</strong> · 3W <strong id="cnt-crossfire">0</strong></span>
           </div>
 
@@ -542,7 +561,7 @@
                 </button>
                 <button id="btn-preset-cool" class="select-card preset-card" type="button">
                   <div class="select-card-title">MOBILE / COOL</div>
-                  <div class="select-card-sub">1.0× · 1024 · 60 FPS</div>
+                  <div class="select-card-sub">1.25× · 1024 · 60 FPS</div>
                 </button>
                 <button id="btn-preset-balanced" class="select-card preset-card active" type="button">
                   <div class="select-card-title">HIGH</div>
@@ -619,6 +638,14 @@
             </div>
           </div>
 
+          <div class="pause-buffs-section">
+            <div class="section-label-row">
+              <div class="section-label">TACTICAL GEAR BUFFS</div>
+              <span id="pause-buffs-count" class="buff-count-tag">3/4 ON</span>
+            </div>
+            <div id="pause-buffs-grid" class="gear-buffs-grid pause-buffs-grid"></div>
+          </div>
+
           <div id="hud-controls-bar" class="controls-bar"></div>
         </div>
 
@@ -633,11 +660,11 @@
     <!-- Branching Endings Modal -->
     <div id="ending-modal" role="dialog" aria-label="Choose Ending">
       <div class="modal-card">
-        <div class="section-label">EVAC-04 TOUCHDOWN</div>
+        <div class="section-label">EVAC-09 TOUCHDOWN</div>
         <h2 class="modal-title">CHOOSE ENDING</h2>
         <button id="btn-end-cold" class="select-card" type="button">
           <div class="select-card-title">Cold Escape</div>
-          <div class="select-card-sub">Board EVAC-04 immediately.</div>
+          <div class="select-card-sub">Board EVAC-09 immediately.</div>
         </button>
         <button id="btn-end-truth" class="select-card" type="button">
           <div class="select-card-title">Broadcast the Truth</div>

@@ -6,6 +6,7 @@ import type { AudioManager } from '../engine/AudioManager';
 import type { NavMeshManager } from '../engine/NavMeshManager';
 import type { VFXPool } from '../engine/ObjectPool';
 import type { PhysicsWorld } from '../engine/PhysicsWorld';
+import { DEFAULT_ARENA_BOUNDS } from '../world/ArenaTypes';
 import type { CombatActor, FactionMatrix } from './FactionMatrix';
 
 export interface TacticalCoverNode {
@@ -64,6 +65,19 @@ export interface HumanAgent {
   strafeSign: number;
   strafeTimer: number;
   barkCooldown: number;
+  patrolPos: THREE.Vector3;
+  patrolPauseTimer: number;
+  sweepHoldTimer: number;
+  lastCheckX: number;
+  lastCheckZ: number;
+  stuckCheckTimer: number;
+  stuckAccum: number;
+  unstickTimer: number;
+  unstickDirX: number;
+  unstickDirZ: number;
+  needsInitialPatrol: boolean;
+  hasCustomSweepTarget: boolean;
+  lastAlertUpdateSec: number;
 }
 
 /**
@@ -79,6 +93,8 @@ export class HumanSquadManager {
   private vfx: VFXPool;
   private factions: FactionMatrix;
   private nav: NavMeshManager;
+  private _physics: PhysicsWorld | null = null;
+  private _lastTimeSec = 0;
   private idCounter = 0;
   private coverNodes: TacticalCoverNode[] = [];
 
@@ -199,7 +215,7 @@ export class HumanSquadManager {
       coverPos: pos.clone(),
       hasCoverPos: false,
       coverSearchTimer: Math.random() * 1.2,
-      repathTimer: Math.random() * 0.4,
+      repathTimer: 0,
       sensorTimer: Math.random() * 0.2,
       fireCooldown: 0.4,
       burstRemaining: spec.burstCount,
@@ -227,7 +243,20 @@ export class HumanSquadManager {
       hitFlashTimer: 0,
       strafeSign: Math.random() > 0.5 ? 1 : -1,
       strafeTimer: 2.0 + Math.random() * 2.0,
-      barkCooldown: 1.2 + Math.random() * 2.0
+      barkCooldown: 1.2 + Math.random() * 2.0,
+      patrolPos: pos.clone(),
+      patrolPauseTimer: 0,
+      sweepHoldTimer: 0,
+      lastCheckX: pos.x,
+      lastCheckZ: pos.z,
+      stuckCheckTimer: 0.6,
+      stuckAccum: 0,
+      unstickTimer: 0,
+      unstickDirX: 0,
+      unstickDirZ: 0,
+      needsInitialPatrol: !isPerchedSniper,
+      hasCustomSweepTarget: false,
+      lastAlertUpdateSec: -1
     };
 
     const actor: CombatActor = {
@@ -268,6 +297,11 @@ export class HumanSquadManager {
       }
     };
     agent.actor = actor;
+
+    if (!isPerchedSniper && this._physics) {
+      this.pickClearPatrolPoint(agent, this._physics, agent.patrolPos);
+      agent.needsInitialPatrol = false;
+    }
 
     if (classId === 'warden') {
       this.audio.playBossAlert();
@@ -444,14 +478,53 @@ export class HumanSquadManager {
     this.audio.playSoldierBark('warden_taunt', warden.position);
     warden.actor.bossStatusLabel = 'SMOKE SCREEN — REINFORCEMENTS INBOUND';
 
-    // Spawn 2-trooper reinforcement sweep flanking Vance (respecting MAX_ACTIVE_HUMANS = 8)
+    // Spawn 2-trooper reinforcement sweep flanking Vance (clamped to active arena bounds inset 3m & validated clear!)
+    const physics = this._physics;
+    const bnd = physics ? physics.getBounds() : DEFAULT_ARENA_BOUNDS;
+    const minX = bnd.minX + 3.0;
+    const maxX = bnd.maxX - 3.0;
+    const minZ = bnd.minZ + 3.0;
+    const maxZ = bnd.maxZ - 3.0;
+
     const classes: HumanClassId[] = ['trooper', 'breacher'];
     for (let r = 0; r < classes.length; r++) {
       if (this.activeCount + r >= HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS) break;
       const side = r === 0 ? -1 : 1;
-      const offsetX = THREE.MathUtils.clamp(warden.position.x + side * 6.5, -72, 72);
-      const offsetZ = THREE.MathUtils.clamp(warden.position.z + 4.5, -52, 52);
-      this._spawnTmp.set(offsetX, 0, offsetZ);
+      let bestX = THREE.MathUtils.clamp(warden.position.x + side * 6.5, minX, maxX);
+      let bestZ = THREE.MathUtils.clamp(warden.position.z + 4.5, minZ, maxZ);
+      let bestY = physics ? physics.getGroundHeight(bestX, bestZ) : warden.position.y;
+      let foundClear = false;
+
+      if (physics) {
+        for (let tries = 0; tries < 10; tries++) {
+          let candX: number;
+          let candZ: number;
+          if (tries === 0) {
+            candX = THREE.MathUtils.clamp(warden.position.x + side * 6.5, minX, maxX);
+            candZ = THREE.MathUtils.clamp(warden.position.z + 4.5, minZ, maxZ);
+          } else {
+            const ang = (side > 0 ? 0.55 : Math.PI - 0.55) + (Math.random() - 0.5) * 2.2;
+            const radDist = 4.5 + Math.random() * 5.0;
+            candX = THREE.MathUtils.clamp(warden.position.x + Math.cos(ang) * radDist, minX, maxX);
+            candZ = THREE.MathUtils.clamp(warden.position.z + Math.sin(ang) * radDist, minZ, maxZ);
+          }
+          const candY = physics.getGroundHeight(candX, candZ);
+          if (!this.isCircleBlocked(physics, candX, candY, candZ, 0.72, false)) {
+            bestX = candX;
+            bestY = candY;
+            bestZ = candZ;
+            foundClear = true;
+            break;
+          }
+        }
+        if (!foundClear) {
+          bestX = THREE.MathUtils.clamp(warden.position.x, minX, maxX);
+          bestZ = THREE.MathUtils.clamp(warden.position.z, minZ, maxZ);
+          bestY = physics.getGroundHeight(bestX, bestZ);
+        }
+      }
+
+      this._spawnTmp.set(bestX, bestY, bestZ);
       void this.spawn(classes[r], this._spawnTmp.clone(), false);
     }
     this.onWardenReinforcements?.(warden.position, stageLabel);
@@ -465,6 +538,9 @@ export class HumanSquadManager {
     bioScannerThroughCover = false,
     playerScannerLockDelayMult = 1.0
   ): void {
+    this._physics = physics;
+    this._lastTimeSec = timeSec;
+
     for (let i = this.agents.length - 1; i >= 0; i--) {
       const a = this.agents[i];
       if (!a.alive) {
@@ -573,12 +649,13 @@ export class HumanSquadManager {
         }
       }
 
-      // Acid pool damage ticked cleanly at 0.35s intervals (fixes 60 Hz spam!) + active evasion sidestep!
+      // Acid pool damage ticked cleanly at 0.35s intervals (with vertical Y check so elevated Watchmen/catwalks never burn!)
       let inAcid = false;
       this._evadeDir.set(0, 0, 0);
       for (let pIdx = 0; pIdx < this.vfx.acidPools.length; pIdx++) {
         const pool = this.vfx.acidPools[pIdx];
         if (!pool.active) continue;
+        if (Math.abs(a.position.y - pool.pos.y) > 1.85) continue;
         const dx = a.position.x - pool.pos.x;
         const dz = a.position.z - pool.pos.z;
         const distSq = dx * dx + dz * dz;
@@ -632,6 +709,9 @@ export class HumanSquadManager {
             a.targetActor = null;
             a.losLostTimer = 0;
             a.breacherTelegraphed = false;
+            a.hasCustomSweepTarget = false;
+            a.sweepHoldTimer = 0;
+            a.repathTimer = 0;
           }
         } else {
           a.losLostTimer = 0;
@@ -646,13 +726,22 @@ export class HumanSquadManager {
       }
 
       if (a.staggerTimer > 0) {
+        a.unstickTimer = 0;
+        a.lastCheckX = a.position.x;
+        a.lastCheckZ = a.position.z;
+        a.stuckCheckTimer = 0.6;
         a.rigged.mixer.update(dt * 0.35);
         this.updateWatchmanLaser(a, null, physics, timeSec);
         continue;
       }
 
+      const preMoveX = a.position.x;
+      const preMoveZ = a.position.z;
       let moved = false;
       let moveFast = false;
+      let wantsMove = false;
+      let moveDestX = a.position.x;
+      let moveDestZ = a.position.z;
       const target = a.targetActor && a.targetActor.alive ? a.targetActor : null;
 
       // Active acid-pool evasion takes priority for grounded troopers!
@@ -671,6 +760,32 @@ export class HumanSquadManager {
           moved = true;
           moveFast = true;
           a.hasCoverPos = false;
+          a.unstickTimer = 0;
+        }
+      }
+
+      // Active lateral unstick sidestep for grounded troopers around corners/obstacles
+      const doingUnstick = !a.isPerchedSniper && !evadingAcid && a.disorientTimer <= 0 && a.unstickTimer > 0;
+      if (doingUnstick) {
+        a.unstickTimer = Math.max(0, a.unstickTimer - dt);
+        const stepSpd = target ? a.spec.speed * 0.92 : a.spec.speed * 0.8;
+        physics.resolveCircleMovement(
+          a.position,
+          a.unstickDirX * stepSpd * dt,
+          a.unstickDirZ * stepSpd * dt,
+          a.actor.radius
+        );
+        if (!target) {
+          this.faceDirection(a, a.unstickDirX, a.unstickDirZ, dt * 6);
+        }
+        moved = true;
+        moveFast = Boolean(target);
+        if (a.unstickTimer <= 0) {
+          this.invalidateNavCache(a.id);
+          a.repathTimer = 0;
+          a.lastCheckX = a.position.x;
+          a.lastCheckZ = a.position.z;
+          a.stuckCheckTimer = 0.6;
         }
       }
 
@@ -707,8 +822,8 @@ export class HumanSquadManager {
           dist <= a.spec.engageRange &&
           physics.hasLineOfSight(this._eyeFrom, this._eyeTo);
 
-        // Tactical cover-seeking & bounding movement (unless perched on watchtower or dodging acid)
-        if (!a.isPerchedSniper && !evadingAcid) {
+        // Tactical cover-seeking & bounding movement (unless perched on watchtower, dodging acid, or unsticking)
+        if (!a.isPerchedSniper && !evadingAcid && !doingUnstick) {
           const idealMin = a.spec.id === 'breacher' ? 5.8 : a.spec.id === 'shield' ? 8.5 : 14.0;
           const idealMax = a.spec.engageRange * 0.85;
 
@@ -734,6 +849,9 @@ export class HumanSquadManager {
 
           if (!hasLos || dist > idealMax) {
             // Advance via navcat NavMesh toward lastKnownTargetPos (not omniscient wallhack!)
+            wantsMove = true;
+            moveDestX = aimPos.x;
+            moveDestZ = aimPos.z;
             a.repathTimer -= dt;
             if (a.repathTimer <= 0) {
               a.repathTimer = 0.55;
@@ -742,7 +860,29 @@ export class HumanSquadManager {
             const wx = a.waypoint.x - a.position.x;
             const wz = a.waypoint.z - a.position.z;
             const wLen = Math.hypot(wx, wz);
-            if (wLen > 0.2) {
+            if (wLen <= 0.22 && dist > 2.2) {
+              // Partial-path tangent step toward target so troopers never stall behind doorways
+              this.invalidateNavCache(a.id);
+              a.repathTimer = 0;
+              const invD = 1 / Math.max(0.1, dist);
+              const fx = dx * invD;
+              const fz = dz * invD;
+              const px = -fz * a.strafeSign;
+              const pz = fx * a.strafeSign;
+              let sx = fx * 0.72 + px * 0.69;
+              let sz = fz * 0.72 + pz * 0.69;
+              const sLen = Math.hypot(sx, sz) || 1;
+              sx /= sLen;
+              sz /= sLen;
+              physics.resolveCircleMovement(
+                a.position,
+                sx * a.spec.speed * dt,
+                sz * a.spec.speed * dt,
+                a.actor.radius
+              );
+              moved = true;
+              moveFast = a.spec.speed >= 3.2;
+            } else if (wLen > 0.2) {
               physics.resolveCircleMovement(
                 a.position,
                 (wx / wLen) * a.spec.speed * dt,
@@ -768,6 +908,9 @@ export class HumanSquadManager {
             const cdz = a.coverPos.z - a.position.z;
             const cDist = Math.hypot(cdx, cdz);
             if (cDist > 0.45) {
+              wantsMove = true;
+              moveDestX = a.coverPos.x;
+              moveDestZ = a.coverPos.z;
               physics.resolveCircleMovement(
                 a.position,
                 (cdx / cDist) * a.spec.speed * 0.9 * dt,
@@ -822,37 +965,184 @@ export class HumanSquadManager {
           a.sniperLockTimer = 0;
         }
       } else if (this.factions.purgeBlackboard.alertState === 'SWEEP_ALERT' && !a.isPerchedSniper && !evadingAcid) {
-        // Irreversible SWEEP_ALERT: converge in overlapping pairs onto shared Blackboard LKP!
+        // Irreversible SWEEP_ALERT: converge onto shared Blackboard LKP, scan 3s, then sweep adjacent 14-22m sectors!
         const lkp = this.factions.purgeBlackboard.lastKnownTargetPos;
-        const dist = Math.hypot(lkp.x - a.position.x, lkp.z - a.position.z);
-        if (dist > 7.5) {
-          a.repathTimer -= dt;
-          if (a.repathTimer <= 0) {
-            a.repathTimer = 0.7;
-            this.nav.computeNextWaypoint(a.position, lkp, a.waypoint, false, a.id);
-          }
-          const wx = a.waypoint.x - a.position.x;
-          const wz = a.waypoint.z - a.position.z;
-          const wLen = Math.hypot(wx, wz);
-          if (wLen > 0.2) {
-            physics.resolveCircleMovement(
-              a.position,
-              (wx / wLen) * a.spec.speed * 0.85 * dt,
-              (wz / wLen) * a.spec.speed * 0.85 * dt,
-              a.actor.radius
-            );
-            this.faceDirection(a, wx, wz, dt * 6);
-            moved = true;
-            moveFast = a.spec.speed >= 3.2;
+        if (a.lastAlertUpdateSec !== this.factions.purgeBlackboard.lastUpdateSec) {
+          a.lastAlertUpdateSec = this.factions.purgeBlackboard.lastUpdateSec;
+          a.hasCustomSweepTarget = false;
+          a.sweepHoldTimer = 0;
+          a.repathTimer = 0;
+          this.invalidateNavCache(a.id);
+        }
+
+        const sweepDest = a.hasCustomSweepTarget ? a.patrolPos : lkp;
+        const arriveDist = a.hasCustomSweepTarget ? 3.2 : 7.5;
+        const dist = Math.hypot(sweepDest.x - a.position.x, sweepDest.z - a.position.z);
+
+        if (dist > arriveDist) {
+          a.sweepHoldTimer = 0;
+          if (!doingUnstick) {
+            wantsMove = true;
+            moveDestX = sweepDest.x;
+            moveDestZ = sweepDest.z;
+            a.repathTimer -= dt;
+            if (a.repathTimer <= 0) {
+              a.repathTimer = 0.65;
+              this.nav.computeNextWaypoint(a.position, sweepDest, a.waypoint, false, a.id);
+            }
+            const wx = a.waypoint.x - a.position.x;
+            const wz = a.waypoint.z - a.position.z;
+            const wLen = Math.hypot(wx, wz);
+            if (wLen <= 0.22 && dist > arriveDist + 1.5) {
+              // Partial-path freeze guard: pick a fresh clear tactical sweep point!
+              this.pickClearSweepPoint(a, physics, lkp, a.patrolPos);
+              a.hasCustomSweepTarget = true;
+              this.invalidateNavCache(a.id);
+              a.repathTimer = 0;
+            } else if (wLen > 0.2) {
+              physics.resolveCircleMovement(
+                a.position,
+                (wx / wLen) * a.spec.speed * 0.85 * dt,
+                (wz / wLen) * a.spec.speed * 0.85 * dt,
+                a.actor.radius
+              );
+              this.faceDirection(a, wx, wz, dt * 6);
+              moved = true;
+              moveFast = a.spec.speed >= 3.2;
+            }
           }
         } else {
-          // Sweep scanning rotation
-          a.yaw += Math.sin(timeSec * 1.4 + i) * 0.6 * dt;
+          // Sweep scanning rotation for 3.0s, then pick an adjacent tactical sweep point (14-22m around LKP / center)!
+          a.yaw += Math.sin(timeSec * 1.4 + i) * 0.65 * dt;
+          a.sweepHoldTimer += dt;
+          if (a.sweepHoldTimer >= 3.0) {
+            a.sweepHoldTimer = 0;
+            this.pickClearSweepPoint(a, physics, lkp, a.patrolPos);
+            a.hasCustomSweepTarget = true;
+            this.invalidateNavCache(a.id);
+            a.repathTimer = 0;
+          }
+        }
+      } else if (!a.isPerchedSniper && !evadingAcid) {
+        // Active PATROL movement between valid obstacle-free checkpoints (10-18m around homePos biased toward arena lanes)!
+        if (a.needsInitialPatrol) {
+          a.needsInitialPatrol = false;
+          this.pickClearPatrolPoint(a, physics, a.patrolPos);
+          a.repathTimer = 0;
+        }
+
+        if (a.patrolPauseTimer > 0) {
+          a.patrolPauseTimer = Math.max(0, a.patrolPauseTimer - dt);
+          a.yaw += Math.sin(timeSec * 1.35 + i * 1.9) * 0.55 * dt;
+          if (a.patrolPauseTimer <= 0) {
+            this.pickClearPatrolPoint(a, physics, a.patrolPos);
+            this.invalidateNavCache(a.id);
+            a.repathTimer = 0;
+          }
+        } else {
+          const pDist = Math.hypot(a.patrolPos.x - a.position.x, a.patrolPos.z - a.position.z);
+          if (pDist <= 2.0) {
+            a.patrolPauseTimer = 1.2 + Math.random() * 1.0;
+          } else if (!doingUnstick) {
+            wantsMove = true;
+            moveDestX = a.patrolPos.x;
+            moveDestZ = a.patrolPos.z;
+            a.repathTimer -= dt;
+            if (a.repathTimer <= 0) {
+              a.repathTimer = 0.6;
+              this.nav.computeNextWaypoint(a.position, a.patrolPos, a.waypoint, false, a.id);
+            }
+            const wx = a.waypoint.x - a.position.x;
+            const wz = a.waypoint.z - a.position.z;
+            const wLen = Math.hypot(wx, wz);
+            if (wLen <= 0.22 && pDist > 2.4) {
+              // Partial-path freeze guard: immediately pick a reachable patrol checkpoint!
+              this.pickClearPatrolPoint(a, physics, a.patrolPos);
+              this.invalidateNavCache(a.id);
+              a.repathTimer = 0;
+            } else if (wLen > 0.18) {
+              physics.resolveCircleMovement(
+                a.position,
+                (wx / wLen) * a.spec.speed * 0.68 * dt,
+                (wz / wLen) * a.spec.speed * 0.68 * dt,
+                a.actor.radius
+              );
+              this.faceDirection(a, wx, wz, dt * 6);
+              moved = true;
+              moveFast = false;
+            }
+          }
         }
       } else if (a.isPerchedSniper) {
-        // Perimeter Watchman sweeps red laser across Sector 7 switchyard
+        // Perimeter Watchman sweeps red laser across switchyard / gantry overlook
         a.yaw = Math.PI + Math.sin(timeSec * 0.55 + i * 1.7) * 0.85;
         a.sniperLockTimer = 0;
+      }
+
+      // Grounded trooper stuck-detector (0.6s interval, < 0.20m for 1.2s -> 0.7s lateral sidestep + repick!)
+      if (!a.isPerchedSniper) {
+        if (wantsMove && !doingUnstick) {
+          a.stuckCheckTimer -= dt;
+          if (a.stuckCheckTimer <= 0) {
+            a.stuckCheckTimer = 0.6;
+            const disp = Math.hypot(a.position.x - a.lastCheckX, a.position.z - a.lastCheckZ);
+            a.lastCheckX = a.position.x;
+            a.lastCheckZ = a.position.z;
+            if (disp < 0.2) {
+              a.stuckAccum += 0.6;
+            } else {
+              a.stuckAccum = Math.max(0, a.stuckAccum - 0.6);
+            }
+            if (a.stuckAccum >= 1.2) {
+              a.stuckAccum = 0;
+              this.invalidateNavCache(a.id);
+              a.repathTimer = 0;
+              a.strafeSign *= -1;
+
+              const uDestX = moveDestX - a.position.x;
+              const uDestZ = moveDestZ - a.position.z;
+              const uLen = Math.hypot(uDestX, uDestZ);
+              const fx = uLen > 0.1 ? uDestX / uLen : a.forward.x;
+              const fz = uLen > 0.1 ? uDestZ / uLen : a.forward.z;
+              let px = -fz * a.strafeSign;
+              let pz = fx * a.strafeSign;
+              const probeRad = a.actor.radius + 0.15;
+              if (
+                this.isCircleBlocked(physics, a.position.x + px * 1.25, a.position.y, a.position.z + pz * 1.25, probeRad, false) &&
+                !this.isCircleBlocked(physics, a.position.x - px * 1.25, a.position.y, a.position.z - pz * 1.25, probeRad, false)
+              ) {
+                a.strafeSign *= -1;
+                px = -px;
+                pz = -pz;
+              }
+              let ux = px * 0.92 + fx * 0.39;
+              let uz = pz * 0.92 + fz * 0.39;
+              const un = Math.hypot(ux, uz) || 1;
+              a.unstickDirX = ux / un;
+              a.unstickDirZ = uz / un;
+              a.unstickTimer = 0.7;
+
+              if (!target) {
+                if (this.factions.purgeBlackboard.alertState === 'SWEEP_ALERT') {
+                  this.pickClearSweepPoint(a, physics, this.factions.purgeBlackboard.lastKnownTargetPos, a.patrolPos);
+                  a.hasCustomSweepTarget = true;
+                  a.sweepHoldTimer = 0;
+                } else {
+                  this.pickClearPatrolPoint(a, physics, a.patrolPos);
+                  a.patrolPauseTimer = 0;
+                }
+              } else if (a.hasCoverPos) {
+                a.hasCoverPos = false;
+                a.coverSearchTimer = 1.5;
+              }
+            }
+          }
+        } else if (!wantsMove && !doingUnstick) {
+          a.stuckCheckTimer = 0.6;
+          a.stuckAccum = 0;
+          a.lastCheckX = a.position.x;
+          a.lastCheckZ = a.position.z;
+        }
       }
 
       // Snap grounded troopers to arena ground height (supports multi-tier arenas!)
@@ -860,16 +1150,27 @@ export class HumanSquadManager {
         a.position.y = physics.getGroundHeight(a.position.x, a.position.z);
       }
 
-      // Sync visual transform & drive real Mixamo human mocap animations (idle / walk / run / reload)!
+      // Sync visual transform & drive snappy Mixamo human mocap animations (idle / walk / run / reload)!
       a.rigged.root.position.copy(a.position);
       a.rigged.root.rotation.y = a.yaw;
       a.forward.set(Math.sin(a.yaw), 0, Math.cos(a.yaw));
 
+      const actualSpeed = dt > 1e-4 ? Math.hypot(a.position.x - preMoveX, a.position.z - preMoveZ) / dt : 0;
       const isReloadOrVent = a.reloadTimer > 0 || a.wardenOverheatTimer > 0;
       const nextAnim = isReloadOrVent ? 'reload' : !moved ? 'idle' : moveFast ? 'run' : 'walk';
-      a.rigged.playAction(nextAnim, 0.16);
+      if (isReloadOrVent && a.rigged.actions.reload) {
+        const reloadDur = a.wardenOverheatTimer > 0 ? (a.spec.overheatCooldown ?? 2.6) : a.spec.reloadTime;
+        a.rigged.actions.reload.timeScale = 3.667 / Math.max(0.8, reloadDur);
+      }
+      a.rigged.playAction(nextAnim, 0.09);
       a.currentAnim = a.rigged.currentActionName;
-      a.rigged.mixer.update(dt * (moved && !isReloadOrVent ? (moveFast ? 1.0 : 0.95) : 1.0));
+
+      let animScale = 1.0;
+      if (moved && !isReloadOrVent) {
+        const refSpd = moveFast ? Math.max(3.0, a.spec.speed) : Math.max(2.0, a.spec.speed * 0.7);
+        animScale = THREE.MathUtils.clamp((actualSpeed / refSpd) * (moveFast ? 1.24 : 1.18), 1.12, 1.3);
+      }
+      a.rigged.mixer.update(dt * animScale);
 
       // Subtle additive upper-body pitch tilt on Spine2 & Head so rifle aims cleanly at target!
       const aimPitch =
@@ -888,6 +1189,178 @@ export class HumanSquadManager {
       // Update Watchman sniper laser AFTER bone animation + aim pitch so origin locks to exact Remington 700 muzzle tip!
       this.updateWatchmanLaser(a, target && a.hasTargetLos ? target : null, physics, timeSec);
     }
+  }
+
+  /**
+   * Alerts non-perched idle/patrolling Purge Corps troopers to sweep toward `pos`
+   * via Squad Blackboard + fresh obstacle-free sweep waypoints (used by AIDirector for late-wave anti-stall).
+   */
+  public nudgeAllToward(pos: THREE.Vector3): void {
+    const nowSec = this._lastTimeSec > 0 ? this._lastTimeSec : performance.now() / 1000;
+    this.factions.reportPurgeAlert(pos, 'PLAYER_IMMUNE', nowSec, false);
+    const physics = this._physics;
+
+    for (let i = 0; i < this.agents.length; i++) {
+      const a = this.agents[i];
+      if (!a.alive || a.isPerchedSniper) continue;
+      if (a.targetActor && a.targetActor.alive && a.hasTargetLos) continue;
+
+      a.lastAlertUpdateSec = this.factions.purgeBlackboard.lastUpdateSec;
+      a.patrolPauseTimer = 0;
+      a.sweepHoldTimer = 0;
+      a.needsInitialPatrol = false;
+      a.stuckAccum = 0;
+
+      if (physics) {
+        const bnd = physics.getBounds();
+        const minX = bnd.minX + 3.0;
+        const maxX = bnd.maxX - 3.0;
+        const minZ = bnd.minZ + 3.0;
+        const maxZ = bnd.maxZ - 3.0;
+        let bestX = THREE.MathUtils.clamp(pos.x, minX, maxX);
+        let bestZ = THREE.MathUtils.clamp(pos.z, minZ, maxZ);
+        let bestY = physics.getGroundHeight(bestX, bestZ);
+        const rad = a.actor.radius + 0.35;
+        for (let tries = 0; tries < 6; tries++) {
+          const ang = i * 1.15 + tries * 1.05 + Math.random() * 0.4;
+          const r = 2.0 + Math.random() * 3.5;
+          const cx = THREE.MathUtils.clamp(pos.x + Math.cos(ang) * r, minX, maxX);
+          const cz = THREE.MathUtils.clamp(pos.z + Math.sin(ang) * r, minZ, maxZ);
+          const cy = physics.getGroundHeight(cx, cz);
+          if (!this.isCircleBlocked(physics, cx, cy, cz, rad, false)) {
+            bestX = cx;
+            bestY = cy;
+            bestZ = cz;
+            break;
+          }
+        }
+        a.patrolPos.set(bestX, bestY, bestZ);
+      } else {
+        a.patrolPos.set(pos.x, pos.y, pos.z);
+      }
+
+      a.hasCustomSweepTarget = true;
+      this.invalidateNavCache(a.id);
+      a.repathTimer = 0;
+    }
+  }
+
+  private pickClearPatrolPoint(a: HumanAgent, physics: PhysicsWorld, outPos: THREE.Vector3): boolean {
+    const bnd = physics.getBounds();
+    const minX = bnd.minX + 3.0;
+    const maxX = bnd.maxX - 3.0;
+    const minZ = bnd.minZ + 3.0;
+    const maxZ = bnd.maxZ - 3.0;
+    const centerX = (bnd.minX + bnd.maxX) * 0.5;
+    const centerZ = (bnd.minZ + bnd.maxZ) * 0.5;
+    const rad = a.actor.radius + 0.35;
+    const elevated = a.homePos.y > 2.0;
+
+    // Anchor around homePos biased 30% toward arena center lanes so patrols stay visible and active
+    const anchorX = elevated ? a.homePos.x : THREE.MathUtils.lerp(a.homePos.x, centerX, 0.3);
+    const anchorZ = elevated ? a.homePos.z : THREE.MathUtils.lerp(a.homePos.z, centerZ, 0.3);
+
+    for (let tries = 0; tries < 10; tries++) {
+      let rx: number;
+      let rz: number;
+      if (elevated && tries < 6) {
+        // Patrol cleanly along elevated catwalk span
+        const dirSign = Math.random() > 0.5 ? 1 : -1;
+        rx = THREE.MathUtils.clamp(anchorX + dirSign * (10.0 + Math.random() * 8.0), minX, maxX);
+        rz = THREE.MathUtils.clamp(anchorZ + (Math.random() - 0.5) * 3.6, minZ, maxZ);
+      } else {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = 10.0 + Math.random() * 8.0;
+        rx = THREE.MathUtils.clamp(anchorX + Math.cos(ang) * dist, minX, maxX);
+        rz = THREE.MathUtils.clamp(anchorZ + Math.sin(ang) * dist, minZ, maxZ);
+      }
+
+      const dSq = (rx - a.position.x) * (rx - a.position.x) + (rz - a.position.z) * (rz - a.position.z);
+      if (tries < 7 && dSq < 25.0) continue;
+
+      const gy = physics.getGroundHeight(rx, rz);
+      if (elevated && tries < 5 && Math.abs(gy - a.homePos.y) > 1.5) continue;
+      if (this.isPointNearAcid(rx, gy, rz)) continue;
+      if (!this.isCircleBlocked(physics, rx, gy, rz, rad, false)) {
+        outPos.set(rx, gy, rz);
+        return true;
+      }
+    }
+
+    // Fallback: return toward homePos or clamped arena lane
+    const fx = THREE.MathUtils.clamp(anchorX, minX, maxX);
+    const fz = THREE.MathUtils.clamp(anchorZ, minZ, maxZ);
+    outPos.set(fx, physics.getGroundHeight(fx, fz), fz);
+    return false;
+  }
+
+  private pickClearSweepPoint(
+    a: HumanAgent,
+    physics: PhysicsWorld,
+    lkp: THREE.Vector3,
+    outPos: THREE.Vector3
+  ): boolean {
+    const bnd = physics.getBounds();
+    const minX = bnd.minX + 3.0;
+    const maxX = bnd.maxX - 3.0;
+    const minZ = bnd.minZ + 3.0;
+    const maxZ = bnd.maxZ - 3.0;
+    const centerX = (bnd.minX + bnd.maxX) * 0.5;
+    const centerZ = (bnd.minZ + bnd.maxZ) * 0.5;
+    const rad = a.actor.radius + 0.35;
+
+    // Blend LKP with arena center so squads actively sweep adjacent lanes instead of spinning in place
+    const baseX = THREE.MathUtils.lerp(lkp.x, centerX, 0.25);
+    const baseZ = THREE.MathUtils.lerp(lkp.z, centerZ, 0.25);
+
+    for (let tries = 0; tries < 10; tries++) {
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 14.0 + Math.random() * 8.0;
+      const rx = THREE.MathUtils.clamp(baseX + Math.cos(ang) * dist, minX, maxX);
+      const rz = THREE.MathUtils.clamp(baseZ + Math.sin(ang) * dist, minZ, maxZ);
+      const dSq = (rx - a.position.x) * (rx - a.position.x) + (rz - a.position.z) * (rz - a.position.z);
+      if (tries < 7 && dSq < 36.0) continue;
+
+      const gy = physics.getGroundHeight(rx, rz);
+      if (this.isPointNearAcid(rx, gy, rz)) continue;
+      if (!this.isCircleBlocked(physics, rx, gy, rz, rad, false)) {
+        outPos.set(rx, gy, rz);
+        return true;
+      }
+    }
+
+    const fx = THREE.MathUtils.clamp(centerX, minX, maxX);
+    const fz = THREE.MathUtils.clamp(centerZ, minZ, maxZ);
+    outPos.set(fx, physics.getGroundHeight(fx, fz), fz);
+    return false;
+  }
+
+  private isPointNearAcid(x: number, y: number, z: number): boolean {
+    for (let p = 0; p < this.vfx.acidPools.length; p++) {
+      const pool = this.vfx.acidPools[p];
+      if (!pool.active) continue;
+      if (Math.abs(y - pool.pos.y) > 1.85) continue;
+      const dx = x - pool.pos.x;
+      const dz = z - pool.pos.z;
+      const r = pool.radius + 1.0;
+      if (dx * dx + dz * dz < r * r) return true;
+    }
+    return false;
+  }
+
+  private isCircleBlocked(
+    physics: PhysicsWorld,
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+    ignoreWaistHigh = false
+  ): boolean {
+    return physics.isCircleBlocked(x, y, z, radius, ignoreWaistHigh);
+  }
+
+  private invalidateNavCache(actorKey: string): void {
+    this.nav.invalidateActorCache(actorKey);
   }
 
   private updateWatchmanLaser(
@@ -952,17 +1425,19 @@ export class HumanSquadManager {
     for (let i = 0; i < this.coverNodes.length; i++) {
       const node = this.coverNodes[i];
       if (!node.isWaistHigh) continue;
+      if (Math.abs(node.position.y - a.position.y) > 2.0) continue;
 
       const dx = node.position.x - a.position.x;
       const dz = node.position.z - a.position.z;
       const distSq = dx * dx + dz * dz;
       if (distSq > 16 * 16) continue;
 
-      // Avoid cover nodes inside active acid pools
+      // Avoid cover nodes inside active acid pools on the same elevation tier
       let acidBad = false;
       for (let p = 0; p < this.vfx.acidPools.length; p++) {
         const pool = this.vfx.acidPools[p];
         if (!pool.active) continue;
+        if (Math.abs(node.position.y - pool.pos.y) > 1.85) continue;
         const adx = node.position.x - pool.pos.x;
         const adz = node.position.z - pool.pos.z;
         if (adx * adx + adz * adz < (pool.radius + 1.2) * (pool.radius + 1.2)) {
@@ -1301,6 +1776,7 @@ export class HumanSquadManager {
 
   private removeAgentAt(idx: number): void {
     const a = this.agents[idx];
+    this.invalidateNavCache(a.id);
     this.factions.unregisterActor(a.actor);
     if (a.laserLine) {
       if (a.laserLine.parent) a.laserLine.parent.remove(a.laserLine);

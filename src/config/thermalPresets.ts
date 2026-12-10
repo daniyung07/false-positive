@@ -29,10 +29,10 @@ export const THERMAL_PRESETS: Record<ThermalPresetId, ThermalPreset> = {
     id: 'lite',
     label: 'Ultra-Lite Mobile',
     shortLabel: 'ULTRA-LITE',
-    description: '0.85× DPR, shadows off (~45% less GPU load), 45 FPS cap — smoothest on older phones.',
-    maxDpr: 0.85,
-    maxPixelRatio: 0.85,
-    minDynamicScale: 0.6,
+    description: '1.0× DPR, MSAA on, shadows off (~45% less GPU load), 45 FPS cap — smoothest on older phones.',
+    maxDpr: 1.0,
+    maxPixelRatio: 1.0,
+    minDynamicScale: 0.78,
     targetFps: 45,
     fpsCap: 45,
     shadowMapSize: 512,
@@ -47,30 +47,30 @@ export const THERMAL_PRESETS: Record<ThermalPresetId, ThermalPreset> = {
   cool: {
     id: 'cool',
     label: 'Cool Laptop / Mobile',
-    shortLabel: 'MOBILE / COOL',
-    description: '1.0× DPR, 60 FPS smooth with brisk dynamic scaling, 1024px shadows — auto-default on mobile.',
-    maxDpr: 1.0,
-    maxPixelRatio: 1.0,
-    minDynamicScale: 0.68,
+    shortLabel: 'COOL',
+    description: '1.25× DPR, MSAA on, 60 FPS cap, 1024px crisp shadows & full atmosphere — cooler thermals with sharp visuals.',
+    maxDpr: 1.25,
+    maxPixelRatio: 1.25,
+    minDynamicScale: 0.82,
     targetFps: 60,
     fpsCap: 60,
     shadowMapSize: 1024,
     shadowsEnabled: true,
     shadowDistance: 36,
     powerPreference: 'low-power',
-    enableFogParticles: false,
+    enableFogParticles: true,
     maxDecals: 24,
     maxZombies: 12,
     maxHumans: 6
   },
   balanced: {
     id: 'balanced',
-    label: 'High Quality (Desktop)',
+    label: 'High Quality',
     shortLabel: 'HIGH',
-    description: '1.5× DPR cap, 60 FPS cap, 2048px crisp shadows, full PBR IBL & atmosphere.',
+    description: '1.5× DPR, MSAA on, 60 FPS cap, 2048px crisp shadows, full PBR IBL & atmosphere — default on mobile & desktop.',
     maxDpr: 1.5,
     maxPixelRatio: 1.5,
-    minDynamicScale: 0.75,
+    minDynamicScale: 0.85,
     targetFps: 60,
     fpsCap: 60,
     shadowMapSize: 2048,
@@ -106,8 +106,8 @@ export function detectMobileDevice(): boolean {
   return uaMobile || (hasTouch && minScreenDim <= 520);
 }
 
-export function getDefaultThermalPresetId(isMobile = detectMobileDevice()): ThermalPresetId {
-  return isMobile ? 'cool' : 'balanced';
+export function getDefaultThermalPresetId(_isMobile = detectMobileDevice()): ThermalPresetId {
+  return 'balanced';
 }
 
 export function getThermalPreset(id: ThermalPresetId): ThermalPreset {
@@ -118,7 +118,7 @@ export const HARD_PERF_LIMITS = {
   MAX_DRAW_CALLS: 100,
   MAX_ACTIVE_ZOMBIES: 18,
   MAX_ACTIVE_HUMANS: 8,
-  DYNAMIC_SCALE_FRAME_MS_HIGH: 18.5,
-  DYNAMIC_SCALE_FRAME_MS_LOW: 13.5,
+  DYNAMIC_SCALE_FRAME_MS_HIGH: 25.0,
+  DYNAMIC_SCALE_FRAME_MS_LOW: 19.0,
   AI_SENSOR_HZ: 5
 } as const;

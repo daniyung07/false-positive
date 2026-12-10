@@ -28,6 +28,8 @@ export interface FpsWeaponRig {
   setAppearance: (sleeveColorHex: number, gloveColorHex?: number) => void;
   /** Sets Compound Bow draw/charge progress (0..1) pulling string & nocked arrow smoothly back */
   setBowCharge: (charge: number) => void;
+  /** Scales firearm magazine vertically for Extended Mag buff with zero extra draw calls */
+  setExtendedMagVisual?: (enabled: boolean) => void;
   /** Plays an animated diagonal FPS tactical combat knife slash across the viewport */
   triggerMeleeSlash: () => void;
   triggerFlash: (intensity?: number) => void;
@@ -38,7 +40,8 @@ export interface FpsWeaponRig {
     isAds: boolean,
     moveRatio: number,
     timeSec: number,
-    steadyBreathActive?: boolean
+    steadyBreathActive?: boolean,
+    isSprinting?: boolean
   ) => void;
 }
 
@@ -1511,10 +1514,11 @@ export function buildDetailedFpsViewmodel(
   let kickZ = 0;
   let kickRotX = 0;
   let adsBlend = 0;
+  let currentSprintCant = 0;
   let targetBowCharge = 0;
   let currentBowCharge = 0;
   let meleeSlashTimer = 0;
-  const MELEE_SLASH_DUR = 0.34;
+  const MELEE_SLASH_DUR = 0.26;
 
   // EXACT sight alignment offsets derived directly from weapon-local sight center (sightLocalX === 0 on all 6 weapons):
   // With fpsViewmodelAnchor rotation (0, Math.PI, 0) & adsRot = (0, 0, 0), sight center projects to EXACT NDC (0.000, 0.000)!
@@ -1529,6 +1533,12 @@ export function buildDetailedFpsViewmodel(
 
   const setBowCharge = (charge: number) => {
     targetBowCharge = THREE.MathUtils.clamp(charge, 0, 1);
+  };
+
+  const setExtendedMagVisual = (enabled: boolean) => {
+    if (magazine && weaponId !== 'compound_bow') {
+      magazine.scale.set(1, enabled ? 1.24 : 1.0, 1);
+    }
   };
 
   const triggerMeleeSlash = () => {
@@ -1603,6 +1613,7 @@ export function buildDetailedFpsViewmodel(
     steadyBreathActive: false,
     setAppearance,
     setBowCharge,
+    setExtendedMagVisual,
     triggerMeleeSlash,
     triggerFlash,
     update: (
@@ -1612,7 +1623,8 @@ export function buildDetailedFpsViewmodel(
       isAds: boolean,
       moveRatio: number,
       timeSec: number,
-      steadyBreathOverride?: boolean
+      steadyBreathOverride?: boolean,
+      isSprinting = false
     ) => {
       if (flashTimer > 0) {
         flashTimer -= dt;
@@ -1795,9 +1807,15 @@ export function buildDetailedFpsViewmodel(
         knifeGroup.visible = false;
       }
 
-      // Subtle tactical sprint cant when moving fast in hip-fire; exact adsRot = (0, 0, 0) at adsBlend === 1!
+      // Smooth tactical sprint cant when sprinting in hip-fire (zero binary pop on walk); exact adsRot = (0, 0, 0) at adsBlend === 1!
       const hipRotFactor = 1 - adsBlend;
-      const sprintCant = !isAds && reloadRatio <= 0 && meleeSlashTimer <= 0 && moveRatio > 0.72 ? 0.22 : 0;
+      const targetSprintCant =
+        !isAds && reloadRatio <= 0 && meleeSlashTimer <= 0 && isSprinting && moveRatio > 0.35 ? 0.22 : 0;
+      const sprintCantAlpha = dt > 0 ? 1 - Math.exp(-14 * dt) : 1;
+      currentSprintCant += (targetSprintCant - currentSprintCant) * sprintCantAlpha;
+      if (Math.abs(currentSprintCant - targetSprintCant) < 0.0005) {
+        currentSprintCant = targetSprintCant;
+      }
 
       weaponGroup.position.set(
         swayX + reloadPushX,
@@ -1806,11 +1824,12 @@ export function buildDetailedFpsViewmodel(
       );
       weaponGroup.rotation.set(
         (kickRotX + recoilPitch * 0.42) * hipRotFactor + reloadRotX + meleeDipRotX,
-        -sprintCant * 0.65 * hipRotFactor,
-        reloadRotZ - sprintCant * 0.35 * hipRotFactor
+        -currentSprintCant * 0.65 * hipRotFactor,
+        reloadRotZ - currentSprintCant * 0.35 * hipRotFactor
       );
     }
   };
 
+  rig.setExtendedMagVisual?.(false);
   return rig;
 }

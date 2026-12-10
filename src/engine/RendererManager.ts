@@ -110,7 +110,7 @@ export class RendererManager {
   constructor(container: HTMLElement, initialPreset?: ThermalPresetId) {
     this.container = container;
     this.isMobileDevice = detectMobileDevice();
-    const resolvedPreset: ThermalPresetId = initialPreset ?? (this.isMobileDevice ? 'cool' : 'balanced');
+    const resolvedPreset: ThermalPresetId = initialPreset ?? 'balanced';
     this.preset = getThermalPreset(resolvedPreset);
 
     // Precompute orthonormal light-space basis for exact shadow texel snapping (zero per-frame allocs)
@@ -167,14 +167,12 @@ export class RendererManager {
     const params = new URLSearchParams(window.location.search);
     const hdCapture = params.get('hdRec') === '1' || params.get('fastRec') === '1';
     this.fastRecActive = hdCapture;
-    // Disable expensive hardware MSAA on high-PPI mobile screens for major GPU bandwidth savings
-    const enableAntialias = !this.isMobileDevice;
 
     // Thermal Guardrail #1: WebGPURenderer (three/webgpu) with automatic WebGL2 fallback + material-first opaque sort
     try {
       if (hdCapture) throw new Error('hdCapture-webgl2');
       const gpuRenderer = new WebGPURenderer({
-        antialias: enableAntialias,
+        antialias: true,
         powerPreference: this.preset.powerPreference
       });
       await gpuRenderer.init();
@@ -198,7 +196,7 @@ export class RendererManager {
         console.warn('[RendererManager] WebGPURenderer unavailable, falling back to WebGL2Renderer:', err);
       }
       const glRenderer = new THREE.WebGLRenderer({
-        antialias: !hdCapture && enableAntialias,
+        antialias: !hdCapture,
         powerPreference: this.preset.powerPreference
       });
       glRenderer.setOpaqueSort((a, b) => {
@@ -511,24 +509,23 @@ export class RendererManager {
       this.fpsTimer = 0;
     }
 
-    if (!this.fastRecActive && this.dynScaleTimer >= 400) {
+    if (!this.fastRecActive && this.dynScaleTimer >= 800) {
       this.dynScaleTimer = 0;
-      // 60 FPS presets scale down briskly above 18.5ms & gently recover below 13.5ms;
+      // 60 FPS presets scale down gently above 25.0ms (<40 FPS) & recover smoothly below 19.0ms (so 60Hz 16.67ms always recovers to 1.0);
       // 45 FPS Ultra-Lite accounts for its intentional 22.2ms pacing interval so it stays crisp unless genuinely lagging
       const isLowCap = this.preset.fpsCap < 55;
       const highMs = isLowCap
-        ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH, (1000 / this.preset.fpsCap) * 1.18)
+        ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH, (1000 / this.preset.fpsCap) * 1.25)
         : HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH;
       const lowMs = isLowCap
-        ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW, (1000 / this.preset.fpsCap) * 0.94)
+        ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW, (1000 / this.preset.fpsCap) * 1.02)
         : HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW;
 
       if (this.rollingFrameMs > highMs && this.dynamicScale > this.preset.minDynamicScale) {
-        const step = this.rollingFrameMs > highMs + 7.5 ? 0.1 : 0.06;
-        this.dynamicScale = Math.max(this.preset.minDynamicScale, this.dynamicScale - step);
+        this.dynamicScale = Math.max(this.preset.minDynamicScale, this.dynamicScale - 0.05);
         this.applyPixelRatio();
       } else if (this.rollingFrameMs < lowMs && this.dynamicScale < 1.0) {
-        this.dynamicScale = Math.min(1.0, this.dynamicScale + 0.04);
+        this.dynamicScale = Math.min(1.0, this.dynamicScale + 0.05);
         this.applyPixelRatio();
       }
     }

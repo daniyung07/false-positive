@@ -264,12 +264,13 @@ export class PhysicsWorld {
       if (ox * ox + oz * oz < radius * radius) {
         found = true;
         if (outResult) {
+          const baseY = b.cy - b.hy;
           const topY = b.cy + b.hy;
           const thinAlongZ = b.hz <= b.hx;
           const halfThick = (thinAlongZ ? b.hz : b.hx) + radius;
           const localAcross = thinAlongZ ? lz : lx;
           const t = Math.max(0, Math.min(1, (localAcross + halfThick) / Math.max(0.01, halfThick * 2)));
-          const height = Math.sin(t * Math.PI) * (topY + 0.16);
+          const height = baseY + Math.sin(t * Math.PI) * (topY - baseY + 0.16);
           if (!outResult.vaulting || height > outResult.vaultHeight) {
             outResult.vaulting = true;
             outResult.vaultHeight = height;
@@ -287,8 +288,57 @@ export class PhysicsWorld {
   }
 
   /**
+   * Zero-allocation occupancy check testing whether a horizontal circle at `(x, y, z)`
+   * is outside arena bounds (inset by `radius`) or overlaps any active static collider.
+   */
+  public isCircleBlocked(
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+    ignoreWaistHigh = false
+  ): boolean {
+    const bnd = this._bounds;
+    if (
+      x < bnd.minX + radius ||
+      x > bnd.maxX - radius ||
+      z < bnd.minZ + radius ||
+      z > bnd.maxZ - radius
+    ) {
+      return true;
+    }
+
+    const rSq = radius * radius;
+    const boxes = this._internalBoxes;
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      if (b.disabled) continue;
+      if (ignoreWaistHigh && b.isWaistHigh) continue;
+      if (y > b.cy + b.hy + 0.1) continue;
+      if (y + 1.85 < b.cy - b.hy) continue;
+
+      const relX = x - b.cx;
+      const relZ = z - b.cz;
+      if (Math.abs(relX) > b._broadHx + radius || Math.abs(relZ) > b._broadHz + radius) continue;
+
+      const lx = b._hasYaw ? relX * b._cosY - relZ * b._sinY : relX;
+      const lz = b._hasYaw ? relX * b._sinY + relZ * b._cosY : relZ;
+
+      const clx = lx < -b.hx ? -b.hx : lx > b.hx ? b.hx : lx;
+      const clz = lz < -b.hz ? -b.hz : lz > b.hz ? b.hz : lz;
+      const ox = lx - clx;
+      const oz = lz - clz;
+      if (ox * ox + oz * oz < rSq) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
    * Resolves horizontal capsule collision cleanly against all static AABB + rotated OBB boxes
-   * and dynamic arena bounds. Zero heap allocations inside frame loop.
+   * and dynamic arena bounds using 2 solver passes to prevent corner push-back. Zero heap allocations.
    * When `canVaultWaistHigh` is true and `outVaultInfo` is supplied, populates smooth parabolic
    * vault elevation data over waist-high cover.
    */
@@ -320,76 +370,84 @@ export class PhysicsWorld {
 
     const py = pos.y;
     const rSq = radius * radius;
+    const boxes = this._internalBoxes;
+    const boxCount = boxes.length;
 
-    for (let i = 0; i < this._internalBoxes.length; i++) {
-      const b = this._internalBoxes[i];
-      if (b.disabled) continue;
-      // Standing above elevated platform / watchtower OR walking cleanly beneath overhead bridge/catwalk
-      if (py > b.cy + b.hy + 0.1) continue;
-      if (py + 1.85 < b.cy - b.hy) continue;
+    for (let pass = 0; pass < 2; pass++) {
+      let anySolidHit = false;
+      for (let i = 0; i < boxCount; i++) {
+        const b = boxes[i];
+        if (b.disabled) continue;
+        // Standing above elevated platform / watchtower OR walking cleanly beneath overhead bridge/catwalk
+        if (py > b.cy + b.hy + 0.1) continue;
+        if (py + 1.85 < b.cy - b.hy) continue;
 
-      // Fast broadphase AABB reject (zero trig!)
-      const relX = nx - b.cx;
-      const relZ = nz - b.cz;
-      if (Math.abs(relX) > b._broadHx + radius || Math.abs(relZ) > b._broadHz + radius) continue;
+        // Fast broadphase AABB reject (zero trig!)
+        const relX = nx - b.cx;
+        const relZ = nz - b.cz;
+        if (Math.abs(relX) > b._broadHx + radius || Math.abs(relZ) > b._broadHz + radius) continue;
 
-      // Transform circle center into box local frame (identity for axis-aligned boxes)
-      let lx = b._hasYaw ? relX * b._cosY - relZ * b._sinY : relX;
-      let lz = b._hasYaw ? relX * b._sinY + relZ * b._cosY : relZ;
+        // Transform circle center into box local frame (identity for axis-aligned boxes)
+        let lx = b._hasYaw ? relX * b._cosY - relZ * b._sinY : relX;
+        let lz = b._hasYaw ? relX * b._sinY + relZ * b._cosY : relZ;
 
-      const clx = lx < -b.hx ? -b.hx : lx > b.hx ? b.hx : lx;
-      const clz = lz < -b.hz ? -b.hz : lz > b.hz ? b.hz : lz;
-      const ox = lx - clx;
-      const oz = lz - clz;
-      const distSq = ox * ox + oz * oz;
+        const clx = lx < -b.hx ? -b.hx : lx > b.hx ? b.hx : lx;
+        const clz = lz < -b.hz ? -b.hz : lz > b.hz ? b.hz : lz;
+        const ox = lx - clx;
+        const oz = lz - clz;
+        const distSq = ox * ox + oz * oz;
 
-      if (distSq >= rSq) continue;
+        if (distSq >= rSq) continue;
 
-      if (canVaultWaistHigh && b.isWaistHigh) {
-        if (outVaultInfo) {
-          const topY = b.cy + b.hy;
-          const thinAlongZ = b.hz <= b.hx;
-          const halfThick = (thinAlongZ ? b.hz : b.hx) + radius;
-          const localAcross = thinAlongZ ? lz : lx;
-          const t = Math.max(0, Math.min(1, (localAcross + halfThick) / Math.max(0.01, halfThick * 2)));
-          const height = Math.sin(t * Math.PI) * (topY + 0.16);
-          if (!outVaultInfo.vaulting || height > outVaultInfo.vaultHeight) {
-            outVaultInfo.vaulting = true;
-            outVaultInfo.vaultHeight = height;
-            outVaultInfo.barrierTopY = topY;
-            outVaultInfo.progress = t;
-            outVaultInfo.colliderIndex = i;
+        if (canVaultWaistHigh && b.isWaistHigh) {
+          if (pass === 0 && outVaultInfo) {
+            const baseY = b.cy - b.hy;
+            const topY = b.cy + b.hy;
+            const thinAlongZ = b.hz <= b.hx;
+            const halfThick = (thinAlongZ ? b.hz : b.hx) + radius;
+            const localAcross = thinAlongZ ? lz : lx;
+            const t = Math.max(0, Math.min(1, (localAcross + halfThick) / Math.max(0.01, halfThick * 2)));
+            const height = baseY + Math.sin(t * Math.PI) * (topY - baseY + 0.16);
+            if (!outVaultInfo.vaulting || height > outVaultInfo.vaultHeight) {
+              outVaultInfo.vaulting = true;
+              outVaultInfo.vaultHeight = height;
+              outVaultInfo.barrierTopY = topY;
+              outVaultInfo.progress = t;
+              outVaultInfo.colliderIndex = i;
+            }
           }
+          continue;
         }
-        continue;
-      }
 
-      if (distSq > 1e-8) {
-        // Smooth radial push-out off edges & corners
-        const invDist = radius / Math.sqrt(distSq);
-        lx = clx + ox * invDist;
-        lz = clz + oz * invDist;
-      } else {
-        // Circle center is inside the box: push to nearest face
-        const penLeft = lx + b.hx + radius;
-        const penRight = b.hx + radius - lx;
-        const penBack = lz + b.hz + radius;
-        const penFront = b.hz + radius - lz;
-        const minPen = Math.min(penLeft, penRight, penBack, penFront);
-        if (minPen === penLeft) lx = -b.hx - radius;
-        else if (minPen === penRight) lx = b.hx + radius;
-        else if (minPen === penBack) lz = -b.hz - radius;
-        else lz = b.hz + radius;
-      }
+        anySolidHit = true;
+        if (distSq > 1e-8) {
+          // Smooth radial push-out off edges & corners
+          const invDist = radius / Math.sqrt(distSq);
+          lx = clx + ox * invDist;
+          lz = clz + oz * invDist;
+        } else {
+          // Circle center is inside the box: push to nearest face
+          const penLeft = lx + b.hx + radius;
+          const penRight = b.hx + radius - lx;
+          const penBack = lz + b.hz + radius;
+          const penFront = b.hz + radius - lz;
+          const minPen = Math.min(penLeft, penRight, penBack, penFront);
+          if (minPen === penLeft) lx = -b.hx - radius;
+          else if (minPen === penRight) lx = b.hx + radius;
+          else if (minPen === penBack) lz = -b.hz - radius;
+          else lz = b.hz + radius;
+        }
 
-      // Transform resolved local coordinates back to world space
-      if (b._hasYaw) {
-        nx = b.cx + lx * b._cosY + lz * b._sinY;
-        nz = b.cz - lx * b._sinY + lz * b._cosY;
-      } else {
-        nx = b.cx + lx;
-        nz = b.cz + lz;
+        // Transform resolved local coordinates back to world space
+        if (b._hasYaw) {
+          nx = b.cx + lx * b._cosY + lz * b._sinY;
+          nz = b.cz - lx * b._sinY + lz * b._cosY;
+        } else {
+          nx = b.cx + lx;
+          nz = b.cz + lz;
+        }
       }
+      if (!anySolidHit) break;
     }
 
     // Re-clamp final position inside arena boundaries

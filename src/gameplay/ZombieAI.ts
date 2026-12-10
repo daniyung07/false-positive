@@ -53,6 +53,16 @@ export interface ZombieAgent {
   roarTimer: number;
   hitFlashTimer: number;
   vocalTimer: number;
+  lastCheckX: number;
+  lastCheckZ: number;
+  stuckCheckTimer: number;
+  stuckAccum: number;
+  investigateTimer: number;
+  roamTimer: number;
+  unstickTimer: number;
+  unstickDirX: number;
+  unstickDirZ: number;
+  needsInitialRoam: boolean;
 }
 
 /**
@@ -68,6 +78,7 @@ export class ZombieManager {
   private vfx: VFXPool;
   private factions: FactionMatrix;
   private nav: NavMeshManager;
+  private _physics: PhysicsWorld | null = null;
   private idCounter = 0;
   private elapsedSec = 0;
 
@@ -99,6 +110,7 @@ export class ZombieManager {
     for (let i = 0; i < this.factions.actors.length; i++) {
       const cand = this.factions.actors[i];
       if (!cand.alive || !this.factions.areHostile('INFECTED', cand.faction)) continue;
+      if (Math.abs(cand.position.y - impactPos.y) > 2.2) continue;
       const dx = cand.position.x - impactPos.x;
       const dz = cand.position.z - impactPos.z;
       if (dx * dx + dz * dz <= 1.85 * 1.85) {
@@ -240,7 +252,7 @@ export class ZombieManager {
       lastKnownTargetPos: pos.clone(),
       investigatePos: pos.clone(),
       waypoint: pos.clone(),
-      repathTimer: Math.random() * 0.4,
+      repathTimer: 0,
       sensorTimer: Math.random() * 0.2,
       attackCooldown: 0.4,
       staggerTimer: 0,
@@ -266,7 +278,17 @@ export class ZombieManager {
       lungeTimer: 0,
       roarTimer: 0,
       hitFlashTimer: 0,
-      vocalTimer: 2.4 + Math.random() * 5.0
+      vocalTimer: 2.4 + Math.random() * 5.0,
+      lastCheckX: pos.x,
+      lastCheckZ: pos.z,
+      stuckCheckTimer: 0.55,
+      stuckAccum: 0,
+      investigateTimer: 0,
+      roamTimer: 5.5 + Math.random() * 3.0,
+      unstickTimer: 0,
+      unstickDirX: 0,
+      unstickDirZ: 0,
+      needsInitialRoam: true
     };
 
     const actor: CombatActor = {
@@ -300,6 +322,24 @@ export class ZombieManager {
       }
     };
     agent.actor = actor;
+
+    // Immediately assign a valid initial prowl target so freshly spawned zombies begin moving on frame 1!
+    if (this._physics) {
+      this.pickInitialRoamPoint(agent, this._physics);
+      agent.needsInitialRoam = false;
+    } else if (pos.y > 2.0) {
+      agent.investigatePos.set(
+        pos.x + (Math.random() - 0.5) * 16,
+        pos.y,
+        pos.z + (Math.random() - 0.5) * 6
+      );
+    } else {
+      const toLen = Math.hypot(-pos.x, -pos.z);
+      const baseAng = toLen > 2.0 ? Math.atan2(-pos.z, -pos.x) : Math.random() * Math.PI * 2;
+      const ang = baseAng + (Math.random() - 0.5) * 1.1;
+      const step = 12 + Math.random() * 10;
+      agent.investigatePos.set(pos.x + Math.cos(ang) * step, pos.y, pos.z + Math.sin(ang) * step);
+    }
 
     if (category === 'specimen0') {
       this.audio.playBossAlert();
@@ -483,6 +523,7 @@ export class ZombieManager {
   }
 
   public update(dt: number, physics: PhysicsWorld): void {
+    this._physics = physics;
     this.elapsedSec += dt;
 
     for (let i = this.agents.length - 1; i >= 0; i--) {
@@ -548,6 +589,14 @@ export class ZombieManager {
         }
       }
 
+      // Ensure frame-1 freshly spawned zombies have a physics-validated initial roam point
+      if (a.needsInitialRoam) {
+        a.needsInitialRoam = false;
+        if (a.state === 'ROAM' && !a.targetActor) {
+          this.pickInitialRoamPoint(a, physics);
+        }
+      }
+
       // 5 Hz staggered perception pipeline (squared distance -> FOV dot -> smoke -> three-mesh-bvh raycast)
       a.sensorTimer -= dt;
       if (a.sensorTimer <= 0) {
@@ -566,6 +615,8 @@ export class ZombieManager {
             a.chargeWindupTimer = 0;
             a.chargeActiveTimer = 0;
             a.state = 'INVESTIGATE';
+            a.investigateTimer = 8.5;
+            a.repathTimer = 0;
           }
         } else {
           a.losLostTimer = 0;
@@ -578,11 +629,17 @@ export class ZombieManager {
         a.chargeWindupTimer = 0;
         a.chargeActiveTimer = 0;
         a.state = 'ROAM';
+        a.roamCenter.copy(a.position);
+        a.roamTimer = 0;
       }
 
       if (a.staggerTimer > 0) {
         a.chargeWindupTimer = 0;
         a.chargeActiveTimer = 0;
+        a.unstickTimer = 0;
+        a.lastCheckX = a.position.x;
+        a.lastCheckZ = a.position.z;
+        a.stuckCheckTimer = 0.55;
         a.rigged.mixer.update(dt * 0.35);
         this.assets.applyZombieHunchPose(a.rigged, a.spec.id, this.elapsedSec, a.seedPhase, -0.35);
         continue;
@@ -642,6 +699,8 @@ export class ZombieManager {
         }
       }
 
+      const preMoveX = a.position.x;
+      const preMoveZ = a.position.z;
       let desiredMovePos: THREE.Vector3 | null = null;
       let moveSpeed = a.spec.speed;
       let directChargeMove = false;
@@ -674,7 +733,7 @@ export class ZombieManager {
           a.chargeActiveTimer = a.spec.id === 'specimen0' ? 1.45 : 1.35;
           a.chargeHitApplied = false;
           a.roarTimer = 0;
-          a.rigged.playAction('run', 0.10, false, true);
+          a.rigged.playAction(a.rigged.actions.sprint ? 'sprint' : 'run', 0.08, false, true);
           this.vfx.spawnBurst(a.position, 0xd48b44, 10, 5.2, 1.0);
         }
         desiredMovePos = null;
@@ -701,6 +760,7 @@ export class ZombieManager {
           for (let h = 0; h < this.factions.actors.length; h++) {
             const cand = this.factions.actors[h];
             if (!cand.alive || !this.factions.areHostile('INFECTED', cand.faction)) continue;
+            if (Math.abs(cand.position.y - a.position.y) > 2.2) continue;
             const dx = cand.position.x - a.position.x;
             const dz = cand.position.z - a.position.z;
             const hitRad = a.actor.radius + cand.radius + 0.65;
@@ -744,16 +804,28 @@ export class ZombieManager {
         const dist = Math.hypot(dx, dz);
         const meleeReach = a.spec.meleeRange ?? (a.spec.id === 'spitter' ? 2.0 : a.spec.attackRange);
         const spitMin = a.spec.spitMinRange ?? 4.5;
+        const sameLevel = Math.abs(target.position.y - a.position.y) < 2.2;
+
+        // Instant close-quarters LOS verify so zombies standing right next to a target attack IMMEDIATELY!
+        if (!a.hasTargetLos && dist <= meleeReach && sameLevel) {
+          this._eyeFrom.set(a.position.x, a.position.y + 1.5, a.position.z);
+          this._eyeTo.set(target.position.x, target.position.y + 1.35, target.position.z);
+          if (physics.hasLineOfSight(this._eyeFrom, this._eyeTo)) {
+            a.hasTargetLos = true;
+            a.losLostTimer = 0;
+            a.lastKnownTargetPos.copy(target.position);
+          }
+        }
 
         // Armored Brute / Specimen-0 telegraphed bull-rush initiation
-        if (a.spec.chargeSpeed && a.hasTargetLos && dist > 5.8 && dist < 17.0 && a.chargeTimer <= 0) {
+        if (a.spec.chargeSpeed && a.hasTargetLos && sameLevel && dist > 5.8 && dist < 17.0 && a.chargeTimer <= 0) {
           a.chargeTimer = a.spec.id === 'specimen0' ? 5.8 : 5.2;
           a.chargeWindupTimer = 0.65;
           a.roarTimer = 0.65;
           a.state = 'CHARGE';
           const invD = 1 / Math.max(0.1, dist);
           a.chargeDir.set(dx * invD, 0, dz * invD);
-          a.rigged.playAction('roar', 0.10, true);
+          a.rigged.playAction('roar', 0.08, true);
           this.audio.playZombieVocal(a.spec.id === 'specimen0' ? 'boss_roar' : 'brute_roar', a.position);
           this.vfx.spawnBurst(a.position, 0xd48b44, 8, 4.0, 0.9);
           desiredMovePos = null;
@@ -764,11 +836,11 @@ export class ZombieManager {
             if (a.attackCooldown <= 0) {
               a.attackCooldown = a.spec.attackCooldown;
               a.lungeTimer = 0.35;
-              a.rigged.playAction('attack', 0.10, true);
+              a.rigged.playAction('attack', 0.08, true);
               this.launchSpitProjectile(a, target.position);
             }
             desiredMovePos = null;
-          } else if (dist <= meleeReach) {
+          } else if (dist <= meleeReach && sameLevel) {
             this.facePoint(a, target.position, dt * 9);
             if (a.attackCooldown <= 0) {
               a.attackCooldown = a.spec.attackCooldown * 0.6;
@@ -786,7 +858,7 @@ export class ZombieManager {
               this.audio.playZombieVocal('attack_snarl', a.position);
             }
             desiredMovePos = null;
-          } else if (a.hasTargetLos && dist < spitMin && dist > meleeReach) {
+          } else if (a.hasTargetLos && sameLevel && dist < spitMin && dist > meleeReach) {
             // Back off to optimal acid-spitting range (or close if backed into wall)
             const inv = 1 / Math.max(0.1, dist);
             this._flankPos.set(
@@ -799,7 +871,7 @@ export class ZombieManager {
           } else {
             desiredMovePos = chaseDest;
           }
-        } else if (dist <= meleeReach && a.hasTargetLos) {
+        } else if (dist <= meleeReach && a.hasTargetLos && sameLevel) {
           // Melee strike against Player OR Purge Corps trooper!
           this.facePoint(a, target.position, dt * 9);
           if (a.attackCooldown <= 0) {
@@ -883,50 +955,190 @@ export class ZombieManager {
           desiredMovePos = chaseDest;
         }
       } else if (a.state === 'INVESTIGATE') {
+        a.investigateTimer -= dt;
         const dist = Math.hypot(a.investigatePos.x - a.position.x, a.investigatePos.z - a.position.z);
-        if (dist < 2.2) {
+        if (dist < 2.4 || a.investigateTimer <= 0) {
           a.state = 'ROAM';
+          a.roamCenter.copy(a.position);
+          a.investigateTimer = 0;
+          this.pickClearRoamPoint(a, physics, a.investigatePos, false);
+          a.roamTimer = 5.5 + Math.random() * 3.0;
+          a.repathTimer = 0;
+          desiredMovePos = a.investigatePos;
+          moveSpeed = a.spec.speed * 0.8;
         } else {
           desiredMovePos = a.investigatePos;
           moveSpeed = a.spec.speed * 0.92;
         }
       } else {
-        // Drift steadily from Freight Depot toward the Central Switchyard so crossfire stays lively
+        // Actively prowl across arena bounds (dynamic bounds + obstacle validation + combat-lane drift!)
+        a.roamTimer -= dt;
         const d = Math.hypot(a.investigatePos.x - a.position.x, a.investigatePos.z - a.position.z);
-        if (d < 2.5) {
-          a.investigatePos.set(
-            THREE.MathUtils.clamp(a.roamCenter.x + (Math.random() - 0.5) * 28, -50, 48),
-            0,
-            THREE.MathUtils.clamp(a.roamCenter.z + (Math.random() - 0.5) * 24, -48, 32)
-          );
+        if (d < 2.5 || a.roamTimer <= 0) {
+          this.pickClearRoamPoint(a, physics, a.investigatePos, false);
+          a.roamTimer = 5.5 + Math.random() * 3.0;
+          a.repathTimer = 0;
         }
         desiredMovePos = a.investigatePos;
-        moveSpeed = a.spec.speed * 0.55;
+        moveSpeed = a.spec.speed * 0.8;
       }
 
-      // Move along navcat path waypoint (respecting canVault off-mesh links & 0.35s zero-GC actor path cache)
+      // Move along navcat path waypoint (with lateral unstick tangent & partial-path anti-freeze!)
       if (!directChargeMove && desiredMovePos) {
-        a.repathTimer -= dt;
-        if (a.repathTimer <= 0) {
-          a.repathTimer = 0.42;
-          this.nav.computeNextWaypoint(a.position, desiredMovePos, a.waypoint, a.spec.canVault, a.id);
-        }
-        const tx = a.waypoint.x - a.position.x;
-        const tz = a.waypoint.z - a.position.z;
-        const len = Math.hypot(tx, tz);
-        if (len > 0.15) {
-          const nx = tx / len;
-          const nz = tz / len;
+        if (a.unstickTimer > 0) {
+          a.unstickTimer = Math.max(0, a.unstickTimer - dt);
           physics.resolveCircleMovement(
             a.position,
-            nx * moveSpeed * dt,
-            nz * moveSpeed * dt,
+            a.unstickDirX * moveSpeed * dt,
+            a.unstickDirZ * moveSpeed * dt,
             a.actor.radius,
             a.spec.canVault
           );
-          this.faceDirection(a, nx, nz, dt * 8);
+          this.faceDirection(a, a.unstickDirX, a.unstickDirZ, dt * 8);
           moved = true;
+          if (a.unstickTimer <= 0) {
+            this.invalidateNavCache(a.id);
+            a.repathTimer = 0;
+            a.lastCheckX = a.position.x;
+            a.lastCheckZ = a.position.z;
+            a.stuckCheckTimer = 0.55;
+          }
+        } else {
+          a.repathTimer -= dt;
+          if (a.repathTimer <= 0) {
+            a.repathTimer = 0.42;
+            this.nav.computeNextWaypoint(a.position, desiredMovePos, a.waypoint, a.spec.canVault, a.id);
+          }
+          const tx = a.waypoint.x - a.position.x;
+          const tz = a.waypoint.z - a.position.z;
+          const len = Math.hypot(tx, tz);
+          const destDx = desiredMovePos.x - a.position.x;
+          const destDz = desiredMovePos.z - a.position.z;
+          const destDist = Math.hypot(destDx, destDz);
+
+          if (len <= 0.22 && destDist > 2.2) {
+            // Partial-path freeze guard: never idle-freeze when navcat truncates near current position!
+            if (a.state === 'ROAM' || a.state === 'INVESTIGATE') {
+              this.pickClearRoamPoint(a, physics, a.investigatePos, true);
+              this.invalidateNavCache(a.id);
+              a.repathTimer = 0.42;
+              if (a.state === 'INVESTIGATE') a.investigateTimer = 8.5;
+              else a.roamTimer = 5.5 + Math.random() * 3.0;
+              desiredMovePos = a.investigatePos;
+              this.nav.computeNextWaypoint(a.position, desiredMovePos, a.waypoint, a.spec.canVault, a.id);
+              const ntx = a.waypoint.x - a.position.x;
+              const ntz = a.waypoint.z - a.position.z;
+              const nlen = Math.hypot(ntx, ntz);
+              if (nlen > 0.15) {
+                const nx = ntx / nlen;
+                const nz = ntz / nlen;
+                physics.resolveCircleMovement(
+                  a.position,
+                  nx * moveSpeed * dt,
+                  nz * moveSpeed * dt,
+                  a.actor.radius,
+                  a.spec.canVault
+                );
+                this.faceDirection(a, nx, nz, dt * 8);
+                moved = true;
+              }
+            } else {
+              // In CHASE: step directly along a lateral tangent toward desiredMovePos & force immediate repath!
+              this.invalidateNavCache(a.id);
+              a.repathTimer = 0;
+              const invD = 1 / Math.max(0.1, destDist);
+              const fx = destDx * invD;
+              const fz = destDz * invD;
+              const px = -fz * a.flankSign;
+              const pz = fx * a.flankSign;
+              let sx = fx * 0.72 + px * 0.69;
+              let sz = fz * 0.72 + pz * 0.69;
+              const sLen = Math.hypot(sx, sz) || 1;
+              sx /= sLen;
+              sz /= sLen;
+              physics.resolveCircleMovement(
+                a.position,
+                sx * moveSpeed * dt,
+                sz * moveSpeed * dt,
+                a.actor.radius,
+                a.spec.canVault
+              );
+              this.faceDirection(a, sx, sz, dt * 8);
+              moved = true;
+            }
+          } else if (len > 0.15) {
+            const nx = tx / len;
+            const nz = tz / len;
+            physics.resolveCircleMovement(
+              a.position,
+              nx * moveSpeed * dt,
+              nz * moveSpeed * dt,
+              a.actor.radius,
+              a.spec.canVault
+            );
+            this.faceDirection(a, nx, nz, dt * 8);
+            moved = true;
+          }
+
+          // Real stuck-detector (every 0.55s while attempting to move and not attacking/roaring)
+          if (a.roarTimer <= 0 && a.lungeTimer <= 0 && a.chargeWindupTimer <= 0) {
+            a.stuckCheckTimer -= dt;
+            if (a.stuckCheckTimer <= 0) {
+              a.stuckCheckTimer = 0.55;
+              const disp = Math.hypot(a.position.x - a.lastCheckX, a.position.z - a.lastCheckZ);
+              a.lastCheckX = a.position.x;
+              a.lastCheckZ = a.position.z;
+              if (disp < 0.22) {
+                a.stuckAccum += 0.55;
+              } else {
+                a.stuckAccum = Math.max(0, a.stuckAccum - 0.55);
+              }
+              if (a.stuckAccum >= 1.1) {
+                a.stuckAccum = 0;
+                this.invalidateNavCache(a.id);
+                a.repathTimer = 0;
+                a.flankSign *= -1;
+
+                // Compute lateral unstick tangent (prefer whichever side is open via isCircleBlocked)
+                const uDestX = desiredMovePos.x - a.position.x;
+                const uDestZ = desiredMovePos.z - a.position.z;
+                const uLen = Math.hypot(uDestX, uDestZ);
+                const fx = uLen > 0.1 ? uDestX / uLen : a.forward.x;
+                const fz = uLen > 0.1 ? uDestZ / uLen : a.forward.z;
+                let px = -fz * a.flankSign;
+                let pz = fx * a.flankSign;
+                const probeY = a.position.y;
+                const probeRad = a.actor.radius + 0.15;
+                if (
+                  this.isCircleBlocked(physics, a.position.x + px * 1.25, probeY, a.position.z + pz * 1.25, probeRad, a.spec.canVault) &&
+                  !this.isCircleBlocked(physics, a.position.x - px * 1.25, probeY, a.position.z - pz * 1.25, probeRad, a.spec.canVault)
+                ) {
+                  a.flankSign *= -1;
+                  px = -px;
+                  pz = -pz;
+                }
+                let ux = px * 0.92 + fx * 0.39;
+                let uz = pz * 0.92 + fz * 0.39;
+                const un = Math.hypot(ux, uz) || 1;
+                a.unstickDirX = ux / un;
+                a.unstickDirZ = uz / un;
+                a.unstickTimer = 0.75;
+
+                if (a.state === 'ROAM' || a.state === 'INVESTIGATE') {
+                  this.pickClearRoamPoint(a, physics, a.investigatePos, true);
+                  if (a.state === 'INVESTIGATE') a.investigateTimer = 8.5;
+                  else a.roamTimer = 5.5 + Math.random() * 3.0;
+                }
+              }
+            }
+          }
         }
+      } else if (!desiredMovePos) {
+        a.unstickTimer = 0;
+        a.stuckCheckTimer = 0.55;
+        a.stuckAccum = 0;
+        a.lastCheckX = a.position.x;
+        a.lastCheckZ = a.position.z;
       }
 
       // Parabolic vault jump arc (~1.15m lift over 0.45s) when canVault infected cross rotated waist-high barriers!
@@ -948,18 +1160,38 @@ export class ZombieManager {
         a.position.y = groundY + duckDip;
       }
 
-      // Sync rigged visual transform & animation crossfade
+      // Sync rigged visual transform & snappy animation crossfade (zero attack-skating!)
       a.rigged.root.position.copy(a.position);
       a.rigged.root.rotation.y = a.yaw;
       a.forward.set(Math.sin(a.yaw), 0, Math.cos(a.yaw));
 
-      const nextAnim = !moved ? 'idle' : moveSpeed > 3.2 || a.chargeActiveTimer > 0 ? 'run' : 'walk';
+      const actualSpeed = dt > 1e-4 ? Math.hypot(a.position.x - preMoveX, a.position.z - preMoveZ) / dt : 0;
+      const wantsSprint = moved && (a.chargeActiveTimer > 0 || moveSpeed >= 4.4);
+      const nextAnim = !moved
+        ? 'idle'
+        : wantsSprint
+        ? a.rigged.actions.sprint
+          ? 'sprint'
+          : 'run'
+        : moveSpeed >= 2.6
+        ? 'run'
+        : 'walk';
       const roarJustEnded = wasRoaring && a.roarTimer <= 0;
+      const forceInterrupt = roarJustEnded || (moved && a.lungeTimer <= 0 && a.roarTimer <= 0);
       if (a.roarTimer <= 0) {
-        a.rigged.playAction(nextAnim, 0.18, false, roarJustEnded);
+        a.rigged.playAction(nextAnim, 0.08, false, forceInterrupt);
         a.currentAnim = a.rigged.currentActionName;
       }
-      a.rigged.mixer.update(dt * (a.chargeActiveTimer > 0 ? 1.3 : moveSpeed > 4.5 ? 1.2 : 1.0));
+
+      let animSpeed = 1.0;
+      if (a.chargeActiveTimer > 0) {
+        animSpeed = THREE.MathUtils.clamp(actualSpeed / 4.8, 1.15, 1.45);
+      } else if (moved) {
+        const refSpeed = nextAnim === 'sprint' ? 4.8 : nextAnim === 'run' ? 3.0 : 2.0;
+        animSpeed = THREE.MathUtils.clamp(actualSpeed / refSpeed, 0.95, 1.45);
+      }
+      a.rigged.mixer.update(dt * animSpeed);
+
       // Subtle additive organic head twitch / duck posture (real Mixamo mocap drives all limbs!)
       const lungeVal =
         a.lungeTimer > 0
@@ -971,6 +1203,227 @@ export class ZombieManager {
           : 0;
       this.assets.applyZombieHunchPose(a.rigged, a.spec.id, this.elapsedSec, a.seedPhase, lungeVal);
     }
+  }
+
+  /**
+   * Nudges any ROAM / idle INVESTIGATE alive infected toward a clear walkable spot near `pos` (±5m spread)
+   * with a 14s investigate timer (used by AIDirector for late-wave anti-stall & lively chapter encounters).
+   */
+  public nudgeAllToward(pos: THREE.Vector3): void {
+    const physics = this._physics;
+    for (let i = 0; i < this.agents.length; i++) {
+      const a = this.agents[i];
+      if (!a.alive) continue;
+      if (a.state !== 'ROAM' && !(a.state === 'INVESTIGATE' && (!a.targetActor || !a.targetActor.alive))) {
+        continue;
+      }
+
+      let bestX = pos.x;
+      let bestY = pos.y;
+      let bestZ = pos.z;
+
+      if (physics) {
+        const bnd = physics.getBounds();
+        const minX = bnd.minX + 3.0;
+        const maxX = bnd.maxX - 3.0;
+        const minZ = bnd.minZ + 3.0;
+        const maxZ = bnd.maxZ - 3.0;
+        bestX = THREE.MathUtils.clamp(pos.x, minX, maxX);
+        bestZ = THREE.MathUtils.clamp(pos.z, minZ, maxZ);
+        bestY = physics.getGroundHeight(bestX, bestZ);
+        const rad = a.actor.radius + 0.3;
+        for (let tries = 0; tries < 6; tries++) {
+          const rx = THREE.MathUtils.clamp(pos.x + (Math.random() - 0.5) * 10.0, minX, maxX);
+          const rz = THREE.MathUtils.clamp(pos.z + (Math.random() - 0.5) * 10.0, minZ, maxZ);
+          const gy = physics.getGroundHeight(rx, rz);
+          if (!this.isCircleBlocked(physics, rx, gy, rz, rad, a.spec.canVault)) {
+            bestX = rx;
+            bestY = gy;
+            bestZ = rz;
+            break;
+          }
+        }
+      } else {
+        bestX = pos.x + (Math.random() - 0.5) * 10.0;
+        bestZ = pos.z + (Math.random() - 0.5) * 10.0;
+      }
+
+      a.investigatePos.set(bestX, bestY, bestZ);
+      a.state = 'INVESTIGATE';
+      a.investigateTimer = 14.0;
+      a.needsInitialRoam = false;
+      a.stuckAccum = 0;
+      this.invalidateNavCache(a.id);
+      a.repathTimer = 0;
+    }
+  }
+
+  private pickInitialRoamPoint(a: ZombieAgent, physics: PhysicsWorld): void {
+    const bnd = physics.getBounds();
+    const minX = bnd.minX + 3.0;
+    const maxX = bnd.maxX - 3.0;
+    const minZ = bnd.minZ + 3.0;
+    const maxZ = bnd.maxZ - 3.0;
+    const centerX = (bnd.minX + bnd.maxX) * 0.5;
+    const centerZ = (bnd.minZ + bnd.maxZ) * 0.5;
+    const rad = a.actor.radius + 0.3;
+
+    if (a.position.y > 2.0) {
+      // Elevated catwalk/mezzanine spawn: keep initial prowl local (±9m) so it patrols deck cleanly or uses ramps
+      for (let tries = 0; tries < 8; tries++) {
+        const spanZ = tries < 4 ? 7.0 : 18.0;
+        const rx = THREE.MathUtils.clamp(a.position.x + (Math.random() - 0.5) * 18.0, minX, maxX);
+        const rz = THREE.MathUtils.clamp(a.position.z + (Math.random() - 0.5) * spanZ, minZ, maxZ);
+        const gy = physics.getGroundHeight(rx, rz);
+        const dSq = (rx - a.position.x) * (rx - a.position.x) + (rz - a.position.z) * (rz - a.position.z);
+        if (tries < 6 && dSq < 9.0) continue;
+        if (!this.isCircleBlocked(physics, rx, gy, rz, rad, a.spec.canVault)) {
+          a.investigatePos.set(rx, gy, rz);
+          a.roamTimer = 5.5 + Math.random() * 3.0;
+          a.repathTimer = 0;
+          return;
+        }
+      }
+      a.investigatePos.copy(a.position);
+      return;
+    }
+
+    // Ground spawn: bias initial prowl ~12-22m toward arena center so zombies march into active lanes on frame 1!
+    const toCX = centerX - a.position.x;
+    const toCZ = centerZ - a.position.z;
+    const toCLen = Math.hypot(toCX, toCZ);
+    const baseAng = toCLen > 4.0 ? Math.atan2(toCZ, toCX) : Math.random() * Math.PI * 2;
+
+    for (let tries = 0; tries < 8; tries++) {
+      const spread = tries < 5 ? 0.85 : Math.PI;
+      const ang = baseAng + (Math.random() - 0.5) * 2.0 * spread;
+      const dist = 12.0 + Math.random() * 10.0;
+      const rx = THREE.MathUtils.clamp(a.position.x + Math.cos(ang) * dist, minX, maxX);
+      const rz = THREE.MathUtils.clamp(a.position.z + Math.sin(ang) * dist, minZ, maxZ);
+      const gy = physics.getGroundHeight(rx, rz);
+      const dSq = (rx - a.position.x) * (rx - a.position.x) + (rz - a.position.z) * (rz - a.position.z);
+      if (tries < 6 && dSq < 16.0) continue;
+      if (!this.isCircleBlocked(physics, rx, gy, rz, rad, a.spec.canVault)) {
+        a.investigatePos.set(rx, gy, rz);
+        a.roamCenter.x = THREE.MathUtils.lerp(a.roamCenter.x, centerX, 0.35);
+        a.roamCenter.z = THREE.MathUtils.lerp(a.roamCenter.z, centerZ, 0.35);
+        a.roamTimer = 5.5 + Math.random() * 3.0;
+        a.repathTimer = 0;
+        return;
+      }
+    }
+
+    // Fallback: valid open roam point via standard selector
+    this.pickClearRoamPoint(a, physics, a.investigatePos, true);
+  }
+
+  private pickClearRoamPoint(
+    a: ZombieAgent,
+    physics: PhysicsWorld,
+    outPos: THREE.Vector3,
+    biasBattleZone: boolean
+  ): boolean {
+    const bnd = physics.getBounds();
+    const minX = bnd.minX + 3.0;
+    const maxX = bnd.maxX - 3.0;
+    const minZ = bnd.minZ + 3.0;
+    const maxZ = bnd.maxZ - 3.0;
+    const centerX = (bnd.minX + bnd.maxX) * 0.5;
+    const centerZ = (bnd.minZ + bnd.maxZ) * 0.5;
+    const rad = a.actor.radius + 0.3;
+    const elevated = a.position.y > 2.0;
+
+    if (!elevated) {
+      // Determine hub target: nearest recent acoustic stimulus within 50m -> nearest hostile faction hub within 50m -> arena center
+      let hubX = centerX;
+      let hubZ = centerZ;
+      let bestStimDistSq = 50 * 50;
+      let foundHub = false;
+
+      for (let i = 0; i < this.factions.stimuli.length; i++) {
+        const s = this.factions.stimuli[i];
+        if (!s.active) continue;
+        const dx = s.origin.x - a.position.x;
+        const dz = s.origin.z - a.position.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < bestStimDistSq) {
+          bestStimDistSq = dSq;
+          hubX = s.origin.x;
+          hubZ = s.origin.z;
+          foundHub = true;
+        }
+      }
+
+      if (!foundHub) {
+        let bestHostileDistSq = 50 * 50;
+        for (let i = 0; i < this.factions.actors.length; i++) {
+          const cand = this.factions.actors[i];
+          if (!cand.alive || !this.factions.areHostile('INFECTED', cand.faction)) continue;
+          const dx = cand.position.x - a.position.x;
+          const dz = cand.position.z - a.position.z;
+          const dSq = dx * dx + dz * dz;
+          // Prefer nearby Purge Corps / battle clusters cleanly without omniscient snapping
+          const scoreDistSq = cand.faction === 'PURGE_CORPS' ? dSq * 0.75 : dSq;
+          if (dSq < 50 * 50 && scoreDistSq < bestHostileDistSq) {
+            bestHostileDistSq = scoreDistSq;
+            hubX = cand.position.x;
+            hubZ = cand.position.z;
+            foundHub = true;
+          }
+        }
+      }
+
+      const shiftAlpha = biasBattleZone ? 0.5 : 0.35;
+      a.roamCenter.x = THREE.MathUtils.clamp(THREE.MathUtils.lerp(a.roamCenter.x, hubX, shiftAlpha), minX, maxX);
+      a.roamCenter.z = THREE.MathUtils.clamp(THREE.MathUtils.lerp(a.roamCenter.z, hubZ, shiftAlpha), minZ, maxZ);
+    }
+
+    const spanX = elevated ? 18.0 : 28.0;
+    const baseCenterX = elevated ? a.position.x : a.roamCenter.x;
+    const baseCenterZ = elevated ? a.position.z : a.roamCenter.z;
+
+    for (let tries = 0; tries < 8; tries++) {
+      const spanZ = elevated ? (tries < 4 ? 7.0 : 18.0) : 24.0;
+      const rx = THREE.MathUtils.clamp(baseCenterX + (Math.random() - 0.5) * spanX, minX, maxX);
+      const rz = THREE.MathUtils.clamp(baseCenterZ + (Math.random() - 0.5) * spanZ, minZ, maxZ);
+      const dSq = (rx - a.position.x) * (rx - a.position.x) + (rz - a.position.z) * (rz - a.position.z);
+      if (tries < 6 && dSq < 9.0) continue;
+      const gy = physics.getGroundHeight(rx, rz);
+      if (!this.isCircleBlocked(physics, rx, gy, rz, rad, a.spec.canVault)) {
+        outPos.set(rx, gy, rz);
+        return true;
+      }
+    }
+
+    // Safe fallback toward arena center (or cardinal step around current position)
+    const toCX = centerX - a.position.x;
+    const toCZ = centerZ - a.position.z;
+    const toCLen = Math.hypot(toCX, toCZ) || 1;
+    const fx = THREE.MathUtils.clamp(a.position.x + (toCX / toCLen) * 6.0, minX, maxX);
+    const fz = THREE.MathUtils.clamp(a.position.z + (toCZ / toCLen) * 6.0, minZ, maxZ);
+    const fgy = physics.getGroundHeight(fx, fz);
+    if (!this.isCircleBlocked(physics, fx, fgy, fz, rad, a.spec.canVault)) {
+      outPos.set(fx, fgy, fz);
+      return true;
+    }
+
+    outPos.set(centerX, physics.getGroundHeight(centerX, centerZ), centerZ);
+    return false;
+  }
+
+  private isCircleBlocked(
+    physics: PhysicsWorld,
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+    ignoreWaistHigh = false
+  ): boolean {
+    return physics.isCircleBlocked(x, y, z, radius, ignoreWaistHigh);
+  }
+
+  private invalidateNavCache(actorKey: string): void {
+    this.nav.invalidateActorCache(actorKey);
   }
 
   private launchSpitProjectile(a: ZombieAgent, targetPos: THREE.Vector3): void {
@@ -988,6 +1441,7 @@ export class ZombieManager {
     for (let i = 0; i < this.factions.actors.length; i++) {
       const cand = this.factions.actors[i];
       if (!cand.alive || !this.factions.areHostile('INFECTED', cand.faction)) continue;
+      if (Math.abs(cand.position.y - boss.position.y) > 2.6) continue;
       const dx = cand.position.x - boss.position.x;
       const dz = cand.position.z - boss.position.z;
       const dist = Math.hypot(dx, dz);
@@ -1035,6 +1489,7 @@ export class ZombieManager {
     this._eyeFrom.set(a.position.x, a.position.y + 1.5, a.position.z);
 
     // Visual & proximity perception ALWAYS runs (even when lured by a flare — fixes flare blindness bug!)
+    // Strict order: squared distance -> FOV dot -> smoke/shroud -> three-mesh-bvh raycast
     for (let i = 0; i < this.factions.actors.length; i++) {
       const cand = this.factions.actors[i];
       if (!cand.alive || !this.factions.areHostile('INFECTED', cand.faction)) continue;
@@ -1044,11 +1499,12 @@ export class ZombieManager {
       const dSq = dx * dx + dz * dz;
       if (dSq >= rangeSq) continue;
 
-      // Close proximity (< 7m) bypasses FOV cone (scent/vibration)
-      if (dSq > 49) {
+      // Close proximity (< 11m) bypasses FOV cone (360° scent/vibration); within 18m widen peripheral FOV
+      if (dSq > 121) {
         const invD = 1 / Math.sqrt(dSq);
         const dot = (dx * invD) * a.forward.x + (dz * invD) * a.forward.z;
-        if (dot < a.spec.fovCos) continue;
+        const effFovCos = dSq <= 324 ? Math.min(a.spec.fovCos, -0.15) : a.spec.fovCos;
+        if (dot < effFovCos) continue;
       }
 
       this._eyeTo.set(cand.position.x, cand.position.y + 1.35, cand.position.z);
@@ -1116,6 +1572,7 @@ export class ZombieManager {
       a.losLostTimer = 0;
       a.investigatePos.copy(stim.origin);
       a.state = 'INVESTIGATE';
+      a.investigateTimer = 8.5;
       return;
     }
 
@@ -1151,11 +1608,14 @@ export class ZombieManager {
       if (!a.targetActor || !a.targetActor.alive) {
         a.investigatePos.copy(stim.origin);
         a.state = 'INVESTIGATE';
+        a.investigateTimer = 8.5;
       }
     } else if (a.targetActor && !a.targetActor.alive) {
       a.targetActor = null;
       a.hasTargetLos = false;
       a.state = 'ROAM';
+      a.roamCenter.copy(a.position);
+      a.roamTimer = 0;
     }
   }
 
@@ -1195,6 +1655,7 @@ export class ZombieManager {
 
   private removeAgentAt(idx: number): void {
     const a = this.agents[idx];
+    this.invalidateNavCache(a.id);
     this.factions.unregisterActor(a.actor);
     this.scene.remove(a.rigged.root);
     this.assets.disposeObjectHierarchy(a.rigged.root);

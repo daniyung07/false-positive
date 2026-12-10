@@ -53,7 +53,7 @@ type VoiceAudioBridge = Omit<AudioManager, 'speakVoiceLine'> & {
   playRadioChirp?: (style?: 'comms' | 'aegis' | 'overwatch') => void;
 };
 
-const CHAPTER_INTRO_DURATION = 7.8;
+const CHAPTER_INTRO_DURATION = 8.6;
 const GATE_TRANSIT_DURATION = 2.6;
 const GATE_TRANSIT_MIDPOINT = 1.35;
 const ENDING_FLYOUT_DURATION = 5.5;
@@ -88,7 +88,7 @@ function normalizeSurvivorClipPrefix(survivorId: string): 'marcus' | 'elena' | '
 function resolveGateTransitClipId(arenaId: string, nextArenaName: string): string {
   const upper = nextArenaName.toUpperCase();
   if (arenaId === 'ward5' || upper.includes('SECTOR 7')) return 'voss_ch2';
-  if (arenaId === 'sector7' || upper.includes('SEKTOR')) return 'voss_ch3';
+  if (arenaId === 'sector7' || upper.includes('SEKTOR')) return 'aegis_gate_open';
   return 'aegis_gate_open';
 }
 
@@ -105,6 +105,9 @@ function resolveSurvivorVoiceRole(survivorId: string): StoryVoiceRole {
 
 function resolveBeatVoiceRole(speaker: string, survivorId?: string): StoryVoiceRole {
   const upper = speaker.toUpperCase();
+  if (upper.includes('VANCE') || upper.includes('WARDEN')) {
+    return 'soldier';
+  }
   if (upper.includes('AEGIS') || upper.includes('INTERCOM') || upper.includes('BIO-SCANNER')) {
     return 'aegis';
   }
@@ -175,7 +178,7 @@ export class CinematicDirector {
   private beat2Line = '';
   private beat2VoiceRole: StoryVoiceRole = 'player_male';
   private beat2ClipId: string | undefined = undefined;
-  private beat2SwitchSec = 3.8;
+  private beat2SwitchSec = 4.2;
 
   private onMidpointSwapCb: (() => void) | null = null;
   private onCompleteCb: (() => void) | null = null;
@@ -225,8 +228,8 @@ export class CinematicDirector {
   }
 
   /**
-   * Plays a ~7.8s sweeping 3D aerial intro over the active arena with 2 timed spoken narrative beats
-   * (external intercom/radio alert + selected solo survivor's distinct Edge Neural TTS chapter monologue).
+   * Plays an ~8.6s sweeping 3D aerial intro over the active arena with 2 timed spoken narrative beats
+   * (crisp <=3.8s external intercom/Vance alert + 4.2s selected solo survivor Edge Neural TTS chapter monologue).
    */
   public playChapterIntro(
     arena: ArenaData,
@@ -264,7 +267,7 @@ export class CinematicDirector {
     this._lookStart.copy(cp.lookTarget);
     this._lookEnd.set(arena.playerSpawn.x + 12, arena.playerSpawn.y + 1.5, arena.playerSpawn.z);
 
-    // Beat 1: External Aegis Intercom / Intercepted Radio alert; Beat 2: Solo survivor internal monologue
+    // Beat 1: External Aegis Intercom / Vance PA / Intercepted Radio alert; Beat 2: Solo survivor internal monologue
     const introBeats = chapter?.introBeats ?? [];
     this.beat1Speaker = introBeats[0]?.speaker ?? 'AEGIS INTERCOM';
     this.beat1Line =
@@ -282,7 +285,7 @@ export class CinematicDirector {
       'I am on my own in this sector. Keep moving toward the extraction route.';
     this.beat2VoiceRole = resolveSurvivorVoiceRole(survivorId);
     this.beat2ClipId = `${survivorPrefix}_ch${chClamped}`;
-    this.beat2SwitchSec = introBeats[1]?.atSec && introBeats[1].atSec > 1.5 ? introBeats[1].atSec : 3.8;
+    this.beat2SwitchSec = introBeats[1]?.atSec && introBeats[1].atSec > 1.5 ? introBeats[1].atSec : 4.2;
 
     this.state.active = true;
     this.state.kind = 'chapter_intro';
@@ -313,7 +316,8 @@ export class CinematicDirector {
     arena: ArenaData,
     nextArenaName: string,
     onMidpointSwap: () => void,
-    onComplete: () => void
+    onComplete: () => void,
+    explicitTransitionClipId?: string
   ): void {
     this.stopVoice();
 
@@ -332,20 +336,48 @@ export class CinematicDirector {
     this._lookStart.set(gf.x + 2.5, gf.y + 0.2, gf.z);
     this._lookEnd.set(gf.x + 8.0, gf.y - 0.2, gf.z);
 
+    const chapters = (storyData as unknown as { campaignChapters?: CampaignChapterEntry[] }).campaignChapters ?? [];
+    const chapter = chapters.find((c) => c.arenaId === arena.id);
+    const nextUpper = nextArenaName.toUpperCase();
+    const matchesCanonicalNext = Boolean(
+      chapter?.nextArenaId &&
+        ((chapter.nextArenaId === 'sector7' && nextUpper.includes('SECTOR 7')) ||
+          (chapter.nextArenaId === 'sektor9' && nextUpper.includes('SEKTOR')) ||
+          (chapter.nextArenaId === 'ward5' && nextUpper.includes('WARD 5')))
+    );
+    const transitClipId =
+      explicitTransitionClipId ??
+      (matchesCanonicalNext && chapter?.transitionClipId ? chapter.transitionClipId : undefined) ??
+      resolveGateTransitClipId(arena.id, nextArenaName);
+    const isAegisGate = transitClipId.startsWith('aegis_');
+    const isPilotClip = transitClipId.startsWith('pilot_');
+
     this.state.active = true;
     this.state.kind = 'gate_transit';
     this.state.eyebrow = 'SECTOR TRANSIT GATE · OPEN';
-    this.state.title = `MOVING TO ${nextArenaName.toUpperCase()}`;
-    this.state.subtitle = arena.transitGate.label;
-    this.state.dialogueSpeaker = 'DR. VOSS · RADIO';
-    this.state.dialogueLine = `Perimeter gate cleared — advancing into ${nextArenaName}.`;
+    this.state.title =
+      matchesCanonicalNext && chapter?.transitionTitle
+        ? chapter.transitionTitle
+        : `MOVING TO ${nextArenaName.toUpperCase()}`;
+    this.state.subtitle =
+      matchesCanonicalNext && chapter?.transitionSubtitle
+        ? chapter.transitionSubtitle
+        : arena.transitGate.label;
+    this.state.dialogueSpeaker = isAegisGate
+      ? 'AEGIS INTERCOM'
+      : isPilotClip
+      ? 'EVAC-09 PILOT · RADIO'
+      : 'DR. VOSS · RADIO';
+    this.state.dialogueLine =
+      matchesCanonicalNext && chapter?.transitionRadio
+        ? sanitizeSpokenLine(chapter.transitionRadio)
+        : `Perimeter gate cleared — advancing into ${nextArenaName}.`;
     this.state.progress = 0;
     this.state.fadeAlpha = 0;
     this.state.skippable = true;
 
-    const transitClipId = resolveGateTransitClipId(arena.id, nextArenaName);
     this.audio?.playPickup();
-    this.speakBeat(this.state.dialogueLine, 'overwatch', true, transitClipId);
+    this.speakBeat(this.state.dialogueLine, isAegisGate ? 'aegis' : 'overwatch', true, transitClipId);
   }
 
   /**

@@ -1,9 +1,26 @@
 import storyData from '../data/storyModules.json';
+import {
+  countActiveGearBuffs,
+  GEAR_BUFFS,
+  loadGearBuffs,
+  saveGearBuffs,
+  type GearBuffId,
+  type GearBuffSelection
+} from '../config/buffs';
 import { SURVIVORS, type SurvivorId } from '../config/characters';
-import { detectMobileDevice, THERMAL_PRESETS, type ThermalPresetId } from '../config/thermalPresets';
+import {
+  getDefaultThermalPresetId,
+  THERMAL_PRESETS,
+  type ThermalPresetId
+} from '../config/thermalPresets';
 import { WEAPONS } from '../config/weapons';
 import type { RendererStats } from '../engine/RendererManager';
-import { ARENA_CATALOG, type ArenaId } from '../world/ArenaTypes';
+import {
+  ARENA_CATALOG,
+  GAME_MODE_IDENTITIES,
+  type ActiveGameModeId,
+  type ArenaId
+} from '../world/ArenaTypes';
 import type { CameraModeId } from '../gameplay/CameraController';
 import type { AIDirector, GameModeId, StoryModuleKey } from '../gameplay/AIDirector';
 import type { CombatActor, FactionMatrix } from '../gameplay/FactionMatrix';
@@ -17,52 +34,47 @@ import { CustomHudEditor } from './CustomHudEditor';
 export type AimAssistLevel = 'off' | 'standard' | 'strong';
 
 export interface GameModeMeta {
-  id: GameModeId;
+  id: ActiveGameModeId;
   title: string;
   shortTitle: string;
   badge: string;
-  badgeKind: 'story' | 'roam' | 'waves' | 'extract';
+  badgeKind: 'story' | 'roam' | 'waves' | 'blackout' | 'extract';
+  tagline: string;
   desc: string;
+  accentColor: string;
   signatureArena?: ArenaId;
 }
 
-export const GAME_MODES: GameModeMeta[] = [
-  {
-    id: 'story_campaign',
-    title: 'Story Campaign (3 Levels)',
-    shortTitle: 'STORY CAMPAIGN',
-    badge: '3 LEVELS',
-    badgeKind: 'story',
-    desc: 'Follow waypoints across all 3 maps. Unlock & enter the green Exit Gate to reach the next level.'
-  },
-  {
-    id: 'crossfire_sandbox',
-    title: 'Zombie vs Human War (Free Roam)',
-    shortTitle: 'ZOMBIE vs HUMAN WAR',
-    badge: 'FREE ROAM',
-    badgeKind: 'roam',
-    desc: 'Open 3-way war: Zombies vs Purge Soldiers. Walk through open gates to explore any map.',
-    signatureArena: 'sector7'
-  },
-  {
-    id: 'endless_siege',
-    title: 'Survival Waves (Endless)',
-    shortTitle: 'SURVIVAL WAVES',
-    badge: 'ENDLESS',
-    badgeKind: 'waves',
-    desc: 'Fight endless waves of Zombies & Soldiers. Bosses spawn every 3rd & 4th wave.',
-    signatureArena: 'sektor9'
-  },
-  {
-    id: 'scavenge_extraction',
-    title: 'Escape Mission (Extract)',
-    shortTitle: 'ESCAPE MISSION',
-    badge: 'EXTRACT',
-    badgeKind: 'extract',
-    desc: 'Find 3 Bio-Drives (or 3 Power Breakers in Ward 5) and survive until helicopter pickup.',
-    signatureArena: 'ward5'
-  }
-];
+const GAME_MODE_ORDER: readonly ActiveGameModeId[] = [
+  'story_campaign',
+  'endless_siege',
+  'crossfire_sandbox',
+  'blackout_containment',
+  'scavenge_extraction'
+] as const;
+
+const GAME_MODE_BADGE_KIND: Record<ActiveGameModeId, GameModeMeta['badgeKind']> = {
+  story_campaign: 'story',
+  endless_siege: 'waves',
+  crossfire_sandbox: 'roam',
+  blackout_containment: 'blackout',
+  scavenge_extraction: 'extract'
+};
+
+export const GAME_MODES: GameModeMeta[] = GAME_MODE_ORDER.map((id) => {
+  const meta = GAME_MODE_IDENTITIES[id];
+  return {
+    id: meta.id,
+    title: meta.title,
+    shortTitle: meta.shortTitle,
+    badge: meta.badge,
+    badgeKind: GAME_MODE_BADGE_KIND[id],
+    tagline: meta.tagline,
+    desc: meta.description,
+    accentColor: meta.accentColor,
+    signatureArena: meta.recommendedArena
+  };
+});
 
 export type HitMarkerKind = 'none' | 'body' | 'head' | 'kill' | 'headkill' | 'shield';
 
@@ -146,6 +158,7 @@ export interface HUDCallbacks {
   onRetry: () => void;
   // Optional callbacks (100% backward compatible):
   onSelectArena?: (arenaId: ArenaId) => void;
+  onGearBuffsChange?: (next: GearBuffSelection, inMatch: boolean) => void;
   onSensitivityChange?: (mult: number) => void;
   onAdsSensitivityChange?: (mult: number) => void;
   onOneTapAdsChange?: (enabled: boolean) => void;
@@ -160,7 +173,7 @@ export interface HUDCallbacks {
   onOpenHudEditor?: (open: boolean) => void;
 }
 
-type DeployNavSection = 'survivor' | 'arena' | 'mode' | 'modules';
+type DeployNavSection = 'survivor' | 'arena' | 'mode' | 'buffs' | 'modules';
 
 interface BossSlotRefs {
   card: HTMLElement;
@@ -311,6 +324,10 @@ export class GameHUD {
   private readonly arenaTooltipEl: HTMLElement | null;
   private readonly modeListEl: HTMLElement;
   private readonly modeTooltipEl: HTMLElement | null;
+  private readonly deployBuffsGridEl: HTMLElement | null;
+  private readonly deployBuffsCountEl: HTMLElement | null;
+  private readonly pauseBuffsGridEl: HTMLElement | null;
+  private readonly pauseBuffsCountEl: HTMLElement | null;
   private readonly btnStoryOptionsToggle: HTMLButtonElement | null;
   private readonly storyOptionsLabelEl: HTMLElement | null;
   private readonly storyOptionsPanelEl: HTMLElement | null;
@@ -319,6 +336,7 @@ export class GameHUD {
   private readonly navSecSurvivor: HTMLElement | null;
   private readonly navSecArena: HTMLElement | null;
   private readonly navSecMode: HTMLElement | null;
+  private readonly navSecBuffs: HTMLElement | null;
   private readonly navSecModules: HTMLElement | null;
 
   // Cached menu & pause controls
@@ -363,12 +381,16 @@ export class GameHUD {
 
   // Cached combat HUD refs
   private readonly hudObjTitle: HTMLElement;
+  private readonly hudObjSubpill: HTMLElement | null;
   private readonly hudScore: HTMLElement;
   private readonly hudLzNav: HTMLElement | null;
   private readonly hudLzArrow: HTMLElement | null;
   private readonly hudLzDist: HTMLElement | null;
   private readonly hudObjProgressWrap: HTMLElement | null;
   private readonly hudObjProgressFill: HTMLElement | null;
+  private readonly hudMedalPop: HTMLElement | null;
+  private readonly hudMedalLabel: HTMLElement | null;
+  private readonly hudMedalCombo: HTMLElement | null;
   private readonly hudKillfeed: HTMLElement;
   private readonly hudScannerBanner: HTMLElement;
   private readonly hudCallsign: HTMLElement;
@@ -418,8 +440,9 @@ export class GameHUD {
   private selectedSurvivor: SurvivorId = 'marcus';
   private selectedArena: ArenaId = 'sector7';
   private selectedMode: GameModeId = 'story_campaign';
+  private gearBuffs: GearBuffSelection = loadGearBuffs();
   private nightLighting = false;
-  private currentPreset: ThermalPresetId = detectMobileDevice() ? 'cool' : 'balanced';
+  private currentPreset: ThermalPresetId = getDefaultThermalPresetId();
   private storyOptionsExpanded = false;
   private radioSubtitlesEnabled = true;
   private voiceEnabled = true;
@@ -466,9 +489,12 @@ export class GameHUD {
 
   // Deploy menu gamepad navigation state
   private navSection: DeployNavSection = 'survivor';
+  private navBuffIndex = 0;
   private navModuleIndex = 0;
   private readonly moduleKeys: StoryModuleKey[];
   private moduleRows: HTMLLabelElement[] = [];
+  private deployBuffButtons: HTMLButtonElement[] = [];
+  private pauseBuffButtons: HTMLButtonElement[] = [];
 
   // Pre-allocated fallback ring buffer for damage radar (used only if player.damageMarkers isn't populated yet)
   private readonly _fallbackDamageMarkers: DamageRadarMarker[] = [
@@ -487,10 +513,16 @@ export class GameHUD {
   // Dirty-check caches to eliminate per-frame DOM mutations
   private lastGamepadBannerText = '';
   private lastObjTitle = '';
+  private lastObjSubpillText = '';
+  private lastObjSubpillKind: '' | 'mutator' | 'flashpoint' = '';
   private lastScoreStr = '';
   private lastObjProgressPct = -1;
   private lastObjProgressVisible = false;
   private lastObjProgressClass = '';
+  private lastMedalVisible = false;
+  private lastMedalText = '';
+  private lastMedalColor = '';
+  private lastMedalCombo = 0;
   private lastLzVisible = false;
   private lastLzDistStr = '';
   private lastLzAngleDeg = 9999;
@@ -502,11 +534,15 @@ export class GameHUD {
   private lastHpNumStr = '';
   private lastArmorPct = -1;
   private lastArmorNumStr = '';
+  private lastArmorRegenActive = false;
   private lastAntigenVisible: boolean | null = null;
   private lastAntigenPct = -1;
   private lastAntigenNumStr = '';
   private lastStaminaPct = -1;
   private lastBuffMask = -1;
+  private lastPowerUpLabel = '';
+  private lastPowerUpSecInt = -1;
+  private lastRadioFaction = '';
   private lastWeaponName = '';
   private lastMagStr = '';
   private lastLowAmmo = false;
@@ -586,6 +622,10 @@ export class GameHUD {
     this.arenaTooltipEl = document.getElementById('arena-tooltip');
     this.modeListEl = document.getElementById('mode-list')!;
     this.modeTooltipEl = document.getElementById('mode-tooltip');
+    this.deployBuffsGridEl = document.getElementById('deploy-buffs-grid');
+    this.deployBuffsCountEl = document.getElementById('deploy-buffs-count');
+    this.pauseBuffsGridEl = document.getElementById('pause-buffs-grid');
+    this.pauseBuffsCountEl = document.getElementById('pause-buffs-count');
     this.btnStoryOptionsToggle = document.getElementById('btn-story-options-toggle') as HTMLButtonElement | null;
     this.storyOptionsLabelEl = document.getElementById('story-options-label');
     this.storyOptionsPanelEl = document.getElementById('story-options-panel');
@@ -594,6 +634,7 @@ export class GameHUD {
     this.navSecSurvivor = document.getElementById('nav-sec-survivor');
     this.navSecArena = document.getElementById('nav-sec-arena');
     this.navSecMode = document.getElementById('nav-sec-mode');
+    this.navSecBuffs = document.getElementById('nav-sec-buffs');
     this.navSecModules = document.getElementById('nav-sec-modules');
 
     this.btnLightingToggle = document.getElementById('btn-lighting-toggle');
@@ -635,12 +676,16 @@ export class GameHUD {
     this.valVolume = document.getElementById('val-volume');
 
     this.hudObjTitle = document.getElementById('hud-obj-title')!;
+    this.hudObjSubpill = document.getElementById('hud-obj-subpill');
     this.hudScore = document.getElementById('hud-score')!;
     this.hudLzNav = document.getElementById('hud-lz-nav');
     this.hudLzArrow = document.getElementById('hud-lz-arrow');
     this.hudLzDist = document.getElementById('hud-lz-dist');
     this.hudObjProgressWrap = document.getElementById('hud-obj-progress-wrap');
     this.hudObjProgressFill = document.getElementById('hud-obj-progress-fill');
+    this.hudMedalPop = document.getElementById('hud-medal-pop');
+    this.hudMedalLabel = document.getElementById('hud-medal-label');
+    this.hudMedalCombo = document.getElementById('hud-medal-combo');
     this.hudKillfeed = document.getElementById('hud-killfeed')!;
     this.hudScannerBanner = document.getElementById('hud-scanner-banner')!;
     this.hudCallsign = document.getElementById('hud-callsign')!;
@@ -744,6 +789,8 @@ export class GameHUD {
     this.buildSurvivorCards();
     this.buildArenaCards();
     this.buildModeCards();
+    this.buildGearBuffCards();
+    this.setGearBuffsUI(this.gearBuffs);
     this.buildStoryModuleToggles();
     this.setStoryOptionsExpanded(false);
     this.bindStaticButtons();
@@ -763,18 +810,13 @@ export class GameHUD {
     return this.hudEditor.isOpen;
   }
 
-  private normalizeCardMode(mode: GameModeId): GameModeId {
+  private normalizeCardMode(mode: GameModeId): ActiveGameModeId {
     if (mode === 'story_escape') return 'story_campaign';
-    if (mode === 'blackout_containment') return 'scavenge_extraction';
     return mode;
   }
 
-  private resolveEffectiveMode(cardMode: GameModeId, arena: ArenaId = this.selectedArena): GameModeId {
-    const normalized = this.normalizeCardMode(cardMode);
-    if (normalized === 'scavenge_extraction' && arena === 'ward5') {
-      return 'blackout_containment';
-    }
-    return normalized;
+  private resolveEffectiveMode(cardMode: GameModeId): ActiveGameModeId {
+    return this.normalizeCardMode(cardMode);
   }
 
   private bindStaticButtons(): void {
@@ -1060,20 +1102,10 @@ export class GameHUD {
         this.updateDeployNavHighlight();
         this.setSelectedArena(arena.id);
         this.cb.onSelectArena?.(arena.id);
-        this.syncEscapeModeForArena(arena.id);
       });
       this.arenaListEl.appendChild(btn);
     }
     this.setArenaTooltip(this.selectedArena, false);
-  }
-
-  private syncEscapeModeForArena(arenaId: ArenaId): void {
-    if (this.normalizeCardMode(this.selectedMode) !== 'scavenge_extraction') return;
-    const effective = this.resolveEffectiveMode('scavenge_extraction', arenaId);
-    if (effective !== this.selectedMode) {
-      this.selectedMode = effective;
-      this.cb.onSelectMode(effective);
-    }
   }
 
   private setArenaTooltip(id: ArenaId, hovering = false): void {
@@ -1116,17 +1148,18 @@ export class GameHUD {
       btn.type = 'button';
       btn.className = `select-card mode-card${m.id === activeCardMode ? ' active' : ''}`;
       btn.dataset.modeId = m.id;
+      btn.title = m.desc;
       btn.innerHTML = `
         <div class="mode-card-head">
           <span class="select-card-title">${escapeHtml(m.shortTitle)}</span>
           <span class="mode-badge badge-${m.badgeKind}">${escapeHtml(m.badge)}</span>
         </div>
-        <div class="mode-card-desc">${escapeHtml(m.desc)}</div>
+        <div class="mode-card-desc">${escapeHtml(m.tagline)}</div>
       `;
       btn.addEventListener('click', () => {
         this.navSection = 'mode';
         this.updateDeployNavHighlight();
-        const effective = this.resolveEffectiveMode(m.id, this.selectedArena);
+        const effective = this.resolveEffectiveMode(m.id);
         this.setSelectedMode(effective);
         this.cb.onSelectMode(effective);
       });
@@ -1143,14 +1176,118 @@ export class GameHUD {
   }
 
   public setSelectedMode(mode: GameModeId): void {
-    const normalized: GameModeId = mode === 'story_escape' ? 'story_campaign' : mode;
+    const normalized: ActiveGameModeId = this.normalizeCardMode(mode);
     this.selectedMode = normalized;
-    const cardMode = this.normalizeCardMode(normalized);
     this.modeListEl.querySelectorAll<HTMLButtonElement>('.mode-card').forEach((b) => {
-      b.classList.toggle('active', b.dataset.modeId === cardMode);
+      b.classList.toggle('active', b.dataset.modeId === normalized);
     });
     this.setModeTooltip(normalized);
     this.setArenaTooltip(this.selectedArena, false);
+  }
+
+  private createGearBuffButton(
+    meta: (typeof GEAR_BUFFS)[number],
+    index: number,
+    inMatch: boolean
+  ): HTMLButtonElement {
+    const active = Boolean(this.gearBuffs[meta.id]);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `gear-buff-card${active ? ' active' : ''}`;
+    btn.dataset.buffId = meta.id;
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.style.setProperty('--buff-accent', meta.accent);
+    btn.title = meta.summary;
+    btn.innerHTML = `
+      <div class="gear-buff-head">
+        <span class="gear-buff-title">${escapeHtml(meta.label)}</span>
+        <span class="gear-buff-state">${active ? 'ON' : 'OFF'}</span>
+      </div>
+      <div class="gear-buff-badge">${escapeHtml(meta.badgeText)}</div>
+      <div class="gear-buff-summary">${escapeHtml(meta.summary)}</div>
+    `;
+    btn.addEventListener('click', () => {
+      if (!inMatch) {
+        this.navSection = 'buffs';
+        this.navBuffIndex = index;
+        this.updateDeployNavHighlight();
+      }
+      this.toggleGearBuff(meta.id, inMatch);
+    });
+    return btn;
+  }
+
+  private buildGearBuffCards(): void {
+    this.deployBuffButtons = [];
+    this.pauseBuffButtons = [];
+
+    if (this.deployBuffsGridEl) {
+      this.deployBuffsGridEl.innerHTML = '';
+      for (let i = 0; i < GEAR_BUFFS.length; i++) {
+        const btn = this.createGearBuffButton(GEAR_BUFFS[i], i, false);
+        this.deployBuffsGridEl.appendChild(btn);
+        this.deployBuffButtons.push(btn);
+      }
+    }
+
+    if (this.pauseBuffsGridEl) {
+      this.pauseBuffsGridEl.innerHTML = '';
+      for (let i = 0; i < GEAR_BUFFS.length; i++) {
+        const btn = this.createGearBuffButton(GEAR_BUFFS[i], i, true);
+        this.pauseBuffsGridEl.appendChild(btn);
+        this.pauseBuffButtons.push(btn);
+      }
+    }
+  }
+
+  private toggleGearBuff(id: GearBuffId, inMatch: boolean): void {
+    const next: GearBuffSelection = {
+      ext_mag: this.gearBuffs.ext_mag,
+      tac_scope: this.gearBuffs.tac_scope,
+      armor_stock: this.gearBuffs.armor_stock,
+      tac_grip: this.gearBuffs.tac_grip,
+      [id]: !this.gearBuffs[id]
+    };
+    this.setGearBuffsUI(next);
+    saveGearBuffs(next);
+    this.cb.onGearBuffsChange?.(next, inMatch);
+  }
+
+  public setGearBuffsUI(sel: GearBuffSelection): void {
+    this.gearBuffs = {
+      ext_mag: Boolean(sel.ext_mag),
+      tac_scope: Boolean(sel.tac_scope),
+      armor_stock: Boolean(sel.armor_stock),
+      tac_grip: Boolean(sel.tac_grip)
+    };
+    const countText = `${countActiveGearBuffs(this.gearBuffs)}/${GEAR_BUFFS.length} ON`;
+    if (this.deployBuffsCountEl) this.deployBuffsCountEl.textContent = countText;
+    if (this.pauseBuffsCountEl) this.pauseBuffsCountEl.textContent = countText;
+
+    const syncButtons = (buttons: HTMLButtonElement[]) => {
+      for (let i = 0; i < buttons.length; i++) {
+        const btn = buttons[i];
+        const id = btn.dataset.buffId as GearBuffId | undefined;
+        if (!id) continue;
+        const on = Boolean(this.gearBuffs[id]);
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const stateEl = btn.querySelector<HTMLElement>('.gear-buff-state');
+        if (stateEl) stateEl.textContent = on ? 'ON' : 'OFF';
+      }
+    };
+    syncButtons(this.deployBuffButtons);
+    syncButtons(this.pauseBuffButtons);
+    this.lastBuffMask = -1;
+  }
+
+  public getGearBuffs(): GearBuffSelection {
+    return {
+      ext_mag: this.gearBuffs.ext_mag,
+      tac_scope: this.gearBuffs.tac_scope,
+      armor_stock: this.gearBuffs.armor_stock,
+      tac_grip: this.gearBuffs.tac_grip
+    };
   }
 
   public setStoryOptionsExpanded(expanded: boolean): void {
@@ -1216,7 +1353,14 @@ export class GameHUD {
     this.navSecSurvivor?.classList.toggle('nav-focused', this.navSection === 'survivor');
     this.navSecArena?.classList.toggle('nav-focused', this.navSection === 'arena');
     this.navSecMode?.classList.toggle('nav-focused', this.navSection === 'mode');
+    this.navSecBuffs?.classList.toggle('nav-focused', this.navSection === 'buffs');
     this.navSecModules?.classList.toggle('nav-focused', this.navSection === 'modules');
+    for (let i = 0; i < this.deployBuffButtons.length; i++) {
+      this.deployBuffButtons[i].classList.toggle(
+        'nav-item-focused',
+        this.navSection === 'buffs' && i === this.navBuffIndex
+      );
+    }
     for (let i = 0; i < this.moduleRows.length; i++) {
       this.moduleRows[i].classList.toggle('nav-item-focused', this.navSection === 'modules' && i === this.navModuleIndex);
     }
@@ -1618,7 +1762,7 @@ export class GameHUD {
    */
   public handleDeployMenuInput(st: UnifiedInputState): boolean {
     if (this.hudEditor.isOpen) return false;
-    const sections: DeployNavSection[] = ['survivor', 'arena', 'mode', 'modules'];
+    const sections: DeployNavSection[] = ['survivor', 'arena', 'mode', 'buffs', 'modules'];
     let handled = false;
 
     if (st.menuPrevTab) {
@@ -1641,7 +1785,10 @@ export class GameHUD {
         const nextArena = ARENA_CATALOG[nextIdx].id;
         this.setSelectedArena(nextArena);
         this.cb.onSelectArena?.(nextArena);
-        this.syncEscapeModeForArena(nextArena);
+        handled = true;
+      } else if (this.navSection === 'buffs' && GEAR_BUFFS.length > 0) {
+        this.navBuffIndex = (this.navBuffIndex + dir + GEAR_BUFFS.length) % GEAR_BUFFS.length;
+        this.updateDeployNavHighlight();
         handled = true;
       } else if (this.navSection === 'survivor' && st.menuRight) {
         this.navSection = 'arena';
@@ -1673,16 +1820,20 @@ export class GameHUD {
           const nextArena = ARENA_CATALOG[nextIdx].id;
           this.setSelectedArena(nextArena);
           this.cb.onSelectArena?.(nextArena);
-          this.syncEscapeModeForArena(nextArena);
         }
         handled = true;
       } else if (this.navSection === 'mode') {
         const curCard = this.normalizeCardMode(this.selectedMode);
         const idx = Math.max(0, GAME_MODES.findIndex((m) => m.id === curCard));
         const nextIdx = (idx + dir + GAME_MODES.length) % GAME_MODES.length;
-        const effectiveMode = this.resolveEffectiveMode(GAME_MODES[nextIdx].id, this.selectedArena);
+        const effectiveMode = this.resolveEffectiveMode(GAME_MODES[nextIdx].id);
         this.setSelectedMode(effectiveMode);
         this.cb.onSelectMode(effectiveMode);
+        handled = true;
+      } else if (this.navSection === 'buffs' && GEAR_BUFFS.length > 0) {
+        const step = dir * 2;
+        this.navBuffIndex = (this.navBuffIndex + step + GEAR_BUFFS.length) % GEAR_BUFFS.length;
+        this.updateDeployNavHighlight();
         handled = true;
       } else if (this.navSection === 'modules' && this.moduleKeys.length > 0) {
         if (!this.storyOptionsExpanded) {
@@ -1697,6 +1848,10 @@ export class GameHUD {
     }
 
     if (st.menuConfirm) {
+      if (this.navSection === 'buffs' && GEAR_BUFFS[this.navBuffIndex]) {
+        this.toggleGearBuff(GEAR_BUFFS[this.navBuffIndex].id, false);
+        return true;
+      }
       if (this.navSection === 'modules') {
         if (!this.storyOptionsExpanded) {
           this.setStoryOptionsExpanded(true);
@@ -1741,6 +1896,10 @@ export class GameHUD {
       this.setScopeVignette(0);
       this.setLowAmmoHintVisible(false);
       this.hidePickupToast();
+      if (this.lastMedalVisible) {
+        this.lastMedalVisible = false;
+        this.hudMedalPop?.classList.remove('visible');
+      }
     }
     if (screen === 'start' || screen === 'deploy') {
       this.updateCinematic(null);
@@ -1996,6 +2155,17 @@ export class GameHUD {
       return;
     }
 
+    const faction = this.resolveRadioFaction(sender);
+    if (faction !== this.lastRadioFaction) {
+      if (this.lastRadioFaction) {
+        this.radioBar.classList.remove(`radio-faction-${this.lastRadioFaction}`);
+      }
+      this.lastRadioFaction = faction;
+      if (faction) {
+        this.radioBar.classList.add(`radio-faction-${faction}`);
+      }
+    }
+
     if (this.radioSender && this.radioText) {
       this.radioSender.textContent = `[${sender}]`;
       this.radioText.textContent = body;
@@ -2006,10 +2176,68 @@ export class GameHUD {
     this.radioTimer = duration;
   }
 
+  private resolveRadioFaction(sender: string): '' | 'warden' | 'aegis' | 'voss' | 'pilot' | 'survivor' {
+    const upper = sender.toUpperCase();
+    if (
+      upper.includes('WARDEN') ||
+      upper.includes('VANCE') ||
+      upper.includes('PURGE') ||
+      upper.includes('SWEEP')
+    ) {
+      return 'warden';
+    }
+    if (
+      upper.includes('AEGIS') ||
+      upper.includes('INTERCOM') ||
+      upper.includes('SCANNER') ||
+      upper.includes('POWER GRID') ||
+      upper.includes('WARD 5 SYSTEM') ||
+      upper.includes('BIO-HAZARD')
+    ) {
+      return 'aegis';
+    }
+    if (
+      upper.includes('VOSS') ||
+      upper.includes('BIO-DRIVE') ||
+      upper.includes('UPLINK') ||
+      upper.includes('OVERDRIVE')
+    ) {
+      return 'voss';
+    }
+    if (
+      upper.includes('PILOT') ||
+      upper.includes('EVAC') ||
+      upper.includes('MEDEVAC') ||
+      upper.includes('TRANSIT')
+    ) {
+      return 'pilot';
+    }
+    if (
+      upper.includes('MARCUS') ||
+      upper.includes('ZERO') ||
+      upper.includes('ELENA') ||
+      upper.includes('SENTRY') ||
+      upper.includes('LEO') ||
+      upper.includes('GHOST') ||
+      upper.includes('TALIA') ||
+      upper.includes('DOC') ||
+      upper.includes('JAX') ||
+      upper.includes('RHINO') ||
+      upper.includes('SURVIVOR')
+    ) {
+      return 'survivor';
+    }
+    return '';
+  }
+
   public clearCommsArchive(): void {
     this.commsArchive.length = 0;
     this.commsLogDirty = true;
     this.radioBar.classList.remove('visible');
+    if (this.lastRadioFaction) {
+      this.radioBar.classList.remove(`radio-faction-${this.lastRadioFaction}`);
+      this.lastRadioFaction = '';
+    }
     if (this.radioSender) this.radioSender.textContent = '';
     if (this.radioText) this.radioText.textContent = '';
     this.radioTimer = 0;
@@ -2263,6 +2491,70 @@ export class GameHUD {
       this.hudScore.textContent = scoreStr;
     }
 
+    if (this.hudObjSubpill) {
+      const mutName = (v.waveMutatorName ?? '').trim();
+      const fpName = (v.flashpointName ?? '').trim();
+      const subKind: '' | 'mutator' | 'flashpoint' = mutName
+        ? 'mutator'
+        : fpName
+        ? 'flashpoint'
+        : '';
+      const subText = mutName ? mutName : fpName ? `★ FLASHPOINT: ${fpName}` : '';
+      if (subText !== this.lastObjSubpillText || subKind !== this.lastObjSubpillKind) {
+        this.lastObjSubpillText = subText;
+        this.lastObjSubpillKind = subKind;
+        if (subText) {
+          this.hudObjSubpill.textContent = subText;
+          this.hudObjSubpill.className = `obj-subpill kind-${subKind}`;
+          this.hudObjSubpill.style.display = 'inline-flex';
+        } else {
+          this.hudObjSubpill.textContent = '';
+          this.hudObjSubpill.style.display = 'none';
+        }
+      }
+    }
+
+    if (this.hudMedalPop) {
+      const medalText =
+        this.currentScreen === 'playing' && !this.cinematicActive ? (v.activeMedal ?? '').trim() : '';
+      const medalVisible = medalText.length > 0;
+      if (!medalVisible) {
+        if (this.lastMedalVisible) {
+          this.lastMedalVisible = false;
+          this.lastMedalText = '';
+          this.hudMedalPop.classList.remove('visible');
+        }
+      } else {
+        const medalColor = v.activeMedalColor || '#38bdf8';
+        const comboMult = Math.max(1, Math.round(v.comboMultiplier ?? 1));
+        if (
+          !this.lastMedalVisible ||
+          medalText !== this.lastMedalText ||
+          medalColor !== this.lastMedalColor ||
+          comboMult !== this.lastMedalCombo
+        ) {
+          this.lastMedalVisible = true;
+          this.lastMedalText = medalText;
+          this.lastMedalColor = medalColor;
+          this.lastMedalCombo = comboMult;
+          this.hudMedalPop.style.setProperty('--medal-color', medalColor);
+          if (this.hudMedalLabel) {
+            this.hudMedalLabel.textContent = medalText;
+          }
+          if (this.hudMedalCombo) {
+            if (comboMult >= 2) {
+              this.hudMedalCombo.textContent = `${comboMult}× COMBO`;
+              this.hudMedalCombo.style.display = 'inline-block';
+            } else {
+              this.hudMedalCombo.textContent = '';
+              this.hudMedalCombo.style.display = 'none';
+            }
+          }
+          this.hudMedalPop.classList.add('visible');
+        }
+      }
+    }
+
     let objProg: number | null = options?.objectiveProgress ?? null;
     let objStyle: 'drives' | 'evac' | 'uplink' = options?.objectiveProgressStyle ?? 'drives';
     if (objProg === null) {
@@ -2481,6 +2773,11 @@ export class GameHUD {
       this.lastArmorNumStr = armNumStr;
       this.numArmor.textContent = armNumStr;
     }
+    const armorRegenOn = Boolean(player.armorRegenActive);
+    if (armorRegenOn !== this.lastArmorRegenActive) {
+      this.lastArmorRegenActive = armorRegenOn;
+      this.barArmor.classList.toggle('regen-active', armorRegenOn);
+    }
 
     const antVis = Boolean(director.modules.mod_symbiosis_surge);
     if (antVis !== this.lastAntigenVisible) {
@@ -2514,20 +2811,70 @@ export class GameHUD {
       const biochemOn = player.biochemSurgeTimer > 0;
       const pulseOn = player.tacticalPulseTimer > 0;
       const nvgOn = Boolean(player.nvgActive || pExt.elenaNvgActive);
+      const extMagOn = Boolean(player.gearBuffs?.ext_mag);
+      const scopeOn = Boolean(player.gearBuffs?.tac_scope);
+      const armorStockOn = Boolean(player.gearBuffs?.armor_stock);
+      const tacGripOn = Boolean(player.gearBuffs?.tac_grip);
+      const ocRaw = Math.max(v.overclockLevel ?? 0, player.weaponOverclockLevel ?? 0);
+      const ocLevel = ocRaw >= 2 ? 2 : ocRaw >= 1 ? 1 : 0;
+
+      let puLabel = v.activePowerUpLabel ?? '';
+      let puSecRaw = v.activePowerUpSec ?? 0;
+      if (!puLabel) {
+        const od = player.overdriveTimer ?? 0;
+        const dd = player.doubleDamageTimer ?? 0;
+        if (od > 0 && dd > 0) {
+          puLabel = '⚡ OVERDRIVE · 🔥 2× DMG';
+          puSecRaw = Math.max(od, dd);
+        } else if (od > 0) {
+          puLabel = '⚡ OVERDRIVE';
+          puSecRaw = od;
+        } else if (dd > 0) {
+          puLabel = '🔥 2× OVERCHARGE';
+          puSecRaw = dd;
+        }
+      }
+      const puSecInt = puLabel ? Math.max(1, Math.ceil(puSecRaw)) : 0;
+
       const mask =
         (surgeOn ? 1 : 0) |
         (breathOn ? 2 : 0) |
         (biochemOn ? 4 : 0) |
         (pulseOn ? 8 : 0) |
-        (nvgOn ? 16 : 0);
-      if (mask !== this.lastBuffMask) {
+        (nvgOn ? 16 : 0) |
+        (extMagOn ? 32 : 0) |
+        (scopeOn ? 64 : 0) |
+        (armorStockOn ? 128 : 0) |
+        (tacGripOn ? 256 : 0) |
+        ((ocLevel & 3) << 9);
+
+      if (
+        mask !== this.lastBuffMask ||
+        puLabel !== this.lastPowerUpLabel ||
+        puSecInt !== this.lastPowerUpSecInt
+      ) {
         this.lastBuffMask = mask;
+        this.lastPowerUpLabel = puLabel;
+        this.lastPowerUpSecInt = puSecInt;
         let html = '';
+        if (puLabel && puSecInt > 0) {
+          const puCls = puLabel.includes('OVERDRIVE') && !puLabel.includes('2×') ? ' overdrive' : '';
+          html += `<span class="buff-pill buff-powerup${puCls}">${escapeHtml(puLabel)} ${puSecInt}s</span>`;
+        }
+        if (ocLevel === 1) {
+          html += '<span class="buff-pill buff-overclock mk2">MK-II OVERCLOCK</span>';
+        } else if (ocLevel >= 2) {
+          html += '<span class="buff-pill buff-overclock mk3">MK-III OVERCLOCK</span>';
+        }
         if (surgeOn) html += '<span class="buff-pill buff-surge">SYMBIOSIS SURGE</span>';
         if (breathOn) html += '<span class="buff-pill buff-breath">STEADY BREATH</span>';
         if (biochemOn) html += '<span class="buff-pill buff-biochem">BIO-CHEM SURGE</span>';
         if (pulseOn) html += '<span class="buff-pill buff-pulse">TACTICAL PULSE</span>';
         if (nvgOn) html += '<span class="buff-pill buff-nvg">NVG VISOR</span>';
+        if (extMagOn) html += '<span class="buff-pill buff-gear buff-gear-mag">EXT MAG</span>';
+        if (scopeOn) html += '<span class="buff-pill buff-gear buff-gear-scope">SCOPE</span>';
+        if (armorStockOn) html += '<span class="buff-pill buff-gear buff-gear-armor">ARMOR+</span>';
+        if (tacGripOn) html += '<span class="buff-pill buff-gear buff-gear-grip">GRIP</span>';
         this.hudBuffs.innerHTML = html;
       }
     }
@@ -2544,7 +2891,10 @@ export class GameHUD {
       this.lastMagStr = magStr;
       this.hudMag.textContent = magStr;
     }
-    const isLowMag = wState.mag === 0 || (wSpec.magSize > 1 && wState.mag <= Math.max(2, Math.ceil(wSpec.magSize * 0.25)));
+    const effMagSize = player.getEffectiveMagSize(wSpec);
+    const effMaxReserve = player.getEffectiveMaxReserve(wSpec);
+    const isLowMag =
+      wState.mag === 0 || (effMagSize > 1 && wState.mag <= Math.max(2, Math.ceil(effMagSize * 0.25)));
     if (isLowMag !== this.lastLowAmmo) {
       this.lastLowAmmo = isLowMag;
       this.hudMag.classList.toggle('low-ammo', isLowMag);
@@ -2556,7 +2906,7 @@ export class GameHUD {
     }
 
     const totalAmmoNow = wState.mag + wState.reserve;
-    const maxAmmoCapacity = Math.max(1, wSpec.magSize + wSpec.maxReserve);
+    const maxAmmoCapacity = Math.max(1, effMagSize + effMaxReserve);
     const isPlayerLowAmmo =
       this.currentScreen === 'playing' &&
       !this.cinematicActive &&
@@ -2667,13 +3017,8 @@ export class GameHUD {
     this.setScopeVignette(this.currentScreen === 'playing' && !this.cinematicActive ? rawScope : 0);
     this.updateDamageRadarFromCombat(dt, player, pExt, options);
 
-    // Sync Elena NVG micro-label & dynamic SLIDE/CROUCH amber glow cleanly every frame (zero allocs)
+    // Sync Elena NVG micro-label (SLIDE/CROUCH glow is synced authoritatively in main.ts via input.touch.syncBadges)
     input.touch.setLightLabel(player.profile.id === 'elena');
-    const isMoving = Math.hypot(input.state.moveX, input.state.moveY) > 0.25;
-    input.touch.setSlideHint(
-      Boolean(input.state.sprint && isMoving && !isAds && !player.isSliding),
-      Boolean(input.state.crouch || player.isSliding)
-    );
 
     // 12. Ending & Game Over Modals (guaranteed Pointer Lock release!)
     this.showEndingModal(v.endingChoicesAvailable);

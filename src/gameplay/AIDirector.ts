@@ -5,6 +5,7 @@ import type { HumanClassId, ZombieCategoryId } from '../config/enemies';
 import { WEAPONS } from '../config/weapons';
 import type { AudioManager } from '../engine/AudioManager';
 import type { VFXPool } from '../engine/ObjectPool';
+import type { PhysicsWorld } from '../engine/PhysicsWorld';
 import type {
   ArenaData,
   ArenaId,
@@ -24,6 +25,20 @@ export type StoryModuleKey = keyof typeof storyData.modules;
 export type BranchingEndingId = 'cold_escape' | 'broadcast_truth' | 'scorched_earth';
 
 export type PickupKind = 'supply' | 'biodrive' | 'radiolog' | 'ammo' | 'medkit';
+
+export type CombatPowerUpKind = 'overdrive' | 'double_damage' | 'max_ammo_armor';
+
+export type KillMedalTier = 'double' | 'triple' | 'rampage' | 'headshot' | 'boss';
+
+export type SurvivorCalloutKind = 'killstreak' | 'boss' | 'lowhp' | 'breach';
+
+export interface PlayerKillInfo {
+  isHeadshot?: boolean;
+  isBoss?: boolean;
+  isSlideKill?: boolean;
+  victimName?: string;
+  victimFaction?: string;
+}
 
 export interface InteractablePrompt {
   id: string;
@@ -52,12 +67,23 @@ type VoiceAudioBridge = Omit<AudioManager, 'speakVoiceLine'> & {
   ) => void;
   stopVoice?: () => void;
   playRadioChirp?: (style?: 'comms' | 'aegis' | 'overwatch') => void;
+  playKillMedal?: (tier: KillMedalTier) => void;
+  playPowerUp?: () => void;
+  playOverclock?: () => void;
+  playSurvivorCallout?: (survivorId: string, kind: SurvivorCalloutKind) => void;
+  setMusicIntensity?: (level: number) => void;
 };
 
-type PlayerAmmoBridge = PlayerController & {
+type PlayerCombatBridge = PlayerController & {
   grantAmmoPack?: (fraction?: number, showToast?: boolean, toastLabel?: string) => void;
   topUpAmmoToMin?: (minRatio: number) => void;
   isLowAmmo?: boolean;
+  upgradeActiveWeaponOverclock?: () => 0 | 1 | 2;
+  grantPowerUp?: (kind: CombatPowerUpKind) => void;
+  grantArmorPlates?: (amount: number) => void;
+  weaponOverclockLevel?: number;
+  overdriveTimer?: number;
+  doubleDamageTimer?: number;
 };
 
 function normalizeSurvivorClipPrefix(survivorId: string): 'marcus' | 'elena' | 'leo' | 'talia' | 'jax' {
@@ -247,6 +273,8 @@ export interface PickupEntity {
   respawnTimer?: number;
   /** True for transient combat loot dropped by defeated enemies (recycled in-place at pool cap). */
   isEnemyDrop?: boolean;
+  /** Optional Combat Power-Up payload riding on a zero-extra-DC pooled 'supply' InstancedMesh slot. */
+  powerUpKind?: CombatPowerUpKind;
 }
 
 export interface DirectorStateView {
@@ -291,6 +319,18 @@ export interface DirectorStateView {
   victoryTitle: string;
   victorySummary: string;
   endingChoicesAvailable: boolean;
+  // Wave-2 Combat Medals, Weapon Overclock, Power-Ups, Adaptive Music & Mode Telemetry
+  comboMultiplier: number;
+  activeMedal: string;
+  activeMedalColor: string;
+  overclockLevel: 0 | 1 | 2;
+  overclockCost: number;
+  canOverclock: boolean;
+  activePowerUpLabel: string;
+  activePowerUpSec: number;
+  musicIntensity: number;
+  waveMutatorName: string;
+  flashpointName: string;
 }
 
 interface SharedPickupAssets {
@@ -303,27 +343,56 @@ interface SharedPickupAssets {
   convoyRingMat: THREE.MeshBasicMaterial;
 }
 
+interface WaveMutatorSpec {
+  name: string;
+  detail: string;
+  announcerClip: 'announcer_frenzy' | 'announcer_boss_wave' | null;
+  isFrenzy: boolean;
+  spawnWarden: boolean;
+  spawnSpecimen: boolean;
+  zPool: readonly ZombieCategoryId[];
+  hClasses: readonly HumanClassId[];
+  watchman: boolean;
+  zCount: number;
+}
+
 const EXTRACTION_DURATION_SEC =
   (storyData as { extractionDurationSec?: number }).extractionDurationSec ?? 45;
 const STORY_FINALE_EXTRACTION_DURATION_SEC = 45;
 const BLACKOUT_EXTRACTION_DURATION_SEC = 45;
+const SIEGE_EXFIL_DURATION_SEC = 30;
+const EXFIL_WINDOW_DURATION_SEC = 30.0;
 const UPLINK_DURATION_SEC =
   (storyData as { uplinkDurationSec?: number }).uplinkDurationSec ?? 35;
 const MAX_RADIO_ARCHIVE = 40;
 const ARMORY_CRATE_RESPAWN_SEC = 25.0;
+const ARMORY_OVERCLOCK_RADIUS = 3.2;
+const OVERCLOCK_COSTS: readonly [number, number] = [1500, 3500];
+const COMBO_WINDOW_SEC = 4.5;
+const MEDAL_DISPLAY_SEC = 2.6;
+const FLASHPOINT_INTERVAL_SEC = 55.0;
+const FLASHPOINT_CAPTURE_SEC = 10.0;
+const FLASHPOINT_CAPTURE_RADIUS = 12.0;
 const MAX_ACTIVE_ENEMY_AMMO_DROPS = 22;
 const MAX_ACTIVE_ENEMY_MEDKIT_DROPS = 12;
+const MAX_ACTIVE_POWERUP_DROPS = 8;
+const POWERUP_ROTATION: readonly CombatPowerUpKind[] = ['overdrive', 'double_damage', 'max_ammo_armor'];
+// Static zero-allocation spawn tables for per-frame director updates
+const SANDBOX_Z_TYPES: readonly ZombieCategoryId[] = ['shambler', 'sprinter', 'spitter', 'stalker', 'brute'];
+const SANDBOX_H_TYPES: readonly HumanClassId[] = ['trooper', 'breacher', 'shield'];
+const BLACKOUT_Z_TYPES: readonly ZombieCategoryId[] = ['stalker', 'stalker', 'sprinter', 'shambler', 'spitter'];
+const BLACKOUT_H_TYPES: readonly HumanClassId[] = ['breacher', 'breacher', 'trooper', 'shield'];
+const UPLINK_Z_TYPES: readonly ZombieCategoryId[] = ['sprinter', 'sprinter', 'stalker', 'spitter', 'brute'];
 // Strict Dual-Boss Extraction / Ending Climax minion caps (8Z + 4H + Specimen-0 + Commander Vance = 14 actors max -> <= 100 DC!)
 const MAX_ACTIVE_ZOMBIES_CLIMAX = 8;
 const MAX_ACTIVE_HUMANS_CLIMAX = 4;
 
 /**
  * Adaptive Halo-Campaign + Arcade AI Director orchestrating:
- * - Finite 3-Chapter Halo-style Story Campaign (Chapter 1 Ward 5 -> Chapter 2 Sector 7 -> Chapter 3 Sektor-9)
- * - Dedicated Arcade Modes (Endless Siege, Crossfire Warzone + Free-Roam Transit, Blackout Containment, Scavenge & Extraction)
- * - Live zero-alloc 3D Objective Waypoints (`getActiveWaypoint`) & Milestone Banners (`onMilestoneBanner`)
- * - Interactive world Terminals, Breakers, Signal Jammers, Relays, Helipad Extraction Flare, and Illuminated East Transit Gates
- * - Guaranteed Purge Corps ammo drops, adaptive Infected drops, 25s respawning Armory Ammo Crates & Edge Neural TTS voice cues.
+ * - Finite 3-Chapter Halo-style Story Campaign (Ward 5 -> Sector 7 -> Sektor-9) with Vance PA hijacks & 6 unique Voss logs
+ * - 5 Distinct Replayable Modes (Story Campaign, Survival Overdrive, Faction Warzone, Blackout Hunt, Extraction Heist)
+ * - Combat Power-Ups (Overdrive / 2x Damage / Max Ammo & Armor), Armory Armor Plates & MK-II/MK-III Weapon Overclock
+ * - Live Killstreak / Combo Medal Engine, Adaptive Combat Music Intensity & Zero-Alloc 3D Waypoints.
  */
 export class AIDirector {
   public mode: GameModeId = 'story_campaign';
@@ -353,6 +422,7 @@ export class AIDirector {
   private factions: FactionMatrix;
   private audio: VoiceAudioBridge;
   private vfx: VFXPool;
+  private physics: PhysicsWorld | null = null;
 
   private sharedAssets: SharedPickupAssets | null = null;
   private convoyBeaconGroup: THREE.Group | null = null;
@@ -362,6 +432,9 @@ export class AIDirector {
   private phaseTimer = 0;
   private waveInitialTotal = 8;
   private waveSpawning = false;
+  private lastHostileCount = 0;
+  private hostileStallTimer = 0;
+  private crossfireClashTimer = 2.0;
   private runGeneration = 0;
   private bossSpawned = false;
   private wardenSpawned = false;
@@ -375,7 +448,36 @@ export class AIDirector {
   private crateDropCounter = 0;
   private waveSupplyCounter = 0;
   private enemyDropCounter = 0;
+  private powerUpDropCounter = 0;
   private readonly lootDroppedIds = new Set<string>();
+  private readonly hvtAgentIds = new Set<string>();
+
+  // Killstreak / Combo Medal Engine state (zero per-frame alloc)
+  private comboCount = 0;
+  private comboTimer = 0;
+  private killStreak = 0;
+  private activeMedalTimer = 0;
+  private lastCallbackKillSec = -10;
+  private lastKillMergedExternal = false;
+  private lastKillCalloutSec = -20;
+
+  // Armory Overclock local fallback tier (synced with PlayerController.weaponOverclockLevel when present)
+  private overclockLevelFallback: 0 | 1 | 2 = 0;
+
+  // Endless Siege ("Survival Overdrive") Exfil Window & Mutator state (Waves 5, 10, 15...)
+  private exfilWindowActive = false;
+  private exfilWindowTimer = 0;
+  private siegeExfilActive = false;
+  private activeWaveIsFrenzy = false;
+
+  // Crossfire Warzone ("Faction Warzone") Rotating Contested Flashpoint state
+  private flashpointActive = false;
+  private flashpointCaptured = false;
+  private flashpointIndex = 0;
+  private flashpointRotateTimer = 5.0;
+  private flashpointCaptureProgress = 0;
+  private flashpointPulseTimer = 0;
+  private readonly _flashpointPos = new THREE.Vector3();
 
   // Multi-chapter finite Halo campaign, transit gate & personalized narrative state
   private storyStage2Spawned = false;
@@ -399,10 +501,13 @@ export class AIDirector {
   // Scorched Earth boss-elimination state
   private scorchedSpecimenSpawned = false;
   private scorchedWardenSpawned = false;
+  private scorchedSpecimenSpawning = false;
+  private scorchedWardenSpawning = false;
   private scorchedRetryTimer = 0;
 
   // Zero-allocation scratch vectors, interactable prompt, active 3D waypoint & InstancedMesh pickup transform buffers
   private readonly _spawnPos = new THREE.Vector3();
+  private readonly _clashMid = new THREE.Vector3();
   private readonly _dropPos = new THREE.Vector3();
   private readonly _flareOrigin = new THREE.Vector3();
   private readonly _flareVel = new THREE.Vector3();
@@ -467,6 +572,19 @@ export class AIDirector {
     this.zombies.onZombieKilled = (spec, killerFaction) => {
       if (killerFaction === 'PLAYER_IMMUNE') {
         this.view.score += spec.scoreValue;
+        const p = this.lastPlayerRef;
+        const isHeadshot = Boolean(p && (p.lastHitKind === 'headkill' || p.hitMarkerHeadshot));
+        const isSlideKill = Boolean(p && p.isSliding);
+        this.recordPlayerKillInternal(
+          {
+            isBoss: Boolean(spec.isBoss),
+            isHeadshot,
+            isSlideKill,
+            victimName: spec.name,
+            victimFaction: 'INFECTED'
+          },
+          'callback'
+        );
       } else {
         this.view.score += Math.round(spec.scoreValue * 0.35); // Crossfire tactical assist bonus!
       }
@@ -478,6 +596,19 @@ export class AIDirector {
     this.humans.onHumanKilled = (spec, killerFaction) => {
       if (killerFaction === 'PLAYER_IMMUNE') {
         this.view.score += spec.scoreValue;
+        const p = this.lastPlayerRef;
+        const isHeadshot = Boolean(p && (p.lastHitKind === 'headkill' || p.hitMarkerHeadshot));
+        const isSlideKill = Boolean(p && p.isSliding);
+        this.recordPlayerKillInternal(
+          {
+            isBoss: Boolean(spec.isBoss),
+            isHeadshot,
+            isSlideKill,
+            victimName: spec.name,
+            victimFaction: 'PURGE_CORPS'
+          },
+          'callback'
+        );
       } else {
         this.view.score += Math.round(spec.scoreValue * 0.35);
       }
@@ -507,10 +638,8 @@ export class AIDirector {
         if (climax && nonBossZ >= MAX_ACTIVE_ZOMBIES_CLIMAX) break;
         nonBossZ++;
         const ang = (i / summonCount) * Math.PI * 2;
-        const sx = this.clampX(bossPos.x + Math.cos(ang) * 4.5);
-        const sz = this.clampZ(bossPos.z + Math.sin(ang) * 4.5);
-        const sy = this.arena.getGroundHeight(sx, sz);
-        void this.zombies.spawn('sprinter', new THREE.Vector3(sx, sy, sz), true);
+        const clearPos = this.sampleClearRadialSpawn(bossPos.x, bossPos.z, 4.5, ang).clone();
+        void this.zombies.spawn('sprinter', clearPos, true);
       }
     };
 
@@ -572,9 +701,9 @@ export class AIDirector {
       wave: 1,
       waveNumber: 1,
       score: 0,
-      objectiveTitle: `${this.arena.name} — CROSSFIRE`,
-      objectiveDetail: 'Lure Infected swarms into Purge Corps barricades.',
-      objectiveText: 'CROSSFIRE SANDBOX',
+      objectiveTitle: `${this.arena.name} — FACTION WARZONE`,
+      objectiveDetail: 'Lure Infected swarms into Purge Corps barricades and capture Contested Flashpoints.',
+      objectiveText: 'FACTION WARZONE',
       objectiveProgress: 0,
       bioDrivesCollected: 0,
       bioDrivesTotal: Math.max(1, Math.min(3, this.arena.bioDrivePoints.length || 3)),
@@ -606,8 +735,23 @@ export class AIDirector {
       victory: false,
       victoryTitle: '',
       victorySummary: '',
-      endingChoicesAvailable: false
+      endingChoicesAvailable: false,
+      comboMultiplier: 1,
+      activeMedal: '',
+      activeMedalColor: '#38bdf8',
+      overclockLevel: 0,
+      overclockCost: OVERCLOCK_COSTS[0],
+      canOverclock: false,
+      activePowerUpLabel: '',
+      activePowerUpSec: 0,
+      musicIntensity: 0.15,
+      waveMutatorName: '',
+      flashpointName: ''
     };
+  }
+
+  public setPhysics(physics: PhysicsWorld): void {
+    this.physics = physics;
   }
 
   /**
@@ -679,17 +823,69 @@ export class AIDirector {
     return THREE.MathUtils.clamp(z, this.arena.bounds.minZ + 2.0, this.arena.bounds.maxZ - 2.0);
   }
 
+  private isSpawnBlocked(x: number, y: number, z: number, radius = 0.72): boolean {
+    const phys = this.physics as
+      | (PhysicsWorld & {
+          isCircleBlocked?: (
+            x: number,
+            y: number,
+            z: number,
+            radius: number,
+            ignoreWaistHigh?: boolean
+          ) => boolean;
+        })
+      | null;
+    return Boolean(phys?.isCircleBlocked?.(x, y, z, radius, false));
+  }
+
+  private sampleClearJitteredSpawn(baseX: number, baseZ: number, jitter: number): THREE.Vector3 {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const x = this.clampX(baseX + (Math.random() - 0.5) * jitter * 2);
+      const z = this.clampZ(baseZ + (Math.random() - 0.5) * jitter * 2);
+      const y = this.arena.getGroundHeight(x, z);
+      if (!this.isSpawnBlocked(x, y, z, 0.72)) {
+        this._spawnPos.set(x, y, z);
+        return this._spawnPos;
+      }
+    }
+    const bx = this.clampX(baseX);
+    const bz = this.clampZ(baseZ);
+    const by = this.arena.getGroundHeight(bx, bz);
+    this._spawnPos.set(bx, by, bz);
+    return this._spawnPos;
+  }
+
+  private sampleClearRadialSpawn(
+    centerX: number,
+    centerZ: number,
+    radius: number,
+    preferredAngle: number
+  ): THREE.Vector3 {
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const ang = attempt === 0 ? preferredAngle : Math.random() * Math.PI * 2;
+      const dist = attempt === 0 ? radius : radius * (0.45 + Math.random() * 0.75);
+      const x = this.clampX(centerX + Math.cos(ang) * dist);
+      const z = this.clampZ(centerZ + Math.sin(ang) * dist);
+      const y = this.arena.getGroundHeight(x, z);
+      if (!this.isSpawnBlocked(x, y, z, 0.72)) {
+        this._spawnPos.set(x, y, z);
+        return this._spawnPos;
+      }
+    }
+    const bx = this.clampX(centerX);
+    const bz = this.clampZ(centerZ);
+    const by = this.arena.getGroundHeight(bx, bz);
+    this._spawnPos.set(bx, by, bz);
+    return this._spawnPos;
+  }
+
   private pickSafeZombieSpawn(index?: number, jitter = 6): THREE.Vector3 {
     const list = this.arena.zombieSpawns;
     const base =
       list.length > 0
         ? list[index !== undefined ? index % list.length : Math.floor(Math.random() * list.length)]
         : this.arena.playerSpawn;
-    const x = this.clampX(base.x + (Math.random() - 0.5) * jitter * 2);
-    const z = this.clampZ(base.z + (Math.random() - 0.5) * jitter * 2);
-    const y = this.arena.getGroundHeight(x, z);
-    this._spawnPos.set(x, y, z);
-    return this._spawnPos;
+    return this.sampleClearJitteredSpawn(base.x, base.z, jitter);
   }
 
   private pickSafeHumanSpawn(index?: number, jitter = 5): THREE.Vector3 {
@@ -698,11 +894,7 @@ export class AIDirector {
       list.length > 0
         ? list[index !== undefined ? index % list.length : Math.floor(Math.random() * list.length)]
         : this.arena.helipadCenter;
-    const x = this.clampX(base.x + (Math.random() - 0.5) * jitter * 2);
-    const z = this.clampZ(base.z + (Math.random() - 0.5) * jitter * 2);
-    const y = this.arena.getGroundHeight(x, z);
-    this._spawnPos.set(x, y, z);
-    return this._spawnPos;
+    return this.sampleClearJitteredSpawn(base.x, base.z, jitter);
   }
 
   private pickConvoyPosition(): THREE.Vector3 {
@@ -795,7 +987,7 @@ export class AIDirector {
 
   private isPlayerLowAmmo(player: PlayerController | null): boolean {
     if (!player) return false;
-    const bridge = player as PlayerAmmoBridge;
+    const bridge = player as PlayerCombatBridge;
     if (typeof bridge.isLowAmmo === 'boolean') {
       return bridge.isLowAmmo;
     }
@@ -807,7 +999,7 @@ export class AIDirector {
   }
 
   private topUpPlayerAmmo(minRatio = 0.75): void {
-    const p = this.lastPlayerRef as PlayerAmmoBridge | null;
+    const p = this.lastPlayerRef as PlayerCombatBridge | null;
     if (!p) return;
     if (typeof p.topUpAmmoToMin === 'function') {
       p.topUpAmmoToMin(minRatio);
@@ -821,6 +1013,211 @@ export class AIDirector {
       if (w.reserve < minRes) w.reserve = minRes;
       if (w.mag < spec.magSize) w.mag = spec.magSize;
     }
+  }
+
+  /**
+   * Public Killstreak / Combo Medal Engine entry point (callable externally from PlayerController.onCombatKill
+   * or fed automatically from enemy death callbacks with zero double-counting).
+   */
+  public recordPlayerKill(info?: PlayerKillInfo): void {
+    this.recordPlayerKillInternal(info ?? {}, 'external');
+  }
+
+  private recordPlayerKillInternal(info: PlayerKillInfo, source: 'callback' | 'external'): void {
+    const isBoss = Boolean(info.isBoss);
+    const isHeadshot = Boolean(info.isHeadshot);
+    const isSlideKill = Boolean(info.isSlideKill);
+
+    if (source === 'external' && Math.abs(this.elapsedSec - this.lastCallbackKillSec) < 0.025 && !this.lastKillMergedExternal) {
+      // Same kill already counted synchronously via onZombieKilled/onHumanKilled; only enrich special medals if needed.
+      this.lastKillMergedExternal = true;
+      if (!this.view.activeMedal || this.comboCount === 1) {
+        if (isBoss) {
+          this.awardMedal('BOSS SLAYER', '#ef4444', 'boss', 'boss');
+        } else if (isSlideKill && this.view.activeMedal !== 'SLIDE KILL') {
+          this.awardMedal('SLIDE KILL', '#22d3ee', 'double', null);
+        } else if (isHeadshot && !this.view.activeMedal) {
+          this.awardMedal('DEADEYE', '#fbbf24', 'headshot', null);
+        }
+      }
+      return;
+    }
+
+    if (source === 'callback') {
+      this.lastCallbackKillSec = this.elapsedSec;
+      this.lastKillMergedExternal = false;
+    }
+
+    this.killStreak++;
+    if (this.comboTimer > 0) {
+      this.comboCount++;
+    } else {
+      this.comboCount = 1;
+    }
+    this.comboTimer = COMBO_WINDOW_SEC;
+    const mult = Math.min(5, Math.max(1, this.comboCount));
+    this.view.comboMultiplier = mult;
+    if (mult >= 2) {
+      this.view.score += 25 * (mult - 1);
+    }
+
+    if (isBoss) {
+      this.awardMedal('BOSS SLAYER', '#ef4444', 'boss', 'boss');
+    } else if (this.comboCount >= 8 || (this.killStreak >= 8 && this.killStreak % 8 === 0)) {
+      this.awardMedal('UNSTOPPABLE 8×', '#f43f5e', 'rampage', 'killstreak');
+    } else if (this.comboCount === 5 || (this.killStreak >= 5 && this.killStreak % 5 === 0 && this.comboCount < 5)) {
+      this.awardMedal('RAMPAGE 5×', '#f97316', 'rampage', 'killstreak');
+    } else if (this.comboCount >= 4) {
+      this.awardMedal('MULTI-KILL', '#a855f7', 'triple', null);
+    } else if (this.comboCount === 3) {
+      this.awardMedal('TRIPLE KILL', '#f59e0b', 'triple', null);
+    } else if (this.comboCount === 2) {
+      this.awardMedal('DOUBLE KILL', '#38bdf8', 'double', null);
+    } else if (isSlideKill) {
+      this.awardMedal('SLIDE KILL', '#22d3ee', 'double', null);
+    } else if (isHeadshot) {
+      this.awardMedal('DEADEYE', '#fbbf24', 'headshot', null);
+    }
+  }
+
+  private awardMedal(
+    label: string,
+    color: string,
+    tier: KillMedalTier,
+    callout: 'killstreak' | 'boss' | null
+  ): void {
+    this.view.activeMedal = label;
+    this.view.activeMedalColor = color;
+    this.activeMedalTimer = MEDAL_DISPLAY_SEC;
+    this.audio.playKillMedal?.(tier);
+
+    if (callout && (callout === 'boss' || this.elapsedSec - this.lastKillCalloutSec >= 10.0)) {
+      this.lastKillCalloutSec = this.elapsedSec;
+      this.audio.playSurvivorCallout?.(this.activeSurvivorId, callout);
+    }
+  }
+
+  private getPlayerOverclockLevel(player: PlayerController | null): 0 | 1 | 2 {
+    const raw = (player as PlayerCombatBridge | null)?.weaponOverclockLevel ?? this.overclockLevelFallback;
+    if (raw >= 2) return 2;
+    if (raw >= 1) return 1;
+    return 0;
+  }
+
+  private getOverclockCost(level: 0 | 1 | 2): number {
+    if (level === 0) return OVERCLOCK_COSTS[0];
+    if (level === 1) return OVERCLOCK_COSTS[1];
+    return 0;
+  }
+
+  private findNearbyArmoryCrate(playerPos: THREE.Vector3): PickupEntity | null {
+    let best: PickupEntity | null = null;
+    let bestDistSq = ARMORY_OVERCLOCK_RADIUS * ARMORY_OVERCLOCK_RADIUS;
+    for (let i = 0; i < this.pickups.length; i++) {
+      const p = this.pickups[i];
+      if (!p.isArmoryCrate) continue;
+      if (Math.abs(p.baseY - playerPos.y) > 2.4) continue;
+      const dx = p.pos.x - playerPos.x;
+      const dz = p.pos.z - playerPos.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq <= bestDistSq) {
+        bestDistSq = dSq;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Armory Weapon Overclock station ([E] / Interact within 3.2m of any Armory Crate):
+   * Deducts 1500 pts (MK-II) or 3500 pts (MK-III), calls player.upgradeActiveWeaponOverclock(),
+   * fires overclock SFX, shockwave ring & milestone banner!
+   */
+  public tryOverclockAtArmory(player?: PlayerController): boolean {
+    const targetPlayer = player ?? this.lastPlayerRef;
+    if (!targetPlayer || !targetPlayer.alive) return false;
+    const crate = this.findNearbyArmoryCrate(targetPlayer.position);
+    if (!crate) return false;
+
+    const currentLevel = this.getPlayerOverclockLevel(targetPlayer);
+    if (currentLevel >= 2) return false;
+    const cost = this.getOverclockCost(currentLevel);
+    if (this.view.score < cost) return false;
+
+    const pBridge = targetPlayer as PlayerCombatBridge;
+    this.view.score -= cost;
+    const upgradedTier: 0 | 1 | 2 =
+      typeof pBridge.upgradeActiveWeaponOverclock === 'function'
+        ? pBridge.upgradeActiveWeaponOverclock()
+        : ((Math.min(2, currentLevel + 1) as 0 | 1 | 2));
+    this.overclockLevelFallback = upgradedTier;
+    this.view.overclockLevel = upgradedTier;
+    this.view.overclockCost = this.getOverclockCost(upgradedTier);
+    this.view.canOverclock = upgradedTier < 2 && this.view.score >= this.view.overclockCost;
+
+    if (typeof this.audio.playOverclock === 'function') {
+      this.audio.playOverclock();
+    } else {
+      this.audio.playPickup();
+    }
+    const tierLabel = upgradedTier >= 2 ? 'WEAPON OVERCLOCK MK-III' : 'WEAPON OVERCLOCK MK-II';
+    const fxHex = upgradedTier >= 2 ? 0xf59e0b : 0x38bdf8;
+    const bannerAccent = upgradedTier >= 2 ? '#f59e0b' : '#38bdf8';
+    this.vfx.spawnShockwaveRing(crate.pos, 7.0, fxHex, 0.72);
+    this.vfx.spawnBurst(crate.pos, fxHex, 14, 4.8, 1.0);
+    this.fireMilestoneBanner('ARMORY OVERCLOCK', tierLabel, bannerAccent);
+    targetPlayer.onStatusToast?.(`⚡ ${tierLabel} ONLINE (-${cost} PTS)`);
+    return true;
+  }
+
+  /**
+   * Spawns a Combat Power-Up ('overdrive' | 'double_damage' | 'max_ammo_armor')
+   * reusing our pooled 'supply' InstancedMesh slots (ZERO extra draw calls!).
+   */
+  public spawnPowerUpDrop(worldPos: THREE.Vector3, explicitKind?: CombatPowerUpKind): PickupEntity {
+    this.getOrCreateSharedAssets();
+    const kind: CombatPowerUpKind =
+      explicitKind ?? POWERUP_ROTATION[this.powerUpDropCounter % POWERUP_ROTATION.length];
+    this.powerUpDropCounter++;
+
+    const x = this.clampX(worldPos.x);
+    const z = this.clampZ(worldPos.z);
+    const baseY = this.arena.getGroundHeight(x, z);
+
+    let recycleSlot: PickupEntity | null = null;
+    let oldestActiveSlot: PickupEntity | null = null;
+    let activeCount = 0;
+    for (let i = 0; i < this.pickups.length; i++) {
+      const p = this.pickups[i];
+      if (!p.powerUpKind) continue;
+      if (p.collected) {
+        if (!recycleSlot) recycleSlot = p;
+      } else {
+        activeCount++;
+        if (!oldestActiveSlot) oldestActiveSlot = p;
+      }
+    }
+
+    const target = recycleSlot ?? (activeCount >= MAX_ACTIVE_POWERUP_DROPS ? oldestActiveSlot : null);
+    let ent: PickupEntity;
+    if (target) {
+      target.pos.set(x, baseY, z);
+      target.baseY = baseY;
+      target.collected = false;
+      target.powerUpKind = kind;
+      target.phase = this.powerUpDropCounter * 1.1;
+      ent = target;
+    } else {
+      this._dropPos.set(x, baseY, z);
+      ent = this.createPickup('supply', this._dropPos, `powerup_${kind}_${this.powerUpDropCounter}`);
+      ent.isEnemyDrop = true;
+      ent.powerUpKind = kind;
+    }
+
+    const ringColor = kind === 'overdrive' ? 0x38bdf8 : kind === 'double_damage' ? 0xf97316 : 0x34d399;
+    this.vfx.spawnShockwaveRing(ent.pos, 4.2, ringColor, 0.6);
+    this.syncPickupInstances(this.elapsedSec);
+    return ent;
   }
 
   /**
@@ -840,7 +1237,7 @@ export class AIDirector {
     let activeCount = 0;
     for (let i = 0; i < this.pickups.length; i++) {
       const p = this.pickups[i];
-      if (!p.isEnemyDrop || p.kind !== kind) continue;
+      if (!p.isEnemyDrop || p.kind !== kind || p.powerUpKind) continue;
       if (p.collected) {
         if (!recycleSlot) recycleSlot = p;
       } else {
@@ -864,8 +1261,8 @@ export class AIDirector {
   }
 
   /**
-   * 100% of killed Purge Corps soldiers drop a glowing yellow AMMO PACK at their exact death spot
-   * (Commander Vance also drops a bonus Trauma Medkit!).
+   * 100% of killed Purge Corps soldiers drop a glowing yellow AMMO PACK at their exact death spot.
+   * Commander Vance & HVT Shield defenders drop guaranteed Combat Power-Ups; Shield Enforcers drop ~55%!
    */
   private processNewlyDeadHumans(): void {
     const list = this.humans.agents;
@@ -874,16 +1271,33 @@ export class AIDirector {
       if (a.alive || a.deathTimer <= 0 || this.lootDroppedIds.has(a.id)) continue;
       this.lootDroppedIds.add(a.id);
       this.spawnEnemyDrop('ammo', a.position);
+
+      const isHvt = this.hvtAgentIds.has(a.id);
+      if (isHvt) {
+        this.hvtAgentIds.delete(a.id);
+        this.view.score += 300;
+        this._dropPos.set(a.position.x + 0.9, a.position.y, a.position.z);
+        this.spawnPowerUpDrop(this._dropPos);
+        this.fireMilestoneBanner('HVT GUARD ELIMINATED', '+300 BOUNTY · POWER-UP DROPPED', '#22d3ee');
+        continue;
+      }
+
       if (a.spec.isBoss) {
         this._dropPos.set(a.position.x + 0.95, a.position.y, a.position.z);
         this.spawnEnemyDrop('medkit', this._dropPos);
+        this._dropPos.set(a.position.x - 0.95, a.position.y, a.position.z);
+        this.spawnPowerUpDrop(this._dropPos);
+      } else if (a.spec.id === 'shield' && Math.random() < 0.55) {
+        this._dropPos.set(a.position.x + 0.85, a.position.y, a.position.z);
+        this.spawnPowerUpDrop(this._dropPos);
       }
     }
   }
 
   /**
    * Infected drop rules:
-   * - 100% for Armored Brutes, Bio-Spitters, and Specimen-0 (Boss drops BOTH Ammo + Medkit!)
+   * - 100% for Armored Brutes, Bio-Spitters, and Specimen-0 (Boss drops Ammo + Medkit + Combat Power-Up!)
+   * - HVT Brute guards drop guaranteed Power-Up + 300 bounty; standard Brutes drop ~55% Combat Power-Up!
    * - 85% for standard Infected whenever player is low on ammo (35% otherwise)
    */
   private processNewlyDeadZombies(): void {
@@ -897,10 +1311,23 @@ export class AIDirector {
       if (a.alive || a.deathTimer <= 0 || this.lootDroppedIds.has(a.id)) continue;
       this.lootDroppedIds.add(a.id);
 
+      const isHvt = this.hvtAgentIds.has(a.id);
+      if (isHvt) {
+        this.hvtAgentIds.delete(a.id);
+        this.view.score += 300;
+        this.spawnEnemyDrop('ammo', a.position);
+        this._dropPos.set(a.position.x + 0.95, a.position.y, a.position.z);
+        this.spawnPowerUpDrop(this._dropPos);
+        this.fireMilestoneBanner('HVT GUARD ELIMINATED', '+300 BOUNTY · POWER-UP DROPPED', '#22d3ee');
+        continue;
+      }
+
       if (a.spec.isBoss) {
         this.spawnEnemyDrop('ammo', a.position);
         this._dropPos.set(a.position.x + 1.0, a.position.y, a.position.z);
         this.spawnEnemyDrop('medkit', this._dropPos);
+        this._dropPos.set(a.position.x - 1.0, a.position.y, a.position.z);
+        this.spawnPowerUpDrop(this._dropPos);
         continue;
       }
 
@@ -920,12 +1347,18 @@ export class AIDirector {
           : 'medkit';
         this.spawnEnemyDrop(dropKind, a.position);
       }
+
+      if (a.spec.id === 'brute' && Math.random() < 0.55) {
+        this._dropPos.set(a.position.x + 0.85, a.position.y, a.position.z);
+        this.spawnPowerUpDrop(this._dropPos);
+      }
     }
   }
 
   /**
    * Spawns 2 permanent glowing Armory Ammo Resupply Crates (near Player Spawn Annex & Central Hub)
-   * on EVERY arena and EVERY mode; each restocks automatically 25s after pickup in simulation time.
+   * on EVERY arena and EVERY mode; each restocks automatically 25s after pickup in simulation time
+   * and doubles as an Armory Weapon Overclock station ([E] MK-II / MK-III).
    */
   private spawnArenaArmoryCrates(): void {
     let coords: Array<[number, number]>;
@@ -963,10 +1396,14 @@ export class AIDirector {
   public reset(): void {
     this.runGeneration++;
     this.waveSpawning = false;
+    this.lastHostileCount = 0;
+    this.hostileStallTimer = 0;
+    this.crossfireClashTimer = 2.0;
     this.clearAllTimers();
     this.audio.stopVoice?.();
     this.clearPickups();
     this.lootDroppedIds.clear();
+    this.hvtAgentIds.clear();
     this.setConvoyBeaconVisible(false);
     this.convoySprinters.length = 0;
     this.convoySprintersSpawned = false;
@@ -986,6 +1423,8 @@ export class AIDirector {
     this.finaleCountdownBannerFired = false;
     this.scorchedSpecimenSpawned = false;
     this.scorchedWardenSpawned = false;
+    this.scorchedSpecimenSpawning = false;
+    this.scorchedWardenSpawning = false;
     this.scorchedRetryTimer = 0;
     this.midChapterBeatPlayed = false;
     this.transitRequested = false;
@@ -993,9 +1432,38 @@ export class AIDirector {
     this.endingCutscenePlaying = false;
     this.currentZone = null;
     this.activeRadioTimer = 0;
+    this.comboCount = 0;
+    this.comboTimer = 0;
+    this.killStreak = 0;
+    this.activeMedalTimer = 0;
+    this.lastCallbackKillSec = -10;
+    this.lastKillMergedExternal = false;
+    this.lastKillCalloutSec = -20;
+    this.overclockLevelFallback = 0;
+    this.exfilWindowActive = false;
+    this.exfilWindowTimer = 0;
+    this.siegeExfilActive = false;
+    this.activeWaveIsFrenzy = false;
+    this.flashpointActive = false;
+    this.flashpointCaptured = false;
+    this.flashpointIndex = 0;
+    this.flashpointRotateTimer = 5.0;
+    this.flashpointCaptureProgress = 0;
+    this.flashpointPulseTimer = 0;
     if (this.view) {
       this.view.activeRadioMessage = null;
+      this.view.comboMultiplier = 1;
+      this.view.activeMedal = '';
+      this.view.overclockLevel = 0;
+      this.view.overclockCost = OVERCLOCK_COSTS[0];
+      this.view.canOverclock = false;
+      this.view.activePowerUpLabel = '';
+      this.view.activePowerUpSec = 0;
+      this.view.musicIntensity = 0.15;
+      this.view.waveMutatorName = '';
+      this.view.flashpointName = '';
     }
+    this.audio.setMusicIntensity?.(0.15);
     this.spawnTimer = 0.8;
     this.phaseTimer = 0;
     this.elapsedSec = 0;
@@ -1345,8 +1813,18 @@ export class AIDirector {
       return null;
     }
 
-    // 8. Crossfire Warzone Free-Roam — show open East Transit Gate waypoint
+    // 8. Crossfire Warzone ("Faction Warzone") — active Contested Flashpoint OR open East Transit Gate
     if (this.mode === 'crossfire_sandbox') {
+      if (this.flashpointActive && !this.flashpointCaptured && this.view.flashpointName) {
+        return this.setActiveWaypoint(
+          this._flashpointPos.x,
+          this._flashpointPos.y + 1.6,
+          this._flashpointPos.z,
+          `FLASHPOINT: ${this.view.flashpointName}`,
+          'lz',
+          '#f59e0b'
+        );
+      }
       const gate = this.arena.transitGate;
       if (gate && gate.unlocked && gate.targetArenaId) {
         const nextTag =
@@ -1367,14 +1845,25 @@ export class AIDirector {
       return null;
     }
 
-    // 9. Endless Siege — highlight active Apex Boss if present
+    // 9. Endless Siege ("Survival Overdrive") — Exfil Window Helipad OR active Apex Boss
+    if (this.mode === 'endless_siege' && this.exfilWindowActive) {
+      const hc = this.arena.helipadCenter;
+      return this.setActiveWaypoint(
+        hc.x,
+        hc.y + 1.4,
+        hc.z,
+        `EXFIL WINDOW (${Math.ceil(this.exfilWindowTimer)}s)`,
+        'lz',
+        '#34d399'
+      );
+    }
     return this.findNearestAliveBossWaypoint(playerPos);
   }
 
   /**
    * Zero-allocation contextual interactable probe for HUD prompt & `[E] / TAP INTERACT`.
    * Checks unactivated Terminals/Breakers/Jammers/Relays (including height clearance for Sektor-9 catwalks!),
-   * ready Helipad Extraction Flares, and unlocked East Sector Transit Gates.
+   * ready Helipad Extraction/Exfil Flares, unlocked East Sector Transit Gates, and Armory Weapon Overclock crates.
    */
   public getNearbyInteractable(playerPos: THREE.Vector3): InteractablePrompt | null {
     if (this.view.victory || this.endingCutscenePlaying) return null;
@@ -1415,7 +1904,10 @@ export class AIDirector {
         const dSq = dx * dx + dz * dz;
         if (dSq <= 13.0 * 13.0) {
           this._nearbyPrompt.id = 'helipad_flare';
-          this._nearbyPrompt.label = 'IGNITE EXTRACTION FLARE';
+          this._nearbyPrompt.label =
+            this.mode === 'endless_siege' && this.exfilWindowActive
+              ? 'IGNITE EXFIL FLARE (30s)'
+              : 'IGNITE EXTRACTION FLARE';
           this._nearbyPrompt.kind = 'terminal';
           this._nearbyPrompt.distance = Math.sqrt(dSq);
           return this._nearbyPrompt;
@@ -1440,12 +1932,32 @@ export class AIDirector {
       }
     }
 
+    // Armory Weapon Overclock station ([E] within 3.2m of Armory Crate with weaponOverclockLevel < 2 & score >= cost)
+    const crate = this.findNearbyArmoryCrate(playerPos);
+    if (crate) {
+      const ocLevel = this.getPlayerOverclockLevel(this.lastPlayerRef);
+      const ocCost = this.getOverclockCost(ocLevel);
+      if (ocLevel < 2 && this.view.score >= ocCost) {
+        const dx = crate.pos.x - playerPos.x;
+        const dz = crate.pos.z - playerPos.z;
+        this._nearbyPrompt.id = 'ARMORY_OVERCLOCK';
+        this._nearbyPrompt.label =
+          ocLevel === 0
+            ? `OVERCLOCK WEAPON MK-II (${ocCost} PTS)`
+            : `OVERCLOCK WEAPON MK-III (${ocCost} PTS)`;
+        this._nearbyPrompt.kind = 'terminal';
+        this._nearbyPrompt.distance = Math.hypot(dx, dz);
+        return this._nearbyPrompt;
+      }
+    }
+
     return null;
   }
 
   /**
    * Executes contextual world interaction at `playerPos` (activates nearby Terminal/Breaker/Jammer/Relay,
-   * ignites ready Helipad Extraction Flare, OR triggers transition through an unlocked East Sector Transit Gate).
+   * ignites ready Helipad Extraction/Exfil Flare, overclocks weapon at Armory Crate,
+   * OR triggers transition through an unlocked East Sector Transit Gate).
    */
   public interactAt(playerPos: THREE.Vector3, player?: PlayerController): boolean {
     const prompt = this.getNearbyInteractable(playerPos);
@@ -1453,6 +1965,10 @@ export class AIDirector {
 
     if (prompt.kind === 'gate') {
       return this.requestTransitThroughGate();
+    }
+
+    if (prompt.id === 'ARMORY_OVERCLOCK') {
+      return this.tryOverclockAtArmory(player ?? this.lastPlayerRef ?? undefined);
     }
 
     if (prompt.id === 'helipad_flare') {
@@ -1501,6 +2017,16 @@ export class AIDirector {
     return true;
   }
 
+  private scheduleSurvivorCallout(kind: SurvivorCalloutKind, delayMs = 2600): void {
+    const survivorAtSchedule = this.activeSurvivorId;
+    this.scheduleTimeout(() => {
+      if (this.view.victory || this.endingCutscenePlaying || this.activeSurvivorId !== survivorAtSchedule) {
+        return;
+      }
+      this.audio.playSurvivorCallout?.(survivorAtSchedule, kind);
+    }, delayMs);
+  }
+
   private triggerPersonalMidChapterBeat(): void {
     if (this.midChapterBeatPlayed) return;
     this.midChapterBeatPlayed = true;
@@ -1509,6 +2035,7 @@ export class AIDirector {
     const charNarr = this.getCharacterNarrative(survivorAtTrigger);
     const beatLine = charNarr?.midChapterBeats?.[String(chapterAtTrigger)];
     if (beatLine) {
+      // Timed after Commander Vance's live PA hijack clip so text + comms chirp never cut off Vance's audio!
       this.scheduleTimeout(() => {
         if (
           this.view.victory ||
@@ -1518,8 +2045,8 @@ export class AIDirector {
         ) {
           return;
         }
-        this.emitRadio(beatLine, charNarr?.callsign ?? survivorAtTrigger.toUpperCase(), true, false);
-      }, 2400);
+        this.emitRadio(beatLine, charNarr?.callsign ?? survivorAtTrigger.toUpperCase(), false, false);
+      }, 4200);
     }
   }
 
@@ -1585,13 +2112,19 @@ export class AIDirector {
       const sx = this.clampX(spots[i][0]);
       const sz = this.clampZ(spots[i][1]);
       const sy = this.arena.getGroundHeight(sx, sz);
-      void this.zombies.spawn(zAmbush[i], new THREE.Vector3(sx, sy, sz), false);
+      const pos = this.isSpawnBlocked(sx, sy, sz, 0.72)
+        ? this.sampleClearJitteredSpawn(sx, sz, 3.0).clone()
+        : new THREE.Vector3(sx, sy, sz);
+      void this.zombies.spawn(zAmbush[i], pos, false);
     }
     if (this.humans.activeCount < 8) {
       const sx = this.clampX(spots[2][0]);
       const sz = this.clampZ(spots[2][1]);
       const sy = this.arena.getGroundHeight(sx, sz);
-      void this.humans.spawn('breacher', new THREE.Vector3(sx, sy, sz), false);
+      const pos = this.isSpawnBlocked(sx, sy, sz, 0.72)
+        ? this.sampleClearJitteredSpawn(sx, sz, 3.0).clone()
+        : new THREE.Vector3(sx, sy, sz);
+      void this.humans.spawn('breacher', pos, false);
     }
   }
 
@@ -1626,7 +2159,7 @@ export class AIDirector {
     term.setActivated(true);
     const activeCount = this.countActivatedTerminals();
     this.view.terminalsActivated = activeCount;
-    this.view.score += this.mode === 'blackout_containment' ? 400 : 300;
+    this.view.score += this.mode === 'blackout_containment' ? 450 : 300;
 
     this.audio.playPickup();
     this.audio.playBioScannerAlert(term.position);
@@ -1644,35 +2177,46 @@ export class AIDirector {
       this.view.objectiveProgress = THREE.MathUtils.clamp(activeCount / total, 0, 1);
       this.factions.reportPurgeAlert(term.position, 'PLAYER_IMMUNE', this.elapsedSec, true);
 
+      // Blackout Hunt reward: every restored breaker drops a Combat Power-Up nearby & sparks Stalker/Breacher ambush!
+      const puPos = this.sampleClearRadialSpawn(term.position.x, term.position.z, 2.2, 0.7);
+      this.spawnPowerUpDrop(puPos);
+
       if (activeCount >= total) {
-        this.view.objectiveTitle = 'MEDEVAC LZ POWERED — REACH HELIPAD';
+        this.view.objectiveTitle = 'BLACKOUT HUNT — MEDEVAC LZ POWERED';
         this.view.objectiveDetail =
-          'All 3 power breakers restored! Sprint to the Extraction Helipad to hold for 45s Medevac airlift.';
+          'All power breakers restored & Power-Up dropped! Sprint to the Extraction Helipad to hold 45s Medevac airlift.';
         this.view.objectiveText = 'REACH MEDEVAC LZ';
-        this.fireMilestoneBanner('MEDEVAC LZ POWERED', 'REACH EXTRACTION HELIPAD & IGNITE FLARE', '#34d399');
+        this.fireMilestoneBanner('MEDEVAC LZ POWERED', 'POWER-UP DROPPED · REACH HELIPAD LZ', '#34d399');
         this.emitRadio(
-          `[AEGIS INTERCOM] Power grid restored (${activeCount}/${total})! Extraction Helipad beacons online — sprint to the LZ!`,
+          `[AEGIS INTERCOM] Power grid restored (${activeCount}/${total})! Medevac Helipad beacons online — sprint to the LZ!`,
           'AEGIS INTERCOM',
           true,
           true,
           'aegis_gate_open'
         );
+        this.scheduleSurvivorCallout('breach', 2600);
       } else {
-        this.view.objectiveTitle = `BLACKOUT CONTAINMENT — BREAKERS ${activeCount}/${total}`;
-        this.view.objectiveDetail = `Breaker "${term.label}" online! Restore the remaining ${total - activeCount} breaker(s) in the dark corridors.`;
+        this.view.objectiveTitle = `BLACKOUT HUNT — BREAKERS ${activeCount}/${total}`;
+        this.view.objectiveDetail = `Breaker "${term.label}" online (+450 & Power-Up)! Fight off the Stalker/Breacher ambush and hit the next breaker.`;
         this.view.objectiveText = `BREAKERS ${activeCount}/${total}`;
         this.fireMilestoneBanner(
           `BREAKER RESTORED (${activeCount}/${total})`,
-          `${total - activeCount} POWER BREAKER${total - activeCount === 1 ? '' : 'S'} REMAINING`,
+          '+450 SCORE · POWER-UP DROPPED · STALKER AMBUSH',
           '#f59e0b'
         );
         this.emitRadio(
-          `[AEGIS INTERCOM] Breaker ${activeCount} of ${total} restored — ${term.label} online!`,
+          `[AEGIS INTERCOM] Breaker ${activeCount} of ${total} restored — ${term.label} online! Stalkers converging in the dark!`,
           'AEGIS INTERCOM',
           true
         );
         if (this.zombies.activeCount < 16) {
           void this.zombies.spawn('stalker', this.pickSafeZombieSpawn(undefined, 5).clone(), true);
+        }
+        if (this.zombies.activeCount < 15) {
+          void this.zombies.spawn('sprinter', this.pickSafeZombieSpawn(undefined, 5).clone(), true);
+        }
+        if (this.humans.activeCount < 7) {
+          void this.humans.spawn('breacher', this.pickSafeHumanSpawn(undefined, 5).clone(), false);
         }
       }
       return;
@@ -1693,7 +2237,7 @@ export class AIDirector {
     this.triggerPersonalMidChapterBeat();
 
     if (ch === 1) {
-      // Chapter 1 (Ward 5): Stage 1 Nurse Console -> Stage 2 Halo Crossfire Beat + Breaker -> Stage 3 Unlock East Gate!
+      // Chapter 1 (Ward 5): Stage 1 Nurse Console -> Stage 2 Vance PA Hijack + Triage Breach -> Stage 3 Unlock East Gate!
       const nurseDone = this.isTerminalActivated('ward5_nurse_terminal');
       const breakerDone =
         this.isTerminalActivated('ward5_morgue_breaker') ||
@@ -1702,7 +2246,7 @@ export class AIDirector {
       if (nurseDone && breakerDone) {
         this.view.storyAct = 3;
         this.view.objectiveProgress = 1;
-        this.view.objectiveTitle = chData?.stages.stage3Title ?? 'CH I · ENTER EAST AMBULANCE GATE → SECTOR 7';
+        this.view.objectiveTitle = chData?.stages.stage3Title ?? 'CH I · BREACH EAST AMBULANCE GATE → SECTOR 7';
         this.view.objectiveDetail =
           chData?.stages.stage3Detail ??
           'NEXT LEVEL UNLOCKED! East Ambulance Blast Gate is GREEN & OPEN — enter the gate to reach Sector 7!';
@@ -1713,22 +2257,24 @@ export class AIDirector {
           'DR. VOSS · RADIO',
           'aegis_gate_open'
         );
+        this.scheduleSurvivorCallout('breach', 2600);
         this.spawnChapter1Stage3CourtyardAmbush();
       } else if (nurseDone) {
         this.view.storyAct = 2;
         this.view.objectiveProgress = 0.5;
-        this.view.objectiveTitle = chData?.stages.stage2Title ?? 'CH I · FLIP EMERGENCY POWER BREAKER';
+        this.view.objectiveTitle = chData?.stages.stage2Title ?? 'CH I · VANCE HIJACK — FLIP POWER BREAKER';
         this.view.objectiveDetail =
           chData?.stages.stage2Detail ??
-          'Purge Corps breached South Triage while Infected pour out of North Morgue! Flip EITHER Emergency Power Breaker.';
+          'Commander Vance hijacked the PA and breached South Triage as Morgue doors fail! Flip EITHER Emergency Power Breaker.';
         this.view.objectiveText = 'CH I · FLIP POWER BREAKER';
-        this.fireMilestoneBanner('OBJECTIVE COMPLETE', 'NURSE CONSOLE HACKED — FLIP POWER BREAKER', '#38bdf8');
+        this.audio.playBossAlert();
+        this.fireMilestoneBanner('LOCKDOWN HIJACKED', 'VANCE BREACHED WARD 5 — FLIP POWER BREAKER', '#ef4444');
         this.emitRadio(
-          '[AEGIS INTERCOM] Nurse Console override detected! Purge breach squad entering South Triage while North Morgue containment fails!',
-          'AEGIS INTERCOM',
+          '[COMMANDER VANCE · PA HIJACK] Triage failed, carrier! Purge Squad, breach Ward 5 and leave zero ash standing!',
+          'COMMANDER VANCE',
           true,
           true,
-          'aegis_scanner_alert'
+          'warden_hijack_w5'
         );
         this.spawnChapter1Stage2Encounter();
       } else {
@@ -1748,7 +2294,7 @@ export class AIDirector {
     }
 
     if (ch === 2) {
-      // Chapter 2 (Sector 7): Stage 1 Bio-Scanner Relay -> Stage 2 Reinforcement Clash + Bio-Drive -> Stage 3 Unlock Freight Gate!
+      // Chapter 2 (Sector 7): Stage 1 Bio-Scanner Relay -> Stage 2 Vance Sweep-2 Ambush + Bio-Drive -> Stage 3 Unlock Freight Gate!
       const relayDone = this.isTerminalActivated('s7_scanner_relay');
       const driveDone = this.view.bioDrivesCollected >= this.view.bioDrivesTotal;
 
@@ -1766,18 +2312,19 @@ export class AIDirector {
       } else {
         this.view.storyAct = 2;
         this.view.objectiveProgress = 0.5;
-        this.view.objectiveTitle = chData?.stages.stage2Title ?? 'CH II · RECOVER ENCRYPTED FREIGHT BIO-DRIVE';
+        this.view.objectiveTitle = chData?.stages.stage2Title ?? 'CH II · SWEEP-2 AMBUSH — RECOVER BIO-DRIVE';
         this.view.objectiveDetail =
           chData?.stages.stage2Detail ??
-          'Reinforcements clashing in the switchyard! Push north into the Red Zone Freight Depot and secure the Bio-Drive.';
+          'Vance locked every railgun tower and deployed Sweep-2! Push north into Red Freight Depot and recover Dr. Voss’s Bio-Drive.';
         this.view.objectiveText = 'CH II · RECOVER BIO-DRIVE';
-        this.fireMilestoneBanner('OBJECTIVE COMPLETE', 'SCANNER RELAY SABOTAGED — RECOVER BIO-DRIVE', '#38bdf8');
+        this.audio.playBossAlert();
+        this.fireMilestoneBanner('SWEEP-2 AMBUSH', 'VANCE LOCKED SECTOR 7 — RECOVER BIO-DRIVE', '#ef4444');
         this.emitRadio(
-          '[DR. VOSS · RADIO] Yellow Zone Bio-Scanner Relay is offline! Reinforcements are clashing in the yard — push north into the Red Freight Depot for my Bio-Drive!',
-          'DR. VOSS · RADIO',
+          '[COMMANDER VANCE · INTERCEPT] Every railgun tower in Sector 7 is locked on your heart-tag! Nowhere left to run!',
+          'COMMANDER VANCE',
           true,
           true,
-          'voss_ch2'
+          'warden_hijack_s7'
         );
         this.spawnChapter2Stage2Reinforcements();
       }
@@ -1789,9 +2336,10 @@ export class AIDirector {
       this.view.score += 50;
       const dropPos = new THREE.Vector3(this.arena.helipadCenter.x - 4, 0, this.arena.helipadCenter.z + 3);
       this.createPickup('supply', dropPos, `s9_gen_supply_${++this.waveSupplyCounter}`);
-      this.fireMilestoneBanner('GENERATOR ONLINE', 'EMERGENCY SUPPLY CACHE DROPPED BY LZ', '#38bdf8');
+      this.spawnPowerUpDrop(dropPos);
+      this.fireMilestoneBanner('GENERATOR ONLINE', 'EMERGENCY SUPPLY & POWER-UP DROPPED BY LZ', '#38bdf8');
       this.emitRadio(
-        '[EVAC-09 PILOT · RADIO] Crane yard generator online! Emergency supply cache dropped beside the helipad.',
+        '[EVAC-09 PILOT · RADIO] Crane yard generator online! Emergency supply cache and boost dropped beside the helipad.',
         'EVAC-09 PILOT · RADIO',
         true
       );
@@ -1816,19 +2364,22 @@ export class AIDirector {
         'EVAC-09 PILOT · RADIO',
         true,
         true,
-        'voss_ch3'
+        'pilot_inbound'
       );
     } else {
       const remaining = northDown ? 'South Catwalk Signal Jammer' : 'North Catwalk Signal Jammer';
       this.view.objectiveProgress = 0.5;
       this.view.objectiveTitle = `CH III · DISABLE CATWALK SIGNAL JAMMERS (${jammersDown}/2)`;
-      this.view.objectiveDetail = `1/2 Jammers offline! Cross the foundry and climb the ramp to disable the ${remaining} (+3.4m).`;
+      this.view.objectiveDetail = `1/2 Jammers offline! Vance is taunting on command PA — climb the ramp to smash the ${remaining} (+3.4m).`;
       this.view.objectiveText = `CH III · JAMMERS ${jammersDown}/2`;
-      this.fireMilestoneBanner('JAMMER DISABLED (1/2)', `DISABLE ${remaining.toUpperCase()}`, '#f59e0b');
+      this.audio.playBossAlert();
+      this.fireMilestoneBanner('VANCE INTERCEPT · 1/2 JAMMERS', `DISABLE ${remaining.toUpperCase()}`, '#ef4444');
       this.emitRadio(
-        `[EVAC-09 PILOT · RADIO] One signal jammer down! Cross the foundry and take out the ${remaining}!`,
-        'EVAC-09 PILOT · RADIO',
-        true
+        '[COMMANDER VANCE · PA] One jammer left? Come up to the crane pad and die under the sky!',
+        'COMMANDER VANCE',
+        true,
+        true,
+        'warden_final_taunt'
       );
     }
   }
@@ -1837,7 +2388,7 @@ export class AIDirector {
     const chData = this.getChapterData(2);
     this.view.storyAct = 3;
     this.view.objectiveProgress = 1;
-    this.view.objectiveTitle = chData?.stages.stage3Title ?? 'CH II · ENTER EAST FREIGHT GATE → SEKTOR-9';
+    this.view.objectiveTitle = chData?.stages.stage3Title ?? 'CH II · BREACH EAST FREIGHT GATE → SEKTOR-9';
     this.view.objectiveDetail =
       chData?.stages.stage3Detail ??
       'NEXT LEVEL UNLOCKED! East Armored Freight Gate is GREEN & OPEN — enter the track spur to reach Sektor-9 Foundry!';
@@ -1848,10 +2399,14 @@ export class AIDirector {
       'DR. VOSS · RADIO',
       'aegis_gate_open'
     );
+    this.scheduleSurvivorCallout('breach', 2600);
   }
 
   private isReadyForExtractionClimax(): boolean {
     if (this.view.extractionActive) return false;
+    if (this.mode === 'endless_siege' && this.exfilWindowActive) {
+      return true;
+    }
     if (this.mode === 'scavenge_extraction') {
       return this.view.bioDrivesCollected >= this.view.bioDrivesTotal;
     }
@@ -2001,19 +2556,27 @@ export class AIDirector {
     if (gen !== this.runGeneration) return;
 
     if (mode === 'endless_siege') {
-      this.view.objectiveTitle = 'VERTICAL SIEGE — WAVE 1';
+      const mut1 = this.getWaveMutator(1);
+      this.view.waveMutatorName = mut1.name;
+      this.view.objectiveTitle = `SURVIVAL OVERDRIVE — W1 · ${mut1.name}`;
       this.view.objectiveDetail =
-        'Hold the arena against escalating Infected & Purge waves. Commander Vance deploys every 3rd wave; Specimen-0 every 4th!';
-      this.view.objectiveText = 'WAVE 1 — CLEAR HOSTILES';
+        'Survive escalating mutator waves! Earn Power-Ups every clear, Overclock weapons at Armory Crates, or Exfil at Waves 5, 10, 15!';
+      this.view.objectiveText = `WAVE 1 · ${mut1.name}`;
       await this.spawnWaveActors(1);
     } else if (mode === 'crossfire_sandbox') {
-      this.view.objectiveTitle = `${this.arena.name} — CROSSFIRE WARZONE`;
-      this.view.objectiveDetail = `Infected vs. Purge Corps live war! Throw Flares (G / LB) to collide squads, or walk through the OPEN GREEN EAST GATE (${this.arena.transitGate.targetLabel}) anytime!`;
-      this.view.objectiveText = 'CROSSFIRE · EAST GATE OPEN';
+      this.flashpointIndex = 0;
+      this.flashpointActive = false;
+      this.flashpointCaptured = false;
+      this.flashpointCaptureProgress = 0;
+      this.flashpointRotateTimer = 4.5;
+      this.view.flashpointName = '';
+      this.view.objectiveTitle = `${this.arena.name} — FACTION WARZONE`;
+      this.view.objectiveDetail = `Three-way faction war! Capture rotating Contested Flashpoints every 55s (+750 score & Power-Up), or enter the OPEN EAST GATE (${this.arena.transitGate.targetLabel})!`;
+      this.view.objectiveText = 'WARZONE · FLASHPOINT INBOUND';
       await this.populateCrossfireBattle();
       if (isChapterTransit) {
         this.emitRadio(
-          `[SECTOR TRANSIT] Arrived in ${this.arena.name}! East Transit Gate to ${this.arena.transitGate.targetLabel} is OPEN.`,
+          `[SECTOR TRANSIT] Arrived in ${this.arena.name}! Contested Flashpoints active — East Transit Gate to ${this.arena.transitGate.targetLabel} is OPEN.`,
           'SECTOR TRANSIT',
           false
         );
@@ -2022,25 +2585,39 @@ export class AIDirector {
       const total = Math.max(1, this.arena.terminals.length);
       this.view.extractionTotal = BLACKOUT_EXTRACTION_DURATION_SEC;
       this.view.extractionTimer = BLACKOUT_EXTRACTION_DURATION_SEC;
-      this.view.objectiveTitle = `BLACKOUT CONTAINMENT — BREAKERS 0/${total}`;
-      this.view.objectiveDetail = `Power grid failed! Restore all ${total} breakers/consoles under relentless Night Stalker & Breacher pressure to power the Medevac LZ.`;
+      this.view.objectiveTitle = `BLACKOUT HUNT — BREAKERS 0/${total}`;
+      this.view.objectiveDetail = `Power grid failed! Restore all ${total} breakers under Stalker & Breacher ambushes (each drops a Power-Up!) to unlock 45s Medevac LZ.`;
       this.view.objectiveText = `BREAKERS 0/${total}`;
       await this.populateBlackoutActors();
       this.emitRadio(
-        '[AEGIS INTERCOM] Containment power grid offline! Night Stalkers loose in the dark — restore all 3 breakers to call Medevac extraction!',
+        '[AEGIS INTERCOM] Warning. Sector power grid failed. Stalker pack containment breach in dark corridors. Restore all three breakers!',
         'AEGIS INTERCOM',
         true,
         false,
-        'aegis_scanner_alert'
+        'aegis_blackout'
       );
     } else if (mode === 'scavenge_extraction') {
-      this.view.objectiveTitle = `SCAVENGE & EXTRACTION — 0/${bioTotal} BIO-DRIVES`;
-      this.view.objectiveDetail = `Recover ${bioTotal} Encrypted Bio-Drives (Cyan Beacons), then pop the Extraction Flare at the LZ.`;
+      this.view.objectiveTitle = `EXTRACTION HEIST — 0/${bioTotal} BIO-DRIVES`;
+      this.view.objectiveDetail = `Eliminate HVT Brute/Shield guards protecting ${bioTotal} Encrypted Bio-Drives for Power-Ups, then hold the Extraction LZ!`;
       this.view.objectiveText = `BIO-DRIVES 0/${bioTotal}`;
       for (let i = 0; i < bioTotal && i < this.arena.bioDrivePoints.length; i++) {
-        this.createPickup('biodrive', this.arena.bioDrivePoints[i], `drive_${i}`);
+        const pt = this.arena.bioDrivePoints[i];
+        this.createPickup('biodrive', pt, `drive_${i}`);
+        if (gen !== this.runGeneration) return;
+        // Spawn an HVT mini-boss defender guarding each Bio-Drive (alternating Armored Brute & Shield Enforcer!)
+        const guardPos = this.sampleClearRadialSpawn(pt.x, pt.z, 3.2, i * 2.1).clone();
+        if (i % 2 === 0 && this.zombies.activeCount < 16) {
+          const hvtZ = await this.zombies.spawn('brute', guardPos, false);
+          if (gen !== this.runGeneration) return;
+          if (hvtZ) this.hvtAgentIds.add(hvtZ.id);
+        } else if (this.humans.activeCount < 7) {
+          const hvtH = await this.humans.spawn('shield', guardPos, false);
+          if (gen !== this.runGeneration) return;
+          if (hvtH) this.hvtAgentIds.add(hvtH.id);
+        }
       }
-      await this.populateCrossfireBattle(8, 5);
+      await this.populateCrossfireBattle(6, 4);
+      this.fireMilestoneBanner('EXTRACTION HEIST', 'ELIMINATE HVT GUARDS & SECURE BIO-DRIVES', '#22d3ee');
     } else {
       // TRUE HALO-STYLE FINITE STORY CAMPAIGN (3 Connected Chapters: Ward 5 -> Sector 7 -> Sektor-9)
       // Opening radio/monologue is delivered cleanly by CinematicDirector.playChapterIntro (zero overlap!).
@@ -2069,6 +2646,14 @@ export class AIDirector {
           const sp = this.pickSafeZombieSpawn(i, 4.5).clone();
           await this.zombies.spawn(ch1Stage1[i], sp);
         }
+
+        // Wake the 6 initial Ward 5 infected so they prowl actively through Central Triage corridors
+        this.scheduleTimeout(() => {
+          if (gen !== this.runGeneration) return;
+          const triageY = this.arena.getGroundHeight(0, 0);
+          this._clashMid.set(0, triageY, 0);
+          this.factions.emitSound(this._clashMid, 52, 1.2, 'PLAYER_IMMUNE', false);
+        }, 500);
       } else if (ch === 2) {
         // Chapter 2 — Sector 7 ("CROSSFIRE CORRIDOR"): Classic Halo Two-Betrayals 3-way clash!
         // Finite battle already raging in Central Switchyard: 6 Infected vs 5 Purge Corps + 2 Watchmen!
@@ -2204,80 +2789,227 @@ export class AIDirector {
     }
   }
 
+  private getWaveMutator(wave: number): WaveMutatorSpec {
+    if (wave === 1) {
+      return {
+        name: 'WARMUP BREACH',
+        detail: 'Balanced vanguard wave — build combo streaks and score for Armory Overclock!',
+        announcerClip: null,
+        isFrenzy: false,
+        spawnWarden: false,
+        spawnSpecimen: false,
+        zPool: ['shambler', 'shambler', 'sprinter'],
+        hClasses: ['trooper', 'breacher'],
+        watchman: false,
+        zCount: 7
+      };
+    }
+    if (wave === 2) {
+      return {
+        name: 'PURGE STRIKE TEAM',
+        detail: 'Heavy Purge Corps tactical breach squad + sniper perch closing in!',
+        announcerClip: null,
+        isFrenzy: false,
+        spawnWarden: false,
+        spawnSpecimen: false,
+        zPool: ['shambler', 'sprinter', 'spitter', 'stalker'],
+        hClasses: ['shield', 'breacher', 'trooper', 'breacher'],
+        watchman: true,
+        zCount: 8
+      };
+    }
+    if (wave === 3) {
+      return {
+        name: '⚡ SPRINTER FRENZY + WARDEN',
+        detail: 'Rabid Sprinter pack & Commander Vance ("The Warden") breaching simultaneously!',
+        announcerClip: 'announcer_frenzy',
+        isFrenzy: true,
+        spawnWarden: true,
+        spawnSpecimen: false,
+        zPool: ['sprinter', 'sprinter', 'sprinter', 'stalker'],
+        hClasses: ['trooper', 'breacher', 'shield'],
+        watchman: true,
+        zCount: 11
+      };
+    }
+    if (wave === 4) {
+      return {
+        name: '☢ BIO-OVERLOAD + SPECIMEN-0',
+        detail: 'Toxic Bio-Spitters, Armored Brutes & Specimen-0 Apex Tyrant unleashed!',
+        announcerClip: 'announcer_boss_wave',
+        isFrenzy: false,
+        spawnWarden: false,
+        spawnSpecimen: true,
+        zPool: ['spitter', 'brute', 'stalker', 'spitter', 'sprinter'],
+        hClasses: ['trooper', 'shield'],
+        watchman: false,
+        zCount: 10
+      };
+    }
+    const cycle = (wave - 5) % 4;
+    if (cycle === 0) {
+      return {
+        name: 'BLOOD MOON RUSH',
+        detail: 'Relentless high-speed Sprinter & Stalker frenzy supported by Purge Breachers!',
+        announcerClip: 'announcer_frenzy',
+        isFrenzy: true,
+        spawnWarden: false,
+        spawnSpecimen: false,
+        zPool: ['sprinter', 'stalker', 'sprinter', 'sprinter', 'brute'],
+        hClasses: ['breacher', 'breacher', 'trooper'],
+        watchman: false,
+        zCount: 13
+      };
+    }
+    if (cycle === 1) {
+      return {
+        name: 'ARMORED STAMPEDE',
+        detail: 'Armored Brutes, Shield Enforcers & Commander Vance advancing in formation!',
+        announcerClip: 'announcer_boss_wave',
+        isFrenzy: false,
+        spawnWarden: true,
+        spawnSpecimen: false,
+        zPool: ['brute', 'brute', 'spitter', 'sprinter'],
+        hClasses: ['shield', 'shield', 'breacher'],
+        watchman: true,
+        zCount: 9
+      };
+    }
+    if (cycle === 2) {
+      return {
+        name: 'SHADOW HUNT',
+        detail: 'Night Stalker hunters, acid Bio-Spitters & Watchman snipers stalking every lane!',
+        announcerClip: 'announcer_frenzy',
+        isFrenzy: true,
+        spawnWarden: false,
+        spawnSpecimen: false,
+        zPool: ['stalker', 'stalker', 'spitter', 'sprinter', 'stalker'],
+        hClasses: ['breacher', 'trooper', 'shield'],
+        watchman: true,
+        zCount: 12
+      };
+    }
+    return {
+      name: 'DUAL-BOSS APOCALYPSE',
+      detail: 'BOTH Specimen-0 AND Commander Vance deployed! Focus fire or pit them against each other!',
+      announcerClip: 'announcer_boss_wave',
+      isFrenzy: true,
+      spawnWarden: true,
+      spawnSpecimen: true,
+      zPool: ['sprinter', 'stalker', 'spitter', 'brute'],
+      hClasses: ['trooper', 'breacher', 'shield'],
+      watchman: false,
+      zCount: MAX_ACTIVE_ZOMBIES_CLIMAX
+    };
+  }
+
+  private activateNextFlashpoint(): void {
+    const zones = this.arena.zones;
+    if (!zones || zones.length === 0) return;
+
+    const z = zones[this.flashpointIndex % zones.length];
+    this.flashpointIndex++;
+    const rawCx = (z.minX + z.maxX) * 0.5;
+    const rawCz = (z.minZ + z.maxZ) * 0.5;
+    const clearPt = this.sampleClearJitteredSpawn(rawCx, rawCz, 3.0);
+    this._flashpointPos.copy(clearPt);
+
+    this.flashpointActive = true;
+    this.flashpointCaptured = false;
+    this.flashpointCaptureProgress = 0;
+    this.flashpointRotateTimer = FLASHPOINT_INTERVAL_SEC;
+    this.flashpointPulseTimer = 1.5;
+    this.view.flashpointName = z.name;
+    this.view.objectiveTitle = `FACTION WARZONE — FLASHPOINT: ${z.name}`;
+    this.view.objectiveDetail = `Hold within 12m of ${z.name} for 10s to capture (+750 Score + Supply & Power-Up drop)!`;
+    this.view.objectiveText = `FLASHPOINT: ${z.name}`;
+    this.view.objectiveProgress = 0;
+
+    // Reuse convoy beacon pillar (0 extra DC!) tinted amber-gold so player spots the Contested Flashpoint immediately!
+    this.setConvoyBeaconVisible(true, this._flashpointPos, 0xf59e0b);
+    this.vfx.spawnShockwaveRing(this._flashpointPos, 9.5, 0xf59e0b, 0.85);
+    this.factions.emitSound(this._flashpointPos, 85, 1.9, 'INFECTED', false);
+    this.factions.emitSound(this._flashpointPos, 85, 1.9, 'PURGE_CORPS', false);
+
+    this.fireMilestoneBanner('CONTESTED FLASHPOINT', z.name, '#f59e0b');
+    this.emitRadio(
+      `[WARZONE COMMS] Contested Flashpoint online at ${z.name}! Hold the zone for 10 seconds to claim heavy supplies and a Combat Power-Up!`,
+      'WARZONE COMMS',
+      true,
+      false,
+      'announcer_flashpoint'
+    );
+  }
+
   private async spawnWaveActors(wave: number): Promise<void> {
     const gen = this.runGeneration;
     this.waveSpawning = true;
     try {
-      const zCount = Math.min(14, 5 + wave * 2);
-      const pool: ZombieCategoryId[] =
-        wave === 1
-          ? ['shambler', 'shambler', 'sprinter']
-          : wave === 2
-          ? ['shambler', 'sprinter', 'spitter', 'stalker']
-          : ['shambler', 'sprinter', 'spitter', 'stalker', 'brute'];
+      const mut = this.getWaveMutator(wave);
+      this.activeWaveIsFrenzy = mut.isFrenzy;
+      this.view.waveMutatorName = mut.name;
+      this.view.objectiveTitle = `SURVIVAL OVERDRIVE — W${wave} · ${mut.name}`;
+      this.view.objectiveDetail = mut.detail;
+      this.view.objectiveText = `W${wave} · ${mut.name}`;
 
-      if (wave % 4 === 0 && this.zombies.activeCount < 18) {
+      // Honor strict <= 100 DC envelope on Dual-Boss waves (<= 8Z + <= 4H + 2 Bosses = 14 actors max!)
+      const isDualBoss = mut.spawnSpecimen && mut.spawnWarden;
+      const zCap = isDualBoss ? MAX_ACTIVE_ZOMBIES_CLIMAX : Math.min(14, mut.zCount);
+      const hCap = isDualBoss ? MAX_ACTIVE_HUMANS_CLIMAX : 7;
+
+      if (mut.spawnSpecimen && this.zombies.activeCount < 18) {
         if (gen !== this.runGeneration) return;
         const bossPos = this.pickSafeZombieSpawn(0, 4).clone();
         await this.zombies.spawn('specimen0', bossPos, true);
-        if (gen !== this.runGeneration) return;
-        this.emitRadio(
-          `[BIO-HAZARD — WAVE ${wave}] SPECIMEN-0 APEX TYRANT BREACHED THE PERIMETER!`,
-          'BIO-HAZARD'
-        );
       }
 
-      for (let i = 0; i < zCount; i++) {
+      for (let i = 0; i < zCap; i++) {
         if (gen !== this.runGeneration || this.zombies.activeCount >= 18) return;
+        if (isDualBoss && this.countNonBossZombies() >= MAX_ACTIVE_ZOMBIES_CLIMAX) break;
         const sp = this.pickSafeZombieSpawn(i, 6).clone();
-        await this.zombies.spawn(pool[i % pool.length], sp);
+        await this.zombies.spawn(mut.zPool[i % mut.zPool.length], sp);
       }
 
-      if (wave % 3 === 0) {
+      if (mut.spawnWarden && this.humans.activeCount < 8) {
         if (gen !== this.runGeneration) return;
-        if (this.humans.activeCount < 8) {
-          const wardenPos = this.pickSafeHumanSpawn(0, 4).clone();
-          await this.humans.spawn('warden', wardenPos, false);
-        }
+        const wardenPos = this.pickSafeHumanSpawn(0, 4).clone();
+        await this.humans.spawn('warden', wardenPos, false);
+      }
 
-        const breachClasses: HumanClassId[] = ['trooper', 'breacher', 'shield'];
-        for (let i = 0; i < breachClasses.length; i++) {
-          if (gen !== this.runGeneration || this.humans.activeCount >= 8) return;
-          const sp = this.pickSafeHumanSpawn(i + 1, 5).clone();
-          await this.humans.spawn(breachClasses[i], sp, false);
-        }
+      for (let i = 0; i < mut.hClasses.length; i++) {
+        if (gen !== this.runGeneration || this.humans.activeCount >= 8) return;
+        if (this.countNonBossHumans() >= hCap) break;
+        const sp = this.pickSafeHumanSpawn(i + 1, 5).clone();
+        await this.humans.spawn(mut.hClasses[i], sp, false);
+      }
 
-        if (gen === this.runGeneration && this.arena.watchtowerPerches.length > 0 && this.humans.activeCount < 7) {
-          await this.humans.spawn('watchman', this.arena.watchtowerPerches[0], true);
-        }
+      if (
+        mut.watchman &&
+        gen === this.runGeneration &&
+        this.arena.watchtowerPerches.length > 0 &&
+        this.humans.activeCount < 8 &&
+        this.countNonBossHumans() < hCap
+      ) {
+        await this.humans.spawn('watchman', this.arena.watchtowerPerches[0], true);
+      }
 
-        if (gen !== this.runGeneration) return;
+      if (gen !== this.runGeneration) return;
+
+      if (mut.announcerClip) {
+        const bannerAccent = mut.spawnSpecimen || mut.spawnWarden ? '#ef4444' : '#f97316';
+        this.fireMilestoneBanner(`WAVE ${wave} MUTATOR`, mut.name, bannerAccent);
         this.emitRadio(
-          `[WAVE ${wave}] COMMANDER VANCE ('THE WARDEN') & PURGE BREACH SQUAD DEPLOYED!`,
-          'PURGE COMMS'
+          `[OVERDRIVE · WAVE ${wave}] ${mut.name} — ${mut.detail}`,
+          'AEGIS INTERCOM',
+          true,
+          false,
+          mut.announcerClip
         );
-      } else if (wave === 1) {
-        const hClasses: HumanClassId[] = ['trooper', 'breacher'];
-        for (let i = 0; i < hClasses.length; i++) {
-          if (gen !== this.runGeneration || this.humans.activeCount >= 8) return;
-          const sp = this.pickSafeHumanSpawn(i, 5).clone();
-          await this.humans.spawn(hClasses[i], sp, false);
-        }
-      } else if (wave % 2 === 0 && this.arena.watchtowerPerches.length > 0) {
-        if (gen !== this.runGeneration) return;
-        if (this.humans.activeCount < 8) {
-          await this.humans.spawn('watchman', this.arena.watchtowerPerches[0], true);
-        }
-        if (gen !== this.runGeneration) return;
-        if (this.humans.activeCount < 8) {
-          const sp = this.pickSafeHumanSpawn(0, 5).clone();
-          await this.humans.spawn('trooper', sp, false);
-        }
+      } else if (wave >= 2) {
+        this.fireMilestoneBanner(`WAVE ${wave} MUTATOR`, mut.name, '#f59e0b');
       }
 
-      if (gen === this.runGeneration) {
-        this.waveInitialTotal = Math.max(1, this.zombies.activeCount + this.humans.activeCount);
-      }
+      this.waveInitialTotal = Math.max(1, this.zombies.activeCount + this.humans.activeCount);
     } finally {
       if (gen === this.runGeneration) {
         this.waveSpawning = false;
@@ -2292,7 +3024,7 @@ export class AIDirector {
     let spawned = 0;
     for (let i = 0; i < this.pickups.length && spawned < count; i++) {
       const p = this.pickups[i];
-      if (p.kind === 'supply' && p.collected) {
+      if (p.kind === 'supply' && !p.powerUpKind && p.collected) {
         p.collected = false;
         spawned++;
       }
@@ -2395,17 +3127,29 @@ export class AIDirector {
     if (this.view.extractionActive) return;
     const isStory = this.isStoryCampaignMode();
     const isBlackout = this.mode === 'blackout_containment';
-    const holdDur = isStory
+    const isSiegeExfil = this.mode === 'endless_siege' && this.exfilWindowActive;
+    const holdDur = isSiegeExfil
+      ? SIEGE_EXFIL_DURATION_SEC
+      : isStory
       ? STORY_FINALE_EXTRACTION_DURATION_SEC
       : isBlackout
       ? BLACKOUT_EXTRACTION_DURATION_SEC
       : EXTRACTION_DURATION_SEC;
+
+    if (isSiegeExfil) {
+      this.exfilWindowActive = false;
+      this.exfilWindowTimer = 0;
+      this.siegeExfilActive = true;
+    }
 
     this.view.extractionActive = true;
     this.view.storyAct = 3;
     this.view.extractionTotal = holdDur;
     this.view.extractionTimer = holdDur;
     this.view.chopperAltitude = 36;
+    // Immediately blast adaptive combat music intensity to peak climax!
+    this.view.musicIntensity = 1.0;
+    this.audio.setMusicIntensity?.(1.0);
     this.finaleSpecimenSpawned = false;
     this.finaleWardenSpawned = false;
     this.finaleSpecimenKilled = false;
@@ -2428,7 +3172,20 @@ export class AIDirector {
     this._flareVel.set(0, 4.5, 0);
     this.vfx.spawnFlare(this._flareOrigin, this._flareVel, false, true, 'flare');
 
-    if (isBlackout) {
+    if (isSiegeExfil) {
+      this.view.objectiveTitle = `SURVIVAL OVERDRIVE EXFIL — HOLD LZ (${holdDur}s)`;
+      this.view.objectiveDetail =
+        'Exfil flare ignited! Hold the Helipad for 30 seconds until EVAC-09 touchdown to extract with your wave streak!';
+      this.view.objectiveText = `EXFIL ${holdDur}s`;
+      this.fireMilestoneBanner('EXFIL FLARE IGNITED', `HOLD HELIPAD LZ FOR ${holdDur} SECONDS`, '#34d399');
+      this.emitRadio(
+        `[EVAC-09 PILOT · RADIO] Exfil flare spotted! Coming in hot — hold the helipad for ${holdDur} seconds!`,
+        'EVAC-09 PILOT · RADIO',
+        true,
+        true,
+        'pilot_inbound'
+      );
+    } else if (isBlackout) {
       this.view.objectiveTitle = `HOLD MEDEVAC LZ — ${holdDur}s BLACKOUT EXTRACTION`;
       this.view.objectiveDetail =
         'Medevac inbound through the blackout! Hold the courtyard pad against Stalker packs and Purge breachers!';
@@ -2456,13 +3213,15 @@ export class AIDirector {
         '#ef4444'
       );
       this.emitRadio(act3.radioCue, 'EVAC-09 PILOT · RADIO', true, true, 'pilot_inbound');
+      this.scheduleSurvivorCallout('boss', 3400);
     } else {
       const act3 = storyData.coreSpine[2];
-      this.view.objectiveTitle = 'HOLD EXTRACTION LZ — EVAC INBOUND';
+      this.view.objectiveTitle = 'EXTRACTION HEIST — HOLD LZ';
       this.view.objectiveDetail = act3.objective;
       this.view.objectiveText = `EVAC HOLD ${holdDur}s`;
       this.fireMilestoneBanner('EXTRACTION FLARE LIT', `HOLD HELIPAD LZ FOR ${holdDur} SECONDS`, '#f59e0b');
       this.emitRadio(act3.radioCue, 'EVAC-09 PILOT · RADIO', true, true, 'pilot_inbound');
+      this.scheduleSurvivorCallout('boss', 3400);
     }
     this.view.objectiveProgress = 0;
 
@@ -2544,7 +3303,8 @@ export class AIDirector {
         `[DR. VOSS · RADIO] Carrier wave locked! Hold the LZ for ${UPLINK_DURATION_SEC} seconds while my ledger floods every open channel!`,
         'DR. VOSS · RADIO',
         true,
-        true
+        true,
+        'voss_ch3'
       );
 
       // Single finite uplink assault squad (zero infinite respawn loop in Story Campaign!)
@@ -2601,20 +3361,34 @@ export class AIDirector {
 
     this.scorchedSpecimenSpawned = hasSpecimen || this.finaleSpecimenKilled;
     this.scorchedWardenSpawned = hasWarden || this.finaleWardenKilled;
+    this.scorchedSpecimenSpawning = false;
+    this.scorchedWardenSpawning = false;
     this.scorchedRetryTimer = 0.5;
     const gen = this.runGeneration;
 
     if (!hasSpecimen && !this.finaleSpecimenKilled) {
-      void this.zombies.spawn('specimen0', this.pickSafeZombieSpawn(0, 5).clone(), true).then((ag) => {
-        if (gen !== this.runGeneration) return;
-        if (ag) this.scorchedSpecimenSpawned = true;
-      });
+      this.scorchedSpecimenSpawning = true;
+      void this.zombies
+        .spawn('specimen0', this.pickSafeZombieSpawn(0, 5).clone(), true)
+        .then((ag) => {
+          if (gen !== this.runGeneration) return;
+          if (ag) this.scorchedSpecimenSpawned = true;
+        })
+        .finally(() => {
+          if (gen === this.runGeneration) this.scorchedSpecimenSpawning = false;
+        });
     }
     if (!hasWarden && !this.finaleWardenKilled) {
-      void this.humans.spawn('warden', this.pickSafeHumanSpawn(0, 5).clone(), false).then((ag) => {
-        if (gen !== this.runGeneration) return;
-        if (ag) this.scorchedWardenSpawned = true;
-      });
+      this.scorchedWardenSpawning = true;
+      void this.humans
+        .spawn('warden', this.pickSafeHumanSpawn(0, 5).clone(), false)
+        .then((ag) => {
+          if (gen !== this.runGeneration) return;
+          if (ag) this.scorchedWardenSpawned = true;
+        })
+        .finally(() => {
+          if (gen === this.runGeneration) this.scorchedWardenSpawning = false;
+        });
     }
     this.updateScorchedEarthTelemetry();
   }
@@ -2696,10 +3470,8 @@ export class AIDirector {
     for (let i = 0; i < 4; i++) {
       if (this.zombies.activeCount + i >= 18) break;
       const ang = (i / 4) * Math.PI * 2 + 0.4;
-      const sx = this.clampX(convoyPos.x + Math.cos(ang) * 4.2);
-      const sz = this.clampZ(convoyPos.z + Math.sin(ang) * 4.2);
-      const sy = this.arena.getGroundHeight(sx, sz);
-      spawns.push(this.zombies.spawn('sprinter', new THREE.Vector3(sx, sy, sz), true));
+      const clearPos = this.sampleClearRadialSpawn(convoyPos.x, convoyPos.z, 4.2, ang).clone();
+      spawns.push(this.zombies.spawn('sprinter', clearPos, true));
     }
     void Promise.all(spawns).then((results) => {
       if (gen !== this.runGeneration) return;
@@ -2757,7 +3529,22 @@ export class AIDirector {
       }
     }
 
-    // Decay transient active radio banner (entries remain permanently in radioArchive!)
+    // Decay transient combo timer, medal popup, and active radio banner (zero allocations!)
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) {
+        this.comboTimer = 0;
+        this.comboCount = 0;
+        this.view.comboMultiplier = 1;
+      }
+    }
+    if (this.activeMedalTimer > 0) {
+      this.activeMedalTimer -= dt;
+      if (this.activeMedalTimer <= 0) {
+        this.activeMedalTimer = 0;
+        this.view.activeMedal = '';
+      }
+    }
     if (this.activeRadioTimer > 0) {
       this.activeRadioTimer -= dt;
       if (this.activeRadioTimer <= 0) {
@@ -2766,7 +3553,7 @@ export class AIDirector {
       }
     }
 
-    // 1. Update Adaptive AI Director rolling stress metric
+    // 1. Update Adaptive AI Director rolling stress metric & HUD Overclock/Power-Up telemetry
     let nearbyThreats = 0;
     for (let i = 0; i < this.factions.actors.length; i++) {
       const a = this.factions.actors[i];
@@ -2789,8 +3576,33 @@ export class AIDirector {
       this.phaseTimer = 0;
     }
 
+    const pBridge = player as PlayerCombatBridge;
+    const liveOcLevel = this.getPlayerOverclockLevel(player);
+    const liveOcCost = this.getOverclockCost(liveOcLevel);
+    this.view.overclockLevel = liveOcLevel;
+    this.view.overclockCost = liveOcCost;
+    this.view.canOverclock =
+      liveOcLevel < 2 &&
+      this.view.score >= liveOcCost &&
+      this.findNearbyArmoryCrate(player.position) !== null;
+
+    const odSec = Math.max(0, pBridge.overdriveTimer ?? 0);
+    const ddSec = Math.max(0, pBridge.doubleDamageTimer ?? 0);
+    if (odSec > 0 && ddSec > 0) {
+      this.view.activePowerUpLabel = '⚡ OVERDRIVE · 🔥 2× DMG';
+      this.view.activePowerUpSec = Math.max(odSec, ddSec);
+    } else if (odSec > 0) {
+      this.view.activePowerUpLabel = '⚡ OVERDRIVE';
+      this.view.activePowerUpSec = odSec;
+    } else if (ddSec > 0) {
+      this.view.activePowerUpLabel = '🔥 2× OVERCHARGE';
+      this.view.activePowerUpSec = ddSec;
+    } else {
+      this.view.activePowerUpLabel = '';
+      this.view.activePowerUpSec = 0;
+    }
+
     // 2. Tick 25s Armory Crate respawns + collect & animate batched InstancedMesh Pickups (<= 5 DC total!)
-    const pBridge = player as PlayerAmmoBridge;
     for (let i = 0; i < this.pickups.length; i++) {
       const p = this.pickups[i];
       if (p.collected) {
@@ -2812,14 +3624,60 @@ export class AIDirector {
       const dy = Math.abs(p.baseY - player.position.y);
       if (dx * dx + dz * dz < 2.6 * 2.6 && dy < 2.2) {
         p.collected = true;
-        if (p.kind === 'supply') {
+        if (p.powerUpKind) {
+          const puKind = p.powerUpKind;
+          if (typeof pBridge.grantPowerUp === 'function') {
+            pBridge.grantPowerUp(puKind);
+          } else if (puKind === 'max_ammo_armor') {
+            player.grantSupplyPack();
+            player.armor = player.maxArmor;
+            player.onStatusToast?.('🛡️ MAX AMMO & FULL BALLISTIC ARMOR');
+          } else if (puKind === 'overdrive') {
+            player.onStatusToast?.('⚡ OVERDRIVE — SPEED & RELOAD SURGE!');
+          } else {
+            player.onStatusToast?.('🔥 2× OVERCHARGE — DOUBLE DAMAGE!');
+          }
+
+          if (typeof this.audio.playPowerUp === 'function') {
+            this.audio.playPowerUp();
+          } else {
+            this.audio.playPickup();
+          }
+          const puColor = puKind === 'overdrive' ? 0x38bdf8 : puKind === 'double_damage' ? 0xf97316 : 0x34d399;
+          const puAccent = puKind === 'overdrive' ? '#38bdf8' : puKind === 'double_damage' ? '#f97316' : '#34d399';
+          const puBanner =
+            puKind === 'overdrive'
+              ? '⚡ OVERDRIVE ACTIVE (18s)'
+              : puKind === 'double_damage'
+              ? '🔥 2× DAMAGE OVERCHARGE (15s)'
+              : '🛡️ MAX AMMO & FULL ARMOR';
+          this.vfx.spawnShockwaveRing(p.pos, 6.4, puColor, 0.72);
+          this.vfx.spawnBurst(p.pos, puColor, 12, 4.4, 0.9);
+          this.view.score += 150;
+          this.fireMilestoneBanner('COMBAT POWER-UP', puBanner, puAccent);
+          this.emitRadio(
+            `[OVERDRIVE COMMS] Combat boost acquired — ${puBanner}!`,
+            'OVERDRIVE COMMS',
+            true,
+            false,
+            'announcer_overdrive'
+          );
+        } else if (p.kind === 'supply') {
           player.grantSupplyPack();
           this.view.score += 100;
         } else if (p.kind === 'ammo') {
           if (p.isArmoryCrate) {
             p.respawnTimer = ARMORY_CRATE_RESPAWN_SEC;
+            // Armory Crates restore ammo AND +40 Armor Plates!
+            if (typeof pBridge.grantArmorPlates === 'function') {
+              pBridge.grantArmorPlates(40);
+            } else {
+              player.armor = Math.min(player.maxArmor, player.armor + 40);
+            }
           }
-          const toastLabel = p.isArmoryCrate ? '+AMMO RESUPPLIED · ARMORY CRATE' : '+AMMO RESUPPLIED';
+          const toastLabel = p.isArmoryCrate
+            ? '+AMMO & +40 ARMOR PLATES · ARMORY CRATE'
+            : '+AMMO RESUPPLIED';
           if (typeof pBridge.grantAmmoPack === 'function') {
             pBridge.grantAmmoPack(p.isArmoryCrate ? 1.0 : 0.45, true, toastLabel);
           } else {
@@ -2836,7 +3694,7 @@ export class AIDirector {
           this.view.score += 75;
         } else if (p.kind === 'biodrive') {
           this.view.bioDrivesCollected++;
-          this.view.score += 450;
+          this.view.score += this.mode === 'scavenge_extraction' ? 500 : 450;
           this.audio.playPickup();
 
           if (this.isStoryCampaignMode() && this.activeChapter === 2) {
@@ -2859,6 +3717,11 @@ export class AIDirector {
               );
             }
           } else {
+            // Extraction Heist bonus: recovering a Bio-Drive drops a Combat Power-Up right at the cache!
+            if (this.mode === 'scavenge_extraction') {
+              this._dropPos.set(p.pos.x + 1.1, p.baseY, p.pos.z);
+              this.spawnPowerUpDrop(this._dropPos);
+            }
             this.emitRadio(
               `[DR. VOSS · RADIO] Bio-Drive ${this.view.bioDrivesCollected} of ${this.view.bioDrivesTotal} secured!`,
               'DR. VOSS · RADIO',
@@ -2872,17 +3735,18 @@ export class AIDirector {
               );
             }
             if (this.view.bioDrivesCollected >= this.view.bioDrivesTotal) {
-              this.view.objectiveTitle = 'REACH EXTRACTION LZ TO IGNITE FLARE';
+              this.view.objectiveTitle = 'EXTRACTION HEIST — REACH LZ & IGNITE FLARE';
               this.view.objectiveDetail =
-                'All Bio-Drives recovered! Sprint to the Extraction Helipad (Green Beacons).';
+                'All Bio-Drives recovered! Sprint to the Extraction Helipad (Green Beacons) and hold for EVAC-09.';
               this.view.objectiveText = 'REACH EXTRACTION LZ';
               this.fireMilestoneBanner('ALL BIO-DRIVES SECURED', 'REACH EXTRACTION LZ & IGNITE FLARE', '#34d399');
+              this.scheduleSurvivorCallout('breach', 2200);
             } else {
-              this.view.objectiveTitle = `RECOVER BIO-DRIVES — ${this.view.bioDrivesCollected}/${this.view.bioDrivesTotal}`;
+              this.view.objectiveTitle = `EXTRACTION HEIST — ${this.view.bioDrivesCollected}/${this.view.bioDrivesTotal} BIO-DRIVES`;
               this.view.objectiveText = `BIO-DRIVES ${this.view.bioDrivesCollected}/${this.view.bioDrivesTotal}`;
               this.fireMilestoneBanner(
                 `BIO-DRIVE ${this.view.bioDrivesCollected}/${this.view.bioDrivesTotal}`,
-                `${this.view.bioDrivesTotal - this.view.bioDrivesCollected} ENCRYPTED DRIVE(S) REMAINING`,
+                '+500 SCORE · POWER-UP DROPPED',
                 '#22d3ee'
               );
             }
@@ -2894,14 +3758,16 @@ export class AIDirector {
           const logIdx = p.logIndex ?? 0;
           const logText = storyData.modules.mod_ghost_broadcast.logs[logIdx];
           if (logText) {
-            this.emitRadio(logText, 'DR. VOSS · RADIO', true, false, logIdx === 0 ? 'voss_log1' : undefined);
+            // Map all 6 Voss logs (0..5) directly to unique voice clips voss_log1..voss_log6!
+            const uniqueClipId = `voss_log${Math.min(6, Math.max(1, logIdx + 1))}`;
+            this.emitRadio(logText, 'DR. VOSS · RADIO', true, false, uniqueClipId);
           }
         }
       }
     }
     this.syncPickupInstances(timeSec);
 
-    // 3. Optional Side Event: Trapped Convoy Distress (Scavenge & Extraction only so Story Campaign stays strictly finite!)
+    // 3. Optional Side Event: Trapped Convoy Distress (Extraction Heist only so Story Campaign stays strictly finite!)
     if (
       this.modules.mod_scavenger_truce &&
       !this.convoyEventTriggered &&
@@ -2933,9 +3799,11 @@ export class AIDirector {
           this.createPickup('supply', this.view.convoyPos, 'convoy_reward_supply');
           this._convoyDropOffset.set(this.view.convoyPos.x + 1.35, this.view.convoyPos.y, this.view.convoyPos.z);
           this.createPickup('medkit', this._convoyDropOffset, 'convoy_reward_medkit');
+          this._convoyDropOffset.set(this.view.convoyPos.x - 1.35, this.view.convoyPos.y, this.view.convoyPos.z);
+          this.spawnPowerUpDrop(this._convoyDropOffset);
           const rewardCall =
             (storyData.modules.mod_scavenger_truce as { rewardCall?: string }).rewardCall ??
-            '[CIVILIAN CONVOY · RADIO] Sprinters down! Dropping our heavy ammo & trauma cache — stay alive out there!';
+            '[CIVILIAN CONVOY · RADIO] Sprinters down! Dropping our heavy ammo, trauma cache, and overdrive booster — stay alive!';
           this.emitRadio(rewardCall, 'CIVILIAN CONVOY · RADIO', true);
         }
       }
@@ -2944,47 +3812,196 @@ export class AIDirector {
     // 4. Mode-specific spawn & objective progression
     this.spawnTimer -= dt;
     if (this.mode === 'crossfire_sandbox') {
+      // Rotating Contested Flashpoints every 55s across arena zones!
+      this.flashpointRotateTimer -= dt;
+      if (this.flashpointRotateTimer <= 0) {
+        this.activateNextFlashpoint();
+      }
+      if (this.flashpointActive && !this.flashpointCaptured) {
+        if (this.convoyBeaconGroup) {
+          this.convoyBeaconGroup.rotation.y = timeSec * 1.6;
+        }
+        this.flashpointPulseTimer -= dt;
+        if (this.flashpointPulseTimer <= 0) {
+          this.flashpointPulseTimer = 6.0;
+          this.vfx.spawnShockwaveRing(this._flashpointPos, 6.2, 0xf59e0b, 0.75);
+          this.factions.emitSound(this._flashpointPos, 82, 1.8, 'INFECTED', false);
+          this.factions.emitSound(this._flashpointPos, 82, 1.8, 'PURGE_CORPS', false);
+        }
+
+        const fdx = player.position.x - this._flashpointPos.x;
+        const fdz = player.position.z - this._flashpointPos.z;
+        if (fdx * fdx + fdz * fdz <= FLASHPOINT_CAPTURE_RADIUS * FLASHPOINT_CAPTURE_RADIUS) {
+          this.flashpointCaptureProgress += dt;
+          const pct = Math.min(1, this.flashpointCaptureProgress / FLASHPOINT_CAPTURE_SEC);
+          this.view.objectiveProgress = pct;
+          this.view.objectiveText = `CAPTURING FLASHPOINT ${Math.round(pct * 100)}%`;
+
+          if (this.flashpointCaptureProgress >= FLASHPOINT_CAPTURE_SEC) {
+            this.flashpointCaptured = true;
+            this.setConvoyBeaconVisible(false);
+            this.view.score += 750;
+            this.view.objectiveProgress = 1;
+            this.view.objectiveTitle = `FLASHPOINT SECURED — ${this.view.flashpointName}`;
+            this.view.objectiveDetail =
+              '+750 Score + Supply & Combat Power-Up dropped! Next Contested Flashpoint rotating soon.';
+            this.view.objectiveText = 'FLASHPOINT CAPTURED (+750)';
+            this.view.flashpointName = '';
+
+            this.createPickup('supply', this._flashpointPos, `fp_supply_${++this.waveSupplyCounter}`);
+            this._dropPos.set(this._flashpointPos.x + 1.4, this._flashpointPos.y, this._flashpointPos.z);
+            this.spawnPowerUpDrop(this._dropPos);
+            this.vfx.spawnShockwaveRing(this._flashpointPos, 11.0, 0x34d399, 0.9);
+            if (typeof this.audio.playPowerUp === 'function') {
+              this.audio.playPowerUp();
+            } else {
+              this.audio.playPickup();
+            }
+            this.fireMilestoneBanner('FLASHPOINT CAPTURED', '+750 SCORE · SUPPLY & POWER-UP DROPPED', '#34d399');
+            this.flashpointRotateTimer = Math.min(this.flashpointRotateTimer, 16.0);
+          }
+        } else {
+          if (this.flashpointCaptureProgress > 0) {
+            this.flashpointCaptureProgress = Math.max(0, this.flashpointCaptureProgress - dt * 0.25);
+          }
+          this.view.objectiveProgress = this.flashpointCaptureProgress / FLASHPOINT_CAPTURE_SEC;
+          this.view.objectiveText = `FLASHPOINT: ${this.view.flashpointName}`;
+        }
+      }
+
+      this.crossfireClashTimer -= dt;
+      if (this.crossfireClashTimer <= 0) {
+        this.crossfireClashTimer = 10.0;
+        if (this.zombies.activeCount > 0 && this.humans.activeCount > 0) {
+          if (this.flashpointActive && !this.flashpointCaptured) {
+            this.factions.emitSound(this._flashpointPos, 78, 1.65, 'INFECTED', false);
+            this.factions.emitSound(this._flashpointPos, 78, 1.65, 'PURGE_CORPS', false);
+          } else {
+            const midX = (this.arena.bounds.minX + this.arena.bounds.maxX) * 0.5;
+            const midZ = (this.arena.bounds.minZ + this.arena.bounds.maxZ) * 0.5;
+            this._clashMid.set(midX, this.arena.getGroundHeight(midX, midZ), midZ);
+            this.factions.emitSound(this._clashMid, 72, 1.45, 'INFECTED', false);
+            this.factions.emitSound(this._clashMid, 72, 1.45, 'PURGE_CORPS', false);
+          }
+        }
+      }
       if (this.spawnTimer <= 0) {
         this.spawnTimer = 2.4;
         const zTarget = Math.min(18, this.sandboxTargetZombies);
         const hTarget = Math.min(8, this.sandboxTargetHumans);
         if (this.zombies.activeCount < zTarget) {
-          const zTypes: ZombieCategoryId[] = ['shambler', 'sprinter', 'spitter', 'stalker', 'brute'];
-          const zPick = zTypes[Math.floor(Math.random() * zTypes.length)];
+          const zPick = SANDBOX_Z_TYPES[Math.floor(Math.random() * SANDBOX_Z_TYPES.length)];
           void this.zombies.spawn(zPick, this.pickSafeZombieSpawn(undefined, 6).clone());
         }
         if (this.humans.activeCount < hTarget) {
-          const hTypes: HumanClassId[] = ['trooper', 'breacher', 'shield'];
-          const hPick = hTypes[Math.floor(Math.random() * hTypes.length)];
+          const hPick = SANDBOX_H_TYPES[Math.floor(Math.random() * SANDBOX_H_TYPES.length)];
           void this.humans.spawn(hPick, this.pickSafeHumanSpawn(undefined, 5).clone(), false);
         }
       }
     } else if (this.mode === 'endless_siege') {
-      const remainingThreats = this.zombies.activeCount + this.humans.activeCount;
-      this.view.objectiveProgress = THREE.MathUtils.clamp(
-        1 - remainingThreats / Math.max(1, this.waveInitialTotal),
-        0,
-        1
-      );
-      this.view.objectiveText = `WAVE ${this.view.wave} · ${remainingThreats} HOSTILES`;
+      // Optional 30s Helipad Exfil Window on Waves 5, 10, 15... (or ignore to keep pushing waves!)
+      if (this.exfilWindowActive && !this.view.extractionActive) {
+        this.exfilWindowTimer -= dt;
+        const hc = this.arena.helipadCenter;
+        const horizDist = Math.hypot(player.position.x - hc.x, player.position.z - hc.z);
+        const vertDist = Math.abs(player.position.y - hc.y);
+        if (horizDist < 11.5 && vertDist < 3.6) {
+          this.triggerExtractionClimax(player);
+        } else if (this.exfilWindowTimer <= 0) {
+          this.exfilWindowActive = false;
+          this.exfilWindowTimer = 0;
+          this.fireMilestoneBanner('EXFIL WINDOW CLOSED', 'STAYING IN — PUSH FOR HIGHER WAVES!', '#f97316');
+        }
+      }
 
-      if (!this.waveSpawning && this.zombies.activeCount === 0 && this.humans.activeCount === 0 && this.spawnTimer <= 0) {
-        this.view.score += 250 * this.view.wave;
-        this.view.wave++;
-        this.view.waveNumber = this.view.wave;
-        this.spawnTimer = 3.5;
-        this.view.objectiveTitle = `VERTICAL SIEGE — WAVE ${this.view.wave}`;
-        this.view.objectiveText = `WAVE ${this.view.wave} INBOUND`;
-        this.view.objectiveProgress = 0;
-        this.fireMilestoneBanner('WAVE CLEARED', `WAVE ${this.view.wave} INBOUND — SUPPLIES DROPPED`, '#f59e0b');
-        this.emitRadio(
-          `[AEGIS INTERCOM] Wave ${this.view.wave} inbound — two supply crates replenished!`,
-          'AEGIS INTERCOM',
-          true
+      if (!this.view.extractionActive) {
+        const remainingThreats = this.zombies.activeCount + this.humans.activeCount;
+        this.view.objectiveProgress = THREE.MathUtils.clamp(
+          1 - remainingThreats / Math.max(1, this.waveInitialTotal),
+          0,
+          1
         );
-        player.grantSupplyPack();
-        this.respawnBetweenWaveSupplies(2);
-        void this.spawnWaveActors(this.view.wave);
+        this.view.objectiveText = this.exfilWindowActive
+          ? `W${this.view.wave} · ${remainingThreats} LEFT · EXFIL ${Math.ceil(this.exfilWindowTimer)}s`
+          : `W${this.view.wave} · ${remainingThreats} HOSTILES`;
+
+        // Anti-stall: if <= 4 stragglers persist unchanged for 9s, nudge both factions toward the player
+        if (!this.waveSpawning && remainingThreats > 0 && remainingThreats <= 4) {
+          if (remainingThreats === this.lastHostileCount) {
+            this.hostileStallTimer += dt;
+            if (this.hostileStallTimer >= 9.0) {
+              this.hostileStallTimer = 0;
+              (this.zombies as { nudgeAllToward?: (p: THREE.Vector3) => void }).nudgeAllToward?.(player.position);
+              (this.humans as { nudgeAllToward?: (p: THREE.Vector3) => void }).nudgeAllToward?.(player.position);
+            }
+          } else {
+            this.lastHostileCount = remainingThreats;
+            this.hostileStallTimer = 0;
+          }
+        } else {
+          this.lastHostileCount = remainingThreats;
+          this.hostileStallTimer = 0;
+        }
+
+        if (!this.waveSpawning && this.zombies.activeCount === 0 && this.humans.activeCount === 0 && this.spawnTimer <= 0) {
+          const clearedWave = this.view.wave;
+          this.lastHostileCount = 0;
+          this.hostileStallTimer = 0;
+          this.view.score += 250 * clearedWave;
+          this.view.wave++;
+          this.view.waveNumber = this.view.wave;
+          const openExfil = clearedWave >= 5 && clearedWave % 5 === 0;
+          this.spawnTimer = openExfil ? 4.5 : 3.5;
+
+          const nextMut = this.getWaveMutator(this.view.wave);
+          this.view.waveMutatorName = nextMut.name;
+          this.view.objectiveTitle = `SURVIVAL OVERDRIVE — W${this.view.wave} · ${nextMut.name}`;
+          this.view.objectiveText = `WAVE ${this.view.wave} INBOUND`;
+          this.view.objectiveProgress = 0;
+
+          if (openExfil) {
+            this.exfilWindowActive = true;
+            this.exfilWindowTimer = EXFIL_WINDOW_DURATION_SEC;
+            this.fireMilestoneBanner(
+              `WAVE ${clearedWave} CLEARED · EXFIL OPEN (30s)`,
+              'IGNITE HELIPAD FLARE TO EXTRACT — OR KEEP FIGHTING!',
+              '#34d399'
+            );
+          } else {
+            this.fireMilestoneBanner(
+              `WAVE ${clearedWave} CLEARED`,
+              `POWER-UP DROPPED · W${this.view.wave}: ${nextMut.name}`,
+              '#f59e0b'
+            );
+          }
+
+          this.emitRadio(
+            `[OVERDRIVE COMMS] Wave ${clearedWave} cleared! Supplies and Combat Power-Up dropped — Wave ${this.view.wave} (${nextMut.name}) inbound!`,
+            'AEGIS INTERCOM',
+            true,
+            false,
+            'announcer_wave_clear'
+          );
+          player.grantSupplyPack();
+          this.respawnBetweenWaveSupplies(2);
+          const dropAnchor =
+            this.arena.supplyPoints.length > 0
+              ? this.arena.supplyPoints[clearedWave % this.arena.supplyPoints.length]
+              : this.arena.helipadCenter;
+          this.spawnPowerUpDrop(dropAnchor);
+          void this.spawnWaveActors(this.view.wave);
+        }
+      } else if (this.spawnTimer <= 0) {
+        // Active Exfil Hold pressure during Endless Siege Exfil
+        this.spawnTimer = 4.2;
+        if (this.countNonBossZombies() < MAX_ACTIVE_ZOMBIES_CLIMAX && this.zombies.activeCount < 16) {
+          const zPick = UPLINK_Z_TYPES[Math.floor(Math.random() * UPLINK_Z_TYPES.length)];
+          void this.zombies.spawn(zPick, this.pickSafeZombieSpawn(undefined, 5).clone());
+        }
+        if (this.countNonBossHumans() < MAX_ACTIVE_HUMANS_CLIMAX && this.humans.activeCount < 7) {
+          const hPick = SANDBOX_H_TYPES[Math.floor(Math.random() * SANDBOX_H_TYPES.length)];
+          void this.humans.spawn(hPick, this.pickSafeHumanSpawn(undefined, 5).clone(), false);
+        }
       }
     } else if (this.isStoryCampaignMode()) {
       // TRUE HALO-STYLE FINITE STORY CAMPAIGN:
@@ -2997,7 +4014,7 @@ export class AIDirector {
         this.triggerExtractionClimax(player);
       }
     } else {
-      // Blackout Containment or Scavenge & Extraction (continuous pressure survival modes)
+      // Blackout Hunt or Extraction Heist (continuous pressure survival modes)
       const hc = this.arena.helipadCenter;
       const horizDistToPad = Math.hypot(player.position.x - hc.x, player.position.z - hc.z);
       const vertDistToPad = Math.abs(player.position.y - hc.y);
@@ -3013,25 +4030,23 @@ export class AIDirector {
       if (this.spawnTimer <= 0 && (climaxActive || this.view.phase !== 'SCAVENGE_BREATHER')) {
         const isBlackout = this.mode === 'blackout_containment';
         this.spawnTimer = climaxActive ? 3.8 : isBlackout ? 5.2 : 6.8;
-        const zCap = climaxActive ? 13 : isBlackout ? 11 : 9;
-        const hCap = climaxActive ? 6 : 4;
-        if (this.zombies.activeCount < zCap && this.zombies.activeCount < 18) {
-          const zTypes: ZombieCategoryId[] = isBlackout
-            ? ['stalker', 'stalker', 'sprinter', 'shambler', 'spitter']
+        const zCap = climaxActive ? MAX_ACTIVE_ZOMBIES_CLIMAX : isBlackout ? 11 : 9;
+        const hCap = climaxActive ? MAX_ACTIVE_HUMANS_CLIMAX : 4;
+        if (this.countNonBossZombies() < zCap && this.zombies.activeCount < 18) {
+          const zTable = isBlackout
+            ? BLACKOUT_Z_TYPES
             : this.view.uplinkActive
-            ? ['sprinter', 'sprinter', 'stalker', 'spitter', 'brute']
-            : ['shambler', 'sprinter', 'spitter', 'stalker', 'brute'];
+            ? UPLINK_Z_TYPES
+            : SANDBOX_Z_TYPES;
           void this.zombies.spawn(
-            zTypes[Math.floor(Math.random() * zTypes.length)],
+            zTable[Math.floor(Math.random() * zTable.length)],
             this.pickSafeZombieSpawn(undefined, 5).clone()
           );
         }
-        if (this.humans.activeCount < hCap && this.humans.activeCount < 8) {
-          const hTypes: HumanClassId[] = isBlackout
-            ? ['breacher', 'breacher', 'trooper', 'shield']
-            : ['trooper', 'breacher', 'shield'];
+        if (this.countNonBossHumans() < hCap && this.humans.activeCount < 8) {
+          const hTable = isBlackout ? BLACKOUT_H_TYPES : SANDBOX_H_TYPES;
           void this.humans.spawn(
-            hTypes[Math.floor(Math.random() * hTypes.length)],
+            hTable[Math.floor(Math.random() * hTable.length)],
             this.pickSafeHumanSpawn(undefined, 5).clone(),
             false
           );
@@ -3115,16 +4130,24 @@ export class AIDirector {
         if (this.view.extractionTimer <= 0 && distToPad < 16.0) {
           if (this.modules.mod_branching_endings && this.isStoryCampaignMode()) {
             this.view.endingChoicesAvailable = true;
+          } else if (this.siegeExfilActive) {
+            this.siegeExfilActive = false;
+            const wavesCleared = Math.max(1, this.view.wave - 1);
+            this.finalizeVictory(
+              'SURVIVAL OVERDRIVE EXFILTRATED',
+              `${player.profile.callsign} cleared ${wavesCleared} mutator waves and exfiltrated ${this.arena.name} aboard EVAC-09 with ${this.view.score} pts!`,
+              'EXFIL COMPLETE'
+            );
           } else if (this.mode === 'blackout_containment') {
             this.finalizeVictory(
-              'BLACKOUT CONTAINMENT CLEARED',
-              `All ${this.arena.terminals.length} power breakers restored under blackout assault. MEDEVAC airlifted ${player.profile.callsign} cleanly out of ${this.arena.name}!`,
+              'BLACKOUT HUNT CLEARED',
+              `All ${this.arena.terminals.length} power breakers restored under blackout stalker assault. MEDEVAC airlifted ${player.profile.callsign} cleanly out of ${this.arena.name}!`,
               'MEDEVAC COMPLETE'
             );
           } else {
             this.finalizeVictory(
-              'EXTRACTION SUCCESSFUL',
-              `EVAC cleared ${this.arena.name} with all ${this.view.bioDrivesTotal} encrypted immunity Bio-Drives intact.`,
+              'EXTRACTION HEIST COMPLETE',
+              `EVAC-09 cleared ${this.arena.name} with all ${this.view.bioDrivesTotal} encrypted immunity Bio-Drives intact!`,
               'EXTRACTED'
             );
           }
@@ -3159,20 +4182,85 @@ export class AIDirector {
         }
       } else if (this.view.activeEndingMode === 'scorched_earth') {
         this.view.chopperAltitude = 3.2;
-        if (!this.scorchedWardenSpawned) {
+        if (!this.scorchedSpecimenSpawned && this.isBossAlive('specimen0')) {
+          this.scorchedSpecimenSpawned = true;
+        }
+        if (!this.scorchedWardenSpawned && this.isBossAlive('warden')) {
+          this.scorchedWardenSpawned = true;
+        }
+        const needsSpecimen =
+          !this.scorchedSpecimenSpawned && !this.scorchedSpecimenSpawning && !this.isBossAlive('specimen0');
+        const needsWarden =
+          !this.scorchedWardenSpawned && !this.scorchedWardenSpawning && !this.isBossAlive('warden');
+        if (needsSpecimen || needsWarden) {
           this.scorchedRetryTimer -= dt;
           if (this.scorchedRetryTimer <= 0) {
             this.scorchedRetryTimer = 1.0;
             const gen = this.runGeneration;
-            void this.humans.spawn('warden', this.pickSafeHumanSpawn(0, 5).clone(), false).then((ag) => {
-              if (gen !== this.runGeneration) return;
-              if (ag) this.scorchedWardenSpawned = true;
-            });
+            if (needsSpecimen) {
+              this.scorchedSpecimenSpawning = true;
+              void this.zombies
+                .spawn('specimen0', this.pickSafeZombieSpawn(0, 5).clone(), true)
+                .then((ag) => {
+                  if (gen !== this.runGeneration) return;
+                  if (ag) this.scorchedSpecimenSpawned = true;
+                })
+                .finally(() => {
+                  if (gen === this.runGeneration) this.scorchedSpecimenSpawning = false;
+                });
+            }
+            if (needsWarden) {
+              this.scorchedWardenSpawning = true;
+              void this.humans
+                .spawn('warden', this.pickSafeHumanSpawn(0, 5).clone(), false)
+                .then((ag) => {
+                  if (gen !== this.runGeneration) return;
+                  if (ag) this.scorchedWardenSpawned = true;
+                })
+                .finally(() => {
+                  if (gen === this.runGeneration) this.scorchedWardenSpawning = false;
+                });
+            }
           }
         }
         this.updateScorchedEarthTelemetry();
       }
     }
+
+    // 6. Smooth Adaptive Combat Music Intensity (0.15 idle -> 0.55 combat/flashpoint -> 0.85 frenzy/stress -> 1.0 bosses/climax)
+    let targetMusic = 0.15;
+    if (
+      this.view.extractionActive ||
+      this.view.uplinkActive ||
+      this.view.activeEndingMode === 'scorched_earth' ||
+      this.isBossAlive('specimen0') ||
+      this.isBossAlive('warden')
+    ) {
+      targetMusic = 1.0;
+    } else if (
+      this.view.stress >= 68 ||
+      nearbyThreats >= 5 ||
+      this.comboCount >= 3 ||
+      (this.mode === 'endless_siege' && this.activeWaveIsFrenzy) ||
+      (this.mode === 'crossfire_sandbox' &&
+        this.flashpointActive &&
+        !this.flashpointCaptured &&
+        this.flashpointCaptureProgress > 0.1)
+    ) {
+      targetMusic = 0.85;
+    } else if (
+      nearbyThreats >= 1 ||
+      this.view.stress >= 28 ||
+      (this.mode === 'crossfire_sandbox' && this.flashpointActive && !this.flashpointCaptured)
+    ) {
+      targetMusic = 0.55;
+    }
+    this.view.musicIntensity = THREE.MathUtils.lerp(
+      this.view.musicIntensity,
+      targetMusic,
+      Math.min(1, dt * 1.8)
+    );
+    this.audio.setMusicIntensity?.(this.view.musicIntensity);
 
     this.arena.updateVisuals(timeSec, this.view.chopperAltitude, this.view.extractionActive);
   }
@@ -3333,7 +4421,7 @@ export class AIDirector {
     return this.sharedAssets;
   }
 
-  private setConvoyBeaconVisible(visible: boolean, pos?: THREE.Vector3): void {
+  private setConvoyBeaconVisible(visible: boolean, pos?: THREE.Vector3, colorHex = 0x32ff76): void {
     if (!visible) {
       if (this.convoyBeaconGroup) {
         this.convoyBeaconGroup.visible = false;
@@ -3342,6 +4430,8 @@ export class AIDirector {
     }
 
     const a = this.getOrCreateSharedAssets();
+    a.convoyPillarMat.color.setHex(colorHex);
+    a.convoyRingMat.color.setHex(colorHex);
     if (!this.convoyBeaconGroup) {
       const g = new THREE.Group();
       const pillar = new THREE.Mesh(a.convoyPillarGeom, a.convoyPillarMat);
@@ -3380,11 +4470,12 @@ export class AIDirector {
       const slot = this._pickupCounts[p.kind];
       if (slot >= MAX_PICKUP_INSTANCES_PER_KIND) continue;
 
-      const bobY = p.baseY + 0.55 + Math.sin(timeSec * 3.0 + p.phase) * 0.14;
+      const isPowerUp = Boolean(p.powerUpKind);
+      const bobY = p.baseY + (isPowerUp ? 0.72 : 0.55) + Math.sin(timeSec * (isPowerUp ? 4.2 : 3.0) + p.phase) * 0.14;
       this._pickupPos.set(p.pos.x, bobY, p.pos.z);
-      this._pickupEuler.set(0, timeSec * 1.8 + p.phase * 0.35, 0);
+      this._pickupEuler.set(0, timeSec * (isPowerUp ? 3.4 : 1.8) + p.phase * 0.35, 0);
       this._pickupQuat.setFromEuler(this._pickupEuler);
-      this._pickupScale.setScalar(p.isArmoryCrate ? 1.28 : 1.0);
+      this._pickupScale.setScalar(p.isArmoryCrate ? 1.28 : isPowerUp ? 1.18 : 1.0);
       this._pickupMat.compose(this._pickupPos, this._pickupQuat, this._pickupScale);
 
       this.sharedAssets.instancedMeshes[p.kind].setMatrixAt(slot, this._pickupMat);

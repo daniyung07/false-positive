@@ -1277,14 +1277,18 @@ export function buildSector7Arena(
     const sinY = Math.sin(bry);
     const cosY = Math.cos(bry);
 
-    // Off-mesh vault link endpoints pushed cleanly outside carved barrier footprint (±1.8m)
-    const nxVault = sinY * 1.8;
-    const nzVault = cosY * 1.8;
+    // Off-mesh vault link endpoints pushed cleanly outside carved barrier footprint (±2.1m)
+    const nxVault = sinY * 2.1;
+    const nzVault = cosY * 2.1;
+    const startX = bx - nxVault;
+    const startZ = bz - nzVault;
+    const endX = bx + nxVault;
+    const endZ = bz + nzVault;
     vaultLinks.push({
-      start: [bx - nxVault, 0.1, bz - nzVault],
-      end: [bx + nxVault, 0.1, bz + nzVault],
+      start: [startX, getGroundHeight(startX, startZ) + 0.1, startZ],
+      end: [endX, getGroundHeight(endX, endZ) + 0.1, endZ],
       kind: 'vault',
-      radius: 1.35
+      radius: 1.5
     });
 
     // Waist-high tactical cover nodes on BOTH faces of every jersey barrier

@@ -1,8 +1,14 @@
 import './styles.css';
 import * as THREE from 'three';
+import {
+  loadGearBuffs,
+  saveGearBuffs,
+  type GearBuffSelection
+} from './config/buffs';
 import { type SurvivorId } from './config/characters';
 import type { ThermalPreset, ThermalPresetId } from './config/thermalPresets';
 import type { WeaponId } from './config/weapons';
+import { ALL_VOICE_CLIP_IDS } from './data/voiceManifest';
 import { AssetLoader } from './engine/AssetLoader';
 import {
   AudioManager,
@@ -19,6 +25,8 @@ import {
   AIDirector,
   type ActiveWaypoint,
   type BranchingEndingId,
+  type CombatPowerUpKind,
+  type DirectorStateView,
   type GameModeId,
   type InteractablePrompt
 } from './gameplay/AIDirector';
@@ -69,7 +77,34 @@ export interface FPDebugPlayerPoseDiag {
   slideTimer: number;
   grounded: boolean;
   speed: number;
+  stamina: number;
   dead: boolean;
+}
+
+export interface FPDebugZombieActivityDiag {
+  id: string;
+  kind: string;
+  state: string;
+  pos: [number, number, number];
+  hasTarget: boolean;
+  hasLos: boolean;
+  anim: string;
+  alive: boolean;
+}
+
+export interface FPDebugHumanActivityDiag {
+  id: string;
+  kind: string;
+  pos: [number, number, number];
+  hasTarget: boolean;
+  hasLos: boolean;
+  anim: string;
+  alive: boolean;
+}
+
+export interface FPDebugAiActivityDiag {
+  zombies: FPDebugZombieActivityDiag[];
+  humans: FPDebugHumanActivityDiag[];
 }
 
 export interface FPDebugStepResult {
@@ -98,6 +133,39 @@ export interface FPDebugAmmoState {
   isLowAmmo: boolean;
   activePickups: number;
 }
+
+export interface FPDebugAimAssistDiag {
+  level: AimAssistLevel;
+  active: boolean;
+  pulling: boolean;
+  targetName: string;
+  angleDeg: number;
+  pulledYawDeg: number;
+  pulledPitchDeg: number;
+}
+
+export interface FPDebugMedalTestResult {
+  activeMedal: string;
+  activeMedalColor: string;
+  comboMultiplier: number;
+}
+
+export interface FPDebugEnemyHpEntry {
+  id: string;
+  kind: string;
+  name: string;
+  faction: 'INFECTED' | 'PURGE_CORPS';
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  isBoss: boolean;
+}
+
+export type FPDebugDirectorView = Omit<DirectorStateView, 'convoyPos' | 'helipadPos' | 'radioArchive'> & {
+  convoyPos: [number, number, number];
+  helipadPos: [number, number, number];
+  radioArchiveCount: number;
+};
 
 export interface FPDebugStats {
   fps: number;
@@ -156,10 +224,12 @@ export interface FPDebugAPI {
   selectWeaponSlot: (slot: 0 | 1) => void;
   triggerReload: () => void;
   triggerMelee: () => void;
+  triggerSlide: () => void;
   getNearbyInteractable: () => InteractablePrompt | null;
   teleportPlayer: (x: number, z: number) => void;
   getSightNdc: () => FPDebugSightNdc;
   getPlayerPoseDiag: () => FPDebugPlayerPoseDiag;
+  getAiActivityDiag: () => FPDebugAiActivityDiag;
   simulateHitFrom: (worldX: number, worldZ: number, kind?: 'bullet' | 'acid' | 'blast') => void;
   getActiveWaypoint: () => ActiveWaypoint | null;
   playWeaponSfx: (weaponId: AudioWeaponId) => void;
@@ -174,6 +244,18 @@ export interface FPDebugAPI {
   clearSimAudioEvents: () => void;
   setThermalPreset: (id: ThermalPresetId) => void;
   getAmmoState: () => FPDebugAmmoState;
+  setGearBuffs: (next: Partial<GearBuffSelection>, preserveVitals?: boolean) => GearBuffSelection;
+  getGearBuffs: () => GearBuffSelection;
+  getAimAssistDiag: () => FPDebugAimAssistDiag;
+  getVoiceManifestCount: () => number;
+  grantPowerUp: (kind?: CombatPowerUpKind) => void;
+  upgradeOverclock: () => 0 | 1 | 2;
+  triggerMedalTest: (
+    countOrLabel?: number | string,
+    opts?: { isHeadshot?: boolean; isBoss?: boolean; isSlideKill?: boolean }
+  ) => FPDebugMedalTestResult;
+  getDirectorView: () => FPDebugDirectorView;
+  getEnemyHpList: () => FPDebugEnemyHpEntry[];
 }
 
 declare global {
@@ -604,6 +686,8 @@ async function bootstrap(): Promise<void> {
   let appState: AppState = 'start';
   let selectedSurvivor: SurvivorId = 'marcus';
   let selectedMode: GameModeId = 'story_campaign';
+  let gearBuffs: GearBuffSelection = loadGearBuffs();
+  player.setGearBuffs(gearBuffs, false);
   let nightStorm = false;
   let endingModalOpen = false;
   let matchEnded = false;
@@ -626,11 +710,8 @@ async function bootstrap(): Promise<void> {
   let arenaSwitchInProgress = false;
   let pendingArenaSwitch: { id: ArenaId; force: boolean; preserveLighting: boolean } | null = null;
 
-  function resolveModeForArena(mode: GameModeId, arenaId: ArenaId): GameModeId {
+  function resolveModeForArena(mode: GameModeId, _arenaId?: ArenaId): GameModeId {
     if (mode === 'story_escape') return 'story_campaign';
-    if (mode === 'scavenge_extraction' && arenaId === 'ward5') {
-      return 'blackout_containment';
-    }
     return mode;
   }
 
@@ -834,6 +915,7 @@ async function bootstrap(): Promise<void> {
 
       if (!director) {
         director = new AIDirector(rendererMgr.scene, activeArena, zombies, humans, factions, audio, vfx);
+        director.setPhysics(physics);
       } else {
         director.setArena(activeArena);
       }
@@ -871,15 +953,6 @@ async function bootstrap(): Promise<void> {
       const targetNight = preserveLighting ? nightStorm : meta.defaultNight;
       await applyLightingMode(targetNight);
       hud?.setSelectedArena(id);
-      if (!deployInProgress && (appState === 'deploy' || appState === 'start')) {
-        if (selectedMode === 'scavenge_extraction' && id === 'ward5') {
-          selectedMode = 'blackout_containment';
-          hud?.setSelectedMode(selectedMode);
-        } else if (selectedMode === 'blackout_containment' && id !== 'ward5') {
-          selectedMode = 'scavenge_extraction';
-          hud?.setSelectedMode(selectedMode);
-        }
-      }
 
       activeArena.update(0, timeSec, rendererMgr.isNightMode());
       activeArena.updateVisuals(timeSec, 42, false);
@@ -903,6 +976,7 @@ async function bootstrap(): Promise<void> {
   // Initial Sector 7 boot via the exact same unified arena pipeline
   await mountArena('sector7', { isBoot: true });
   await loadSurvivorSafe(selectedSurvivor, activeArena.playerSpawn);
+  player.setGearBuffs(gearBuffs, false);
 
   // Wire combat, destructibles & AI Director callbacks
   zombies.onHitPlayer = (stagger, slowDuration, knockDir) => {
@@ -1253,6 +1327,17 @@ async function bootstrap(): Promise<void> {
     onSelectMode: (mode) => {
       selectedMode = resolveModeForArena(mode, activeArenaId);
     },
+    onGearBuffsChange: (next, inMatch) => {
+      gearBuffs = {
+        ext_mag: Boolean(next.ext_mag),
+        tac_scope: Boolean(next.tac_scope),
+        armor_stock: Boolean(next.armor_stock),
+        tac_grip: Boolean(next.tac_grip)
+      };
+      saveGearBuffs(gearBuffs);
+      player.setGearBuffs(gearBuffs, inMatch);
+      hud?.setGearBuffsUI(gearBuffs);
+    },
     onToggleModule: (key, enabled) => {
       director.modules[key] = enabled;
     },
@@ -1423,6 +1508,7 @@ async function bootstrap(): Promise<void> {
   hud.setLightingUI(nightStorm);
   hud.setSelectedArena(activeArenaId);
   hud.setSelectedMode(selectedMode);
+  hud.setGearBuffsUI(gearBuffs);
   hud.setSensitivityUI(input.sensitivityMultiplier);
   hud.setAdsSensitivityUI(input.adsSensitivityMultiplier);
   hud.setOneTapAdsUI(player.oneTapAdsFire);
@@ -1437,6 +1523,12 @@ async function bootstrap(): Promise<void> {
     hud?.setNightVisionUI(enabled);
   };
   player.onInteractPressed = (pos) => director.interactAt(pos);
+  player.onCombatKill = (info) => {
+    director?.recordPlayerKill?.(info);
+  };
+  player.onLowHpTrigger = () => {
+    audio?.playSurvivorCallout?.(selectedSurvivor, 'lowhp');
+  };
 
   director.onRadioMessage = (msg, sender) => hud?.showRadioMessage(msg, sender, 5.2);
   director.onZoneChange = (zone) => {
@@ -1548,11 +1640,20 @@ async function bootstrap(): Promise<void> {
         }
       }
 
+      if (effectiveMode === 'blackout_containment') {
+        if (!nightStorm) {
+          await applyLightingMode(true);
+        } else {
+          hud?.setLightingUI(true);
+        }
+      }
+
       const spawnY = activeArena.getGroundHeight(activeArena.playerSpawn.x, activeArena.playerSpawn.z);
       physics.createPlayerCapsule(activeArena.playerSpawn.x, spawnY + 1.0, activeArena.playerSpawn.z);
 
       await loadSurvivorSafe(selectedSurvivor, activeArena.playerSpawn);
       player.resetForMatch(activeArena.playerSpawn);
+      player.setGearBuffs(gearBuffs, false);
       player.flashlightOn = nightStorm && !player.elenaNvgActive;
       player.yaw = Math.PI / 2;
       cameraCtrl.yaw = Math.PI / 2;
@@ -1600,7 +1701,8 @@ async function bootstrap(): Promise<void> {
     perk: false,
     flare: false,
     reload: false,
-    melee: false
+    melee: false,
+    slide: false
   };
 
   // Typed QA / Playwright / Pictorial Review Inspection Hook
@@ -1747,6 +1849,9 @@ async function bootstrap(): Promise<void> {
     triggerMelee: () => {
       debugPulses.melee = true;
     },
+    triggerSlide: () => {
+      debugPulses.slide = true;
+    },
     getNearbyInteractable: (): InteractablePrompt | null => {
       const found = director.getNearbyInteractable(player.position);
       return found ? { ...found } : null;
@@ -1818,8 +1923,39 @@ async function bootstrap(): Promise<void> {
         slideTimer: Number(slideTimerVal.toFixed(4)),
         grounded: groundedVal,
         speed: Number(lastPlayerSpeed.toFixed(3)),
+        stamina: Number(player.stamina.toFixed(2)),
         dead: player.dead
       };
+    },
+    getAiActivityDiag: (): FPDebugAiActivityDiag => {
+      const zList: FPDebugZombieActivityDiag[] = zombies.agents.map((z) => ({
+        id: z.id,
+        kind: z.spec.id,
+        state: z.state,
+        pos: [
+          Number(z.position.x.toFixed(2)),
+          Number(z.position.y.toFixed(2)),
+          Number(z.position.z.toFixed(2))
+        ],
+        hasTarget: z.targetActor !== null,
+        hasLos: Boolean(z.hasTargetLos),
+        anim: z.rigged?.currentActionName || z.currentAnim,
+        alive: z.alive
+      }));
+      const hList: FPDebugHumanActivityDiag[] = humans.agents.map((h) => ({
+        id: h.id,
+        kind: h.spec.id,
+        pos: [
+          Number(h.position.x.toFixed(2)),
+          Number(h.position.y.toFixed(2)),
+          Number(h.position.z.toFixed(2))
+        ],
+        hasTarget: h.targetActor !== null,
+        hasLos: Boolean(h.hasTargetLos),
+        anim: h.rigged?.currentActionName || h.currentAnim,
+        alive: h.alive
+      }));
+      return { zombies: zList, humans: hList };
     },
     simulateHitFrom: (
       worldX: number,
@@ -2037,10 +2173,171 @@ async function bootstrap(): Promise<void> {
         weaponId: wSpec.id,
         mag: wState.mag,
         reserve: wState.reserve,
-        maxReserve: wSpec.maxReserve,
+        maxReserve: player.getEffectiveMaxReserve(wSpec),
         isLowAmmo: player.isLowAmmo,
         activePickups
       };
+    },
+    setGearBuffs: (next: Partial<GearBuffSelection>, preserveVitals?: boolean): GearBuffSelection => {
+      const merged: GearBuffSelection = {
+        ext_mag: typeof next.ext_mag === 'boolean' ? next.ext_mag : gearBuffs.ext_mag,
+        tac_scope: typeof next.tac_scope === 'boolean' ? next.tac_scope : gearBuffs.tac_scope,
+        armor_stock: typeof next.armor_stock === 'boolean' ? next.armor_stock : gearBuffs.armor_stock,
+        tac_grip: typeof next.tac_grip === 'boolean' ? next.tac_grip : gearBuffs.tac_grip
+      };
+      gearBuffs = merged;
+      saveGearBuffs(gearBuffs);
+      const keepVitals =
+        preserveVitals !== undefined ? preserveVitals : appState === 'playing' || appState === 'paused';
+      player.setGearBuffs(gearBuffs, keepVitals);
+      hud?.setGearBuffsUI(gearBuffs);
+      return player.getGearBuffs();
+    },
+    getGearBuffs: (): GearBuffSelection => player.getGearBuffs(),
+    getAimAssistDiag: (): FPDebugAimAssistDiag => ({
+      level: player.aimAssistLevel,
+      active: player.aimAssistDiag.active,
+      pulling: player.aimAssistDiag.pulling,
+      targetName: player.aimAssistDiag.targetName,
+      angleDeg: player.aimAssistDiag.angleDeg,
+      pulledYawDeg: player.aimAssistDiag.pulledYawDeg,
+      pulledPitchDeg: player.aimAssistDiag.pulledPitchDeg
+    }),
+    getVoiceManifestCount: (): number => ALL_VOICE_CLIP_IDS.length,
+    grantPowerUp: (kind: CombatPowerUpKind = 'overdrive'): void => {
+      player.grantPowerUp(kind);
+      audio.playPowerUp();
+      const od = Math.max(0, player.overdriveTimer);
+      const dd = Math.max(0, player.doubleDamageTimer);
+      if (od > 0 && dd > 0) {
+        director.view.activePowerUpLabel = '⚡ OVERDRIVE · 🔥 2× DMG';
+        director.view.activePowerUpSec = Math.max(od, dd);
+      } else if (od > 0) {
+        director.view.activePowerUpLabel = '⚡ OVERDRIVE';
+        director.view.activePowerUpSec = od;
+      } else if (dd > 0) {
+        director.view.activePowerUpLabel = '🔥 2× OVERCHARGE';
+        director.view.activePowerUpSec = dd;
+      }
+    },
+    upgradeOverclock: (): 0 | 1 | 2 => {
+      if (!director.tryOverclockAtArmory(player)) {
+        const nextLevel = player.upgradeActiveWeaponOverclock();
+        audio.playOverclock();
+        director.view.overclockLevel = nextLevel;
+        director.view.overclockCost = nextLevel === 0 ? 1500 : nextLevel === 1 ? 3500 : 0;
+        director.view.canOverclock = nextLevel < 2 && director.view.score >= director.view.overclockCost;
+        const tierLabel = nextLevel >= 2 ? 'WEAPON OVERCLOCK MK-III' : 'WEAPON OVERCLOCK MK-II';
+        hud?.showMilestoneBanner('ARMORY OVERCLOCK', tierLabel, nextLevel >= 2 ? '#f59e0b' : '#38bdf8');
+      }
+      return player.weaponOverclockLevel;
+    },
+    triggerMedalTest: (
+      countOrLabel?: number | string,
+      opts?: { isHeadshot?: boolean; isBoss?: boolean; isSlideKill?: boolean }
+    ): FPDebugMedalTestResult => {
+      let killsToRecord = 2;
+      let isHeadshot = Boolean(opts?.isHeadshot);
+      let isBoss = Boolean(opts?.isBoss);
+      let isSlideKill = Boolean(opts?.isSlideKill);
+      let customLabel = '';
+
+      if (typeof countOrLabel === 'number' && Number.isFinite(countOrLabel)) {
+        killsToRecord = Math.max(1, Math.min(10, Math.round(countOrLabel)));
+      } else if (typeof countOrLabel === 'string' && countOrLabel.trim().length > 0) {
+        const upper = countOrLabel.trim().toUpperCase();
+        if (upper.includes('BOSS')) {
+          killsToRecord = 1;
+          isBoss = true;
+        } else if (upper.includes('UNSTOPPABLE') || upper.includes('8')) {
+          killsToRecord = 8;
+        } else if (upper.includes('RAMPAGE') || upper.includes('5')) {
+          killsToRecord = 5;
+        } else if (upper.includes('MULTI') || upper.includes('4')) {
+          killsToRecord = 4;
+        } else if (upper.includes('TRIPLE') || upper.includes('3')) {
+          killsToRecord = 3;
+        } else if (upper.includes('DOUBLE') || upper.includes('2')) {
+          killsToRecord = 2;
+        } else if (upper.includes('SLIDE')) {
+          killsToRecord = 1;
+          isSlideKill = true;
+        } else if (upper.includes('DEADEYE') || upper.includes('HEAD')) {
+          killsToRecord = 1;
+          isHeadshot = true;
+        } else {
+          killsToRecord = 2;
+          customLabel = upper;
+        }
+      } else if (isBoss || isHeadshot || isSlideKill) {
+        killsToRecord = 1;
+      }
+
+      for (let i = 0; i < killsToRecord; i++) {
+        director.recordPlayerKill({
+          victimName: isBoss ? 'Specimen-0' : 'Purge Trooper',
+          isHeadshot,
+          isBoss,
+          isSlideKill,
+          victimFaction: isBoss ? 'INFECTED' : 'PURGE_CORPS'
+        });
+      }
+      if (customLabel) {
+        director.view.activeMedal = customLabel;
+      }
+      return {
+        activeMedal: director.view.activeMedal,
+        activeMedalColor: director.view.activeMedalColor,
+        comboMultiplier: director.view.comboMultiplier
+      };
+    },
+    getDirectorView: (): FPDebugDirectorView => {
+      const { convoyPos, helipadPos, radioArchive, activeRadioMessage, ...rest } = director.view;
+      return {
+        ...rest,
+        activeRadioMessage: activeRadioMessage ? { ...activeRadioMessage } : null,
+        convoyPos: [
+          Number(convoyPos.x.toFixed(2)),
+          Number(convoyPos.y.toFixed(2)),
+          Number(convoyPos.z.toFixed(2))
+        ],
+        helipadPos: [
+          Number(helipadPos.x.toFixed(2)),
+          Number(helipadPos.y.toFixed(2)),
+          Number(helipadPos.z.toFixed(2))
+        ],
+        radioArchiveCount: radioArchive.length
+      };
+    },
+    getEnemyHpList: (): FPDebugEnemyHpEntry[] => {
+      const list: FPDebugEnemyHpEntry[] = [];
+      for (let i = 0; i < zombies.agents.length; i++) {
+        const z = zombies.agents[i];
+        list.push({
+          id: z.id,
+          kind: z.spec.id,
+          name: z.actor.name,
+          faction: 'INFECTED',
+          hp: Math.max(0, Math.round(z.hp)),
+          maxHp: Math.round(z.maxHp),
+          alive: z.alive,
+          isBoss: Boolean(z.spec.isBoss)
+        });
+      }
+      for (let i = 0; i < humans.agents.length; i++) {
+        const h = humans.agents[i];
+        list.push({
+          id: h.id,
+          kind: h.spec.id,
+          name: h.actor.name,
+          faction: 'PURGE_CORPS',
+          hp: Math.max(0, Math.round(h.hp)),
+          maxHp: Math.round(h.maxHp),
+          alive: h.alive,
+          isBoss: Boolean(h.spec.isBoss)
+        });
+      }
+      return list;
     }
   };
   window.__FP_DEBUG__ = fpDebugApi;
@@ -2361,6 +2658,10 @@ async function bootstrap(): Promise<void> {
       st.meleeJustPressed = true;
       debugPulses.melee = false;
     }
+    if (debugPulses.slide) {
+      st.slideJustPressed = true;
+      debugPulses.slide = false;
+    }
 
     hud?.updateGamepadBanner(input.gamepadConnected, input.gamepadLabel);
     turntableSpotlight.visible = appState === 'deploy';
@@ -2388,6 +2689,7 @@ async function bootstrap(): Promise<void> {
 
       cameraCtrl.perspCamera.getWorldDirection(_camForward);
       audio.setListenerPose(cameraCtrl.perspCamera.position, _camForward);
+      audio.setMusicIntensity(0);
 
       activeArena.update(dt, timeSec, rendererMgr.isNightMode());
       activeArena.updateVisuals(timeSec, 42, false);
@@ -2429,6 +2731,8 @@ async function bootstrap(): Promise<void> {
 
       cameraCtrl.perspCamera.getWorldDirection(_camForward);
       audio.setListenerPose(cameraCtrl.perspCamera.position, _camForward);
+      audio.setMusicIntensity(hudEditorOpen ? 0 : 0.12);
+      audio.updateMusic(hudEditorOpen ? 0 : dt);
 
       activeArena.update(hudEditorOpen ? 0 : dt, timeSec, rendererMgr.isNightMode());
       activeArena.updateVisuals(timeSec, 42, false);
@@ -2511,6 +2815,8 @@ async function bootstrap(): Promise<void> {
 
         cameraCtrl.perspCamera.getWorldDirection(_camForward);
         audio.setListenerPose(cameraCtrl.perspCamera.position, _camForward);
+        audio.setMusicIntensity(0.2);
+        audio.updateMusic(dt);
 
         if (dt > 0 && !hudEditorOpen) {
           if (player.alive && player.rigged) {
@@ -2628,6 +2934,8 @@ async function bootstrap(): Promise<void> {
 
       activeArena.update(dt, timeSec, rendererMgr.isNightMode());
       director.update(dt, player, timeSec);
+      audio.setMusicIntensity(director.view.musicIntensity ?? 0.25);
+      audio.updateMusic(dt);
       rendererMgr.atmosphere.update(dt, timeSec, postCam.position, rendererMgr.sunLight);
 
       hud?.setInteractPrompt(
@@ -2637,6 +2945,9 @@ async function bootstrap(): Promise<void> {
       syncMatchAndEndingModals();
     } else {
       lastPlayerSpeed = 0;
+      if (!player.alive && player.rigged && !hudEditorOpen && appState === 'playing') {
+        player.rigged.mixer.update(dt);
+      }
       activeCam.getWorldDirection(_camForward);
       audio.setListenerPose(activeCam.position, _camForward);
       hud?.setInteractPrompt(null);

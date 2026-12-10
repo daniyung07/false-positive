@@ -51,7 +51,7 @@ export class NavMeshManager {
   public offMeshLinkCount = 0;
   public buildTimeMs = 0;
 
-  private readonly _halfExtents: [number, number, number] = [3.5, 4.0, 3.5];
+  private readonly _halfExtents: [number, number, number] = [3.5, 2.2, 3.5];
   private readonly _walkOnlyFilter: DefaultQueryFilter;
   private readonly _vaultCapableFilter: DefaultQueryFilter;
   private readonly _pathCache = new Map<string | number, CachedWaypointEntry>();
@@ -91,7 +91,7 @@ export class NavMeshManager {
           walkableRadiusWorld,
           walkableRadiusVoxels: Math.ceil(walkableRadiusWorld / cellSize),
           walkableClimbWorld,
-          walkableClimbVoxels: Math.floor(walkableClimbWorld / cellHeight),
+          walkableClimbVoxels: Math.ceil(walkableClimbWorld / cellHeight),
           walkableHeightWorld,
           walkableHeightVoxels: Math.ceil(walkableHeightWorld / cellHeight),
           walkableSlopeAngleDegrees: 42,
@@ -229,6 +229,10 @@ export class NavMeshManager {
     }
 
     return found;
+  }
+
+  public invalidateActorCache(actorKey: string | number): void {
+    this._pathCache.delete(actorKey);
   }
 
   public clearPathCache(): void {
