@@ -1997,7 +1997,9 @@ export function buildSektor9FactoryArena(
   // =========================================================================
   let lastIsNight = false;
   let lastExtractionActive = false;
-  let lastAnimatedElapsed = -1;
+  let lastAnimNight = false;
+  let lastAnimExtraction = false;
+  let lastAnimatedElapsed = -10;
 
   const setBillboardMatrix = (
     inst: THREE.InstancedMesh,
@@ -2019,10 +2021,16 @@ export function buildSektor9FactoryArena(
   };
 
   const animateEnvironment = (elapsed: number, isNight: boolean, extractionActive: boolean) => {
-    if (elapsed === lastAnimatedElapsed && isNight === lastIsNight && extractionActive === lastExtractionActive) {
+    if (
+      Math.abs(elapsed - lastAnimatedElapsed) < 0.032 &&
+      isNight === lastAnimNight &&
+      extractionActive === lastAnimExtraction
+    ) {
       return;
     }
     lastAnimatedElapsed = elapsed;
+    lastAnimNight = isNight;
+    lastAnimExtraction = extractionActive;
 
     const pulse = 0.65 + 0.35 * Math.sin(elapsed * (extractionActive ? 7.5 : 3.2));
     greenBeaconMat.emissiveIntensity = extractionActive ? 1.55 + pulse * 2.4 : 1.15 + pulse * 0.6;

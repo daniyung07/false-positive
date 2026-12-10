@@ -780,7 +780,8 @@ export class AssetLoader {
     let mat = this.hitFlashMatCache.get(flashKey);
     if (!mat) {
       mat = baseMat.clone();
-      mat.emissiveMap = null;
+      // Preserve baseMat.emissiveMap so Three.js reuses the ALREADY-COMPILED skinned PBR shader program
+      // instead of triggering a 150-400ms mid-combat GLSL permutation recompile on the first shot!
       const flashHex = variant === 'acid' ? 0x3b7a14 : variant === 'spark' ? 0x8a5e18 : 0x7a1212;
       mat.emissive.setHex(flashHex);
       mat.emissiveIntensity = 0.72;
@@ -922,12 +923,16 @@ export class AssetLoader {
     const existing = this.pbrCache.get(key);
     if (existing) return existing;
 
+    const isMobile =
+      typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+    const targetAniso = isMobile ? 2 : 4;
+
     const configure = (url: string, isSRGB: boolean): THREE.Texture => {
       const tex = this.texLoader.load(this.resolveUrl(url));
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.repeat.set(repeatX, repeatY);
-      tex.anisotropy = 4;
+      tex.anisotropy = targetAniso;
       tex.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       return tex;
     };

@@ -566,9 +566,12 @@ export class GameHUD {
   private lastBossCount = 0;
   private lastScannerActive = false;
   private lastShowReticle: boolean | null = null;
+  private lastReticleAdsHolo: boolean | null = null;
+  private lastReticleAdsTps: boolean | null = null;
+  private lastReticleTargetLock: boolean | null = null;
 
   // Pause telemetry dirty cache
-  private lastFps = -1;
+  private lastFpsStr = '';
   private lastDc = -1;
   private lastBackendStr = '';
   private lastPresetStr = '';
@@ -1911,7 +1914,7 @@ export class GameHUD {
     if (screen === 'paused') {
       this.renderCommsArchiveIfDirty();
       // Force telemetry refresh on opening pause
-      this.lastFps = -1;
+      this.lastFpsStr = '';
       this.lastDc = -1;
       this.lastCntZ = -1;
       this.lastCntH = -1;
@@ -2688,9 +2691,10 @@ export class GameHUD {
         this.lastCnt3w = factions.crossfireKills;
         this.cntCrossfire.textContent = String(factions.crossfireKills);
       }
-      if (stats.fps !== this.lastFps) {
-        this.lastFps = stats.fps;
-        this.statFps.textContent = String(stats.fps);
+      const fpsStr = `${stats.fps} (${stats.workTimeMs.toFixed(1)}ms)`;
+      if (fpsStr !== this.lastFpsStr) {
+        this.lastFpsStr = fpsStr;
+        this.statFps.textContent = fpsStr;
       }
       if (stats.drawCalls !== this.lastDc) {
         this.lastDc = stats.drawCalls;
@@ -2953,15 +2957,26 @@ export class GameHUD {
       this.hudPerk.className = perkReady ? 'ready' : '';
     }
 
-    // 10. Fixed Center Competitive Crosshair, Bow Charge Bar & Hitmarker
+    // 10. Fixed Center Competitive Crosshair, Bow Charge Bar & Hitmarker (strictly dirty-checked!)
     const showCenterReticle = cameraMode === 'fps' || cameraMode === 'tps';
     if (showCenterReticle !== this.lastShowReticle) {
       this.lastShowReticle = showCenterReticle;
       this.reticleEl.style.display = showCenterReticle ? 'block' : 'none';
     }
-    this.reticleRing.classList.toggle('ads-holo', isAds && cameraMode === 'fps');
-    this.reticleRing.classList.toggle('ads-tps', isAds && cameraMode === 'tps');
-    this.reticleRing.classList.toggle('target-lock', player.aimingAtEnemy);
+    const adsHolo = isAds && cameraMode === 'fps';
+    if (adsHolo !== this.lastReticleAdsHolo) {
+      this.lastReticleAdsHolo = adsHolo;
+      this.reticleRing.classList.toggle('ads-holo', adsHolo);
+    }
+    const adsTps = isAds && cameraMode === 'tps';
+    if (adsTps !== this.lastReticleAdsTps) {
+      this.lastReticleAdsTps = adsTps;
+      this.reticleRing.classList.toggle('ads-tps', adsTps);
+    }
+    if (player.aimingAtEnemy !== this.lastReticleTargetLock) {
+      this.lastReticleTargetLock = player.aimingAtEnemy;
+      this.reticleRing.classList.toggle('target-lock', player.aimingAtEnemy);
+    }
     const spreadStr = `${(player.crosshairSpread * 11).toFixed(1)}px`;
     if (spreadStr !== this.lastSpreadStr) {
       this.lastSpreadStr = spreadStr;

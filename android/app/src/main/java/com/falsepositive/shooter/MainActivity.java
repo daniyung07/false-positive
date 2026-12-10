@@ -90,6 +90,12 @@ public class MainActivity extends Activity {
         webView.setHapticFeedbackEnabled(false);
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            // Keep Android System WebView renderer process at top foreground priority
+            // so the OS never deprioritizes or throttles game JS/WebGL onto efficiency cores!
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        }
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -324,7 +330,11 @@ public class MainActivity extends Activity {
                 String encoding = isTextMime(mime) ? "UTF-8" : null;
                 Map<String, String> headers = new HashMap<>();
                 headers.put("Access-Control-Allow-Origin", "*");
-                headers.put("Cache-Control", "no-cache");
+                if (clean.startsWith("assets/") || clean.startsWith("decoders/")) {
+                    headers.put("Cache-Control", "public, max-age=31536000, immutable");
+                } else {
+                    headers.put("Cache-Control", "no-cache");
+                }
                 headers.put("X-Content-Type-Options", "nosniff");
                 return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
             } catch (IOException e) {

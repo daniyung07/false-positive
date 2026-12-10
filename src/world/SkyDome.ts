@@ -85,13 +85,14 @@ function interleavedGradientNoise(x: number, y: number): number {
   return g < 0 ? g + 1 : g;
 }
 
-function createStormSkyTexture(night: boolean): THREE.CanvasTexture {
-  const w = 2048;
-  const h = 1024;
+function createStormSkyTexture(night: boolean, compact = false): THREE.CanvasTexture {
+  const w = compact ? 1024 : 2048;
+  const h = compact ? 512 : 1024;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d')!;
+  const sc = w / 2048;
 
   // 1. Render smooth multi-layered painterly storm clouds onto an alpha-only scratch canvas
   // so base sky, sun break, and horizon glows are evaluated in pure floating-point with zero 8-bit pre-banding.
@@ -103,9 +104,9 @@ function createStormSkyTexture(night: boolean): THREE.CanvasTexture {
   };
   for (let i = 0; i < 240; i++) {
     const cx = rand() * w;
-    const cy = 50 + Math.pow(rand(), 0.72) * 430;
-    const rx = 110 + rand() * 300;
-    const ry = 26 + rand() * 72;
+    const cy = (50 + Math.pow(rand(), 0.72) * 430) * sc;
+    const rx = (110 + rand() * 300) * sc;
+    const ry = (26 + rand() * 72) * sc;
     const bright = rand() > 0.48;
     const col = night
       ? bright
@@ -139,7 +140,7 @@ function createStormSkyTexture(night: boolean): THREE.CanvasTexture {
 
   const sunX = w * 0.24;
   const sunY = h * 0.3;
-  const sunRadius = 360;
+  const sunRadius = 360 * sc;
   const sunInvR = 1 / sunRadius;
   const sunInnerR = night ? 175 : 255;
   const sunInnerG = night ? 212 : 245;
@@ -160,7 +161,7 @@ function createStormSkyTexture(night: boolean): THREE.CanvasTexture {
     0.95 * w
   ];
   const fireY = h * 0.495;
-  const fireRadius = 230;
+  const fireRadius = 230 * sc;
   const fireInvR = 1 / fireRadius;
   const fireR = 235;
   const fireG = night ? 92 : 162;
@@ -301,7 +302,8 @@ export class QuarantineAtmosphere {
   private skyMesh: THREE.Mesh;
   private skyMat: THREE.MeshBasicMaterial;
   private daySkyTex: THREE.CanvasTexture;
-  private nightSkyTex: THREE.CanvasTexture;
+  private nightSkyTex: THREE.CanvasTexture | null = null;
+  private readonly compactSky: boolean;
   private skylineMesh: THREE.Mesh;
   private skylineMat: THREE.MeshBasicMaterial;
   private winTex: THREE.CanvasTexture;
@@ -319,13 +321,14 @@ export class QuarantineAtmosphere {
 
   private readonly rainCount = 340;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, compactSky = false) {
+    this.compactSky = compactSky;
     this.group = new THREE.Group();
     this.group.name = 'QuarantineAtmosphere';
 
     // 1. Pre-Baked High-Speed Overcast / Night Storm Sky Dome (1 ultra-fast draw call, 48x32 prevents zenith UV pinch!)
-    this.daySkyTex = createStormSkyTexture(false);
-    this.nightSkyTex = createStormSkyTexture(true);
+    // Night sky texture is lazy-baked on first Night Storm transition to save 8MB VRAM in Day mode.
+    this.daySkyTex = createStormSkyTexture(false, compactSky);
     const skyGeom = new THREE.SphereGeometry(280, 48, 32);
     this.skyMat = new THREE.MeshBasicMaterial({
       map: this.daySkyTex,
@@ -498,7 +501,10 @@ export class QuarantineAtmosphere {
     if (baseSunIntensity !== undefined) {
       this.baseSunIntensity = baseSunIntensity;
     }
-    this.skyMat.map = night ? this.nightSkyTex : this.daySkyTex;
+    if (night && !this.nightSkyTex) {
+      this.nightSkyTex = createStormSkyTexture(true, this.compactSky);
+    }
+    this.skyMat.map = night && this.nightSkyTex ? this.nightSkyTex : this.daySkyTex;
     this.skyMat.color.setHex(0xffffff);
     this.skyMat.needsUpdate = true;
     this.skylineMat.color.setHex(night ? 0x526478 : 0x8a959e);
@@ -586,7 +592,8 @@ export class QuarantineAtmosphere {
     this.group.removeFromParent();
 
     this.daySkyTex.dispose();
-    this.nightSkyTex.dispose();
+    this.nightSkyTex?.dispose();
+    this.nightSkyTex = null;
     this.winTex.dispose();
 
     this.skyMesh.geometry.dispose();

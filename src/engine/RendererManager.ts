@@ -13,6 +13,7 @@ import { QuarantineAtmosphere } from '../world/SkyDome';
 export interface RendererStats {
   fps: number;
   frameTimeMs: number;
+  workTimeMs: number;
   drawCalls: number;
   triangles: number;
   backend: string;
@@ -80,11 +81,15 @@ export class RendererManager {
   private container: HTMLElement;
   private dynamicScale = 1.0;
   private rollingFrameMs = 16.6;
+  private rollingWorkMs = 4.0;
   private fpsSamples = 0;
   private fpsTimer = 0;
   private dynScaleTimer = 0;
   private currentFps = 60;
-  private lastRenderTime = 0;
+  private lastRafMs = 0;
+  private rawRafIntervalMs = 16.67;
+  private vsyncTickCount = 0;
+  private frameCreditMs = 0;
   private pmremGenerator: WebGPUPMREMGenerator | THREE.PMREMGenerator | null = null;
   private currentEnvRT: THREE.RenderTarget | null = null;
   private currentEnvTex: THREE.Texture | null = null;
@@ -142,55 +147,59 @@ export class RendererManager {
     this.bounceFill.castShadow = false;
     this.scene.add(this.bounceFill);
 
-    // Thermal Guardrail #4: At most ONE shadow-casting DirectionalLight with tight frustum tracking player
+    // Thermal Guardrail #4: At most ONE shadow-casting DirectionalLight with tight frustum tracking player.
+    // On mobile GPUs, cap shadow map to 1024px over a tight 30m player-focused frustum (~5.8cm/texel, matching
+    // desktop 2048px/46m crispness near the player while fitting in mobile L2 cache at 4x lower shadow fillrate!).
+    const effShadowSize = this.resolveShadowMapSize(this.preset);
+    const effShadowDist = this.resolveShadowDistance(this.preset);
     this.sunLight = new THREE.DirectionalLight(
       ATMOSPHERE_LIGHTING.day.sunColor,
       ATMOSPHERE_LIGHTING.day.sunIntensity
     );
     this.sunLight.position.copy(this._sunOffset);
     this.sunLight.castShadow = this.preset.shadowsEnabled;
-    this.sunLight.shadow.mapSize.set(this.preset.shadowMapSize, this.preset.shadowMapSize);
+    this.sunLight.shadow.mapSize.set(effShadowSize, effShadowSize);
     this.sunLight.shadow.camera.near = 6;
     this.sunLight.shadow.camera.far = 140;
-    const d = this.preset.shadowDistance;
-    this.sunLight.shadow.camera.left = -d;
-    this.sunLight.shadow.camera.right = d;
-    this.sunLight.shadow.camera.top = d;
-    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.camera.left = -effShadowDist;
+    this.sunLight.shadow.camera.right = effShadowDist;
+    this.sunLight.shadow.camera.top = effShadowDist;
+    this.sunLight.shadow.camera.bottom = -effShadowDist;
     this.sunLight.shadow.bias = -0.0005;
     this.sunLight.shadow.normalBias = 0.028;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
     // Procedural Quarantine Sky Dome + Distant Industrial City Skyline + Storm Rain
-    this.atmosphere = new QuarantineAtmosphere(this.scene);
+    this.atmosphere = new QuarantineAtmosphere(this.scene, this.isMobileDevice);
+  }
+
+  private resolveShadowMapSize(preset: ThermalPreset): number {
+    if (this.fastRecActive) return 512;
+    return this.isMobileDevice ? Math.min(1024, preset.shadowMapSize) : preset.shadowMapSize;
+  }
+
+  private resolveShadowDistance(preset: ThermalPreset): number {
+    return this.isMobileDevice ? Math.min(30, preset.shadowDistance) : preset.shadowDistance;
   }
 
   public async init(): Promise<void> {
     const params = new URLSearchParams(window.location.search);
     const hdCapture = params.get('hdRec') === '1' || params.get('fastRec') === '1';
+    const forceWebGpu = params.get('webgpu') === '1';
     this.fastRecActive = hdCapture;
 
-    // Thermal Guardrail #1: WebGPURenderer (three/webgpu) with automatic WebGL2 fallback + material-first opaque sort.
-    // On mobile GPUs (Adreno/Mali TBDR), if genuine hardware WebGPU is absent, prefer native THREE.WebGLRenderer
-    // so hardware on-chip MSAA runs directly on the default backbuffer without WebGLBackend's expensive offscreen MSAA blit pass.
+    // Thermal Guardrail #1: WebGPURenderer (three/webgpu) on desktop with automatic WebGL2 fallback.
+    // On Android System WebView / mobile GPUs (Adreno/Mali TBDR), Chromium's WebGPU Dawn swapchain &
+    // Three.js WebGPURenderer currently suffer severe compositor sync-fence stalls (lagging even while the
+    // phone stays cool!). Defaulting mobile directly to native hardware THREE.WebGLRenderer (WebGL2) gives
+    // free TBDR on-chip MSAA + 30Hz shadow cadence + zero swapchain stalls; `?webgpu=1` still opts in.
     let mobileNativeFallback = false;
     try {
       if (hdCapture) throw new Error('hdCapture-webgl2');
-      if (this.isMobileDevice) {
-        let hasHardwareWebGPU = false;
-        try {
-          const navGpu = (navigator as Navigator & { gpu?: { requestAdapter?: () => Promise<unknown> } }).gpu;
-          if (navGpu && typeof navGpu.requestAdapter === 'function') {
-            hasHardwareWebGPU = Boolean(await navGpu.requestAdapter());
-          }
-        } catch {
-          hasHardwareWebGPU = false;
-        }
-        if (!hasHardwareWebGPU) {
-          mobileNativeFallback = true;
-          throw new Error('mobile-native-webgl2');
-        }
+      if (this.isMobileDevice && !forceWebGpu) {
+        mobileNativeFallback = true;
+        throw new Error('mobile-native-webgl2');
       }
       const gpuRenderer = new WebGPURenderer({
         antialias: true,
@@ -218,7 +227,8 @@ export class RendererManager {
       }
       const glRenderer = new THREE.WebGLRenderer({
         antialias: !hdCapture,
-        powerPreference: this.preset.powerPreference
+        powerPreference: this.preset.powerPreference,
+        stencil: false
       });
       glRenderer.setOpaqueSort((a, b) => {
         const matA = a.material?.id ?? 0;
@@ -411,9 +421,9 @@ export class RendererManager {
     this.lastShadowTargetZ = Number.NaN;
 
     // Update shadow map budget & free shadow RT VRAM immediately when disabled or resized
-    const shadowSize = this.fastRecActive ? 512 : this.preset.shadowMapSize;
+    const shadowSize = this.resolveShadowMapSize(this.preset);
     this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
-    const d = this.preset.shadowDistance;
+    const d = this.resolveShadowDistance(this.preset);
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -429,6 +439,8 @@ export class RendererManager {
 
   public setFpsCap(fps: number): void {
     this.preset = { ...this.preset, fpsCap: fps, targetFps: fps };
+    this.frameCreditMs = 0;
+    this.vsyncTickCount = 0;
   }
 
   public onResize(): void {
@@ -436,6 +448,24 @@ export class RendererManager {
     const h = this.container.clientHeight || window.innerHeight;
     this.applyPixelRatio();
     this.renderer.setSize(w, h, false);
+  }
+
+  /**
+   * Pre-compiles scene PBR, SkinnedMesh, InstancedMesh, and shadow GLSL shaders ONCE on arena mount
+   * so the first combat frame and first gunshots never hitch on mobile OpenGL ES / ANGLE compilers.
+   */
+  public prewarmShaders(camera: THREE.Camera): void {
+    if (!this.renderer || this.disposed) return;
+    try {
+      const r = this.renderer as unknown as {
+        compile?: (scene: THREE.Scene, camera: THREE.Camera) => void;
+      };
+      if (typeof r.compile === 'function' && !this.isWebGPURenderer) {
+        r.compile(this.scene, camera);
+      }
+    } catch {
+      // Safe fallback if driver defers compilation
+    }
   }
 
   public updateSunTarget(playerPos: THREE.Vector3): void {
@@ -484,13 +514,56 @@ export class RendererManager {
     }
   }
 
+  /**
+   * Display-refresh-aware integer vsync frame pacer (fixes Android 60Hz jitter drops & 90Hz -> 45 FPS halving!).
+   * - 60 FPS cap on 60Hz panels (even with ±2ms Android Choreographer jitter): 0 dropped frames (divisor = 1).
+   * - 60 FPS cap on 90Hz panels: renders cleanly at native vsync (divisor = 1, zero 45 FPS halving / 3:2 judder!).
+   * - 60 FPS cap on 120Hz/144Hz panels: clean integer divisor = 2 -> exact 60/72 FPS with zero cadence wobble.
+   * - 45 FPS Ultra-Lite cap: fractional phase accumulator -> smooth 45 FPS without dropping to 30 FPS.
+   */
   public shouldRenderFrame(nowMs: number): boolean {
-    const minInterval = 1000 / Math.max(24, this.preset.fpsCap);
-    // 2.2ms jitter cushion prevents spurious 60Hz frame drops while still capping 90/120Hz phones cleanly
-    if (nowMs - this.lastRenderTime < minInterval - 2.2) {
+    if (this.lastRafMs <= 0 || nowMs <= this.lastRafMs) {
+      this.lastRafMs = nowMs;
+      this.vsyncTickCount = 0;
+      this.frameCreditMs = 0;
+      return true;
+    }
+    const rawDt = nowMs - this.lastRafMs;
+    this.lastRafMs = nowMs;
+
+    // Ignore tab-pause / huge stalls when tracking native display refresh cadence
+    if (rawDt >= 3.0 && rawDt <= 36.0) {
+      this.rawRafIntervalMs = this.rawRafIntervalMs * 0.85 + rawDt * 0.15;
+    } else if (rawDt > 120.0) {
+      this.frameCreditMs = 0;
+      this.vsyncTickCount = 0;
+      return true;
+    }
+
+    const cap = Math.max(24, this.preset.fpsCap);
+    if (cap >= 58) {
+      // Integer vsync division: 60Hz -> 1, 90Hz -> 1 (silky!), 120Hz -> 2 (exact 60 FPS), 144Hz -> 2 (72 FPS)
+      const divisor =
+        this.rawRafIntervalMs < 9.5
+          ? Math.max(2, Math.floor(1000 / cap / Math.max(4.0, this.rawRafIntervalMs) + 0.12))
+          : 1;
+      if (divisor <= 1) {
+        return true;
+      }
+      this.vsyncTickCount = (this.vsyncTickCount + 1) % divisor;
+      return this.vsyncTickCount === 0;
+    }
+
+    // Explicit sub-60 cap (e.g. 45 FPS Ultra-Lite): smooth fractional accumulator
+    const targetInterval = 1000 / cap;
+    this.frameCreditMs += Math.min(rawDt, targetInterval * 2);
+    if (this.frameCreditMs + 0.5 < targetInterval) {
       return false;
     }
-    this.lastRenderTime = nowMs;
+    this.frameCreditMs = Math.max(0, this.frameCreditMs - targetInterval);
+    if (this.frameCreditMs >= targetInterval) {
+      this.frameCreditMs = 0;
+    }
     return true;
   }
 
@@ -521,7 +594,7 @@ export class RendererManager {
     return sig;
   }
 
-  public render(camera: THREE.Camera, frameDeltaMs: number): void {
+  public render(camera: THREE.Camera, frameDeltaMs: number, frameWorkMs?: number): void {
     if (this.fastRecActive) {
       const sig = this.computeSceneChildrenSignature();
       if (sig !== this.fastRecSceneSig) {
@@ -535,17 +608,21 @@ export class RendererManager {
         sm.needsUpdate = true;
       }
     }
+    const renderStartMs = performance.now();
     if (this.renderer.info && typeof this.renderer.info.reset === 'function') {
       this.renderer.info.reset();
     }
     this.renderer.render(this.scene, camera);
+    const renderDurMs = performance.now() - renderStartMs;
     const renderInfo = this.renderer.info.render as unknown as { drawCalls?: number; calls: number; triangles: number };
     const dc = this.isWebGPURenderer ? (renderInfo.drawCalls ?? 0) : renderInfo.calls;
     this.lastDrawCalls = dc;
     this.lastTriangles = renderInfo.triangles;
 
-    // Responsive rolling frame time + brisk dynamic resolution scaling
-    this.rollingFrameMs = this.rollingFrameMs * 0.86 + Math.min(frameDeltaMs, 80) * 0.14;
+    // Separate actual JS+submit work time from wall-clock frame interval so vsync pacing never triggers DPR thrashing
+    const measuredWork = frameWorkMs !== undefined ? frameWorkMs + renderDurMs : renderDurMs;
+    this.rollingWorkMs = this.rollingWorkMs * 0.88 + Math.min(measuredWork, 80) * 0.12;
+    this.rollingFrameMs = this.rollingFrameMs * 0.88 + Math.min(frameDeltaMs, 80) * 0.12;
     this.fpsSamples++;
     this.fpsTimer += frameDeltaMs;
     this.dynScaleTimer += frameDeltaMs;
@@ -555,23 +632,27 @@ export class RendererManager {
       this.fpsTimer = 0;
     }
 
-    if (!this.fastRecActive && this.dynScaleTimer >= 800) {
+    // Coarse 2.5s hysteresis prevents mid-combat WebGL drawingBuffer reallocation freezes while still protecting thermals
+    if (!this.fastRecActive && this.dynScaleTimer >= 2500) {
       this.dynScaleTimer = 0;
-      // 60 FPS presets scale down gently above 25.0ms (<40 FPS) & recover smoothly below 19.0ms (so 60Hz 16.67ms always recovers to 1.0);
-      // 45 FPS Ultra-Lite accounts for its intentional 22.2ms pacing interval so it stays crisp unless genuinely lagging
       const isLowCap = this.preset.fpsCap < 55;
       const highMs = isLowCap
-        ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH, (1000 / this.preset.fpsCap) * 1.25)
-        : HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH;
+        ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH, (1000 / this.preset.fpsCap) * 1.28)
+        : Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH, 26.5);
       const lowMs = isLowCap
         ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW, (1000 / this.preset.fpsCap) * 1.02)
         : HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW;
+      const fpsFloor = isLowCap ? this.preset.fpsCap - 8 : 46;
 
-      if (this.rollingFrameMs > highMs && this.dynamicScale > this.preset.minDynamicScale) {
-        this.dynamicScale = Math.max(this.preset.minDynamicScale, this.dynamicScale - 0.05);
+      if (
+        this.rollingFrameMs > highMs &&
+        this.currentFps < fpsFloor &&
+        this.dynamicScale > this.preset.minDynamicScale
+      ) {
+        this.dynamicScale = Math.max(this.preset.minDynamicScale, Number((this.dynamicScale - 0.1).toFixed(2)));
         this.applyPixelRatio();
       } else if (this.rollingFrameMs < lowMs && this.dynamicScale < 1.0) {
-        this.dynamicScale = Math.min(1.0, this.dynamicScale + 0.05);
+        this.dynamicScale = Math.min(1.0, Number((this.dynamicScale + 0.1).toFixed(2)));
         this.applyPixelRatio();
       }
     }
@@ -674,6 +755,7 @@ export class RendererManager {
     return {
       fps: this.currentFps,
       frameTimeMs: Number(this.rollingFrameMs.toFixed(1)),
+      workTimeMs: Number(this.rollingWorkMs.toFixed(1)),
       drawCalls: this.lastDrawCalls,
       triangles: this.lastTriangles,
       backend: this.backendName,

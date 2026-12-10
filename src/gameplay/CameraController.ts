@@ -55,6 +55,7 @@ export class CameraController {
   private currentTpsDist = 3.5;
   private currentTpsShoulder = 0.62;
   private aspect = 16 / 9;
+  private _tpsFringeFrame = 0;
 
   // Dynamic tactical feel: subtle FOV punch & camera bank/roll on slide and heavy hit stagger
   private _fovPunch = 0;
@@ -559,49 +560,14 @@ export class CameraController {
         this._headOrigin.z + this._right.z * this.currentTpsShoulder
       );
 
-      // Step 2: Multi-Ray BVH Spring-Arm Probes (center + left/right ±0.22m + top +0.18m + head diagonal)
+      // Step 2: Adaptive Multi-Ray BVH Spring-Arm Probes:
+      // Always cast center + head-diagonal + shoulder (3 core probes). When wide open with zero nearby
+      // walls, alternate the 3 secondary fringe probes at 30Hz (full 6-ray protection whenever near cover!).
       const targetDist = isAds ? 2.4 : 3.5;
       const probeMax = targetDist + 0.42;
       this._rayDir.copy(this._fwd).multiplyScalar(-1).normalize();
 
       let minWallDist = physics.raycastStatic(this._pivot, this._rayDir, probeMax);
-
-      // Right fringe probe (+0.22m)
-      this._probeEnd.copy(this._pivot).addScaledVector(this._rayDir, probeMax).addScaledVector(this._right, 0.22);
-      this._probeDir.subVectors(this._probeEnd, this._pivot);
-      const rightLen = this._probeDir.length();
-      if (rightLen > 0.001) {
-        this._probeDir.divideScalar(rightLen);
-        const d = physics.raycastStatic(this._pivot, this._probeDir, rightLen);
-        if (d < rightLen) {
-          minWallDist = Math.min(minWallDist, d * (probeMax / rightLen));
-        }
-      }
-
-      // Left fringe probe (-0.22m)
-      this._probeEnd.copy(this._pivot).addScaledVector(this._rayDir, probeMax).addScaledVector(this._right, -0.22);
-      this._probeDir.subVectors(this._probeEnd, this._pivot);
-      const leftLen = this._probeDir.length();
-      if (leftLen > 0.001) {
-        this._probeDir.divideScalar(leftLen);
-        const d = physics.raycastStatic(this._pivot, this._probeDir, leftLen);
-        if (d < leftLen) {
-          minWallDist = Math.min(minWallDist, d * (probeMax / leftLen));
-        }
-      }
-
-      // Upper ceiling/lintel probe (+0.18m)
-      this._probeEnd.copy(this._pivot).addScaledVector(this._rayDir, probeMax);
-      this._probeEnd.y += 0.18;
-      this._probeDir.subVectors(this._probeEnd, this._pivot);
-      const topLen = this._probeDir.length();
-      if (topLen > 0.001) {
-        this._probeDir.divideScalar(topLen);
-        const d = physics.raycastStatic(this._pivot, this._probeDir, topLen);
-        if (d < topLen) {
-          minWallDist = Math.min(minWallDist, d * (probeMax / topLen));
-        }
-      }
 
       // Head-to-desired-camera diagonal probe (catches thin corridor pillars between head & camera!)
       this._probeEnd.copy(this._pivot).addScaledVector(this._rayDir, probeMax);
@@ -611,9 +577,49 @@ export class CameraController {
         this._probeDir.divideScalar(diagLen);
         const d = physics.raycastStatic(this._headOrigin, this._probeDir, diagLen);
         if (d < diagLen) {
-          // Project hit along _rayDir cleanly from _pivot
           const projAlongArm = (d / diagLen) * probeMax;
           minWallDist = Math.min(minWallDist, projAlongArm);
+        }
+      }
+
+      const nearWall = minWallDist < probeMax - 0.05 || shoulderHit < shoulderProbeMax - 0.05;
+      const runFringe = nearWall || (this._tpsFringeFrame++ & 1) === 0;
+      if (runFringe) {
+        // Right fringe probe (+0.22m)
+        this._probeEnd.copy(this._pivot).addScaledVector(this._rayDir, probeMax).addScaledVector(this._right, 0.22);
+        this._probeDir.subVectors(this._probeEnd, this._pivot);
+        const rightLen = this._probeDir.length();
+        if (rightLen > 0.001) {
+          this._probeDir.divideScalar(rightLen);
+          const d = physics.raycastStatic(this._pivot, this._probeDir, rightLen);
+          if (d < rightLen) {
+            minWallDist = Math.min(minWallDist, d * (probeMax / rightLen));
+          }
+        }
+
+        // Left fringe probe (-0.22m)
+        this._probeEnd.copy(this._pivot).addScaledVector(this._rayDir, probeMax).addScaledVector(this._right, -0.22);
+        this._probeDir.subVectors(this._probeEnd, this._pivot);
+        const leftLen = this._probeDir.length();
+        if (leftLen > 0.001) {
+          this._probeDir.divideScalar(leftLen);
+          const d = physics.raycastStatic(this._pivot, this._probeDir, leftLen);
+          if (d < leftLen) {
+            minWallDist = Math.min(minWallDist, d * (probeMax / leftLen));
+          }
+        }
+
+        // Upper ceiling/lintel probe (+0.18m)
+        this._probeEnd.copy(this._pivot).addScaledVector(this._rayDir, probeMax);
+        this._probeEnd.y += 0.18;
+        this._probeDir.subVectors(this._probeEnd, this._pivot);
+        const topLen = this._probeDir.length();
+        if (topLen > 0.001) {
+          this._probeDir.divideScalar(topLen);
+          const d = physics.raycastStatic(this._pivot, this._probeDir, topLen);
+          if (d < topLen) {
+            minWallDist = Math.min(minWallDist, d * (probeMax / topLen));
+          }
         }
       }
 

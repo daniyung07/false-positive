@@ -961,6 +961,9 @@ async function bootstrap(): Promise<void> {
       activeArena.update(0, timeSec, rendererMgr.isNightMode());
       activeArena.updateVisuals(timeSec, 42, false);
       rendererMgr.syncFastRecMaterials();
+      if (!isBoot) {
+        rendererMgr.prewarmShaders(cameraCtrl.perspCamera);
+      }
     } finally {
       arenaSwitchInProgress = false;
       if (pendingArenaSwitch) {
@@ -981,6 +984,7 @@ async function bootstrap(): Promise<void> {
   await mountArena('sector7', { isBoot: true });
   await loadSurvivorSafe(selectedSurvivor, activeArena.playerSpawn);
   player.setGearBuffs(gearBuffs, false);
+  rendererMgr.prewarmShaders(cameraCtrl.perspCamera);
 
   // Wire combat, destructibles & AI Director callbacks
   zombies.onHitPlayer = (stagger, slowDuration, knockDir) => {
@@ -1178,6 +1182,7 @@ async function bootstrap(): Promise<void> {
           director.view.score = savedScore;
         }
         rendererMgr.syncFastRecMaterials();
+        rendererMgr.prewarmShaders(cameraCtrl.perspCamera);
       })();
     };
 
@@ -1670,6 +1675,7 @@ async function bootstrap(): Promise<void> {
       applyThermalPresetBudgets(rendererMgr.getActivePreset());
       await director.startMode(effectiveMode, player);
       rendererMgr.syncFastRecMaterials();
+      rendererMgr.prewarmShaders(cameraCtrl.activeCamera);
 
       matchEnded = false;
       endingModalOpen = false;
@@ -2460,7 +2466,8 @@ async function bootstrap(): Promise<void> {
     humans,
     director,
     input,
-    physics
+    physics,
+    rendererMgr
   };
   Object.defineProperty(legacyApi, 'sector', {
     get: () => activeArena,
@@ -2587,6 +2594,7 @@ async function bootstrap(): Promise<void> {
   }
 
   function stepSimulationAndRenderInner(dt: number, skipRender = false): void {
+    const simStartMs = performance.now();
     const frameDeltaMs = dt * 1000;
     const nowEndedBeforeStep = matchEnded || director.view.victory || !player.alive;
     const cinematicPlaying = cinematics.isActive() || transitInProgress;
@@ -2706,7 +2714,7 @@ async function bootstrap(): Promise<void> {
       activeArena.updateVisuals(timeSec, 42, false);
       rendererMgr.atmosphere.update(dt, timeSec, cameraCtrl.perspCamera.position, rendererMgr.sunLight);
       rendererMgr.updateSunTarget(_arenaCenter);
-      if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs);
+      if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
       return;
     }
 
@@ -2754,7 +2762,7 @@ async function bootstrap(): Promise<void> {
         rendererMgr.sunLight
       );
       rendererMgr.updateSunTarget(turntableOrigin);
-      if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs);
+      if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
       return;
     }
 
@@ -2768,7 +2776,7 @@ async function bootstrap(): Promise<void> {
       }
       if (!skipRender) {
         cameraCtrl.activeCamera.getWorldDirection(_camForward);
-        rendererMgr.render(cameraCtrl.activeCamera, frameDeltaMs);
+        rendererMgr.render(cameraCtrl.activeCamera, frameDeltaMs, performance.now() - simStartMs);
         hud?.updateCombatHUD(
           0,
           player,
@@ -2793,7 +2801,7 @@ async function bootstrap(): Promise<void> {
       hud?.setScopeVignette(0);
       hud?.setInteractPrompt(null);
       if (!skipRender) {
-        rendererMgr.render(cameraCtrl.activeCamera, frameDeltaMs);
+        rendererMgr.render(cameraCtrl.activeCamera, frameDeltaMs, performance.now() - simStartMs);
       }
       return;
     }
@@ -2861,7 +2869,7 @@ async function bootstrap(): Promise<void> {
           rendererMgr.updateSunTarget(
             kindBeforeUpdate === 'ending_flyout' ? activeArena.helipadCenter : player.position
           );
-          rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs);
+          rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
         }
         return;
       }
@@ -2870,7 +2878,7 @@ async function bootstrap(): Promise<void> {
         hud?.updateCinematic(_transitHoldOverlay);
         hud?.setInteractPrompt(null);
         if (!skipRender) {
-          rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs);
+          rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
         }
         return;
       }
@@ -2969,7 +2977,7 @@ async function bootstrap(): Promise<void> {
       applyActorFrustumCulling(renderCam);
 
       rendererMgr.updateSunTarget(player.position);
-      rendererMgr.render(renderCam, frameDeltaMs);
+      rendererMgr.render(renderCam, frameDeltaMs, performance.now() - simStartMs);
 
       const liveCombatHud =
         appState === 'playing' &&

@@ -78,7 +78,22 @@ export class TouchControls {
   private readonly deadzone = 0.08;
   private readonly autoSprintLockThresholdPx = 72;
   private readonly autoSprintHintThresholdPx = 32;
-  private readonly aimSmoothWeight = 0.65;
+  // Crisp 0.86 weight removes double-smoothing drag with CameraController's 34/s angular damper
+  private readonly aimSmoothWeight = 0.86;
+
+  // Cached layout / DOM state to guarantee ZERO forced reflows or redundant mutations during 120Hz touchmove
+  private cachedStickRest: { x: number; y: number; scale: number } | null = null;
+  private lastMoveBaseX = Number.NaN;
+  private lastMoveBaseY = Number.NaN;
+  private lastMoveBaseActive = false;
+  private lastMoveBaseSprinting = false;
+  private lastAimBaseX = Number.NaN;
+  private lastAimBaseY = Number.NaN;
+  private lastAimBaseActive = false;
+  private lastPerkReadyState: boolean | null = null;
+  private lastAdsActiveState: boolean | null = null;
+  private lastCrouchActiveState: boolean | null = null;
+  private lastLightActiveState: boolean | null = null;
 
   // Multi-touch pointer identifiers (simultaneous Move + Aim + Right/Left Fire + Jump/Crouch)
   private moveTouchId: number | null = null;
@@ -216,6 +231,7 @@ export class TouchControls {
 
   public setEditingMode(editing: boolean): void {
     this.isEditing = editing;
+    this.cachedStickRest = null;
     if (editing) {
       this.resetAllTouches();
     }
@@ -250,6 +266,7 @@ export class TouchControls {
 
     if (shouldShow !== this.isVisible) {
       this.isVisible = shouldShow;
+      this.cachedStickRest = null;
       this.rootEl?.classList.toggle('visible', shouldShow);
       document.body.classList.toggle('touch-active', shouldShow);
       if (!shouldShow) {
@@ -261,6 +278,7 @@ export class TouchControls {
   public cancelAds(): void {
     if (this.adsToggled) {
       this.adsToggled = false;
+      this.lastAdsActiveState = false;
       this.adsBtnEl?.classList.remove('active');
     }
   }
@@ -334,15 +352,25 @@ export class TouchControls {
       this.lastMedkitsText = mStr;
       this.healBadgeEl.textContent = mStr;
     }
-    this.perkBtnEl?.classList.toggle('ready', perkReady);
-    this.adsBtnEl?.classList.toggle('active', this.adsToggled);
-    this.crouchBtnEl?.classList.toggle('active', crouching);
+    if (perkReady !== this.lastPerkReadyState) {
+      this.lastPerkReadyState = perkReady;
+      this.perkBtnEl?.classList.toggle('ready', perkReady);
+    }
+    if (this.adsToggled !== this.lastAdsActiveState) {
+      this.lastAdsActiveState = this.adsToggled;
+      this.adsBtnEl?.classList.toggle('active', this.adsToggled);
+    }
+    if (crouching !== this.lastCrouchActiveState) {
+      this.lastCrouchActiveState = crouching;
+      this.crouchBtnEl?.classList.toggle('active', crouching);
+    }
     const effectiveSprinting =
       !this.adsToggled &&
       this.moveY <= 0.18 &&
       (this.sprintingNow || this.externalSprinting || Boolean(isSprinting));
     this.applySlideHintVisual(effectiveSprinting, crouching);
-    if (flashlightOn !== undefined) {
+    if (flashlightOn !== undefined && flashlightOn !== this.lastLightActiveState) {
+      this.lastLightActiveState = flashlightOn;
       this.lightBtnEl?.classList.toggle('active', flashlightOn);
     }
   }
@@ -474,16 +502,20 @@ export class TouchControls {
   }
 
   private getStickRestCenter(): { x: number; y: number; scale: number } {
+    if (this.cachedStickRest) {
+      return this.cachedStickRest;
+    }
     if (this.stickZoneEl) {
       const rect = this.stickZoneEl.getBoundingClientRect();
       const rawScale = parseFloat(this.stickZoneEl.style.getPropertyValue('--hud-scale') || '1');
       const scale = Number.isFinite(rawScale) && rawScale > 0.2 ? rawScale : 1;
       if (rect.width > 0 && rect.height > 0) {
-        return {
+        this.cachedStickRest = {
           x: rect.left + rect.width * 0.5,
           y: rect.top + rect.height * 0.5,
           scale
         };
+        return this.cachedStickRest;
       }
     }
     return {
@@ -516,6 +548,14 @@ export class TouchControls {
       'touchstart',
       () => {
         this.seenTouchEvent = true;
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      'resize',
+      () => {
+        this.cachedStickRest = null;
       },
       { passive: true }
     );
@@ -1016,11 +1056,43 @@ export class TouchControls {
     sprinting = false
   ): void {
     if (!baseEl || !knobEl) return;
-    baseEl.style.left = `${cx.toFixed(1)}px`;
-    baseEl.style.top = `${cy.toFixed(1)}px`;
-    baseEl.classList.toggle('active', active);
-    baseEl.classList.toggle('sprinting', sprinting);
-    knobEl.style.transform = `translate(calc(-50% + ${kx.toFixed(1)}px), calc(-50% + ${ky.toFixed(1)}px))`;
+    if (baseEl === this.moveBaseEl) {
+      if (Math.abs(cx - this.lastMoveBaseX) > 0.25) {
+        this.lastMoveBaseX = cx;
+        baseEl.style.left = `${cx.toFixed(1)}px`;
+      }
+      if (Math.abs(cy - this.lastMoveBaseY) > 0.25) {
+        this.lastMoveBaseY = cy;
+        baseEl.style.top = `${cy.toFixed(1)}px`;
+      }
+      if (active !== this.lastMoveBaseActive) {
+        this.lastMoveBaseActive = active;
+        baseEl.classList.toggle('active', active);
+      }
+      if (sprinting !== this.lastMoveBaseSprinting) {
+        this.lastMoveBaseSprinting = sprinting;
+        baseEl.classList.toggle('sprinting', sprinting);
+      }
+    } else if (baseEl === this.aimBaseEl) {
+      if (Math.abs(cx - this.lastAimBaseX) > 0.25) {
+        this.lastAimBaseX = cx;
+        baseEl.style.left = `${cx.toFixed(1)}px`;
+      }
+      if (Math.abs(cy - this.lastAimBaseY) > 0.25) {
+        this.lastAimBaseY = cy;
+        baseEl.style.top = `${cy.toFixed(1)}px`;
+      }
+      if (active !== this.lastAimBaseActive) {
+        this.lastAimBaseActive = active;
+        baseEl.classList.toggle('active', active);
+      }
+    } else {
+      baseEl.style.left = `${cx.toFixed(1)}px`;
+      baseEl.style.top = `${cy.toFixed(1)}px`;
+      baseEl.classList.toggle('active', active);
+      baseEl.classList.toggle('sprinting', sprinting);
+    }
+    knobEl.style.transform = `translate3d(calc(-50% + ${kx.toFixed(1)}px), calc(-50% + ${ky.toFixed(1)}px), 0)`;
   }
 
   private resetMoveStickVisual(smoothSnap: boolean): void {
@@ -1031,8 +1103,12 @@ export class TouchControls {
     }
 
     const rest = this.getStickRestCenter();
-    this.moveKnobEl.style.transform = 'translate(-50%, -50%)';
+    this.moveKnobEl.style.transform = 'translate3d(-50%, -50%, 0)';
     this.moveBaseEl.classList.remove('sprinting');
+    this.lastMoveBaseX = rest.x;
+    this.lastMoveBaseY = rest.y;
+    this.lastMoveBaseActive = false;
+    this.lastMoveBaseSprinting = false;
 
     if (smoothSnap) {
       this.moveBaseEl.classList.add('snapping');
@@ -1054,9 +1130,12 @@ export class TouchControls {
 
   private resetAimStickVisual(): void {
     if (!this.aimBaseEl || !this.aimKnobEl) return;
+    this.lastAimBaseX = Number.NaN;
+    this.lastAimBaseY = Number.NaN;
+    this.lastAimBaseActive = false;
     this.aimBaseEl.style.left = '';
     this.aimBaseEl.style.top = '';
     this.aimBaseEl.classList.remove('active');
-    this.aimKnobEl.style.transform = 'translate(-50%, -50%)';
+    this.aimKnobEl.style.transform = 'translate3d(-50%, -50%, 0)';
   }
 }

@@ -1517,7 +1517,7 @@ export class PlayerController {
       this.aimingAtEnemy = this.checkAimOverEnemy(physics);
       let frictionMult = 1.0;
       if (assistEnabled) {
-        const inFrictionHalo = this.aimingAtEnemy || this.checkFrictionHalo(physics);
+        const inFrictionHalo = this.aimingAtEnemy || this.checkFrictionHalo();
         if (inFrictionHalo) {
           frictionMult = this.aimAssistLevel === 'strong' ? 0.48 : 0.58;
         }
@@ -2497,10 +2497,13 @@ export class PlayerController {
     return hitActor !== null;
   }
 
+  private _lastAimWallDist = 100;
+
   private checkAimOverEnemy(physics: PhysicsWorld): boolean {
     this.computeCenterAimRay(this._aimOrigin, this._aimDir);
     const maxRange = this.currentWeaponSpec.range;
     const wallDist = physics.raycastStatic(this._aimOrigin, this._aimDir, maxRange);
+    this._lastAimWallDist = wallDist;
     const isTopDown = this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho';
     return this.intersectActorsHonest(
       this._aimOrigin,
@@ -2514,11 +2517,11 @@ export class PlayerController {
 
   /**
    * Checks a subtle 1.30x magnetic friction halo strictly for Touch/Gamepad sensitivity slowdown
-   * (wall-occluded via BVH; NEVER affects aimingAtEnemy or bullet hitboxes!).
+   * (reuses authoritative BVH wallDist from checkAimOverEnemy — zero duplicate raycasts!).
    */
-  private checkFrictionHalo(physics: PhysicsWorld): boolean {
+  private checkFrictionHalo(): boolean {
     const maxRange = Math.min(42, this.currentWeaponSpec.range);
-    const wallDist = physics.raycastStatic(this._aimOrigin, this._aimDir, maxRange);
+    const wallDist = Math.min(maxRange, this._lastAimWallDist);
     const ox = this._aimOrigin.x;
     const oy = this._aimOrigin.y;
     const oz = this._aimOrigin.z;

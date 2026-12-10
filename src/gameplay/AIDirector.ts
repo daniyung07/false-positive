@@ -538,6 +538,7 @@ export class AIDirector {
     ammo: 0,
     medkit: 0
   };
+  private _lastPickupSyncSec = -10;
 
   public onRadioMessage: ((msg: string, sender?: string) => void) | null = null;
   public onMilestoneBanner: ((eyebrow: string, title: string, accent?: string) => void) | null = null;
@@ -3624,6 +3625,7 @@ export class AIDirector {
       const dy = Math.abs(p.baseY - player.position.y);
       if (dx * dx + dz * dz < 2.6 * 2.6 && dy < 2.2) {
         p.collected = true;
+        this._lastPickupSyncSec = -10;
         if (p.powerUpKind) {
           const puKind = p.powerUpKind;
           if (typeof pBridge.grantPowerUp === 'function') {
@@ -3765,7 +3767,7 @@ export class AIDirector {
         }
       }
     }
-    this.syncPickupInstances(timeSec);
+    this.syncPickupInstances(timeSec, false);
 
     // 3. Optional Side Event: Trapped Convoy Distress (Extraction Heist only so Story Campaign stays strictly finite!)
     if (
@@ -4455,8 +4457,10 @@ export class AIDirector {
     this.convoyBeaconGroup.visible = true;
   }
 
-  private syncPickupInstances(timeSec: number): void {
+  private syncPickupInstances(timeSec: number, force = true): void {
     if (!this.sharedAssets) return;
+    if (!force && Math.abs(timeSec - this._lastPickupSyncSec) < 0.032) return;
+    this._lastPickupSyncSec = timeSec;
 
     this._pickupCounts.supply = 0;
     this._pickupCounts.biodrive = 0;
@@ -4512,12 +4516,13 @@ export class AIDirector {
       phase: this.pickups.length * 0.9
     };
     this.pickups.push(entity);
-    this.syncPickupInstances(this.elapsedSec);
+    this.syncPickupInstances(this.elapsedSec, true);
     return entity;
   }
 
   private clearPickups(): void {
     this.pickups.length = 0;
+    this._lastPickupSyncSec = -10;
     if (this.sharedAssets) {
       for (let k = 0; k < PICKUP_KINDS.length; k++) {
         const inst = this.sharedAssets.instancedMeshes[PICKUP_KINDS[k]];
