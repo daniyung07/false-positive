@@ -497,7 +497,8 @@ export class VFXPool {
       opacity: 0.85,
       depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
       side: THREE.DoubleSide
     });
     this.decalMesh = this.registerInstancedPool(decalGeom, decalMat, 60);
@@ -519,7 +520,10 @@ export class VFXPool {
       roughness: 0.16,
       metalness: 0.1,
       transparent: true,
-      depthWrite: false
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3
     });
     this.acidMesh = this.registerInstancedPool(acidGeom, acidMat, 12);
     for (let i = 0; i < 12; i++) {
@@ -565,6 +569,9 @@ export class VFXPool {
       opacity: 0.94,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
       side: THREE.DoubleSide
     });
     this.shockwaveMesh = this.registerInstancedPool(shockGeom, shockMat, 12);
@@ -667,7 +674,8 @@ export class VFXPool {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -1
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3
     });
     this.flareGlowMesh = this.registerInstancedPool(flareGlowGeom, flareGlowMat, 12);
     for (let i = 0; i < 12; i++) {
@@ -687,7 +695,8 @@ export class VFXPool {
       opacity: 1.0,
       depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -1
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3
     });
     this.contactShadowMesh = this.registerInstancedPool(contactGeom, contactMat, MAX_CONTACT_SHADOWS);
     for (let i = 0; i < MAX_CONTACT_SHADOWS; i++) {
@@ -738,7 +747,7 @@ export class VFXPool {
     const heightAboveGround = Math.max(0, y - floorY);
     const airScale = Math.max(0.32, 1.0 - heightAboveGround * 0.25);
     const diameter = radius * 2.0 * airScale;
-    this._dummy.position.set(x, floorY + 0.024, z);
+    this._dummy.position.set(x, floorY + 0.022, z);
     this._dummy.rotation.set(0, 0, 0);
     this._dummy.scale.set(diameter, 1, diameter);
     this._dummy.updateMatrix();

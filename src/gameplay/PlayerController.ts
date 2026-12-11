@@ -10,7 +10,7 @@ import { getSurvivorById, type SurvivorId, type SurvivorProfile } from '../confi
 import { getEnemyHitboxByName } from '../config/enemies';
 import { detectMobileDevice } from '../config/thermalPresets';
 import { computeFalloffMultiplier, WEAPONS, type WeaponId, type WeaponSpec } from '../config/weapons';
-import type { AssetLoader, RiggedActorInstance } from '../engine/AssetLoader';
+import type { AssetLoader, RiggedActorInstance, TacticalLocomotionPose } from '../engine/AssetLoader';
 import type { AudioManager, FootstepSurface } from '../engine/AudioManager';
 import type { VFXPool } from '../engine/ObjectPool';
 import type { PhysicsWorld, StaticRaycastHit, VaultCheckResult } from '../engine/PhysicsWorld';
@@ -179,6 +179,16 @@ export class PlayerController {
   private visualPitchLean = 0;
   private visualRollLean = 0;
   private visualDropY = 0;
+  private slidePoseBlend = 0;
+  private airbornePoseBlend = 0;
+  private strafeHipYaw = 0;
+  private readonly _locoPose: TacticalLocomotionPose = {
+    slideBlend: 0,
+    slideTiltSign: 1,
+    airborneBlend: 0,
+    verticalVel: 0,
+    strafeHipYaw: 0
+  };
   private readonly _vaultInfo: VaultCheckResult = {
     vaulting: false,
     vaultHeight: 0,
@@ -289,16 +299,8 @@ export class PlayerController {
   private readonly _camUp = new THREE.Vector3(0, 1, 0);
   private readonly _camRight = new THREE.Vector3();
   private readonly _hitPoint = new THREE.Vector3();
-  // Zero-allocation pre-aim bone pose cache so additive applyTacticalAimPose never drifts on frozen/held clips
+  // Pre-aim pose restoration is handled centrally across all 19 bones by AssetLoader.restorePreAimPose()
   private hasSavedPreAimPose = false;
-  private readonly _preAimSpineQ = new THREE.Quaternion();
-  private readonly _preAimSpine2Q = new THREE.Quaternion();
-  private readonly _preAimHeadQ = new THREE.Quaternion();
-  private readonly _preAimLeftArmQ = new THREE.Quaternion();
-  private readonly _preAimLeftForeArmQ = new THREE.Quaternion();
-  private readonly _preAimLeftHandQ = new THREE.Quaternion();
-  private readonly _preAimRightArmQ = new THREE.Quaternion();
-  private readonly _preAimRightForeArmQ = new THREE.Quaternion();
   private readonly _flareVel = new THREE.Vector3();
   private readonly _trapOrigin = new THREE.Vector3();
   private readonly _trapVel = new THREE.Vector3();
@@ -1017,6 +1019,9 @@ export class PlayerController {
     this.visualPitchLean = 0;
     this.visualRollLean = 0;
     this.visualDropY = 0;
+    this.slidePoseBlend = 0;
+    this.airbornePoseBlend = 0;
+    this.strafeHipYaw = 0;
     this.oneTapAdsReleaseTimer = 0;
     this.isAdsActive = false;
     this.pendingRecoilPitch = 0;
@@ -1961,8 +1966,8 @@ export class PlayerController {
       this.acidTickTimer -= dt;
       if (this.acidTickTimer <= 0) {
         this.acidTickTimer = 0.35;
-        // 18 DPS * 0.35s = 6.3 damage per discrete tick (matches Purge Corps 0.35s cadence)
-        this.applyDamage(6.3, 'INFECTED', 'Bio-Spitter Acid', acidPoolPos, true, undefined, 'acid');
+        // 28 DPS * 0.35s = 9.8 damage per discrete tick (matches buffed Bio-Spitter corrosive pools!)
+        this.applyDamage(9.8, 'INFECTED', 'Bio-Spitter Acid', acidPoolPos, true, undefined, 'acid');
       }
     } else {
       this.acidTickTimer = Math.max(0.08, this.acidTickTimer - dt);
@@ -2032,7 +2037,7 @@ export class PlayerController {
       this.onStatusToast?.('DISTRACTION FLARE THROWN (28m ACOUSTIC LURE)');
     }
 
-    // 12. Animated LOS-Checked Melee Shove / Combat Knife (F / RB)
+    // 12. Animated LOS-Checked Melee Shove / Rifle-Butt Bash (F / RB)
     if (st.meleeJustPressed && this.meleeCooldown <= 0) {
       this.performMelee(input, physics, currentArena);
     }
@@ -2042,7 +2047,7 @@ export class PlayerController {
       this.activateSurvivorPerk(input);
     }
 
-    // 14. Update Rigged Survivor Animations, Forward-Compatible `forwardSign`, Slide/Vault Posture & Flashlight
+    // 14. Update Rigged Survivor Animations, Forward-Compatible `forwardSign`, Grounded Slide/Crouch/Jump/Strafe & Flashlight
     if (this.rigged) {
       const forwardSign =
         typeof this.rigged.root.userData.forwardSign === 'number'
@@ -2051,51 +2056,74 @@ export class PlayerController {
       const baseYaw = forwardSign < 0 ? this.yaw + Math.PI : this.yaw;
 
       const isSliding = this.slideTimer > 0;
+      const isAirborneJump = !this.grounded && this.vaultTimer <= 0 && !isSliding;
       const isCrouching = st.crouch || isSliding;
-      const isCrouchIdle = st.crouch && !isSliding && moveMag < 0.08;
-      const isCrouchMoving = st.crouch && !isSliding && moveMag >= 0.08;
+      const isCrouchIdle = st.crouch && !isSliding && !isAirborneJump && moveMag < 0.08;
+      const isCrouchMoving = st.crouch && !isSliding && !isAirborneJump && moveMag >= 0.08;
       const isBowAiming =
         wSpec.id === 'compound_bow' && (this.bowDrawing || this.bowCharge > 0.08 || effectiveAds);
       const hasCrouchIdleClip = Boolean(
         this.rigged.actions.crouch_idle || this.rigged.actions.Human_CrouchIdle
       );
+      const hasMaskedCrouchClip = Boolean(this.rigged.actions.crouch);
 
-      // Grounded visual posture offsets:
-      // - Athletic crouched slide stance (-0.34 pitch lean, ±0.16 roll, -0.14 dropY, snappy exp(-22*dt) blend!)
-      // - Crouch walk uses armed two-handed Human_Walk + grounded -0.05 dropY + forward torso tuck via applyTacticalAimPose
-      const targetPitchLean =
-        isSliding ? -0.34 : this.vaultTimer > 0 ? 0.28 : 0;
-      const targetRollLean = isSliding ? this._slideTiltSign * 0.16 : 0;
-      const targetDropY =
-        isSliding
-          ? -0.14
-          : isCrouchMoving || (isCrouchIdle && !hasCrouchIdleClip)
-          ? -0.05
-          : 0;
+      // Keep root grounded at exact floor y = 0 (ZERO -14cm root drop, ZERO -19 deg tipping mannequin lean!).
+      // Slide, airborne jump tuck, and strafe hip leg-twist are driven cleanly via skeletal bone poses in applyTacticalAimPose!
+      const targetPitchLean = this.vaultTimer > 0 ? 0.22 : 0;
+      const targetRollLean = 0;
+      const targetDropY = 0;
 
       const poseRate = dt > 0 ? 1 - Math.exp(-22 * dt) : 1;
+      const strafeRate = dt > 0 ? 1 - Math.exp(-14 * dt) : 1;
       this.visualPitchLean = THREE.MathUtils.lerp(this.visualPitchLean, targetPitchLean, poseRate);
       this.visualRollLean = THREE.MathUtils.lerp(this.visualRollLean, targetRollLean, poseRate);
       this.visualDropY = THREE.MathUtils.lerp(this.visualDropY, targetDropY, poseRate);
+      this.slidePoseBlend = THREE.MathUtils.lerp(this.slidePoseBlend, isSliding ? 1 : 0, poseRate);
+      this.airbornePoseBlend = THREE.MathUtils.lerp(this.airbornePoseBlend, isAirborneJump ? 1 : 0, poseRate);
+
+      // Compute movement relative to facing yaw for lower-body strafe hip twist (<= ±42 deg) & reverse backpedal stride
+      let targetStrafeYaw = 0;
+      let isBackpedaling = false;
+      if (moveMag > 0.12 && this.grounded && !isSliding) {
+        const localFwd = this._moveDir.x * this.forward.x + this._moveDir.z * this.forward.z;
+        // Actor +X (character Left) in world space is (cos(yaw), 0, -sin(yaw))
+        const localLeft = this._moveDir.x * Math.cos(this.yaw) - this._moveDir.z * Math.sin(this.yaw);
+        if (localFwd < -0.22) {
+          isBackpedaling = true;
+          targetStrafeYaw = THREE.MathUtils.clamp(
+            Math.atan2(-localLeft, Math.max(0.28, -localFwd)),
+            -0.733,
+            0.733
+          );
+        } else {
+          targetStrafeYaw = THREE.MathUtils.clamp(
+            Math.atan2(localLeft, Math.max(0.28, Math.abs(localFwd))),
+            -0.733,
+            0.733
+          );
+        }
+      }
+      this.strafeHipYaw = THREE.MathUtils.lerp(this.strafeHipYaw, targetStrafeYaw, strafeRate);
 
       this.rigged.root.position.set(this.position.x, this.position.y + this.visualDropY, this.position.z);
       this.rigged.root.rotation.order = 'YXZ';
       this.rigged.root.rotation.set(this.visualPitchLean, baseYaw, this.visualRollLean);
 
-      // Never play unarmed Human_CrouchWalk (which swings an empty left hand while dragging rifles behind the hip!):
-      // drive crouch movement and tactical slide with two-handed armed Human_Walk + grounded crouch posture!
-      // Compound bow reloads cleanly on its 'bow' nock frame instead of rifle Human_Reload.
+      // Clean clip selection:
+      // - Crouch-walk plays our masked two-handed `crouch` clip (Human_CrouchWalk legs + armed Human_CrouchIdle torso, boots >= 0!)
+      // - Slide & airborne jump hold calm `idle` base while verified procedural leg/pelvis poses shape exact slide/jump silhouette!
+      // - Reload plays our fixed horizontal chest tactical reload clip (compound bow holds nock frame on 'bow').
       let desiredAnim: SurvivorAnimKey | 'crouch_idle';
       if (this.reloadTimer > 0) {
         desiredAnim = wSpec.id === 'compound_bow' ? 'bow' : 'reload';
       } else if (isBowAiming) {
         desiredAnim = 'bow';
-      } else if (isSliding) {
-        desiredAnim = 'walk';
+      } else if (isSliding || isAirborneJump) {
+        desiredAnim = 'idle';
       } else if (isCrouchIdle) {
         desiredAnim = hasCrouchIdleClip ? 'crouch_idle' : 'idle';
       } else if (isCrouchMoving) {
-        desiredAnim = 'walk';
+        desiredAnim = hasMaskedCrouchClip ? 'crouch' : 'walk';
       } else if (moveMag < 0.12) {
         desiredAnim = 'idle';
       } else if (wantsSprint) {
@@ -2114,32 +2142,41 @@ export class PlayerController {
         if (bowAction.timeScale !== 1.25) bowAction.timeScale = 1.25;
       }
 
-      // Sync firearm reload clip speed dynamically to exact weapon reloadTime * reloadRate (3.667s Human_Reload!)
+      // Sync horizontal chest reload clip duration dynamically to exact weapon reloadTime * reloadRate!
       const reloadAction =
         this.rigged.actions.reload ??
         this.rigged.actions.Reload ??
         this.rigged.actions.Human_Reload ??
         null;
       if (desiredAnim === 'reload' && reloadAction) {
-        reloadAction.timeScale = (3.667 / Math.max(0.5, wSpec.reloadTime)) * reloadRate;
+        const reloadClipDur = Math.max(0.5, reloadAction.getClip()?.duration || 2.2);
+        reloadAction.timeScale = (reloadClipDur / Math.max(0.5, wSpec.reloadTime)) * reloadRate;
       }
 
       this.playSurvivorAnim(desiredAnim, 0.08, false);
 
-      // Dynamic stride-matched mixerSpeed so feet never glide in slow motion, legs tuck cleanly in slide & mid-air!
+      // Keep locomotion action timeScale sign synced with forward vs backpedal travel (zero moonwalking!)
+      const activeAct = this.rigged.activeAction;
+      if (activeAct && (desiredAnim === 'walk' || desiredAnim === 'run' || desiredAnim === 'crouch')) {
+        const baseAbsTs = desiredAnim === 'run' ? 1.22 : desiredAnim === 'crouch' ? 1.15 : 1.28;
+        const desiredSign = isBackpedaling ? -1 : 1;
+        activeAct.timeScale = baseAbsTs * desiredSign;
+      }
+
+      // Dynamic stride-matched mixerSpeed (accounting for action.timeScale so feet never skate!)
       let mixerSpeed = 1.0;
       if (desiredAnim === 'reload' || desiredAnim === 'bow') {
         mixerSpeed = 1.0;
       } else if (isSliding) {
-        mixerSpeed = 0.45;
-      } else if (!this.grounded) {
-        mixerSpeed = 0.38;
-      } else if (isCrouchMoving && desiredAnim === 'walk') {
-        mixerSpeed = THREE.MathUtils.clamp(actualSpeed / 2.2, 0.85, 1.35);
+        mixerSpeed = 0.22;
+      } else if (isAirborneJump) {
+        mixerSpeed = 0.18;
+      } else if (desiredAnim === 'crouch') {
+        mixerSpeed = THREE.MathUtils.clamp(actualSpeed / 2.4, 0.45, 1.25);
       } else if (desiredAnim === 'run') {
-        mixerSpeed = THREE.MathUtils.clamp(actualSpeed / 5.5, 1.05, 1.60);
+        mixerSpeed = THREE.MathUtils.clamp(actualSpeed / 6.2, 0.65, 1.32);
       } else if (desiredAnim === 'walk') {
-        mixerSpeed = THREE.MathUtils.clamp(actualSpeed / 3.2, 0.85, 1.75);
+        mixerSpeed = THREE.MathUtils.clamp(actualSpeed / 3.8, 0.45, 1.25);
       }
 
       // Clamp Leo's Human_BowDraw (0..0.48s overhead quiver reach, 0.54s nock, 0.95s cheek-anchored full draw)
@@ -2150,7 +2187,7 @@ export class PlayerController {
         const peakDrawTime = clipDur * 0.95;
         let targetTime: number;
         if (this.reloadTimer > 0) {
-          // Compound bow reload: hold nock frame cleanly instead of rifle Human_Reload
+          // Compound bow reload: hold nock frame cleanly instead of rifle reload
           targetTime = nockTime;
         } else if (this.bowCharge >= 0.78) {
           targetTime = THREE.MathUtils.lerp(
@@ -2173,41 +2210,29 @@ export class PlayerController {
         bowAction.timeScale = 0;
       }
 
-      // EXORCIST SPINE PREVENTION: ONLY restore -> mixer.update -> save -> applyTacticalAimPose
-      // when dt > 0 && !isPaused (so frozen/paused frames NEVER accumulate additive spine pitch!)
+      // EXORCIST SPINE & LEG PREVENTION: `rigged.mixer.update` automatically calls `restorePreAimPose(rigged)`
+      // across ALL 19 bones (including Hips & legs) before advancing clips; then `applyTacticalAimPose` snapshots
+      // fresh pre-aim transforms and applies grounded slide/jump/strafe/aim/rifle-butt-bash idempotently!
       const mixerDt = dt * mixerSpeed;
       if (dt > 0 && !isPaused && mixerDt > 0) {
-        if (this.hasSavedPreAimPose) {
-          if (this.rigged.spineBone) this.rigged.spineBone.quaternion.copy(this._preAimSpineQ);
-          if (this.rigged.spine2Bone) this.rigged.spine2Bone.quaternion.copy(this._preAimSpine2Q);
-          if (this.rigged.headBone) this.rigged.headBone.quaternion.copy(this._preAimHeadQ);
-          if (this.rigged.leftArmBone) this.rigged.leftArmBone.quaternion.copy(this._preAimLeftArmQ);
-          if (this.rigged.leftForeArmBone) this.rigged.leftForeArmBone.quaternion.copy(this._preAimLeftForeArmQ);
-          if (this.rigged.leftHandBone) this.rigged.leftHandBone.quaternion.copy(this._preAimLeftHandQ);
-          if (this.rigged.rightArmBone) this.rigged.rightArmBone.quaternion.copy(this._preAimRightArmQ);
-          if (this.rigged.rightForeArmBone) this.rigged.rightForeArmBone.quaternion.copy(this._preAimRightForeArmQ);
-        }
-
         this.rigged.mixer.update(mixerDt);
-
-        if (this.rigged.spineBone) this._preAimSpineQ.copy(this.rigged.spineBone.quaternion);
-        if (this.rigged.spine2Bone) this._preAimSpine2Q.copy(this.rigged.spine2Bone.quaternion);
-        if (this.rigged.headBone) this._preAimHeadQ.copy(this.rigged.headBone.quaternion);
-        if (this.rigged.leftArmBone) this._preAimLeftArmQ.copy(this.rigged.leftArmBone.quaternion);
-        if (this.rigged.leftForeArmBone) this._preAimLeftForeArmQ.copy(this.rigged.leftForeArmBone.quaternion);
-        if (this.rigged.leftHandBone) this._preAimLeftHandQ.copy(this.rigged.leftHandBone.quaternion);
-        if (this.rigged.rightArmBone) this._preAimRightArmQ.copy(this.rigged.rightArmBone.quaternion);
-        if (this.rigged.rightForeArmBone) this._preAimRightForeArmQ.copy(this.rigged.rightForeArmBone.quaternion);
         this.hasSavedPreAimPose = true;
 
+        this._locoPose.slideBlend = this.slidePoseBlend;
+        this._locoPose.slideTiltSign = this._slideTiltSign;
+        this._locoPose.airborneBlend = this.airbornePoseBlend;
+        this._locoPose.verticalVel = this.verticalVel;
+        this._locoPose.strafeHipYaw = this.strafeHipYaw;
+
         const meleeProgress =
-          this.meleeAnimTimer > 0 ? Math.sin((1 - this.meleeAnimTimer / 0.26) * Math.PI) : 0;
+          this.meleeAnimTimer > 0 ? Math.sin((1 - this.meleeAnimTimer / 0.28) * Math.PI) : 0;
         this.assets.applyTacticalAimPose(
           this.rigged,
           this.cameraCtrl.pitch,
           this.cameraCtrl.recoilPitch,
           isCrouching,
-          meleeProgress
+          meleeProgress,
+          this._locoPose
         );
       }
     }
@@ -3361,7 +3386,7 @@ export class PlayerController {
 
   private performMelee(input: UnifiedInput, physics: PhysicsWorld, arena?: ArenaData): void {
     this.meleeCooldown = 0.72;
-    this.meleeAnimTimer = 0.26;
+    this.meleeAnimTimer = 0.28;
     this.activeWeaponFpsRig?.triggerMeleeSlash();
     input.triggerRumble(85, 0.3, 0.5);
 

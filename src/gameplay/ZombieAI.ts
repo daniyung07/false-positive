@@ -8,6 +8,8 @@ import type { VFXPool } from '../engine/ObjectPool';
 import type { PhysicsWorld } from '../engine/PhysicsWorld';
 import type { CombatActor, FactionMatrix } from './FactionMatrix';
 
+const PACK_FLANK_ANGLES: readonly number[] = [0, 0.72, -0.72, 1.42, -1.42, 2.22, -2.22, 2.85];
+
 export interface ZombieAgent {
   id: string;
   spec: ZombieSpec;
@@ -39,6 +41,7 @@ export interface ZombieAgent {
   shockwaveCooldown: number;
   stalkerClickTimer: number;
   stalkerDuckTimer: number;
+  stalkerDuckBlend: number;
   flankSign: number;
   flankSwitchTimer: number;
   vaultTimer: number;
@@ -50,6 +53,27 @@ export interface ZombieAgent {
   roamCenter: THREE.Vector3;
   seedPhase: number;
   lungeTimer: number;
+  meleePending: boolean;
+  meleeElapsed: number;
+  meleeTarget: CombatActor | null;
+  meleeLungeDirX: number;
+  meleeLungeDirZ: number;
+  pounceWindupTimer: number;
+  pounceActiveTimer: number;
+  pounceCooldown: number;
+  pounceHitApplied: boolean;
+  pounceDirX: number;
+  pounceDirZ: number;
+  hitFlinchTimer: number;
+  hitFlinchDuration: number;
+  hitFlinchCooldown: number;
+  hitFlinchSign: number;
+  aggroHowlCooldown: number;
+  prevTargetX: number;
+  prevTargetZ: number;
+  targetVelX: number;
+  targetVelZ: number;
+  targetVelValid: boolean;
   roarTimer: number;
   hitFlashTimer: number;
   vocalTimer: number;
@@ -105,18 +129,18 @@ export class ZombieManager {
   public onHitPlayer: ((stagger: number, slowDuration?: number, knockDir?: THREE.Vector3) => void) | null = null;
 
   private readonly _onSpitImpact = (impactPos: THREE.Vector3): void => {
-    this.vfx.spawnAcidPool(impactPos.x, impactPos.z, 2.5, 6.0);
-    this.vfx.spawnBurst(impactPos, 0x62ff2e, 12, 4.8, 1.05);
+    this.vfx.spawnAcidPool(impactPos.x, impactPos.z, 2.75, 6.5);
+    this.vfx.spawnBurst(impactPos, 0x62ff2e, 14, 5.2, 1.15);
     this.audio.playAcidSplash(impactPos);
-    // Immediate splash damage on direct glob hit (dodging the visible arc avoids this!)
+    // Immediate splash damage on direct glob hit (dodging the visible predicted arc avoids this!)
     for (let i = 0; i < this.factions.actors.length; i++) {
       const cand = this.factions.actors[i];
       if (!cand.alive || !this.factions.areHostile('INFECTED', cand.faction)) continue;
       if (Math.abs(cand.position.y - impactPos.y) > 2.2) continue;
       const dx = cand.position.x - impactPos.x;
       const dz = cand.position.z - impactPos.z;
-      if (dx * dx + dz * dz <= 1.85 * 1.85) {
-        cand.takeDamage(12, 'INFECTED', 'Bio-Spitter Acid', impactPos, false, 0.2);
+      if (dx * dx + dz * dz <= 2.0 * 2.0) {
+        cand.takeDamage(22, 'INFECTED', 'Bio-Spitter Acid', impactPos, false, 0.25);
       }
     }
   };
@@ -267,6 +291,7 @@ export class ZombieManager {
       shockwaveCooldown: 2.5,
       stalkerClickTimer: 1.2 + Math.random() * 1.5,
       stalkerDuckTimer: 0,
+      stalkerDuckBlend: 0,
       flankSign: Math.random() > 0.5 ? 1 : -1,
       flankSwitchTimer: 2.2 + Math.random() * 2.0,
       vaultTimer: 0,
@@ -278,6 +303,27 @@ export class ZombieManager {
       roamCenter: pos.clone(),
       seedPhase,
       lungeTimer: 0,
+      meleePending: false,
+      meleeElapsed: 0,
+      meleeTarget: null,
+      meleeLungeDirX: 0,
+      meleeLungeDirZ: 1,
+      pounceWindupTimer: 0,
+      pounceActiveTimer: 0,
+      pounceCooldown: 1.4 + Math.random() * 1.2,
+      pounceHitApplied: false,
+      pounceDirX: 0,
+      pounceDirZ: 1,
+      hitFlinchTimer: 0,
+      hitFlinchDuration: 0.18,
+      hitFlinchCooldown: 0,
+      hitFlinchSign: 1,
+      aggroHowlCooldown: 0,
+      prevTargetX: pos.x,
+      prevTargetZ: pos.z,
+      targetVelX: 0,
+      targetVelZ: 0,
+      targetVelValid: false,
       roarTimer: 0,
       hitFlashTimer: 0,
       vocalTimer: 2.4 + Math.random() * 5.0,
@@ -320,6 +366,10 @@ export class ZombieManager {
         const eff = agent.spec.isBoss ? duration * 0.45 : duration;
         agent.staggerTimer = Math.max(agent.staggerTimer, eff);
         agent.actor.stunTimer = agent.staggerTimer;
+        if (eff >= 0.25) {
+          agent.meleePending = false;
+          agent.pounceWindupTimer = 0;
+        }
       },
       takeDamage: (amount, attackerFaction, attackerName, hitPos, isHeadshot, stagger = 0, attacker) => {
         this.damageAgent(agent, amount, attackerFaction, attackerName, hitPos, Boolean(isHeadshot), stagger, attacker);
@@ -409,6 +459,7 @@ export class ZombieManager {
       isWeakspotHit = true;
       agent.staggerTimer = Math.max(agent.staggerTimer, 1.2);
       agent.actor.stunTimer = agent.staggerTimer;
+      agent.meleePending = false;
       this.vfx.spawnBurst(hitPos, 0x77ff22, 16, 6.0, 1.25);
     }
 
@@ -416,6 +467,19 @@ export class ZombieManager {
     agent.actor.hp = Math.max(0, agent.hp);
     agent.hitFlashTimer = 0.12;
     this.assets.setActorHitFlash(agent.rigged, true, agent.spec.id === 'spitter' ? 'acid' : 'crimson');
+
+    // Punchy per-zombie upper-torso hit-flinch recoil on bullet impacts (per-zombie cooldown prevents stunlocking Brutes!)
+    if (agent.hp > 0 && agent.hitFlinchCooldown <= 0 && dmg >= 6) {
+      const flinchDur = isHeadshot || isWeakspotHit ? 0.22 : 0.18;
+      agent.hitFlinchDuration = flinchDur;
+      agent.hitFlinchTimer = flinchDur;
+      agent.hitFlinchCooldown = agent.spec.isBoss
+        ? 1.15
+        : agent.spec.id === 'brute'
+        ? 0.85
+        : 0.42;
+      agent.hitFlinchSign = Math.random() > 0.5 ? 1 : -1;
+    }
 
     if (isWeakspotHit) {
       this.vfx.spawnBurst(hitPos, agent.spec.id === 'spitter' ? 0x88ff33 : 0xff3b1f, 14, 5.6, 1.15);
@@ -427,8 +491,14 @@ export class ZombieManager {
     }
 
     if (stagger >= 0.7 && !agent.spec.isBoss) {
-      agent.staggerTimer = Math.max(agent.staggerTimer, 0.35);
+      const heavyDur = agent.spec.id === 'brute' ? 0.24 : 0.36;
+      agent.staggerTimer = Math.max(agent.staggerTimer, heavyDur);
       agent.actor.stunTimer = agent.staggerTimer;
+      // Heavy stagger (shotgun blast / melee bash) cleanly interrupts telegraphed claw windups & pounces!
+      if (agent.spec.id !== 'brute') {
+        agent.meleePending = false;
+        agent.pounceWindupTimer = 0;
+      }
     }
 
     // Immediate aggro onto exact attacker (fallback nearest living actor of attackerFaction — NEVER .find() across 160m!)
@@ -491,13 +561,16 @@ export class ZombieManager {
     // Killed — play real Mixamo ground-collapse death mocap + spatial wet death rattle!
     agent.alive = false;
     agent.actor.alive = false;
+    agent.meleePending = false;
+    agent.pounceWindupTimer = 0;
+    agent.pounceActiveTimer = 0;
     agent.state = 'DEAD';
     agent.deathTimer = 3.4;
     agent.rigged.playAction('death', 0.12, true);
     this.audio.playZombieVocal('death_rattle', agent.position);
     if (agent.spec.id === 'spitter' && isHeadshot) {
       // Ruptured throat sac leaves a small corrosive puddle on death
-      this.vfx.spawnAcidPool(agent.position.x, agent.position.z, 1.8, 3.5);
+      this.vfx.spawnAcidPool(agent.position.x, agent.position.z, 2.0, 4.0);
     }
     this.factions.reportKill(attackerName, attackerFaction, agent.spec.name, 'INFECTED');
     this.onZombieKilled?.(agent.spec, attackerFaction);
@@ -566,10 +639,24 @@ export class ZombieManager {
       a.disorientTimer = Math.max(0, a.disorientTimer - dt);
       a.chargeTimer = Math.max(0, a.chargeTimer - dt);
       a.shockwaveCooldown = Math.max(0, a.shockwaveCooldown - dt);
+      a.pounceCooldown = Math.max(0, a.pounceCooldown - dt);
+      a.hitFlinchTimer = Math.max(0, a.hitFlinchTimer - dt);
+      a.hitFlinchCooldown = Math.max(0, a.hitFlinchCooldown - dt);
+      a.aggroHowlCooldown = Math.max(0, a.aggroHowlCooldown - dt);
       a.lungeTimer = Math.max(0, a.lungeTimer - dt);
+      if (a.lungeTimer <= 0) {
+        a.meleePending = false;
+        a.meleeElapsed = 0;
+        a.meleeTarget = null;
+      }
       const wasRoaring = a.roarTimer > 0;
       a.roarTimer = Math.max(0, a.roarTimer - dt);
       a.stalkerDuckTimer = Math.max(0, a.stalkerDuckTimer - dt);
+      a.stalkerDuckBlend = THREE.MathUtils.lerp(
+        a.stalkerDuckBlend,
+        a.stalkerDuckTimer > 0 ? 1 : 0,
+        Math.min(1, dt * 14)
+      );
       a.vaultCooldown = Math.max(0, a.vaultCooldown - dt);
       a.flankSwitchTimer -= dt;
       if (a.flankSwitchTimer <= 0) {
@@ -608,8 +695,28 @@ export class ZombieManager {
         this.runPerception(a, physics);
       }
 
-      // Track LOS loss timeout (fixes infinite wallhack tracking!)
+      // Track LOS loss timeout & smooth target velocity (for Bio-Spitter velocity-leading acid prediction!)
       if (a.targetActor && a.targetActor.alive) {
+        if (a.hasTargetLos && dt > 1e-4) {
+          if (a.targetVelValid) {
+            const instVx = THREE.MathUtils.clamp((a.targetActor.position.x - a.prevTargetX) / dt, -12, 12);
+            const instVz = THREE.MathUtils.clamp((a.targetActor.position.z - a.prevTargetZ) / dt, -12, 12);
+            const alpha = Math.min(1, dt * 8);
+            a.targetVelX = THREE.MathUtils.lerp(a.targetVelX, instVx, alpha);
+            a.targetVelZ = THREE.MathUtils.lerp(a.targetVelZ, instVz, alpha);
+          } else {
+            a.targetVelX = 0;
+            a.targetVelZ = 0;
+            a.targetVelValid = true;
+          }
+          a.prevTargetX = a.targetActor.position.x;
+          a.prevTargetZ = a.targetActor.position.z;
+        } else {
+          a.targetVelValid = false;
+          a.targetVelX *= 0.85;
+          a.targetVelZ *= 0.85;
+        }
+
         if (!a.hasTargetLos) {
           a.losLostTimer += dt;
           if (a.losLostTimer >= 4.5) {
@@ -618,6 +725,9 @@ export class ZombieManager {
             a.losLostTimer = 0;
             a.chargeWindupTimer = 0;
             a.chargeActiveTimer = 0;
+            a.pounceWindupTimer = 0;
+            a.pounceActiveTimer = 0;
+            a.targetVelValid = false;
             a.state = 'INVESTIGATE';
             a.investigateTimer = 8.5;
             a.repathTimer = 0;
@@ -632,6 +742,9 @@ export class ZombieManager {
         a.losLostTimer = 0;
         a.chargeWindupTimer = 0;
         a.chargeActiveTimer = 0;
+        a.pounceWindupTimer = 0;
+        a.pounceActiveTimer = 0;
+        a.targetVelValid = false;
         a.state = 'ROAM';
         a.roamCenter.copy(a.position);
         a.roamTimer = 0;
@@ -640,12 +753,25 @@ export class ZombieManager {
       if (a.staggerTimer > 0) {
         a.chargeWindupTimer = 0;
         a.chargeActiveTimer = 0;
+        a.pounceWindupTimer = 0;
+        a.pounceActiveTimer = 0;
         a.unstickTimer = 0;
         a.lastCheckX = a.position.x;
         a.lastCheckZ = a.position.z;
         a.stuckCheckTimer = 0.55;
-        a.rigged.mixer.update(dt * 0.35);
-        this.assets.applyZombieHunchPose(a.rigged, a.spec.id, this.elapsedSec, a.seedPhase, -0.35);
+        a.rigged.mixer.update(dt * 0.42);
+        const staggerPulse = THREE.MathUtils.clamp(a.staggerTimer * 2.2, 0.35, 1.0);
+        this.assets.applyZombieHunchPose(
+          a.rigged,
+          a.spec.id,
+          this.elapsedSec,
+          a.seedPhase,
+          -0.45,
+          a.stalkerDuckBlend,
+          staggerPulse,
+          a.hitFlinchSign,
+          0
+        );
         continue;
       }
 
@@ -709,6 +835,7 @@ export class ZombieManager {
       let moveSpeed = a.spec.speed;
       let directChargeMove = false;
       let moved = false;
+      let pounceVisualPhase = 0;
 
       // Disoriented (Bio-Chem shroud): stumble erratically at reduced speed and miss attacks
       if (a.disorientTimer > 0) {
@@ -722,10 +849,127 @@ export class ZombieManager {
         moveSpeed = a.spec.speed * 0.45;
         a.chargeWindupTimer = 0;
         a.chargeActiveTimer = 0;
+        a.pounceWindupTimer = 0;
+        a.pounceActiveTimer = 0;
+        a.meleePending = false;
+      } else if (a.pounceWindupTimer > 0) {
+        // Telegraphed 0.22s crouched leap-pounce windup coil (Rabid Sprinter / Night Stalker!)
+        a.pounceWindupTimer = Math.max(0, a.pounceWindupTimer - dt);
+        pounceVisualPhase = -Math.sin((1 - a.pounceWindupTimer / 0.22) * Math.PI * 0.5);
+        if (a.targetActor && a.targetActor.alive) {
+          this.facePoint(a, a.targetActor.position, dt * 14);
+          const leadX = a.targetActor.position.x + a.targetVelX * 0.16 - a.position.x;
+          const leadZ = a.targetActor.position.z + a.targetVelZ * 0.16 - a.position.z;
+          const ld = Math.hypot(leadX, leadZ);
+          if (ld > 0.1) {
+            a.pounceDirX = leadX / ld;
+            a.pounceDirZ = leadZ / ld;
+          }
+        }
+        if (a.pounceWindupTimer <= 0) {
+          a.pounceActiveTimer = 0.36;
+          a.pounceHitApplied = false;
+          a.rigged.playAction(a.rigged.actions.sprint ? 'sprint' : 'run', 0.06, false, true);
+          this.vfx.spawnBurst(a.position, 0x9c8b75, 6, 3.8, 0.75);
+        }
+        desiredMovePos = null;
+      } else if (a.pounceActiveTimer > 0) {
+        // Explosive 4.8m forward leap-pounce arc with outstretched claws (beats effortless backpedal kiting!)
+        a.pounceActiveTimer = Math.max(0, a.pounceActiveTimer - dt);
+        const pounceDist = a.spec.pounceRange ?? 4.8;
+        const pounceSpd = pounceDist / 0.36; // ~13.3 m/s for Sprinter (4.8m over 0.36s!)
+        directChargeMove = true;
+        const progress = 1 - a.pounceActiveTimer / 0.36;
+        pounceVisualPhase = Math.sin(progress * Math.PI);
+
+        this._prevPos.copy(a.position);
+        const stepDist = pounceSpd * dt;
+        physics.resolveCircleMovement(
+          a.position,
+          a.pounceDirX * stepDist,
+          a.pounceDirZ * stepDist,
+          a.actor.radius,
+          true
+        );
+        this.faceDirection(a, a.pounceDirX, a.pounceDirZ, dt * 16);
+        moved = true;
+
+        // Check mid-leap claw impact against any hostile!
+        if (!a.pounceHitApplied) {
+          for (let h = 0; h < this.factions.actors.length; h++) {
+            const cand = this.factions.actors[h];
+            if (!cand.alive || !this.factions.areHostile('INFECTED', cand.faction)) continue;
+            if (Math.abs(cand.position.y - a.position.y) > 2.2) continue;
+            const dx = cand.position.x - a.position.x;
+            const dz = cand.position.z - a.position.z;
+            const hitRad = a.actor.radius + cand.radius + 0.72;
+            if (dx * dx + dz * dz <= hitRad * hitRad) {
+              a.pounceHitApplied = true;
+              a.pounceActiveTimer = 0;
+              a.attackCooldown = a.spec.attackCooldown;
+              a.pounceCooldown = 3.8;
+              a.lungeTimer = 0.34;
+              a.meleePending = false;
+              a.rigged.playAction('attack', 0.05, true, true);
+              const dmg = this.computeMeleeDamage(a, cand);
+              cand.takeDamage(dmg, 'INFECTED', a.spec.name, cand.position, false, 0.55, a.actor);
+              if (cand.faction === 'PLAYER_IMMUNE') {
+                this._knockDir.set(a.pounceDirX, 0, a.pounceDirZ);
+                this.onHitPlayer?.(0.55, 0.5, this._knockDir);
+              }
+              this.vfx.spawnBurst(cand.position, 0xa8161a, 10, 5.2, 0.95);
+              this.audio.playZombieVocal('attack_snarl', a.position);
+              break;
+            }
+          }
+        }
+        if (a.pounceActiveTimer <= 0 && !a.pounceHitApplied) {
+          a.pounceCooldown = 3.2;
+        }
+      } else if (a.lungeTimer > 0) {
+        // Active telegraphed 0.58s grounded two-handed feral claw swipe!
+        // Forward lunge-step during windup -> strike apex (0.03s..0.30s) so plain walking backward can't trivially kite!
+        a.meleeElapsed += dt;
+        const activeTarget = a.meleeTarget && a.meleeTarget.alive ? a.meleeTarget : a.targetActor;
+        if (activeTarget && activeTarget.alive) {
+          this.facePoint(a, activeTarget.position, dt * 12);
+          const dx = activeTarget.position.x - a.position.x;
+          const dz = activeTarget.position.z - a.position.z;
+          const d = Math.hypot(dx, dz);
+          if (a.meleeElapsed < 0.24 && d > 0.1) {
+            a.meleeLungeDirX = dx / d;
+            a.meleeLungeDirZ = dz / d;
+          }
+          // Step forward during windup & slash into the target (stop cleanly at 1.05m nose-to-nose)
+          if (a.meleeElapsed >= 0.03 && a.meleeElapsed <= 0.30 && d > 1.05 && a.spec.id !== 'spitter') {
+            const lungeSpd =
+              a.spec.id === 'sprinter' || a.spec.id === 'stalker'
+                ? 5.8
+                : a.spec.id === 'brute' || a.spec.id === 'specimen0'
+                ? 4.4
+                : 4.8;
+            const step = Math.min(lungeSpd * dt, Math.max(0, d - 1.02));
+            physics.resolveCircleMovement(
+              a.position,
+              a.meleeLungeDirX * step,
+              a.meleeLungeDirZ * step,
+              a.actor.radius,
+              a.spec.canVault
+            );
+            directChargeMove = true;
+            moved = true;
+          }
+        }
+
+        // Apply melee hit damage at the exact 0.24s strike apex (telegraphed windup -> strike -> recovery, NOT frame 0!)
+        if (a.meleePending && a.meleeElapsed >= 0.24) {
+          a.meleePending = false;
+          this.resolveMeleeStrikeApex(a, physics);
+        }
+        desiredMovePos = null;
       } else if (a.chargeWindupTimer > 0) {
         // Armored Brute / Specimen-0 0.65s telegraphed wind-up roar before straight bull-rush!
         a.chargeWindupTimer = Math.max(0, a.chargeWindupTimer - dt);
-        a.lungeTimer = 0.25;
         if (a.targetActor && a.targetActor.alive) {
           this.facePoint(a, a.targetActor.position, dt * 10);
           const dx = a.targetActor.position.x - a.position.x;
@@ -734,7 +978,7 @@ export class ZombieManager {
           if (d > 0.1) a.chargeDir.set(dx / d, 0, dz / d);
         }
         if (a.chargeWindupTimer <= 0) {
-          a.chargeActiveTimer = a.spec.id === 'specimen0' ? 1.45 : 1.35;
+          a.chargeActiveTimer = a.spec.id === 'specimen0' ? 1.5 : 1.4;
           a.chargeHitApplied = false;
           a.roarTimer = 0;
           a.rigged.playAction(a.rigged.actions.sprint ? 'sprint' : 'run', 0.08, false, true);
@@ -742,9 +986,9 @@ export class ZombieManager {
         }
         desiredMovePos = null;
       } else if (a.chargeActiveTimer > 0) {
-        // Straight high-speed bull-rush along locked chargeDir!
+        // Straight high-speed bull-rush along locked chargeDir (8.8 m/s Brute, 9.8 m/s Specimen-0!)
         a.chargeActiveTimer = Math.max(0, a.chargeActiveTimer - dt);
-        moveSpeed = a.spec.chargeSpeed ?? 6.5;
+        moveSpeed = a.spec.chargeSpeed ?? 8.8;
         directChargeMove = true;
 
         this._prevPos.copy(a.position);
@@ -767,22 +1011,27 @@ export class ZombieManager {
             if (Math.abs(cand.position.y - a.position.y) > 2.2) continue;
             const dx = cand.position.x - a.position.x;
             const dz = cand.position.z - a.position.z;
-            const hitRad = a.actor.radius + cand.radius + 0.65;
+            const hitRad = a.actor.radius + cand.radius + 0.72;
             if (dx * dx + dz * dz <= hitRad * hitRad) {
               a.chargeHitApplied = true;
               a.chargeActiveTimer = 0;
               a.attackCooldown = a.spec.attackCooldown;
-              a.lungeTimer = 0.42;
-              a.rigged.playAction('attack', 0.08, true);
+              a.lungeTimer = 0.58;
+              a.meleeElapsed = 0.24;
+              a.meleePending = false;
+              a.rigged.playAction('attack', 0.06, true, true);
               const impactDmg = Math.round(a.spec.attackDamage * 1.25);
               cand.takeDamage(impactDmg, 'INFECTED', a.spec.name, cand.position, false, 1.0, a.actor);
               if (cand.faction === 'PLAYER_IMMUNE') {
-                this.onHitPlayer?.(1.0, 0.45, a.chargeDir);
+                this.onHitPlayer?.(1.0, 0.55, a.chargeDir);
               }
-              this.vfx.spawnBurst(cand.position, 0xff5522, 14, 6.8, 1.25);
+              this.vfx.spawnBurst(cand.position, 0xff5522, 16, 7.0, 1.3);
               this.audio.playZombieVocal(a.spec.id === 'specimen0' ? 'boss_roar' : 'brute_roar', a.position);
               if (a.spec.id === 'specimen0') {
                 this.triggerSpecimen0Shockwave(a, cand);
+              } else if (a.spec.id === 'brute') {
+                a.shockwaveCooldown = 4.2;
+                this.triggerBruteSlamShockwave(a, cand);
               }
               break;
             }
@@ -793,7 +1042,7 @@ export class ZombieManager {
         const actualMoved = Math.hypot(a.position.x - this._prevPos.x, a.position.z - this._prevPos.z);
         if (stepDist > 0.04 && actualMoved < stepDist * 0.28 && !a.chargeHitApplied) {
           a.chargeActiveTimer = 0;
-          a.staggerTimer = a.spec.isBoss ? 0.3 : 0.6;
+          a.staggerTimer = a.spec.isBoss ? 0.3 : 0.55;
           this.vfx.spawnBurst(a.position, 0xc2b29b, 10, 4.5, 1.0);
         }
 
@@ -806,12 +1055,18 @@ export class ZombieManager {
         const dx = target.position.x - a.position.x;
         const dz = target.position.z - a.position.z;
         const dist = Math.hypot(dx, dz);
-        const meleeReach = a.spec.meleeRange ?? (a.spec.id === 'spitter' ? 2.0 : a.spec.attackRange);
+        const meleeReach = a.spec.meleeRange ?? (a.spec.id === 'spitter' ? 2.05 : a.spec.attackRange);
         const spitMin = a.spec.spitMinRange ?? 4.5;
         const sameLevel = Math.abs(target.position.y - a.position.y) < 2.2;
 
+        // Shambler close-range feral frenzy aggro burst (3.4 -> 4.5 m/s within 11.5m!)
+        if (a.spec.id === 'shambler' && a.spec.frenzySpeed && dist < 11.5) {
+          const burstT = THREE.MathUtils.clamp((11.5 - dist) / 5.5, 0, 1);
+          moveSpeed = THREE.MathUtils.lerp(a.spec.speed, a.spec.frenzySpeed, burstT);
+        }
+
         // Instant close-quarters LOS verify so zombies standing right next to a target attack IMMEDIATELY!
-        if (!a.hasTargetLos && dist <= meleeReach && sameLevel) {
+        if (!a.hasTargetLos && dist <= meleeReach + 0.45 && sameLevel) {
           this._eyeFrom.set(a.position.x, a.position.y + 1.5, a.position.z);
           this._eyeTo.set(target.position.x, target.position.y + 1.35, target.position.z);
           if (physics.hasLineOfSight(this._eyeFrom, this._eyeTo)) {
@@ -821,11 +1076,11 @@ export class ZombieManager {
           }
         }
 
-        // Armored Brute / Specimen-0 telegraphed bull-rush initiation
-        if (a.spec.chargeSpeed && a.hasTargetLos && sameLevel && dist > 5.8 && dist < 17.0 && a.chargeTimer <= 0) {
-          a.chargeTimer = a.spec.id === 'specimen0' ? 5.8 : 5.2;
-          a.chargeWindupTimer = 0.65;
-          a.roarTimer = 0.65;
+        // Armored Brute / Specimen-0 telegraphed bull-rush initiation (3.8s Brute / 4.6s Boss cooldown!)
+        if (a.spec.chargeSpeed && a.hasTargetLos && sameLevel && dist > 5.4 && dist < 18.0 && a.chargeTimer <= 0) {
+          a.chargeTimer = a.spec.id === 'specimen0' ? 4.6 : 3.8;
+          a.chargeWindupTimer = 0.62;
+          a.roarTimer = 0.62;
           a.state = 'CHARGE';
           const invD = 1 / Math.max(0.1, dist);
           a.chargeDir.set(dx * invD, 0, dz * invD);
@@ -833,33 +1088,39 @@ export class ZombieManager {
           this.audio.playZombieVocal(a.spec.id === 'specimen0' ? 'boss_roar' : 'brute_roar', a.position);
           this.vfx.spawnBurst(a.position, 0xd48b44, 8, 4.0, 0.9);
           desiredMovePos = null;
+        } else if (
+          (a.spec.id === 'sprinter' || a.spec.id === 'stalker') &&
+          a.hasTargetLos &&
+          sameLevel &&
+          a.pounceCooldown <= 0 &&
+          a.attackCooldown <= 0 &&
+          dist >= 2.7 &&
+          dist <= (a.spec.id === 'sprinter' ? 5.5 : 4.8)
+        ) {
+          // Telegraphed 4.8m Rabid Sprinter / Night Stalker leap-pounce!
+          a.pounceWindupTimer = 0.22;
+          const invD = 1 / Math.max(0.1, dist);
+          a.pounceDirX = dx * invD;
+          a.pounceDirZ = dz * invD;
+          this.audio.playZombieVocal(a.spec.id === 'sprinter' ? 'sprinter_shriek' : 'stalker_click', a.position);
+          desiredMovePos = null;
         } else if (a.spec.id === 'spitter') {
-          // Bio-Spitter: strict 4.5m..18m parabolic acid lob, strict <= 2.0m close-quarters melee!
+          // Bio-Spitter: strict 4.5m..19m velocity-leading parabolic acid lob, strict <= 2.05m close-quarters melee!
           if (a.hasTargetLos && dist >= spitMin && dist <= a.spec.attackRange) {
             this.facePoint(a, target.position, dt * 7);
             if (a.attackCooldown <= 0) {
               a.attackCooldown = a.spec.attackCooldown;
-              a.lungeTimer = 0.35;
-              a.rigged.playAction('attack', 0.08, true);
-              this.launchSpitProjectile(a, target.position);
+              a.lungeTimer = 0.42;
+              a.meleeElapsed = 0;
+              a.meleePending = false;
+              a.rigged.playAction('attack', 0.08, true, true);
+              this.launchSpitProjectile(a, target.position, physics);
             }
             desiredMovePos = null;
           } else if (dist <= meleeReach && sameLevel) {
             this.facePoint(a, target.position, dt * 9);
             if (a.attackCooldown <= 0) {
-              a.attackCooldown = a.spec.attackCooldown * 0.6;
-              a.lungeTimer = 0.34;
-              a.rigged.playAction('attack', 0.08, true);
-              target.takeDamage(
-                Math.round(a.spec.attackDamage * 0.65),
-                'INFECTED',
-                a.spec.name,
-                target.position,
-                false,
-                0.25,
-                a.actor
-              );
-              this.audio.playZombieVocal('attack_snarl', a.position);
+              this.beginTelegraphedMelee(a, target, dx, dz, dist, a.spec.attackCooldown * 0.58);
             }
             desiredMovePos = null;
           } else if (a.hasTargetLos && sameLevel && dist < spitMin && dist > meleeReach) {
@@ -875,60 +1136,23 @@ export class ZombieManager {
           } else {
             desiredMovePos = chaseDest;
           }
-        } else if (dist <= meleeReach && a.hasTargetLos && sameLevel) {
-          // Melee strike against Player OR Purge Corps trooper!
-          this.facePoint(a, target.position, dt * 9);
+        } else if (dist <= meleeReach + 0.35 && a.hasTargetLos && sameLevel) {
+          // Initiate telegraphed 0.58s grounded feral two-handed claw swipe (strike lands at 0.24s apex!)
+          this.facePoint(a, target.position, dt * 10);
           if (a.attackCooldown <= 0) {
-            a.attackCooldown = a.spec.attackCooldown;
-            a.lungeTimer = 0.38;
-            a.rigged.playAction('attack', 0.08, true);
-            const staggerVal =
-              a.spec.id === 'specimen0'
-                ? 1.15
-                : a.spec.id === 'brute'
-                ? 0.85
-                : a.spec.id === 'shambler'
-                ? 0.35
-                : 0.4;
-
-            target.takeDamage(
-              a.spec.attackDamage,
-              'INFECTED',
-              a.spec.name,
-              target.position,
-              false,
-              staggerVal,
-              a.actor
-            );
-
-            if (target.faction === 'PLAYER_IMMUNE') {
-              const inv = 1 / Math.max(0.1, dist);
-              this._knockDir.set(dx * inv, 0, dz * inv);
-              if (a.spec.id === 'shambler') {
-                // Shambler grab-slow (0.8s movement slow, stagger = 0.35)
-                this.onHitPlayer?.(0.35, a.spec.grabSlowDuration ?? 0.8, this._knockDir);
-              } else if (a.spec.id === 'brute' || a.spec.id === 'specimen0') {
-                this.onHitPlayer?.(staggerVal, 0.45, this._knockDir);
-              }
-            }
-
-            this.audio.playZombieVocal(
-              a.spec.id === 'specimen0' ? 'boss_roar' : a.spec.id === 'brute' ? 'brute_roar' : 'attack_snarl',
-              a.position
-            );
-
-            // Specimen-0 real ground shockwave AoE (6.5m radius damaging & staggering Player + Purge Corps!)
-            if (a.spec.id === 'specimen0' && a.shockwaveCooldown <= 0) {
-              a.shockwaveCooldown = 3.6;
-              this.triggerSpecimen0Shockwave(a, target);
-            }
+            this.beginTelegraphedMelee(a, target, dx, dz, dist, a.spec.attackCooldown);
+            desiredMovePos = null;
+          } else if (dist > meleeReach * 0.72) {
+            // Keep pressing aggressively into melee range during short cooldown instead of freezing dead!
+            desiredMovePos = chaseDest;
+            moveSpeed = a.spec.speed * 0.85;
+          } else {
+            desiredMovePos = null;
           }
-          desiredMovePos = null;
         } else if (a.spec.id === 'stalker' && a.hasTargetLos) {
-          // Night Stalker shadow flanker + flashlight duck/flank reaction!
+          // Night Stalker shadow flanker + skeletal flashlight duck-and-flank reaction!
           if (this.isStalkerInFlashlightCone(a, physics)) {
             a.stalkerDuckTimer = 0.65;
-            // Duck sideways perpendicular to the player's flashlight beam to flank!
             const perpX = -this._flashlightDir.z * a.flankSign;
             const perpZ = this._flashlightDir.x * a.flankSign;
             this._flankPos.set(
@@ -937,21 +1161,51 @@ export class ZombieManager {
               a.position.z + perpZ * 6.0 - this._flashlightDir.z * 1.5
             );
             desiredMovePos = this._flankPos;
-            moveSpeed = a.spec.speed * 1.22;
+            moveSpeed = a.spec.speed * 1.2;
             if (a.stalkerClickTimer > 0.4) {
               a.stalkerClickTimer = 0.15;
             }
-          } else if (dist > 2.6 && dist < 15.5) {
-            // Curve laterally toward target's rear arc instead of running straight at their rifle!
+          } else if (dist > 2.5 && dist < 16.0) {
+            // Aggressive lateral curve straight toward target's rear arc for 45-dmg backstab!
             const rx = -target.forward.z;
             const rz = target.forward.x;
-            const flankSpread = Math.min(4.2, dist * 0.45);
-            this._flankPos.set(
-              target.position.x - target.forward.x * 1.8 + rx * a.flankSign * flankSpread,
-              target.position.y,
-              target.position.z - target.forward.z * 1.8 + rz * a.flankSign * flankSpread
-            );
-            desiredMovePos = this._flankPos;
+            const flankSpread = Math.min(4.6, dist * 0.48);
+            const fx = target.position.x - target.forward.x * 2.1 + rx * a.flankSign * flankSpread;
+            const fz = target.position.z - target.forward.z * 2.1 + rz * a.flankSign * flankSpread;
+            const fgy = physics.getGroundHeight(fx, fz);
+            if (!this.isCircleBlocked(physics, fx, fgy, fz, a.actor.radius + 0.2, true)) {
+              this._flankPos.set(fx, fgy, fz);
+              desiredMovePos = this._flankPos;
+            } else {
+              desiredMovePos = chaseDest;
+            }
+          } else {
+            desiredMovePos = chaseDest;
+          }
+        } else if (a.hasTargetLos && sameLevel && dist > 2.5 && dist < 14.5) {
+          // Pack Encirclement Flank Slots: fan packmates into staggered angular approach lanes around target
+          // instead of marching single-file down one bullet line!
+          let slotRank = 0;
+          for (let j = 0; j < i; j++) {
+            const other = this.agents[j];
+            if (other.alive && other.targetActor === target && other.spec.id !== 'spitter') {
+              slotRank++;
+            }
+          }
+          const flankAng = PACK_FLANK_ANGLES[slotRank % PACK_FLANK_ANGLES.length];
+          if (Math.abs(flankAng) > 0.05) {
+            const baseAng = Math.atan2(a.position.z - target.position.z, a.position.x - target.position.x);
+            const approachAng = baseAng + flankAng * 0.65;
+            const offsetRad = THREE.MathUtils.clamp(dist * 0.46, 1.85, 4.8);
+            const fx = target.position.x + Math.cos(approachAng) * offsetRad;
+            const fz = target.position.z + Math.sin(approachAng) * offsetRad;
+            const fgy = physics.getGroundHeight(fx, fz);
+            if (!this.isCircleBlocked(physics, fx, fgy, fz, a.actor.radius + 0.2, a.spec.canVault)) {
+              this._flankPos.set(fx, fgy, fz);
+              desiredMovePos = this._flankPos;
+            } else {
+              desiredMovePos = chaseDest;
+            }
           } else {
             desiredMovePos = chaseDest;
           }
@@ -972,7 +1226,7 @@ export class ZombieManager {
           moveSpeed = a.spec.speed * 0.8;
         } else {
           desiredMovePos = a.investigatePos;
-          moveSpeed = a.spec.speed * 0.92;
+          moveSpeed = a.spec.speed * 0.94;
         }
       } else {
         // Actively prowl across arena bounds (dynamic bounds + obstacle validation + combat-lane drift!)
@@ -984,7 +1238,7 @@ export class ZombieManager {
           a.repathTimer = 0;
         }
         desiredMovePos = a.investigatePos;
-        moveSpeed = a.spec.speed * 0.8;
+        moveSpeed = a.spec.speed * 0.72;
       }
 
       // Move along navcat path waypoint (with lateral unstick tangent & partial-path anti-freeze!)
@@ -1084,8 +1338,8 @@ export class ZombieManager {
             moved = true;
           }
 
-          // Real stuck-detector (every 0.55s while attempting to move and not attacking/roaring)
-          if (a.roarTimer <= 0 && a.lungeTimer <= 0 && a.chargeWindupTimer <= 0) {
+          // Real stuck-detector (every 0.55s while attempting to move and not attacking/roaring/pouncing)
+          if (a.roarTimer <= 0 && a.lungeTimer <= 0 && a.chargeWindupTimer <= 0 && a.pounceWindupTimer <= 0) {
             a.stuckCheckTimer -= dt;
             if (a.stuckCheckTimer <= 0) {
               a.stuckCheckTimer = 0.55;
@@ -1145,54 +1399,65 @@ export class ZombieManager {
         a.lastCheckZ = a.position.z;
       }
 
-      // Parabolic vault jump arc (~1.15m lift over 0.45s) when canVault infected cross rotated waist-high barriers!
+      // Parabolic vault jump arc (~1.15m lift over 0.45s) or leap-pounce arc (~0.58m lift over 0.36s).
+      // Grounded infected ALWAYS stay strictly at `groundY` (Night Stalker duck uses skeletal crouch bones — ZERO foot sink!).
       const groundY = physics.getGroundHeight(a.position.x, a.position.z);
-      if (a.spec.canVault && moved && a.vaultTimer <= 0 && a.vaultCooldown <= 0) {
+      if (a.spec.canVault && moved && a.vaultTimer <= 0 && a.vaultCooldown <= 0 && a.pounceActiveTimer <= 0) {
         if (physics.checkVaultBarrier(a.position, a.actor.radius)) {
           a.vaultTimer = a.vaultDuration;
           a.vaultCooldown = 0.85;
         }
       }
-      if (a.vaultTimer > 0) {
+      if (a.pounceActiveTimer > 0) {
+        const progress = 1 - a.pounceActiveTimer / 0.36;
+        a.position.y = groundY + Math.sin(progress * Math.PI) * 0.58;
+      } else if (a.vaultTimer > 0) {
         a.vaultTimer = Math.max(0, a.vaultTimer - dt);
         const progress = 1 - a.vaultTimer / a.vaultDuration;
         const parabolicLift = Math.sin(progress * Math.PI) * 1.15;
         a.position.y = groundY + parabolicLift;
       } else {
-        // Subtle Night Stalker low-crouch dip when ducking out of flashlight beam
-        const duckDip = a.stalkerDuckTimer > 0 ? -0.18 : 0;
-        a.position.y = groundY + duckDip;
+        a.position.y = groundY;
       }
 
-      // Sync rigged visual transform & snappy animation crossfade (zero attack-skating!)
+      // Sync rigged visual transform & snappy animation crossfade (full 0.58s claw swings never chopped mid-air!)
       a.rigged.root.position.copy(a.position);
       a.rigged.root.rotation.y = a.yaw;
       a.forward.set(Math.sin(a.yaw), 0, Math.cos(a.yaw));
 
       const actualSpeed = dt > 1e-4 ? Math.hypot(a.position.x - preMoveX, a.position.z - preMoveZ) / dt : 0;
-      const wantsSprint = moved && (a.chargeActiveTimer > 0 || moveSpeed >= 4.4);
+      const wantsSprint = moved && (a.chargeActiveTimer > 0 || a.pounceActiveTimer > 0 || moveSpeed >= 5.2);
       const nextAnim = !moved
         ? 'idle'
         : wantsSprint
         ? a.rigged.actions.sprint
           ? 'sprint'
           : 'run'
-        : moveSpeed >= 2.6
+        : moveSpeed >= 3.2
         ? 'run'
         : 'walk';
       const roarJustEnded = wasRoaring && a.roarTimer <= 0;
-      const forceInterrupt = roarJustEnded || (moved && a.lungeTimer <= 0 && a.roarTimer <= 0);
-      if (a.roarTimer <= 0) {
+      const busyOneShot = a.lungeTimer > 0 || a.roarTimer > 0 || a.pounceWindupTimer > 0 || a.pounceActiveTimer > 0;
+      const forceInterrupt = roarJustEnded || (moved && !busyOneShot);
+      if (a.roarTimer <= 0 && a.lungeTimer <= 0) {
         a.rigged.playAction(nextAnim, 0.08, false, forceInterrupt);
+        a.currentAnim = a.rigged.currentActionName;
+      } else {
         a.currentAnim = a.rigged.currentActionName;
       }
 
+      // Stride-matched animation playback speed (floor 0.35, dividing out action.timeScale so blocked zombies never sprint in place!)
       let animSpeed = 1.0;
-      if (a.chargeActiveTimer > 0) {
-        animSpeed = THREE.MathUtils.clamp(actualSpeed / 4.8, 1.15, 1.45);
+      if (a.lungeTimer > 0 || a.roarTimer > 0 || a.pounceWindupTimer > 0) {
+        animSpeed = 1.0;
+      } else if (a.chargeActiveTimer > 0) {
+        const baseTs = Math.max(0.5, Math.abs(a.rigged.activeAction?.timeScale ?? 1.0));
+        animSpeed = THREE.MathUtils.clamp(actualSpeed / 5.4, 1.05, 1.55) / baseTs;
       } else if (moved) {
-        const refSpeed = nextAnim === 'sprint' ? 4.8 : nextAnim === 'run' ? 3.0 : 2.0;
-        animSpeed = THREE.MathUtils.clamp(actualSpeed / refSpeed, 0.95, 1.45);
+        const refSpeed = nextAnim === 'sprint' ? 5.6 : nextAnim === 'run' ? 3.8 : 2.6;
+        const baseTs = Math.max(0.5, Math.abs(a.rigged.activeAction?.timeScale ?? 1.0));
+        const desiredEffective = THREE.MathUtils.clamp(actualSpeed / refSpeed, 0.35, 1.42);
+        animSpeed = desiredEffective / baseTs;
       }
       if (!a.rigged.root.visible) {
         a.animSkipAccum = Math.min(0.2, a.animSkipAccum + dt * animSpeed);
@@ -1205,11 +1470,11 @@ export class ZombieManager {
         if (pa.faction === 'PLAYER_IMMUNE') {
           const dpx = a.position.x - pa.position.x;
           const dpz = a.position.z - pa.position.z;
-          farFromPlayer = dpx * dpx + dpz * dpz > 484; // > 22m
+          farFromPlayer = dpx * dpx + dpz * dpz > 1444; // > 38m (smooth mid-range animation!)
           break;
         }
       }
-      if (farFromPlayer && a.lungeTimer <= 0 && a.roarTimer <= 0) {
+      if (farFromPlayer && a.lungeTimer <= 0 && a.roarTimer <= 0 && a.pounceActiveTimer <= 0 && a.hitFlinchTimer <= 0) {
         a.animLodFlip = !a.animLodFlip;
         if (a.animLodFlip) {
           a.animSkipAccum = Math.min(0.15, stepAnimDt);
@@ -1219,16 +1484,28 @@ export class ZombieManager {
       a.animSkipAccum = 0;
       a.rigged.mixer.update(Math.min(0.16, stepAnimDt));
 
-      // Subtle additive organic head twitch / duck posture (real Mixamo mocap drives all limbs!)
+      // Organic head twitch + skeletal Night Stalker crouch + bullet impact hit-flinch + leap-pounce pose!
       const lungeVal =
         a.lungeTimer > 0
-          ? Math.sin((a.lungeTimer / 0.38) * Math.PI)
+          ? Math.sin((a.lungeTimer / 0.58) * Math.PI)
           : a.vaultTimer > 0
           ? 0.45
-          : a.stalkerDuckTimer > 0
-          ? -0.25
           : 0;
-      this.assets.applyZombieHunchPose(a.rigged, a.spec.id, this.elapsedSec, a.seedPhase, lungeVal);
+      const flinchVal =
+        a.hitFlinchTimer > 0
+          ? Math.sin((a.hitFlinchTimer / Math.max(0.05, a.hitFlinchDuration)) * Math.PI)
+          : 0;
+      this.assets.applyZombieHunchPose(
+        a.rigged,
+        a.spec.id,
+        this.elapsedSec,
+        a.seedPhase,
+        lungeVal,
+        a.stalkerDuckBlend,
+        flinchVal,
+        a.hitFlinchSign,
+        pounceVisualPhase
+      );
     }
   }
 
@@ -1453,11 +1730,189 @@ export class ZombieManager {
     this.nav.invalidateActorCache(actorKey);
   }
 
-  private launchSpitProjectile(a: ZombieAgent, targetPos: THREE.Vector3): void {
+  private beginTelegraphedMelee(
+    a: ZombieAgent,
+    target: CombatActor,
+    dx: number,
+    dz: number,
+    dist: number,
+    cooldownSec: number
+  ): void {
+    a.attackCooldown = cooldownSec;
+    a.lungeTimer = 0.58;
+    a.meleeElapsed = 0;
+    a.meleePending = true;
+    a.meleeTarget = target;
+    const inv = 1 / Math.max(0.1, dist);
+    a.meleeLungeDirX = dx * inv;
+    a.meleeLungeDirZ = dz * inv;
+    a.rigged.playAction('attack', 0.06, true, true);
+    this.audio.playZombieVocal(
+      a.spec.id === 'specimen0' ? 'boss_roar' : a.spec.id === 'brute' ? 'brute_roar' : 'attack_snarl',
+      a.position
+    );
+  }
+
+  private computeMeleeDamage(a: ZombieAgent, target: CombatActor): number {
+    if (a.spec.id === 'spitter') {
+      return Math.round(a.spec.attackDamage * 0.65);
+    }
+    if (a.spec.id === 'stalker' && a.spec.flankAttackDamage) {
+      // Night Stalker deals 45 damage when striking from target's flank or rear arc!
+      const sx = a.position.x - target.position.x;
+      const sz = a.position.z - target.position.z;
+      const sLen = Math.hypot(sx, sz);
+      if (sLen > 0.05) {
+        const dotFront = (sx / sLen) * target.forward.x + (sz / sLen) * target.forward.z;
+        if (dotFront < 0.25) {
+          return a.spec.flankAttackDamage;
+        }
+      }
+    }
+    return a.spec.attackDamage;
+  }
+
+  private resolveMeleeStrikeApex(a: ZombieAgent, physics: PhysicsWorld): void {
+    const meleeReach = a.spec.meleeRange ?? (a.spec.id === 'spitter' ? 2.05 : a.spec.attackRange);
+    const maxStrikeReach = meleeReach + 0.95;
+    let target: CombatActor | null = a.meleeTarget && a.meleeTarget.alive ? a.meleeTarget : null;
+
+    // Validate preferred target or find closest valid hostile in front claw arc!
+    const isValidTarget = (cand: CombatActor): boolean => {
+      if (!cand.alive || !this.factions.areHostile('INFECTED', cand.faction)) return false;
+      if (Math.abs(cand.position.y - a.position.y) > 2.2) return false;
+      const dx = cand.position.x - a.position.x;
+      const dz = cand.position.z - a.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > maxStrikeReach) return false;
+      if (dist > 1.25) {
+        const dot = (dx / dist) * a.forward.x + (dz / dist) * a.forward.z;
+        if (dot < -0.1) return false;
+      }
+      this._eyeFrom.set(a.position.x, a.position.y + 1.4, a.position.z);
+      this._eyeTo.set(cand.position.x, cand.position.y + 1.2, cand.position.z);
+      return physics.hasLineOfSight(this._eyeFrom, this._eyeTo);
+    };
+
+    if (!target || !isValidTarget(target)) {
+      target = null;
+      let bestDistSq = maxStrikeReach * maxStrikeReach;
+      for (let i = 0; i < this.factions.actors.length; i++) {
+        const cand = this.factions.actors[i];
+        if (!isValidTarget(cand)) continue;
+        const dx = cand.position.x - a.position.x;
+        const dz = cand.position.z - a.position.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          target = cand;
+        }
+      }
+    }
+
+    if (!target) return;
+
+    const dx = target.position.x - a.position.x;
+    const dz = target.position.z - a.position.z;
+    const dist = Math.hypot(dx, dz);
+    const dmg = this.computeMeleeDamage(a, target);
+    const staggerVal =
+      a.spec.id === 'specimen0'
+        ? 1.15
+        : a.spec.id === 'brute'
+        ? 0.9
+        : a.spec.id === 'shambler'
+        ? 0.42
+        : 0.45;
+
+    target.takeDamage(dmg, 'INFECTED', a.spec.name, target.position, false, staggerVal, a.actor);
+    this.vfx.spawnBurst(target.position, a.spec.id === 'spitter' ? 0x62ff2e : 0x9c1418, 8, 4.6, 0.85);
+
+    if (target.faction === 'PLAYER_IMMUNE') {
+      const inv = 1 / Math.max(0.1, dist);
+      this._knockDir.set(dx * inv, 0, dz * inv);
+      if (a.spec.id === 'shambler') {
+        // Shambler grab-slow (1.2s movement slow + stagger pulse!)
+        this.onHitPlayer?.(staggerVal, a.spec.grabSlowDuration ?? 1.2, this._knockDir);
+      } else if (a.spec.id === 'brute' || a.spec.id === 'specimen0') {
+        this.onHitPlayer?.(staggerVal, 0.55, this._knockDir);
+      } else {
+        this.onHitPlayer?.(staggerVal, 0.25, this._knockDir);
+      }
+    }
+
+    // Armored Brute 4.5m mini ground-slam shockwave!
+    if (a.spec.id === 'brute' && a.shockwaveCooldown <= 0) {
+      a.shockwaveCooldown = 4.2;
+      this.triggerBruteSlamShockwave(a, target);
+    }
+
+    // Specimen-0 real ground shockwave AoE (6.5m radius damaging & staggering Player + Purge Corps!)
+    if (a.spec.id === 'specimen0' && a.shockwaveCooldown <= 0) {
+      a.shockwaveCooldown = 3.6;
+      this.triggerSpecimen0Shockwave(a, target);
+    }
+  }
+
+  private triggerBruteSlamShockwave(brute: ZombieAgent, excludePrimary: CombatActor | null): void {
+    const radius = brute.spec.slamRadius ?? 4.5;
+    this.vfx.spawnShockwaveRing(brute.position, radius, 0xd48b44, 0.46);
+    this.vfx.spawnBurst(brute.position, 0xd48b44, 14, 6.4, 1.25);
+
+    for (let i = 0; i < this.factions.actors.length; i++) {
+      const cand = this.factions.actors[i];
+      if (!cand.alive || !this.factions.areHostile('INFECTED', cand.faction)) continue;
+      if (Math.abs(cand.position.y - brute.position.y) > 2.4) continue;
+      const dx = cand.position.x - brute.position.x;
+      const dz = cand.position.z - brute.position.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > radius) continue;
+
+      const falloff = Math.max(0.35, 1.0 - dist / radius);
+      const dmg = cand === excludePrimary ? Math.round(10 * falloff) : Math.round(24 * falloff);
+      cand.takeDamage(dmg, 'INFECTED', 'Armored Brute Ground Slam', cand.position, false, 0.85, brute.actor);
+      if (cand.faction === 'PLAYER_IMMUNE') {
+        const inv = 1 / Math.max(0.1, dist);
+        this._knockDir.set(dx * inv, 0, dz * inv);
+        this.onHitPlayer?.(0.85, 0.45, this._knockDir);
+      }
+    }
+  }
+
+  private launchSpitProjectile(a: ZombieAgent, targetPos: THREE.Vector3, physics: PhysicsWorld): void {
     this._spitStart.set(a.position.x, a.position.y + 1.5, a.position.z);
-    this._spitTarget.set(targetPos.x, targetPos.y + 0.08, targetPos.z);
+    // Velocity-leading acid prediction: lead moving targets cleanly without lobbing out of arena bounds!
+    const dist = Math.hypot(targetPos.x - a.position.x, targetPos.z - a.position.z);
+    const flightSec = THREE.MathUtils.clamp(dist / 16.5, 0.25, 0.65);
+    const leadX = THREE.MathUtils.clamp(a.targetVelX * flightSec, -4.5, 4.5);
+    const leadZ = THREE.MathUtils.clamp(a.targetVelZ * flightSec, -4.5, 4.5);
+    const bnd = physics.getBounds();
+    const predX = THREE.MathUtils.clamp(targetPos.x + leadX, bnd.minX + 1.5, bnd.maxX - 1.5);
+    const predZ = THREE.MathUtils.clamp(targetPos.z + leadZ, bnd.minZ + 1.5, bnd.maxZ - 1.5);
+    const predY = physics.getGroundHeight(predX, predZ);
+    this._spitTarget.set(predX, predY + 0.08, predZ);
     this.audio.playZombieVocal('spitter_gurgle', a.position);
     this.vfx.spawnSpitProjectile(this._spitStart, this._spitTarget, this._onSpitImpact);
+  }
+
+  private rallyNearbyPack(caller: ZombieAgent, stimulusOrigin: THREE.Vector3): void {
+    const rallyRadSq = 18 * 18;
+    for (let i = 0; i < this.agents.length; i++) {
+      const mate = this.agents[i];
+      if (mate === caller || !mate.alive) continue;
+      if (mate.state === 'CHASE' || mate.state === 'CHARGE') continue;
+      if (Math.abs(mate.position.y - caller.position.y) > 3.2) continue;
+      const dx = mate.position.x - caller.position.x;
+      const dz = mate.position.z - caller.position.z;
+      if (dx * dx + dz * dz > rallyRadSq) continue;
+      // Pull nearby idle/roaming infected toward the spotted disturbance origin (respects faction-ai.md sound propagation!)
+      mate.investigatePos.copy(stimulusOrigin);
+      mate.state = 'INVESTIGATE';
+      mate.investigateTimer = 11.5;
+      mate.repathTimer = 0;
+      mate.sensorTimer = Math.min(mate.sensorTimer, 0.06);
+      this.invalidateNavCache(mate.id);
+    }
   }
 
   private triggerSpecimen0Shockwave(boss: ZombieAgent, excludePrimary: CombatActor | null): void {
@@ -1613,11 +2068,9 @@ export class ZombieManager {
       if (wasCalm) {
         a.vocalTimer = 4.5 + Math.random() * 4.0;
         if (a.spec.id === 'sprinter') {
-          // Rabid Sprinter aggro shriek alerts nearby walkers!
-          a.roarTimer = 0.52;
+          a.roarTimer = 0.48;
           a.rigged.playAction('roar', 0.08, true);
           this.audio.playZombieVocal('sprinter_shriek', a.position);
-          this.factions.emitSound(a.position, 18, 0.75, 'INFECTED');
         } else if (a.spec.id === 'specimen0') {
           this.audio.playZombieVocal('boss_roar', a.position);
         } else if (a.spec.id === 'brute') {
@@ -1628,6 +2081,12 @@ export class ZombieManager {
           this.audio.playZombieVocal('stalker_click', a.position);
         } else {
           this.audio.playZombieVocal('attack_snarl', a.position);
+        }
+        // 18m Pack Aggro Howl: emit acoustic howl & pull nearby calm packmates into a coordinated surge!
+        if (a.aggroHowlCooldown <= 0) {
+          a.aggroHowlCooldown = 6.0;
+          this.factions.emitSound(a.position, 18, 0.85, 'INFECTED');
+          this.rallyNearbyPack(a, bestTarget.position);
         }
       }
     } else if (stim) {

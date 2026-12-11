@@ -18,6 +18,12 @@ export type AudioWeaponId = WeaponId | 'remington_700' | 'vector_45';
 export type FootstepSurface = 'asphalt' | 'metal' | 'tile' | 'gravel';
 export type RadioChirpStyle = 'comms' | 'aegis' | 'overwatch';
 export type KillMedalTier = 'double' | 'triple' | 'rampage' | 'headshot' | 'boss';
+export type CinematicStingerKind =
+  | 'breach_drop'
+  | 'slowmo_boom'
+  | 'warden_reveal'
+  | 'skyhook_catch'
+  | 'hero_swell';
 export type VoiceRole =
   | 'player_male'
   | 'player_female'
@@ -59,16 +65,22 @@ export interface PlayVoiceClipOptions {
   sourcePos?: THREE.Vector3;
   volumeScale?: number;
   skipChirp?: boolean;
+  /**
+   * Explicitly permits dramatic story antagonist voice lines (e.g. Commander Vance / The Warden
+   * during scripted cutscenes like `cutscene_foundry_warden`). Default `false` so combat stays
+   * strictly isolated to survivor/friendly comms & gunfire while enemy Purge barks stay muted.
+   */
+  allowCutsceneAntagonist?: boolean;
 }
 
 /**
  * Procedural Spatial 3D Tactical Web Audio Engine + Studio-Mastered Edge Neural TTS Voice Studio
- * + Dynamic 128 BPM Adaptive Combat Music Engine.
+ * + Dynamic Adaptive Combat Music Engine + Procedural Cinematic Stingers.
  * - Unlocked via single start screen tap/click (`AudioContext.resume()`)
  * - Zero-allocation stereo panning (`StereoPannerNode`, clamped `[-0.85, 0.85]`) & inverse-distance attenuation (`1 / (1 + dist/refDist)`)
  * - 7 distinct multi-layered acoustic weapon signatures (incl. KRISS Vector .45 ACP), horror formant zombie vocals, & spatial Edge TTS squad comms
- * - On-demand cached Web Audio playback of 79 studio-mastered Edge Neural TTS MP3 clips across 11 neural voices with Clean / PA Intercom / Realistic PTT+Squelch Radio DSP
- * - Zero-allocation 128 BPM procedural adaptive combat music engine with automatic 0.35x voice ducking
+ * - On-demand cached Web Audio playback of 83 studio-mastered expressive Edge Neural TTS MP3 clips across 10 distinct character voices with Clean / PA Intercom / Realistic PTT+Squelch Radio DSP
+ * - Zero-allocation 86 BPM procedural adaptive combat music engine with automatic voice ducking
  * - Seamless cosine-crossfaded ambient wind loop with clean pause ducking
  * - Ring-buffered `eventLog` (capped at 200 entries) & `MediaStreamAudioDestinationNode` capture hook (`getCaptureStream()` / `getAudioStream()`)
  */
@@ -96,6 +108,7 @@ export interface AudioLogEvent {
     | 'powerup'
     | 'overclock'
     | 'boss_alert'
+    | 'cinematic_stinger'
     | 'radio'
     | 'voice'
     | 'soldier_bark';
@@ -108,7 +121,8 @@ export interface AudioLogEvent {
 const BASE_MASTER_GAIN = 0.46;
 const AMBIENT_WIND_GAIN = 0.055;
 const MUSIC_BASE_GAIN = 0.17;
-const MUSIC_VOICE_DUCK = 0.32;
+// Ducks background combat music by ~58% (~0.42x) during story/cutscene voice lines so every word pops cleanly
+const MUSIC_VOICE_DUCK = 0.42;
 // Moody cinematic 86 BPM 8th-note tactical pulse (0.3488s/step — zero rushed fast-forward feel & 4x lower CPU churn!)
 const MUSIC_STEP_SEC = 60 / 86 / 2;
 const MAX_EVENT_LOG = 200;
@@ -1647,6 +1661,273 @@ export class AudioManager {
     }
   }
 
+  /**
+   * Procedural Hollywood/Halo-style Web Audio cinematic stingers (zero external assets).
+   * Gently scales down when voice dialogue is active so speech stays crisp and legible.
+   */
+  public playCinematicStinger(kind: CinematicStingerKind): void {
+    this.logEvent({ kind: 'cinematic_stinger' });
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.masterGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const voiceDuck = this.isVoicePlaying() ? 0.68 : 1.0;
+
+    if (kind === 'breach_drop') {
+      // Sharp sub-bass drop + metallic breach crunch + urgent D-minor brass stab
+      const sub = ctx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(128, now);
+      sub.frequency.exponentialRampToValueAtTime(34, now + 0.48);
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(0.46 * voiceDuck, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+      sub.connect(sg);
+      sg.connect(this.masterGain);
+      sub.start(now);
+      sub.stop(now + 0.58);
+
+      const bf = ctx.createBiquadFilter();
+      bf.type = 'lowpass';
+      bf.frequency.setValueAtTime(980, now);
+      bf.frequency.exponentialRampToValueAtTime(220, now + 0.62);
+      bf.Q.value = 1.6;
+      const bg = ctx.createGain();
+      bg.gain.setValueAtTime(0.002, now);
+      bg.gain.linearRampToValueAtTime(0.24 * voiceDuck, now + 0.03);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + 0.68);
+      bf.connect(bg);
+      bg.connect(this.masterGain);
+      for (const hz of [73.42, 146.83, 220.0]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(hz, now);
+        osc.connect(bf);
+        osc.start(now);
+        osc.stop(now + 0.7);
+      }
+
+      if (this.noiseBuffer) {
+        const n = ctx.createBufferSource();
+        n.buffer = this.noiseBuffer;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(1150, now);
+        bp.Q.value = 1.1;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.24 * voiceDuck, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        n.connect(bp);
+        bp.connect(ng);
+        ng.connect(this.masterGain);
+        n.start(now);
+        n.stop(now + 0.24);
+      }
+      return;
+    }
+
+    if (kind === 'slowmo_boom') {
+      // Massive slow-motion bass impact + time-stretched dark rumble
+      const sub = ctx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(108, now);
+      sub.frequency.exponentialRampToValueAtTime(22, now + 1.38);
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(0.55 * voiceDuck, now);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 1.52);
+      sub.connect(sg);
+      sg.connect(this.masterGain);
+      sub.start(now);
+      sub.stop(now + 1.55);
+
+      if (this.noiseBuffer) {
+        const n = ctx.createBufferSource();
+        n.buffer = this.noiseBuffer;
+        n.playbackRate.setValueAtTime(0.55, now);
+        n.playbackRate.exponentialRampToValueAtTime(0.28, now + 1.25);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.setValueAtTime(760, now);
+        lp.frequency.exponentialRampToValueAtTime(88, now + 1.35);
+        lp.Q.value = 1.4;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.36 * voiceDuck, now);
+        ng.gain.exponentialRampToValueAtTime(0.001, now + 1.42);
+        n.connect(lp);
+        lp.connect(ng);
+        ng.connect(this.masterGain);
+        n.start(now);
+        n.stop(now + 1.45);
+      }
+      return;
+    }
+
+    if (kind === 'warden_reveal') {
+      // Iconic menacing dark brass BRAAAM + sub-octave armor resonance
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(140, now);
+      filter.frequency.exponentialRampToValueAtTime(740, now + 0.34);
+      filter.frequency.exponentialRampToValueAtTime(130, now + 1.78);
+      filter.Q.value = 2.4;
+
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.002, now);
+      out.gain.linearRampToValueAtTime(0.42 * voiceDuck, now + 0.14);
+      out.gain.setValueAtTime(0.36 * voiceDuck, now + 1.05);
+      out.gain.exponentialRampToValueAtTime(0.001, now + 1.88);
+      filter.connect(out);
+      out.connect(this.masterGain);
+
+      for (const hz of [55.0, 55.55, 110.2, 164.81]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(hz, now);
+        osc.frequency.linearRampToValueAtTime(hz * 0.955, now + 1.82);
+        osc.connect(filter);
+        osc.start(now);
+        osc.stop(now + 1.9);
+      }
+
+      const sub = ctx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(36.71, now);
+      sub.frequency.linearRampToValueAtTime(34.65, now + 1.7);
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(0.002, now);
+      sg.gain.linearRampToValueAtTime(0.38 * voiceDuck, now + 0.12);
+      sg.gain.exponentialRampToValueAtTime(0.001, now + 1.85);
+      sub.connect(sg);
+      sg.connect(this.masterGain);
+      sub.start(now);
+      sub.stop(now + 1.88);
+      return;
+    }
+
+    if (kind === 'skyhook_catch') {
+      // Urgent rotor/air riser (0..0.32s) -> heavy cargo-deck slam -> glittering spark shower + brass fifth
+      const impactAt = now + 0.32;
+      if (this.noiseBuffer) {
+        const riser = ctx.createBufferSource();
+        riser.buffer = this.noiseBuffer;
+        const rbp = ctx.createBiquadFilter();
+        rbp.type = 'bandpass';
+        rbp.frequency.setValueAtTime(220, now);
+        rbp.frequency.exponentialRampToValueAtTime(1600, impactAt);
+        rbp.Q.value = 1.8;
+        const rg = ctx.createGain();
+        rg.gain.setValueAtTime(0.01, now);
+        rg.gain.exponentialRampToValueAtTime(0.28 * voiceDuck, impactAt);
+        rg.gain.exponentialRampToValueAtTime(0.001, impactAt + 0.08);
+        riser.connect(rbp);
+        rbp.connect(rg);
+        rg.connect(this.masterGain);
+        riser.start(now);
+        riser.stop(impactAt + 0.1);
+
+        // Sparkling metallic crackle tail on deck catch
+        const sparks = ctx.createBufferSource();
+        sparks.buffer = this.noiseBuffer;
+        const shp = ctx.createBiquadFilter();
+        shp.type = 'highpass';
+        shp.frequency.value = 3800;
+        const spg = ctx.createGain();
+        spg.gain.setValueAtTime(0.001, impactAt);
+        spg.gain.linearRampToValueAtTime(0.22 * voiceDuck, impactAt + 0.02);
+        spg.gain.exponentialRampToValueAtTime(0.001, impactAt + 0.72);
+        sparks.connect(shp);
+        shp.connect(spg);
+        spg.connect(this.masterGain);
+        sparks.start(impactAt);
+        sparks.stop(impactAt + 0.75);
+      }
+
+      // Deck sub-slam
+      const sub = ctx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(104, impactAt);
+      sub.frequency.exponentialRampToValueAtTime(29, impactAt + 0.55);
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(0.52 * voiceDuck, impactAt);
+      sg.gain.exponentialRampToValueAtTime(0.001, impactAt + 0.68);
+      sub.connect(sg);
+      sg.connect(this.masterGain);
+      sub.start(impactAt);
+      sub.stop(impactAt + 0.7);
+
+      // Metallic armor-on-bulkhead clang harmonics
+      for (const [hz, amp] of [
+        [1360, 0.12],
+        [2140, 0.08]
+      ]) {
+        const cl = ctx.createOscillator();
+        cl.type = 'triangle';
+        cl.frequency.setValueAtTime(hz, impactAt);
+        cl.frequency.exponentialRampToValueAtTime(hz * 0.88, impactAt + 0.24);
+        const cg = ctx.createGain();
+        cg.gain.setValueAtTime(amp * voiceDuck, impactAt);
+        cg.gain.exponentialRampToValueAtTime(0.001, impactAt + 0.26);
+        cl.connect(cg);
+        cg.connect(this.masterGain);
+        cl.start(impactAt);
+        cl.stop(impactAt + 0.28);
+      }
+
+      // Heroic fifth swell emerging out of the catch
+      const hf = ctx.createBiquadFilter();
+      hf.type = 'lowpass';
+      hf.frequency.setValueAtTime(360, impactAt);
+      hf.frequency.exponentialRampToValueAtTime(1380, impactAt + 0.45);
+      hf.frequency.exponentialRampToValueAtTime(480, impactAt + 1.45);
+      const hg = ctx.createGain();
+      hg.gain.setValueAtTime(0.001, impactAt);
+      hg.gain.linearRampToValueAtTime(0.28 * voiceDuck, impactAt + 0.18);
+      hg.gain.exponentialRampToValueAtTime(0.001, impactAt + 1.5);
+      hf.connect(hg);
+      hg.connect(this.masterGain);
+      for (const hz of [146.83, 220.0, 293.66]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(hz, impactAt);
+        osc.connect(hf);
+        osc.start(impactAt);
+        osc.stop(impactAt + 1.55);
+      }
+      return;
+    }
+
+    // 'hero_swell': Warm triumphant Halo-style orchestral brass/string chord bloom
+    const swellFilter = ctx.createBiquadFilter();
+    swellFilter.type = 'lowpass';
+    swellFilter.frequency.setValueAtTime(260, now);
+    swellFilter.frequency.exponentialRampToValueAtTime(1480, now + 0.72);
+    swellFilter.frequency.exponentialRampToValueAtTime(520, now + 2.05);
+    swellFilter.Q.value = 1.1;
+
+    const swellGain = ctx.createGain();
+    swellGain.gain.setValueAtTime(0.002, now);
+    swellGain.gain.linearRampToValueAtTime(0.32 * voiceDuck, now + 0.48);
+    swellGain.gain.setValueAtTime(0.28 * voiceDuck, now + 1.25);
+    swellGain.gain.exponentialRampToValueAtTime(0.001, now + 2.12);
+    swellFilter.connect(swellGain);
+    swellGain.connect(this.masterGain);
+
+    for (const [hz, wave] of [
+      [73.42, 'sawtooth'],
+      [110.0, 'sawtooth'],
+      [146.83, 'triangle'],
+      [220.0, 'triangle'],
+      [294.5, 'sawtooth'],
+      [369.99, 'triangle']
+    ] as const) {
+      const osc = ctx.createOscillator();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(hz, now);
+      osc.connect(swellFilter);
+      osc.start(now);
+      osc.stop(now + 2.16);
+    }
+  }
+
   public playPickup(): void {
     this.logEvent({ kind: 'pickup' });
     if (!this.canPlayWorldAudio() || !this.ctx || !this.masterGain) return;
@@ -2561,8 +2842,12 @@ export class AudioManager {
     const sy = options?.sourcePos ? options.sourcePos.y : 0;
     const sz = options?.sourcePos ? options.sourcePos.z : 0;
 
-    // Keep player mix focused strictly on active survivor, friendly Overwatch/teammates & gunfire (silence enemy voices)
-    if (entry.actor === 'purge' || entry.actor === 'warden') {
+    // Strict combat audio isolation: enemy Purge trooper barks stay permanently muted,
+    // while Commander Vance ("The Warden") ONLY plays during scripted story cutscenes when explicitly opted in.
+    if (entry.actor === 'purge') {
+      return false;
+    }
+    if (entry.actor === 'warden' && !options?.allowCutsceneAntagonist) {
       return false;
     }
 
@@ -2793,6 +3078,13 @@ export class AudioManager {
 
     const startAt = Math.max(ctx.currentTime, requestedStartAt);
     try {
+      if (this.musicBusGain && this.musicIntensity > 0.005) {
+        const duckedMusic =
+          MUSIC_BASE_GAIN * (0.42 + 0.58 * this.musicIntensity) * MUSIC_VOICE_DUCK;
+        this.musicDuckSmoothed = MUSIC_VOICE_DUCK;
+        this.musicLastAppliedGain = duckedMusic;
+        this.musicBusGain.gain.setTargetAtTime(duckedMusic, ctx.currentTime, 0.03);
+      }
       if (entry.filter === 'radio') {
         // Crisp PTT click-in right as the carrier opens
         this.playRadioPttClick(dest, Math.max(ctx.currentTime, startAt - 0.018), volumeScale * spatialGain);
@@ -2809,22 +3101,27 @@ export class AudioManager {
    * Speaks a story cutscene line, survivor internal monologue, PA alert, or radio dispatch.
    * - ALWAYS resolves to pre-baked Microsoft Edge Neural TTS MP3 clips first (via explicit `clipId` or `matchVoiceClipId(text, voiceRole)`).
    * - Falls back to browser `speechSynthesis` ONLY if an unknown dynamic string has no matching Edge TTS clip.
+   * - Pass `allowCutsceneAntagonist = true` ONLY from scripted story cutscenes (never combat).
    */
   public speakVoiceLine(
     text: string,
     voiceRole: VoiceRole,
     interrupt = true,
-    clipId?: VoiceClipId | string
+    clipId?: VoiceClipId | string,
+    allowCutsceneAntagonist = false
   ): void {
-    if (voiceRole === 'soldier' || voiceRole === 'purge' || voiceRole === 'warden') {
+    if (voiceRole === 'purge') {
+      return;
+    }
+    if ((voiceRole === 'soldier' || voiceRole === 'warden') && !allowCutsceneAntagonist) {
       return;
     }
     const resolvedClip = resolveVoiceClipId(clipId) ?? matchVoiceClipId(text, voiceRole);
     if (resolvedClip) {
-      void this.playVoiceClip(resolvedClip, { interrupt });
+      void this.playVoiceClip(resolvedClip, { interrupt, allowCutsceneAntagonist });
       return;
     }
-    this.speakVoiceLineFallback(text, voiceRole, interrupt, 1.0, true);
+    this.speakVoiceLineFallback(text, voiceRole, interrupt, 1.0, true, allowCutsceneAntagonist);
   }
 
   private speakVoiceLineFallback(
@@ -2832,9 +3129,13 @@ export class AudioManager {
     voiceRole: VoiceRole,
     interrupt: boolean,
     gainScale: number,
-    emitRadioChirp: boolean
+    emitRadioChirp: boolean,
+    allowCutsceneAntagonist = false
   ): void {
-    if (voiceRole === 'soldier' || voiceRole === 'purge' || voiceRole === 'warden') {
+    if (voiceRole === 'purge') {
+      return;
+    }
+    if ((voiceRole === 'soldier' || voiceRole === 'warden') && !allowCutsceneAntagonist) {
       return;
     }
     const cleaned = text.replace(/^\s*\[[^\]]+\]\s*/, '').replace(/\s+/g, ' ').trim();

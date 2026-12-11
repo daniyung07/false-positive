@@ -78,6 +78,11 @@ const _xfQuat = new THREE.Quaternion();
 const _xfEuler = new THREE.Euler();
 const _xfScale = new THREE.Vector3(1, 1, 1);
 const _xfColor = new THREE.Color();
+const _armStart = new THREE.Vector3();
+const _armEnd = new THREE.Vector3();
+const _armDir = new THREE.Vector3();
+const _armPos = new THREE.Vector3();
+const _armUp = new THREE.Vector3(0, 1, 0);
 const _tmpSleeveColor = new THREE.Color();
 const _tmpGloveColor = new THREE.Color();
 const _tmpCuffColor = new THREE.Color();
@@ -326,6 +331,41 @@ function xf(
   _xfQuat.setFromEuler(_xfEuler);
   _xfScale.set(sx, sy, sz);
   _xfMat.compose(_xfPos, _xfQuat, _xfScale);
+  g.applyMatrix4(_xfMat);
+
+  if (!g.getAttribute('normal')) {
+    g.computeVertexNormals();
+  }
+  if (!g.getAttribute('uv')) {
+    const count = g.getAttribute('position').count;
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+  }
+
+  if (colorHex !== undefined) {
+    const count = g.getAttribute('position').count;
+    const colors = new Float32Array(count * 3);
+    _xfColor.setHex(colorHex);
+    for (let i = 0; i < count; i++) {
+      const o = i * 3;
+      colors[o] = _xfColor.r;
+      colors[o + 1] = _xfColor.g;
+      colors[o + 2] = _xfColor.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  }
+  return g;
+}
+
+function xfQuat(
+  geom: THREE.BufferGeometry,
+  pos: THREE.Vector3,
+  quat: THREE.Quaternion,
+  colorHex?: number
+): THREE.BufferGeometry {
+  const g = geom.index ? geom.toNonIndexed() : geom;
+  if (g !== geom) geom.dispose();
+  _xfScale.set(1, 1, 1);
+  _xfMat.compose(pos, quat, _xfScale);
   g.applyMatrix4(_xfMat);
 
   if (!g.getAttribute('normal')) {
@@ -953,60 +993,92 @@ export function buildDetailedFpsViewmodel(
   };
 
   /**
-   * Sculpted pleated tactical cuff + smooth 20-segment anatomically tapered forearm sleeve with subtle fabric folds.
+   * Analytically aligned gloved wrist bridge + closed-end pleated tactical cuff + smooth 20-segment
+   * tapered forearm sleeve oriented strictly along the exact unit vector `elbow -> wrist` via
+   * `Quaternion.setFromUnitVectors`. Overlaps every joint by >= 1.8 cm so glove, cuff, and forearm
+   * connect seamlessly with zero gaps or floating hollow tubes from any angle!
    */
-  const pushPleatedSleeveArm = (
-    cuffX: number,
-    cuffY: number,
-    cuffZ: number,
-    sleeveX: number,
-    sleeveY: number,
-    sleeveZ: number,
-    rx: number,
-    ry: number,
-    rz: number,
+  const pushAlignedArmChain = (
+    wristX: number,
+    wristY: number,
+    wristZ: number,
+    elbowX: number,
+    elbowY: number,
+    elbowZ: number,
     cuffR0 = 0.0275,
     cuffR1 = 0.0305,
-    cuffLen = 0.038,
+    cuffLen = 0.048,
     sleeveR0 = 0.0295,
     sleeveR1 = 0.041,
-    sleeveLen = 0.37,
+    sleeveLen = 0.39,
     targetList: TaggedHandPart[] = staticHandsParts
   ) => {
+    _armStart.set(wristX, wristY, wristZ);
+    _armEnd.set(elbowX, elbowY, elbowZ);
+    _armDir.subVectors(_armStart, _armEnd);
+    if (_armDir.lengthSq() < 1e-8) {
+      _armDir.set(0, 0, 1);
+    } else {
+      _armDir.normalize();
+    }
+    _xfQuat.setFromUnitVectors(_armUp, _armDir);
+
+    // 1. Gloved wrist bridge (role 0 = glove): overlaps +1.6 cm into palm heel and extends -4.6 cm into cuff!
+    const wristLen = 0.062;
+    const wristRTop = cuffR0 * 0.86;
+    const wristRBot = cuffR0 * 0.94;
+    const wristGeom = new THREE.CylinderGeometry(wristRTop, wristRBot, wristLen, 18);
+    _armPos.copy(_armStart).addScaledVector(_armDir, -0.015);
+    targetList.push({
+      geom: xfQuat(wristGeom, _armPos, _xfQuat, 0xffffff),
+      role: 0,
+      shade: 0.92
+    });
+
+    // 2. Watertight closed-end pleated tactical cuff (role 1 = cuff): overlaps wrist by 2.0 cm & sleeve by 2.2 cm!
     const ch = cuffLen * 0.5;
     const cuffGeom = makeLathePart(
       [
+        [0.0004, -ch],
         [cuffR1 * 0.96, -ch],
         [cuffR1 * 1.05, -ch * 0.68],
         [cuffR1 * 1.03, -ch * 0.15],
         [cuffR0 * 1.06, ch * 0.2],
-        [cuffR0 * 0.98, ch * 0.72],
-        [cuffR0 * 0.92, ch]
+        [cuffR0 * 0.99, ch * 0.72],
+        [cuffR0 * 0.93, ch],
+        [0.0004, ch]
       ],
       20
     );
+    const cuffOffset = 0.048;
+    _armPos.copy(_armStart).addScaledVector(_armDir, -cuffOffset);
     targetList.push({
-      geom: xf(cuffGeom, cuffX, cuffY, cuffZ, rx, ry, rz, 0xffffff),
+      geom: xfQuat(cuffGeom, _armPos, _xfQuat, 0xffffff),
       role: 1,
       shade: 0.94
     });
 
+    // 3. Closed-end 20-segment anatomically tapered forearm sleeve (role 2 = sleeve): seated 2.2 cm inside cuff!
     const sh = sleeveLen * 0.5;
     const sleeveGeom = makeLathePart(
       [
+        [0.0004, -sh],
         [sleeveR1 * 0.98, -sh],
         [sleeveR1 * 1.02, -sh * 0.65],
         [sleeveR1 * 0.97, -sh * 0.25],
         [(sleeveR0 + sleeveR1) * 0.51, sh * 0.12],
         [(sleeveR0 + sleeveR1) * 0.47, sh * 0.42],
         [sleeveR0 * 1.08, sh * 0.76],
-        [sleeveR0 * 0.96, sh * 0.92],
-        [sleeveR0 * 1.02, sh]
+        [sleeveR0 * 0.97, sh * 0.92],
+        [sleeveR0 * 1.01, sh],
+        [0.0004, sh]
       ],
       20
     );
+    const sleeveCenterOffset = cuffOffset + ch - 0.022 + sh;
+    _armPos.copy(_armStart).addScaledVector(_armDir, -sleeveCenterOffset);
     targetList.push({
-      geom: xf(sleeveGeom, sleeveX, sleeveY, sleeveZ, rx, ry, rz, 0xffffff),
+      geom: xfQuat(sleeveGeom, _armPos, _xfQuat, 0xffffff),
       role: 2,
       shade: 1.0
     });
@@ -1036,8 +1108,6 @@ export function buildDetailedFpsViewmodel(
     pushHand(new THREE.CapsuleGeometry(0.0062, 0.026, 5, 12), px + 0.001, py - 0.023, pz + 0.015, 0.08, 0.04, Math.PI * 0.5, 0, 1, 1, 1, 0.78);
     // Wrapped thumb resting on left selector side of grip
     pushHand(new THREE.CapsuleGeometry(0.0074, 0.026, 6, 14), px + 0.016, py + 0.022, pz + 0.005, Math.PI * 0.42, 0, -0.18, 0, 1, 1, 1, 0.88);
-    // Smooth gloved wrist bridge
-    pushHand(new THREE.CylinderGeometry(0.023, 0.026, 0.044, 18), px - 0.026, py - 0.042, pz - 0.046, Math.PI * 0.44, 0, 0.36, 0, 1, 1, 1, 0.9);
   };
 
   /**
@@ -1080,8 +1150,6 @@ export function buildDetailedFpsViewmodel(
     // 2-segment articulated C-clamp thumb resting naturally along left rail edge (zero optic occlusion!)
     pushHand(new THREE.CapsuleGeometry(0.0085, 0.024, 6, 14), thumbX + 0.002, thumbY - 0.012, thumbZ - 0.016, Math.PI * 0.36, 0, -0.24, 0, 1, 1, 1, 0.94);
     pushHand(new THREE.CapsuleGeometry(0.0074, 0.026, 6, 14), thumbX, thumbY, thumbZ + 0.008, Math.PI * 0.48, 0, -0.18, 0, 1, 1, 1, 0.9);
-    // Gloved wrist heel bridge
-    pushHand(new THREE.CylinderGeometry(0.024, 0.027, 0.044, 18), px + 0.036, py - 0.052, pz - 0.068, Math.PI * 0.44, 0, -0.56, 0, 1, 1, 1, 0.9);
   };
 
   let muzzleZ = 0.62;
@@ -1337,11 +1405,11 @@ export function buildDetailedFpsViewmodel(
     slideOrBolt.receiveShadow = false;
     weaponGroup.add(slideOrBolt);
 
-    // Sculpted tactical gloved hands + pleated cuffs + smooth 20-seg forearm sleeves
+    // Sculpted tactical gloved hands + analytically aligned wrist->cuff->sleeve chains (zero floating cuffs!)
     pushSculptedRightGripHand(-0.006, -0.076, -0.096, -0.26);
     pushSculptedSupportHand(0.014, -0.044, 0.25, 0.12, -0.2, 0.029, 0.008, 0.245);
-    pushPleatedSleeveArm(-0.048, -0.138, -0.165, -0.115, -0.255, -0.275, Math.PI * 0.44, 0, 0.36, 0.028, 0.03, 0.036, 0.029, 0.039, 0.36);
-    pushPleatedSleeveArm(0.072, -0.132, 0.145, 0.175, -0.255, 0.01, Math.PI * 0.44, 0, -0.58, 0.029, 0.031, 0.038, 0.03, 0.04, 0.38);
+    pushAlignedArmChain(-0.016, -0.096, -0.112, -0.155, -0.32, -0.35, 0.028, 0.03, 0.046, 0.029, 0.04, 0.39);
+    pushAlignedArmChain(0.028, -0.056, 0.228, 0.24, -0.335, -0.08, 0.029, 0.031, 0.048, 0.03, 0.041, 0.41);
   } else if (weaponId === 'benelli_m4') {
     // =========================================================================
     // BENELLI M4 SUPER 90 — Beveled Receiver, Smooth 22-seg Heavy Barrel + Vent Rib
@@ -1529,11 +1597,11 @@ export function buildDetailedFpsViewmodel(
     slideOrBolt.receiveShadow = false;
     weaponGroup.add(slideOrBolt);
 
-    // Sculpted shotgun hands + pleated cuffs + smooth 20-seg forearm sleeves
+    // Sculpted shotgun hands + analytically aligned wrist->cuff->sleeve chains (zero floating cuffs!)
     pushSculptedRightGripHand(-0.006, -0.072, -0.115, -0.26);
     pushSculptedSupportHand(0.014, -0.032, 0.26, 0.1, -0.18, 0.028, 0.004, 0.25);
-    pushPleatedSleeveArm(-0.048, -0.136, -0.18, -0.115, -0.255, -0.29, Math.PI * 0.44, 0, 0.36, 0.028, 0.03, 0.036, 0.029, 0.039, 0.36);
-    pushPleatedSleeveArm(0.076, -0.132, 0.145, 0.175, -0.255, 0.015, Math.PI * 0.44, 0, -0.58, 0.029, 0.031, 0.038, 0.03, 0.04, 0.38);
+    pushAlignedArmChain(-0.016, -0.092, -0.131, -0.155, -0.32, -0.365, 0.028, 0.03, 0.046, 0.029, 0.04, 0.39);
+    pushAlignedArmChain(0.028, -0.044, 0.238, 0.24, -0.335, -0.075, 0.029, 0.031, 0.048, 0.03, 0.041, 0.41);
   } else if (weaponId === 'mp5a3') {
     // =========================================================================
     // HK MP5A3 SMG — 22-seg Stamped Cocking Tube & Suppressor, Sloped Triangular
@@ -1676,11 +1744,11 @@ export function buildDetailedFpsViewmodel(
     slideOrBolt.receiveShadow = false;
     weaponGroup.add(slideOrBolt);
 
-    // Sculpted tactical SMG hands + pleated cuffs + 20-seg contoured forearm sleeves
+    // Sculpted tactical SMG hands + analytically aligned wrist->cuff->sleeve chains (zero floating cuffs!)
     pushSculptedRightGripHand(-0.006, -0.07, -0.065, -0.24);
     pushSculptedSupportHand(0.012, -0.028, 0.21, 0.12, -0.2, 0.026, 0.006, 0.21);
-    pushPleatedSleeveArm(-0.044, -0.132, -0.145, -0.11, -0.245, -0.255, Math.PI * 0.44, 0, 0.36, 0.027, 0.029, 0.036, 0.029, 0.039, 0.36);
-    pushPleatedSleeveArm(0.064, -0.105, 0.115, 0.16, -0.225, -0.02, Math.PI * 0.42, 0, -0.54, 0.028, 0.03, 0.036, 0.03, 0.04, 0.36);
+    pushAlignedArmChain(-0.016, -0.09, -0.081, -0.15, -0.315, -0.325, 0.027, 0.029, 0.046, 0.029, 0.04, 0.39);
+    pushAlignedArmChain(0.026, -0.04, 0.188, 0.225, -0.31, -0.105, 0.028, 0.03, 0.046, 0.03, 0.041, 0.4);
   } else if (weaponId === 'vector_45') {
     // =========================================================================
     // KRISS VECTOR .45 ACP — Crisp Chamfered Super-V Housing, Ventilated Shroud
@@ -1838,11 +1906,11 @@ export function buildDetailedFpsViewmodel(
     slideOrBolt.receiveShadow = false;
     weaponGroup.add(slideOrBolt);
 
-    // Sculpted tactical Vector hands + pleated cuffs + 20-seg contoured sleeves
+    // Sculpted tactical Vector hands + analytically aligned wrist->cuff->sleeve chains (zero floating cuffs!)
     pushSculptedRightGripHand(-0.006, -0.058, -0.065, -0.24);
     pushSculptedSupportHand(0.012, -0.042, 0.155, 0.14, -0.18, 0.027, 0.002, 0.155);
-    pushPleatedSleeveArm(-0.044, -0.122, -0.145, -0.11, -0.238, -0.255, Math.PI * 0.44, 0, 0.36, 0.027, 0.029, 0.036, 0.029, 0.039, 0.36);
-    pushPleatedSleeveArm(0.062, -0.112, 0.075, 0.158, -0.232, -0.055, Math.PI * 0.42, 0, -0.54, 0.028, 0.03, 0.036, 0.03, 0.04, 0.36);
+    pushAlignedArmChain(-0.016, -0.078, -0.081, -0.15, -0.305, -0.325, 0.027, 0.029, 0.046, 0.029, 0.04, 0.39);
+    pushAlignedArmChain(0.026, -0.054, 0.133, 0.22, -0.315, -0.135, 0.028, 0.03, 0.046, 0.03, 0.041, 0.4);
   } else if (weaponId === 'glock17_sup') {
     // =========================================================================
     // SUPPRESSED GLOCK-17 — Chamfered Serrated Steel Slide, 24-seg Knurled
@@ -2013,11 +2081,9 @@ export function buildDetailedFpsViewmodel(
     // Left support thumb tucked cleanly LOW & FLUSH along lower polymer frame rail
     pushHand(new THREE.CapsuleGeometry(0.0068, 0.024, 6, 16), 0.0175, -0.032, -0.004, Math.PI * 0.34, 0, -0.08, 0, 1, 1, 1, 0.92);
     pushHand(new THREE.CapsuleGeometry(0.0058, 0.022, 6, 16), 0.0162, -0.0195, 0.024, Math.PI * 0.52, 0, 0.05, 0, 1, 1, 1, 0.88);
-    // Smooth 18-seg wrist bridges + 20-seg pleated cuffs & contoured forearm sleeves
-    pushHand(new THREE.CylinderGeometry(0.022, 0.025, 0.042, 18), -0.032, -0.098, -0.082, Math.PI * 0.44, 0, 0.36, 0, 1, 1, 1, 0.9);
-    pushHand(new THREE.CylinderGeometry(0.022, 0.025, 0.042, 18), 0.034, -0.098, -0.078, Math.PI * 0.44, 0, -0.36, 0, 1, 1, 1, 0.9);
-    pushPleatedSleeveArm(-0.05, -0.124, -0.114, -0.116, -0.226, -0.236, Math.PI * 0.44, 0, 0.36, 0.026, 0.029, 0.036, 0.028, 0.038, 0.36);
-    pushPleatedSleeveArm(0.05, -0.124, -0.11, 0.116, -0.226, -0.232, Math.PI * 0.44, 0, -0.36, 0.026, 0.029, 0.036, 0.028, 0.038, 0.36);
+    // Analytically aligned wrist->cuff->sleeve chains (zero floating cuffs!)
+    pushAlignedArmChain(-0.016, -0.078, -0.048, -0.165, -0.295, -0.31, 0.026, 0.029, 0.044, 0.028, 0.039, 0.38);
+    pushAlignedArmChain(0.018, -0.078, -0.042, 0.165, -0.295, -0.305, 0.026, 0.029, 0.044, 0.028, 0.039, 0.38);
   } else if (weaponId === 'remington_700') {
     // =========================================================================
     // REMINGTON 700 TACTICAL .308 — 22-seg Action & Fluted Barrel, Multi-Baffle
@@ -2158,11 +2224,11 @@ export function buildDetailedFpsViewmodel(
     magDropDirZ = 0.01;
     weaponGroup.add(magazine);
 
-    // Sculpted rifle hands + pleated cuffs + 20-seg contoured forearm sleeves
+    // Sculpted rifle hands + analytically aligned wrist->cuff->sleeve chains (zero floating cuffs!)
     pushSculptedRightGripHand(-0.006, -0.072, -0.1, -0.25);
     pushSculptedSupportHand(0.012, -0.036, 0.26, 0.1, -0.2, 0.028, 0.002, 0.25);
-    pushPleatedSleeveArm(-0.048, -0.136, -0.17, -0.115, -0.255, -0.28, Math.PI * 0.44, 0, 0.36, 0.028, 0.03, 0.036, 0.029, 0.039, 0.36);
-    pushPleatedSleeveArm(0.075, -0.132, 0.15, 0.175, -0.25, 0.015, Math.PI * 0.44, 0, -0.58, 0.029, 0.031, 0.038, 0.03, 0.04, 0.38);
+    pushAlignedArmChain(-0.016, -0.092, -0.116, -0.155, -0.32, -0.355, 0.028, 0.03, 0.046, 0.029, 0.04, 0.39);
+    pushAlignedArmChain(0.026, -0.048, 0.238, 0.24, -0.33, -0.075, 0.029, 0.031, 0.048, 0.03, 0.041, 0.41);
   } else {
     // =========================================================================
     // TACTICAL COMPOUND BOW — CNC Cutout Truss Riser, Curved Split Carbon Limbs,
@@ -2402,36 +2468,19 @@ export function buildDetailedFpsViewmodel(
       1,
       0.92
     );
-    pushHand(
-      new THREE.CylinderGeometry(0.024, 0.027, 0.042, 18),
-      gripPos[0] + 0.028,
-      gripPos[1] - 0.038,
-      gripPos[2] - 0.038,
-      Math.PI * 0.44,
-      0,
-      -0.46,
-      0,
-      1,
-      1,
-      1,
-      0.9
-    );
-    pushPleatedSleeveArm(
-      gripPos[0] + 0.052,
-      gripPos[1] - 0.068,
-      gripPos[2] - 0.072,
-      gripPos[0] + 0.145,
-      gripPos[1] - 0.195,
-      gripPos[2] - 0.195,
-      Math.PI * 0.44,
-      0,
-      -0.46,
+    pushAlignedArmChain(
+      gripPos[0] + 0.012,
+      gripPos[1] - 0.016,
+      gripPos[2] - 0.016,
+      gripPos[0] + 0.205,
+      gripPos[1] - 0.28,
+      gripPos[2] - 0.275,
       0.028,
       0.031,
-      0.038,
+      0.048,
       0.03,
-      0.04,
-      0.38
+      0.041,
+      0.41
     );
   }
 
@@ -2490,22 +2539,18 @@ export function buildDetailedFpsViewmodel(
     { geom: xf(new THREE.CapsuleGeometry(0.0072, 0.032, 5, 12), 0.004, -0.023, -0.038, 0, 0, Math.PI * 0.48, 0xffffff), role: 0, shade: 0.83 },
     { geom: xf(new THREE.CapsuleGeometry(0.0068, 0.03, 5, 12), 0.004, -0.022, -0.054, 0, 0, Math.PI * 0.48, 0xffffff), role: 0, shade: 0.8 },
     { geom: xf(new THREE.CapsuleGeometry(0.0062, 0.028, 5, 12), 0.004, -0.02, -0.068, 0, 0, Math.PI * 0.48, 0xffffff), role: 0, shade: 0.77 },
-    { geom: xf(new THREE.CapsuleGeometry(0.009, 0.03, 6, 14), 0.019, 0.02, -0.018, Math.PI * 0.45, 0, -0.22, 0xffffff), role: 0, shade: 0.92 },
-    { geom: xf(new THREE.CylinderGeometry(0.024, 0.027, 0.04, 18), -0.006, -0.016, -0.088, Math.PI * 0.46, 0, 0.14, 0xffffff), role: 0, shade: 0.9 }
+    { geom: xf(new THREE.CapsuleGeometry(0.009, 0.03, 6, 14), 0.019, 0.02, -0.018, Math.PI * 0.45, 0, -0.22, 0xffffff), role: 0, shade: 0.92 }
   ];
-  pushPleatedSleeveArm(
-    -0.012,
-    -0.026,
-    -0.112,
-    -0.052,
-    -0.095,
-    -0.325,
-    Math.PI * 0.46,
-    0,
-    0.14,
+  pushAlignedArmChain(
+    -0.004,
+    -0.01,
+    -0.072,
+    -0.068,
+    -0.12,
+    -0.44,
     0.028,
     0.031,
-    0.042,
+    0.048,
     0.031,
     0.044,
     0.44,

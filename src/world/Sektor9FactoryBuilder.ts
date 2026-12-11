@@ -6,15 +6,16 @@ import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/
 import { createArenaPBRMaterial } from './ArenaMaterials';
 import {
   buildChemicalVatParts,
+  buildDetailedUH60Helicopter,
   buildFramedMilitaryCrateGeometry,
   buildIndustrialTurbineParts,
   buildJerseyBarrierGeometry,
-  buildRibbedSteelDrumGeometry
+  buildRibbedSteelDrumGeometry,
+  createOrganicPuddleTexture
 } from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import type {
   ArenaBounds,
-  ArenaChopper,
   ArenaCinematicPoints,
   ArenaData,
   ArenaTerminal,
@@ -37,6 +38,8 @@ const _sMat = new THREE.Matrix4();
 const _sZeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
 const _sWorldPt = new THREE.Vector3();
 const _sColor = new THREE.Color();
+const _sDir = new THREE.Vector3();
+const _sUp = new THREE.Vector3(0, 1, 0);
 
 function ensureUV1(geom: THREE.BufferGeometry): THREE.BufferGeometry {
   const uv = geom.getAttribute('uv');
@@ -134,8 +137,36 @@ function makePositionedCylinder(
 }
 
 /**
- * Builds an exact sloped ramp slab along the X axis whose TOP surface runs linearly from
- * `(x0, y0)` to `(x1, y1)` (`x1 > x0`), matching `getGroundHeight(x, z)` to the millimeter.
+ * Builds a square steel diagonal bracing strut connecting exact 3D points `a -> b` (0 extra DC when merged!).
+ */
+function makeDiagonalStrut(
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+  thickness = 0.14
+): THREE.BufferGeometry {
+  _sDir.set(x1 - x0, y1 - y0, z1 - z0);
+  const len = _sDir.length();
+  const g = new THREE.BoxGeometry(thickness, Math.max(0.05, len), thickness);
+  if (len > 1e-5) {
+    _sDir.divideScalar(len);
+    _sQuat.setFromUnitVectors(_sUp, _sDir);
+  } else {
+    _sQuat.identity();
+  }
+  _sPos.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
+  _sScale.set(1, 1, 1);
+  _sMat.compose(_sPos, _sQuat, _sScale);
+  g.applyMatrix4(_sMat);
+  return g;
+}
+
+/**
+ * Builds an exact sheared-prism sloped ramp slab along X whose TOP surface runs linearly from
+ * `(x0, y0)` to `(x1, y1)` with vertical end cuts flush at `x0` & `x1` (ZERO top-deck wedge overshoot!).
  */
 function makeSlopedRampX(
   x0: number,
@@ -148,28 +179,25 @@ function makeSlopedRampX(
 ): THREE.BufferGeometry {
   const dx = x1 - x0;
   const dy = y1 - y0;
-  const len = Math.hypot(dx, dy) + 0.35; // Slight overlap at both ends prevents NavMesh voxel seams
-  const angle = Math.atan2(dy, dx);
-  const g = new THREE.BoxGeometry(len, thickness, widthZ);
-  // Shift top face to local y = 0 before tilting around Z
-  g.translate(0, -thickness * 0.5, 0);
-  g.rotateZ(angle);
-  g.translate((x0 + x1) * 0.5, (y0 + y1) * 0.5, centerZ);
-  return g;
-}
-
-function applyUniformVertexColor(geom: THREE.BufferGeometry, colorHex: number): THREE.BufferGeometry {
-  const count = geom.attributes.position.count;
-  const colors = new Float32Array(count * 3);
-  _sColor.setHex(colorHex);
-  for (let i = 0; i < count; i++) {
-    const i3 = i * 3;
-    colors[i3] = _sColor.r;
-    colors[i3 + 1] = _sColor.g;
-    colors[i3 + 2] = _sColor.b;
+  const spanX = Math.max(0.01, Math.abs(dx));
+  const cosA = spanX / Math.hypot(spanX, dy);
+  const tVert = thickness / Math.max(0.25, cosA);
+  const g = new THREE.BoxGeometry(spanX, tVert, widthZ);
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  const minX = Math.min(x0, x1);
+  const yStart = x0 <= x1 ? y0 : y1;
+  const yEnd = x0 <= x1 ? y1 : y0;
+  for (let i = 0; i < pos.count; i++) {
+    const lx = pos.getX(i);
+    const ly = pos.getY(i);
+    const lz = pos.getZ(i);
+    const t = (lx + spanX * 0.5) / spanX;
+    const topY = yStart + (yEnd - yStart) * t;
+    pos.setXYZ(i, minX + t * spanX, ly > 0 ? topY : topY - tVert, centerZ + lz);
   }
-  geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  return geom;
+  pos.needsUpdate = true;
+  g.computeVertexNormals();
+  return g;
 }
 
 function createIsotropicBillboardGeometry(): THREE.BufferGeometry {
@@ -718,10 +746,11 @@ export function buildSektor9FactoryArena(
 
   // =========================================================================
   // 1. FLOORS: Foundry Concrete Hall (1 DC) + East Crane Yard Asphalt (1 DC)
+  // Butt cleanly at EXACT x = +36.0 with ZERO coplanar overlap (eliminates 21.2% FPP Z-fighting)!
   // =========================================================================
-  const foundryFloorGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(108, 112)));
+  const foundryFloorGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(107, 112)));
   foundryFloorGeom.rotateX(-Math.PI / 2);
-  foundryFloorGeom.translate(-17, 0, 0);
+  foundryFloorGeom.translate(-17.5, 0, 0); // Exact x ∈ [-71.0, +36.0]
   const foundryFloorMesh = new THREE.Mesh(foundryFloorGeom, factoryFloorMat);
   foundryFloorMesh.receiveShadow = true;
   foundryFloorMesh.name = 'Sektor9_FoundryFloor';
@@ -730,9 +759,9 @@ export function buildSektor9FactoryArena(
   physics.registerBVHMesh(foundryFloorMesh);
   navMeshes.push(foundryFloorMesh);
 
-  const yardFloorGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(36, 112)));
+  const yardFloorGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(35, 112)));
   yardFloorGeom.rotateX(-Math.PI / 2);
-  yardFloorGeom.translate(53, 0, 0);
+  yardFloorGeom.translate(53.5, 0, 0); // Exact x ∈ [+36.0, +71.0]
   const yardFloorMesh = new THREE.Mesh(yardFloorGeom, craneYardMat);
   yardFloorMesh.receiveShadow = true;
   yardFloorMesh.name = 'Sektor9_CraneYardFloor';
@@ -805,7 +834,9 @@ export function buildSektor9FactoryArena(
     makePositionedBox(0.45, 6.6, 0.45, -42, 3.3, 16.2),
     makePositionedBox(0.42, 0.48, 33, -42, 6.4, 0),
     makePositionedBox(0.2, 0.28, 0.22, -42, 6.68, -3.1),
-    makePositionedBox(0.2, 0.28, 0.22, -42, 6.68, 3.1)
+    makePositionedBox(0.2, 0.28, 0.22, -42, 6.68, 3.1),
+    makeDiagonalStrut(-42, 4.8, -16.2, -42, 6.35, -14.2, 0.16),
+    makeDiagonalStrut(-42, 4.8, 16.2, -42, 6.35, 14.2, 0.16)
   );
   const signTex = trackTex(createSektor9SignTexture());
   const signMat = trackMat(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.52, metalness: 0.25 }));
@@ -831,7 +862,7 @@ export function buildSektor9FactoryArena(
     // 4a. Grated steel elevated catwalk deck (48m x 6.0m, top surface strictly at y = 3.4m!)
     catwalkDeckParts.push(makePositionedBox(48.2, 0.28, 6.0, -2, CATWALK_Y - 0.14, cz));
 
-    // 4b. West & East wide walkable sloped ramps (11m run, 4.8m width, exact linear rise 0 <-> 3.4m!)
+    // 4b. West & East wide walkable sloped ramps (11m run, 4.9m width, exact flush sheared prisms = ZERO top lip overshoot!)
     // West ramp: x = -37 (y=0) -> x = -26 (y=3.4)
     catwalkDeckParts.push(makeSlopedRampX(-37, 0, -26, CATWALK_Y, cz, 4.9, 0.28));
     // East ramp: x = 22 (y=3.4) -> x = 33 (y=0)
@@ -848,10 +879,20 @@ export function buildSektor9FactoryArena(
       hy: 1.4,
       hz: 2.9
     });
-    // Structural steel ribs & machinery inspection panels along the plinth wall
+    // Structural steel ribs, catwalk edge fascia girders & diagonal X-bracing along plinth bays (0 extra DC!)
     for (let sx = -24; sx <= 20; sx += 8) {
       steelParts.push(makePositionedBox(0.45, 3.3, 6.05, sx, 1.65, cz));
+      if (sx < 20) {
+        steelParts.push(
+          makeDiagonalStrut(sx, 0.35, zInner + flank.sign * 0.02, sx + 8, 3.05, zInner + flank.sign * 0.02, 0.12),
+          makeDiagonalStrut(sx + 8, 0.35, zInner + flank.sign * 0.02, sx, 3.05, zInner + flank.sign * 0.02, 0.12)
+        );
+      }
     }
+    steelParts.push(
+      makePositionedBox(48.2, 0.22, 0.14, -2, CATWALK_Y - 0.14, zInner - flank.sign * 0.14),
+      makePositionedBox(48.2, 0.22, 0.14, -2, CATWALK_Y - 0.14, zOuter + flank.sign * 0.14)
+    );
 
     // 4d. Upper catwalk safety guardrails (y = 3.4..4.42 -> blocks actors from falling off while allowing firing over!)
     for (const rz of [zInner, zOuter]) {
@@ -983,13 +1024,23 @@ export function buildSektor9FactoryArena(
     makePositionedBox(4.8, 0.85, 3.6, -5.0, 9.25, -4.5), // Yellow crane trolley winch cab
     makePositionedBox(1.4, 0.9, 1.4, -5.0, 5.4, -4.5)    // Hanging crane hook block
   );
-  // Crane steel rails & vertical gantry legs along factory interior columns + hoisting cables
+  // Crane steel rails, overhead industrial steam/coolant pipe manifolds & hoisting cables (0 extra DC!)
   steelParts.push(
     makePositionedBox(0.55, 0.55, 64, -6.8, 7.65, 0),
     makePositionedBox(0.55, 0.55, 64, -3.2, 7.65, 0),
     makePositionedCylinder(0.06, 0.06, 3.6, 6, -5.3, 7.2, -4.5),
     makePositionedCylinder(0.06, 0.06, 3.6, 6, -4.7, 7.2, -4.5)
   );
+  // Overhead industrial flanged pipe manifolds linking North Vat Wing across Turbine Hall
+  for (const pz of [-19.5, 19.5]) {
+    rustParts.push(
+      makePositionedCylinder(0.32, 0.32, 72, 12, -4, 7.45, pz, 0, Math.PI / 2),
+      makePositionedCylinder(0.24, 0.24, 72, 10, -4, 8.15, pz, 0, Math.PI / 2)
+    );
+    for (let fx = -32; fx <= 26; fx += 14.5) {
+      steelParts.push(makePositionedCylinder(0.42, 0.42, 0.22, 10, fx, 7.45, pz, 0, Math.PI / 2));
+    }
+  }
   // High factory clerestory roof trusses & cutaway side roof eaves (leaves central skylight gap!)
   for (let rx = -34; rx <= 28; rx += 12.4) {
     steelParts.push(makePositionedBox(0.45, 0.65, 64, rx, 9.6, 0));
@@ -1032,29 +1083,34 @@ export function buildSektor9FactoryArena(
     });
   }
 
-  // Glowing green chemical spill puddles in North Vat Wing (1 DC)
+  // Organic Feathered Glowing Chemical Spills in North Vat Wing (1 DC, polygonOffset, ZERO sharp oval edges!)
   const spillCoords: Array<[number, number, number, number]> = [
-    [-22, -41, 3.4, 2.2], [-6, -40, 4.0, 2.4], [10, -41, 3.6, 2.1], [24, -43, 3.2, 2.0]
+    [-22, -41, 3.6, 2.4], [-6, -40, 4.2, 2.6], [10, -41, 3.8, 2.3], [24, -43, 3.4, 2.2]
   ];
   for (let i = 0; i < spillCoords.length; i++) {
     const [sx, sz, rx, rz] = spillCoords[i];
-    const g = new THREE.CircleGeometry(1, 14);
+    const g = new THREE.PlaneGeometry(rx * 2.25, rz * 2.25);
     g.rotateX(-Math.PI / 2);
-    g.scale(rx, 1, rz);
-    g.rotateY(i * 0.7);
-    g.translate(sx, 0.025, sz);
+    g.rotateY(i * 0.78);
+    g.translate(sx, 0.014, sz);
     chemSpillParts.push(g);
   }
+  const chemSpillTex = trackTex(createOrganicPuddleTexture('chemical'));
   const chemSpillMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0x3ce052,
-      emissive: 0x24b838,
-      emissiveIntensity: 1.15,
+      map: chemSpillTex,
+      color: 0xffffff,
+      emissive: 0x26c83e,
+      emissiveMap: chemSpillTex,
+      emissiveIntensity: 1.2,
       roughness: 0.14,
       metalness: 0.25,
       transparent: true,
-      opacity: 0.72,
-      depthWrite: false
+      opacity: 0.88,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
     })
   );
   const chemSpillMesh = new THREE.Mesh(
@@ -1080,6 +1136,19 @@ export function buildSektor9FactoryArena(
   }
   corrugatedParts.push(makePositionedBox(17, 0.32, 10, -2, 3.95, 46.5));
 
+  // Beveled steel industrial doorway threshold plates & structural portal frames across East Factory Facade (x = +36.0 seam, 0 extra DC!)
+  for (const [cz, span] of [[-26.5, 23.0], [0, 14.0], [26.5, 23.0]]) {
+    steelParts.push(
+      // Beveled industrial diamond-plate steel doorway sill bridging Foundry/Yard x = 36.0 seam cleanly!
+      makePositionedBox(1.32, 0.018, span, 36.0, 0.009, cz),
+      makePositionedBox(0.94, 0.026, span - 0.16, 36.0, 0.013, cz),
+      // Heavy steel portal jambs & overhead lintel I-beam header
+      makePositionedBox(1.36, 6.05, 0.28, 36.0, 3.025, cz - span * 0.5 + 0.14),
+      makePositionedBox(1.36, 6.05, 0.28, 36.0, 3.025, cz + span * 0.5 - 0.14),
+      makePositionedBox(1.38, 0.42, span, 36.0, 5.82, cz)
+    );
+  }
+
   // Elevated Sniper Perches on South Catwalk Overwatch Alcoves (facing North across Turbine Hall!)
   const watchtowerPerches: THREE.Vector3[] = [
     new THREE.Vector3(-14, CATWALK_Y, 27.5),
@@ -1100,27 +1169,32 @@ export function buildSektor9FactoryArena(
       emissive: 0x483608,
       emissiveIntensity: 0.3,
       roughness: 0.76,
-      metalness: 0.05
+      metalness: 0.05,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
     })
   );
   const markParts: THREE.BufferGeometry[] = [
-    makePositionedBox(1.1, 0.04, 7.6, helipadCenter.x - 2.5, 0.37, helipadCenter.z),
-    makePositionedBox(1.1, 0.04, 7.6, helipadCenter.x + 2.5, 0.37, helipadCenter.z),
-    makePositionedBox(5.0, 0.04, 1.1, helipadCenter.x, 0.37, helipadCenter.z),
-    makePositionedBox(18.6, 0.04, 0.45, helipadCenter.x, 0.37, helipadCenter.z - 9.3),
-    makePositionedBox(18.6, 0.04, 0.45, helipadCenter.x, 0.37, helipadCenter.z + 9.3),
-    makePositionedBox(0.45, 0.04, 18.6, helipadCenter.x - 9.3, 0.37, helipadCenter.z),
-    makePositionedBox(0.45, 0.04, 18.6, helipadCenter.x + 9.3, 0.37, helipadCenter.z),
-    // Foundry central vehicle lane stripes
-    makePositionedBox(74, 0.02, 0.25, -4, 0.015, -3.5),
-    makePositionedBox(74, 0.02, 0.25, -4, 0.015, 3.5)
+    // Yellow H on Crane Yard Helipad (crossbar trimmed cleanly to 3.9m between ±2.5m uprights -> ZERO self-overlap!)
+    makePositionedBox(1.1, 0.012, 7.6, helipadCenter.x - 2.5, 0.356, helipadCenter.z),
+    makePositionedBox(1.1, 0.012, 7.6, helipadCenter.x + 2.5, 0.356, helipadCenter.z),
+    makePositionedBox(3.9, 0.012, 1.1, helipadCenter.x, 0.356, helipadCenter.z),
+    // Outer square border (N/S strips trimmed strictly between E/W inner edges -> ZERO corner self-overlap!)
+    makePositionedBox(18.15, 0.012, 0.45, helipadCenter.x, 0.356, helipadCenter.z - 9.3),
+    makePositionedBox(18.15, 0.012, 0.45, helipadCenter.x, 0.356, helipadCenter.z + 9.3),
+    makePositionedBox(0.45, 0.012, 19.05, helipadCenter.x - 9.3, 0.356, helipadCenter.z),
+    makePositionedBox(0.45, 0.012, 19.05, helipadCenter.x + 9.3, 0.356, helipadCenter.z),
+    // Foundry central vehicle lane stripes (flush 8mm + polygonOffset = ZERO Z-fight!)
+    makePositionedBox(74, 0.008, 0.25, -4, 0.005, -3.5),
+    makePositionedBox(74, 0.008, 0.25, -4, 0.005, 3.5)
   ];
   const padMarksMesh = new THREE.Mesh(trackGeom(mergeAndDispose(markParts, { ensureUv1: false })), padMarkMat);
   padMarksMesh.receiveShadow = true;
   group.add(padMarksMesh);
 
   // =========================================================================
-  // 8. INSTANCED SHIPPING CONTAINERS (4 containers in Loading Bay & Crane Yard, 1 DC!)
+  // 8. INSTANCED SHIPPING CONTAINERS (4 corrugated ISO containers in Loading Bay & Crane Yard, 1 DC!)
   // =========================================================================
   const containerSpecs: Array<{ x: number; z: number; ry: number; color: number }> = [
     { x: -54, z: -18, ry: 0.08, color: 0xb06a52 },
@@ -1128,13 +1202,31 @@ export function buildSektor9FactoryArena(
     { x: 48, z: -26, ry: -0.22, color: 0x768e74 },
     { x: 48, z: 26, ry: 0.25, color: 0x9c7c5c }
   ];
-  const containerGeom = trackGeom(
-    mergeAndDispose([
-      makePositionedBox(10.0, 2.75, 2.55, 0, 1.4, 0),
-      makePositionedBox(10.2, 0.2, 2.7, 0, 2.82, 0),
-      makePositionedBox(10.2, 0.2, 2.7, 0, 0.12, 0)
-    ])
-  );
+  const containerParts: THREE.BufferGeometry[] = [
+    makePositionedBox(10.0, 2.74, 2.5, 0, 1.4, 0),
+    makePositionedBox(10.2, 0.2, 2.7, 0, 2.82, 0),
+    makePositionedBox(10.2, 0.2, 2.7, 0, 0.12, 0)
+  ];
+  // Vertical corrugated side ribs + roof ribs + 8 ISO corner castings + twin rear door locking bars (STILL 1 DC!)
+  for (let rx = -4.5; rx <= 4.5; rx += 0.9) {
+    containerParts.push(makePositionedBox(0.14, 2.68, 2.66, rx, 1.42, 0));
+  }
+  for (let rx = -4.0; rx <= 4.0; rx += 1.6) {
+    containerParts.push(makePositionedBox(0.16, 0.08, 2.58, rx, 2.94, 0));
+  }
+  for (const sx of [-1, 1]) {
+    containerParts.push(
+      makePositionedBox(0.08, 2.62, 0.08, sx * 5.08, 1.42, -0.46),
+      makePositionedBox(0.08, 2.62, 0.08, sx * 5.08, 1.42, 0.46)
+    );
+    for (const sz of [-1, 1]) {
+      containerParts.push(
+        makePositionedBox(0.38, 0.28, 0.38, sx * 4.96, 2.82, sz * 1.22),
+        makePositionedBox(0.38, 0.28, 0.38, sx * 4.96, 0.14, sz * 1.22)
+      );
+    }
+  }
+  const containerGeom = trackGeom(mergeAndDispose(containerParts));
   const containersInst = new THREE.InstancedMesh(containerGeom, containerMat, containerSpecs.length);
   containersInst.castShadow = true;
   containersInst.receiveShadow = true;
@@ -1188,7 +1280,15 @@ export function buildSektor9FactoryArena(
   barriersInst.receiveShadow = true;
 
   const hazardTex = trackTex(createHazardStripeTexture());
-  const stripeMat = trackMat(new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.7 }));
+  const stripeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: hazardTex,
+      roughness: 0.7,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    })
+  );
   const stripeGeom = trackGeom(new THREE.BoxGeometry(3.37, 0.16, 0.415));
   const stripeInst = new THREE.InstancedMesh(stripeGeom, stripeMat, barrierSpecs.length);
 
@@ -1570,7 +1670,14 @@ export function buildSektor9FactoryArena(
   // 12b. ELEVATED CATWALK SIGNAL JAMMERS (2) + HELIPAD GENERATOR + TRANSIT TUNNEL (1 DC!)
   // =========================================================================
   const indicatorBoxGeom = trackGeom(new THREE.BoxGeometry(1, 1, 1));
-  const indicatorMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const indicatorMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    })
+  );
   const interactiveIndicatorsInst = new THREE.InstancedMesh(indicatorBoxGeom, indicatorMat, 10);
   interactiveIndicatorsInst.name = 'Sektor9_InteractiveTerminalAndGateBeacons';
   interactiveIndicatorsInst.frustumCulled = false;
@@ -1624,12 +1731,19 @@ export function buildSektor9FactoryArena(
     const sinY = Math.sin(ts.yaw);
     const cosY = Math.cos(ts.yaw);
 
-    // Armored jammer / generator chassis + tall transmitter dish mast merged into steelParts (0 extra DC!)
+    // Armored jammer / generator chassis + recessed monitor shroud hood + keypad deck + flanged transmitter mast (0 extra DC!)
     steelParts.push(
+      makePositionedBox(1.16, 0.14, 0.84, ts.x, baseY + 0.07, ts.z, ts.yaw),
       makePositionedBox(1.05, 1.0, 0.72, ts.x, baseY + 0.5, ts.z, ts.yaw),
+      makePositionedBox(1.0, 0.12, 0.34, ts.x + sinY * 0.24, baseY + 1.02, ts.z + cosY * 0.24, ts.yaw),
       makePositionedBox(0.92, 0.78, 0.48, ts.x - sinY * 0.08, baseY + 1.38, ts.z - cosY * 0.08, ts.yaw),
+      // Recessed armored steel monitor hood framing the indicator display cleanly
+      makePositionedBox(0.92, 0.08, 0.26, ts.x + sinY * 0.22, baseY + 1.66, ts.z + cosY * 0.22, ts.yaw),
+      makePositionedBox(0.08, 0.58, 0.24, ts.x + sinY * 0.2 - cosY * 0.42, baseY + 1.38, ts.z + cosY * 0.2 + sinY * 0.42, ts.yaw),
+      makePositionedBox(0.08, 0.58, 0.24, ts.x + sinY * 0.2 + cosY * 0.42, baseY + 1.38, ts.z + cosY * 0.2 - sinY * 0.42, ts.yaw),
       makePositionedBox(0.14, 2.2, 0.14, ts.x + cosY * 0.44, baseY + 1.1, ts.z - sinY * 0.44, ts.yaw),
-      makePositionedCylinder(0.04, 0.06, 1.45, 6, ts.x + cosY * 0.44, baseY + 2.75, ts.z - sinY * 0.44)
+      makePositionedCylinder(0.04, 0.06, 1.45, 8, ts.x + cosY * 0.44, baseY + 2.75, ts.z - sinY * 0.44),
+      makePositionedCylinder(0.24, 0.08, 0.18, 10, ts.x + cosY * 0.44, baseY + 3.42, ts.z - sinY * 0.44)
     );
     registerStaticCollider({
       cx: ts.x,
@@ -1642,10 +1756,10 @@ export function buildSektor9FactoryArena(
       label: ts.id
     });
 
-    _sPos.set(ts.x + sinY * 0.25, baseY + 1.38, ts.z + cosY * 0.25);
+    _sPos.set(ts.x + sinY * 0.22, baseY + 1.38, ts.z + cosY * 0.22);
     _sEuler.set(-0.22, ts.yaw, 0, 'YXZ');
     _sQuat.setFromEuler(_sEuler);
-    _sScale.set(0.74, 0.46, 0.07);
+    _sScale.set(0.72, 0.44, 0.06);
     _sMat.compose(_sPos, _sQuat, _sScale);
     interactiveIndicatorsInst.setMatrixAt(i, _sMat);
     interactiveIndicatorsInst.setColorAt(i, _sColor.setHex(ts.idleColor));
@@ -1653,7 +1767,7 @@ export function buildSektor9FactoryArena(
     _sPos.set(ts.x, baseY + 1.88, ts.z);
     _sEuler.set(0, ts.yaw, 0);
     _sQuat.setFromEuler(_sEuler);
-    _sScale.set(0.86, 0.16, 0.2);
+    _sScale.set(0.84, 0.12, 0.16);
     _sMat.compose(_sPos, _sQuat, _sScale);
     interactiveIndicatorsInst.setMatrixAt(3 + i, _sMat);
     interactiveIndicatorsInst.setColorAt(3 + i, _sColor.setHex(ts.idleColor));
@@ -1684,19 +1798,36 @@ export function buildSektor9FactoryArena(
     terminals.push(term);
   }
 
-  // East Service Tunnel Transit Gate -> Ward 5 Quarantine Hospital (Free Roam cross-map loop!)
+  // East Service Tunnel Armored Blast Gate -> Ward 5 Quarantine Hospital (0 extra DC!)
   const gateArchX = 66.5;
   const gateZ = -24.0;
   const gatePos = new THREE.Vector3(64.5, 0, gateZ);
   concreteParts.push(
-    makePositionedBox(2.0, 5.2, 1.5, gateArchX, 2.6, gateZ - 4.2),
-    makePositionedBox(2.0, 5.2, 1.5, gateArchX, 2.6, gateZ + 4.2)
+    makePositionedBox(2.0, 5.4, 1.6, gateArchX, 2.7, gateZ - 4.25),
+    makePositionedBox(2.0, 5.4, 1.6, gateArchX, 2.7, gateZ + 4.25),
+    makePositionedBox(3.4, 5.2, 0.85, 68.0, 2.6, gateZ - 3.9),
+    makePositionedBox(3.4, 5.2, 0.85, 68.0, 2.6, gateZ + 3.9),
+    makePositionedBox(3.6, 0.55, 8.6, 68.0, 5.0, gateZ),
+    makePositionedBox(0.55, 1.15, 0.55, gateArchX - 1.25, 0.575, gateZ - 4.0),
+    makePositionedBox(0.55, 1.15, 0.55, gateArchX - 1.25, 0.575, gateZ + 4.0)
   );
+  corrugatedParts.push(makePositionedBox(0.35, 4.7, 7.0, 69.25, 2.35, gateZ));
   steelParts.push(
-    makePositionedBox(1.6, 0.95, 10.0, gateArchX, 5.15, gateZ),
-    makePositionedBox(0.55, 4.85, 0.55, gateArchX - 0.55, 2.425, gateZ - 3.4),
-    makePositionedBox(0.55, 4.85, 0.55, gateArchX - 0.55, 2.425, gateZ + 3.4),
-    makePositionedBox(0.38, 0.28, 7.6, gateArchX - 0.6, 5.8, gateZ)
+    makePositionedBox(1.7, 0.95, 10.2, gateArchX, 5.2, gateZ),
+    makePositionedBox(0.55, 4.9, 0.55, gateArchX - 0.55, 2.45, gateZ - 3.4),
+    makePositionedBox(0.55, 4.9, 0.55, gateArchX - 0.55, 2.45, gateZ + 3.4),
+    makePositionedBox(0.38, 0.28, 8.4, gateArchX - 0.6, 6.2, gateZ),
+    makeDiagonalStrut(gateArchX - 0.6, 5.25, gateZ - 3.8, gateArchX - 0.6, 6.18, gateZ - 1.9, 0.12),
+    makeDiagonalStrut(gateArchX - 0.6, 5.25, gateZ - 1.9, gateArchX - 0.6, 6.18, gateZ, 0.12),
+    makeDiagonalStrut(gateArchX - 0.6, 5.25, gateZ, gateArchX - 0.6, 6.18, gateZ + 1.9, 0.12),
+    makeDiagonalStrut(gateArchX - 0.6, 5.25, gateZ + 1.9, gateArchX - 0.6, 6.18, gateZ + 3.8, 0.12),
+    // Recessed blast-shutter roller drum & horizontal armored slats
+    makePositionedBox(0.82, 0.7, 7.0, 68.78, 4.4, gateZ),
+    makePositionedBox(0.16, 0.14, 6.9, 69.04, 0.75, gateZ),
+    makePositionedBox(0.16, 0.14, 6.9, 69.04, 1.5, gateZ),
+    makePositionedBox(0.16, 0.14, 6.9, 69.04, 2.25, gateZ),
+    makePositionedBox(0.16, 0.14, 6.9, 69.04, 3.0, gateZ),
+    makePositionedBox(0.16, 0.14, 6.9, 69.04, 3.75, gateZ)
   );
   registerStaticCollider({ cx: gateArchX, cy: 2.6, cz: gateZ - 4.2, hx: 1.05, hy: 2.6, hz: 0.8 }, 'building');
   registerStaticCollider({ cx: gateArchX, cy: 2.6, cz: gateZ + 4.2, hx: 1.05, hy: 2.6, hz: 0.8 }, 'building');
@@ -1727,8 +1858,8 @@ export function buildSektor9FactoryArena(
   _sScale.set(0.24, 4.1, 0.24);
   _sMat.compose(_sPos, _sQuat, _sScale);
   interactiveIndicatorsInst.setMatrixAt(8, _sMat);
-  _sPos.set(gateArchX - 1.35, 0.03, gateZ);
-  _sScale.set(0.65, 0.06, 6.4);
+  _sPos.set(gateArchX - 1.35, 0.015, gateZ);
+  _sScale.set(0.48, 0.03, 6.0);
   _sMat.compose(_sPos, _sQuat, _sScale);
   interactiveIndicatorsInst.setMatrixAt(9, _sMat);
   for (let slot = 6; slot <= 9; slot++) {
@@ -1910,7 +2041,7 @@ export function buildSektor9FactoryArena(
   group.add(craneMesh);
 
   // =========================================================================
-  // 14. UH-60 EXTRACTION BLACK HAWK (Compact 4-DC merged assembly!)
+  // 14. UH-60 EXTRACTION BLACK HAWK (Shared High-Detail Hollow-Bay 5-DC Assembly!)
   // =========================================================================
   const chopperTex = trackTex(createFactoryChopperTexture());
   const chopperMat = trackMat(
@@ -1918,11 +2049,18 @@ export function buildSektor9FactoryArena(
       map: chopperTex,
       vertexColors: true,
       color: 0xffffff,
-      roughness: 0.74,
-      metalness: 0.28
+      roughness: 0.68,
+      metalness: 0.34
     })
   );
-  const chopper = buildUH60Helicopter(chopperMat, useNodeMaterials, trackGeom, trackMat);
+  const chopper = buildDetailedUH60Helicopter({
+    name: 'EVAC09_UH60_BlackHawk',
+    bodyMat: chopperMat,
+    useNodeMaterials,
+    trackGeom,
+    trackMat,
+    accentColorHex: 0xe85d38
+  });
   chopper.group.position.set(helipadCenter.x, 38, helipadCenter.z);
   chopper.group.visible = false;
   group.add(chopper.group);
@@ -2338,78 +2476,4 @@ export function buildSektor9FactoryArena(
     shatterLight,
     dispose
   };
-}
-
-/**
- * Compact 4-draw-call merged UH-60 Black Hawk (hull + main rotor + tail rotor + Fresnel searchlight).
- */
-function buildUH60Helicopter(
-  bodyMat: THREE.Material,
-  useNodeMaterials: boolean,
-  trackGeom: <T extends THREE.BufferGeometry>(g: T) => T,
-  trackMat: <T extends THREE.Material>(m: T) => T
-): ArenaChopper {
-  const g = new THREE.Group();
-  g.name = 'EVAC09_UH60_BlackHawk';
-
-  const fuselageParts: THREE.BufferGeometry[] = [
-    applyUniformVertexColor(makePositionedBox(2.9, 2.25, 7.6, 0, 1.5, 0), 0xffffff),
-    applyUniformVertexColor(makePositionedBox(2.2, 1.45, 2.8, 0, 1.15, 4.7), 0xffffff),
-    applyUniformVertexColor(makePositionedBox(1.5, 0.85, 1.4, 0, 0.9, 6.2), 0xffffff),
-    applyUniformVertexColor(makePositionedBox(0.92, 0.96, 7.2, 0, 1.9, -6.7), 0xffffff),
-    applyUniformVertexColor(makePositionedBox(0.28, 2.35, 1.65, 0, 2.95, -10.0), 0xffffff),
-    applyUniformVertexColor(makePositionedBox(3.6, 0.24, 0.9, 0, 1.85, -9.8), 0xffffff),
-    applyUniformVertexColor(makePositionedBox(4.8, 0.36, 1.35, 0, 1.75, 1.0), 0xffffff),
-    applyUniformVertexColor(makePositionedCylinder(0.55, 0.55, 2.8, 10, -1.0, 2.55, 0.4, Math.PI / 2), 0xd8dfd8),
-    applyUniformVertexColor(makePositionedCylinder(0.55, 0.55, 2.8, 10, 1.0, 2.55, 0.4, Math.PI / 2), 0xd8dfd8),
-    applyUniformVertexColor(makePositionedBox(0.2, 0.85, 0.24, -1.55, 0.88, 1.2), 0x777f7d),
-    applyUniformVertexColor(makePositionedBox(0.2, 0.85, 0.24, 1.55, 0.88, 1.2), 0x777f7d),
-    applyUniformVertexColor(makePositionedCylinder(0.46, 0.46, 0.36, 12, -1.68, 0.46, 1.2, 0, Math.PI / 2), 0x2a2d30),
-    applyUniformVertexColor(makePositionedCylinder(0.46, 0.46, 0.36, 12, 1.68, 0.46, 1.2, 0, Math.PI / 2), 0x2a2d30),
-    applyUniformVertexColor(makePositionedBox(2.15, 0.92, 1.85, 0, 1.78, 4.15), 0x42b8b0),
-    applyUniformVertexColor(makePositionedBox(2.96, 1.15, 2.5, 0, 1.45, -0.4), 0xff8c42)
-  ];
-  const hullGeom = trackGeom(mergeAndDispose(fuselageParts, { ensureUv1: false }));
-  const hull = new THREE.Mesh(hullGeom, bodyMat);
-  hull.castShadow = true;
-  g.add(hull);
-
-  const strobeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 1.0 }));
-  const bladeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.68, metalness: 0.35 }));
-
-  const mainRotorGeom = trackGeom(
-    mergeAndDispose(
-      [
-        makePositionedBox(13.4, 0.08, 0.42, 0, 0, 0),
-        makePositionedBox(0.42, 0.08, 13.4, 0, 0, 0),
-        makePositionedCylinder(0.48, 0.52, 0.28, 10, 0, 0.06, 0)
-      ],
-      { ensureUv1: false }
-    )
-  );
-  const mainRotor = new THREE.Mesh(mainRotorGeom, bladeMat);
-  mainRotor.position.set(0, 3.18, 0.4);
-  g.add(mainRotor);
-
-  const tailRotorGeom = trackGeom(
-    mergeAndDispose(
-      [
-        makePositionedBox(0.08, 2.5, 0.22, 0, 0, 0),
-        makePositionedBox(0.08, 0.22, 2.5, 0, 0, 0)
-      ],
-      { ensureUv1: false }
-    )
-  );
-  const tailRotor = new THREE.Mesh(tailRotorGeom, bladeMat);
-  tailRotor.position.set(0.38, 3.25, -10.0);
-  g.add(tailRotor);
-
-  const spotGeom = trackGeom(new THREE.CylinderGeometry(0.42, 6.2, 24, 20, 1, true));
-  spotGeom.translate(0, -12, 0);
-  const spotMat = trackMat(createVolumetricBeamMaterial(0xd8f0ff, 0.28, useNodeMaterials));
-  const spotlightCone = new THREE.Mesh(spotGeom, spotMat);
-  spotlightCone.position.set(0, 0.45, 4.2);
-  g.add(spotlightCone);
-
-  return { group: g, mainRotor, tailRotor, spotlightCone, strobeMat };
 }

@@ -83,7 +83,7 @@ export class CameraController {
 
   constructor(aspect: number) {
     this.aspect = aspect;
-    this.perspCamera = new THREE.PerspectiveCamera(62, aspect, 0.15, 380);
+    this.perspCamera = new THREE.PerspectiveCamera(62, aspect, 0.15, 320);
     this.orthoCamera = new THREE.OrthographicCamera(
       -this.orthoHalfHeight * aspect,
       this.orthoHalfHeight * aspect,
@@ -330,8 +330,8 @@ export class CameraController {
         this.perspCamera.near = 0.15;
       } else {
         this.perspCamera.fov = 75;
-        // Tight near plane in FPS so recoil/ADS never slices the back of viewmodels or gloved hands!
-        this.perspCamera.near = 0.04;
+        // 0.08m near plane (+ 320m far) gives 2.4x better depth-buffer precision while clearing all FPP viewmodels!
+        this.perspCamera.near = 0.08;
       }
       this.perspCamera.updateProjectionMatrix();
     }
@@ -700,8 +700,8 @@ export class CameraController {
       const baseFov = THREE.MathUtils.lerp(75, this.adsTargetFovFpp, adsEased);
       const targetFov = THREE.MathUtils.clamp(baseFov + this._fovPunch * (1 - 0.75 * adsEased), 18, 86);
       let projDirty = false;
-      if (Math.abs(this.perspCamera.near - 0.04) > 0.001) {
-        this.perspCamera.near = 0.04;
+      if (Math.abs(this.perspCamera.near - 0.08) > 0.001) {
+        this.perspCamera.near = 0.08;
         projDirty = true;
       }
       if (Math.abs(this.perspCamera.fov - targetFov) > 0.015) {

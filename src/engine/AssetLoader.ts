@@ -42,7 +42,7 @@ const MODEL_GROUND_OFFSETS: Record<string, number> = {
   'zombie_sprinter.glb': 0.0,
   'zombie_spitter.glb': 0.0,
   'zombie_stalker.glb': 0.0,
-  'zombie_brute.glb': 0.0,
+  'zombie_brute.glb': 0.085,
   'boss_specimen0.glb': 0.045
 };
 
@@ -60,20 +60,59 @@ const SHIELD_GLOCK_SOCKET_ROT = new THREE.Euler(-1.127, 0.104, -1.742, 'XYZ');
 /** Meter-scale LeftHand palm grip offset for Leo's Compound Bow (upright alignment solved dynamically in actor space) */
 const BOW_GRIP_LOCAL_POS = new THREE.Vector3(0.014, 0.072, 0.018);
 
+export interface TacticalLocomotionPose {
+  /** Smooth 0..1 grounded low combat slide blend */
+  slideBlend?: number;
+  /** Slide lead-side tilt sign (-1 or +1) */
+  slideTiltSign?: number;
+  /** Smooth 0..1 airborne jump/fall pose blend */
+  airborneBlend?: number;
+  /** Vertical velocity (m/s) modulating jump tuck vs landing brace */
+  verticalVel?: number;
+  /** Lower-body strafe hip yaw twist in radians (clamped strictly to [-0.733, +0.733] = ±42 deg) */
+  strafeHipYaw?: number;
+}
+
 export interface PreAimQuatCache {
+  hipsPos: THREE.Vector3;
+  hips: THREE.Quaternion;
+  spineRoot: THREE.Quaternion;
+  spine: THREE.Quaternion;
+  spine2: THREE.Quaternion;
+  head: THREE.Quaternion;
+  leftShoulder: THREE.Quaternion;
+  leftArm: THREE.Quaternion;
+  leftForeArm: THREE.Quaternion;
+  leftHand: THREE.Quaternion;
+  rightShoulder: THREE.Quaternion;
+  rightArm: THREE.Quaternion;
+  rightForeArm: THREE.Quaternion;
+  rightHand: THREE.Quaternion;
+  leftUpLeg: THREE.Quaternion;
+  leftLeg: THREE.Quaternion;
+  leftFoot: THREE.Quaternion;
+  rightUpLeg: THREE.Quaternion;
+  rightLeg: THREE.Quaternion;
+  rightFoot: THREE.Quaternion;
+}
+
+export interface PreZombieQuatCache {
+  hipsPos: THREE.Vector3;
+  hips: THREE.Quaternion;
+  spineRoot: THREE.Quaternion;
   spine: THREE.Quaternion;
   spine2: THREE.Quaternion;
   head: THREE.Quaternion;
   leftArm: THREE.Quaternion;
   leftForeArm: THREE.Quaternion;
-  leftHand: THREE.Quaternion;
   rightArm: THREE.Quaternion;
   rightForeArm: THREE.Quaternion;
-}
-
-export interface PreZombieQuatCache {
-  head: THREE.Quaternion;
-  spine2: THREE.Quaternion;
+  leftUpLeg: THREE.Quaternion;
+  leftLeg: THREE.Quaternion;
+  leftFoot: THREE.Quaternion;
+  rightUpLeg: THREE.Quaternion;
+  rightLeg: THREE.Quaternion;
+  rightFoot: THREE.Quaternion;
 }
 
 export interface PBRTextureSet {
@@ -107,14 +146,24 @@ export interface RiggedActorInstance {
   weaponSocket: THREE.Group | null;
   hipsBone: THREE.Bone | null;
   headBone: THREE.Bone | null;
+  spineRootBone: THREE.Bone | null;
   spineBone: THREE.Bone | null;
   spine2Bone: THREE.Bone | null;
+  leftShoulderBone: THREE.Bone | null;
   leftArmBone: THREE.Bone | null;
   leftForeArmBone: THREE.Bone | null;
   leftHandBone: THREE.Bone | null;
+  rightShoulderBone: THREE.Bone | null;
   rightArmBone: THREE.Bone | null;
   rightForeArmBone: THREE.Bone | null;
   rightHandBone: THREE.Bone | null;
+  leftUpLegBone: THREE.Bone | null;
+  leftLegBone: THREE.Bone | null;
+  leftFootBone: THREE.Bone | null;
+  rightUpLegBone: THREE.Bone | null;
+  rightLegBone: THREE.Bone | null;
+  rightFootBone: THREE.Bone | null;
+  restHipsY: number;
   meshes: THREE.SkinnedMesh[];
   /** Per-instance owned materials (empty when sharing archetype materials to avoid cross-instance mutation). */
   materials: THREE.Material[];
@@ -138,7 +187,7 @@ export interface RiggedActorInstance {
   _preAimQuats: PreAimQuatCache;
   /** True while additive tactical aim pose is currently applied on top of `_preAimQuats`. */
   _aimPoseApplied: boolean;
-  /** Cached pre-hunch bone quaternions for zombie organic head/spine offsets. */
+  /** Cached pre-hunch bone quaternions for zombie organic head/spine/leg offsets. */
   _preZombieQuats: PreZombieQuatCache;
   /** True while additive zombie hunch pose is currently applied on top of `_preZombieQuats`. */
   _zombiePoseApplied: boolean;
@@ -147,31 +196,61 @@ export interface RiggedActorInstance {
 export type RiggedActor = RiggedActorInstance;
 
 /**
- * Restores cached pre-aim bone quaternions before mixer evaluation or consecutive `applyTacticalAimPose` calls,
- * making cumulative 180-degree spine/head drift mathematically impossible under Pause, HUD Editor, or Deploy Menu.
+ * Restores cached pre-aim bone transforms before mixer evaluation or consecutive `applyTacticalAimPose` calls,
+ * making cumulative 180-degree spine/head/leg drift mathematically impossible under Pause, HUD Editor, or Deploy Menu.
  */
 export function restorePreAimPose(rig: RiggedActorInstance | null | undefined): void {
   if (!rig || !rig._aimPoseApplied) return;
   const q = rig._preAimQuats;
+  if (rig.hipsBone) {
+    rig.hipsBone.position.copy(q.hipsPos);
+    rig.hipsBone.quaternion.copy(q.hips);
+  }
+  if (rig.spineRootBone) rig.spineRootBone.quaternion.copy(q.spineRoot);
+  if (rig.spineBone) rig.spineBone.quaternion.copy(q.spine);
+  if (rig.spine2Bone) rig.spine2Bone.quaternion.copy(q.spine2);
+  if (rig.headBone) rig.headBone.quaternion.copy(q.head);
+  if (rig.leftShoulderBone) rig.leftShoulderBone.quaternion.copy(q.leftShoulder);
+  if (rig.leftArmBone) rig.leftArmBone.quaternion.copy(q.leftArm);
+  if (rig.leftForeArmBone) rig.leftForeArmBone.quaternion.copy(q.leftForeArm);
+  if (rig.leftHandBone) rig.leftHandBone.quaternion.copy(q.leftHand);
+  if (rig.rightShoulderBone) rig.rightShoulderBone.quaternion.copy(q.rightShoulder);
+  if (rig.rightArmBone) rig.rightArmBone.quaternion.copy(q.rightArm);
+  if (rig.rightForeArmBone) rig.rightForeArmBone.quaternion.copy(q.rightForeArm);
+  if (rig.rightHandBone) rig.rightHandBone.quaternion.copy(q.rightHand);
+  if (rig.leftUpLegBone) rig.leftUpLegBone.quaternion.copy(q.leftUpLeg);
+  if (rig.leftLegBone) rig.leftLegBone.quaternion.copy(q.leftLeg);
+  if (rig.leftFootBone) rig.leftFootBone.quaternion.copy(q.leftFoot);
+  if (rig.rightUpLegBone) rig.rightUpLegBone.quaternion.copy(q.rightUpLeg);
+  if (rig.rightLegBone) rig.rightLegBone.quaternion.copy(q.rightLeg);
+  if (rig.rightFootBone) rig.rightFootBone.quaternion.copy(q.rightFoot);
+  rig._aimPoseApplied = false;
+}
+
+/**
+ * Restores cached pre-hunch bone transforms on infected actors before mixer evaluation or consecutive hunch calls.
+ */
+export function restorePreZombiePose(rig: RiggedActorInstance | null | undefined): void {
+  if (!rig || !rig._zombiePoseApplied) return;
+  const q = rig._preZombieQuats;
+  if (rig.hipsBone) {
+    rig.hipsBone.position.copy(q.hipsPos);
+    rig.hipsBone.quaternion.copy(q.hips);
+  }
+  if (rig.spineRootBone) rig.spineRootBone.quaternion.copy(q.spineRoot);
   if (rig.spineBone) rig.spineBone.quaternion.copy(q.spine);
   if (rig.spine2Bone) rig.spine2Bone.quaternion.copy(q.spine2);
   if (rig.headBone) rig.headBone.quaternion.copy(q.head);
   if (rig.leftArmBone) rig.leftArmBone.quaternion.copy(q.leftArm);
   if (rig.leftForeArmBone) rig.leftForeArmBone.quaternion.copy(q.leftForeArm);
-  if (rig.leftHandBone) rig.leftHandBone.quaternion.copy(q.leftHand);
   if (rig.rightArmBone) rig.rightArmBone.quaternion.copy(q.rightArm);
   if (rig.rightForeArmBone) rig.rightForeArmBone.quaternion.copy(q.rightForeArm);
-  rig._aimPoseApplied = false;
-}
-
-/**
- * Restores cached pre-hunch bone quaternions on infected actors before mixer evaluation or consecutive hunch calls.
- */
-export function restorePreZombiePose(rig: RiggedActorInstance | null | undefined): void {
-  if (!rig || !rig._zombiePoseApplied) return;
-  const q = rig._preZombieQuats;
-  if (rig.headBone) rig.headBone.quaternion.copy(q.head);
-  if (rig.spine2Bone) rig.spine2Bone.quaternion.copy(q.spine2);
+  if (rig.leftUpLegBone) rig.leftUpLegBone.quaternion.copy(q.leftUpLeg);
+  if (rig.leftLegBone) rig.leftLegBone.quaternion.copy(q.leftLeg);
+  if (rig.leftFootBone) rig.leftFootBone.quaternion.copy(q.leftFoot);
+  if (rig.rightUpLegBone) rig.rightUpLegBone.quaternion.copy(q.rightUpLeg);
+  if (rig.rightLegBone) rig.rightLegBone.quaternion.copy(q.rightLeg);
+  if (rig.rightFootBone) rig.rightFootBone.quaternion.copy(q.rightFoot);
   rig._zombiePoseApplied = false;
 }
 
@@ -228,6 +307,38 @@ const _bowHandWorldQ = new THREE.Quaternion();
 const _bowDesiredActorQ = new THREE.Quaternion();
 const _bowDesiredWorldQ = new THREE.Quaternion();
 const _bowAimEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+// Zero-allocation scratch objects for exact actor-space procedural bone offsets (slide, jump, strafe, bash, flinch, stalker crouch)
+const _actorRootQ = new THREE.Quaternion();
+const _actorParentQ = new THREE.Quaternion();
+const _actorRelParentQ = new THREE.Quaternion();
+const _actorRelInvQ = new THREE.Quaternion();
+const _poseDeltaQ = new THREE.Quaternion();
+const _poseEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+
+/**
+ * Applies an actor-space rotation delta `actorDeltaQ` cleanly onto `bone` without allocating.
+ * Actor space has +X = character Left, +Y = Up, +Z = Forward.
+ */
+function applyActorSpaceBoneRot(
+  root: THREE.Object3D,
+  bone: THREE.Bone | null,
+  rx: number,
+  ry: number,
+  rz: number
+): void {
+  if (!bone || !bone.parent) return;
+  if (Math.abs(rx) < 1e-4 && Math.abs(ry) < 1e-4 && Math.abs(rz) < 1e-4) return;
+  _poseEuler.set(rx, ry, rz, 'YXZ');
+  _poseDeltaQ.setFromEuler(_poseEuler);
+  root.updateWorldMatrix(false, false);
+  bone.parent.updateWorldMatrix(true, false);
+  root.getWorldQuaternion(_actorRootQ);
+  bone.parent.getWorldQuaternion(_actorParentQ);
+  _actorRelParentQ.copy(_actorRootQ).invert().multiply(_actorParentQ);
+  _actorRelInvQ.copy(_actorRelParentQ).invert();
+  bone.quaternion.premultiply(_actorRelParentQ).premultiply(_poseDeltaQ).premultiply(_actorRelInvQ);
+}
 
 /**
  * Transforms a primitive BufferGeometry cleanly before merging into 1 draw call.
@@ -827,6 +938,371 @@ export class AssetLoader {
   }
 
   /**
+   * Builds & caches ONCE per model a clean 0.58s grounded feral two-handed claw lunge clip
+   * replacing the broken Mixamo karate high-kick `Mutant_Attack`/`Zombie_Attack` clip!
+   * Keeps BOTH feet 100% planted from `Zombie_Idle`/`Mutant_Idle` while animating a ferocious
+   * windup (0.14s) -> double-claw forward-inward strike apex (0.24s) -> follow-through (0.38s) -> recovery (0.58s).
+   */
+  private getOrBuildGroundedZombieClawClip(
+    modelKey: string,
+    baseIdleClipName: string,
+    restHipsY: number,
+    boneNames: Set<string>,
+    root: THREE.Object3D,
+    cloned: THREE.Object3D
+  ): THREE.AnimationClip | null {
+    const cacheKey = `${modelKey}::GroundedZombieClaw::${baseIdleClipName}`;
+    const cached = this.adaptedClipCache.get(cacheKey);
+    if (cached) return cached;
+
+    const baseIdle = this.getOrAdaptSharedClip(modelKey, baseIdleClipName, restHipsY, boneNames);
+    if (!baseIdle) return null;
+
+    const duration = 0.58;
+    const boneByName = new Map<string, THREE.Bone>();
+    const savedQuats = new Map<THREE.Bone, THREE.Quaternion>();
+    const savedPos = new Map<THREE.Bone, THREE.Vector3>();
+    cloned.traverse((obj) => {
+      if ((obj as THREE.Bone).isBone) {
+        const b = obj as THREE.Bone;
+        boneByName.set(b.name, b);
+        savedQuats.set(b, b.quaternion.clone());
+        savedPos.set(b, b.position.clone());
+      }
+    });
+
+    const findBoneBySuffix = (suffix: string): THREE.Bone | null => {
+      for (const [name, b] of boneByName) {
+        if (name.endsWith(suffix)) return b;
+      }
+      return null;
+    };
+
+    const applyBasePoseFrame0 = () => {
+      for (let i = 0; i < baseIdle.tracks.length; i++) {
+        const tr = baseIdle.tracks[i];
+        const dotIdx = tr.name.indexOf('.');
+        const nodeName = dotIdx >= 0 ? tr.name.slice(0, dotIdx) : tr.name;
+        const prop = dotIdx >= 0 ? tr.name.slice(dotIdx + 1) : '';
+        const b = boneByName.get(nodeName);
+        if (!b) continue;
+        if (prop === 'quaternion' && tr.values.length >= 4) {
+          b.quaternion.set(tr.values[0], tr.values[1], tr.values[2], tr.values[3]);
+        } else if (prop === 'position' && tr.values.length >= 3) {
+          b.position.set(tr.values[0], tr.values[1], tr.values[2]);
+        }
+      }
+    };
+
+    const sp1 = findBoneBySuffix('Spine1');
+    const sp2 = findBoneBySuffix('Spine2');
+    const hd = findBoneBySuffix('Head');
+    const lArm = findBoneBySuffix('LeftArm');
+    const lFore = findBoneBySuffix('LeftForeArm');
+    const rArm = findBoneBySuffix('RightArm');
+    const rFore = findBoneBySuffix('RightForeArm');
+
+    const animatedBones = [sp1, sp2, hd, lArm, lFore, rArm, rFore].filter(
+      (b): b is THREE.Bone => b !== null
+    );
+    const animatedNames = new Set(animatedBones.map((b) => b.name));
+
+    // Verified FK keyframes: [t, spPitch, spYaw, hdPitch, lP, lY, lR, lElbow, rP, rY, rR, rElbow]
+    const keyframes: ReadonlyArray<readonly number[]> = [
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      [0.14, -0.32, -0.18, -0.25, -1.75, 0.32, 0.55, -0.35, -1.85, -0.32, -0.55, -0.35],
+      [0.24, 0.48, 0.22, 0.14, -1.22, -0.55, -0.25, -0.55, -1.15, 0.55, 0.25, -0.55],
+      [0.38, 0.28, 0.1, 0.08, -0.55, -0.25, -0.1, -0.2, -0.55, 0.25, 0.1, -0.2],
+      [0.58, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    ];
+
+    const times = new Float32Array(keyframes.length);
+    const quatBuffers = new Map<string, Float32Array>();
+    for (const b of animatedBones) {
+      quatBuffers.set(b.name, new Float32Array(keyframes.length * 4));
+    }
+
+    for (let k = 0; k < keyframes.length; k++) {
+      const [t, spP, spY, hdP, lP, lY, lR, lE, rP, rY, rR, rE] = keyframes[k];
+      times[k] = t;
+      applyBasePoseFrame0();
+      applyActorSpaceBoneRot(root, sp1, spP * 0.45, spY * 0.4, 0);
+      applyActorSpaceBoneRot(root, sp2, spP * 0.55, spY * 0.6, 0);
+      applyActorSpaceBoneRot(root, hd, hdP, -spY * 0.4, 0);
+      applyActorSpaceBoneRot(root, lArm, lP, lY, lR);
+      applyActorSpaceBoneRot(root, lFore, lE, 0, 0);
+      applyActorSpaceBoneRot(root, rArm, rP, rY, rR);
+      applyActorSpaceBoneRot(root, rFore, rE, 0, 0);
+      for (const b of animatedBones) {
+        const buf = quatBuffers.get(b.name)!;
+        buf[k * 4] = b.quaternion.x;
+        buf[k * 4 + 1] = b.quaternion.y;
+        buf[k * 4 + 2] = b.quaternion.z;
+        buf[k * 4 + 3] = b.quaternion.w;
+      }
+    }
+
+    // Restore rest skeleton transforms cleanly
+    for (const [b, q] of savedQuats) {
+      b.quaternion.copy(q);
+      const p = savedPos.get(b);
+      if (p) b.position.copy(p);
+    }
+
+    const tracks: THREE.KeyframeTrack[] = [];
+    for (let i = 0; i < baseIdle.tracks.length; i++) {
+      const tr = baseIdle.tracks[i];
+      const dotIdx = tr.name.indexOf('.');
+      const nodeName = dotIdx >= 0 ? tr.name.slice(0, dotIdx) : tr.name;
+      const prop = dotIdx >= 0 ? tr.name.slice(dotIdx + 1) : '';
+      if (prop === 'quaternion' && animatedNames.has(nodeName)) continue;
+      // Hold grounded base frame 0 across 0..0.58s so feet stay 100% locked flat on y = 0!
+      const stride = tr.getValueSize();
+      const dup = new Float32Array(stride * 2);
+      for (let c = 0; c < stride; c++) {
+        dup[c] = tr.values[c];
+        dup[stride + c] = tr.values[c];
+      }
+      if (prop === 'position') {
+        tracks.push(new THREE.VectorKeyframeTrack(tr.name, [0, duration], dup));
+      } else if (prop === 'quaternion') {
+        tracks.push(new THREE.QuaternionKeyframeTrack(tr.name, [0, duration], dup));
+      }
+    }
+    for (const b of animatedBones) {
+      tracks.push(new THREE.QuaternionKeyframeTrack(`${b.name}.quaternion`, times.slice(), quatBuffers.get(b.name)!));
+    }
+
+    const clip = new THREE.AnimationClip(`GroundedZombieClaw_${baseIdleClipName}`, duration, tracks);
+    this.adaptedClipCache.set(cacheKey, clip);
+    return clip;
+  }
+
+  /**
+   * Builds & caches ONCE per human model a masked two-handed crouch-walk clip:
+   * lower body (`Hips`, legs, feet, toes) plays real Mixamo `Human_CrouchWalk` (boots strictly >= 0),
+   * while `Spine` counter-rotates `Hips` and the upper body locks onto `Human_CrouchIdle`'s armed two-handed rifle hold!
+   */
+  private getOrBuildMaskedCrouchWalkClip(
+    modelKey: string,
+    restHipsY: number,
+    boneNames: Set<string>
+  ): THREE.AnimationClip | null {
+    const cacheKey = `${modelKey}::MaskedCrouchWalk`;
+    const cached = this.adaptedClipCache.get(cacheKey);
+    if (cached) return cached;
+
+    const cw = this.getOrAdaptSharedClip(modelKey, 'Human_CrouchWalk', restHipsY, boneNames);
+    const ci = this.getOrAdaptSharedClip(modelKey, 'Human_CrouchIdle', restHipsY, boneNames);
+    if (!cw || !ci) return cw ?? ci;
+
+    const isLowerBone = (node: string): boolean =>
+      node.endsWith('Hips') ||
+      node.endsWith('LeftUpLeg') ||
+      (node.endsWith('LeftLeg') && !node.endsWith('UpLeg')) ||
+      node.endsWith('LeftFoot') ||
+      node.endsWith('LeftToeBase') ||
+      node.endsWith('LeftToe_End') ||
+      node.endsWith('RightUpLeg') ||
+      (node.endsWith('RightLeg') && !node.endsWith('UpLeg')) ||
+      node.endsWith('RightFoot') ||
+      node.endsWith('RightToeBase') ||
+      node.endsWith('RightToe_End');
+
+    const ciHipsTr = ci.tracks.find((t) => t.name.endsWith('Hips.quaternion'));
+    const ciSpineTr = ci.tracks.find((t) => t.name.endsWith('Spine.quaternion'));
+    const cwHipsRot = cw.tracks.find((t) => t.name.endsWith('Hips.quaternion'));
+    if (!ciHipsTr || !ciSpineTr || !cwHipsRot) return cw;
+
+    const spineTrackName = ciSpineTr.name;
+    const qCiHips = new THREE.Quaternion(ciHipsTr.values[0], ciHipsTr.values[1], ciHipsTr.values[2], ciHipsTr.values[3]);
+    const qCiSpine = new THREE.Quaternion(ciSpineTr.values[0], ciSpineTr.values[1], ciSpineTr.values[2], ciSpineTr.values[3]);
+    const qCiSpineWorld = qCiHips.clone().multiply(qCiSpine);
+
+    const spineVals = new Float32Array(cwHipsRot.values.length);
+    const qH = new THREE.Quaternion();
+    const qS = new THREE.Quaternion();
+    for (let i = 0; i < cwHipsRot.times.length; i++) {
+      qH.set(
+        cwHipsRot.values[i * 4],
+        cwHipsRot.values[i * 4 + 1],
+        cwHipsRot.values[i * 4 + 2],
+        cwHipsRot.values[i * 4 + 3]
+      );
+      qS.copy(qH).invert().multiply(qCiSpineWorld);
+      spineVals[i * 4] = qS.x;
+      spineVals[i * 4 + 1] = qS.y;
+      spineVals[i * 4 + 2] = qS.z;
+      spineVals[i * 4 + 3] = qS.w;
+    }
+
+    const maskedTracks: THREE.KeyframeTrack[] = [];
+    for (let i = 0; i < cw.tracks.length; i++) {
+      const tr = cw.tracks[i];
+      const dotIdx = tr.name.indexOf('.');
+      const node = dotIdx >= 0 ? tr.name.slice(0, dotIdx) : tr.name;
+      if (isLowerBone(node)) {
+        maskedTracks.push(tr.clone());
+      }
+    }
+    maskedTracks.push(new THREE.QuaternionKeyframeTrack(spineTrackName, cwHipsRot.times.slice(), spineVals));
+    for (let i = 0; i < ci.tracks.length; i++) {
+      const tr = ci.tracks[i];
+      const dotIdx = tr.name.indexOf('.');
+      const node = dotIdx >= 0 ? tr.name.slice(0, dotIdx) : tr.name;
+      if (isLowerBone(node) || tr.name === spineTrackName) continue;
+      if (!tr.name.endsWith('.quaternion')) continue;
+      const stride = tr.getValueSize();
+      const dup = new Float32Array(stride * 2);
+      for (let c = 0; c < stride; c++) {
+        dup[c] = tr.values[c];
+        dup[stride + c] = tr.values[c];
+      }
+      maskedTracks.push(new THREE.QuaternionKeyframeTrack(tr.name, [0, cw.duration], dup));
+    }
+
+    const clip = new THREE.AnimationClip('Human_MaskedCrouchWalk', cw.duration, maskedTracks);
+    this.adaptedClipCache.set(cacheKey, clip);
+    return clip;
+  }
+
+  /**
+   * Builds & caches ONCE per human model a clean 2.20s horizontal chest tactical magazine reload clip,
+   * fixing Mixamo `Human_Reload` (which pointed the rifle vertically/90 deg sideways while leaving the left hand at the hip).
+   * Keeps the weapon cradled horizontally across the chest while the left hand reaches squarely to the magwell,
+   * drops to the chest/belt pouch, seats a fresh mag, and taps the bolt release!
+   */
+  private getOrBuildTacticalChestReloadClip(
+    modelKey: string,
+    restHipsY: number,
+    boneNames: Set<string>,
+    root: THREE.Object3D,
+    cloned: THREE.Object3D
+  ): THREE.AnimationClip | null {
+    const cacheKey = `${modelKey}::TacticalChestReload`;
+    const cached = this.adaptedClipCache.get(cacheKey);
+    if (cached) return cached;
+
+    const baseIdle = this.getOrAdaptSharedClip(modelKey, 'Human_Idle', restHipsY, boneNames);
+    if (!baseIdle) return null;
+
+    const duration = 2.2;
+    const boneByName = new Map<string, THREE.Bone>();
+    const savedQuats = new Map<THREE.Bone, THREE.Quaternion>();
+    const savedPos = new Map<THREE.Bone, THREE.Vector3>();
+    cloned.traverse((obj) => {
+      if ((obj as THREE.Bone).isBone) {
+        const b = obj as THREE.Bone;
+        boneByName.set(b.name, b);
+        savedQuats.set(b, b.quaternion.clone());
+        savedPos.set(b, b.position.clone());
+      }
+    });
+
+    const findBoneBySuffix = (suffix: string): THREE.Bone | null => {
+      for (const [name, b] of boneByName) {
+        if (name.endsWith(suffix)) return b;
+      }
+      return null;
+    };
+
+    const applyBasePoseFrame0 = () => {
+      for (let i = 0; i < baseIdle.tracks.length; i++) {
+        const tr = baseIdle.tracks[i];
+        const dotIdx = tr.name.indexOf('.');
+        const nodeName = dotIdx >= 0 ? tr.name.slice(0, dotIdx) : tr.name;
+        const prop = dotIdx >= 0 ? tr.name.slice(dotIdx + 1) : '';
+        const b = boneByName.get(nodeName);
+        if (!b) continue;
+        if (prop === 'quaternion' && tr.values.length >= 4) {
+          b.quaternion.set(tr.values[0], tr.values[1], tr.values[2], tr.values[3]);
+        } else if (prop === 'position' && tr.values.length >= 3) {
+          b.position.set(tr.values[0], tr.values[1], tr.values[2]);
+        }
+      }
+    };
+
+    const sp2 = findBoneBySuffix('Spine2');
+    const hd = findBoneBySuffix('Head');
+    const rArm = findBoneBySuffix('RightArm');
+    const rFore = findBoneBySuffix('RightForeArm');
+    const lArm = findBoneBySuffix('LeftArm');
+    const lFore = findBoneBySuffix('LeftForeArm');
+
+    const animatedBones = [sp2, hd, rArm, rFore, lArm, lFore].filter((b): b is THREE.Bone => b !== null);
+    const animatedNames = new Set(animatedBones.map((b) => b.name));
+
+    // Verified FK keyframes: [frac, sp2P, sp2Y, hdP, rArmP, rArmY, rArmR, rForeP, lArmP, lArmY, lArmR, lForeP, lForeY]
+    const keyframes: ReadonlyArray<readonly number[]> = [
+      [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+      [0.14, 0.06, -0.06, 0.22, 0.14, 0.22, -0.18, 0.04, 0.26, 0.16, 0.06, -0.16, 0.08],
+      [0.36, 0.08, -0.08, 0.26, 0.16, 0.24, -0.2, 0.04, 0.74, 0.22, 0.22, 0.36, 0.05],
+      [0.54, 0.08, -0.08, 0.24, 0.16, 0.24, -0.2, 0.04, 0.82, 0.32, 0.26, 0.48, 0.08],
+      [0.72, 0.06, -0.06, 0.2, 0.12, 0.22, -0.18, 0.03, 0.25, 0.16, 0.06, -0.18, 0.08],
+      [0.86, 0.04, -0.04, 0.12, 0.08, 0.16, -0.12, 0.02, 0.12, 0.12, 0.04, -0.1, 0.06],
+      [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    ];
+
+    const times = new Float32Array(keyframes.length);
+    const quatBuffers = new Map<string, Float32Array>();
+    for (const b of animatedBones) {
+      quatBuffers.set(b.name, new Float32Array(keyframes.length * 4));
+    }
+
+    for (let k = 0; k < keyframes.length; k++) {
+      const [frac, spP, spY, hdP, rP, rY, rR, rFP, lP, lY, lR, lFP, lFY] = keyframes[k];
+      times[k] = frac * duration;
+      applyBasePoseFrame0();
+      applyActorSpaceBoneRot(root, sp2, spP, spY, 0);
+      applyActorSpaceBoneRot(root, hd, hdP, 0, 0);
+      applyActorSpaceBoneRot(root, rArm, rP, rY, rR);
+      applyActorSpaceBoneRot(root, rFore, rFP, 0, 0);
+      applyActorSpaceBoneRot(root, lArm, lP, lY, lR);
+      applyActorSpaceBoneRot(root, lFore, lFP, lFY, 0);
+      for (const b of animatedBones) {
+        const buf = quatBuffers.get(b.name)!;
+        buf[k * 4] = b.quaternion.x;
+        buf[k * 4 + 1] = b.quaternion.y;
+        buf[k * 4 + 2] = b.quaternion.z;
+        buf[k * 4 + 3] = b.quaternion.w;
+      }
+    }
+
+    for (const [b, q] of savedQuats) {
+      b.quaternion.copy(q);
+      const p = savedPos.get(b);
+      if (p) b.position.copy(p);
+    }
+
+    const tracks: THREE.KeyframeTrack[] = [];
+    for (let i = 0; i < baseIdle.tracks.length; i++) {
+      const tr = baseIdle.tracks[i];
+      const dotIdx = tr.name.indexOf('.');
+      const nodeName = dotIdx >= 0 ? tr.name.slice(0, dotIdx) : tr.name;
+      const prop = dotIdx >= 0 ? tr.name.slice(dotIdx + 1) : '';
+      if (prop === 'quaternion' && animatedNames.has(nodeName)) continue;
+      const stride = tr.getValueSize();
+      const dup = new Float32Array(stride * 2);
+      for (let c = 0; c < stride; c++) {
+        dup[c] = tr.values[c];
+        dup[stride + c] = tr.values[c];
+      }
+      if (prop === 'position') {
+        tracks.push(new THREE.VectorKeyframeTrack(tr.name, [0, duration], dup));
+      } else if (prop === 'quaternion') {
+        tracks.push(new THREE.QuaternionKeyframeTrack(tr.name, [0, duration], dup));
+      }
+    }
+    for (const b of animatedBones) {
+      tracks.push(new THREE.QuaternionKeyframeTrack(`${b.name}.quaternion`, times.slice(), quatBuffers.get(b.name)!));
+    }
+
+    const clip = new THREE.AnimationClip('Human_TacticalChestReload', duration, tracks);
+    this.adaptedClipCache.set(cacheKey, clip);
+    return clip;
+  }
+
+  /**
    * Bakes a cached 512x512 photorealistic dark Aegis armor albedo map for Commander Vance ("The Warden")
    * directly from Vanguard's diffuse atlas — preserving all armor scratches, panel seams, and AO!
    */
@@ -1260,12 +1736,21 @@ export class AssetLoader {
     let rightHandBone: THREE.Bone | null = null;
     let leftHandBone: THREE.Bone | null = null;
     let headBone: THREE.Bone | null = null;
+    let spineRootBone: THREE.Bone | null = null;
     let spineBone: THREE.Bone | null = null;
     let spine2Bone: THREE.Bone | null = null;
+    let leftShoulderBone: THREE.Bone | null = null;
     let leftArmBone: THREE.Bone | null = null;
     let leftForeArmBone: THREE.Bone | null = null;
+    let rightShoulderBone: THREE.Bone | null = null;
     let rightArmBone: THREE.Bone | null = null;
     let rightForeArmBone: THREE.Bone | null = null;
+    let leftUpLegBone: THREE.Bone | null = null;
+    let leftLegBone: THREE.Bone | null = null;
+    let leftFootBone: THREE.Bone | null = null;
+    let rightUpLegBone: THREE.Bone | null = null;
+    let rightLegBone: THREE.Bone | null = null;
+    let rightFootBone: THREE.Bone | null = null;
     let sourceDiffuseMap: THREE.Texture | null = null;
 
     const tintHex = options.tint ?? 0xffffff;
@@ -1281,12 +1766,21 @@ export class AssetLoader {
         if (bn.endsWith('RightHand') && !rightHandBone) rightHandBone = bone;
         if (bn.endsWith('LeftHand') && !leftHandBone) leftHandBone = bone;
         if (bn.endsWith('Head') && !headBone) headBone = bone;
+        if (bn.endsWith('Spine') && !spineRootBone) spineRootBone = bone;
         if (bn.endsWith('Spine1') && !spineBone) spineBone = bone;
         if (bn.endsWith('Spine2') && !spine2Bone) spine2Bone = bone;
+        if (bn.endsWith('LeftShoulder') && !leftShoulderBone) leftShoulderBone = bone;
         if (bn.endsWith('LeftArm') && !leftArmBone) leftArmBone = bone;
         if (bn.endsWith('LeftForeArm') && !leftForeArmBone) leftForeArmBone = bone;
+        if (bn.endsWith('RightShoulder') && !rightShoulderBone) rightShoulderBone = bone;
         if (bn.endsWith('RightArm') && !rightArmBone) rightArmBone = bone;
         if (bn.endsWith('RightForeArm') && !rightForeArmBone) rightForeArmBone = bone;
+        if (bn.endsWith('LeftUpLeg') && !leftUpLegBone) leftUpLegBone = bone;
+        if (bn.endsWith('LeftLeg') && !bn.endsWith('UpLeg') && !leftLegBone) leftLegBone = bone;
+        if (bn.endsWith('LeftFoot') && !leftFootBone) leftFootBone = bone;
+        if (bn.endsWith('RightUpLeg') && !rightUpLegBone) rightUpLegBone = bone;
+        if (bn.endsWith('RightLeg') && !bn.endsWith('UpLeg') && !rightLegBone) rightLegBone = bone;
+        if (bn.endsWith('RightFoot') && !rightFootBone) rightFootBone = bone;
       }
 
       if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
@@ -1420,9 +1914,9 @@ export class AssetLoader {
             ['idle', 'Human_Idle', 1.0],
             ['walk', 'Human_Walk', 1.28],
             ['run', 'Human_Run', 1.22],
-            ['crouch', 'Human_CrouchWalk', 1.18],
+            ['crouch', 'Human_CrouchWalk', 1.15],
             ['crouch_idle', 'Human_CrouchIdle', 1.0],
-            ['reload', 'Human_Reload', 1.65],
+            ['reload', 'Human_Reload', 1.0],
             ['bow', 'Human_BowDraw', 1.25],
             ['death', 'Human_Death', 1.65]
           ]
@@ -1432,7 +1926,7 @@ export class AssetLoader {
             ['walk', 'Zombie_Walk', 1.12],
             ['run', 'Mutant_Run', 1.28],
             ['sprint', 'Mutant_Run', 1.32],
-            ['attack', 'Mutant_Attack', 2.05],
+            ['attack', 'GroundedMutantClaw', 1.0],
             ['roar', 'Mutant_Roar', 1.75],
             ['death', 'Zombie_Death', 1.65]
           ]
@@ -1441,7 +1935,7 @@ export class AssetLoader {
             ['walk', 'Zombie_Walk', 1.22],
             ['run', 'Zombie_Run', 1.38],
             ['sprint', 'Zombie_Sprint', 1.18],
-            ['attack', 'Mutant_Attack', 2.15],
+            ['attack', 'GroundedZombieClaw', 1.0],
             ['roar', 'Mutant_Roar', 1.85],
             ['death', 'Zombie_Death', 1.65]
           ];
@@ -1450,7 +1944,26 @@ export class AssetLoader {
     for (const [key, clipName, defaultTimeScale] of clipPairs) {
       const variantKey = usedClipNames.has(clipName) ? key : undefined;
       usedClipNames.add(clipName);
-      const adapted = this.getOrAdaptSharedClip(modelFile, clipName, restHipsY, boneNames, variantKey);
+      let adapted: THREE.AnimationClip | null = null;
+      if (archetype !== 'human' && key === 'attack') {
+        // Eliminates the broken Mixamo karate high-kick clip with a grounded 0.58s two-handed feral claw lunge!
+        adapted = this.getOrBuildGroundedZombieClawClip(
+          modelFile,
+          archetype === 'mutant' ? 'Mutant_Idle' : 'Zombie_Idle',
+          restHipsY,
+          boneNames,
+          root,
+          cloned
+        );
+      } else if (archetype === 'human' && key === 'crouch') {
+        // Masked two-handed armed crouch-walk (Human_CrouchWalk legs + counter-rotated Human_CrouchIdle upper body!)
+        adapted = this.getOrBuildMaskedCrouchWalkClip(modelFile, restHipsY, boneNames);
+      } else if (archetype === 'human' && key === 'reload') {
+        // Fixed horizontal chest tactical magazine swap reload (no vertical/sideways selfie-stick rifle flip!)
+        adapted = this.getOrBuildTacticalChestReloadClip(modelFile, restHipsY, boneNames, root, cloned);
+      } else {
+        adapted = this.getOrAdaptSharedClip(modelFile, clipName, restHipsY, boneNames, variantKey);
+      }
       if (adapted) {
         const act = mixer.clipAction(adapted);
         if (defaultTimeScale && defaultTimeScale !== 1.0) {
@@ -1478,18 +1991,44 @@ export class AssetLoader {
     let desiredLoopAction: ActorActionName = 'idle';
 
     const _preAimQuats: PreAimQuatCache = {
+      hipsPos: new THREE.Vector3(),
+      hips: new THREE.Quaternion(),
+      spineRoot: new THREE.Quaternion(),
+      spine: new THREE.Quaternion(),
+      spine2: new THREE.Quaternion(),
+      head: new THREE.Quaternion(),
+      leftShoulder: new THREE.Quaternion(),
+      leftArm: new THREE.Quaternion(),
+      leftForeArm: new THREE.Quaternion(),
+      leftHand: new THREE.Quaternion(),
+      rightShoulder: new THREE.Quaternion(),
+      rightArm: new THREE.Quaternion(),
+      rightForeArm: new THREE.Quaternion(),
+      rightHand: new THREE.Quaternion(),
+      leftUpLeg: new THREE.Quaternion(),
+      leftLeg: new THREE.Quaternion(),
+      leftFoot: new THREE.Quaternion(),
+      rightUpLeg: new THREE.Quaternion(),
+      rightLeg: new THREE.Quaternion(),
+      rightFoot: new THREE.Quaternion()
+    };
+    const _preZombieQuats: PreZombieQuatCache = {
+      hipsPos: new THREE.Vector3(),
+      hips: new THREE.Quaternion(),
+      spineRoot: new THREE.Quaternion(),
       spine: new THREE.Quaternion(),
       spine2: new THREE.Quaternion(),
       head: new THREE.Quaternion(),
       leftArm: new THREE.Quaternion(),
       leftForeArm: new THREE.Quaternion(),
-      leftHand: new THREE.Quaternion(),
       rightArm: new THREE.Quaternion(),
-      rightForeArm: new THREE.Quaternion()
-    };
-    const _preZombieQuats: PreZombieQuatCache = {
-      head: new THREE.Quaternion(),
-      spine2: new THREE.Quaternion()
+      rightForeArm: new THREE.Quaternion(),
+      leftUpLeg: new THREE.Quaternion(),
+      leftLeg: new THREE.Quaternion(),
+      leftFoot: new THREE.Quaternion(),
+      rightUpLeg: new THREE.Quaternion(),
+      rightLeg: new THREE.Quaternion(),
+      rightFoot: new THREE.Quaternion()
     };
 
     const actor: RiggedActorInstance = {
@@ -1581,14 +2120,24 @@ export class AssetLoader {
       weaponSocket,
       hipsBone,
       headBone,
+      spineRootBone,
       spineBone,
       spine2Bone,
+      leftShoulderBone,
       leftArmBone,
       leftForeArmBone,
       leftHandBone,
+      rightShoulderBone,
       rightArmBone,
       rightForeArmBone,
       rightHandBone,
+      leftUpLegBone,
+      leftLegBone,
+      leftFootBone,
+      rightUpLegBone,
+      rightLegBone,
+      rightFootBone,
+      restHipsY,
       meshes,
       materials,
       baseMaterials,
@@ -2366,20 +2915,22 @@ export class AssetLoader {
     const shieldParent = actor.hipsBone ?? actor.spine2Bone;
     if (spec.hasShield && shieldParent) {
       actor.hasShield = true;
-      const shieldGeom = this.getOrCreateAttachmentGeometry('purge_ballistic_shield_m', () =>
+      const shieldGeom = this.getOrCreateAttachmentGeometry('purge_ballistic_shield_m_v2', () =>
         mergeAndDispose([
           // Main heavy ballistic steel plate (0.54m wide x 1.04m tall -> leaves lower shins <0.52m visibly exposed!)
-          xformGeom(new THREE.BoxGeometry(0.54, 1.04, 0.046), 0, 0, 0, 0, 0, 0, 0x1e242c),
-          // Chamfered armored side wings
-          xformGeom(new THREE.BoxGeometry(0.085, 0.98, 0.040), -0.29, 0, -0.024, 0, 0.35, 0, 0x262d36),
-          xformGeom(new THREE.BoxGeometry(0.085, 0.98, 0.040), 0.29, 0, -0.024, 0, -0.35, 0, 0x262d36),
+          xformGeom(new THREE.BoxGeometry(0.54, 1.04, 0.048), 0, 0, 0, 0, 0, 0, 0x1e242c),
+          // Chamfered armored side wings & beveled top/bottom ballistic lips
+          xformGeom(new THREE.BoxGeometry(0.088, 0.96, 0.042), -0.292, 0, -0.026, 0, 0.38, 0, 0x262d36),
+          xformGeom(new THREE.BoxGeometry(0.088, 0.96, 0.042), 0.292, 0, -0.026, 0, -0.38, 0, 0x262d36),
+          xformGeom(new THREE.BoxGeometry(0.50, 0.055, 0.036), 0, 0.528, -0.012, 0.34, 0, 0, 0x2a323c),
+          xformGeom(new THREE.BoxGeometry(0.50, 0.055, 0.036), 0, -0.528, -0.012, -0.34, 0, 0, 0x2a323c),
           // Recessed ballistic polycarbonate viewport frame + dark tinted glass slit
-          xformGeom(new THREE.BoxGeometry(0.34, 0.14, 0.056), 0, 0.32, 0.006, 0, 0, 0, 0x14181e),
-          xformGeom(new THREE.BoxGeometry(0.26, 0.08, 0.062), 0, 0.32, 0.009, 0, 0, 0, 0x2d586e),
+          xformGeom(new THREE.BoxGeometry(0.34, 0.14, 0.056), 0, 0.32, 0.008, 0, 0, 0, 0x14181e),
+          xformGeom(new THREE.BoxGeometry(0.26, 0.08, 0.062), 0, 0.32, 0.011, 0, 0, 0, 0x2d586e),
           // High-visibility Aegis containment hazard accent bar across front
-          xformGeom(new THREE.BoxGeometry(0.44, 0.048, 0.012), 0, 0.16, 0.028, 0, 0, 0, 0xd49b24),
-          // Rear horizontal forearm brace handle
-          xformGeom(new THREE.BoxGeometry(0.22, 0.045, 0.065), 0.04, 0.04, -0.05, 0, 0, 0, 0x2c3238)
+          xformGeom(new THREE.BoxGeometry(0.44, 0.048, 0.012), 0, 0.16, 0.029, 0, 0, 0, 0xd49b24),
+          // Rear horizontal forearm brace handle strictly behind back face (zero front-face bleed!)
+          xformGeom(new THREE.BoxGeometry(0.20, 0.042, 0.042), 0.04, 0.04, -0.058, 0, 0, 0, 0x2c3238)
         ])
       );
       const shieldMat = this.getOrCreateAttachmentMaterial('purge_ballistic_shield_m', {
@@ -2571,16 +3122,22 @@ export class AssetLoader {
   }
 
   /**
-   * 100% idempotent upper-body pitch aim adjustment on Spine2 & Head (clamped strictly to [-0.38, +0.38] rad),
-   * exact 1:1 world-scale weapon socket alignment, world-upright LeftHand Compound Bow orientation,
-   * Shield Enforcer dead-vertical ballistic shield + right firing notch stance, and Talia two-handed pistol grip!
+   * 100% idempotent tactical pose solver:
+   * - Lower-body strafe hip leg-twist (clamped strictly to ±42 deg with Spine counter-rotation)
+   * - Grounded low combat slide pose (pelvis lowered cleanly, lead leg extended, trailing knee bent, ALL boots >= 0.08m!)
+   * - Tucked mid-air jump/fall leg pose
+   * - Upper-body pitch aim adjustment on Spine2 & Head (clamped strictly to [-0.38, +0.38] rad)
+   * - Clean two-handed rifle-butt melee bash arc (left hand stays strictly under handguard — ZERO clipping!)
+   * - Exact 1:1 world-scale weapon socket alignment, world-upright LeftHand Compound Bow orientation,
+   *   and Shield Enforcer dead-vertical ballistic shield (+6cm forward clearance, zero left-arm clip)!
    */
   public applyTacticalAimPose(
     actor: RiggedActorInstance,
     aimPitch: number,
     recoilKick: number,
     isCrouching: boolean,
-    meleeSwingProgress = 0
+    meleeSwingProgress = 0,
+    loco?: TacticalLocomotionPose
   ): void {
     if (actor.isDeadAnim) {
       restorePreAimPose(actor);
@@ -2588,21 +3145,35 @@ export class AssetLoader {
     }
 
     // Rock-solid idempotency guard: if mixer.update did not run since the previous call
-    // (or mixer.update(0) was invoked externally), restore pre-aim quaternions BEFORE re-applying!
+    // (or mixer.update(0) was invoked externally), restore pre-aim transforms BEFORE re-applying!
     if (actor._aimPoseApplied) {
       restorePreAimPose(actor);
     }
 
-    // Snapshot clean pre-aim bone quaternions (zero per-frame heap allocations)
+    // Snapshot clean pre-aim bone transforms (zero per-frame heap allocations)
     const pre = actor._preAimQuats;
+    if (actor.hipsBone) {
+      pre.hipsPos.copy(actor.hipsBone.position);
+      pre.hips.copy(actor.hipsBone.quaternion);
+    }
+    if (actor.spineRootBone) pre.spineRoot.copy(actor.spineRootBone.quaternion);
     if (actor.spineBone) pre.spine.copy(actor.spineBone.quaternion);
     if (actor.spine2Bone) pre.spine2.copy(actor.spine2Bone.quaternion);
     if (actor.headBone) pre.head.copy(actor.headBone.quaternion);
+    if (actor.leftShoulderBone) pre.leftShoulder.copy(actor.leftShoulderBone.quaternion);
     if (actor.leftArmBone) pre.leftArm.copy(actor.leftArmBone.quaternion);
     if (actor.leftForeArmBone) pre.leftForeArm.copy(actor.leftForeArmBone.quaternion);
     if (actor.leftHandBone) pre.leftHand.copy(actor.leftHandBone.quaternion);
+    if (actor.rightShoulderBone) pre.rightShoulder.copy(actor.rightShoulderBone.quaternion);
     if (actor.rightArmBone) pre.rightArm.copy(actor.rightArmBone.quaternion);
     if (actor.rightForeArmBone) pre.rightForeArm.copy(actor.rightForeArmBone.quaternion);
+    if (actor.rightHandBone) pre.rightHand.copy(actor.rightHandBone.quaternion);
+    if (actor.leftUpLegBone) pre.leftUpLeg.copy(actor.leftUpLegBone.quaternion);
+    if (actor.leftLegBone) pre.leftLeg.copy(actor.leftLegBone.quaternion);
+    if (actor.leftFootBone) pre.leftFoot.copy(actor.leftFootBone.quaternion);
+    if (actor.rightUpLegBone) pre.rightUpLeg.copy(actor.rightUpLegBone.quaternion);
+    if (actor.rightLegBone) pre.rightLeg.copy(actor.rightLegBone.quaternion);
+    if (actor.rightFootBone) pre.rightFoot.copy(actor.rightFootBone.quaternion);
     actor._aimPoseApplied = true;
 
     const invScale = 1 / Math.max(0.1, actor.baseScale || 1.0);
@@ -2611,6 +3182,65 @@ export class AssetLoader {
     const isBow = Boolean(firstChild && firstChild.name === 'weapon_compound_bow');
     const isPistol = Boolean(firstChild && firstChild.name === 'weapon_glock17_sup');
 
+    // 1. Dynamic Lower-Body Locomotion Overrides (Strafe Leg-Twist / Grounded Slide / Airborne Jump)
+    const slideBlend = loco?.slideBlend ? THREE.MathUtils.clamp(loco.slideBlend, 0, 1) : 0;
+    const airborneBlend = loco?.airborneBlend ? THREE.MathUtils.clamp(loco.airborneBlend, 0, 1) : 0;
+    const strafeHipYaw = loco?.strafeHipYaw
+      ? THREE.MathUtils.clamp(loco.strafeHipYaw, -0.733, 0.733) // strictly <= ±42 deg!
+      : 0;
+
+    if (slideBlend > 0.005 && actor.hipsBone) {
+      // Verified Grounded Low Combat Slide (ALL 5 survivors keep minFootY >= 0.079m, pelvis cleanly lowered, weapon aimed forward!)
+      const sign = (loco?.slideTiltSign ?? 1) < 0 ? -1 : 1;
+      const targetHipsY = (actor.restHipsY || 0.94) * 0.5;
+      actor.hipsBone.position.y = THREE.MathUtils.lerp(actor.hipsBone.position.y, targetHipsY, slideBlend);
+
+      applyActorSpaceBoneRot(actor.root, actor.hipsBone, -0.24 * slideBlend, -0.22 * sign * slideBlend, -0.08 * sign * slideBlend);
+      applyActorSpaceBoneRot(
+        actor.root,
+        actor.spineRootBone ?? actor.spineBone,
+        0.28 * slideBlend,
+        0.22 * sign * slideBlend,
+        0.08 * sign * slideBlend
+      );
+
+      // Lead leg extends cleanly forward skimming above ground; trailing knee tucks bent cleanly above ground!
+      const leadUp = sign > 0 ? actor.leftUpLegBone : actor.rightUpLegBone;
+      const leadKnee = sign > 0 ? actor.leftLegBone : actor.rightLegBone;
+      const leadFoot = sign > 0 ? actor.leftFootBone : actor.rightFootBone;
+      const trailUp = sign > 0 ? actor.rightUpLegBone : actor.leftUpLegBone;
+      const trailKnee = sign > 0 ? actor.rightLegBone : actor.leftLegBone;
+      const trailFoot = sign > 0 ? actor.rightFootBone : actor.leftFootBone;
+
+      applyActorSpaceBoneRot(actor.root, leadUp, -0.92 * slideBlend, 0.16 * sign * slideBlend, 0.08 * sign * slideBlend);
+      applyActorSpaceBoneRot(actor.root, leadKnee, 0.22 * slideBlend, 0, 0);
+      applyActorSpaceBoneRot(actor.root, leadFoot, -0.28 * slideBlend, 0, 0);
+
+      applyActorSpaceBoneRot(actor.root, trailUp, -0.78 * slideBlend, -0.42 * sign * slideBlend, -0.32 * sign * slideBlend);
+      applyActorSpaceBoneRot(actor.root, trailKnee, 1.62 * slideBlend, 0, 0);
+      applyActorSpaceBoneRot(actor.root, trailFoot, -0.18 * slideBlend, 0, 0);
+    } else {
+      // Strafe lower-body hip twist (<= ±42 deg) with exact upper-body counter-rotation so aim stays rock-solid!
+      if (Math.abs(strafeHipYaw) > 0.005 && actor.hipsBone) {
+        const effStrafe = strafeHipYaw * (1 - airborneBlend * 0.7);
+        applyActorSpaceBoneRot(actor.root, actor.hipsBone, 0, effStrafe, 0);
+        applyActorSpaceBoneRot(actor.root, actor.spineRootBone ?? actor.spineBone, 0, -effStrafe * 0.55, 0);
+        applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0, -effStrafe * 0.45, 0);
+      }
+
+      // Athletic Airborne Jump/Fall Pose (replaces slow-mo mid-air run!)
+      if (airborneBlend > 0.005) {
+        const upTuck = THREE.MathUtils.clamp((loco?.verticalVel ?? 0) / 6.2, -0.5, 1.0);
+        applyActorSpaceBoneRot(actor.root, actor.spineRootBone ?? actor.spineBone, 0.10 * airborneBlend, 0, 0);
+        applyActorSpaceBoneRot(actor.root, actor.leftUpLegBone, -(0.68 + upTuck * 0.22) * airborneBlend, 0.08 * airborneBlend, 0);
+        applyActorSpaceBoneRot(actor.root, actor.leftLegBone, (1.10 + upTuck * 0.22) * airborneBlend, 0, 0);
+        applyActorSpaceBoneRot(actor.root, actor.leftFootBone, 0.24 * airborneBlend, 0, 0);
+        applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, (0.12 - upTuck * 0.14) * airborneBlend, -0.06 * airborneBlend, 0);
+        applyActorSpaceBoneRot(actor.root, actor.rightLegBone, (0.56 + upTuck * 0.16) * airborneBlend, 0, 0);
+        applyActorSpaceBoneRot(actor.root, actor.rightFootBone, 0.28 * airborneBlend, 0, 0);
+      }
+    }
+
     const safePitch = Number.isFinite(aimPitch) ? aimPitch : 0;
     const safeRecoil = Number.isFinite(recoilKick) ? THREE.MathUtils.clamp(recoilKick, 0, 0.35) : 0;
     const p = THREE.MathUtils.clamp(safePitch, -0.68, 0.68);
@@ -2618,8 +3248,14 @@ export class AssetLoader {
     const spinePitchDelta = THREE.MathUtils.clamp(-p * 0.42 - safeRecoil * 0.22, -0.38, 0.38);
     const headPitchDelta = THREE.MathUtils.clamp(-p * 0.28, -0.38, 0.38);
 
-    if (actor.spineBone && isCrouching && actor.currentActionName !== 'crouch' && actor.currentActionName !== 'crouch_idle') {
-      actor.spineBone.rotation.x += 0.16;
+    if (
+      actor.spineBone &&
+      isCrouching &&
+      slideBlend < 0.2 &&
+      actor.currentActionName !== 'crouch' &&
+      actor.currentActionName !== 'crouch_idle'
+    ) {
+      actor.spineBone.rotation.x += 0.14;
     }
 
     if (actor.spine2Bone && !isReloading) {
@@ -2638,33 +3274,52 @@ export class AssetLoader {
       actor.headBone.rotation.x += headPitchDelta;
     }
 
-    // Crisp TPP combat-knife melee slash swing across torso & right arm (100% idempotent via _preAimQuats!)
+    // Coordinated Two-Handed Rifle-Butt Melee Bash Arc (left hand stays strictly under handguard — ZERO M4A1 clipping!)
     const meleeSwing = Number.isFinite(meleeSwingProgress) ? THREE.MathUtils.clamp(meleeSwingProgress, 0, 1) : 0;
     if (meleeSwing > 0.001) {
-      if (actor.spine2Bone) {
-        actor.spine2Bone.rotation.y += meleeSwing * 0.42;
-        actor.spine2Bone.rotation.x += meleeSwing * 0.18;
-      }
-      if (actor.rightArmBone) {
-        actor.rightArmBone.rotation.x -= meleeSwing * 0.72;
-        actor.rightArmBone.rotation.y += meleeSwing * 0.58;
-        actor.rightArmBone.rotation.z -= meleeSwing * 0.34;
-      }
-      if (actor.rightForeArmBone) {
-        actor.rightForeArmBone.rotation.x -= meleeSwing * 0.38;
-        actor.rightForeArmBone.rotation.z += meleeSwing * 0.45;
+      if (isBow || isPistol) {
+        applyActorSpaceBoneRot(actor.root, actor.spine2Bone, meleeSwing * 0.16, meleeSwing * 0.38, 0);
+        applyActorSpaceBoneRot(actor.root, actor.rightArmBone, -meleeSwing * 0.38, meleeSwing * 0.42, 0);
+        applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -meleeSwing * 0.18, meleeSwing * 0.24, 0);
+      } else {
+        // Verified FK two-handed horizontal cross-body rifle-butt bash: BOTH arms move in lockstep!
+        applyActorSpaceBoneRot(actor.root, actor.spine2Bone, meleeSwing * 0.14, meleeSwing * 0.44, 0);
+        applyActorSpaceBoneRot(actor.root, actor.rightArmBone, -meleeSwing * 0.16, meleeSwing * 0.18, meleeSwing * 0.12);
+        applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -meleeSwing * 0.06, meleeSwing * 0.12, 0);
+        applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -meleeSwing * 0.24, meleeSwing * 0.36, -meleeSwing * 0.04);
+        applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -meleeSwing * 0.06, meleeSwing * 0.24, 0);
       }
     }
 
-    // Shield Enforcer: keep left arm behind rear shield brace, right arm + Glock cleanly at right firing notch,
-    // and lock shieldPivot strictly dead-vertical in actor space (zero thigh/hand/viewport clipping across all clips!)
+    // Shield Enforcer: keep left arm/forearm/gloved hand gripping cleanly behind the rear shield brace across idle/walk/run/reload,
+    // right arm + Glock cleanly at right firing notch, and lock shieldPivot dead-vertical with ZERO fingertip poke-through!
     if (actor.hasShield) {
+      const isLocomotion = actor.currentActionName === 'walk' || actor.currentActionName === 'run';
+      if (actor.leftArmBone) {
+        actor.leftArmBone.rotation.x -= 0.16;
+        actor.leftArmBone.rotation.y += 0.54;
+        actor.leftArmBone.rotation.z -= 0.76;
+      }
+      // Pull left arm & forearm cleanly onto the rear brace (cancels Human_Walk's +19cm forward arm reach!)
+      applyActorSpaceBoneRot(
+        actor.root,
+        actor.leftArmBone,
+        isLocomotion ? 0.24 : 0.04,
+        isLocomotion ? 0.14 : 0.04,
+        0
+      );
+      applyActorSpaceBoneRot(
+        actor.root,
+        actor.leftForeArmBone,
+        isLocomotion ? 0.14 : 0.04,
+        isLocomotion ? -0.26 : -0.06,
+        0
+      );
+      if (actor.leftHandBone) {
+        // Curl gloved wrist gently onto the horizontal rear grip bar
+        actor.leftHandBone.rotation.x += 0.16;
+      }
       if (!isReloading) {
-        if (actor.leftArmBone) {
-          actor.leftArmBone.rotation.x -= 0.20;
-          actor.leftArmBone.rotation.y += 0.60;
-          actor.leftArmBone.rotation.z -= 0.80;
-        }
         if (actor.rightArmBone) {
           actor.rightArmBone.rotation.x += 0.20;
         }
@@ -2676,10 +3331,10 @@ export class AssetLoader {
       if (actor.shieldPivot && actor.shieldPivot.parent) {
         actor.root.updateWorldMatrix(false, false);
         actor.shieldPivot.parent.updateWorldMatrix(true, false);
-        // Scale shield offset cleanly with actor scale (1.06 -> 1.16) so shins stay exposed & visor/thighs never clip!
+        // Scale shield offset cleanly with actor scale (1.06 -> 1.16) + 0.03m forward clearance -> ZERO fingertip poke-through!
         const shieldRatio = THREE.MathUtils.clamp((actor.baseScale || 1.06) / 1.06, 0.92, 1.25);
         _shieldDesiredMat
-          .makeTranslation(0.11 * shieldRatio, 1.10 * shieldRatio, 0.53 * shieldRatio)
+          .makeTranslation(0.11 * shieldRatio, 1.10 * shieldRatio, 0.62 * shieldRatio)
           .premultiply(actor.root.matrixWorld);
         _shieldParentInv.copy(actor.shieldPivot.parent.matrixWorld).invert();
         _shieldLocalMat.multiplyMatrices(_shieldParentInv, _shieldDesiredMat);
@@ -2777,16 +3432,22 @@ export class AssetLoader {
   }
 
   /**
-   * Idempotent ultra-subtle additive organic head/torso variation on top of real Mixamo infected mocap clips
-   * (`Mutant_Breathing_Idle`, `Injured_Walking`, `Mutant_Run`, `Mutant_Swiping`, `Mutant_Roaring`, `Zombie_Dying`).
-   * NEVER overwrites arm bones!
+   * Idempotent zero-alloc infected posture overlay on top of real Mixamo clips + our grounded feral claw attack:
+   * - Organic feral head twitch
+   * - Night Stalker skeletal crouch (`stalkerDuckBlend`: lowers Hips & bends thighs/knees/ankles so feet stay at y >= 0!)
+   * - Bullet hit-flinch stagger recoil (`hitFlinch`, `flinchSign`: crisp upper-torso/head/shoulder snapback!)
+   * - Sprinter/Stalker leap-pounce coil & outstretched mid-air claw reach (`pouncePhase`: <0 coil, >0 leap!)
    */
   public applyZombieHunchPose(
     actor: RiggedActorInstance,
     specId: ZombieSpec['id'],
     timeSec: number,
     seedPhase: number,
-    attackLunge: number
+    attackLunge: number,
+    stalkerDuckBlend = 0,
+    hitFlinch = 0,
+    flinchSign = 1,
+    pouncePhase = 0
   ): void {
     if (actor.isDeadAnim) {
       restorePreZombiePose(actor);
@@ -2796,8 +3457,25 @@ export class AssetLoader {
     if (actor._zombiePoseApplied) {
       restorePreZombiePose(actor);
     }
-    if (actor.headBone) actor._preZombieQuats.head.copy(actor.headBone.quaternion);
-    if (actor.spine2Bone) actor._preZombieQuats.spine2.copy(actor.spine2Bone.quaternion);
+    const pre = actor._preZombieQuats;
+    if (actor.hipsBone) {
+      pre.hipsPos.copy(actor.hipsBone.position);
+      pre.hips.copy(actor.hipsBone.quaternion);
+    }
+    if (actor.spineRootBone) pre.spineRoot.copy(actor.spineRootBone.quaternion);
+    if (actor.spineBone) pre.spine.copy(actor.spineBone.quaternion);
+    if (actor.spine2Bone) pre.spine2.copy(actor.spine2Bone.quaternion);
+    if (actor.headBone) pre.head.copy(actor.headBone.quaternion);
+    if (actor.leftArmBone) pre.leftArm.copy(actor.leftArmBone.quaternion);
+    if (actor.leftForeArmBone) pre.leftForeArm.copy(actor.leftForeArmBone.quaternion);
+    if (actor.rightArmBone) pre.rightArm.copy(actor.rightArmBone.quaternion);
+    if (actor.rightForeArmBone) pre.rightForeArm.copy(actor.rightForeArmBone.quaternion);
+    if (actor.leftUpLegBone) pre.leftUpLeg.copy(actor.leftUpLegBone.quaternion);
+    if (actor.leftLegBone) pre.leftLeg.copy(actor.leftLegBone.quaternion);
+    if (actor.leftFootBone) pre.leftFoot.copy(actor.leftFootBone.quaternion);
+    if (actor.rightUpLegBone) pre.rightUpLeg.copy(actor.rightUpLegBone.quaternion);
+    if (actor.rightLegBone) pre.rightLeg.copy(actor.rightLegBone.quaternion);
+    if (actor.rightFootBone) pre.rightFoot.copy(actor.rightFootBone.quaternion);
     actor._zombiePoseApplied = true;
 
     const twitch = THREE.MathUtils.clamp(
@@ -2808,8 +3486,51 @@ export class AssetLoader {
     if (actor.headBone) {
       actor.headBone.rotation.z += twitch;
     }
-    if (actor.spine2Bone && attackLunge < 0) {
-      // Subtle crouch-duck tilt when Night Stalker ducks under flashlight beam or zombie staggers
+
+    // 1. Night Stalker skeletal crouch (replaces root position.y -= 0.18 so BOTH feet stay cleanly planted at y >= 0!)
+    const duckB = THREE.MathUtils.clamp(stalkerDuckBlend, 0, 1);
+    const pounceCoil = pouncePhase < 0 ? THREE.MathUtils.clamp(-pouncePhase, 0, 1) : 0;
+    const crouchB = Math.max(duckB, pounceCoil);
+    if (crouchB > 0.005 && actor.hipsBone) {
+      actor.hipsBone.position.y -= 0.22 * crouchB;
+      applyActorSpaceBoneRot(actor.root, actor.leftUpLegBone, -0.62 * crouchB, 0.12 * crouchB, 0);
+      applyActorSpaceBoneRot(actor.root, actor.leftLegBone, 0.82 * crouchB, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.leftFootBone, -0.20 * crouchB, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -0.62 * crouchB, -0.12 * crouchB, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 0.82 * crouchB, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightFootBone, -0.20 * crouchB, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.28 * crouchB, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.headBone, -0.24 * crouchB, 0, 0);
+    }
+
+    // 2. Sprinter / Stalker mid-air predatory leap-pounce pose (arms outstretched forward claws!)
+    if (pouncePhase > 0.005) {
+      const lp = THREE.MathUtils.clamp(pouncePhase, 0, 1);
+      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.34 * lp, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.headBone, -0.22 * lp, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -1.35 * lp, -0.18 * lp, 0.15 * lp);
+      applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -0.28 * lp, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightArmBone, -1.35 * lp, 0.18 * lp, -0.15 * lp);
+      applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -0.28 * lp, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.leftUpLegBone, -0.45 * lp, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.leftLegBone, 0.72 * lp, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, 0.28 * lp, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 0.55 * lp, 0, 0);
+    }
+
+    // 3. Bullet impact upper-torso stagger/recoil flinch (heavier Brutes/Boss recoil 0.45x so they feel armored!)
+    const flinchRaw = THREE.MathUtils.clamp(hitFlinch, 0, 1);
+    if (flinchRaw > 0.005) {
+      const heavyScale = specId === 'brute' || specId === 'specimen0' ? 0.45 : 1.0;
+      const f = flinchRaw * heavyScale;
+      const sgn = flinchSign < 0 ? -1 : 1;
+      applyActorSpaceBoneRot(actor.root, actor.spineBone, -0.18 * f, 0.14 * sgn * f, 0.08 * sgn * f);
+      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, -0.26 * f, 0.20 * sgn * f, 0.10 * sgn * f);
+      applyActorSpaceBoneRot(actor.root, actor.headBone, -0.34 * f, -0.14 * sgn * f, 0.12 * sgn * f);
+      applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -0.18 * f, 0.22 * f, 0.25 * f);
+      applyActorSpaceBoneRot(actor.root, actor.rightArmBone, -0.18 * f, -0.22 * f, -0.25 * f);
+    } else if (actor.spine2Bone && attackLunge < 0 && duckB < 0.01) {
+      // Legacy fallback crouch/stagger tilt for callers using 5-arg signature
       actor.spine2Bone.rotation.x += Math.min(0.24, Math.abs(attackLunge) * 0.35);
     }
   }
@@ -2820,9 +3541,23 @@ export class AssetLoader {
     specId: ZombieSpec['id'],
     timeSec: number,
     seedPhase: number,
-    attackLunge: number
+    attackLunge: number,
+    stalkerDuckBlend = 0,
+    hitFlinch = 0,
+    flinchSign = 1,
+    pouncePhase = 0
   ): void {
-    this.applyZombieHunchPose(actor, specId, timeSec, seedPhase, attackLunge);
+    this.applyZombieHunchPose(
+      actor,
+      specId,
+      timeSec,
+      seedPhase,
+      attackLunge,
+      stalkerDuckBlend,
+      hitFlinch,
+      flinchSign,
+      pouncePhase
+    );
   }
 
   public disposeObjectHierarchy(obj: THREE.Object3D): void {

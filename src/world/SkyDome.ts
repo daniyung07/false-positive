@@ -447,7 +447,8 @@ export class QuarantineAtmosphere {
     this.skyMesh.renderOrder = -10;
     this.group.add(this.skyMesh);
 
-    // 2. Distant Layered Metropolis & Industrial Port Skyline Ring (radius 158m..228m so fog creates genuine depth!)
+    // 2. Distant 2-Tier Layered Metropolis & Industrial Port Skyline (Near 148..172m + Far 178..212m, 1 DC!)
+    // Max world dist <= 212m + 12m = 224m -> visible from every arena edge even at camera.far = 320m!
     const bldgParts: THREE.BufferGeometry[] = [];
     const beaconParts: THREE.BufferGeometry[] = [];
     const m = new THREE.Matrix4();
@@ -455,6 +456,7 @@ export class QuarantineAtmosphere {
     const e = new THREE.Euler();
     const pos = new THREE.Vector3();
     const unitScale = new THREE.Vector3(1, 1, 1);
+    const sunDir = new THREE.Vector3(0.62, 0.34, -0.71).normalize();
 
     let seed = 7331;
     const rand = () => {
@@ -462,50 +464,172 @@ export class QuarantineAtmosphere {
       return (seed - 1) / 2147483646;
     };
 
-    const addBox = (w: number, h: number, d: number, x: number, y: number, z: number, ry: number) => {
-      const g = new THREE.BoxGeometry(w, h, d);
-      e.set(0, ry, 0);
+    const pushSkylineGeom = (
+      raw: THREE.BufferGeometry,
+      x: number,
+      y: number,
+      z: number,
+      ry: number,
+      tier: 0 | 1,
+      rx = 0
+    ) => {
+      const g = raw.index ? raw.toNonIndexed() : raw;
+      if (g !== raw) raw.dispose();
+      e.set(rx, ry, 0, 'YXZ');
       q.setFromEuler(e);
       pos.set(x, y, z);
       m.compose(pos, q, unitScale);
       g.applyMatrix4(m);
+      if (!g.getAttribute('normal')) g.computeVertexNormals();
+      const posAttr = g.getAttribute('position');
+      const normAttr = g.getAttribute('normal');
+      const count = posAttr.count;
+      if (!g.getAttribute('uv')) {
+        g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+      }
+
+      // Bake atmospheric depth, directional sunlit/moonlit 3D relief & warm horizon ember underglow!
+      const colors = new Float32Array(count * 3);
+      const tierLift = tier === 1 ? 0.16 : 0.0;
+      const tierBase = tier === 1 ? 0.72 : 0.52;
+      for (let vi = 0; vi < count; vi++) {
+        const vx = posAttr.getX(vi);
+        const vy = posAttr.getY(vi);
+        const vz = posAttr.getZ(vi);
+        const nx = normAttr.getX(vi);
+        const ny = normAttr.getY(vi);
+        const nz = normAttr.getZ(vi);
+
+        const hNorm = THREE.MathUtils.clamp((vy + 4) / 76, 0, 1);
+        const ndotl = nx * sunDir.x + ny * sunDir.y + nz * sunDir.z;
+        const relief = 0.84 + THREE.MathUtils.clamp(ndotl * 0.5 + 0.5, 0, 1) * 0.34;
+        // Subtle vertical mist/skyline rim lift
+        const shade = (tierBase + hNorm * 0.42 + tierLift) * relief;
+
+        // Warm burning-quarantine horizon ember wash near base (y < 22m), modulated smoothly around horizon
+        const dirLen = Math.hypot(vx, vz) || 1;
+        const dx = vx / dirLen;
+        const dz = vz / dirLen;
+        const w1 = 0.5 + 0.5 * Math.sin(dx * 4.7 + dz * 3.1 + 0.6);
+        const w2 = 0.5 + 0.5 * Math.cos(dz * 6.1 - dx * 3.5 + 1.5);
+        const emberSector = THREE.MathUtils.clamp(w1 * 0.62 + w2 * 0.54 - 0.16, 0, 1);
+        const emberBand = Math.exp(-Math.max(0, vy + 2) * 0.065) * emberSector * (tier === 1 ? 0.52 : 0.34);
+
+        const o = vi * 3;
+        colors[o] = THREE.MathUtils.clamp(shade * 0.94 + emberBand * 0.68, 0.12, 1.35);
+        colors[o + 1] = THREE.MathUtils.clamp(shade * 0.98 + emberBand * 0.24, 0.12, 1.3);
+        colors[o + 2] = THREE.MathUtils.clamp(shade * 1.08 + tierLift * 0.12 + emberBand * 0.08, 0.14, 1.35);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       bldgParts.push(g);
     };
 
-    for (let i = 0; i < 72; i++) {
-      const ang = (i / 72) * Math.PI * 2 + (rand() - 0.5) * 0.05;
-      const dist = 160 + rand() * 68;
+    const addBox = (
+      w: number,
+      h: number,
+      d: number,
+      x: number,
+      y: number,
+      z: number,
+      ry: number,
+      tier: 0 | 1,
+      rz = 0
+    ) => {
+      pushSkylineGeom(new THREE.BoxGeometry(w, h, d), x, y, z, ry, tier, rz);
+    };
+
+    // Tier 1: Near Industrial Silhouette Ring (40 structures at 148..172m — cranes, water towers, damaged ruins, warehouses)
+    for (let i = 0; i < 40; i++) {
+      const ang = (i / 40) * Math.PI * 2 + (rand() - 0.5) * 0.07;
+      const dist = 148 + rand() * 24;
       const x = Math.cos(ang) * dist;
       const z = Math.sin(ang) * dist;
-      const w = 11 + rand() * 20;
-      const d = 11 + rand() * 18;
-      const h = 16 + Math.pow(rand(), 1.45) * 62;
-      addBox(w, h, d, x, h * 0.5 - 3, z, -ang);
+      const rot = -ang;
+      const cosA = Math.cos(ang);
+      const sinA = Math.sin(ang);
+      const tangX = -sinA;
+      const tangZ = cosA;
 
-      // Stepped skyscraper upper tier + mechanical crown for authentic city silhouette (no boring identical rectangles!)
-      if (h > 30) {
-        const tierH = 6 + rand() * 14;
-        addBox(w * 0.68, tierH, d * 0.68, x, h + tierH * 0.5 - 3, z, -ang);
-        if (rand() > 0.42) {
-          const spireH = 12 + rand() * 14;
-          addBox(0.65, spireH, 0.65, x, h + tierH + spireH * 0.5 - 3, z, 0);
+      if (i % 5 === 0) {
+        // Tall Industrial Port Gantry Crane (twin lattice legs + horizontal cantilevered boom jib + cab + counterweight)
+        const ch = 30 + rand() * 14;
+        addBox(1.8, ch, 1.8, x + tangX * 4.2, ch * 0.5 - 3, z + tangZ * 4.2, rot, 0);
+        addBox(1.8, ch, 1.8, x - tangX * 4.2, ch * 0.5 - 3, z - tangZ * 4.2, rot, 0);
+        // Cross-beam tie & operator cab
+        addBox(2.2, 1.8, 10.2, x, ch * 0.58 - 3, z, rot, 0);
+        addBox(2.4, 2.2, 26.0, x, ch - 2.2, z, rot, 0);
+        // Upper apex A-frame mast + angled suspension stays
+        addBox(1.6, 8.5, 1.6, x, ch + 2.2, z, rot, 0);
+        addBox(0.8, 0.8, 13.5, x + tangX * 6.2, ch + 1.8, z + tangZ * 6.2, rot, 0, 0.42);
+        addBox(0.8, 0.8, 13.5, x - tangX * 6.2, ch + 1.8, z - tangZ * 6.2, rot, 0, -0.42);
+        const sg = new THREE.SphereGeometry(0.8, 6, 6);
+        sg.translate(x, ch + 6.6, z);
+        beaconParts.push(sg);
+      } else if (i % 7 === 2) {
+        // Refinery Smokestack Pair + Cylindrical Elevated Water Tower
+        const sh = 34 + rand() * 16;
+        pushSkylineGeom(new THREE.CylinderGeometry(1.4, 2.5, sh, 8), x, sh * 0.5 - 3, z, 0, 0);
+        pushSkylineGeom(new THREE.CylinderGeometry(2.1, 2.1, 1.4, 8), x, sh * 0.72 - 3, z, 0, 0);
+        const wtH = 18 + rand() * 6;
+        pushSkylineGeom(new THREE.CylinderGeometry(3.8, 3.8, 6.2, 10), x + tangX * 9.5, wtH, z + tangZ * 9.5, 0, 0);
+        pushSkylineGeom(new THREE.ConeGeometry(4.1, 3.0, 10), x + tangX * 9.5, wtH + 4.6, z + tangZ * 9.5, 0, 0);
+        addBox(1.1, wtH, 1.1, x + tangX * 7.5, wtH * 0.5 - 3, z + tangZ * 7.5, rot, 0);
+        addBox(1.1, wtH, 1.1, x + tangX * 11.5, wtH * 0.5 - 3, z + tangZ * 11.5, rot, 0);
+      } else {
+        // Low-to-mid Industrial Warehouse / Damaged Collapsed Quarantine Block with HVAC & rooftop trusses
+        const w = 10 + rand() * 14;
+        const d = 10 + rand() * 14;
+        const h = 13 + rand() * 20;
+        addBox(w, h, d, x, h * 0.5 - 3, z, rot, 0);
+        // Uneven stepped rooftop parapet / damaged silhouette wing
+        addBox(w * 0.52, 4.5 + rand() * 6, d * 0.58, x + tangX * (d * 0.18), h + 0.5, z + tangZ * (d * 0.18), rot, 0);
+        // Rooftop HVAC & truss frame
+        addBox(w * 0.28, 2.8, d * 0.28, x - tangX * (d * 0.22), h - 1.2, z - tangZ * (d * 0.22), rot, 0);
+        if (rand() > 0.5) {
+          const antH = 7 + rand() * 8;
+          addBox(0.55, antH, 0.55, x, h + antH * 0.5 - 2, z, rot, 0);
+        }
+      }
+    }
+
+    // Tier 2: Far Metropolis Skyscraper Ring (58 stepped towers at 178..212m with crowns, trusses & spires)
+    for (let i = 0; i < 58; i++) {
+      const ang = (i / 58) * Math.PI * 2 + (rand() - 0.5) * 0.05;
+      const dist = 178 + rand() * 34;
+      const x = Math.cos(ang) * dist;
+      const z = Math.sin(ang) * dist;
+      const rot = -ang;
+      const w = 11 + rand() * 18;
+      const d = 11 + rand() * 16;
+      const h = 24 + Math.pow(rand(), 1.35) * 56;
+      addBox(w, h, d, x, h * 0.5 - 3, z, rot, 1);
+
+      // Stepped skyscraper upper setback + mechanical penthouse crown + rooftop truss lattice
+      const tierH = 7 + rand() * 14;
+      addBox(w * 0.68, tierH, d * 0.68, x, h + tierH * 0.5 - 3, z, rot, 1);
+      if (h > 42) {
+        const crownH = 5 + rand() * 8;
+        addBox(w * 0.42, crownH, d * 0.42, x, h + tierH + crownH * 0.5 - 3, z, rot, 1);
+        // Open rooftop steel truss crown frame
+        addBox(w * 0.56, 0.9, 0.9, x, h + tierH + crownH - 2.6, z, rot, 1);
+        addBox(0.9, 0.9, d * 0.56, x, h + tierH + crownH - 2.6, z, rot, 1);
+        if (rand() > 0.35) {
+          const spireH = 12 + rand() * 15;
+          addBox(0.65, spireH, 0.65, x, h + tierH + crownH + spireH * 0.5 - 3, z, 0, 1);
           if (i % 3 === 0) {
             const sg = new THREE.SphereGeometry(0.85, 6, 6);
-            sg.translate(x, h + tierH + spireH - 2.6, z);
+            sg.translate(x, h + tierH + crownH + spireH - 2.6, z);
             beaconParts.push(sg);
           }
         }
-      } else if (rand() > 0.5) {
-        // Low industrial warehouse roof gable / water tower silhouette
-        addBox(w * 0.4, 4.5, d * 0.4, x, h + 0.5, z, -ang);
-      }
-
-      if (i % 9 === 0) {
-        // Industrial port crane / refinery smokestack
-        const sh = 40 + rand() * 22;
-        const cyl = new THREE.CylinderGeometry(1.5, 2.8, sh, 8);
-        cyl.translate(x + 8, sh * 0.5 - 3, z - 6);
-        bldgParts.push(cyl);
+      } else if (rand() > 0.45) {
+        const spireH = 10 + rand() * 12;
+        addBox(0.55, spireH, 0.55, x, h + tierH + spireH * 0.5 - 3, z, 0, 1);
+        if (i % 4 === 0) {
+          const sg = new THREE.SphereGeometry(0.8, 6, 6);
+          sg.translate(x, h + tierH + spireH - 2.6, z);
+          beaconParts.push(sg);
+        }
       }
     }
 
@@ -514,23 +638,23 @@ export class QuarantineAtmosphere {
     winCanvas.width = 256;
     winCanvas.height = 512;
     const wctx = winCanvas.getContext('2d')!;
-    wctx.fillStyle = '#1d242d';
+    wctx.fillStyle = '#252e39';
     wctx.fillRect(0, 0, 256, 512);
     // Vertical structural mullions
-    wctx.fillStyle = '#151b22';
+    wctx.fillStyle = '#182028';
     for (let mx = 0; mx < 256; mx += 32) {
       wctx.fillRect(mx, 0, 4, 512);
     }
     for (let wy = 12; wy < 500; wy += 14) {
       const floorActive = ((wy * 23) % 19) > 10; // Some floors blacked out during quarantine power failures
-      wctx.fillStyle = '#12171e';
+      wctx.fillStyle = '#151b23';
       wctx.fillRect(0, wy - 3, 256, 3); // Concrete slab spandrel band
       for (let wx = 8; wx < 248; wx += 16) {
         const r = ((wx * 37 + wy * 19) % 101) / 101;
-        if (floorActive && r > 0.78) {
-          wctx.fillStyle = r > 0.9 ? '#d9ab6c' : '#85a9c2';
+        if (floorActive && r > 0.76) {
+          wctx.fillStyle = r > 0.89 ? '#eab66e' : '#8db8d6';
         } else {
-          wctx.fillStyle = '#161c24';
+          wctx.fillStyle = '#1a222c';
         }
         wctx.fillRect(wx, wy, 10, 6);
       }
@@ -542,8 +666,9 @@ export class QuarantineAtmosphere {
     this.winTex.colorSpace = THREE.SRGBColorSpace;
 
     this.skylineMat = new THREE.MeshBasicMaterial({
-      color: 0x707d88,
+      color: 0x8694a2,
       map: this.winTex,
+      vertexColors: true,
       fog: true
     });
     const mergedSkylineGeom = mergeGeometries(bldgParts, false);
@@ -627,7 +752,7 @@ export class QuarantineAtmosphere {
     this.glSkyUniforms.uLightningFlash.value = 0.0;
     this.uSkyLightning.value = 0.0;
 
-    this.skylineMat.color.setHex(night ? 0x526478 : 0x8a959e);
+    this.skylineMat.color.setHex(night ? 0x647892 : 0xa0acb6);
     this.rainLines.visible = night && this.rainEnabled;
     this.lightningFlash = 0;
   }

@@ -6,6 +6,7 @@ import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/
 import { createArenaPBRMaterial } from './ArenaMaterials';
 import {
   buildBioCanisterGeometry,
+  buildDetailedUH60Helicopter,
   buildFramedMilitaryCrateGeometry,
   buildHospitalGurneyGeometry,
   buildJerseyBarrierGeometry,
@@ -14,7 +15,6 @@ import {
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import type {
   ArenaBounds,
-  ArenaChopper,
   ArenaCinematicPoints,
   ArenaData,
   ArenaTerminal,
@@ -134,8 +134,8 @@ function makePositionedCylinder(
 }
 
 /**
- * Builds an exact sloped ramp slab along the X axis whose TOP surface runs linearly from
- * `(x0, y0)` to `(x1, y1)` (`x1 > x0`), matching `getGroundHeight(x, z)` cleanly for NavMesh & BVH.
+ * Builds an exact sheared-prism sloped ramp slab along X whose TOP surface runs linearly from
+ * `(x0, y0)` to `(x1, y1)` with vertical end cuts flush at `x0` & `x1` (ZERO top-deck wedge overshoot!).
  */
 function makeSlopedRampX(
   x0: number,
@@ -148,18 +148,30 @@ function makeSlopedRampX(
 ): THREE.BufferGeometry {
   const dx = x1 - x0;
   const dy = y1 - y0;
-  const len = Math.hypot(dx, dy) + 0.36;
-  const angle = Math.atan2(dy, dx);
-  const g = new THREE.BoxGeometry(len, thickness, widthZ);
-  g.translate(0, -thickness * 0.5, 0);
-  g.rotateZ(angle);
-  g.translate((x0 + x1) * 0.5, (y0 + y1) * 0.5, centerZ);
+  const spanX = Math.max(0.01, Math.abs(dx));
+  const cosA = spanX / Math.hypot(spanX, dy);
+  const tVert = thickness / Math.max(0.25, cosA);
+  const g = new THREE.BoxGeometry(spanX, tVert, widthZ);
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  const minX = Math.min(x0, x1);
+  const yStart = x0 <= x1 ? y0 : y1;
+  const yEnd = x0 <= x1 ? y1 : y0;
+  for (let i = 0; i < pos.count; i++) {
+    const lx = pos.getX(i);
+    const ly = pos.getY(i);
+    const lz = pos.getZ(i);
+    const t = (lx + spanX * 0.5) / spanX;
+    const topY = yStart + (yEnd - yStart) * t;
+    pos.setXYZ(i, minX + t * spanX, ly > 0 ? topY : topY - tVert, centerZ + lz);
+  }
+  pos.needsUpdate = true;
+  g.computeVertexNormals();
   return g;
 }
 
 /**
- * Builds an exact sloped ramp slab along the Z axis whose TOP surface runs linearly from
- * `(z0, y0)` to `(z1, y1)` (`z1 > z0`), matching `getGroundHeight(x, z)` cleanly for NavMesh & BVH.
+ * Builds an exact sheared-prism sloped ramp slab along Z whose TOP surface runs linearly from
+ * `(z0, y0)` to `(z1, y1)` with vertical end cuts flush at `z0` & `z1` (ZERO top-deck wedge overshoot!).
  */
 function makeSlopedRampZ(
   z0: number,
@@ -172,27 +184,25 @@ function makeSlopedRampZ(
 ): THREE.BufferGeometry {
   const dz = z1 - z0;
   const dy = y1 - y0;
-  const len = Math.hypot(dz, dy) + 0.36;
-  const angle = -Math.atan2(dy, dz);
-  const g = new THREE.BoxGeometry(widthX, thickness, len);
-  g.translate(0, -thickness * 0.5, 0);
-  g.rotateX(angle);
-  g.translate(centerX, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
-  return g;
-}
-
-function applyUniformVertexColor(geom: THREE.BufferGeometry, colorHex: number): THREE.BufferGeometry {
-  const count = geom.attributes.position.count;
-  const colors = new Float32Array(count * 3);
-  _sColor.setHex(colorHex);
-  for (let i = 0; i < count; i++) {
-    const i3 = i * 3;
-    colors[i3] = _sColor.r;
-    colors[i3 + 1] = _sColor.g;
-    colors[i3 + 2] = _sColor.b;
+  const spanZ = Math.max(0.01, Math.abs(dz));
+  const cosA = spanZ / Math.hypot(spanZ, dy);
+  const tVert = thickness / Math.max(0.25, cosA);
+  const g = new THREE.BoxGeometry(widthX, tVert, spanZ);
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  const minZ = Math.min(z0, z1);
+  const yStart = z0 <= z1 ? y0 : y1;
+  const yEnd = z0 <= z1 ? y1 : y0;
+  for (let i = 0; i < pos.count; i++) {
+    const lx = pos.getX(i);
+    const ly = pos.getY(i);
+    const lz = pos.getZ(i);
+    const t = (lz + spanZ * 0.5) / spanZ;
+    const topY = yStart + (yEnd - yStart) * t;
+    pos.setXYZ(i, centerX + lx, ly > 0 ? topY : topY - tVert, minZ + t * spanZ);
   }
-  geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  return geom;
+  pos.needsUpdate = true;
+  g.computeVertexNormals();
+  return g;
 }
 
 function createIsotropicBillboardGeometry(): THREE.BufferGeometry {
@@ -210,8 +220,8 @@ function createClinicalTileTexture(): THREE.CanvasTexture {
   c.height = 512;
   const ctx = c.getContext('2d')!;
 
-  // Dark wet-buffed slate-teal clinical terrazzo base
-  ctx.fillStyle = '#475755';
+  // Aged institutional hospital terrazzo / scuffed concrete grout base
+  ctx.fillStyle = '#3c4645';
   ctx.fillRect(0, 0, 512, 512);
 
   let seed = 5501;
@@ -224,33 +234,56 @@ function createClinicalTileTexture(): THREE.CanvasTexture {
   for (let ty = 0; ty < 512; ty += tile) {
     for (let tx = 0; tx < 512; tx += tile) {
       const alt = ((tx / tile + ty / tile) % 2) === 0;
-      const jitter = Math.floor((rand() - 0.5) * 10);
-      // Alternating slate-teal terrazzo tiles (#5b6c6a / #4e5f5d) with subtle tonal variance
-      const r = (alt ? 91 : 78) + jitter;
-      const g = (alt ? 108 : 95) + jitter;
-      const b = (alt ? 106 : 93) + jitter;
+      const jitter = Math.floor((rand() - 0.5) * 12);
+      // Weathered muted slate-concrete hospital terrazzo tiles (no cartoonish contrast)
+      const r = (alt ? 92 : 84) + jitter;
+      const g = (alt ? 104 : 96) + jitter;
+      const b = (alt ? 102 : 94) + jitter;
       ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
       ctx.fillRect(tx + 2, ty + 2, tile - 4, tile - 4);
 
-      // Subtle buffed bevel highlight along top & left tile edges for specular depth
-      ctx.fillStyle = 'rgba(155, 182, 178, 0.14)';
-      ctx.fillRect(tx + 2, ty + 2, tile - 4, 2);
-      ctx.fillRect(tx + 2, ty + 2, 2, tile - 4);
+      // Subtle directional micro-trowel sheen across each tile
+      const tileGrad = ctx.createLinearGradient(tx, ty, tx + tile, ty + tile);
+      tileGrad.addColorStop(0, 'rgba(176, 194, 190, 0.08)');
+      tileGrad.addColorStop(0.5, 'rgba(0, 0, 0, 0)');
+      tileGrad.addColorStop(1, 'rgba(16, 22, 22, 0.14)');
+      ctx.fillStyle = tileGrad;
+      ctx.fillRect(tx + 2, ty + 2, tile - 4, tile - 4);
 
-      // Terrazzo mineral aggregate flecks (dark basalt & faint pale quartz)
-      for (let f = 0; f < 10; f++) {
-        const fx = tx + 4 + rand() * (tile - 8);
-        const fy = ty + 4 + rand() * (tile - 8);
-        const fs = 1 + rand() * 2.1;
-        ctx.fillStyle = rand() > 0.42 ? 'rgba(28, 36, 36, 0.34)' : 'rgba(148, 168, 164, 0.22)';
+      // Fine natural terrazzo mineral chips (1..2.4px quartz, slate & granite specks)
+      for (let f = 0; f < 22; f++) {
+        const fx = tx + 3 + rand() * (tile - 6);
+        const fy = ty + 3 + rand() * (tile - 6);
+        const fs = 1 + rand() * 1.8;
+        const roll = rand();
+        ctx.fillStyle =
+          roll > 0.62
+            ? 'rgba(26, 32, 32, 0.32)'
+            : roll > 0.25
+            ? 'rgba(156, 170, 166, 0.22)'
+            : 'rgba(116, 128, 124, 0.26)';
         ctx.fillRect(fx, fy, fs, fs);
       }
     }
   }
 
-  // Crisp dark recessed clinical grout seams
-  ctx.strokeStyle = 'rgba(20, 27, 27, 0.86)';
-  ctx.lineWidth = 3;
+  // Soft diffused water/grime washes (radial gradients fading smoothly to 0 — ZERO polka-dot circles!)
+  for (let i = 0; i < 24; i++) {
+    const gx = rand() * 512;
+    const gy = rand() * 512;
+    const gr = 36 + rand() * 78;
+    const alpha = 0.04 + rand() * 0.065;
+    const wash = ctx.createRadialGradient(gx, gy, 2, gx, gy, gr);
+    wash.addColorStop(0, `rgba(18, 24, 23, ${alpha.toFixed(3)})`);
+    wash.addColorStop(0.55, `rgba(24, 30, 29, ${(alpha * 0.45).toFixed(3)})`);
+    wash.addColorStop(1, 'rgba(24, 30, 29, 0)');
+    ctx.fillStyle = wash;
+    ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+  }
+
+  // Crisp recessed dark grout seams + subtle grout wear along tile borders
+  ctx.strokeStyle = 'rgba(18, 24, 24, 0.88)';
+  ctx.lineWidth = 2.5;
   for (let i = 0; i <= 512; i += tile) {
     ctx.beginPath();
     ctx.moveTo(i, 0);
@@ -262,30 +295,77 @@ function createClinicalTileTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  // Subtle worn hazard-tape floor corner markers on select tiles
-  ctx.fillStyle = 'rgba(196, 148, 38, 0.24)';
-  ctx.fillRect(66, 194, 58, 5);
-  ctx.fillRect(322, 386, 58, 5);
-
-  // Institutional grime, gurney wheel scuffs & darker damp sheen patches
-  for (let i = 0; i < 85; i++) {
-    const gx = rand() * 512;
-    const gy = rand() * 512;
-    const gr = 12 + rand() * 34;
-    ctx.fillStyle = `rgba(18, 24, 24, ${(0.08 + rand() * 0.14).toFixed(2)})`;
+  // Subtle grime accumulation hugging grout lines
+  ctx.strokeStyle = 'rgba(18, 22, 22, 0.16)';
+  ctx.lineWidth = 7;
+  for (let i = 0; i <= 512; i += tile) {
     ctx.beginPath();
-    ctx.arc(gx, gy, gr, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 512);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, i);
+    ctx.lineTo(512, i);
+    ctx.stroke();
   }
 
-  // Subtle quarantine bio-streaks / dried crimson boot scuffs
-  for (let i = 0; i < 16; i++) {
+  // Realistic rubber gurney caster skid marks & boot scuff streaks
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 34; i++) {
+    const sx = rand() * 512;
+    const sy = rand() * 512;
+    const ang = rand() * Math.PI * 2;
+    const len = 14 + rand() * 44;
+    ctx.strokeStyle = `rgba(16, 20, 20, ${(0.08 + rand() * 0.12).toFixed(2)})`;
+    ctx.lineWidth = 1.2 + rand() * 2.0;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(
+      sx + Math.cos(ang) * len * 0.5 + (rand() - 0.5) * 6,
+      sy + Math.sin(ang) * len * 0.5 + (rand() - 0.5) * 6,
+      sx + Math.cos(ang) * len,
+      sy + Math.sin(ang) * len
+    );
+    ctx.stroke();
+  }
+
+  // Fine hairline concrete/terrazzo stress cracks on select weathered tiles
+  ctx.strokeStyle = 'rgba(15, 20, 20, 0.48)';
+  ctx.lineWidth = 1.0;
+  for (let i = 0; i < 10; i++) {
+    let cx = rand() * 512;
+    let cy = rand() * 512;
+    let ang = rand() * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    for (let s = 0; s < 5; s++) {
+      ang += (rand() - 0.5) * 0.7;
+      cx += Math.cos(ang) * (7 + rand() * 10);
+      cy += Math.sin(ang) * (7 + rand() * 10);
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  }
+
+  // Subtle worn quarantine floor-zone tape remnants & realistic feathered bio-drag streaks
+  ctx.fillStyle = 'rgba(196, 148, 38, 0.22)';
+  ctx.fillRect(66, 194, 56, 4);
+  ctx.fillRect(322, 386, 56, 4);
+  for (let i = 0; i < 8; i++) {
     const bx = rand() * 512;
     const by = rand() * 512;
-    ctx.fillStyle = `rgba(88, 16, 16, ${(0.2 + rand() * 0.24).toFixed(2)})`;
+    const ang = rand() * Math.PI;
+    const len = 16 + rand() * 28;
+    const grad = ctx.createLinearGradient(bx, by, bx + Math.cos(ang) * len, by + Math.sin(ang) * len);
+    grad.addColorStop(0, 'rgba(78, 16, 16, 0.24)');
+    grad.addColorStop(0.6, 'rgba(72, 14, 14, 0.12)');
+    grad.addColorStop(1, 'rgba(72, 14, 14, 0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 2.5 + rand() * 4.5;
     ctx.beginPath();
-    ctx.ellipse(bx, by, 6 + rand() * 18, 3 + rand() * 10, rand() * Math.PI, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + Math.cos(ang) * len, by + Math.sin(ang) * len);
+    ctx.stroke();
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -846,10 +926,11 @@ export function buildWard5HospitalArena(
 
   // =========================================================================
   // 1. FLOORS: Interior Clinical Hospital Tiles (1 DC) + East Ambulance Courtyard (1 DC)
+  // Butt cleanly at EXACT x = +24.0 with ZERO coplanar overlap (eliminates 43% FPP Z-fighting)!
   // =========================================================================
-  const interiorFloorGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(80, 92)));
+  const interiorFloorGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(79, 92)));
   interiorFloorGeom.rotateX(-Math.PI / 2);
-  interiorFloorGeom.translate(-15, 0, 0);
+  interiorFloorGeom.translate(-15.5, 0, 0); // Exact x ∈ [-55.0, +24.0]
   const interiorFloorMesh = new THREE.Mesh(interiorFloorGeom, clinicalFloorMat);
   interiorFloorMesh.receiveShadow = true;
   interiorFloorMesh.name = 'Ward5_ClinicalFloor';
@@ -858,9 +939,9 @@ export function buildWard5HospitalArena(
   physics.registerBVHMesh(interiorFloorMesh);
   navMeshes.push(interiorFloorMesh);
 
-  const courtyardGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(34, 92)));
+  const courtyardGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(33, 92)));
   courtyardGeom.rotateX(-Math.PI / 2);
-  courtyardGeom.translate(40, 0, 0);
+  courtyardGeom.translate(40.5, 0, 0); // Exact x ∈ [+24.0, +57.0]
   const courtyardMesh = new THREE.Mesh(courtyardGeom, courtyardAsphaltMat);
   courtyardMesh.receiveShadow = true;
   courtyardMesh.name = 'Ward5_CourtyardFloor';
@@ -920,6 +1001,26 @@ export function buildWard5HospitalArena(
       h < 1.3 ? 'barrier' : 'building'
     );
   }
+  // Architectural interior wall pilasters, stainless bumper crash-rails & doorway steel frames (0 extra DC!)
+  for (const px of [-50, -42, -34]) {
+    concreteParts.push(
+      makePositionedBox(0.55, 5.0, 0.24, px, 2.5, -17.42),
+      makePositionedBox(0.55, 5.0, 0.24, px, 2.5, 17.42)
+    );
+  }
+  steelParts.push(
+    // Stainless steel corridor crash-rails along West Triage north/south walls
+    makePositionedBox(21.4, 0.14, 0.12, -42, 0.96, -17.44),
+    makePositionedBox(21.4, 0.14, 0.12, -42, 0.96, 17.44),
+    // West Triage doorway steel jambs & overhead lintel headers at x = -30 (north, center & south openings)
+    makePositionedBox(1.14, 0.28, 6.4, -30, 4.2, -10.9),
+    makePositionedBox(1.14, 0.28, 6.4, -30, 4.2, 10.9),
+    makePositionedBox(1.14, 0.28, 7.0, -30, 4.2, 0),
+    makePositionedBox(1.14, 4.2, 0.22, -30, 2.1, -13.9),
+    makePositionedBox(1.14, 4.2, 0.22, -30, 2.1, -7.9),
+    makePositionedBox(1.14, 4.2, 0.22, -30, 2.1, 7.9),
+    makePositionedBox(1.14, 4.2, 0.22, -30, 2.1, 13.9)
+  );
   // Shattered safety glass panes & full-height steel mullions framing the observation room windows
   glassParts.push(
     makePositionedBox(0.12, 1.6, 1.8, -30, 2.2, -6.4),
@@ -938,7 +1039,7 @@ export function buildWard5HospitalArena(
   // Matte acoustic concrete architectural ceiling slab over West Triage annex (y = 5.25m, cutaway!)
   ceilingParts.push(makePositionedBox(23, 0.36, 37, -41.5, 5.25, 0));
 
-  // Exposed dark steel ceiling I-beams & trusses framing the spawn hallway toward the shattered observation glass
+  // Exposed dark steel ceiling I-beams, overhead HVAC sheet-metal ductwork & conduit trays (0 extra DC!)
   for (const bx of [-50, -45, -40, -35, -30.5]) {
     steelParts.push(
       makePositionedBox(0.22, 0.34, 35.6, bx, 4.92, 0),
@@ -948,6 +1049,13 @@ export function buildWard5HospitalArena(
   for (const bz of [-10.5, -4.1, 4.1, 10.5]) {
     steelParts.push(makePositionedBox(22.6, 0.22, 0.24, -41.5, 4.98, bz));
   }
+  // Overhead rectangular HVAC ventilation ducts + parallel hospital oxygen/electrical conduit runs
+  steelParts.push(
+    makePositionedBox(22.0, 0.44, 0.78, -41.5, 4.54, -6.8),
+    makePositionedBox(22.0, 0.44, 0.78, -41.5, 4.54, 6.8),
+    makePositionedCylinder(0.08, 0.08, 22.0, 8, -41.5, 4.62, -5.8, 0, Math.PI / 2),
+    makePositionedCylinder(0.08, 0.08, 22.0, 8, -41.5, 4.62, 5.8, 0, Math.PI / 2)
+  );
 
   // Soft recessed fluorescent ceiling light panels (emissive strips, 0 extra lights!) guiding sightlines to Nurse Hub
   for (const lx of [-47.5, -42.5, -37.5, -32.6]) {
@@ -1080,6 +1188,20 @@ export function buildWard5HospitalArena(
     steelParts.push(makePositionedBox(8.2, 2.8, 1.2, mx, 1.4, -43.4));
     registerStaticCollider({ cx: mx, cy: 1.4, cz: -43.4, hx: 4.1, hy: 1.4, hz: 0.65 });
   }
+  // North Morgue bulkhead steel doorway frames (x = -22, -2, +15) + overhead HVAC cryo ductwork (0 extra DC!)
+  for (const [dx, dw] of [[-25, 14.0], [-2.5, 7.0], [15.25, 6.5]]) {
+    steelParts.push(
+      makePositionedBox(dw, 0.28, 1.16, dx, 4.06, -19),
+      makePositionedBox(0.22, 4.2, 1.16, dx - dw * 0.5 + 0.11, 2.1, -19),
+      makePositionedBox(0.22, 4.2, 1.16, dx + dw * 0.5 - 0.11, 2.1, -19)
+    );
+  }
+  // Overhead stainless cryo-ventilation duct trunking running East-West along North Morgue ceiling
+  steelParts.push(
+    makePositionedBox(52.0, 0.42, 0.85, -4, 3.92, -31.5),
+    makePositionedCylinder(0.09, 0.09, 52.0, 8, -4, 3.98, -30.5, 0, Math.PI / 2),
+    makePositionedBox(52.0, 0.36, 0.72, -4, 3.96, -22.2)
+  );
   // Cutaway matte concrete corridor ceiling slabs over North Morgue + recessed fluorescent strips
   ceilingParts.push(
     makePositionedBox(56, 0.32, 10, -4, 4.35, -39),
@@ -1109,6 +1231,10 @@ export function buildWard5HospitalArena(
   for (const [w, h, d, x, y, z] of southBulkhead) {
     clinicalWallParts.push(makePositionedBox(w, h, d, x, y, z));
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
+  }
+  // Pilasters & stainless crash-rails along South Triage bulkhead (0 extra DC!)
+  for (const px of [-16.5, -6.5, 1.5, 11.5, 19.0]) {
+    concreteParts.push(makePositionedBox(0.45, 3.26, 1.22, px, 1.63, 19));
   }
 
   // 2 Elevated Mezzanine Security Overlooks (y = 3.8m) with walkable 24.1-deg sloped steel access ramps!
@@ -1145,9 +1271,15 @@ export function buildWard5HospitalArena(
         makePositionedBox(0.2, 0.2, 4.0, mx + 2.35, 1.85, mz)
       );
 
-      // Sloped steel ramp deck (merged into steelParts = 0 extra DC!) + 0-DC BVH/Nav proxy slab
-      steelParts.push(makeSlopedRampX(footX, 0, topX, MEZZ_Y, mz, MEZZ_RAMP_HALF_W * 2, 0.22));
-      mezzanineRampProxyParts.push(makeSlopedRampX(footX, 0, topX, MEZZ_Y, mz, MEZZ_RAMP_HALF_W * 2 + 0.08, 0.26));
+      // Sloped steel ramp deck (exact flush sheared prism + steel deck transition plate = ZERO lip overshoot!)
+      steelParts.push(
+        makeSlopedRampX(footX, 0, topX, MEZZ_Y, mz, MEZZ_RAMP_HALF_W * 2, 0.22),
+        makePositionedBox(0.24, 0.016, MEZZ_RAMP_HALF_W * 2, topX + 0.1, MEZZ_Y - 0.005, mz)
+      );
+      mezzanineRampProxyParts.push(
+        makeSlopedRampX(footX, 0, topX, MEZZ_Y, mz, MEZZ_RAMP_HALF_W * 2 + 0.08, 0.26),
+        makePositionedBox(0.32, 0.08, MEZZ_RAMP_HALF_W * 2 + 0.08, topX + 0.12, MEZZ_Y - 0.04, mz)
+      );
 
       // Trestle support posts under ramp
       for (const frac of [0.38, 0.72]) {
@@ -1239,9 +1371,15 @@ export function buildWard5HospitalArena(
         makePositionedBox(0.2, 0.2, 4.0, mx + 2.35, 1.85, mz)
       );
 
-      // Sloped steel ramp deck (merged into steelParts = 0 extra DC!) + 0-DC BVH/Nav proxy slab
-      steelParts.push(makeSlopedRampZ(footZ, 0, topZ, MEZZ_Y, mx, MEZZ_RAMP_HALF_W * 2, 0.22));
-      mezzanineRampProxyParts.push(makeSlopedRampZ(footZ, 0, topZ, MEZZ_Y, mx, MEZZ_RAMP_HALF_W * 2 + 0.08, 0.26));
+      // Sloped steel ramp deck (exact flush sheared prism + steel deck transition plate = ZERO lip overshoot!)
+      steelParts.push(
+        makeSlopedRampZ(footZ, 0, topZ, MEZZ_Y, mx, MEZZ_RAMP_HALF_W * 2, 0.22),
+        makePositionedBox(MEZZ_RAMP_HALF_W * 2, 0.016, 0.24, mx, MEZZ_Y - 0.005, topZ + 0.1)
+      );
+      mezzanineRampProxyParts.push(
+        makeSlopedRampZ(footZ, 0, topZ, MEZZ_Y, mx, MEZZ_RAMP_HALF_W * 2 + 0.08, 0.26),
+        makePositionedBox(MEZZ_RAMP_HALF_W * 2 + 0.08, 0.08, 0.32, mx, MEZZ_Y - 0.04, topZ + 0.12)
+      );
 
       // Trestle support posts under ramp
       for (const frac of [0.38, 0.72]) {
@@ -1338,7 +1476,7 @@ export function buildWard5HospitalArena(
   // =========================================================================
   // 7. ZONE E: EAST HOSPITAL FACADE & AMBULANCE COURTYARD HELIPAD (Extraction LZ)
   // =========================================================================
-  // East exterior facade at x = +24 with 3 wide ambulance bay exits (z in [-26,-19], [-4,4], [19,26])
+  // East exterior facade at x = +24 with 3 wide ambulance bay exits (z in [-29,-18], [-5,5], [18,29])
   const eastFacade: Array<[number, number, number, number, number, number]> = [
     [1.1, 4.4, 15, 24, 2.2, -36.5],
     [1.1, 4.4, 13, 24, 2.2, -11.5],
@@ -1348,6 +1486,21 @@ export function buildWard5HospitalArena(
   for (const [w, h, d, x, y, z] of eastFacade) {
     clinicalWallParts.push(makePositionedBox(w, h, d, x, y, z));
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
+  }
+  // Beveled steel doorway threshold sills (bridging x=24.0 interior/courtyard seam cleanly!), steel doorframes & facade pilasters (0 extra DC!)
+  for (const [cz, span] of [[-23.5, 11.0], [0, 10.0], [23.5, 11.0]]) {
+    steelParts.push(
+      // Stepped beveled steel threshold sill plate centered over x = 24.0 seam
+      makePositionedBox(1.18, 0.018, span, 24.0, 0.009, cz),
+      makePositionedBox(0.84, 0.026, span - 0.16, 24.0, 0.013, cz),
+      // Heavy steel ambulance bay doorway jambs & overhead steel lintel header
+      makePositionedBox(1.24, 4.42, 0.24, 24.0, 2.21, cz - span * 0.5 + 0.12),
+      makePositionedBox(1.24, 4.42, 0.24, 24.0, 2.21, cz + span * 0.5 - 0.12),
+      makePositionedBox(1.26, 0.34, span, 24.0, 4.24, cz)
+    );
+  }
+  for (const pz of [-36.5, -11.5, 11.5, 36.5]) {
+    concreteParts.push(makePositionedBox(1.38, 4.5, 0.65, 24.0, 2.25, pz));
   }
   // Ambulance canopy roof extending slightly over main East exit (matte architectural concrete slab)
   ceilingParts.push(makePositionedBox(7.5, 0.3, 14, 27.8, 4.35, 0));
@@ -1359,38 +1512,40 @@ export function buildWard5HospitalArena(
   // Raised concrete Medevac Helipad (20m x 20m centered at (40, 0), top y = 0.35m)
   concreteParts.push(makePositionedBox(20, 0.35, 20, helipadCenter.x, 0.175, helipadCenter.z));
 
-  // Helipad markings + clinical triage floor guide lines (merged 1 DC)
+  // Helipad markings + clinical triage floor guide lines (merged 1 DC, ZERO coplanar overlap + polygonOffset!)
   const padMarkMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xe6bc36,
       emissive: 0x453508,
       emissiveIntensity: 0.32,
       roughness: 0.72,
-      metalness: 0.05
+      metalness: 0.05,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
     })
   );
   const markParts: THREE.BufferGeometry[] = [
-    // Yellow H on Medevac Helipad
-    makePositionedBox(1.0, 0.04, 7.2, helipadCenter.x - 2.3, 0.37, helipadCenter.z),
-    makePositionedBox(1.0, 0.04, 7.2, helipadCenter.x + 2.3, 0.37, helipadCenter.z),
-    makePositionedBox(4.6, 0.04, 1.0, helipadCenter.x, 0.37, helipadCenter.z),
-    makePositionedBox(17.2, 0.04, 0.42, helipadCenter.x, 0.37, helipadCenter.z - 8.6),
-    makePositionedBox(17.2, 0.04, 0.42, helipadCenter.x, 0.37, helipadCenter.z + 8.6),
-    makePositionedBox(0.42, 0.04, 17.2, helipadCenter.x - 8.6, 0.37, helipadCenter.z),
-    makePositionedBox(0.42, 0.04, 17.2, helipadCenter.x + 8.6, 0.37, helipadCenter.z),
-    // Triage floor guide strips leading from West Observation -> Nurse Hub -> East LZ
-    makePositionedBox(18, 0.02, 0.22, -38, 0.015, -10.5),
-    makePositionedBox(18, 0.02, 0.22, -38, 0.015, 10.5),
-    makePositionedBox(16, 0.02, 0.22, 16, 0.015, 0),
-    // East Ambulance Gate recessed exit bay lane stripes & directional floor chevrons (>>> pointing East)
-    makePositionedBox(7.2, 0.022, 0.24, 52.6, 0.016, EAST_GATE_Z - 2.85),
-    makePositionedBox(7.2, 0.022, 0.24, 52.6, 0.016, EAST_GATE_Z + 2.85),
-    makePositionedBox(1.8, 0.022, 0.34, 49.8, 0.018, EAST_GATE_Z - 0.52, -0.58),
-    makePositionedBox(1.8, 0.022, 0.34, 49.8, 0.018, EAST_GATE_Z + 0.52, 0.58),
-    makePositionedBox(1.8, 0.022, 0.34, 53.3, 0.018, EAST_GATE_Z - 0.52, -0.58),
-    makePositionedBox(1.8, 0.022, 0.34, 53.3, 0.018, EAST_GATE_Z + 0.52, 0.58),
-    makePositionedBox(1.8, 0.022, 0.34, 54.8, 0.018, EAST_GATE_Z - 0.52, -0.58),
-    makePositionedBox(1.8, 0.022, 0.34, 54.8, 0.018, EAST_GATE_Z + 0.52, 0.58)
+    // Yellow H on Medevac Helipad (crossbar trimmed cleanly to 3.6m between ±2.3m uprights -> ZERO self-overlap!)
+    makePositionedBox(1.0, 0.012, 7.2, helipadCenter.x - 2.3, 0.356, helipadCenter.z),
+    makePositionedBox(1.0, 0.012, 7.2, helipadCenter.x + 2.3, 0.356, helipadCenter.z),
+    makePositionedBox(3.6, 0.012, 1.0, helipadCenter.x, 0.356, helipadCenter.z),
+    // Outer square border (N/S strips trimmed strictly between E/W inner edges -> ZERO corner self-overlap!)
+    makePositionedBox(16.78, 0.012, 0.42, helipadCenter.x, 0.356, helipadCenter.z - 8.6),
+    makePositionedBox(16.78, 0.012, 0.42, helipadCenter.x, 0.356, helipadCenter.z + 8.6),
+    makePositionedBox(0.42, 0.012, 17.62, helipadCenter.x - 8.6, 0.356, helipadCenter.z),
+    makePositionedBox(0.42, 0.012, 17.62, helipadCenter.x + 8.6, 0.356, helipadCenter.z),
+    // Triage floor guide strips leading from West Observation -> Nurse Hub -> East Doorway Sill (stops cleanly before x = 23.3!)
+    makePositionedBox(18, 0.008, 0.22, -38, 0.005, -10.5),
+    makePositionedBox(18, 0.008, 0.22, -38, 0.005, 10.5),
+    makePositionedBox(15.2, 0.008, 0.22, 15.6, 0.005, 0),
+    // East Ambulance Gate lane stripes (outside z ∈ [19.9..25.1] threshold slabs!) & non-overlapping chevrons
+    makePositionedBox(6.8, 0.008, 0.24, 52.4, 0.005, EAST_GATE_Z - 2.85),
+    makePositionedBox(6.8, 0.008, 0.24, 52.4, 0.005, EAST_GATE_Z + 2.85),
+    makePositionedBox(1.6, 0.008, 0.32, 49.6, 0.005, EAST_GATE_Z - 0.52, -0.58),
+    makePositionedBox(1.6, 0.008, 0.32, 49.6, 0.005, EAST_GATE_Z + 0.52, 0.58),
+    makePositionedBox(1.6, 0.008, 0.32, 53.85, 0.005, EAST_GATE_Z - 0.52, -0.58),
+    makePositionedBox(1.6, 0.008, 0.32, 53.85, 0.005, EAST_GATE_Z + 0.52, 0.58)
   ];
   const padMarksMesh = new THREE.Mesh(trackGeom(mergeAndDispose(markParts, { ensureUv1: false })), padMarkMat);
   padMarksMesh.receiveShadow = true;
@@ -1472,7 +1627,15 @@ export function buildWard5HospitalArena(
   barriersInst.receiveShadow = true;
 
   const hazardTex = trackTex(createHazardStripeTexture());
-  const stripeMat = trackMat(new THREE.MeshStandardMaterial({ map: hazardTex, roughness: 0.7 }));
+  const stripeMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: hazardTex,
+      roughness: 0.7,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    })
+  );
   const stripeGeom = trackGeom(new THREE.BoxGeometry(3.17, 0.16, 0.415));
   const stripeInst = new THREE.InstancedMesh(stripeGeom, stripeMat, barrierSpecs.length + 2);
 
@@ -1515,16 +1678,16 @@ export function buildWard5HospitalArena(
       }
     );
   }
-  // 2 recessed East Ambulance Gate hazard floor threshold strips (0 extra DC!)
-  dummy.position.set(52.1, 0.012, EAST_GATE_Z);
+  // 2 recessed East Ambulance Gate hazard floor threshold strips (strictly inside z ∈ [19.9..25.1], zero overlap with lane stripes or indicator!)
+  dummy.position.set(52.05, 0.008, EAST_GATE_Z);
   dummy.rotation.set(0, Math.PI / 2, 0);
-  dummy.scale.set(1.96, 0.14, 1.35);
+  dummy.scale.set(1.62, 0.09, 1.32);
   dummy.updateMatrix();
   stripeInst.setMatrixAt(barrierSpecs.length, dummy.matrix);
 
-  dummy.position.set(55.85, 0.012, EAST_GATE_Z);
+  dummy.position.set(55.9, 0.008, EAST_GATE_Z);
   dummy.rotation.set(0, Math.PI / 2, 0);
-  dummy.scale.set(1.96, 0.14, 1.35);
+  dummy.scale.set(1.62, 0.09, 1.32);
   dummy.updateMatrix();
   stripeInst.setMatrixAt(barrierSpecs.length + 1, dummy.matrix);
   dummy.scale.set(1, 1, 1);
@@ -1922,7 +2085,14 @@ export function buildWard5HospitalArena(
   // 13b. INTERACTIVE TERMINALS (3) & EAST AMBULANCE TRANSIT GATE (1 DC TOTAL!)
   // =========================================================================
   const indicatorBoxGeom = trackGeom(new THREE.BoxGeometry(1, 1, 1));
-  const indicatorMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const indicatorMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    })
+  );
   const interactiveIndicatorsInst = new THREE.InstancedMesh(indicatorBoxGeom, indicatorMat, 10);
   interactiveIndicatorsInst.name = 'Ward5_InteractiveTerminalAndGateBeacons';
   interactiveIndicatorsInst.frustumCulled = false;
@@ -1972,10 +2142,16 @@ export function buildWard5HospitalArena(
     const sinY = Math.sin(ts.yaw);
     const cosY = Math.cos(ts.yaw);
 
-    // Heavy steel console housing & status mast merged into static steelParts (0 extra DC!)
+    // Armored steel console housing, recessed display shroud hood, keypad deck & mast (0 extra DC!)
     steelParts.push(
+      makePositionedBox(1.12, 0.14, 0.84, ts.x, baseY + 0.07, ts.z, ts.yaw),
       makePositionedBox(1.05, 0.96, 0.72, ts.x, baseY + 0.48, ts.z, ts.yaw),
+      makePositionedBox(1.02, 0.12, 0.36, ts.x + sinY * 0.24, baseY + 0.98, ts.z + cosY * 0.24, ts.yaw),
       makePositionedBox(0.96, 0.74, 0.46, ts.x - sinY * 0.08, baseY + 1.32, ts.z - cosY * 0.08, ts.yaw),
+      // Recessed protective monitor bezel hood framing indicator screen cleanly
+      makePositionedBox(0.94, 0.08, 0.24, ts.x + sinY * 0.22, baseY + 1.62, ts.z + cosY * 0.22, ts.yaw),
+      makePositionedBox(0.08, 0.56, 0.22, ts.x + sinY * 0.2 - cosY * 0.43, baseY + 1.34, ts.z + cosY * 0.2 + sinY * 0.43, ts.yaw),
+      makePositionedBox(0.08, 0.56, 0.22, ts.x + sinY * 0.2 + cosY * 0.43, baseY + 1.34, ts.z + cosY * 0.2 - sinY * 0.43, ts.yaw),
       makePositionedBox(0.12, 1.85, 0.12, ts.x + cosY * 0.44, baseY + 0.92, ts.z - sinY * 0.44, ts.yaw),
       makePositionedCylinder(0.03, 0.04, 0.95, 6, ts.x + cosY * 0.44, baseY + 2.25, ts.z - sinY * 0.44)
     );
@@ -1991,10 +2167,10 @@ export function buildWard5HospitalArena(
     });
 
     // Screen indicator instance [i] + top overhead status strip [3 + i]
-    _sPos.set(ts.x + sinY * 0.24, baseY + 1.32, ts.z + cosY * 0.24);
+    _sPos.set(ts.x + sinY * 0.21, baseY + 1.32, ts.z + cosY * 0.21);
     _sEuler.set(-0.24, ts.yaw, 0, 'YXZ');
     _sQuat.setFromEuler(_sEuler);
-    _sScale.set(0.74, 0.44, 0.07);
+    _sScale.set(0.72, 0.42, 0.06);
     _sMat.compose(_sPos, _sQuat, _sScale);
     interactiveIndicatorsInst.setMatrixAt(i, _sMat);
     interactiveIndicatorsInst.setColorAt(i, _sColor.setHex(ts.idleColor));
@@ -2002,7 +2178,7 @@ export function buildWard5HospitalArena(
     _sPos.set(ts.x, baseY + 1.78, ts.z);
     _sEuler.set(0, ts.yaw, 0);
     _sQuat.setFromEuler(_sEuler);
-    _sScale.set(0.84, 0.14, 0.18);
+    _sScale.set(0.84, 0.12, 0.16);
     _sMat.compose(_sPos, _sQuat, _sScale);
     interactiveIndicatorsInst.setMatrixAt(3 + i, _sMat);
     interactiveIndicatorsInst.setColorAt(3 + i, _sColor.setHex(ts.idleColor));
@@ -2099,8 +2275,9 @@ export function buildWard5HospitalArena(
   _sScale.set(0.22, 3.85, 0.22);
   _sMat.compose(_sPos, _sQuat, _sScale);
   interactiveIndicatorsInst.setMatrixAt(8, _sMat);
-  _sPos.set(gateArchX - 1.25, 0.03, gateZ);
-  _sScale.set(0.6, 0.06, 6.2);
+  // Floor light threshold cleanly inside z ∈ [19.9..25.1] & x ∈ [50.82..51.18] -> ZERO overlap with lane stripes or hazard slabs!
+  _sPos.set(51.0, 0.015, gateZ);
+  _sScale.set(0.36, 0.028, 5.1);
   _sMat.compose(_sPos, _sQuat, _sScale);
   interactiveIndicatorsInst.setMatrixAt(9, _sMat);
   for (let slot = 6; slot <= 9; slot++) {
@@ -2288,7 +2465,7 @@ export function buildWard5HospitalArena(
   group.add(glassMesh);
 
   // =========================================================================
-  // 15. UH-60 MEDEVAC BLACK HAWK (Compact 4-DC merged assembly!)
+  // 15. UH-60 MEDEVAC BLACK HAWK (Shared High-Detail Hollow-Bay 5-DC Assembly!)
   // =========================================================================
   const chopperTex = trackTex(createMedevacChopperTexture());
   const chopperMat = trackMat(
@@ -2296,11 +2473,18 @@ export function buildWard5HospitalArena(
       map: chopperTex,
       vertexColors: true,
       color: 0xffffff,
-      roughness: 0.72,
-      metalness: 0.3
+      roughness: 0.68,
+      metalness: 0.34
     })
   );
-  const chopper = buildUH60Helicopter(chopperMat, useNodeMaterials, trackGeom, trackMat);
+  const chopper = buildDetailedUH60Helicopter({
+    name: 'MEDEVAC05_UH60_BlackHawk',
+    bodyMat: chopperMat,
+    useNodeMaterials,
+    trackGeom,
+    trackMat,
+    accentColorHex: 0x36d6b8
+  });
   chopper.group.position.set(helipadCenter.x, 38, helipadCenter.z);
   chopper.group.visible = false;
   group.add(chopper.group);
@@ -2657,78 +2841,4 @@ export function buildWard5HospitalArena(
     shatterLight,
     dispose
   };
-}
-
-/**
- * Compact 4-draw-call merged UH-60 Black Hawk (hull + main rotor + tail rotor + Fresnel searchlight).
- */
-function buildUH60Helicopter(
-  bodyMat: THREE.Material,
-  useNodeMaterials: boolean,
-  trackGeom: <T extends THREE.BufferGeometry>(g: T) => T,
-  trackMat: <T extends THREE.Material>(m: T) => T
-): ArenaChopper {
-  const g = new THREE.Group();
-  g.name = 'MEDEVAC05_UH60_BlackHawk';
-
-  const fuselageParts: THREE.BufferGeometry[] = [
-    applyUniformVertexColor(makePositionedBox(2.9, 2.25, 7.6, 0, 1.5, 0), 0xffffff),
-    applyUniformVertexColor(makePositionedBox(2.2, 1.45, 2.8, 0, 1.15, 4.7), 0xffffff),
-    applyUniformVertexColor(makePositionedBox(1.5, 0.85, 1.4, 0, 0.9, 6.2), 0xffffff),
-    applyUniformVertexColor(makePositionedBox(0.92, 0.96, 7.2, 0, 1.9, -6.7), 0xffffff),
-    applyUniformVertexColor(makePositionedBox(0.28, 2.35, 1.65, 0, 2.95, -10.0), 0xffffff),
-    applyUniformVertexColor(makePositionedBox(3.6, 0.24, 0.9, 0, 1.85, -9.8), 0xffffff),
-    applyUniformVertexColor(makePositionedBox(4.8, 0.36, 1.35, 0, 1.75, 1.0), 0xffffff),
-    applyUniformVertexColor(makePositionedCylinder(0.55, 0.55, 2.8, 10, -1.0, 2.55, 0.4, Math.PI / 2), 0xd8dfd8),
-    applyUniformVertexColor(makePositionedCylinder(0.55, 0.55, 2.8, 10, 1.0, 2.55, 0.4, Math.PI / 2), 0xd8dfd8),
-    applyUniformVertexColor(makePositionedBox(0.2, 0.85, 0.24, -1.55, 0.88, 1.2), 0x777f7d),
-    applyUniformVertexColor(makePositionedBox(0.2, 0.85, 0.24, 1.55, 0.88, 1.2), 0x777f7d),
-    applyUniformVertexColor(makePositionedCylinder(0.46, 0.46, 0.36, 12, -1.68, 0.46, 1.2, 0, Math.PI / 2), 0x2a2d30),
-    applyUniformVertexColor(makePositionedCylinder(0.46, 0.46, 0.36, 12, 1.68, 0.46, 1.2, 0, Math.PI / 2), 0x2a2d30),
-    applyUniformVertexColor(makePositionedBox(2.15, 0.92, 1.85, 0, 1.78, 4.15), 0x42b8b0),
-    applyUniformVertexColor(makePositionedBox(2.96, 1.15, 2.5, 0, 1.45, -0.4), 0xff8c42)
-  ];
-  const hullGeom = trackGeom(mergeAndDispose(fuselageParts, { ensureUv1: false }));
-  const hull = new THREE.Mesh(hullGeom, bodyMat);
-  hull.castShadow = true;
-  g.add(hull);
-
-  const strobeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 1.0 }));
-  const bladeMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.68, metalness: 0.35 }));
-
-  const mainRotorGeom = trackGeom(
-    mergeAndDispose(
-      [
-        makePositionedBox(13.4, 0.08, 0.42, 0, 0, 0),
-        makePositionedBox(0.42, 0.08, 13.4, 0, 0, 0),
-        makePositionedCylinder(0.48, 0.52, 0.28, 10, 0, 0.06, 0)
-      ],
-      { ensureUv1: false }
-    )
-  );
-  const mainRotor = new THREE.Mesh(mainRotorGeom, bladeMat);
-  mainRotor.position.set(0, 3.18, 0.4);
-  g.add(mainRotor);
-
-  const tailRotorGeom = trackGeom(
-    mergeAndDispose(
-      [
-        makePositionedBox(0.08, 2.5, 0.22, 0, 0, 0),
-        makePositionedBox(0.08, 0.22, 2.5, 0, 0, 0)
-      ],
-      { ensureUv1: false }
-    )
-  );
-  const tailRotor = new THREE.Mesh(tailRotorGeom, bladeMat);
-  tailRotor.position.set(0.38, 3.25, -10.0);
-  g.add(tailRotor);
-
-  const spotGeom = trackGeom(new THREE.CylinderGeometry(0.42, 6.2, 24, 20, 1, true));
-  spotGeom.translate(0, -12, 0);
-  const spotMat = trackMat(createVolumetricBeamMaterial(0xd8f0ff, 0.28, useNodeMaterials));
-  const spotlightCone = new THREE.Mesh(spotGeom, spotMat);
-  spotlightCone.position.set(0, 0.45, 4.2);
-  g.add(spotlightCone);
-
-  return { group: g, mainRotor, tailRotor, spotlightCone, strobeMat };
 }

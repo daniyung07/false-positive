@@ -677,7 +677,7 @@ export class HumanSquadManager {
         a.acidTickTimer -= dt;
         if (a.acidTickTimer <= 0) {
           a.acidTickTimer = 0.35;
-          a.hp -= 5.6; // 16 DPS cleanly ticked at ~2.85 Hz
+          a.hp -= 9.8; // 28 DPS cleanly ticked at ~2.85 Hz (matches Bio-Spitter rebalance!)
           a.actor.hp = Math.max(0, a.hp);
           this.vfx.spawnBurst(a.position, 0x62ff2e, 4, 2.8, 0.7);
           if (a.hp <= 0) {
@@ -1161,18 +1161,32 @@ export class HumanSquadManager {
 
       const actualSpeed = dt > 1e-4 ? Math.hypot(a.position.x - preMoveX, a.position.z - preMoveZ) / dt : 0;
       const isReloadOrVent = a.reloadTimer > 0 || a.wardenOverheatTimer > 0;
-      const nextAnim = isReloadOrVent ? 'reload' : !moved ? 'idle' : moveFast ? 'run' : 'walk';
+      const crouchedCover = a.hasCoverPos && !moved && !a.isPerchedSniper;
+      const nextAnim = isReloadOrVent
+        ? 'reload'
+        : !moved
+        ? crouchedCover
+          ? 'crouch_idle'
+          : 'idle'
+        : moveFast
+        ? 'run'
+        : 'walk';
       if (isReloadOrVent && a.rigged.actions.reload) {
         const reloadDur = a.wardenOverheatTimer > 0 ? (a.spec.overheatCooldown ?? 2.6) : a.spec.reloadTime;
-        a.rigged.actions.reload.timeScale = 3.667 / Math.max(0.8, reloadDur);
+        const clipDur = Math.max(0.5, a.rigged.actions.reload.getClip()?.duration || 2.2);
+        a.rigged.actions.reload.timeScale = clipDur / Math.max(0.8, reloadDur);
       }
       a.rigged.playAction(nextAnim, 0.09);
       a.currentAnim = a.rigged.currentActionName;
 
+      // Stride-matched animation speed: divide out action.timeScale so Human_Walk (1.28) / Human_Run (1.22)
+      // NEVER double-multiply into 1.6x foot-skating!
       let animScale = 1.0;
       if (moved && !isReloadOrVent) {
-        const refSpd = moveFast ? Math.max(3.0, a.spec.speed) : Math.max(2.0, a.spec.speed * 0.7);
-        animScale = THREE.MathUtils.clamp((actualSpeed / refSpd) * (moveFast ? 1.24 : 1.18), 1.12, 1.3);
+        const refSpd = moveFast ? Math.max(3.6, a.spec.speed) : Math.max(2.2, a.spec.speed * 0.68);
+        const baseActionTs = Math.max(0.5, Math.abs(a.rigged.activeAction?.timeScale ?? 1.0));
+        const desiredEffective = THREE.MathUtils.clamp(actualSpeed / refSpd, 0.45, 1.22);
+        animScale = desiredEffective / baseActionTs;
       }
       if (!a.rigged.root.visible) {
         a.animSkipAccum = Math.min(0.2, a.animSkipAccum + dt * animScale);
@@ -1186,7 +1200,7 @@ export class HumanSquadManager {
         if (pa.faction === 'PLAYER_IMMUNE') {
           const dpx = a.position.x - pa.position.x;
           const dpz = a.position.z - pa.position.z;
-          farFromPlayer = dpx * dpx + dpz * dpz > 484; // > 22m
+          farFromPlayer = dpx * dpx + dpz * dpz > 1444; // > 38m (smooth mid-range animation!)
           break;
         }
       }
@@ -1211,7 +1225,6 @@ export class HumanSquadManager {
           : a.isPerchedSniper
           ? -0.22
           : 0;
-      const crouchedCover = a.hasCoverPos && !moved && !a.isPerchedSniper;
       this.assets.applyTacticalAimPose(a.rigged, aimPitch, a.fireCooldown > 0.08 ? 0.06 : 0, crouchedCover);
 
       // Update Watchman sniper laser AFTER bone animation + aim pitch so origin locks to exact Remington 700 muzzle tip!
@@ -1727,7 +1740,7 @@ export class HumanSquadManager {
           this._shotEnd.z += (Math.random() - 0.5) * 0.36;
         }
         const perPellet = pellets > 1 ? a.spec.damage * 0.34 : a.spec.damage;
-        totalDamageDealt += target.faction === 'INFECTED' ? perPellet * 1.45 : perPellet;
+        totalDamageDealt += target.faction === 'INFECTED' ? perPellet * 1.05 : perPellet;
         landedAny = true;
       } else {
         this._shotEnd.copy(this._muzzle).addScaledVector(this._pelletDir, Math.min(wallDist, dist + 3));

@@ -118,6 +118,13 @@ export interface CinematicOverlayState {
   progress?: number;
   fadeAlpha?: number;
   skippable?: boolean;
+  timeScale?: number;
+  musicIntensity?: number;
+  flashAlpha?: number;
+  flashColor?: string;
+  desaturate?: number;
+  titleAlpha?: number;
+  shotLabel?: string;
 }
 
 export interface InteractPromptState {
@@ -290,8 +297,12 @@ export class GameHUD {
   private readonly scopeVignette: HTMLElement | null;
 
   // Cached cinematic overlay refs
+  private readonly viewportEl: HTMLElement | null;
+  private readonly cinematicFlashEl: HTMLElement | null;
   private readonly cinematicFadeEl: HTMLElement | null;
   private readonly cinematicOverlayEl: HTMLElement | null;
+  private readonly cineBarTagEl: HTMLElement | null;
+  private readonly cineTitleStackEl: HTMLElement | null;
   private readonly cineEyebrowEl: HTMLElement | null;
   private readonly cineTitleEl: HTMLElement | null;
   private readonly cineSubtitleEl: HTMLElement | null;
@@ -463,6 +474,11 @@ export class GameHUD {
   private cinematicActive = false;
   private cinematicSkippable = true;
   private lastCineFadeAlpha = '';
+  private lastCineFlashAlpha = '';
+  private lastCineFlashColor = '';
+  private lastCineDesaturate = '';
+  private lastCineTitleAlpha = '';
+  private lastCineShotLabel = '';
   private lastCineEyebrow = '';
   private lastCineTitle = '';
   private lastCineSubtitle = '';
@@ -593,8 +609,23 @@ export class GameHUD {
     this.damageVignette = document.getElementById('damage-vignette')!;
     this.scopeVignette = document.getElementById('scope-vignette');
 
+    this.viewportEl = document.getElementById('viewport');
     this.cinematicFadeEl = document.getElementById('cinematic-fade');
+    let flashEl = document.getElementById('cinematic-flash');
+    if (!flashEl && typeof document !== 'undefined') {
+      flashEl = document.createElement('div');
+      flashEl.id = 'cinematic-flash';
+      flashEl.setAttribute('aria-hidden', 'true');
+      if (this.cinematicFadeEl && this.cinematicFadeEl.parentElement) {
+        this.cinematicFadeEl.parentElement.insertBefore(flashEl, this.cinematicFadeEl);
+      } else {
+        document.body.appendChild(flashEl);
+      }
+    }
+    this.cinematicFlashEl = flashEl;
     this.cinematicOverlayEl = document.getElementById('cinematic-overlay');
+    this.cineBarTagEl = this.cinematicOverlayEl?.querySelector<HTMLElement>('.cine-bar-tag') ?? null;
+    this.cineTitleStackEl = this.cinematicOverlayEl?.querySelector<HTMLElement>('.cine-title-stack') ?? null;
     this.cineEyebrowEl = document.getElementById('cine-eyebrow');
     this.cineTitleEl = document.getElementById('cine-title');
     this.cineSubtitleEl = document.getElementById('cine-subtitle');
@@ -857,7 +888,11 @@ export class GameHUD {
     this.btnCineSkip?.addEventListener('click', triggerSkip);
     this.btnCineSkip?.addEventListener('touchstart', triggerSkip, { passive: false });
     window.addEventListener('keydown', (e) => {
-      if (this.cinematicActive && this.cinematicSkippable && (e.code === 'Space' || e.code === 'Enter')) {
+      if (
+        this.cinematicActive &&
+        this.cinematicSkippable &&
+        (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')
+      ) {
         e.preventDefault();
         this.cb.onSkipCinematic?.();
       }
@@ -1411,12 +1446,39 @@ export class GameHUD {
       this.cinematicFadeEl.style.opacity = fadeStr;
     }
 
+    const flashVal = active && state ? Math.max(0, Math.min(1, state.flashAlpha ?? 0)) : 0;
+    const flashStr = flashVal.toFixed(3);
+    const flashColor = (state?.flashColor || '#ffaa33').trim();
+    if (this.cinematicFlashEl) {
+      if (flashColor !== this.lastCineFlashColor) {
+        this.lastCineFlashColor = flashColor;
+        this.cinematicFlashEl.style.backgroundColor = flashColor;
+      }
+      if (flashStr !== this.lastCineFlashAlpha) {
+        this.lastCineFlashAlpha = flashStr;
+        this.cinematicFlashEl.style.opacity = flashStr;
+      }
+    }
+
+    const rawDesat = active && state ? Math.max(0, Math.min(1, state.desaturate ?? 0)) : 0;
+    const qDesat = rawDesat <= 0.005 ? 0 : Math.round(rawDesat * 50) / 50;
+    const desatFilter =
+      qDesat <= 0 ? '' : `grayscale(${qDesat.toFixed(2)}) contrast(${(1 + qDesat * 0.24).toFixed(2)})`;
+    if (desatFilter !== this.lastCineDesaturate) {
+      this.lastCineDesaturate = desatFilter;
+      if (this.viewportEl) {
+        this.viewportEl.style.filter = desatFilter;
+      }
+      document.body.classList.toggle('cinematic-desat', qDesat > 0);
+    }
+
     if (!active || !state) {
       const needsReset =
         this.cinematicActive ||
         this.lastCineTitle !== '' ||
         this.lastCineLine !== '' ||
         this.lastCineEyebrow !== '' ||
+        this.lastCineShotLabel !== '' ||
         (this.cinematicOverlayEl !== null && !this.cinematicOverlayEl.classList.contains('hidden'));
       this.cinematicActive = false;
       if (needsReset) {
@@ -1426,6 +1488,19 @@ export class GameHUD {
           this.cinematicOverlayEl.style.opacity = '0';
         }
         document.body.classList.remove('cinematic-active');
+        document.body.classList.remove('cinematic-desat');
+        if (this.viewportEl && this.viewportEl.style.filter !== '') {
+          this.viewportEl.style.filter = '';
+          this.lastCineDesaturate = '';
+        }
+        if (this.cineBarTagEl) {
+          this.cineBarTagEl.textContent = 'FALSE POSITIVE // DIRECTIVE 9';
+          this.cineBarTagEl.classList.remove('has-shot-label');
+        }
+        if (this.cineTitleStackEl) {
+          this.cineTitleStackEl.style.opacity = '0';
+          this.cineTitleStackEl.classList.add('cine-title-hidden');
+        }
         if (this.cineEyebrowEl) this.cineEyebrowEl.textContent = '';
         if (this.cineTitleEl) this.cineTitleEl.textContent = '';
         if (this.cineSubtitleEl) {
@@ -1436,6 +1511,8 @@ export class GameHUD {
         if (this.cineLineEl) this.cineLineEl.textContent = '';
         this.cineDialogueBoxEl?.classList.remove('visible');
         if (this.cineProgressFillEl) this.cineProgressFillEl.style.width = '0%';
+        this.lastCineTitleAlpha = '0.00';
+        this.lastCineShotLabel = '';
         this.lastCineEyebrow = '';
         this.lastCineTitle = '';
         this.lastCineSubtitle = '';
@@ -1455,6 +1532,21 @@ export class GameHUD {
         this.cinematicOverlayEl.classList.add('visible');
       }
       document.body.classList.add('cinematic-active');
+    }
+
+    const titleAlphaVal = Math.max(0, Math.min(1, state.titleAlpha ?? 1));
+    const titleAlphaStr = titleAlphaVal <= 0.005 ? '0.00' : (Math.round(titleAlphaVal * 50) / 50).toFixed(2);
+    if (this.cineTitleStackEl && titleAlphaStr !== this.lastCineTitleAlpha) {
+      this.lastCineTitleAlpha = titleAlphaStr;
+      this.cineTitleStackEl.style.opacity = titleAlphaStr;
+      this.cineTitleStackEl.classList.toggle('cine-title-hidden', titleAlphaVal <= 0.01);
+    }
+
+    const shotLabel = (state.shotLabel ?? '').trim();
+    if (this.cineBarTagEl && shotLabel !== this.lastCineShotLabel) {
+      this.lastCineShotLabel = shotLabel;
+      this.cineBarTagEl.textContent = shotLabel || 'FALSE POSITIVE // DIRECTIVE 9';
+      this.cineBarTagEl.classList.toggle('has-shot-label', shotLabel.length > 0);
     }
 
     const skippable = state.skippable !== false;

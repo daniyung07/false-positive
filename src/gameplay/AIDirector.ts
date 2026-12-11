@@ -2035,7 +2035,7 @@ export class AIDirector {
       void this.humans.spawn(purgeSquad[i], sp, false);
     }
 
-    const morgueSurge: ZombieCategoryId[] = ['shambler', 'sprinter', 'spitter', 'stalker', 'sprinter'];
+    const morgueSurge: ZombieCategoryId[] = ['shambler', 'sprinter', 'spitter', 'stalker', 'sprinter', 'shambler'];
     for (let i = 0; i < morgueSurge.length; i++) {
       if (this.zombies.activeCount + i >= 18) break;
       const sp = this.pickSafeZombieSpawn(i, 4.0).clone();
@@ -2055,17 +2055,20 @@ export class AIDirector {
     if (this.storyStage3Spawned) return;
     this.storyStage3Spawned = true;
 
-    // Strictly 3 final ambushers guarding the East Ambulance Courtyard — ZERO endless spawns!
+    // Finite courtyard breakout ambush guarding the East Ambulance Courtyard — ZERO endless spawns!
     const spots: Array<[number, number]> = [
       [30, -8],
       [33, 6],
-      [27, 11]
+      [27, 11],
+      [36, -2],
+      [29, 2]
     ];
-    const zAmbush: ZombieCategoryId[] = ['sprinter', 'stalker'];
+    const zAmbush: ZombieCategoryId[] = ['sprinter', 'stalker', 'shambler', 'sprinter'];
     for (let i = 0; i < zAmbush.length; i++) {
       if (this.zombies.activeCount + i >= 18) break;
-      const sx = this.clampX(spots[i][0]);
-      const sz = this.clampZ(spots[i][1]);
+      const spot = spots[i % spots.length];
+      const sx = this.clampX(spot[0]);
+      const sz = this.clampZ(spot[1]);
       const sy = this.arena.getGroundHeight(sx, sz);
       const pos = this.isSpawnBlocked(sx, sy, sz, 0.72)
         ? this.sampleClearJitteredSpawn(sx, sz, 3.0).clone()
@@ -2088,8 +2091,8 @@ export class AIDirector {
     this.storyStage2Spawned = true;
     const gen = this.runGeneration;
 
-    // Classic Halo Two-Betrayals reinforcement clash: 5 Infected (incl. Armored Brute) vs 3 Purge Corps!
-    const zReinforce: ZombieCategoryId[] = ['brute', 'sprinter', 'spitter', 'stalker', 'shambler'];
+    // Classic Halo Two-Betrayals reinforcement clash: 7 Infected (incl. Armored Brute) vs 3 Purge Corps!
+    const zReinforce: ZombieCategoryId[] = ['brute', 'sprinter', 'spitter', 'stalker', 'shambler', 'sprinter', 'stalker'];
     for (let i = 0; i < zReinforce.length; i++) {
       if (this.zombies.activeCount + i >= 18) break;
       const sp = this.pickSafeZombieSpawn(i, 4.5).clone();
@@ -2336,6 +2339,13 @@ export class AIDirector {
         true,
         'warden_final_taunt'
       );
+      // Mid-chapter flanking pack surge rushing the foundry floor (strictly <= 18 active cap!)
+      const jammerSurge: ZombieCategoryId[] = ['stalker', 'sprinter', 'shambler', 'sprinter'];
+      for (let k = 0; k < jammerSurge.length; k++) {
+        if (this.zombies.activeCount + k >= 18) break;
+        const sp = this.pickSafeZombieSpawn(k + 1, 4.5).clone();
+        void this.zombies.spawn(jammerSurge[k], sp, false);
+      }
     }
   }
 
@@ -2581,7 +2591,7 @@ export class AIDirector {
       this.view.extractionTimer = STORY_FINALE_EXTRACTION_DURATION_SEC;
 
       if (ch === 1) {
-        // Chapter 1 — Ward 5 ("TRIAGE BETRAYAL"): Finite 6-Infected Observation Ambush, ZERO endless respawns!
+        // Chapter 1 — Ward 5 ("TRIAGE BETRAYAL"): Finite 10-Infected Observation Ambush, ZERO endless respawns!
         this.view.objectiveTitle = chData?.stages.stage1Title ?? 'CH I · HACK NURSE STATION CONSOLE';
         this.view.objectiveDetail =
           chData?.stages.stage1Detail ??
@@ -2594,6 +2604,10 @@ export class AIDirector {
           'shambler',
           'spitter',
           'stalker',
+          'sprinter',
+          'shambler',
+          'stalker',
+          'shambler',
           'sprinter'
         ];
         for (let i = 0; i < ch1Stage1.length; i++) {
@@ -2602,7 +2616,7 @@ export class AIDirector {
           await this.zombies.spawn(ch1Stage1[i], sp);
         }
 
-        // Wake the 6 initial Ward 5 infected so they prowl actively through Central Triage corridors
+        // Wake the 10 initial Ward 5 infected so they prowl actively through Central Triage corridors
         this.scheduleTimeout(() => {
           if (gen !== this.runGeneration) return;
           const triageY = this.arena.getGroundHeight(0, 0);
@@ -2611,7 +2625,7 @@ export class AIDirector {
         }, 500);
       } else if (ch === 2) {
         // Chapter 2 — Sector 7 ("CROSSFIRE CORRIDOR"): Classic Halo Two-Betrayals 3-way clash!
-        // Finite battle already raging in Central Switchyard: 6 Infected vs 5 Purge Corps + 2 Watchmen!
+        // Finite battle already raging in Central Switchyard: 11 Infected vs 5 Purge Corps + 2 Watchmen!
         this.view.objectiveTitle = chData?.stages.stage1Title ?? 'CH II · SABOTAGE YELLOW ZONE BIO-SCANNER RELAY';
         this.view.objectiveDetail =
           chData?.stages.stage1Detail ??
@@ -2638,6 +2652,11 @@ export class AIDirector {
           'spitter',
           'stalker',
           'brute',
+          'sprinter',
+          'shambler',
+          'stalker',
+          'shambler',
+          'spitter',
           'sprinter'
         ];
         for (let i = 0; i < ch2Zombies.length; i++) {
@@ -2652,7 +2671,7 @@ export class AIDirector {
           this.factions.emitSound(yardClash, 72, 1.9, 'PURGE_CORPS', false);
         }
       } else {
-        // Chapter 3 — Sektor-9 ("PROTOCOL ZERO"): Finite foundry defenders (6 Infected + 5 Purge Corps across turbines & catwalks)
+        // Chapter 3 — Sektor-9 ("PROTOCOL ZERO"): Finite foundry defenders (12 Infected + 5 Purge Corps across turbines & catwalks)
         this.view.objectiveTitle = chData?.stages.stage1Title ?? 'CH III · DISABLE BOTH CATWALK SIGNAL JAMMERS';
         this.view.objectiveDetail =
           chData?.stages.stage1Detail ??
@@ -2676,7 +2695,13 @@ export class AIDirector {
           { type: 'sprinter', spawnIdx: 1 },
           { type: 'stalker', spawnIdx: 2 },
           { type: 'brute', spawnIdx: 3 },
-          { type: 'sprinter', spawnIdx: 4 }
+          { type: 'sprinter', spawnIdx: 4 },
+          { type: 'shambler', spawnIdx: 5 },
+          { type: 'stalker', spawnIdx: 0 },
+          { type: 'spitter', spawnIdx: 1 },
+          { type: 'sprinter', spawnIdx: 2 },
+          { type: 'shambler', spawnIdx: 3 },
+          { type: 'stalker', spawnIdx: 4 }
         ];
         for (let i = 0; i < ch3Zombies.length; i++) {
           if (gen !== this.runGeneration || this.zombies.activeCount >= 18) return;
@@ -2699,7 +2724,9 @@ export class AIDirector {
       'spitter',
       'sprinter',
       'stalker',
-      'brute'
+      'brute',
+      'sprinter',
+      'shambler'
     ];
     for (let i = 0; i < zTypes.length; i++) {
       if (this.zombies.activeCount >= 16) break;
@@ -2728,7 +2755,7 @@ export class AIDirector {
       'sprinter',
       'shambler'
     ];
-    const zCap = Math.min(zCount, 14);
+    const zCap = Math.min(zCount, 16);
     for (let i = 0; i < zCap; i++) {
       if (this.zombies.activeCount >= 18) break;
       const sp = this.pickSafeZombieSpawn(i, 6).clone();
@@ -2748,15 +2775,15 @@ export class AIDirector {
     if (wave === 1) {
       return {
         name: 'WARMUP BREACH',
-        detail: 'Balanced vanguard wave — build combo streaks and score for Armory Overclock!',
+        detail: 'Balanced vanguard horde — build combo streaks and score for Armory Overclock!',
         announcerClip: null,
         isFrenzy: false,
         spawnWarden: false,
         spawnSpecimen: false,
-        zPool: ['shambler', 'shambler', 'sprinter'],
+        zPool: ['shambler', 'sprinter', 'shambler', 'stalker'],
         hClasses: ['trooper', 'breacher'],
         watchman: false,
-        zCount: 7
+        zCount: 10
       };
     }
     if (wave === 2) {
@@ -2770,7 +2797,7 @@ export class AIDirector {
         zPool: ['shambler', 'sprinter', 'spitter', 'stalker'],
         hClasses: ['shield', 'breacher', 'trooper', 'breacher'],
         watchman: true,
-        zCount: 8
+        zCount: 12
       };
     }
     if (wave === 3) {
@@ -2784,7 +2811,7 @@ export class AIDirector {
         zPool: ['sprinter', 'sprinter', 'sprinter', 'stalker'],
         hClasses: ['trooper', 'breacher', 'shield'],
         watchman: true,
-        zCount: 11
+        zCount: 14
       };
     }
     if (wave === 4) {
@@ -2798,7 +2825,7 @@ export class AIDirector {
         zPool: ['spitter', 'brute', 'stalker', 'spitter', 'sprinter'],
         hClasses: ['trooper', 'shield'],
         watchman: false,
-        zCount: 10
+        zCount: 13
       };
     }
     const cycle = (wave - 5) % 4;
@@ -2813,7 +2840,7 @@ export class AIDirector {
         zPool: ['sprinter', 'stalker', 'sprinter', 'sprinter', 'brute'],
         hClasses: ['breacher', 'breacher', 'trooper'],
         watchman: false,
-        zCount: 13
+        zCount: 16
       };
     }
     if (cycle === 1) {
@@ -2827,7 +2854,7 @@ export class AIDirector {
         zPool: ['brute', 'brute', 'spitter', 'sprinter'],
         hClasses: ['shield', 'shield', 'breacher'],
         watchman: true,
-        zCount: 9
+        zCount: 12
       };
     }
     if (cycle === 2) {
@@ -2841,7 +2868,7 @@ export class AIDirector {
         zPool: ['stalker', 'stalker', 'spitter', 'sprinter', 'stalker'],
         hClasses: ['breacher', 'trooper', 'shield'],
         watchman: true,
-        zCount: 12
+        zCount: 15
       };
     }
     return {
@@ -2908,8 +2935,9 @@ export class AIDirector {
       this.view.objectiveText = `W${wave} · ${mut.name}`;
 
       // Honor strict <= 100 DC envelope on Dual-Boss waves (<= 8Z + <= 4H + 2 Bosses = 14 actors max!)
+      // and strict <= 18 active Infected pool cap across all Survival waves!
       const isDualBoss = mut.spawnSpecimen && mut.spawnWarden;
-      const zCap = isDualBoss ? MAX_ACTIVE_ZOMBIES_CLIMAX : Math.min(14, mut.zCount);
+      const zCap = isDualBoss ? MAX_ACTIVE_ZOMBIES_CLIMAX : Math.min(16, mut.zCount);
       const hCap = isDualBoss ? MAX_ACTIVE_HUMANS_CLIMAX : 7;
 
       if (mut.spawnSpecimen && this.zombies.activeCount < 18) {
