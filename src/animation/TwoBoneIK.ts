@@ -283,7 +283,13 @@ export function solveGroundFootIK(
   out.pelvisOffsetY = pelvisDropWorld;
 
   if (Math.abs(pelvisDropWorld) > 0.002) {
-    const scaleY = Math.max(0.25, root.scale.y);
+    let scaleY = Math.max(0.25, root.scale.y);
+    if (hipsBone.parent) {
+      hipsBone.parent.updateWorldMatrix(true, false);
+      const e = hipsBone.parent.matrixWorld.elements;
+      const parentScaleY = Math.hypot(e[4], e[5], e[6]);
+      if (parentScaleY > 0.2) scaleY = parentScaleY;
+    }
     hipsBone.position.y += pelvisDropWorld / scaleY;
     hipsBone.updateMatrixWorld(true);
     // Re-read post-pelvis-drop animated foot positions

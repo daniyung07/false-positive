@@ -33,6 +33,7 @@ import type { CameraController, CameraStance } from './CameraController';
 import type { CombatActor, FactionMatrix } from './FactionMatrix';
 import {
   buildDetailedFpsViewmodel,
+  disposeViewmodelProceduralTextures,
   getSurvivorFpsAppearance,
   type FpsWeaponRig
 } from './ViewmodelBuilder';
@@ -311,9 +312,45 @@ export class PlayerController {
   private staggerKickCooldown = 0;
   private readonly _knockVel = new THREE.Vector3();
 
-  // Compound Bow draw-charge state (strict hold-to-draw, release-only-on-thumb-lift)
+  // Weapon Holster / Back-Sling Stow state (+22% speed, -25% sprint stamina drain while stowed!)
+  public isHolstered = false;
+  public holsterBlend = 0;
+
+  // Frag & Tactical Smoke Grenade ordnance inventory + hold-to-cook / 3D arc state (zero per-frame allocs)
+  public fragCount = 3;
+  public maxFragCount = 4;
+  public smokeCount = 2;
+  public maxSmokeCount = 3;
+  private grenadeAimKind: 'frag' | 'smoke' | null = null;
+  private grenadeCookTimer = 0;
+  private grenadeThrowTimer = 0;
+  private readonly grenadeThrowDuration = 0.42;
+  private grenadeThrowHadWindup = false;
+  private grenadeArcVisible = false;
+  private grenadeEmptyToastCooldown = 0;
+  private readonly _grenadeOrigin = new THREE.Vector3();
+  private readonly _grenadeVel = new THREE.Vector3();
+  private readonly _grenadeDir = new THREE.Vector3();
+
+  // Compound Bow draw-charge state (continuous ballistic draw, zero 65%->25% snap, clean interrupt gating)
   private bowDrawing = false;
   private bowDrawAudioPlayed = false;
+  private bowVisualDraw = 0;
+  private bowRequireFreshTrigger = false;
+  private bowEmptyToastCooldown = 0;
+
+  // Impact-apex deferred melee hit state (resolves damage at swing peak with exact 3D BVH LOS, never frame 0!)
+  private pendingMeleeImpact = false;
+  private pendingMeleeHeavy = false;
+  private pendingMeleeDamage = 0;
+  private pendingMeleeReach = 2.35;
+  private pendingMeleeConeDot = 0.25;
+  private pendingMeleeStagger = 1.4;
+  private pendingMeleeApexNorm = 0.44;
+  private pendingMeleeInput: UnifiedInput | null = null;
+
+  // Near-camera TPS actor fade hysteresis (hides player head/body cleanly when camera < 0.35m from target)
+  private nearCamHiddenTps = false;
 
   // Stride-synced tactical footstep & AAA locomotion kinematics state
   private footstepTimer = 0.15;
@@ -745,10 +782,51 @@ export class PlayerController {
         w.reserve = this.getEffectiveMaxReserve(spec);
       }
       this.armor = this.maxArmor;
+      this.fragCount = this.maxFragCount;
+      this.smokeCount = this.maxSmokeCount;
       this.vfx.spawnBurst(this._muzzlePos, 0x34d399, 14, 5.2, 1.0);
       this.audio.playPickup();
-      this.onStatusToast?.('🛡️ MAX AMMO & FULL BALLISTIC ARMOR');
+      this.onStatusToast?.('🛡️ MAX AMMO, FULL ARMOR & GRENADES');
     }
+  }
+
+  /**
+   * Refills Frag & Tactical Smoke grenades cleanly (clamped to max capacity, plays pickup SFX if any added).
+   */
+  public refillGrenades(frags: number, smokes: number): void {
+    const addF = Math.max(0, Math.floor(frags));
+    const addS = Math.max(0, Math.floor(smokes));
+    const beforeF = this.fragCount;
+    const beforeS = this.smokeCount;
+    this.fragCount = Math.min(this.maxFragCount, this.fragCount + addF);
+    this.smokeCount = Math.min(this.maxSmokeCount, this.smokeCount + addS);
+    if (this.fragCount > beforeF || this.smokeCount > beforeS) {
+      this.audio.playPickup();
+    }
+  }
+
+  /**
+   * Toggles weapon back-sling holster (`+22%` move/sprint speed & `-25%` sprint stamina drain while stowed!).
+   */
+  public toggleHolster(): void {
+    if (!this.alive) return;
+    this.isHolstered = !this.isHolstered;
+    if (this.isHolstered) {
+      this.reloadTimer = 0;
+      this.cancelBowDrawForInterrupt();
+      this.pendingMeleeImpact = false;
+      this.onStatusToast?.('WEAPON STOWED · +22% SPEED');
+    } else {
+      this.onStatusToast?.('WEAPON DRAWN');
+    }
+    this.audio.playHolster(this.isHolstered);
+  }
+
+  /**
+   * Returns true while aiming/cooking a Frag or Smoke grenade OR playing the throw release animation.
+   */
+  public isThrowingGrenade(): boolean {
+    return this.grenadeAimKind !== null || this.grenadeThrowTimer > 0;
   }
 
   public grantArmorPlates(amount: number): void {
@@ -808,15 +886,26 @@ export class PlayerController {
    * Direct weapon slot selection (Digit1 -> slot 0, Digit2 -> slot 1).
    */
   public selectWeaponSlot(slot: 0 | 1): void {
-    if (this.activeSlot === slot) return;
+    if (this.activeSlot === slot) {
+      if (this.isHolstered) {
+        this.isHolstered = false;
+        this.audio.playHolster(false);
+      }
+      return;
+    }
     this.activeSlot = slot;
+    if (this.isHolstered) {
+      this.isHolstered = false;
+      this.audio.playHolster(false);
+    }
     this.reloadTimer = 0;
+    this.pendingMeleeImpact = false;
     if (this.healTimer > 0 && !this.healCommitted) {
       this.healTimer = 0;
     }
     this.pendingRecoilPitch = 0;
     this.recoilRecoveryDelay = 0;
-    this.resetBowDrawState();
+    this.cancelBowDrawForInterrupt();
     this.equipWeaponMeshes(this.currentWeaponState.id);
     this.audio.playReload();
   }
@@ -917,7 +1006,7 @@ export class PlayerController {
     this.bowCharge = 0;
     this.bowDrawing = false;
     this.bowDrawAudioPlayed = false;
-    this.activeWeaponFpsRig?.setBowCharge(0);
+    this.activeWeaponFpsRig?.setBowCharge(0, this.currentWeaponState.mag > 0);
     const bowAction =
       this.rigged?.actions.bow ??
       this.rigged?.actions.Bow ??
@@ -930,6 +1019,21 @@ export class PlayerController {
   }
 
   /**
+   * Cleanly cancels an in-progress Compound Bow draw/nock on slide, vault, dodge-roll, holster, heal, melee,
+   * or grenade throw, and requires a fresh trigger pull so holding Fire across an interrupt never silently auto-nocks!
+   */
+  private cancelBowDrawForInterrupt(): void {
+    if (this.currentWeaponSpec.id === 'compound_bow' && this.reloadTimer > 0) {
+      this.reloadTimer = 0;
+    }
+    if (this.bowDrawing || this.bowCharge > 0.01) {
+      this.bowRequireFreshTrigger = true;
+    }
+    this.bowVisualDraw = 0;
+    this.resetBowDrawState();
+  }
+
+  /**
    * Immediately triggers a non-locking tactical slide when grounded and off cooldown
    * (also usable by debug/QA harnesses).
    */
@@ -937,6 +1041,7 @@ export class PlayerController {
     if (!this.alive || !this.grounded || this.slideTimer > 0 || this.slideCooldown > 0) {
       return;
     }
+    this.cancelBowDrawForInterrupt();
     this.slideTimer = 0.56;
     this.slideCooldown = 0.58;
     this._slideDir.copy(this._moveDir.lengthSq() > 0.0025 ? this._moveDir : this.forward);
@@ -1141,6 +1246,22 @@ export class PlayerController {
     this.staminaExhausted = false;
     this.flares = this.profile.startingFlares;
     this.medkits = this.profile.startingMedkits;
+    this.isHolstered = false;
+    this.holsterBlend = 0;
+    this.fragCount = 3;
+    this.smokeCount = 2;
+    this.grenadeAimKind = null;
+    this.grenadeCookTimer = 0;
+    this.grenadeThrowTimer = 0;
+    this.grenadeThrowHadWindup = false;
+    this.grenadeArcVisible = false;
+    this.grenadeEmptyToastCooldown = 0;
+    this.bowVisualDraw = 0;
+    this.bowRequireFreshTrigger = false;
+    this.bowEmptyToastCooldown = 0;
+    this.pendingMeleeImpact = false;
+    this.pendingMeleeInput = null;
+    this.nearCamHiddenTps = false;
     this.antigenMeter = 18;
     this.alive = true;
     this.deathAnimPlayed = false;
@@ -1245,6 +1366,7 @@ export class PlayerController {
 
     if (this.rigged) {
       this.assets.restorePreAimPose(this.rigged);
+      this.assets.syncWeaponSocket(this.rigged, this.currentWeaponState.id);
       this.rigged.isDeadAnim = false;
       this.rigged.root.rotation.set(0, this.yaw, 0);
       this.playSurvivorAnim('idle', 0.08, false, true);
@@ -1305,10 +1427,7 @@ export class PlayerController {
       this.activeWeaponWorldModel.parent.remove(this.activeWeaponWorldModel);
       this.assets.disposeObjectHierarchy(this.activeWeaponWorldModel);
     }
-    if (this.activeWeaponFpsRig && this.activeWeaponFpsRig.root.parent) {
-      this.activeWeaponFpsRig.root.parent.remove(this.activeWeaponFpsRig.root);
-      this.assets.disposeObjectHierarchy(this.activeWeaponFpsRig.root);
-    }
+    const prevFpsRig = this.activeWeaponFpsRig;
 
     this.activeWeaponWorldModel = this.assets.buildWeaponModel(weaponId);
     if (this.rigged?.weaponSocket) {
@@ -1329,7 +1448,19 @@ export class PlayerController {
     const sleeveHex = this.profile.sleeveColorHex ?? this.profile.visual.sleeveColorHex ?? appearance.sleeveHex;
     const gloveHex = this.profile.gloveColorHex ?? this.profile.visual.gloveColorHex ?? appearance.gloveHex;
 
-    this.activeWeaponFpsRig = buildDetailedFpsViewmodel(weaponId, sleeveHex, gloveHex);
+    // Build replacement rig BEFORE disposing previous rig so shared CanvasTexture refcount stays >= 1 during swaps!
+    this.activeWeaponFpsRig = buildDetailedFpsViewmodel(weaponId, sleeveHex, gloveHex, appearance.cuffHex, this.assets);
+    if (prevFpsRig) {
+      if (prevFpsRig.root.parent) {
+        prevFpsRig.root.parent.remove(prevFpsRig.root);
+      }
+      if (prevFpsRig.dispose) {
+        prevFpsRig.dispose();
+      } else {
+        this.assets.disposeObjectHierarchy(prevFpsRig.root);
+      }
+    }
+
     this.activeWeaponFpsRig.setAppearance(sleeveHex, gloveHex, appearance.cuffHex);
     this.activeWeaponFpsRig.setExtendedMagVisual?.(this.gearBuffs.ext_mag);
     this.activeWeaponFpsRig.triggerHealInjector?.(0);
@@ -1349,6 +1480,8 @@ export class PlayerController {
       this.hasSavedPreAimPose = true;
       this._locoPose.isMeleeWeapon = Boolean(wSpec.isMelee);
       this._locoPose.offHandIKWeight = wSpec.isMelee ? 0 : 1;
+      this._locoPose.holsterBlend = this.holsterBlend;
+      this._locoPose.grenadeThrowProgress = 0;
       this.assets.applyTacticalAimPose(this.rigged, this.cameraCtrl.pitch, 0, false, 0, this._locoPose);
     }
   }
@@ -1374,9 +1507,20 @@ export class PlayerController {
       mode === 'fps' &&
       !this.cameraCtrl.externalCameraActive &&
       !this.cameraCtrl.showcaseMode;
-    // Completely hide 3rd-person survivor body in FPS so helmet/visor/collar NEVER clips the camera!
+    // Near-camera TPS fade hysteresis: hide player body cleanly if tight wall pushes TPS camera < 0.35m from target!
+    if (mode === 'tps' && !this.cameraCtrl.externalCameraActive && !this.cameraCtrl.showcaseMode) {
+      const camDist = this.cameraCtrl.getCameraToTargetDist();
+      if (camDist < 0.35) {
+        this.nearCamHiddenTps = true;
+      } else if (camDist > 0.4) {
+        this.nearCamHiddenTps = false;
+      }
+    } else {
+      this.nearCamHiddenTps = false;
+    }
+    // Completely hide 3rd-person survivor body in FPS or ultra-near TPS so helmet/visor/skull NEVER clips the camera!
     if (this.rigged) {
-      this.rigged.root.visible = !isFps;
+      this.rigged.root.visible = !isFps && !this.nearCamHiddenTps;
     }
     if (this.activeWeaponFpsRig) {
       this.activeWeaponFpsRig.root.visible = isFps;
@@ -1709,6 +1853,11 @@ export class PlayerController {
         this.staggerSlowMult = 1.0;
       }
     }
+    this.grenadeEmptyToastCooldown = Math.max(0, this.grenadeEmptyToastCooldown - dt);
+    this.bowEmptyToastCooldown = Math.max(0, this.bowEmptyToastCooldown - dt);
+    if (this.grenadeThrowTimer > 0) {
+      this.grenadeThrowTimer = Math.max(0, this.grenadeThrowTimer - dt);
+    }
 
     // Slow Antigen decay
     this.antigenMeter = Math.max(12, this.antigenMeter - dt * 0.65);
@@ -1737,8 +1886,14 @@ export class PlayerController {
       }
     }
 
+    // 2b. Weapon Holster / Back-Sling Stow Toggle (H / D-Pad Down / Touch STOW)
+    if (st.holsterJustPressed && this.healTimer <= 0 && this.dodgeRollTimer <= 0 && this.vaultAnimTimer <= 0) {
+      this.toggleHolster();
+    }
+
     // 3. Animated Field Auto-Injector Heal (1.10s / healSpeedMult -> commits +45 * healSpeedMult HP & cures toxins!)
     if (
+      !st.holsterJustPressed &&
       st.healJustPressed &&
       this.medkits > 0 &&
       this.hp < this.maxHp &&
@@ -1751,7 +1906,11 @@ export class PlayerController {
       this.healCommitted = false;
       this.slideTimer = 0;
       this.reloadTimer = 0;
-      this.resetBowDrawState();
+      this.cancelBowDrawForInterrupt();
+      if (this.grenadeAimKind !== null) {
+        this.grenadeAimKind = null;
+        this.grenadeCookTimer = 0;
+      }
       this.onStatusToast?.('APPLYING FIELD AUTO-INJECTOR...');
     }
 
@@ -1816,8 +1975,30 @@ export class PlayerController {
       interactedThisFrame = Boolean(this.onInteractPressed(this.position));
     }
 
-    // 4c. COD Mobile "1-Tap ADS Fire" resolution (disabled for melee weapons, rolls, vaults & heals)
+    // 4c. Auto-Draw on Fire / ADS / Reload while Holstered + smooth 0.35s holsterBlend ramp!
     const rawFiring = Boolean(st.firing || st.firePressed);
+    if (
+      this.isHolstered &&
+      this.healTimer <= 0 &&
+      (rawFiring || st.fireJustPressed || st.ads || (!interactedThisFrame && st.reloadJustPressed))
+    ) {
+      this.isHolstered = false;
+      this.audio.playHolster(false);
+    }
+    const prevHolsterBlend = this.holsterBlend;
+    const holsterStep = dt > 0 ? dt / 0.35 : 1;
+    if (this.isHolstered) {
+      this.holsterBlend = Math.min(1, this.holsterBlend + holsterStep);
+    } else {
+      this.holsterBlend = Math.max(0, this.holsterBlend - holsterStep);
+    }
+    // Restore hand bone parent cleanly when un-holstering crosses below the back-sling threshold (critical for melee crowbar!)
+    if (prevHolsterBlend >= 0.48 && this.holsterBlend < 0.48 && this.rigged) {
+      this.assets.syncWeaponSocket(this.rigged, this.healTimer > 0 ? 'trauma_injector' : this.currentWeaponState.id);
+    }
+    const holsterBlocksWeapon = this.isHolstered || this.holsterBlend >= 0.25;
+
+    // 4d. COD Mobile "1-Tap ADS Fire" resolution (disabled for melee weapons, rolls, vaults, heals, holster & grenades)
     const hipFiring = Boolean(st.hipFirePressed);
     const rightPrimaryFiring = rawFiring && !hipFiring;
     const isTouchFireMode =
@@ -1827,6 +2008,8 @@ export class PlayerController {
       isTouchFireMode &&
       !wSpec.isMelee &&
       !hipFiring &&
+      !holsterBlocksWeapon &&
+      !this.isThrowingGrenade() &&
       this.reloadTimer <= 0 &&
       this.slideTimer <= 0 &&
       this.dodgeRollTimer <= 0 &&
@@ -1847,6 +2030,8 @@ export class PlayerController {
 
     const effectiveAds =
       !wSpec.isMelee &&
+      !holsterBlocksWeapon &&
+      !this.isThrowingGrenade() &&
       this.dodgeRollTimer <= 0 &&
       this.healTimer <= 0 &&
       this.vaultAnimTimer <= 0 &&
@@ -1988,13 +2173,13 @@ export class PlayerController {
     const movingFast = moveMag > 0.25;
     const crouchJustEngaged = st.crouch && !this.prevCrouch;
 
-    // 6a. Prone Toggle & Overhead Ceiling Clearance Guard
+    // 6a. Prone Toggle & Overhead Ceiling Clearance Guard (`physics.canStandUp`)
     if (st.proneToggleJustPressed) {
       if (this.proneActive) {
-        if (physics.hasOverheadClearance(this.position, 1.82)) {
+        if (physics.canStandUp(this.position, 1.82)) {
           this.proneActive = false;
           input.clearCrouch();
-        } else if (physics.hasOverheadClearance(this.position, 1.08)) {
+        } else if (physics.canStandUp(this.position, 1.08)) {
           this.proneActive = false;
           input.setCrouch(true);
         } else {
@@ -2010,7 +2195,7 @@ export class PlayerController {
 
     // Pressing Crouch while prone rises cleanly to crouch if overhead clears 1.08m
     if (this.proneActive && crouchJustEngaged) {
-      if (physics.hasOverheadClearance(this.position, 1.08)) {
+      if (physics.canStandUp(this.position, 1.08)) {
         this.proneActive = false;
         input.setCrouch(true);
       } else {
@@ -2025,7 +2210,7 @@ export class PlayerController {
       this.prevCrouch &&
       !st.slideJustPressed &&
       !st.dodgeRollJustPressed &&
-      !physics.hasOverheadClearance(this.position, 1.82)
+      !physics.canStandUp(this.position, 1.82)
     ) {
       input.setCrouch(true);
     }
@@ -2039,7 +2224,7 @@ export class PlayerController {
       this.vaultAnimTimer <= 0 &&
       (this.overdriveTimer > 0 || (!this.staminaExhausted && this.stamina >= 6))
     ) {
-      if (this.proneActive && !physics.hasOverheadClearance(this.position, 1.08)) {
+      if (this.proneActive && !physics.canStandUp(this.position, 1.08)) {
         this.onStatusToast?.('LOW CEILING — CANNOT ROLL');
       } else {
         this.dodgeRollTimer = this._dodgeRollDuration;
@@ -2047,7 +2232,12 @@ export class PlayerController {
         this.slideTimer = 0;
         this.proneActive = false;
         this.reloadTimer = 0;
-        this.resetBowDrawState();
+        this.pendingMeleeImpact = false;
+        this.cancelBowDrawForInterrupt();
+        if (this.grenadeAimKind !== null) {
+          this.grenadeAimKind = null;
+          this.grenadeCookTimer = 0;
+        }
         this._dodgeRollDir.copy(moveMag > 0.15 ? this._moveDir : this.forward);
         this._dodgeRollDir.y = 0;
         if (this._dodgeRollDir.lengthSq() > 1e-6) {
@@ -2071,8 +2261,8 @@ export class PlayerController {
 
     if (this.dodgeRollTimer > 0) {
       this.dodgeRollTimer = Math.max(0, this.dodgeRollTimer - dt);
-      if (this.dodgeRollTimer <= 0 && !physics.hasOverheadClearance(this.position, 1.82)) {
-        if (physics.hasOverheadClearance(this.position, 1.08)) {
+      if (this.dodgeRollTimer <= 0 && !physics.canStandUp(this.position, 1.82)) {
+        if (physics.canStandUp(this.position, 1.08)) {
           input.setCrouch(true);
         } else {
           this.proneActive = true;
@@ -2099,6 +2289,7 @@ export class PlayerController {
     ) {
       this.slideTimer = 0.56;
       this.slideCooldown = 0.58;
+      this.cancelBowDrawForInterrupt();
       this._slideDir.copy(moveMag > 0.05 ? this._moveDir : this.forward);
       this._slideTiltSign = st.moveX < -0.1 ? -1 : 1;
       if (this.overdriveTimer <= 0) {
@@ -2119,50 +2310,64 @@ export class PlayerController {
     if (this.slideTimer > 0) {
       this.slideTimer = Math.max(0, this.slideTimer - dt);
       if (st.jumpJustPressed) {
-        this.slideTimer = 0;
-        this.wasSprinting = true;
-        this.airborneSprintCarry = true;
+        if (physics.canStandUp(this.position, 1.82)) {
+          this.slideTimer = 0;
+          this.wasSprinting = true;
+          this.airborneSprintCarry = true;
+        }
       } else if (this.slideTimer <= 0) {
         slideJustFinished = true;
       }
     }
 
-    if (slideJustFinished && movingFast && !effectiveAds && !input.state.crouch) {
-      if (!this.staminaExhausted && this.stamina > 0.5) {
-        this.wasSprinting = true;
-        this.sprintLandingGraceTimer = 0.22;
-      } else {
+    if (slideJustFinished) {
+      if (!physics.canStandUp(this.position, 1.82)) {
+        if (physics.canStandUp(this.position, 1.08)) {
+          input.setCrouch(true);
+        } else {
+          this.proneActive = true;
+        }
         this.wasSprinting = false;
+      } else if (movingFast && !effectiveAds && !input.state.crouch) {
+        if (!this.staminaExhausted && this.stamina > 0.5) {
+          this.wasSprinting = true;
+          this.sprintLandingGraceTimer = 0.22;
+        } else {
+          this.wasSprinting = false;
+        }
       }
     }
 
     this.cameraCtrl.setSlideState(this.slideTimer > 0, this._slideTiltSign);
 
-    // 6d. Sprint-Preserving Jump & Barrier Vault Initiation (Pose 07)
+    // 6d. Jump-Only Barrier & Elevated Catwalk Railing Vault Initiation (Pose 07 — ZERO sprint-only auto-vaults!)
     const preGroundY = physics.getGroundHeight(this.position.x, this.position.z);
     const probeVaultDirX = moveMag > 0.1 ? this._moveDir.x : this.forward.x;
     const probeVaultDirZ = moveMag > 0.1 ? this._moveDir.z : this.forward.z;
     const waistBarrierAhead =
+      st.jumpJustPressed &&
       this.grounded &&
       !this.proneActive &&
       this.slideTimer <= 0 &&
       this.dodgeRollTimer <= 0 &&
-      (st.jumpJustPressed || st.sprint || this.wasSprinting) &&
-      physics.hasWaistHighBarrierAhead(this.position, probeVaultDirX, probeVaultDirZ);
+      physics.hasWaistHighBarrierAhead(this.position, probeVaultDirX, probeVaultDirZ, 0.96, 0.48);
 
     if (st.jumpJustPressed && this.grounded && this.dodgeRollTimer <= 0) {
       if (this.proneActive) {
-        if (physics.hasOverheadClearance(this.position, 1.82)) {
+        if (physics.canStandUp(this.position, 1.82)) {
           this.proneActive = false;
-        } else if (physics.hasOverheadClearance(this.position, 1.08)) {
+        } else if (physics.canStandUp(this.position, 1.08)) {
           this.proneActive = false;
           input.setCrouch(true);
+        } else {
+          this.onStatusToast?.('LOW CEILING — CANNOT STAND');
         }
       } else if (waistBarrierAhead) {
-        // Pressing Jump facing a waist-high barrier or railing launches straight into a clean Vault over it!
-        this.vaultAnimTimer = this._vaultDuration;
-        this.vaultTimer = this._vaultDuration;
-        this.verticalVel = 3.6;
+        // Explicit Jump facing a waist-high barrier or Sektor-9 catwalk railing vaults cleanly over it!
+        this.cancelBowDrawForInterrupt();
+        this.vaultAnimTimer = Math.max(this._vaultDuration, 0.48);
+        this.vaultTimer = Math.max(this._vaultDuration, 0.48);
+        this.verticalVel = 4.2;
         this.grounded = false;
         this.rigged?.layeredAnim?.triggerVault();
         input.clearCrouch();
@@ -2171,7 +2376,7 @@ export class PlayerController {
           this.airborneSprintCarry = true;
           this.wasSprinting = true;
         }
-      } else {
+      } else if (!input.state.crouch || physics.canStandUp(this.position, 1.82)) {
         this.verticalVel = 6.75;
         this.grounded = false;
         if (this.wasSprinting || st.sprint || this.slideTimer > 0) {
@@ -2183,7 +2388,7 @@ export class PlayerController {
 
     // Pressing sprint while moving from prone rises if clear
     if (this.proneActive && st.sprint && movingFast) {
-      if (physics.hasOverheadClearance(this.position, 1.82)) {
+      if (physics.canStandUp(this.position, 1.82)) {
         this.proneActive = false;
       }
     }
@@ -2192,11 +2397,12 @@ export class PlayerController {
       this.airborneSprintCarry = false;
     }
 
-    // Stamina Exhaustion Hysteresis
+    // Stamina Exhaustion Hysteresis (Holstered weapon reduces sprint stamina drain by -25%!)
     if (this.overdriveTimer > 0) {
       this.staminaExhausted = false;
       this.stamina = Math.min(this.maxStamina, this.stamina + 40 * dt);
     }
+    const holsterBoostActive = this.holsterBlend > 0.35;
     const canSprintGround =
       movingFast &&
       !effectiveAds &&
@@ -2240,7 +2446,8 @@ export class PlayerController {
 
     if (groundWantsSprint) {
       if (this.overdriveTimer <= 0) {
-        this.stamina = Math.max(0, this.stamina - 15 * dt);
+        const holsterStaminaMult = holsterBoostActive ? 0.75 : 1.0;
+        this.stamina = Math.max(0, this.stamina - 15 * holsterStaminaMult * dt);
         if (this.stamina <= 0.1) {
           this.stamina = 0;
           this.staminaExhausted = true;
@@ -2273,31 +2480,40 @@ export class PlayerController {
     } else if (effectiveAds) {
       speed *= 0.68;
     }
+    // Holstered / Stowed Weapon Tactical Agility Bonus (+22% walk/run/sprint speed!)
+    if (holsterBoostActive && !this.proneActive && this.healTimer <= 0 && this.dodgeRollTimer <= 0) {
+      speed *= 1.22;
+    }
     if (this.overdriveTimer > 0) {
       speed *= 1.15;
     }
 
+    // Jump-only barrier vault permission: grounded sprint alone NEVER sets canVault=true!
     const canVault =
-      !this.grounded ||
-      this.position.y > preGroundY + 0.32 ||
       this.vaultTimer > 0 ||
       this.vaultAnimTimer > 0 ||
-      waistBarrierAhead;
+      waistBarrierAhead ||
+      (!this.grounded && this.position.y > preGroundY + 0.32);
+    const vaultMinSpd = this.profile.moveSpeed * 1.15;
     const rawDesiredVelX =
       this.dodgeRollTimer > 0
         ? this._dodgeRollDir.x * speed
         : this.slideTimer > 0
         ? this._slideDir.x * speed
-        : this.vaultAnimTimer > 0 && moveMag < 0.2
-        ? this.forward.x * this.profile.moveSpeed * 1.15
+        : this.vaultAnimTimer > 0
+        ? moveMag < 0.25
+          ? this.forward.x * vaultMinSpd
+          : this._moveDir.x * Math.max(speed * moveMag, vaultMinSpd)
         : this._moveDir.x * speed * moveMag;
     const rawDesiredVelZ =
       this.dodgeRollTimer > 0
         ? this._dodgeRollDir.z * speed
         : this.slideTimer > 0
         ? this._slideDir.z * speed
-        : this.vaultAnimTimer > 0 && moveMag < 0.2
-        ? this.forward.z * this.profile.moveSpeed * 1.15
+        : this.vaultAnimTimer > 0
+        ? moveMag < 0.25
+          ? this.forward.z * vaultMinSpd
+          : this._moveDir.z * Math.max(speed * moveMag, vaultMinSpd)
         : this._moveDir.z * speed * moveMag;
 
     // Responsive AAA locomotion inertia (snappy start/brake; instant during acrobatics so rolls, slides & vaults stay crisp)
@@ -2326,6 +2542,7 @@ export class PlayerController {
     const moveVecZ = this.locoKinematics.velZ + this._knockVel.z;
 
     const preMoveX = this.position.x;
+    const preMoveY = this.position.y;
     const preMoveZ = this.position.z;
     physics.resolveCircleMovement(this.position, moveVecX * dt, moveVecZ * dt, 0.42, canVault, this._vaultInfo);
     const actualSpeed =
@@ -2337,6 +2554,7 @@ export class PlayerController {
         this.vaultAnimTimer = this._vaultDuration;
         this.rigged?.layeredAnim?.triggerVault();
       }
+      this.cancelBowDrawForInterrupt();
       this.proneActive = false;
       input.clearCrouch();
       this.prevCrouch = false;
@@ -2350,9 +2568,18 @@ export class PlayerController {
       this._knockVel.set(0, 0, 0);
     }
 
-    // Re-sample ground height at resolved horizontal position for smooth ramp, catwalk & vault height
-    const groundY = physics.getGroundHeight(this.position.x, this.position.z);
+    // Re-sample ground height with strict MAX_STEP_UP (<= 0.55m) guard:
+    // NEVER snap a grounded or low-jumping player upward > 0.55m in a single tick (kills 3.4m Sektor-9 under-deck teleport!).
+    const MAX_STEP_UP = 0.55;
+    const rawGroundY = physics.getGroundHeight(this.position.x, this.position.z);
+    const groundY =
+      rawGroundY - preMoveY > MAX_STEP_UP
+        ? preGroundY <= preMoveY + MAX_STEP_UP
+          ? preGroundY
+          : Math.min(preMoveY, 0)
+        : rawGroundY;
     const vaultFloorY = this._vaultInfo.vaulting ? Math.max(groundY, this._vaultInfo.vaultHeight) : groundY;
+
     if (this.grounded) {
       const dy = vaultFloorY - this.position.y;
       if (dy < -1.1) {
@@ -2362,9 +2589,11 @@ export class PlayerController {
           this.airborneSprintCarry = true;
         }
       } else {
-        this.position.y = THREE.MathUtils.lerp(this.position.y, vaultFloorY, Math.min(1, dt * 18));
+        const lerpedY = THREE.MathUtils.lerp(this.position.y, vaultFloorY, Math.min(1, dt * 18));
+        const clampedY = this._vaultInfo.vaulting ? lerpedY : Math.min(lerpedY, this.position.y + MAX_STEP_UP);
+        this.position.y = clampedY;
         if (Math.abs(this.position.y - vaultFloorY) < 0.012) {
-          this.position.y = vaultFloorY;
+          this.position.y = Math.min(vaultFloorY, preMoveY + MAX_STEP_UP);
         }
       }
     } else {
@@ -2395,14 +2624,13 @@ export class PlayerController {
       }
     }
 
-    // Sync Rapier player capsule height per active stance (1.82m stand, 1.08m crouch, 0.48m prone)
-    physics.setPlayerCapsuleStance(
-      this.proneActive
-        ? 'prone'
-        : input.state.crouch || this.slideTimer > 0 || this.dodgeRollTimer > 0
-        ? 'crouch'
-        : 'stand'
-    );
+    // Sync stance-aware Rapier player capsule height (standing 1.82m, crouch/slide/roll 1.08m, prone 0.48m)
+    const targetStanceHeight = this.proneActive
+      ? 0.48
+      : input.state.crouch || this.slideTimer > 0 || this.dodgeRollTimer > 0
+      ? 1.08
+      : 1.82;
+    physics.setPlayerStanceHeight(targetStanceHeight);
     physics.syncPlayerBody(this.position);
 
     // 6e. Take Cover / Wall-Lean Peek Detection (Pose 08 — zero allocations)
@@ -2554,7 +2782,7 @@ export class PlayerController {
     if (this.biochemSurgeTimer > 0) reloadRate *= 1.45;
     if (this.catalystTriageTimer > 0) reloadRate *= 1.35;
     if (this.overdriveTimer > 0) reloadRate *= 1.45;
-    if (wSpec.isMelee || this.healTimer > 0) {
+    if (wSpec.isMelee || this.healTimer > 0 || this.isHolstered) {
       this.reloadTimer = 0;
     } else if (this.reloadTimer > 0) {
       this.reloadTimer -= dt * reloadRate;
@@ -2568,7 +2796,14 @@ export class PlayerController {
       if (wSpec.id === 'compound_bow') {
         this.resetBowDrawState();
       }
-    } else if (!interactedThisFrame && st.reloadJustPressed && wState.mag < effectiveMagSize && wState.reserve > 0) {
+    } else if (
+      !interactedThisFrame &&
+      !holsterBlocksWeapon &&
+      !this.isThrowingGrenade() &&
+      st.reloadJustPressed &&
+      wState.mag < effectiveMagSize &&
+      wState.reserve > 0
+    ) {
       this.reloadTimer = wSpec.reloadTime;
       this.pendingRecoilPitch = 0;
       this.resetBowDrawState();
@@ -2581,10 +2816,10 @@ export class PlayerController {
     }
     input.adsFrictionActive = false;
 
-    // 10. Firing Weapon & Compound Bow Draw-Charge (melee weapons route LMB -> Light Swing & RMB/LT -> Heavy Smash)
-    if (wSpec.isMelee) {
+    // 10. Firing Weapon & Compound Bow Draw-Charge (blocked while holstered >= 0.25 or throwing grenade)
+    if (wSpec.isMelee || holsterBlocksWeapon || this.isThrowingGrenade()) {
       if (this.bowCharge > 0 || this.bowDrawing) {
-        this.resetBowDrawState();
+        this.cancelBowDrawForInterrupt();
       }
     } else if (this.healTimer <= 0 && this.dodgeRollTimer <= 0) {
       if (wSpec.id === 'compound_bow') {
@@ -2606,8 +2841,17 @@ export class PlayerController {
       }
     }
 
-    // 11. Distraction Flare Throw (G / LB / Touch Flare)
-    if (st.flareJustPressed && this.flares > 0) {
+    // 11. Physical Frag & Tactical Smoke Grenades (hold G/LB/FRAG to cook Frag w/ 3D arc; hold B/D-Pad Right/SMOKE for Smoke!)
+    const activeGrenadeProgress = this.updateGrenadeThrows(dt, st, physics);
+
+    // 11b. Legacy Distraction Flare Throw (only when not consuming Frag grenade input)
+    if (
+      st.flareJustPressed &&
+      !st.throwFragHeld &&
+      !st.throwFragJustReleased &&
+      !this.isThrowingGrenade() &&
+      this.flares > 0
+    ) {
       this.flares--;
       this._muzzlePos.set(this.position.x, this.position.y + 1.45, this.position.z);
       this._flareVel.copy(this.forward).multiplyScalar(15.5);
@@ -2617,20 +2861,67 @@ export class PlayerController {
       this.onStatusToast?.('DISTRACTION FLARE THROWN (28m ACOUSTIC LURE)');
     }
 
-    // 12. Light Melee Swing (09) & Heavy Overhead Smash (10)
+    // 12. Light Melee Swing (09) & Heavy Overhead Smash (10) — Impact-Apex Damage + 3D BVH LOS!
     const meleeSpeedMult =
       (this.catalystTriageTimer > 0 ? 1.35 : 1.0) * (this.overdriveTimer > 0 ? 1.2 : 1.0);
-    if (st.heavyMeleeJustPressed && this.meleeCooldown <= 0 && this.dodgeRollTimer <= 0) {
+    if (
+      st.heavyMeleeJustPressed &&
+      this.meleeCooldown <= 0 &&
+      this.dodgeRollTimer <= 0 &&
+      !this.isThrowingGrenade()
+    ) {
       if (this.healTimer > 0 && !this.healCommitted) this.healTimer = 0;
       this.performMelee(input, physics, currentArena, true, meleeSpeedMult);
-    } else if (st.meleeJustPressed && this.meleeCooldown <= 0 && this.dodgeRollTimer <= 0) {
+    } else if (
+      st.meleeJustPressed &&
+      this.meleeCooldown <= 0 &&
+      this.dodgeRollTimer <= 0 &&
+      !this.isThrowingGrenade()
+    ) {
       if (this.healTimer > 0 && !this.healCommitted) this.healTimer = 0;
       this.performMelee(input, physics, currentArena, false, meleeSpeedMult);
+    }
+
+    // Resolve deferred melee hit cleanly at swing impact apex (44% light / 58% heavy — never frame 0!)
+    if (this.pendingMeleeImpact) {
+      if (!this.alive || this.dodgeRollTimer > 0) {
+        this.pendingMeleeImpact = false;
+        this.pendingMeleeInput = null;
+      } else {
+        const meleeNormNow =
+          this.meleeAnimDuration > 0.01
+            ? THREE.MathUtils.clamp(1 - this.meleeAnimTimer / this.meleeAnimDuration, 0, 1)
+            : 1;
+        if (meleeNormNow >= this.pendingMeleeApexNorm || this.meleeAnimTimer <= 0) {
+          this.pendingMeleeImpact = false;
+          const meleeInputRef = this.pendingMeleeInput ?? input;
+          this.pendingMeleeInput = null;
+          this.resolveMeleeImpactApex(meleeInputRef, physics, currentArena);
+        }
+      }
     }
 
     // 13. Survivor Active Perk (Q / D-Pad Left / Touch Perk)
     if (st.perkJustPressed && this.perkCooldown <= 0) {
       this.activateSurvivorPerk(input);
+    }
+
+    // Smooth continuous Compound Bow pose weight (eliminates 65% -> 25% backward snap on draw start!)
+    const targetBowVisualDraw =
+      wSpec.id === 'compound_bow' &&
+      this.reloadTimer <= 0 &&
+      !holsterBlocksWeapon &&
+      !this.isThrowingGrenade()
+        ? this.bowDrawing
+          ? Math.max(this.bowCharge, effectiveAds && wState.mag > 0 ? 0.18 : 0)
+          : effectiveAds && wState.mag > 0
+          ? 0.18
+          : this.bowCharge
+        : 0;
+    const bowVisAlpha = dt > 0 ? 1 - Math.exp(-18 * dt) : 1;
+    this.bowVisualDraw += (targetBowVisualDraw - this.bowVisualDraw) * bowVisAlpha;
+    if (Math.abs(this.bowVisualDraw - targetBowVisualDraw) < 0.001) {
+      this.bowVisualDraw = targetBowVisualDraw;
     }
 
     // 14. Update Rigged Survivor Animations & All 12 Canonical Poses + Field Auto-Injector Heal
@@ -2648,7 +2939,7 @@ export class PlayerController {
       const isAirborneJump = !this.grounded && !isVaulting && !isSliding && !isRolling;
       const isCrouching = input.state.crouch || isSliding;
       const isBowAiming =
-        wSpec.id === 'compound_bow' && (this.bowDrawing || this.bowCharge > 0.08 || effectiveAds);
+        wSpec.id === 'compound_bow' && !holsterBlocksWeapon && (this.bowVisualDraw > 0.04 || effectiveAds);
 
       const poseRate = dt > 0 ? 1 - Math.exp(-22 * dt) : 1;
       const strafeRate = dt > 0 ? 1 - Math.exp(-14 * dt) : 1;
@@ -2688,15 +2979,11 @@ export class PlayerController {
       this.rigged.root.rotation.set(this.visualPitchLean, baseYaw, this.visualRollLean);
 
       const isReloadingFirearm = this.reloadTimer > 0 && !wSpec.isMelee && wSpec.id !== 'compound_bow';
-      const bowDrawW =
-        wSpec.id === 'compound_bow' && this.reloadTimer <= 0
-          ? this.bowDrawing || this.bowCharge > 0.04
-            ? Math.max(0.25, this.bowCharge)
-            : effectiveAds
-            ? 0.65
-            : 0
+      const bowDrawW = this.bowVisualDraw;
+      const adsUpperW =
+        !holsterBlocksWeapon && (effectiveAds || rawFiring)
+          ? Math.max(this.cameraCtrl.adsLerp, rawFiring ? 0.85 : 0)
           : 0;
-      const adsUpperW = effectiveAds || rawFiring ? Math.max(this.cameraCtrl.adsLerp, rawFiring ? 0.85 : 0) : 0;
 
       // Upper/Lower Layered Animation Controller (zero 80ms snaps, zero reload/bow statue ice-skating!)
       let mixerSpeed = 1.0;
@@ -2720,7 +3007,6 @@ export class PlayerController {
           mixerSpeed = 0.2;
         }
       } else {
-        // Safe fallback if a legacy actor lacks layeredAnim
         const desiredAnim: SurvivorAnimKey | 'crouch_idle' = isReloadingFirearm
           ? 'reload'
           : isBowAiming
@@ -2757,6 +3043,8 @@ export class PlayerController {
 
         const offHandWeight =
           wSpec.isMelee ||
+          holsterBlocksWeapon ||
+          activeGrenadeProgress > 0.01 ||
           this.reloadTimer > 0 ||
           this.meleeAnimTimer > 0 ||
           this.healTimer > 0 ||
@@ -2781,7 +3069,7 @@ export class PlayerController {
         this._locoPose.proneCrawlPhase = this.proneCrawlPhase;
         this._locoPose.healProgress = activeHealProgress;
         this._locoPose.isMeleeWeapon = Boolean(wSpec.isMelee);
-        this._locoPose.isAiming = effectiveAds || rawFiring;
+        this._locoPose.isAiming = !holsterBlocksWeapon && (effectiveAds || rawFiring);
         const stopScale = this.rigged.layeredAnim?.hasBakedRunStops ? 0.25 : 1.0;
         this._locoPose.runStopLeanPitch = this.locoKinematics.runStopLeanPitch * stopScale;
         this._locoPose.runStopPelvisDrop = this.locoKinematics.runStopPelvisDrop * stopScale;
@@ -2794,6 +3082,8 @@ export class PlayerController {
         this._locoPose.weaponKickPitch = Math.max(0, this.weaponRecoilSpring.y.value);
         this._locoPose.offHandIKWeight = offHandWeight;
         this._locoPose.bowDrawWeight = bowDrawW;
+        this._locoPose.holsterBlend = this.holsterBlend;
+        this._locoPose.grenadeThrowProgress = activeGrenadeProgress;
 
         this.assets.applyTacticalAimPose(
           this.rigged,
@@ -2855,6 +3145,8 @@ export class PlayerController {
       timeSec,
       effAdsSpeedMult
     );
+    // Apply near-camera TPS actor fade IMMEDIATELY after camera collision distance updates!
+    this.syncVisibilityForCamera(this.cameraCtrl.mode);
     input.touch.setAdsBlend(this.cameraCtrl.adsLerp, effectiveAds);
 
     // 15. Update detailed First-Person Viewmodel & Trauma Injector in lockstep with CameraController
@@ -2865,7 +3157,10 @@ export class PlayerController {
           : 0;
       const steadyActive = this.steadyBreathTimer > 0;
       this.activeWeaponFpsRig.steadyBreathActive = steadyActive;
-      this.activeWeaponFpsRig.setBowCharge(wSpec.id === 'compound_bow' ? this.bowCharge : 0);
+      this.activeWeaponFpsRig.setBowCharge(
+        wSpec.id === 'compound_bow' ? this.bowCharge : 0,
+        wSpec.id !== 'compound_bow' || wState.mag > 0
+      );
       this.activeWeaponFpsRig.triggerHealInjector?.(activeHealProgress);
       this.activeWeaponFpsRig.update(
         dt,
@@ -2881,7 +3176,9 @@ export class PlayerController {
         this.cameraCtrl.lookPitchVel,
         this.footPhase.bobVertical,
         this.footPhase.bobLateral,
-        landingDipMeters
+        landingDipMeters,
+        this.holsterBlend,
+        activeGrenadeProgress
       );
     }
 
@@ -2914,12 +3211,170 @@ export class PlayerController {
   }
 
   /**
+   * Computes zero-allocation launch origin & velocity for Frag / Smoke grenades from the survivor's right shoulder/hand.
+   */
+  private computeGrenadeLaunch(kind: 'frag' | 'smoke', outOrigin: THREE.Vector3, outVel: THREE.Vector3): void {
+    const eyeH = this.proneActive ? 0.56 : this.prevCrouch || this.slideTimer > 0 ? 1.06 : 1.54;
+    if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
+      this.cameraCtrl.perspCamera.getWorldDirection(this._grenadeDir);
+    } else {
+      this._grenadeDir.copy(this.forward);
+      this._grenadeDir.y = 0.14;
+      this._grenadeDir.normalize();
+    }
+    const rightX = -Math.cos(this.yaw);
+    const rightZ = Math.sin(this.yaw);
+    outOrigin.set(
+      this.position.x + rightX * 0.2 + this._grenadeDir.x * 0.42,
+      this.position.y + eyeH,
+      this.position.z + rightZ * 0.2 + this._grenadeDir.z * 0.42
+    );
+    const throwSpeed = kind === 'frag' ? 17.5 : 15.0;
+    const upwardArc = kind === 'frag' ? 4.4 : 3.9;
+    outVel.copy(this._grenadeDir).multiplyScalar(throwSpeed);
+    outVel.y += upwardArc;
+  }
+
+  /**
+   * Drives hold-to-cook Frag grenades (3.2s fuse, auto-release <= 0.35s) and hold-to-aim Tactical Smoke
+   * grenades (1.4s fuse) with live 3D ballistic arc preview + quick-tap release support. Zero per-frame allocations!
+   * Returns normalized throw animation progress `0..1` for both 3P `WeaponGripSolver` and FPP viewmodel!
+   */
+  private updateGrenadeThrows(dt: number, st: ExtendedInputState, physics: PhysicsWorld): number {
+    const canStartThrow =
+      this.alive &&
+      this.healTimer <= 0 &&
+      this.dodgeRollTimer <= 0 &&
+      this.vaultAnimTimer <= 0 &&
+      this.grenadeThrowTimer <= 0;
+
+    // 1. Start holding Frag or Smoke (pin pull + start cooking Frag / aiming Smoke)
+    if (this.grenadeAimKind === null && canStartThrow) {
+      if (st.throwFragHeld) {
+        if (this.fragCount > 0) {
+          this.grenadeAimKind = 'frag';
+          this.grenadeCookTimer = 0;
+          this.reloadTimer = 0;
+          this.cancelBowDrawForInterrupt();
+          this.audio.playGrenadePin();
+        } else if (this.grenadeEmptyToastCooldown <= 0) {
+          this.grenadeEmptyToastCooldown = 1.4;
+          this.onStatusToast?.('NO FRAG GRENADES LEFT');
+        }
+      } else if (st.throwSmokeHeld) {
+        if (this.smokeCount > 0) {
+          this.grenadeAimKind = 'smoke';
+          this.grenadeCookTimer = 0;
+          this.reloadTimer = 0;
+          this.cancelBowDrawForInterrupt();
+          this.audio.playGrenadePin();
+        } else if (this.grenadeEmptyToastCooldown <= 0) {
+          this.grenadeEmptyToastCooldown = 1.4;
+          this.onStatusToast?.('NO SMOKE GRENADES LEFT');
+        }
+      } else if (st.throwFragJustReleased) {
+        // Quick-tap or debug pulse (`__FP_DEBUG__.throwFrag()`)
+        if (this.fragCount > 0) {
+          this.launchGrenadeNow('frag', 3.2, physics, false);
+        } else if (this.grenadeEmptyToastCooldown <= 0) {
+          this.grenadeEmptyToastCooldown = 1.4;
+          this.onStatusToast?.('NO FRAG GRENADES LEFT');
+        }
+      } else if (st.throwSmokeJustReleased) {
+        // Quick-tap or debug pulse (`__FP_DEBUG__.throwSmoke()`)
+        if (this.smokeCount > 0) {
+          this.launchGrenadeNow('smoke', 1.4, physics, false);
+        } else if (this.grenadeEmptyToastCooldown <= 0) {
+          this.grenadeEmptyToastCooldown = 1.4;
+          this.onStatusToast?.('NO SMOKE GRENADES LEFT');
+        }
+      }
+    }
+
+    // 2. Active Aim / Cook State + Live 3D Trajectory Arc Preview
+    if (this.grenadeAimKind !== null) {
+      const kind = this.grenadeAimKind;
+      const stillHeld = kind === 'frag' ? st.throwFragHeld : st.throwSmokeHeld;
+      const justReleased = kind === 'frag' ? st.throwFragJustReleased : st.throwSmokeJustReleased;
+
+      if (kind === 'frag') {
+        this.grenadeCookTimer += dt;
+      } else {
+        this.grenadeCookTimer = Math.min(1.0, this.grenadeCookTimer + dt);
+      }
+
+      const fragFuseRemaining = Math.max(0.35, 3.2 - this.grenadeCookTimer);
+      const mustAutoRelease = kind === 'frag' && 3.2 - this.grenadeCookTimer <= 0.35;
+
+      if (!stillHeld || justReleased || mustAutoRelease) {
+        const fuseSec = kind === 'frag' ? fragFuseRemaining : 1.4;
+        this.grenadeAimKind = null;
+        this.grenadeCookTimer = 0;
+        this.launchGrenadeNow(kind, fuseSec, physics, true);
+      } else {
+        this.computeGrenadeLaunch(kind, this._grenadeOrigin, this._grenadeVel);
+        this.vfx.updateGrenadeArcPreview(true, this._grenadeOrigin, this._grenadeVel, kind, physics);
+        this.grenadeArcVisible = true;
+        // Windup pose (0.05..0.38) while aiming/cooking
+        return THREE.MathUtils.clamp(0.12 + this.grenadeCookTimer * 0.9, 0.12, 0.38);
+      }
+    }
+
+    if (this.grenadeArcVisible) {
+      this.vfx.updateGrenadeArcPreview(false, this._grenadeOrigin, this._grenadeVel, 'frag', physics);
+      this.grenadeArcVisible = false;
+    }
+
+    if (this.grenadeThrowTimer > 0) {
+      const rawT = THREE.MathUtils.clamp(1 - this.grenadeThrowTimer / this.grenadeThrowDuration, 0, 1);
+      // If we already held windup, start throw release right at 0.38 -> 1.0; on quick tap sweep 0.18 -> 1.0!
+      return this.grenadeThrowHadWindup ? 0.38 + rawT * 0.62 : 0.18 + rawT * 0.82;
+    }
+    return 0;
+  }
+
+  private launchGrenadeNow(
+    kind: 'frag' | 'smoke',
+    fuseSec: number,
+    physics: PhysicsWorld,
+    hadWindup: boolean
+  ): void {
+    if (kind === 'frag') {
+      if (this.fragCount <= 0) return;
+      this.fragCount--;
+    } else {
+      if (this.smokeCount <= 0) return;
+      this.smokeCount--;
+    }
+    this.reloadTimer = 0;
+    this.cancelBowDrawForInterrupt();
+    this.computeGrenadeLaunch(kind, this._grenadeOrigin, this._grenadeVel);
+    this.vfx.spawnThrownGrenade(
+      kind,
+      this._grenadeOrigin,
+      this._grenadeVel,
+      fuseSec,
+      'PLAYER_IMMUNE',
+      physics,
+      this.assets,
+      this.audio
+    );
+    this.audio.playFlareToss();
+    this.grenadeThrowHadWindup = hadWindup;
+    this.grenadeThrowTimer = this.grenadeThrowDuration;
+    this.onStatusToast?.(
+      kind === 'frag'
+        ? `FRAG GRENADE THROWN (${this.fragCount} LEFT)`
+        : `TACTICAL SMOKE DEPLOYED (${this.smokeCount} LEFT)`
+    );
+  }
+
+  /**
    * Leo "Ghost" Compound Bow draw-and-release handler:
-   * - Pressing & holding FIRE (hipfire, 1-Tap ADS Fire, or while already scoped in ADS) draws the bowstring
-   *   smoothly to 100% (0.40s) and HOLDS steady indefinitely while the player's thumb remains on the Fire button
-   *   so they can drag-aim cleanly onto moving heads (NEVER fires on press, NEVER auto-releases while held!).
-   * - Arrow releases ONLY when the player lifts their thumb off the Fire button (`!rawFiring && this.bowDrawing`).
-   * - Preserves `effectiveAds` accuracy on the release frame via `oneTapAdsReleaseTimer` or explicit ADS.
+   * - Cleanly cancels on slide / vault / dodge-roll / holster / heal / grenade throw (`bowRequireFreshTrigger`),
+   *   so holding Fire across an interrupt NEVER silently auto-nocks!
+   * - Draws smoothly 0 -> 1 over 0.40s and holds steady until thumb lifts off Fire.
+   * - Releases precision arrow ONLY when thumb lifts (`!rawFiring && this.bowDrawing`).
    */
   private updateCompoundBowFiring(
     dt: number,
@@ -2932,30 +3387,52 @@ export class PlayerController {
     input: UnifiedInput,
     arena?: ArenaData
   ): void {
+    if (!rawFiring) {
+      this.bowRequireFreshTrigger = false;
+    }
+
+    // Cancel draw cleanly if sliding, vaulting, or rolling
+    if (this.slideTimer > 0 || this.vaultAnimTimer > 0 || this.dodgeRollTimer > 0) {
+      this.cancelBowDrawForInterrupt();
+      return;
+    }
+
     if (this.reloadTimer > 0 || this.fireCooldown > 0) {
       return;
     }
 
     if (wState.mag <= 0) {
-      if ((st.fireJustPressed || rawFiring) && wState.reserve > 0) {
-        this.reloadTimer = wSpec.reloadTime;
-        this.audio.playReload(wSpec.reloadTime);
+      if (st.fireJustPressed && !this.bowRequireFreshTrigger) {
+        if (wState.reserve > 0) {
+          this.reloadTimer = wSpec.reloadTime;
+          this.audio.playReload(wSpec.reloadTime);
+        } else if (this.bowEmptyToastCooldown <= 0) {
+          this.bowEmptyToastCooldown = 1.6;
+          this.onStatusToast?.('OUT OF ARROWS');
+        }
       }
       this.resetBowDrawState();
       return;
     }
 
-    const drawRate = 1 / 0.4; // Snappy full draw in 0.40s, then holds steady until thumb leaves Fire
+    if (this.bowRequireFreshTrigger) {
+      if (this.bowCharge > 0) {
+        this.bowCharge = Math.max(0, this.bowCharge - dt * 4.0);
+      }
+      return;
+    }
+
+    const drawRate = 1 / 0.4; // Smooth full draw in 0.40s, holds steady until trigger release
 
     if (rawFiring) {
-      // Holding Fire (hipfire, 1-Tap ADS Fire, OR scoped ADS): draw string & hold indefinitely until release!
       if (!this.bowDrawing) {
         this.bowDrawing = true;
         if (!this.bowDrawAudioPlayed) {
           this.audio.playBowDraw();
           this.bowDrawAudioPlayed = true;
         }
-        this.bowCharge = Math.max(this.bowCharge, 0.18);
+        // Start smoothly from existing charge / ADS ready posture (ZERO 65% -> 25% backward snap!)
+        this.bowCharge = Math.max(this.bowCharge, effectiveAds ? 0.18 : 0.08);
       } else {
         this.bowCharge = Math.min(1.0, this.bowCharge + dt * drawRate);
       }
@@ -2963,7 +3440,6 @@ export class PlayerController {
     }
 
     if (this.bowDrawing) {
-      // Thumb left the Fire button -> release precision arrow immediately at accumulated draw charge!
       const charge = this.bowCharge;
       this.fireWeapon(wState, wSpec, effectiveAds, physics, input, arena, charge);
       this.resetBowDrawState();
@@ -2971,14 +3447,12 @@ export class PlayerController {
     }
 
     if (st.fireJustPressed) {
-      // Single-frame tap-and-release edge case (pressed & released between two animation frames)
       this.fireWeapon(wState, wSpec, effectiveAds, physics, input, arena, Math.max(0.22, this.bowCharge));
       this.resetBowDrawState();
       return;
     }
 
     if (this.bowCharge > 0) {
-      // Smoothly relax bowstring when neither drawing nor firing
       this.bowCharge = Math.max(0, this.bowCharge - dt * 3.0);
       if (this.bowCharge <= 0.01) {
         this.bowCharge = 0;
@@ -3001,16 +3475,19 @@ export class PlayerController {
   /**
    * Computes the exact fixed center-screen aim ray origin & unit direction shared identically
    * by both `checkAimOverEnemy()` (`targetInCrosshair`) and `fireWeapon()` (zero allocations).
+   * In TPS, projects full 3D `(X, Y, Z)` camera-to-player-shoulder distance so elevated/depressed targets converge dead-on!
    */
   private computeCenterAimRay(outOrigin: THREE.Vector3, outDir: THREE.Vector3): void {
     if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
       this.cameraCtrl.perspCamera.getWorldPosition(outOrigin);
       this.cameraCtrl.perspCamera.getWorldDirection(outDir);
       if (this.cameraCtrl.mode === 'tps') {
-        const toPlayer =
+        const eyeH = this.proneActive ? 0.56 : this.prevCrouch || this.slideTimer > 0 ? 1.08 : 1.54;
+        const toPlayer3D =
           (this.position.x - outOrigin.x) * outDir.x +
+          (this.position.y + eyeH - outOrigin.y) * outDir.y +
           (this.position.z - outOrigin.z) * outDir.z;
-        const advance = Math.max(0, toPlayer - 0.15);
+        const advance = Math.max(0, toPlayer3D - 0.15);
         outOrigin.addScaledVector(outDir, advance);
       }
     } else {
@@ -3077,6 +3554,7 @@ export class PlayerController {
    * - Head Sphere (`headRadius` = 0.27m standard, centered at 0.87× height matching skull/helmet)
    * - Upper Torso / Shoulders Cylinder (`torsoRadius` = 0.44m standard, [0.42..0.82]× height)
    * - Lower Body / Legs Cylinder (`0.78× torsoRadius`, [0.00..0.45]× height, exposing Shield shins < 0.52m)
+   * - Supports `minT = 0.0` so point-blank (< 0.2m) melee-range shots register reliably with ZERO blind zone!
    * ZERO invisible air padding (`mobileHitboxPadding = 0.0`) — shared identically by crosshair & bullets!
    */
   private intersectActorsHonest(
@@ -3094,7 +3572,6 @@ export class PlayerController {
     const dy = dir.y;
     const dz = dir.z;
 
-    // Non-negotiable honesty invariant: ZERO off-mesh phantom padding on mobile OR desktop!
     const mobileHitboxPadding = 0.0;
 
     let bestDist = maxT;
@@ -3111,13 +3588,12 @@ export class PlayerController {
       const az = a.position.z;
       const h = a.height;
 
-      // Exact per-archetype honest visual hitbox radii from src/config/enemies.ts
       const dims = getEnemyHitboxByName(a.name);
       const torsoR = (dims ? dims.torsoRadius : Math.min(0.46, a.radius * 0.92)) + mobileHitboxPadding;
       const headR = (dims ? dims.headRadius : Math.min(0.28, a.radius * 0.56)) + mobileHitboxPadding;
       const legR = torsoR * 0.78;
 
-      // 1. Exact Ray vs Head Sphere (centered at 0.87× height -> top matches helmet/skull cleanly!)
+      // 1. Exact Ray vs Head Sphere (handles origin inside sphere cleanly at point-blank!)
       const headCy = ay + h * 0.87;
       const mx = ox - ax;
       const my = oy - headCy;
@@ -3128,10 +3604,13 @@ export class PlayerController {
       let headT = -1;
       if (hDisc >= 0) {
         const sqrtH = Math.sqrt(hDisc);
-        let t = -hb - sqrtH;
-        if (t < minT) t = -hb + sqrtH;
-        if (t >= minT && t <= bestDist) {
-          headT = t;
+        const tNear = -hb - sqrtH;
+        const tFar = -hb + sqrtH;
+        if (tFar >= minT) {
+          const t = tNear >= minT ? tNear : minT;
+          if (t <= bestDist) {
+            headT = t;
+          }
         }
       }
 
@@ -3225,7 +3704,7 @@ export class PlayerController {
     return this.intersectActorsHonest(
       this._aimOrigin,
       this._aimDir,
-      0.2,
+      0.0,
       wallDist,
       isTopDown,
       this.isAdsActive
@@ -3263,7 +3742,7 @@ export class PlayerController {
         a.position.y,
         a.position.y + a.height,
         haloR,
-        0.2,
+        0.0,
         wallDist
       );
       if (t >= 0) return true;
@@ -3666,11 +4145,11 @@ export class PlayerController {
         this._hitPoint.copy(this._staticHit.point);
       }
 
-      // 2. Honest visual-matched 3-zone anatomical hit test (ZERO phantom air padding!)
+      // 2. Honest visual-matched 3-zone anatomical hit test (minT=0.0 eliminates point-blank blind zone; ZERO phantom padding!)
       const actorHit = this.intersectActorsHonest(
         this._aimOrigin,
         this._pelletDir,
-        0.2,
+        0.0,
         wallDist,
         isTopDown,
         isAds
@@ -3817,9 +4296,13 @@ export class PlayerController {
       this.audio.playHitMarker(false);
     }
 
-    // Auto-reload on bow after shot
-    if (wSpec.id === 'compound_bow' && wState.mag === 0 && wState.reserve > 0) {
-      this.reloadTimer = wSpec.reloadTime;
+    // Audible nock of next arrow from reserve after bow shot (never silent!)
+    if (wSpec.id === 'compound_bow' && wState.mag === 0) {
+      this.activeWeaponFpsRig?.setBowCharge(0, false);
+      if (wState.reserve > 0) {
+        this.reloadTimer = wSpec.reloadTime;
+        this.audio.playReload(wSpec.reloadTime);
+      }
     }
   }
 
@@ -4025,14 +4508,16 @@ export class PlayerController {
 
   private performMelee(
     input: UnifiedInput,
-    physics: PhysicsWorld,
-    arena?: ArenaData,
+    _physics: PhysicsWorld,
+    _arena?: ArenaData,
     heavy = false,
     speedMult = 1.0
   ): void {
     const wSpec = this.currentWeaponSpec;
     const effSpeed = Math.max(0.6, speedMult);
     const isMeleeWeapon = Boolean(wSpec.isMelee);
+
+    this.cancelBowDrawForInterrupt();
 
     const baseDuration = heavy ? 0.56 : 0.28;
     const baseCooldown = heavy
@@ -4052,9 +4537,12 @@ export class PlayerController {
     if (isMeleeWeapon) {
       this.audio.playCrowbarSwing(heavy);
     }
-    input.triggerRumble(heavy ? 145 : 85, heavy ? 0.48 : 0.3, heavy ? 0.78 : 0.5);
 
-    const meleeDamage =
+    // Queue hit resolution for exact swing impact apex (44% light sweep / 58% heavy smash — never instant frame-0 damage!)
+    this.pendingMeleeImpact = true;
+    this.pendingMeleeHeavy = heavy;
+    this.pendingMeleeApexNorm = heavy ? 0.58 : 0.44;
+    this.pendingMeleeDamage =
       (heavy
         ? isMeleeWeapon
           ? (wSpec.heavySmashDamage ?? 195)
@@ -4062,15 +4550,34 @@ export class PlayerController {
         : isMeleeWeapon
         ? (wSpec.lightMeleeDamage ?? 85)
         : 65) * (this.doubleDamageTimer > 0 ? 2.0 : 1.0);
-    const meleeReach = heavy
+    this.pendingMeleeReach = heavy
       ? isMeleeWeapon
         ? (wSpec.meleeReach ?? 2.35) + 0.35
         : 2.85
       : isMeleeWeapon
       ? (wSpec.meleeReach ?? 2.35)
       : 2.65;
-    const coneDot = heavy ? 0.15 : 0.25;
-    const staggerPower = heavy ? 2.0 : isMeleeWeapon ? 1.55 : 1.4;
+    this.pendingMeleeConeDot = heavy ? 0.15 : 0.25;
+    this.pendingMeleeStagger = heavy ? 2.0 : isMeleeWeapon ? 1.55 : 1.4;
+    this.pendingMeleeInput = input;
+  }
+
+  /**
+   * Resolves melee impact at the animation swing peak using exact 3D BVH `raycastStaticDetailed`
+   * line-of-sight verification so swings NEVER pass through walls, concrete barriers, or closed doors!
+   */
+  private resolveMeleeImpactApex(
+    input: UnifiedInput,
+    physics: PhysicsWorld,
+    arena?: ArenaData
+  ): void {
+    const heavy = this.pendingMeleeHeavy;
+    const meleeDamage = this.pendingMeleeDamage;
+    const meleeReach = this.pendingMeleeReach;
+    const coneDot = this.pendingMeleeConeDot;
+    const staggerPower = this.pendingMeleeStagger;
+
+    input.triggerRumble(heavy ? 145 : 85, heavy ? 0.48 : 0.3, heavy ? 0.78 : 0.5);
 
     this._meleeOrigin.set(this.position.x, this.position.y + (this.proneActive ? 0.55 : 1.28), this.position.z);
 
@@ -4087,9 +4594,19 @@ export class PlayerController {
       if (dist <= meleeReach) {
         const dot = (dx * this.forward.x + dz * this.forward.z) / Math.max(0.01, dist);
         if (dot > coneDot) {
-          // BVH Line-of-Sight check: NEVER slice through concrete walls or closed doors!
+          // Exact 3D BVH Line-of-Sight check: NEVER slice through concrete walls, pillars, or closed doors!
           this._meleeTarget.set(a.position.x, a.position.y + a.height * 0.55, a.position.z);
-          if (!physics.hasLineOfSight(this._meleeOrigin, this._meleeTarget)) continue;
+          this._aimDir.subVectors(this._meleeTarget, this._meleeOrigin);
+          const segLen = this._aimDir.length();
+          if (segLen > 0.05) {
+            this._aimDir.divideScalar(segLen);
+            if (
+              physics.raycastStaticDetailed(this._meleeOrigin, this._aimDir, segLen, this._staticHit) &&
+              this._staticHit.distance < segLen - 0.12
+            ) {
+              continue;
+            }
+          }
 
           const wasAlive = a.alive;
           a.takeDamage(
@@ -4114,7 +4631,7 @@ export class PlayerController {
       }
     }
 
-    // Allow combat knife & Barbed-Wire Crowbar to smash nearby wooden supply crates cleanly
+    // Allow combat knife & Barbed-Wire Crowbar to smash nearby wooden supply crates cleanly (also BVH LOS verified!)
     if (arena && arena.destructibles.length > 0) {
       for (let i = 0; i < arena.destructibles.length; i++) {
         const prop = arena.destructibles[i];
@@ -4125,6 +4642,18 @@ export class PlayerController {
         if (dist <= meleeReach) {
           const dot = (dx * this.forward.x + dz * this.forward.z) / Math.max(0.01, dist);
           if (dot > coneDot) {
+            this._meleeTarget.set(prop.position.x, prop.position.y + 0.55, prop.position.z);
+            this._aimDir.subVectors(this._meleeTarget, this._meleeOrigin);
+            const segLen = this._aimDir.length();
+            if (segLen > 0.05) {
+              this._aimDir.divideScalar(segLen);
+              if (
+                physics.raycastStaticDetailed(this._meleeOrigin, this._aimDir, segLen, this._staticHit) &&
+                this._staticHit.distance < segLen - 0.45
+              ) {
+                continue;
+              }
+            }
             this.applyDamageToDestructible(arena, prop.id, meleeDamage, prop.position, 0);
             this.audio.playMeleeImpact('wood', prop.position);
             hitAny = true;
@@ -4303,6 +4832,8 @@ export class PlayerController {
   public dispose(): void {
     this.hasSavedPreAimPose = false;
     this.lockedAssistActor = null;
+    this.pendingMeleeImpact = false;
+    this.pendingMeleeInput = null;
     if (this.injectorWorldModel && this.injectorWorldModel.parent) {
       this.injectorWorldModel.parent.remove(this.injectorWorldModel);
       this.assets.disposeObjectHierarchy(this.injectorWorldModel);
@@ -4318,11 +4849,18 @@ export class PlayerController {
       this.assets.disposeObjectHierarchy(this.activeWeaponWorldModel);
       this.activeWeaponWorldModel = null;
     }
-    if (this.activeWeaponFpsRig && this.activeWeaponFpsRig.root.parent) {
-      this.activeWeaponFpsRig.root.parent.remove(this.activeWeaponFpsRig.root);
-      this.assets.disposeObjectHierarchy(this.activeWeaponFpsRig.root);
+    if (this.activeWeaponFpsRig) {
+      if (this.activeWeaponFpsRig.root.parent) {
+        this.activeWeaponFpsRig.root.parent.remove(this.activeWeaponFpsRig.root);
+      }
+      if (this.activeWeaponFpsRig.dispose) {
+        this.activeWeaponFpsRig.dispose();
+      } else {
+        this.assets.disposeObjectHierarchy(this.activeWeaponFpsRig.root);
+      }
       this.activeWeaponFpsRig = null;
     }
+    disposeViewmodelProceduralTextures();
     this.scene.remove(this.flashlight);
     this.scene.remove(this.flashlight.target);
     this.scene.remove(this.flashlightBeamMesh);

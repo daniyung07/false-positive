@@ -117,7 +117,11 @@ export interface AudioLogEvent {
     | 'cinematic_stinger'
     | 'radio'
     | 'voice'
-    | 'soldier_bark';
+    | 'soldier_bark'
+    | 'grenade_pin'
+    | 'grenade_bounce'
+    | 'smoke_hiss'
+    | 'holster';
   weaponId?: AudioWeaponId;
   clipId?: VoiceClipId;
   volume?: number;
@@ -1572,49 +1576,374 @@ export class AudioManager {
   }
 
   /**
-   * Deep rolling storm thunderclap synced to Night Storm lightning flashes.
+   * Metallic grenade safety-pin ring pull + spring-loaded striker spoon snap (zero external files).
+   */
+  public playGrenadePin(): void {
+    this.logEvent({ kind: 'grenade_pin' });
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    const ctx = this.ctx;
+    const dest = this.masterGain;
+    const now = ctx.currentTime;
+    const jitter = 0.96 + Math.random() * 0.08;
+
+    // 1. Cotter-pin metallic slide & ring scrape
+    const scrape = ctx.createBufferSource();
+    scrape.buffer = this.noiseBuffer;
+    const sf = ctx.createBiquadFilter();
+    sf.type = 'bandpass';
+    sf.frequency.setValueAtTime(3200 * jitter, now);
+    sf.frequency.exponentialRampToValueAtTime(5400 * jitter, now + 0.042);
+    sf.Q.value = 4.2;
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.002, now);
+    sg.gain.linearRampToValueAtTime(0.22, now + 0.008);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
+    scrape.connect(sf);
+    sf.connect(sg);
+    sg.connect(dest);
+    scrape.start(now, Math.random() * 0.4, 0.055);
+
+    const ring = ctx.createOscillator();
+    ring.type = 'sine';
+    ring.frequency.setValueAtTime(3920 * jitter, now);
+    ring.frequency.exponentialRampToValueAtTime(4650 * jitter, now + 0.036);
+    const rg = ctx.createGain();
+    rg.gain.setValueAtTime(0.11, now);
+    rg.gain.exponentialRampToValueAtTime(0.001, now + 0.042);
+    ring.connect(rg);
+    rg.connect(dest);
+    ring.start(now);
+    ring.stop(now + 0.046);
+
+    // 2. Crisp pin-clear click + striker spoon metallic ping (+54ms)
+    const snapT = now + 0.054;
+    const snapNoise = ctx.createBufferSource();
+    snapNoise.buffer = this.noiseBuffer;
+    const nf = ctx.createBiquadFilter();
+    nf.type = 'highpass';
+    nf.frequency.value = 2600;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.26, snapT);
+    ng.gain.exponentialRampToValueAtTime(0.001, snapT + 0.024);
+    snapNoise.connect(nf);
+    nf.connect(ng);
+    ng.connect(dest);
+    snapNoise.start(snapT, Math.random() * 0.4, 0.03);
+
+    const spoonA = ctx.createOscillator();
+    spoonA.type = 'triangle';
+    spoonA.frequency.setValueAtTime(2680 * jitter, snapT);
+    spoonA.frequency.exponentialRampToValueAtTime(2520 * jitter, snapT + 0.085);
+    const sag = ctx.createGain();
+    sag.gain.setValueAtTime(0.14, snapT);
+    sag.gain.exponentialRampToValueAtTime(0.001, snapT + 0.09);
+    spoonA.connect(sag);
+    sag.connect(dest);
+    spoonA.start(snapT);
+    spoonA.stop(snapT + 0.095);
+
+    const spoonB = ctx.createOscillator();
+    spoonB.type = 'sine';
+    spoonB.frequency.setValueAtTime(4280 * jitter, snapT);
+    spoonB.frequency.exponentialRampToValueAtTime(4120 * jitter, snapT + 0.072);
+    const sbg = ctx.createGain();
+    sbg.gain.setValueAtTime(0.085, snapT);
+    sbg.gain.exponentialRampToValueAtTime(0.001, snapT + 0.078);
+    spoonB.connect(sbg);
+    sbg.connect(dest);
+    spoonB.start(snapT);
+    spoonB.stop(snapT + 0.082);
+  }
+
+  /**
+   * Metallic grenade canister clink on concrete/steel with 3D spatial attenuation & stereo panning.
+   */
+  public playGrenadeBounce(sourcePos?: THREE.Vector3): void {
+    this.logEvent({ kind: 'grenade_bounce' });
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.noiseBuffer) return;
+    if (!this.computeSpatial(sourcePos, 15)) return;
+    const dest = this.getOutputDestination();
+    if (!dest) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const vol = Math.max(0.002, this._spatialGain);
+    const jitter = 0.9 + Math.random() * 0.22;
+
+    // 1. Hollow metal canister inharmonic clink partials
+    const clinkA = ctx.createOscillator();
+    clinkA.type = 'triangle';
+    clinkA.frequency.setValueAtTime(1480 * jitter, now);
+    clinkA.frequency.exponentialRampToValueAtTime(1320 * jitter, now + 0.085);
+    const gA = ctx.createGain();
+    gA.gain.setValueAtTime(Math.max(0.002, 0.24 * vol), now);
+    gA.gain.exponentialRampToValueAtTime(0.001, now + 0.092);
+    clinkA.connect(gA);
+    gA.connect(dest);
+    clinkA.start(now);
+    clinkA.stop(now + 0.098);
+
+    const clinkB = ctx.createOscillator();
+    clinkB.type = 'sine';
+    clinkB.frequency.setValueAtTime(2620 * jitter, now);
+    clinkB.frequency.exponentialRampToValueAtTime(2440 * jitter, now + 0.068);
+    const gB = ctx.createGain();
+    gB.gain.setValueAtTime(Math.max(0.002, 0.16 * vol), now);
+    gB.gain.exponentialRampToValueAtTime(0.001, now + 0.074);
+    clinkB.connect(gB);
+    gB.connect(dest);
+    clinkB.start(now);
+    clinkB.stop(now + 0.078);
+
+    // 2. Concrete/steel surface impact transient + short shell knock
+    const hit = ctx.createBufferSource();
+    hit.buffer = this.noiseBuffer;
+    const hf = ctx.createBiquadFilter();
+    hf.type = 'bandpass';
+    hf.frequency.value = 1720 * jitter;
+    hf.Q.value = 2.4;
+    const hg = ctx.createGain();
+    hg.gain.setValueAtTime(Math.max(0.002, 0.26 * vol), now);
+    hg.gain.exponentialRampToValueAtTime(0.001, now + 0.036);
+    hit.connect(hf);
+    hf.connect(hg);
+    hg.connect(dest);
+    hit.start(now, Math.random() * 0.5, 0.042);
+
+    const thud = ctx.createOscillator();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(280 * jitter, now);
+    thud.frequency.exponentialRampToValueAtTime(125, now + 0.036);
+    const tg = ctx.createGain();
+    tg.gain.setValueAtTime(Math.max(0.002, 0.18 * vol), now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+    thud.connect(tg);
+    tg.connect(dest);
+    thud.start(now);
+    thud.stop(now + 0.044);
+  }
+
+  /**
+   * Pressurized tactical smoke canister ignition pop + sustained venting hiss with 3D spatial attenuation.
+   */
+  public playSmokeHiss(sourcePos?: THREE.Vector3): void {
+    this.logEvent({ kind: 'smoke_hiss' });
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.noiseBuffer) return;
+    if (!this.computeSpatial(sourcePos, 18)) return;
+    const dest = this.getOutputDestination();
+    if (!dest) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const vol = Math.max(0.002, this._spatialGain);
+
+    // 1. Ignition fuse pop & initial pressurized vent burst
+    const pop = ctx.createOscillator();
+    pop.type = 'sine';
+    pop.frequency.setValueAtTime(250, now);
+    pop.frequency.exponentialRampToValueAtTime(74, now + 0.075);
+    const pg = ctx.createGain();
+    pg.gain.setValueAtTime(Math.max(0.002, 0.34 * vol), now);
+    pg.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+    pop.connect(pg);
+    pg.connect(dest);
+    pop.start(now);
+    pop.stop(now + 0.09);
+
+    const burst = ctx.createBufferSource();
+    burst.buffer = this.noiseBuffer;
+    const bf = ctx.createBiquadFilter();
+    bf.type = 'bandpass';
+    bf.frequency.setValueAtTime(1750, now);
+    bf.frequency.exponentialRampToValueAtTime(3400, now + 0.14);
+    bf.Q.value = 1.2;
+    const bg = ctx.createGain();
+    bg.gain.setValueAtTime(Math.max(0.002, 0.38 * vol), now);
+    bg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    burst.connect(bf);
+    bf.connect(bg);
+    bg.connect(dest);
+    burst.start(now, Math.random() * 0.3, 0.24);
+
+    // 2. Sustained pressurized tactical smoke canister hiss (looped white noise through HPF + sweeping BPF)
+    const hiss = ctx.createBufferSource();
+    hiss.buffer = this.noiseBuffer;
+    hiss.loop = true;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1150;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2750, now + 0.03);
+    bp.frequency.exponentialRampToValueAtTime(1650, now + 2.75);
+    bp.Q.value = 0.95;
+    const hg = ctx.createGain();
+    hg.gain.setValueAtTime(0.001, now);
+    hg.gain.linearRampToValueAtTime(Math.max(0.002, 0.26 * vol), now + 0.09);
+    hg.gain.linearRampToValueAtTime(Math.max(0.002, 0.21 * vol), now + 1.35);
+    hg.gain.exponentialRampToValueAtTime(0.001, now + 2.85);
+    hiss.connect(hp);
+    hp.connect(bp);
+    bp.connect(hg);
+    hg.connect(dest);
+    hiss.start(now + 0.02);
+    hiss.stop(now + 2.9);
+
+    // 3. Lower pressurized canister nozzle rumble body
+    const body = ctx.createBufferSource();
+    body.buffer = this.windBuffer ?? this.noiseBuffer;
+    body.loop = true;
+    const bodyF = ctx.createBiquadFilter();
+    bodyF.type = 'bandpass';
+    bodyF.frequency.setValueAtTime(640, now + 0.04);
+    bodyF.frequency.exponentialRampToValueAtTime(360, now + 2.5);
+    bodyF.Q.value = 1.4;
+    const bodyG = ctx.createGain();
+    bodyG.gain.setValueAtTime(0.001, now);
+    bodyG.gain.linearRampToValueAtTime(Math.max(0.002, 0.14 * vol), now + 0.12);
+    bodyG.gain.exponentialRampToValueAtTime(0.001, now + 2.65);
+    body.connect(bodyF);
+    bodyF.connect(bodyG);
+    bodyG.connect(dest);
+    body.start(now + 0.02);
+    body.stop(now + 2.7);
+  }
+
+  /**
+   * Tactical nylon sling rustle + gunmetal latch clack, pitch-differentiated between stow (`holstering = true`)
+   * and draw (`holstering = false`).
+   */
+  public playHolster(holstering: boolean): void {
+    this.logEvent({ kind: 'holster', flag: holstering });
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    const ctx = this.ctx;
+    const dest = this.masterGain;
+    const now = ctx.currentTime;
+
+    // 1. Tactical Cordura nylon sling rustle (descending sweep on stow, crisp rising draw on unholster)
+    const sling = ctx.createBufferSource();
+    sling.buffer = this.noiseBuffer;
+    const sf = ctx.createBiquadFilter();
+    sf.type = 'bandpass';
+    if (holstering) {
+      sf.frequency.setValueAtTime(1020, now);
+      sf.frequency.exponentialRampToValueAtTime(480, now + 0.15);
+    } else {
+      sf.frequency.setValueAtTime(520, now);
+      sf.frequency.exponentialRampToValueAtTime(1320, now + 0.13);
+    }
+    sf.Q.value = 1.65;
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.002, now);
+    sg.gain.linearRampToValueAtTime(0.24, now + 0.045);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.165);
+    sling.connect(sf);
+    sf.connect(sg);
+    sg.connect(dest);
+    sling.start(now, Math.random() * 0.4, 0.18);
+
+    // 2. Gunmetal sling swivel / receiver clack (heavier muted seat on stow vs crisp higher ready click on draw)
+    const clackT = now + (holstering ? 0.088 : 0.095);
+    const clack = ctx.createBufferSource();
+    clack.buffer = this.noiseBuffer;
+    const cf = ctx.createBiquadFilter();
+    cf.type = 'bandpass';
+    cf.frequency.value = holstering ? 1950 : 2880;
+    cf.Q.value = 3.4;
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(holstering ? 0.2 : 0.25, clackT);
+    cg.gain.exponentialRampToValueAtTime(0.001, clackT + 0.036);
+    clack.connect(cf);
+    cf.connect(cg);
+    cg.connect(dest);
+    clack.start(clackT, Math.random() * 0.4, 0.045);
+
+    const metal = ctx.createOscillator();
+    metal.type = 'triangle';
+    if (holstering) {
+      metal.frequency.setValueAtTime(760, clackT);
+      metal.frequency.exponentialRampToValueAtTime(420, clackT + 0.052);
+    } else {
+      metal.frequency.setValueAtTime(1160, clackT);
+      metal.frequency.exponentialRampToValueAtTime(1640, clackT + 0.046);
+    }
+    const mg = ctx.createGain();
+    mg.gain.setValueAtTime(holstering ? 0.13 : 0.15, clackT);
+    mg.gain.exponentialRampToValueAtTime(0.001, clackT + 0.056);
+    metal.connect(mg);
+    mg.connect(dest);
+    metal.start(clackT);
+    metal.stop(clackT + 0.06);
+  }
+
+  /**
+   * Deep rolling storm thunderclap synced to Night Storm lightning flashes:
+   * distant jagged atmospheric crackle + low-passed multi-peaked cloud sub-rumble.
    */
   public playThunder(intensity = 1.0): void {
     this.logEvent({ kind: 'thunder', volume: intensity });
     if (!this.canPlayWorldAudio() || !this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    const ctx = this.ctx;
+    const dest = this.masterGain;
     const k = Math.max(0.3, Math.min(1.5, intensity));
-    const now = this.ctx.currentTime;
+    const now = ctx.currentTime;
 
-    // Initial atmospheric crack
-    const crack = this.ctx.createBufferSource();
-    crack.buffer = this.noiseBuffer;
-    const cf = this.ctx.createBiquadFilter();
-    cf.type = 'bandpass';
-    cf.frequency.setValueAtTime(640, now);
-    cf.frequency.exponentialRampToValueAtTime(160, now + 0.35);
-    cf.Q.value = 0.8;
-    const cg = this.ctx.createGain();
-    cg.gain.setValueAtTime(Math.max(0.002, 0.38 * k), now);
-    cg.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
-    crack.connect(cf);
-    cf.connect(cg);
-    cg.connect(this.masterGain);
-    crack.start(now);
-    crack.stop(now + 0.45);
+    // 1. Distant lightning crackle (staggered jagged cloud-discharge transients)
+    for (let i = 0; i < 3; i++) {
+      const t = now + i * 0.085 + (i === 2 ? 0.04 : 0);
+      const crack = ctx.createBufferSource();
+      crack.buffer = this.noiseBuffer;
+      const cf = ctx.createBiquadFilter();
+      cf.type = 'bandpass';
+      cf.frequency.setValueAtTime((1180 - i * 240) * (0.94 + Math.random() * 0.12), t);
+      cf.frequency.exponentialRampToValueAtTime(220, t + 0.24);
+      cf.Q.value = 1.05;
+      const cg = ctx.createGain();
+      const peak = (i === 0 ? 0.34 : i === 1 ? 0.22 : 0.15) * k;
+      cg.gain.setValueAtTime(0.002, t);
+      cg.gain.linearRampToValueAtTime(Math.max(0.002, peak), t + 0.014);
+      cg.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+      crack.connect(cf);
+      cf.connect(cg);
+      cg.connect(dest);
+      crack.start(t, (i * 0.27) % 0.9, 0.28);
+    }
 
-    // Deep multi-peaked rolling storm rumble
-    const rumble = this.ctx.createBufferSource();
+    // 2. Low-passed sub-bass chest rumble floor (56 -> 27 Hz)
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(56, now + 0.06);
+    sub.frequency.exponentialRampToValueAtTime(27, now + 1.85);
+    const subG = ctx.createGain();
+    subG.gain.setValueAtTime(0.001, now);
+    subG.gain.linearRampToValueAtTime(Math.max(0.002, 0.34 * k), now + 0.24);
+    subG.gain.linearRampToValueAtTime(Math.max(0.002, 0.2 * k), now + 0.95);
+    subG.gain.exponentialRampToValueAtTime(0.001, now + 1.95);
+    sub.connect(subG);
+    subG.connect(dest);
+    sub.start(now + 0.04);
+    sub.stop(now + 2.0);
+
+    // 3. Deep multi-peaked rolling low-passed storm rumble (3.2s cloud echoes)
+    const rumble = ctx.createBufferSource();
     rumble.buffer = this.windBuffer ?? this.noiseBuffer;
-    const rf = this.ctx.createBiquadFilter();
+    rumble.loop = true;
+    const rf = ctx.createBiquadFilter();
     rf.type = 'lowpass';
-    rf.frequency.setValueAtTime(210, now + 0.08);
-    rf.frequency.exponentialRampToValueAtTime(48, now + 2.2);
-    const rg = this.ctx.createGain();
+    rf.frequency.setValueAtTime(220, now + 0.06);
+    rf.frequency.exponentialRampToValueAtTime(75, now + 1.4);
+    rf.frequency.exponentialRampToValueAtTime(42, now + 3.1);
+    rf.Q.value = 1.3;
+    const rg = ctx.createGain();
     rg.gain.setValueAtTime(0.002, now);
-    rg.gain.linearRampToValueAtTime(0.55 * k, now + 0.18);
-    rg.gain.linearRampToValueAtTime(0.32 * k, now + 0.72);
-    rg.gain.linearRampToValueAtTime(0.42 * k, now + 1.05);
-    rg.gain.exponentialRampToValueAtTime(0.001, now + 2.35);
+    rg.gain.linearRampToValueAtTime(Math.max(0.002, 0.58 * k), now + 0.2);
+    rg.gain.linearRampToValueAtTime(Math.max(0.002, 0.34 * k), now + 0.78);
+    rg.gain.linearRampToValueAtTime(Math.max(0.002, 0.46 * k), now + 1.24);
+    rg.gain.linearRampToValueAtTime(Math.max(0.002, 0.24 * k), now + 1.92);
+    rg.gain.exponentialRampToValueAtTime(0.001, now + 3.15);
     rumble.connect(rf);
     rf.connect(rg);
-    rg.connect(this.masterGain);
+    rg.connect(dest);
     rumble.start(now);
-    rumble.stop(now + 2.4);
+    rumble.stop(now + 3.22);
   }
 
   /**

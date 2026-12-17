@@ -1,16 +1,19 @@
 :root {
-  --bg-deep: #0b0e11;
-  --panel-bg: rgba(13, 18, 22, 0.84);
-  --panel-solid: #12171c;
-  --panel-border: rgba(182, 200, 212, 0.2);
-  --text-main: #eef3f6;
-  --text-muted: #9aaab6;
+  --bg-deep: #080b0f;
+  --panel-bg: rgba(10, 14, 19, 0.82);
+  --panel-solid: #0f141a;
+  --panel-border: rgba(190, 210, 224, 0.17);
+  --glass-bg: rgba(8, 12, 17, 0.74);
+  --glass-border: rgba(204, 224, 238, 0.16);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --text-main: #eef4f8;
+  --text-muted: #94a6b4;
   --accent-amber: #e2a43b;
   --accent-crimson: #e03c32;
   --accent-green: #3ce078;
   --accent-cyan: #36d7f0;
-  --font-display: 'Rajdhani', 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-display: 'Bahnschrift', 'DIN Alternate', 'Franklin Gothic Medium', 'Inter', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Mono', 'SFMono-Regular', 'Consolas', 'Liberation Mono', ui-monospace, monospace;
 }
 
 * {
@@ -163,10 +166,14 @@ body {
 .cine-bar-bottom {
   transform: translateY(100%);
   border-bottom: none;
-  border-top: 1px solid rgba(226, 164, 59, 0.18);
-  padding: 0 22px;
+  border-top: 1px solid rgba(226, 164, 59, 0.2);
+  min-height: 52px;
+  max-height: 108px;
+  padding: 6px 22px;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 6px;
 }
 #cinematic-overlay.visible .cine-bar-top,
 #cinematic-overlay.visible .cine-bar-bottom {
@@ -273,12 +280,41 @@ body {
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
 }
 
-/* Permanently suppressed to guarantee zero screen-blocking captions over cutscenes */
-.cine-dialogue-box,
+/* Non-blocking Cutscene Subtitles nested cleanly inside the lower letterbox bar */
+.cine-dialogue-box {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 7px;
+  max-width: min(760px, 90vw);
+  max-height: 0;
+  overflow: hidden;
+  padding: 0 10px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.32;
+  letter-spacing: 0.02em;
+  color: #f1f6fa;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease, max-height 0.18s ease;
+}
 .cine-dialogue-box.visible {
-  display: none !important;
-  opacity: 0 !important;
-  pointer-events: none !important;
+  max-height: 44px;
+  opacity: 1;
+}
+.cine-speaker {
+  color: var(--accent-amber);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.cine-line {
+  color: #eef5fa;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
 }
 
 .cine-progress-track {
@@ -344,9 +380,9 @@ body.cinematic-active #hud {
   height: 118px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: rgba(10, 14, 18, 0.7);
-  border: 1.5px solid rgba(206, 224, 238, 0.25);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  background: var(--glass-bg);
+  border: 1.5px solid rgba(204, 224, 238, 0.24);
+  box-shadow: var(--glass-highlight), 0 6px 20px rgba(0, 0, 0, 0.52);
   overflow: hidden;
   transform-origin: center center;
 }
@@ -363,12 +399,16 @@ body.cinematic-active #hud {
   width: fit-content;
   min-width: 118px;
   max-width: 260px;
-  background: rgba(11, 15, 19, 0.74);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
   border-left: 2.5px solid var(--accent-amber);
+  border-radius: 0 5px 5px 0;
+  box-shadow: var(--glass-highlight), 0 4px 14px rgba(0, 0, 0, 0.42);
   padding: 4px 10px;
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
   color: var(--text-main);
 }
@@ -1157,10 +1197,84 @@ body.cinematic-active #hud {
   box-shadow: 0 0 8px rgba(255, 212, 82, 0.9);
 }
 
-/* Contextual Interact Prompt (Desktop [E] keycap / Mobile Tappable Glowing Pill) */
+/* Incoming Enemy Frag Grenade 3D Directional Danger Indicator (<= 12m) */
+.grenade-danger {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 21;
+  will-change: transform;
+}
+.grenade-danger.visible {
+  display: flex;
+}
+.grenade-danger-arrow {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 56px;
+  height: 56px;
+  transform: translate(-50%, -50%) rotate(0deg);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  color: #ff3b30;
+  pointer-events: none;
+}
+.grenade-danger-arrow svg {
+  width: 15px;
+  height: 10px;
+  transform: translateY(-9px);
+  filter: drop-shadow(0 0 6px rgba(255, 59, 48, 0.92));
+}
+.grenade-danger.onscreen .grenade-danger-arrow {
+  width: 44px;
+  height: 44px;
+}
+.grenade-danger-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.5px 9px;
+  border-radius: 999px;
+  background: rgba(34, 6, 8, 0.92);
+  border: 1.5px solid rgba(255, 68, 58, 0.92);
+  box-shadow: 0 0 18px rgba(255, 52, 42, 0.56), 0 4px 14px rgba(0, 0, 0, 0.68);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  color: #ffe2e0;
+  white-space: nowrap;
+  animation: grenadeDangerPulse 0.72s ease-in-out infinite;
+}
+.grenade-danger.critical .grenade-danger-pill {
+  background: rgba(68, 8, 10, 0.96);
+  border-color: #ff2a2a;
+  color: #ffffff;
+  box-shadow: 0 0 26px rgba(255, 42, 42, 0.85), 0 4px 16px rgba(0, 0, 0, 0.75);
+  animation: grenadeDangerPulse 0.38s ease-in-out infinite;
+}
+.grenade-danger-icon {
+  color: #ffcb45;
+  font-size: 11px;
+  line-height: 1;
+}
+@keyframes grenadeDangerPulse {
+  0%, 100% { transform: scale(1); opacity: 0.92; }
+  50% { transform: scale(1.07); opacity: 1; }
+}
+
+/* Contextual Interact Prompt (Dynamic Device Glyph: [E] KB/M, [X] Gamepad, [TAP] Touch) */
 .interact-prompt {
   position: absolute;
-  bottom: 126px;
+  bottom: 132px;
   left: 50%;
   transform: translate(-50%, 6px);
   display: inline-flex;
@@ -1171,14 +1285,14 @@ body.cinematic-active #hud {
   padding: 7px 16px;
   border-radius: 999px;
   border: 1.5px solid rgba(54, 215, 240, 0.85);
-  background: rgba(10, 18, 26, 0.88);
+  background: rgba(9, 16, 24, 0.88);
   color: #e6fbff;
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  box-shadow: 0 0 18px rgba(54, 215, 240, 0.36), 0 4px 16px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 18px rgba(54, 215, 240, 0.34), 0 4px 16px rgba(0, 0, 0, 0.55);
   cursor: pointer;
   pointer-events: none;
   touch-action: none;
@@ -1208,14 +1322,16 @@ body.cinematic-active #hud {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
+  min-width: 22px;
   height: 20px;
-  padding: 0 5px;
+  padding: 0 6px;
   border-radius: 4px;
   background: rgba(54, 215, 240, 0.22);
   border: 1px solid rgba(54, 215, 240, 0.72);
   color: #ffffff;
-  font-size: 10.5px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   line-height: 1;
   flex-shrink: 0;
 }
@@ -1228,32 +1344,36 @@ body.cinematic-active #hud {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* On Touch: hide [E] keycap and render as a crisp glowing tappable action pill */
-body.touch-active .interact-key {
-  display: none;
-}
+/* On Touch: preserve crisp glowing [TAP] badge on the tappable interact pill */
 body.touch-active .interact-prompt {
   bottom: 98px;
-  padding: 9px 18px;
-  font-size: 11px;
+  padding: 7px 14px;
+  font-size: 10.5px;
+  gap: 6px;
+}
+body.touch-active .interact-key {
+  display: inline-flex;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 9px;
 }
 #hud.has-low-ammo .interact-prompt {
-  bottom: 156px;
+  bottom: 162px;
 }
 body.touch-active #hud.has-low-ammo .interact-prompt {
   bottom: 124px;
 }
 
 @keyframes gatePulse {
-  0%, 100% { transform: scale(1); opacity: 0.94; }
-  50% { transform: scale(1.03); opacity: 1; }
+  0%, 100% { transform: translate(-50%, 0) scale(1); opacity: 0.94; }
+  50% { transform: translate(-50%, 0) scale(1.03); opacity: 1; }
 }
 
 /* Crisp Translucent Radio / Intel Subtitle Pill with 4-Bar Equalizer & Faction Accents */
 #radio-bar {
   --radio-accent: var(--accent-amber);
   position: absolute;
-  bottom: 204px;
+  bottom: 196px;
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
@@ -1261,10 +1381,10 @@ body.touch-active #hud.has-low-ammo .interact-prompt {
   display: block;
   padding: 6px 14px;
   border-radius: 6px;
-  background: rgba(10, 14, 18, 0.84);
-  border: 1px solid rgba(215, 230, 242, 0.18);
+  background: rgba(9, 13, 18, 0.84);
+  border: 1px solid rgba(206, 224, 238, 0.18);
   border-left: 3px solid var(--radio-accent);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.48);
+  box-shadow: var(--glass-highlight), 0 4px 16px rgba(0, 0, 0, 0.48);
   font-family: var(--font-mono);
   font-size: 10.5px;
   line-height: 1.3;
@@ -1275,10 +1395,13 @@ body.touch-active #hud.has-low-ammo .interact-prompt {
   opacity: 0;
   pointer-events: none;
   z-index: 17;
-  transition: opacity 0.22s ease, top 0.2s ease, border-color 0.2s ease;
+  transition: opacity 0.22s ease, top 0.2s ease, bottom 0.2s ease, border-color 0.2s ease;
 }
 #radio-bar.visible {
   opacity: 1;
+}
+#hud.has-low-ammo #radio-bar {
+  bottom: 214px;
 }
 #radio-bar.radio-faction-warden {
   --radio-accent: #f97316;
@@ -1354,25 +1477,34 @@ body.touch-active #hud.has-low-ammo .interact-prompt {
   color: #e4edf3;
 }
 
-/* On Touch or Short Landscape Screens: place Radio Ticker cleanly at upper-center (ZERO collision with Melee/Joystick/Interact!) */
+/* On Touch Screens: guarantee strict non-overlapping vertical stack for Boss -> Zone -> Milestone -> Radio Bar! */
 body.touch-active #radio-bar {
-  top: 52px;
+  top: 46px;
   bottom: auto;
-  max-width: min(60vw, 490px);
+  max-width: min(56vw, 450px);
   padding: 4px 11px;
   font-size: 9.5px;
 }
 body.touch-active #hud.has-boss-1 #radio-bar {
-  top: 58px;
+  top: 52px;
 }
 body.touch-active #hud.has-boss-2 #radio-bar {
-  top: 96px;
+  top: 86px;
 }
 body.touch-active #hud.has-zone-banner #radio-bar {
-  top: 98px;
+  top: 58px;
 }
 body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
+  top: 94px;
+}
+body.touch-active #hud.has-milestone-banner #radio-bar {
   top: 102px;
+}
+body.touch-active #hud.has-boss-1.has-milestone-banner #radio-bar {
+  top: 120px;
+}
+body.touch-active #hud.has-boss-2.has-milestone-banner #radio-bar {
+  top: 148px;
 }
 
 /* Bottom-Center Competitive Core */
@@ -1385,49 +1517,61 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  width: 246px;
+  width: 248px;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
   z-index: 18;
 }
 
-/* Concise Floating +AMMO / Pickup Toast Pill (zero clutter when idle) */
+/* Concise Floating Status / Pickup Toast Pill (ALWAYS visible even when voice subtitles are OFF!) */
 .pickup-toast {
   display: none;
   align-items: center;
   justify-content: center;
-  padding: 3px 11px;
+  padding: 3.5px 12px;
   border-radius: 999px;
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   white-space: nowrap;
-  max-width: 240px;
+  max-width: min(380px, 76vw);
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
-  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--glass-highlight), 0 3px 14px rgba(0, 0, 0, 0.56);
   animation: pickupPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .pickup-toast.visible {
   display: inline-flex;
 }
 .pickup-toast.kind-ammo {
-  background: rgba(34, 24, 6, 0.88);
+  background: rgba(34, 24, 6, 0.9);
   border: 1px solid rgba(250, 204, 21, 0.88);
   color: #fef08a;
   box-shadow: 0 0 14px rgba(250, 204, 21, 0.34), 0 3px 12px rgba(0, 0, 0, 0.52);
 }
 .pickup-toast.kind-medkit {
-  background: rgba(8, 28, 18, 0.88);
+  background: rgba(8, 28, 18, 0.9);
   border: 1px solid rgba(74, 222, 128, 0.85);
   color: #bbf7d0;
 }
 .pickup-toast.kind-supply {
-  background: rgba(8, 22, 30, 0.88);
-  border: 1px solid rgba(54, 215, 240, 0.85);
+  background: rgba(8, 24, 32, 0.9);
+  border: 1px solid rgba(54, 215, 240, 0.88);
   color: #cffafe;
+  box-shadow: 0 0 14px rgba(54, 215, 240, 0.28), 0 3px 12px rgba(0, 0, 0, 0.52);
+}
+.pickup-toast.kind-warn {
+  background: rgba(42, 10, 12, 0.92);
+  border: 1px solid rgba(255, 86, 76, 0.88);
+  color: #ffd4d1;
+  box-shadow: 0 0 14px rgba(239, 68, 68, 0.34), 0 3px 12px rgba(0, 0, 0, 0.54);
+}
+.pickup-toast.kind-tactical {
+  background: rgba(10, 16, 24, 0.9);
+  border: 1px solid rgba(176, 206, 226, 0.62);
+  color: #e6f2fa;
 }
 @keyframes pickupPop {
   0% { opacity: 0; transform: translateY(6px) scale(0.92); }
@@ -1530,10 +1674,11 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
 
 .vitals-compact {
   width: 100%;
-  background: rgba(10, 14, 18, 0.54);
-  border: 1px solid rgba(206, 224, 238, 0.14);
-  border-radius: 6px;
-  padding: 4px 7px 5px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), 0 4px 14px rgba(0, 0, 0, 0.42);
+  border-radius: 7px;
+  padding: 4.5px 8px 5.5px;
 }
 .vitals-top {
   display: flex;
@@ -1615,6 +1760,7 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .bars-stack {
@@ -1668,6 +1814,74 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
 .fill-stamina { background: linear-gradient(90deg, #8ecae6, #eaf7ff); }
 .fill-stamina.low { background: var(--accent-amber); }
 
+/* 2027 Tactical Holster Status Badge (Subtle [H] STOW hint -> Glowing STOWED · +22% SPD pill!) */
+.holster-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: none;
+  min-height: 16px;
+}
+.holster-pill {
+  display: none;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(10, 34, 42, 0.92), rgba(10, 38, 28, 0.92));
+  border: 1px solid rgba(54, 215, 240, 0.9);
+  box-shadow: 0 0 14px rgba(54, 215, 240, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #a8fbff;
+  white-space: nowrap;
+  animation: holsterSpeedPulse 1.6s ease-in-out infinite;
+}
+.holster-badge.is-stowed .holster-pill {
+  display: inline-flex;
+}
+.holster-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(8, 12, 17, 0.56);
+  border: 1px solid rgba(190, 210, 224, 0.14);
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: rgba(188, 206, 220, 0.72);
+  white-space: nowrap;
+}
+.holster-hint kbd {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(210, 226, 238, 0.24);
+  color: #e6f2fa;
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+}
+.holster-badge.is-stowed .holster-hint {
+  border-color: rgba(54, 215, 240, 0.38);
+  color: #96ecff;
+}
+body.touch-active .holster-badge:not(.is-stowed) {
+  display: none;
+}
+body.touch-active .holster-badge.is-stowed .holster-hint {
+  display: none;
+}
+@keyframes holsterSpeedPulse {
+  0%, 100% { box-shadow: 0 0 11px rgba(54, 215, 240, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+  50% { box-shadow: 0 0 18px rgba(60, 224, 120, 0.54), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+}
+
 /* Sleek Low-Ammo Guidance Pill (directly above weapon tray; zero clutter when ammo is healthy!) */
 .low-ammo-pill {
   display: none;
@@ -1712,14 +1926,19 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
   gap: 8px;
   padding: 5px 10px;
   border-radius: 8px;
-  border: 1px solid rgba(215, 230, 242, 0.24);
-  background: rgba(11, 15, 19, 0.68);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--glass-highlight), 0 4px 16px rgba(0, 0, 0, 0.44);
   color: var(--text-main);
   pointer-events: auto;
   cursor: pointer;
   touch-action: none;
-  transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+  transition: background 0.12s ease, border-color 0.12s ease, opacity 0.16s ease, transform 0.08s ease;
   transform-origin: center center;
+}
+.weapon-tray.holstered {
+  opacity: 0.72;
+  border-color: rgba(54, 215, 240, 0.42);
 }
 .weapon-tray.pressed,
 .weapon-tray:hover {
@@ -1749,6 +1968,7 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
   font-family: var(--font-mono);
   font-size: 20px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
   margin-left: auto;
 }
@@ -1777,10 +1997,120 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
   gap: 12px;
   font-family: var(--font-mono);
   font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
   color: #c5d4df;
 }
 .eq-badge .ready {
   color: var(--accent-green);
+}
+
+/* Bottom-Right 2027 Tactical Ordnance Cluster (Frag & Smoke Slots + Dynamic Input Glyphs) */
+.hud-ordnance-cluster {
+  position: absolute;
+  bottom: 14px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 18;
+}
+.ordnance-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 126px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), 0 4px 14px rgba(0, 0, 0, 0.45);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  color: #eef5fa;
+  transition: opacity 0.16s ease, filter 0.16s ease, border-color 0.16s ease;
+}
+.ordnance-slot.slot-frag {
+  border-left: 2.5px solid #ff6b4a;
+}
+.ordnance-slot.slot-smoke {
+  border-left: 2.5px solid #7dd3fc;
+}
+.ordnance-slot.empty {
+  opacity: 0.38;
+  filter: grayscale(0.75);
+}
+.ordnance-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.ordnance-slot.slot-frag .ordnance-icon {
+  color: #ff8668;
+}
+.ordnance-slot.slot-smoke .ordnance-icon {
+  color: #93e4ff;
+}
+.ordnance-name {
+  color: #d3e1eb;
+}
+.ordnance-count {
+  margin-left: auto;
+  font-size: 11px;
+  color: #ffffff;
+}
+.ordnance-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(210, 228, 240, 0.28);
+  color: #f4f9fc;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+}
+/* On Touchscreens: circular #tc-frag and #tc-smoke buttons already display icons & live counts,
+   so hide the duplicate top-right ordnance readout pill to keep mobile viewports ultra-clean! */
+body.touch-active .hud-ordnance-cluster {
+  display: none !important;
+}
+@media (max-width: 720px) {
+  .zone-banner {
+    max-width: min(270px, 40vw);
+  }
+  .zone-banner-body {
+    padding: 4px 10px;
+  }
+}
+body.touch-active .ordnance-slot {
+  min-width: 0;
+  padding: 3px 7px;
+  gap: 4px;
+  font-size: 8.5px;
+  border-radius: 5px;
+}
+body.touch-active .ordnance-icon {
+  width: 11px;
+  height: 11px;
+}
+body.touch-active .ordnance-count {
+  font-size: 9.5px;
+}
+body.touch-active .ordnance-key {
+  min-width: 16px;
+  height: 14px;
+  padding: 0 3.5px;
+  font-size: 7.5px;
 }
 
 /* =====================================================================
@@ -3136,6 +3466,51 @@ body.touch-active #hud.has-boss-1.has-zone-banner #radio-bar {
 .tc-perk  { left: 30.4%; top: 91%; }
 .tc-light { left: 36.0%; top: 91%; }
 
+/* Tactical Mobility & Ordnance Touch Buttons (zero overlap with stick, hip-fire, nav bar, ADS, jump & fire!) */
+.tc-stow  {
+  left: 16.8%;
+  top: 47.0%;
+  border-color: rgba(54, 215, 240, 0.56);
+  color: #bceeff;
+}
+.tc-stow.active {
+  border-color: #36d7f0;
+  background: radial-gradient(circle, rgba(54, 215, 240, 0.36) 0%, rgba(10, 32, 38, 0.82) 85%);
+  color: #e6fdff;
+  box-shadow: 0 0 16px rgba(54, 215, 240, 0.52);
+}
+.tc-frag  {
+  left: 93.2%;
+  top: 29.5%;
+  border-color: rgba(255, 114, 78, 0.72);
+  color: #ffd0c4;
+}
+.tc-frag.active,
+.tc-frag.pressed {
+  border-color: #ff5b4d;
+  background: radial-gradient(circle, rgba(235, 76, 56, 0.52) 0%, rgba(44, 14, 12, 0.8) 85%);
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(255, 86, 66, 0.54);
+}
+.tc-smoke {
+  left: 84.8%;
+  top: 29.5%;
+  border-color: rgba(125, 211, 252, 0.68);
+  color: #d4f1ff;
+}
+.tc-smoke.active,
+.tc-smoke.pressed {
+  border-color: #7dd3fc;
+  background: radial-gradient(circle, rgba(96, 188, 242, 0.44) 0%, rgba(14, 28, 38, 0.82) 85%);
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(125, 211, 252, 0.48);
+}
+.tc-frag.empty,
+.tc-smoke.empty {
+  opacity: 0.4;
+  filter: grayscale(0.75);
+}
+
 .tc-perk.ready {
   border-color: rgba(54, 215, 240, 0.78);
   color: #7eeeff;
@@ -3343,9 +3718,12 @@ body.hud-editing #zone-banner,
 body.hud-editing #milestone-banner,
 body.hud-editing #world-waypoint,
 body.hud-editing #damage-radar,
+body.hud-editing #grenade-danger-indicator,
 body.hud-editing #interact-prompt,
 body.hud-editing #hud-low-ammo-pill,
 body.hud-editing #hud-pickup-toast,
+body.hud-editing #hud-holster-badge,
+body.hud-editing #hud-ordnance-cluster,
 body.hud-editing #hud-medal-pop,
 body.hud-editing .equip-icons {
   display: none !important;
@@ -3423,19 +3801,19 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     max-height: 100%;
   }
   .hud-top-left {
-    top: 8px;
-    left: 10px;
-    gap: 7px;
+    top: 6px;
+    left: 8px;
+    gap: 6px;
   }
   .minimap-wrap {
-    width: 86px;
-    height: 86px;
+    width: 78px;
+    height: 78px;
   }
   .obj-pill {
-    min-width: 96px;
-    max-width: 174px;
+    min-width: 92px;
+    max-width: 168px;
     padding: 3px 7px;
-    font-size: 9.5px;
+    font-size: 9px;
     letter-spacing: 0.05em;
   }
   .obj-subpill {
@@ -3443,7 +3821,7 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     padding: 1px 5px;
   }
   .hud-medal-pop {
-    max-width: 174px;
+    max-width: 168px;
     padding: 2px 7px;
     gap: 4px;
   }
@@ -3456,8 +3834,8 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     padding: 0.5px 4px;
   }
   .boss-bars-wrap {
-    width: min(230px, 31vw);
-    top: 8px;
+    width: min(220px, 28vw);
+    top: 6px;
   }
   .boss-card {
     padding: 3px 7px 4px;
@@ -3469,109 +3847,196 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     width: 118px;
     height: 118px;
   }
+  .grenade-danger-pill {
+    font-size: 9.5px;
+    padding: 3px 7px;
+  }
   .milestone-banner {
-    top: 48px;
-    padding: 6px 18px 7px;
+    top: 44px;
+    padding: 5px 16px 6px;
   }
   #hud.has-boss-1 .milestone-banner {
-    top: 66px;
+    top: 60px;
   }
   #hud.has-boss-2 .milestone-banner {
-    top: 98px;
+    top: 92px;
   }
   .ms-eyebrow {
-    font-size: 9px;
-    letter-spacing: 0.2em;
+    font-size: 8.5px;
+    letter-spacing: 0.18em;
   }
   .ms-title {
-    font-size: clamp(14px, 2.2vw, 19px);
+    font-size: clamp(13px, 2vw, 18px);
   }
   .hud-top-right {
-    top: 8px;
-    right: 10px;
-    gap: 5px;
+    top: 6px;
+    right: 8px;
+    gap: 4px;
   }
   .nav-pill {
-    height: 31px;
-    min-width: 31px;
+    height: 29px;
+    min-width: 29px;
     padding: 0 7px;
-    font-size: 10px;
+    font-size: 9.5px;
   }
   .hud-bottom-center {
-    width: 184px;
-    bottom: 8px;
-    gap: 3px;
+    width: 172px;
+    bottom: 6px;
+    gap: 2.5px;
   }
   .hud-buffs {
     gap: 2.5px;
   }
   .buff-pill {
-    font-size: 7.5px;
+    font-size: 7.2px;
     padding: 1px 4.5px;
   }
   .buff-pill.buff-gear {
-    font-size: 6.8px;
+    font-size: 6.6px;
     padding: 0.5px 4px;
   }
   .pickup-toast {
     font-size: 8.5px;
     padding: 2px 8px;
-    max-width: 184px;
+    max-width: min(230px, 60vw);
+  }
+  .holster-pill {
+    font-size: 8px;
+    padding: 1.5px 7px;
+  }
+  .holster-hint {
+    font-size: 7.5px;
   }
   .low-ammo-pill {
     width: 100%;
-    max-width: 184px;
+    max-width: 172px;
     white-space: normal;
     border-radius: 6px;
-    padding: 2.5px 5px;
-    font-size: 7.5px;
-    line-height: 1.18;
+    padding: 2px 5px;
+    font-size: 7.2px;
+    line-height: 1.16;
     letter-spacing: 0.03em;
   }
   .vitals-compact {
     padding: 3px 6px 4px;
   }
   .weapon-tray {
-    padding: 4px 8px;
+    padding: 3.5px 7px;
   }
   .ammo-readout {
-    font-size: 17px;
+    font-size: 16.5px;
   }
+  .hud-ordnance-cluster {
+    bottom: 8px;
+    right: 10px;
+    gap: 4px;
+  }
+  .ordnance-slot {
+    min-width: 108px;
+    padding: 3.5px 7px;
+    font-size: 9px;
+    gap: 5px;
+  }
+  body.touch-active .hud-ordnance-cluster {
+    top: 40px;
+    right: 8px;
+    bottom: auto;
+    gap: 4px;
+  }
+  body.touch-active .ordnance-slot {
+    min-width: 0;
+    padding: 2.5px 6px;
+    font-size: 8px;
+  }
+  /* Tight zero-overlap mobile touch control dimensions for 844×390 */
   .tc-stick-zone,
   .tc-move-base {
-    width: 96px;
-    height: 96px;
+    width: 88px;
+    height: 88px;
   }
   .tc-stick-knob,
   .tc-stick-rest-knob {
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
   }
-  .tc-mini {
-    width: 44px;
-    height: 44px;
+  .tc-fire {
+    width: 66px;
+    height: 66px;
   }
-  .tc-mini svg {
+  .tc-fire svg {
+    width: 24px;
+    height: 24px;
+  }
+  .tc-fire-left,
+  .tc-ads {
+    width: 48px;
+    height: 48px;
+  }
+  .tc-fire-left svg,
+  .tc-ads svg {
+    width: 18px;
+    height: 18px;
+  }
+  .tc-jump,
+  .tc-crouch {
+    width: 46px;
+    height: 46px;
+  }
+  .tc-jump svg,
+  .tc-crouch svg {
+    width: 17px;
+    height: 17px;
+  }
+  .tc-reload,
+  .tc-melee {
+    width: 42px;
+    height: 42px;
+  }
+  .tc-reload svg,
+  .tc-melee svg {
     width: 16px;
     height: 16px;
   }
+  .tc-mini {
+    width: 38px;
+    height: 38px;
+  }
+  .tc-mini svg {
+    width: 14px;
+    height: 14px;
+  }
+  .tc-label {
+    font-size: 7.5px;
+  }
+  .tc-count {
+    min-width: 14px;
+    height: 14px;
+    font-size: 8px;
+    line-height: 12px;
+  }
   .interact-prompt {
     bottom: 92px;
-    max-width: 210px;
-    padding: 6px 13px;
-    font-size: 10px;
+    max-width: 204px;
+    padding: 5.5px 12px;
+    font-size: 9.5px;
   }
   #hud.has-low-ammo .interact-prompt {
-    bottom: 122px;
+    bottom: 120px;
+  }
+  body:not(.touch-active) #radio-bar {
+    bottom: 148px;
+  }
+  body:not(.touch-active) #hud.has-low-ammo #radio-bar {
+    bottom: 174px;
   }
   .zone-banner {
-    top: 10px;
+    top: 8px;
   }
   #hud.has-boss-1 .zone-banner {
-    top: 48px;
+    top: 44px;
   }
   #hud.has-boss-2 .zone-banner {
-    top: 84px;
+    top: 80px;
   }
   .zone-banner-name {
     font-size: 13px;
@@ -3584,6 +4049,183 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
   }
   .menu-footer {
     justify-content: flex-end;
+  }
+}
+
+/* Ultra-Compact Landscape Phone Guarantee (667×375 iPhone SE / Small Android — STRICT ZERO-OVERLAP!) */
+@media (max-width: 740px) and (max-height: 440px) {
+  .hud-top-left {
+    top: 5px;
+    left: 6px;
+    gap: 5px;
+  }
+  .minimap-wrap {
+    width: 70px;
+    height: 70px;
+  }
+  .obj-pill {
+    min-width: 82px;
+    max-width: 144px;
+    padding: 2px 6px;
+    font-size: 8.5px;
+  }
+  .hud-medal-pop {
+    max-width: 144px;
+  }
+  .boss-bars-wrap {
+    width: 196px;
+    top: 5px;
+  }
+  .hud-top-right {
+    top: 5px;
+    right: 6px;
+    gap: 4px;
+  }
+  .nav-pill {
+    height: 27px;
+    min-width: 27px;
+    padding: 0 6px;
+    font-size: 9px;
+  }
+  .hud-bottom-center {
+    width: 150px;
+    bottom: 5px;
+    gap: 2px;
+  }
+  .callsign-mini {
+    font-size: 10px;
+  }
+  .stance-mini,
+  .cam-mini {
+    font-size: 7.5px;
+  }
+  .vital-num {
+    font-size: 10px;
+  }
+  .weapon-mini {
+    font-size: 8.5px;
+  }
+  .ammo-readout {
+    font-size: 15px;
+  }
+  .ammo-reserve {
+    font-size: 10px;
+  }
+  .pickup-toast {
+    font-size: 8px;
+    padding: 2px 7px;
+    max-width: 195px;
+  }
+  .low-ammo-pill {
+    max-width: 150px;
+    font-size: 6.8px;
+  }
+  .hud-ordnance-cluster {
+    bottom: 6px;
+    right: 6px;
+    gap: 3.5px;
+  }
+  .ordnance-slot {
+    min-width: 96px;
+    padding: 3px 6px;
+    font-size: 8px;
+    gap: 4px;
+  }
+  .ordnance-count {
+    font-size: 9.5px;
+  }
+  .ordnance-key {
+    min-width: 16px;
+    height: 15px;
+    padding: 0 3.5px;
+    font-size: 7.5px;
+  }
+  body.touch-active .hud-ordnance-cluster {
+    top: 36px;
+    right: 6px;
+    gap: 3px;
+  }
+  body.touch-active .ordnance-slot {
+    padding: 2px 5px;
+    font-size: 7.5px;
+    gap: 3px;
+  }
+  body.touch-active .ordnance-name {
+    display: none;
+  }
+  /* Strictly zero-overlap touch sizing across 667×375 width & height */
+  .tc-stick-zone,
+  .tc-move-base {
+    width: 80px;
+    height: 80px;
+  }
+  .tc-stick-knob,
+  .tc-stick-rest-knob {
+    width: 30px;
+    height: 30px;
+  }
+  .tc-fire {
+    width: 60px;
+    height: 60px;
+  }
+  .tc-fire svg {
+    width: 21px;
+    height: 21px;
+  }
+  .tc-fire .tc-label {
+    font-size: 8px;
+  }
+  .tc-fire-left,
+  .tc-ads {
+    width: 44px;
+    height: 44px;
+  }
+  .tc-jump,
+  .tc-crouch {
+    width: 42px;
+    height: 42px;
+  }
+  .tc-reload,
+  .tc-melee {
+    width: 38px;
+    height: 38px;
+  }
+  .tc-mini {
+    width: 34px;
+    height: 34px;
+  }
+  .tc-mini svg {
+    width: 13px;
+    height: 13px;
+  }
+  .tc-label {
+    font-size: 6.8px;
+  }
+  .tc-count {
+    min-width: 13px;
+    height: 13px;
+    font-size: 7.5px;
+    line-height: 11px;
+    top: -2px;
+    right: -2px;
+  }
+  body.touch-active .interact-prompt {
+    bottom: 84px;
+    max-width: 148px;
+    padding: 4.5px 9px;
+    font-size: 8.5px;
+  }
+  body.touch-active #hud.has-low-ammo .interact-prompt {
+    bottom: 112px;
+  }
+  body.touch-active #radio-bar {
+    top: 40px;
+    max-width: 50vw;
+    font-size: 8.5px;
+    padding: 3px 8px;
+  }
+  body.touch-active #hud.has-milestone-banner #radio-bar {
+    top: 94px;
   }
 }
 
@@ -3749,12 +4391,21 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     min-height: 34px;
     padding: 0 14px;
   }
+  .cine-bar-bottom {
+    min-height: 44px;
+    padding: 4px 14px;
+    gap: 4px;
+  }
   .cine-stage {
     padding: 8px 16px 10px;
   }
   .cine-dialogue-box {
-    padding: 6px 12px;
+    padding: 0 8px;
     font-size: 10.5px;
+    line-height: 1.24;
+  }
+  .cine-dialogue-box.visible {
+    max-height: 32px;
   }
 }
 
@@ -3903,7 +4554,19 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     margin-left: 0;
   }
   .tc-mini {
-    width: 42px;
-    height: 42px;
+    width: 40px;
+    height: 40px;
+  }
+  .tc-stow {
+    left: 25.0%;
+    top: 48.0%;
+  }
+  .tc-smoke {
+    left: 73.0%;
+    top: 40.0%;
+  }
+  .tc-frag {
+    left: 88.5%;
+    top: 40.0%;
   }
 }

@@ -3,10 +3,26 @@ import type { AIDirector } from '../gameplay/AIDirector';
 import type { FactionMatrix } from '../gameplay/FactionMatrix';
 import type { PlayerController } from '../gameplay/PlayerController';
 
+export interface MinimapSmokeCloudLike {
+  active?: boolean;
+  x: number;
+  z: number;
+  radius: number;
+  remainingSec?: number;
+  durationSec?: number;
+}
+
+export interface MinimapOverlayOptions {
+  smokeClouds?: readonly MinimapSmokeCloudLike[] | null;
+  enemyGrenadePos?: { x: number; z: number } | null;
+}
+
 interface ExtendedDirectorMinimapFields {
   convoyEventActive?: boolean;
   convoyPos?: { x: number; z: number };
   helipadPos?: { x: number; z: number };
+  smokeClouds?: readonly MinimapSmokeCloudLike[] | null;
+  enemyGrenadePos?: { x: number; z: number } | null;
 }
 
 interface ExtendedDirectorViewMinimapFields {
@@ -56,13 +72,17 @@ const LUT_FLARE_RED = buildRgbaLut(255, 84, 54);
 const LUT_GUN_AMBER = buildRgbaLut(230, 180, 90);
 const LUT_BOSS_PURGE = buildRgbaLut(255, 168, 52);
 const LUT_BOSS_INFECTED = buildRgbaLut(255, 42, 86);
+const LUT_SMOKE_FILL = buildRgbaLut(172, 186, 198);
+const LUT_SMOKE_EDGE = buildRgbaLut(218, 230, 240);
+const LUT_GRENADE_DANGER = buildRgbaLut(255, 58, 48);
 
 /**
  * Zero-GPU-Overhead HTML5 Canvas 2D Circular Tactical Radar Minimap.
  * Dynamically pre-bakes any arena's static footprint (Sector 7, Ward 5 Hospital, Sektor-9 Factory)
  * ONCE into an offscreen 168x168 canvas via rebuild(arena), then plots live barrels, terminals,
- * transit gates, acoustic rings, pickups, beacons, Purge vision cones, Infected clusters, and
- * pulsing Boss diamonds with ZERO per-frame heap allocations (never spawns a second 3D camera pass!).
+ * transit gates, tactical smoke clouds, incoming enemy frag danger pulses, acoustic rings, pickups,
+ * beacons, Purge vision cones, Infected clusters, and pulsing Boss diamonds with ZERO per-frame
+ * heap allocations (never spawns a second 3D camera pass!).
  */
 export class CircularMinimap {
   private canvas: HTMLCanvasElement;
@@ -346,7 +366,8 @@ export class CircularMinimap {
     player: PlayerController,
     factions: FactionMatrix,
     director: AIDirector,
-    timeSec: number
+    timeSec: number,
+    overlays?: MinimapOverlayOptions | null
   ): void {
     const ctx = this.ctx;
     const s = this.size;
@@ -381,8 +402,9 @@ export class CircularMinimap {
 
     // 2. Extraction / Uplink / Helipad Beacon & Convoy Distress Beacon
     const lzPos = dirExt.helipadPos ?? this.arena.helipadCenter;
+    const modeStr = v.mode as string;
     const drivesReady =
-      (v.mode === 'scavenge_extraction' || v.mode === 'story_escape' || v.mode === 'story_campaign') &&
+      (modeStr === 'scavenge_extraction' || modeStr === 'story_escape' || modeStr === 'story_campaign') &&
       v.bioDrivesTotal > 0 &&
       v.bioDrivesCollected >= v.bioDrivesTotal;
     if (lzPos && (v.extractionActive || v.uplinkActive || drivesReady)) {
@@ -631,6 +653,72 @@ export class CircularMinimap {
       ctx.beginPath();
       ctx.arc(bx, by, 1.5, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // 6b. Active Tactical Smoke Clouds (Subtle Translucent Cool-Grey Cover Circles, Zero Heap Allocations)
+    const smokeClouds = overlays?.smokeClouds ?? dirExt.smokeClouds;
+    if (smokeClouds && smokeClouds.length > 0) {
+      for (let i = 0; i < smokeClouds.length; i++) {
+        const sc = smokeClouds[i];
+        if (!sc || sc.active === false) continue;
+        const rem = sc.remainingSec;
+        if (rem !== undefined && rem <= 0) continue;
+        const dur = sc.durationSec && sc.durationSec > 0 ? sc.durationSec : 14;
+        const fade = rem !== undefined ? Math.max(0.18, Math.min(1, rem / Math.min(3.0, dur))) : 1;
+        const sx = this.worldToPxX(sc.x);
+        const sy = this.worldToPxY(sc.z);
+        const rPx = Math.max(4.5, sc.radius * scale);
+
+        // Soft outer billowing cover veil
+        ctx.fillStyle = sampleRgbaLut(LUT_SMOKE_FILL, 0.28 * fade);
+        ctx.beginPath();
+        ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Denser inner smoke core
+        ctx.fillStyle = sampleRgbaLut(LUT_SMOKE_FILL, 0.22 * fade);
+        ctx.beginPath();
+        ctx.arc(sx, sy, rPx * 0.62, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp subtle perimeter ring
+        ctx.strokeStyle = sampleRgbaLut(LUT_SMOKE_EDGE, 0.42 * fade);
+        ctx.lineWidth = 1.0;
+        ctx.beginPath();
+        ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    // 6c. Incoming Enemy Frag Grenade Danger Pulse (Urgent Expanding Crimson Ring + Core Pip)
+    const enemyGrenadePos = overlays?.enemyGrenadePos ?? dirExt.enemyGrenadePos;
+    if (enemyGrenadePos) {
+      const gx = this.worldToPxX(enemyGrenadePos.x);
+      const gy = this.worldToPxY(enemyGrenadePos.z);
+      const gPulse = (timeSec * 3.4) % 1;
+      const blastPx = Math.max(6.5, 6.5 * scale);
+
+      // Subtle blast-radius fill
+      ctx.fillStyle = sampleRgbaLut(LUT_GRENADE_DANGER, 0.16 + 0.12 * (1 - gPulse));
+      ctx.beginPath();
+      ctx.arc(gx, gy, blastPx, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rapid expanding danger shock ring
+      ctx.strokeStyle = sampleRgbaLut(LUT_GRENADE_DANGER, (1 - gPulse) * 0.95);
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(gx, gy, 3.0 + gPulse * (blastPx + 3.5), 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Bright high-contrast frag core pip
+      ctx.fillStyle = '#ff3b30';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.arc(gx, gy, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
     }
 
     // 7. Player Icon & Forward Sight Cone

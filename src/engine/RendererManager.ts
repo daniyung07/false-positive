@@ -26,36 +26,36 @@ export interface RendererStats {
 
 const ATMOSPHERE_LIGHTING = {
   day: {
-    bgHex: 0x5f7184,
-    fogHex: 0x5c6e80,
-    fogDensity: 0.0052,
-    sunColor: 0xf2f6fb,
-    sunIntensity: 2.9,
-    sunIntensityFastRec: 2.9,
-    hemiSky: 0xb6cae0,
-    hemiGround: 0x424a54,
-    hemiIntensity: 0.76,
-    hemiIntensityFastRec: 0.96,
-    bounceColor: 0x8ea8c2,
-    bounceIntensity: 0.26,
-    exposure: 1.14,
-    envIntensity: 0.56
+    bgHex: 0x5c6e80,
+    fogHex: 0x6b7c8b,
+    fogDensity: 0.0056,
+    sunColor: 0xf4f7fc,
+    sunIntensity: 3.05,
+    sunIntensityFastRec: 3.05,
+    hemiSky: 0xc0d2e6,
+    hemiGround: 0x505a66,
+    hemiIntensity: 0.84,
+    hemiIntensityFastRec: 0.88,
+    bounceColor: 0x94aec8,
+    bounceIntensity: 0.30,
+    exposure: 1.16,
+    envIntensity: 0.85
   },
   night: {
-    bgHex: 0x101824,
-    fogHex: 0x131d2b,
-    fogDensity: 0.0085,
-    sunColor: 0x90b6e4,
-    sunIntensity: 1.95,
-    sunIntensityFastRec: 1.95,
-    hemiSky: 0x56769c,
-    hemiGround: 0x242e3c,
-    hemiIntensity: 0.54,
-    hemiIntensityFastRec: 0.72,
-    bounceColor: 0x4e6c94,
-    bounceIntensity: 0.18,
-    exposure: 1.18,
-    envIntensity: 0.46
+    bgHex: 0x0e1622,
+    fogHex: 0x162232,
+    fogDensity: 0.0080,
+    sunColor: 0x9ac0ee,
+    sunIntensity: 1.55,
+    sunIntensityFastRec: 1.55,
+    hemiSky: 0x6082aa,
+    hemiGround: 0x2c384a,
+    hemiIntensity: 0.56,
+    hemiIntensityFastRec: 0.60,
+    bounceColor: 0x5676a0,
+    bounceIntensity: 0.22,
+    exposure: 1.06,
+    envIntensity: 0.30
   },
   nvg: {
     fogHex: 0x0a2e14,
@@ -406,11 +406,6 @@ export class RendererManager {
     this.setNightMode(nightMode);
 
     const loadSeq = ++this.envLoadSeq;
-    if (this.fastRecActive) {
-      this.disposeEnvironmentTextures();
-      this.scene.environment = null;
-      return;
-    }
 
     try {
       const loader = new HDRLoader();
@@ -608,11 +603,10 @@ export class RendererManager {
   }
 
   /**
-   * Display-refresh-aware integer vsync frame pacer (fixes Android 60Hz jitter drops & 90Hz -> 45 FPS halving!).
-   * - 60 FPS cap on 60Hz panels (even with ±2ms Android Choreographer jitter): 0 dropped frames (divisor = 1).
-   * - 60 FPS cap on 90Hz panels: renders cleanly at native vsync (divisor = 1, zero 45 FPS halving / 3:2 judder!).
-   * - 60 FPS cap on 120Hz/144Hz panels: clean integer divisor = 2 -> exact 60/72 FPS with zero cadence wobble.
-   * - 45 FPS Ultra-Lite cap: fractional phase accumulator -> smooth 45 FPS without dropping to 30 FPS.
+   * Display-refresh-aware vsync frame pacer (honors 45/60 FPS thermal caps cleanly across 60Hz, 90Hz, 120Hz, 144Hz!).
+   * - 60Hz display + 60 FPS cap: 0 dropped frames (pass-through).
+   * - 120Hz/144Hz display + 60 FPS cap: exact integer divisor (2) with zero cadence jitter.
+   * - 90Hz display + 60 FPS cap OR 45 FPS cap: fractional phase accumulator -> accurate thermal throttling.
    */
   public shouldRenderFrame(nowMs: number): boolean {
     if (this.lastRafMs <= 0 || nowMs <= this.lastRafMs) {
@@ -634,21 +628,22 @@ export class RendererManager {
     }
 
     const cap = Math.max(24, this.preset.fpsCap);
-    if (cap >= 58) {
-      // Integer vsync division: 60Hz -> 1, 90Hz -> 1 (silky!), 120Hz -> 2 (exact 60 FPS), 144Hz -> 2 (72 FPS)
-      const divisor =
-        this.rawRafIntervalMs < 9.5
-          ? Math.max(2, Math.floor(1000 / cap / Math.max(4.0, this.rawRafIntervalMs) + 0.12))
-          : 1;
-      if (divisor <= 1) {
-        return true;
-      }
-      this.vsyncTickCount = (this.vsyncTickCount + 1) % divisor;
+    const targetInterval = 1000 / cap;
+
+    // Native refresh is already at or slower than cap (e.g. 60Hz panel with 60 FPS cap -> pass through)
+    if (this.rawRafIntervalMs >= targetInterval - 1.6) {
+      return true;
+    }
+
+    // Near-integer multiple display (e.g. 120Hz -> 60 FPS = 2x): clean integer vsync divider
+    const ratio = targetInterval / Math.max(3.5, this.rawRafIntervalMs);
+    const nearestInt = Math.round(ratio);
+    if (nearestInt >= 2 && Math.abs(ratio - nearestInt) < 0.14) {
+      this.vsyncTickCount = (this.vsyncTickCount + 1) % nearestInt;
       return this.vsyncTickCount === 0;
     }
 
-    // Explicit sub-60 cap (e.g. 45 FPS Ultra-Lite): smooth fractional accumulator
-    const targetInterval = 1000 / cap;
+    // Non-integer display ratio (e.g. 90Hz -> 60 FPS or 60Hz -> 45 FPS): smooth fractional credit accumulator
     this.frameCreditMs += Math.min(rawDt, targetInterval * 2);
     if (this.frameCreditMs + 0.5 < targetInterval) {
       return false;
@@ -663,38 +658,14 @@ export class RendererManager {
   public setFastRecActive(enabled: boolean): void {
     if (this.fastRecActive === enabled) return;
     this.fastRecActive = enabled;
-    if (!enabled) {
-      this.disposeFastRecMaterials(true);
-    } else {
-      this.fastRecSceneSig = -1;
-      this.syncFastRecMaterials();
-    }
     this.applyPixelRatio();
   }
 
   public syncFastRecMaterials(): void {
-    if (!this.fastRecActive) return;
-    this.fastRecSceneSig = this.computeSceneChildrenSignature();
-    this.upgradeHdRecPhongMaterials();
-  }
-
-  private computeSceneChildrenSignature(): number {
-    const children = this.scene.children;
-    let sig = children.length;
-    for (let i = 0; i < children.length; i++) {
-      sig = (sig * 31 + children[i].id) | 0;
-    }
-    return sig;
+    // Full realistic PBR materials are always preserved (never stripped to Phong).
   }
 
   public render(camera: THREE.Camera, frameDeltaMs: number, frameWorkMs?: number): void {
-    if (this.fastRecActive) {
-      const sig = this.computeSceneChildrenSignature();
-      if (sig !== this.fastRecSceneSig) {
-        this.fastRecSceneSig = sig;
-        this.upgradeHdRecPhongMaterials();
-      }
-    }
     const renderStartMs = performance.now();
     if (this.renderer.info && typeof this.renderer.info.reset === 'function') {
       this.renderer.info.reset();
@@ -745,81 +716,8 @@ export class RendererManager {
     }
   }
 
-  private getOrCreateFastRecPhong(src: THREE.Material): THREE.Material {
-    if (!(src as THREE.MeshStandardMaterial).isMeshStandardMaterial) {
-      return src;
-    }
-    const cached = this.fastRecReplacementMaterials.get(src);
-    if (cached) return cached;
-
-    const s = src as THREE.MeshStandardMaterial;
-    // Respect PBR roughness physically so matte fabric/polymer/EOTech never blows out like plastic!
-    const smooth = Math.max(0, 1 - s.roughness);
-    const specStrength = Math.min(0.42, smooth * smooth * (0.18 + s.metalness * 0.34));
-    const shininess = Math.max(6, Math.round(6 + smooth * smooth * 56));
-    const phong = new THREE.MeshPhongMaterial({
-      color: s.color,
-      map: s.map,
-      specular: new THREE.Color().setScalar(specStrength),
-      shininess,
-      emissive: s.emissive,
-      emissiveMap: s.emissiveMap,
-      emissiveIntensity: s.emissiveIntensity,
-      transparent: s.transparent,
-      opacity: s.opacity,
-      side: s.side,
-      vertexColors: s.vertexColors,
-      fog: s.fog,
-      depthWrite: s.depthWrite
-    });
-    this.fastRecReplacementMaterials.set(src, phong);
-    return phong;
-  }
-
-  private upgradeHdRecPhongMaterials(): void {
-    this.scene.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      if (!mesh.isMesh || !mesh.material) return;
-      if (this.fastRecOriginalMaterials.has(mesh)) return;
-
-      // Save double CPU vertex skinning in shadow pass on distant enemies during software-VM capture
-      if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
-        mesh.castShadow = false;
-      }
-
-      if (Array.isArray(mesh.material)) {
-        let changed = false;
-        const original = mesh.material;
-        const next = original.map((m) => {
-          const nm = this.getOrCreateFastRecPhong(m);
-          if (nm !== m) changed = true;
-          return nm;
-        });
-        if (changed) {
-          this.fastRecOriginalMaterials.set(mesh, original);
-          mesh.material = next;
-        }
-      } else {
-        const original = mesh.material;
-        const nm = this.getOrCreateFastRecPhong(original);
-        if (nm !== original) {
-          this.fastRecOriginalMaterials.set(mesh, original);
-          mesh.material = nm;
-        }
-      }
-    });
-  }
-
-  private disposeFastRecMaterials(restoreOriginals: boolean): void {
-    if (restoreOriginals) {
-      for (const [mesh, originalMat] of this.fastRecOriginalMaterials) {
-        mesh.material = originalMat;
-      }
-    }
+  private disposeFastRecMaterials(_restoreOriginals: boolean): void {
     this.fastRecOriginalMaterials.clear();
-    for (const replacement of this.fastRecReplacementMaterials.values()) {
-      replacement.dispose();
-    }
     this.fastRecReplacementMaterials.clear();
     this.fastRecSceneSig = -1;
   }

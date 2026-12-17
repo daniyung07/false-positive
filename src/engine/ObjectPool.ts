@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import type { AssetLoader } from './AssetLoader';
+import type { AudioManager } from './AudioManager';
+import type { PhysicsWorld, StaticRaycastHit } from './PhysicsWorld';
 
 export type GroundHeightFn = (x: number, z: number) => number;
 export type WallRaycastHit = { distance: number; normal: THREE.Vector3 };
@@ -9,6 +12,8 @@ export type WallRaycastFn = (
 ) => WallRaycastHit | null;
 
 export type TacticalDeployableKind = 'flare' | 'lure_mine' | 'shock_trap';
+export type ThrownGrenadeKind = 'frag' | 'smoke';
+export type ThrownGrenadeOwner = 'PLAYER_IMMUNE' | 'PURGE_CORPS';
 
 interface TracerSlot {
   active: boolean;
@@ -389,10 +394,100 @@ export interface ContactShadowActorLike {
   spec?: { id?: string; isBoss?: boolean };
 }
 
+interface ThrownGrenadeSlot {
+  active: boolean;
+  kind: ThrownGrenadeKind;
+  ownerFaction: ThrownGrenadeOwner;
+  fuse: number;
+  maxFuse: number;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  rot: THREE.Vector3;
+  rotVel: THREE.Vector3;
+  resting: boolean;
+  bounceSoundCooldown: number;
+  trailTimer: number;
+  root: THREE.Group;
+  fragModel: THREE.Object3D | null;
+  smokeModel: THREE.Object3D | null;
+  fragUsingGlb: boolean;
+  smokeUsingGlb: boolean;
+}
+
+interface TacticalSmokeCloudSlot {
+  active: boolean;
+  life: number;
+  maxLife: number;
+  pos: THREE.Vector3;
+  radius: number;
+  seed: number;
+}
+
+interface TacticalSmokePuffLayout {
+  angle: number;
+  distFrac: number;
+  heightBase: number;
+  scaleFrac: number;
+  driftSpeed: number;
+  bobPhase: number;
+  shade: number;
+}
+
 const CHEM_PUFFS_PER_CLOUD = 5;
 const MAX_CHEM_CLOUDS = 8;
 const DUST_MOTE_COUNT = 48;
 const MAX_CONTACT_SHADOWS = 32;
+const MAX_THROWN_GRENADES = 10;
+const GRENADE_GRAVITY = 14.5;
+const GRENADE_RESTITUTION = 0.42;
+const GRENADE_RADIUS = 0.075;
+const GRENADE_ARC_VERTICES = 24;
+const MAX_TACTICAL_SMOKE_CLOUDS = 4;
+const TACTICAL_SMOKE_PUFFS_PER_CLOUD = 20;
+
+// Deterministic 20-lobe volumetric tactical smoke cloud distribution (core + mid billows + outer skirt spanning full radius)
+const TACTICAL_SMOKE_LAYOUT: readonly TacticalSmokePuffLayout[] = (() => {
+  const out: TacticalSmokePuffLayout[] = [];
+  for (let i = 0; i < TACTICAL_SMOKE_PUFFS_PER_CLOUD; i++) {
+    if (i < 4) {
+      // Dense central billowing core
+      out.push({
+        angle: (i / 4) * Math.PI * 2 + 0.3,
+        distFrac: i === 0 ? 0.04 : 0.22,
+        heightBase: 1.05 + (i % 3) * 0.48,
+        scaleFrac: 0.46 + (i % 2) * 0.08,
+        driftSpeed: (i % 2 === 0 ? 1 : -1) * 0.16,
+        bobPhase: i * 1.57,
+        shade: 0.94 - (i % 2) * 0.06
+      });
+    } else if (i < 12) {
+      // Mid volumetric dome lobes
+      const k = i - 4;
+      out.push({
+        angle: (k / 8) * Math.PI * 2 + 0.18,
+        distFrac: 0.48 + (k % 2) * 0.1,
+        heightBase: 0.85 + (k % 3) * 0.56,
+        scaleFrac: 0.42 + (k % 3) * 0.05,
+        driftSpeed: (k % 2 === 0 ? 1 : -1) * 0.14,
+        bobPhase: k * 0.92 + 0.4,
+        shade: 0.86 + (k % 3) * 0.04
+      });
+    } else {
+      // Outer ground-hugging billowing skirt spanning full 6.5m radius
+      const k = i - 12;
+      out.push({
+        angle: (k / 8) * Math.PI * 2 + 0.52,
+        distFrac: 0.78 + (k % 2) * 0.12,
+        heightBase: 0.72 + (k % 3) * 0.38,
+        scaleFrac: 0.36 + (k % 2) * 0.06,
+        driftSpeed: (k % 2 === 0 ? -1 : 1) * 0.12,
+        bobPhase: k * 1.13 + 1.1,
+        shade: 0.78 + (k % 3) * 0.05
+      });
+    }
+  }
+  return out;
+})();
 
 /**
  * AAA Zero-Allocation VFX & Ballistic Pool:
@@ -400,7 +495,8 @@ const MAX_CONTACT_SHADOWS = 32;
  * - Simulation-time driven (`simTime += dt`) so pausing freezes every effect cleanly
  * - Ground height & wall bounce physics for multi-level arenas & realistic throwables
  * - Thermal preset enforcement (`maxDecals`, `enableFogParticles`)
- * - Shockwave rings, Bio-Chem shrouds / smoke grenades, proximity shock-wire traps, & parabolic acid spit projectiles
+ * - Shockwave rings, Bio-Chem shrouds / dense 20-lobe tactical smoke clouds, 3D physical Frag & Smoke grenades,
+ *   ballistic trajectory arc preview, proximity shock-wire traps, & parabolic acid spit projectiles
  * - 1-DC InstancedMesh grounded contact shadow pool + mobile zero-PointLight flare glow pool
  */
 export class VFXPool {
@@ -448,6 +544,19 @@ export class VFXPool {
   private chemCloudMesh: THREE.InstancedMesh;
   public chemClouds: ChemCloudSlot[] = [];
 
+  private tacticalSmokeMesh: THREE.InstancedMesh;
+  private tacticalSmokeClouds: TacticalSmokeCloudSlot[] = [];
+
+  private thrownGrenades: ThrownGrenadeSlot[] = [];
+  private fragFallbackGeom: THREE.BufferGeometry;
+  private fragFallbackMat: THREE.MeshStandardMaterial;
+  private smokeFallbackGeom: THREE.BufferGeometry;
+  private smokeFallbackMat: THREE.MeshStandardMaterial;
+
+  private grenadeArcPositions = new Float32Array(GRENADE_ARC_VERTICES * 3);
+  private grenadeArcLine: THREE.Line;
+  private grenadeArcMat: THREE.LineBasicMaterial;
+
   private spitMesh: THREE.InstancedMesh;
   private spitProjectiles: SpitProjectileSlot[] = [];
   private spitCursor = 0;
@@ -476,6 +585,19 @@ export class VFXPool {
   private readonly _quat = new THREE.Quaternion();
   private readonly _zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
   private readonly _tmpColor = new THREE.Color();
+  private readonly _lastCameraPos = new THREE.Vector3();
+  private _hasLastCameraPos = false;
+  private readonly _grenadeStep = new THREE.Vector3();
+  private readonly _grenadePosTmp = new THREE.Vector3();
+  private readonly _grenadeVelTmp = new THREE.Vector3();
+  private readonly _grenadeNextPos = new THREE.Vector3();
+  private readonly _grenadeHit: StaticRaycastHit = {
+    hit: false,
+    distance: 0,
+    point: new THREE.Vector3(),
+    normal: new THREE.Vector3(0, 1, 0),
+    mesh: null
+  };
 
   constructor(scene: THREE.Scene, isMobile = false) {
     this.scene = scene;
@@ -807,6 +929,95 @@ export class VFXPool {
     for (let i = 0; i < MAX_CONTACT_SHADOWS; i++) {
       this.contactShadowMesh.setMatrixAt(i, this._zeroMatrix);
     }
+
+    // 13b. Dedicated Dense 20-Lobe Tactical Smoke Grenade Pool (4 clouds × 20 puffs = 80 instances, <= 1 DC active, 0 DC idle!)
+    // Reuses `chemTex` so zero extra VRAM textures are allocated.
+    const tacSmokeGeom = new THREE.PlaneGeometry(2.8, 2.8);
+    const tacSmokeMat = new THREE.MeshBasicMaterial({
+      map: chemTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    this.tacticalSmokeMesh = this.registerInstancedPool(
+      tacSmokeGeom,
+      tacSmokeMat,
+      MAX_TACTICAL_SMOKE_CLOUDS * TACTICAL_SMOKE_PUFFS_PER_CLOUD
+    );
+    for (let i = 0; i < MAX_TACTICAL_SMOKE_CLOUDS; i++) {
+      this.tacticalSmokeClouds.push({
+        active: false,
+        life: 0,
+        maxLife: 14.0,
+        pos: new THREE.Vector3(),
+        radius: 6.5,
+        seed: i * 2.39996 + 0.7
+      });
+    }
+    for (let i = 0; i < MAX_TACTICAL_SMOKE_CLOUDS * TACTICAL_SMOKE_PUFFS_PER_CLOUD; i++) {
+      this.tacticalSmokeMesh.setMatrixAt(i, this._zeroMatrix);
+      this.tacticalSmokeMesh.setColorAt(i, this._tmpColor.setHex(0xc6d0d8));
+    }
+
+    // 14. Fixed-Pool (max 10) 3D Physical Thrown Grenades (Frag & Smoke GLBs cloned once per slot; compact fallbacks if uncached)
+    this.fragFallbackGeom = new THREE.SphereGeometry(0.044, 10, 8);
+    this.fragFallbackGeom.scale(0.88, 1.24, 0.88);
+    this.fragFallbackMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4632,
+      roughness: 0.66,
+      metalness: 0.36
+    });
+    this.smokeFallbackGeom = new THREE.CylinderGeometry(0.036, 0.036, 0.132, 12);
+    this.smokeFallbackMat = new THREE.MeshStandardMaterial({
+      color: 0x56646c,
+      roughness: 0.58,
+      metalness: 0.42
+    });
+    for (let i = 0; i < MAX_THROWN_GRENADES; i++) {
+      const root = new THREE.Group();
+      root.name = `thrown_grenade_${i}`;
+      root.visible = false;
+      this.scene.add(root);
+      this.thrownGrenades.push({
+        active: false,
+        kind: 'frag',
+        ownerFaction: 'PLAYER_IMMUNE',
+        fuse: 0,
+        maxFuse: 3.2,
+        pos: new THREE.Vector3(),
+        vel: new THREE.Vector3(),
+        rot: new THREE.Vector3(),
+        rotVel: new THREE.Vector3(),
+        resting: false,
+        bounceSoundCooldown: 0,
+        trailTimer: 0,
+        root,
+        fragModel: null,
+        smokeModel: null,
+        fragUsingGlb: false,
+        smokeUsingGlb: false
+      });
+    }
+
+    // 15. Pooled Glowing 3D Ballistic Grenade Trajectory Arc Preview (24 pre-allocated vertices, zero allocs!)
+    const arcGeom = new THREE.BufferGeometry();
+    const arcPosAttr = new THREE.BufferAttribute(this.grenadeArcPositions, 3);
+    arcPosAttr.setUsage(THREE.DynamicDrawUsage);
+    arcGeom.setAttribute('position', arcPosAttr);
+    arcGeom.setDrawRange(0, 0);
+    this.grenadeArcMat = new THREE.LineBasicMaterial({
+      color: 0xff5522,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false
+    });
+    this.grenadeArcLine = new THREE.Line(arcGeom, this.grenadeArcMat);
+    this.grenadeArcLine.name = 'grenade_arc_preview';
+    this.grenadeArcLine.frustumCulled = false;
+    this.grenadeArcLine.visible = false;
+    this.scene.add(this.grenadeArcLine);
 
     // On mobile, omit PointLights from the scene completely (NUM_POINT_LIGHTS = 0 -> eliminates 2 full GGX
     // PointLight BRDF loops per pixel every frame!), compensated visually by richer muzzle flashes & flare ground glow pools!
@@ -1385,6 +1596,412 @@ export class VFXPool {
     this.spitMesh.visible = true;
   }
 
+  /**
+   * Spawns an expanding dense 20-lobe volumetric tactical smoke cloud (<= 1 DC instanced pool, 0 DC idle).
+   */
+  public spawnTacticalSmokeCloud(pos: THREE.Vector3, radius = 6.5, duration = 14.0): void {
+    if (this.disposed) return;
+    let idx = -1;
+    let minLife = Infinity;
+    let oldestIdx = 0;
+    for (let i = 0; i < this.tacticalSmokeClouds.length; i++) {
+      const c = this.tacticalSmokeClouds[i];
+      if (!c.active) {
+        idx = i;
+        break;
+      }
+      if (c.life < minLife) {
+        minLife = c.life;
+        oldestIdx = i;
+      }
+    }
+    if (idx === -1) idx = oldestIdx;
+
+    const cloud = this.tacticalSmokeClouds[idx];
+    cloud.active = true;
+    cloud.life = Math.max(1.0, duration);
+    cloud.maxLife = cloud.life;
+    const floorY = this.getGroundY(pos.x, pos.z);
+    cloud.pos.set(pos.x, Math.max(pos.y, floorY + 0.08), pos.z);
+    cloud.radius = Math.max(2.0, radius);
+
+    const baseInstance = idx * TACTICAL_SMOKE_PUFFS_PER_CLOUD;
+    for (let p = 0; p < TACTICAL_SMOKE_PUFFS_PER_CLOUD; p++) {
+      const layout = TACTICAL_SMOKE_LAYOUT[p];
+      // Subtle cool-neutral military smoke tint (avoid flat bright white washout)
+      this._tmpColor.setRGB(
+        0.74 * layout.shade,
+        0.78 * layout.shade,
+        0.82 * layout.shade
+      );
+      this.tacticalSmokeMesh.setColorAt(baseInstance + p, this._tmpColor);
+    }
+    if (this.tacticalSmokeMesh.instanceColor) {
+      this.tacticalSmokeMesh.instanceColor.needsUpdate = true;
+    }
+    this.tacticalSmokeMesh.visible = true;
+  }
+
+  /**
+   * Spawns a physical 3D thrown Frag or Tactical Smoke grenade into the fixed 10-slot pool (zero per-frame allocs).
+   * Clones cached `assets/models/weapons/{frag,smoke}_grenade.glb` once per slot, falling back seamlessly to compact meshes.
+   */
+  public spawnThrownGrenade(
+    kind: ThrownGrenadeKind,
+    origin: THREE.Vector3,
+    velocity: THREE.Vector3,
+    fuseSec: number,
+    ownerFaction: ThrownGrenadeOwner,
+    physics: PhysicsWorld,
+    assets?: AssetLoader,
+    _audio?: AudioManager
+  ): void {
+    if (this.disposed) return;
+
+    let idx = -1;
+    let lowestFuse = Infinity;
+    let oldestIdx = 0;
+    for (let i = 0; i < this.thrownGrenades.length; i++) {
+      const g = this.thrownGrenades[i];
+      if (!g.active) {
+        idx = i;
+        break;
+      }
+      if (g.fuse < lowestFuse) {
+        lowestFuse = g.fuse;
+        oldestIdx = i;
+      }
+    }
+    if (idx === -1) idx = oldestIdx;
+
+    const slot = this.thrownGrenades[idx];
+    // Lazily mount GLB once per slot when cached (replaces any earlier fallback mesh cleanly)
+    if (kind === 'frag') {
+      if (!slot.fragUsingGlb && assets) {
+        const glb = assets.instantiatePropFromCache('assets/models/weapons/frag_grenade.glb', undefined, {
+          castShadow: false,
+          receiveShadow: false
+        });
+        if (glb) {
+          if (slot.fragModel) slot.root.remove(slot.fragModel);
+          glb.scale.setScalar(1.45);
+          slot.fragModel = glb;
+          slot.fragUsingGlb = true;
+          slot.root.add(glb);
+        }
+      }
+      if (!slot.fragModel) {
+        const fb = new THREE.Mesh(this.fragFallbackGeom, this.fragFallbackMat);
+        fb.castShadow = false;
+        fb.receiveShadow = false;
+        fb.scale.setScalar(1.35);
+        slot.fragModel = fb;
+        slot.root.add(fb);
+      }
+    } else {
+      if (!slot.smokeUsingGlb && assets) {
+        const glb = assets.instantiatePropFromCache('assets/models/weapons/smoke_grenade.glb', undefined, {
+          castShadow: false,
+          receiveShadow: false
+        });
+        if (glb) {
+          if (slot.smokeModel) slot.root.remove(slot.smokeModel);
+          glb.scale.setScalar(1.35);
+          slot.smokeModel = glb;
+          slot.smokeUsingGlb = true;
+          slot.root.add(glb);
+        }
+      }
+      if (!slot.smokeModel) {
+        const fb = new THREE.Mesh(this.smokeFallbackGeom, this.smokeFallbackMat);
+        fb.castShadow = false;
+        fb.receiveShadow = false;
+        fb.scale.setScalar(1.25);
+        slot.smokeModel = fb;
+        slot.root.add(fb);
+      }
+    }
+
+    if (slot.fragModel) slot.fragModel.visible = kind === 'frag';
+    if (slot.smokeModel) slot.smokeModel.visible = kind === 'smoke';
+
+    slot.active = true;
+    slot.kind = kind;
+    slot.ownerFaction = ownerFaction;
+    slot.fuse = Math.max(0.25, fuseSec);
+    slot.maxFuse = slot.fuse;
+    const minY = physics.getGroundHeight(origin.x, origin.z) + GRENADE_RADIUS;
+    slot.pos.set(origin.x, Math.max(origin.y, minY), origin.z);
+    slot.vel.copy(velocity);
+    slot.rot.set(0.4, Math.atan2(velocity.x, velocity.z), 0.2);
+    const speedSpin = THREE.MathUtils.clamp(velocity.length() * 0.65, 5.5, 13.5);
+    slot.rotVel.set(speedSpin, speedSpin * 0.42, -speedSpin * 0.58);
+    slot.resting = false;
+    slot.bounceSoundCooldown = 0;
+    slot.trailTimer = 0.08;
+
+    slot.root.position.copy(slot.pos);
+    slot.root.rotation.set(slot.rot.x, slot.rot.y, slot.rot.z);
+    slot.root.visible = true;
+  }
+
+  /**
+   * Updates the pooled glowing 3D ballistic grenade arc preview (24 pre-allocated vertices, zero allocs).
+   * Amber-red for Frag, cyan-white for Smoke; terminates cleanly at first predicted bounce/impact!
+   */
+  public updateGrenadeArcPreview(
+    visible: boolean,
+    origin: THREE.Vector3,
+    velocity: THREE.Vector3,
+    kind: ThrownGrenadeKind,
+    physics: PhysicsWorld
+  ): void {
+    if (this.disposed || !visible) {
+      this.grenadeArcLine.visible = false;
+      return;
+    }
+
+    this.grenadeArcMat.color.setHex(kind === 'frag' ? 0xff5522 : 0x9eeeff);
+
+    const arr = this.grenadeArcPositions;
+    const stepDt = 0.08;
+    this._grenadePosTmp.copy(origin);
+    this._grenadeVelTmp.copy(velocity);
+
+    arr[0] = origin.x;
+    arr[1] = origin.y;
+    arr[2] = origin.z;
+
+    let count = 1;
+    for (let i = 1; i < GRENADE_ARC_VERTICES; i++) {
+      this._grenadeVelTmp.y -= GRENADE_GRAVITY * stepDt;
+      this._grenadeStep.copy(this._grenadeVelTmp).multiplyScalar(stepDt);
+      const segLen = this._grenadeStep.length();
+
+      if (segLen > 1e-4) {
+        this._stepDir.copy(this._grenadeStep).divideScalar(segLen);
+        if (physics.raycastStaticDetailed(this._grenadePosTmp, this._stepDir, segLen, this._grenadeHit)) {
+          const o = i * 3;
+          arr[o] = this._grenadeHit.point.x;
+          arr[o + 1] = this._grenadeHit.point.y;
+          arr[o + 2] = this._grenadeHit.point.z;
+          count = i + 1;
+          break;
+        }
+      }
+
+      this._grenadeNextPos.copy(this._grenadePosTmp).add(this._grenadeStep);
+      const floorY = physics.getGroundHeight(this._grenadeNextPos.x, this._grenadeNextPos.z) + GRENADE_RADIUS;
+      if (this._grenadeNextPos.y <= floorY) {
+        const denom = this._grenadePosTmp.y - this._grenadeNextPos.y;
+        const frac = denom > 1e-4 ? THREE.MathUtils.clamp((this._grenadePosTmp.y - floorY) / denom, 0, 1) : 1;
+        const o = i * 3;
+        arr[o] = THREE.MathUtils.lerp(this._grenadePosTmp.x, this._grenadeNextPos.x, frac);
+        arr[o + 1] = floorY;
+        arr[o + 2] = THREE.MathUtils.lerp(this._grenadePosTmp.z, this._grenadeNextPos.z, frac);
+        count = i + 1;
+        break;
+      }
+
+      this._grenadePosTmp.copy(this._grenadeNextPos);
+      const o = i * 3;
+      arr[o] = this._grenadePosTmp.x;
+      arr[o + 1] = this._grenadePosTmp.y;
+      arr[o + 2] = this._grenadePosTmp.z;
+      count = i + 1;
+    }
+
+    const geom = this.grenadeArcLine.geometry;
+    geom.setDrawRange(0, count);
+    const posAttr = geom.getAttribute('position') as THREE.BufferAttribute;
+    posAttr.needsUpdate = true;
+    this.grenadeArcLine.visible = count >= 2;
+  }
+
+  /**
+   * Steps all active 3D thrown Frag & Smoke grenades (gravity -14.5 m/s², BVH floor/wall bounces with
+   * restitution 0.42 & rolling friction, spin, and detonation / tactical smoke cloud deployment). Zero allocations!
+   */
+  public updateThrownGrenades(
+    dt: number,
+    physics: PhysicsWorld,
+    onFragDetonate: (pos: THREE.Vector3, ownerFaction: ThrownGrenadeOwner) => void,
+    onSmokeDeploy: (pos: THREE.Vector3) => void,
+    audio?: AudioManager
+  ): void {
+    if (this.disposed || dt <= 0) return;
+
+    const bounds = physics.getBounds();
+
+    for (let i = 0; i < this.thrownGrenades.length; i++) {
+      const slot = this.thrownGrenades[i];
+      if (!slot.active) continue;
+
+      slot.fuse -= dt;
+      slot.bounceSoundCooldown = Math.max(0, slot.bounceSoundCooldown - dt);
+
+      if (!slot.resting) {
+        slot.vel.y -= GRENADE_GRAVITY * dt;
+      }
+
+      this._grenadeStep.copy(slot.vel).multiplyScalar(dt);
+      const stepLen = this._grenadeStep.length();
+
+      if (stepLen > 1e-4) {
+        this._stepDir.copy(this._grenadeStep).divideScalar(stepLen);
+        if (
+          physics.raycastStaticDetailed(slot.pos, this._stepDir, stepLen + GRENADE_RADIUS, this._grenadeHit) &&
+          this._grenadeHit.distance <= stepLen + GRENADE_RADIUS
+        ) {
+          const safeDist = Math.max(0, this._grenadeHit.distance - GRENADE_RADIUS);
+          slot.pos.addScaledVector(this._stepDir, safeDist);
+
+          const n = this._grenadeHit.normal;
+          const vn = slot.vel.dot(n);
+          if (vn < 0) {
+            const impactSpd = -vn;
+            // Reflect normal velocity with restitution 0.42 + apply tangential bounce friction (0.72)
+            slot.vel.addScaledVector(n, -(1 + GRENADE_RESTITUTION) * vn);
+            const vnAfter = slot.vel.dot(n);
+            slot.vel.x = (slot.vel.x - n.x * vnAfter) * 0.72 + n.x * vnAfter;
+            slot.vel.y = (slot.vel.y - n.y * vnAfter) * 0.72 + n.y * vnAfter;
+            slot.vel.z = (slot.vel.z - n.z * vnAfter) * 0.72 + n.z * vnAfter;
+            slot.rotVel.multiplyScalar(0.58);
+
+            if (impactSpd > 1.2 && slot.bounceSoundCooldown <= 0) {
+              audio?.playGrenadeBounce(slot.pos);
+              slot.bounceSoundCooldown = 0.14;
+              if (impactSpd > 3.6) {
+                this.spawnBurst(slot.pos, 0xffd27a, 2, 2.0, 0.35);
+              }
+            }
+            if (n.y > 0.65 && Math.abs(slot.vel.y) < 0.6) {
+              slot.vel.y = 0;
+            }
+          }
+        } else {
+          slot.pos.add(this._grenadeStep);
+        }
+      }
+
+      // Clamp cleanly inside arena bounds
+      if (slot.pos.x < bounds.minX + 0.3) {
+        slot.pos.x = bounds.minX + 0.3;
+        slot.vel.x = Math.abs(slot.vel.x) * GRENADE_RESTITUTION;
+      } else if (slot.pos.x > bounds.maxX - 0.3) {
+        slot.pos.x = bounds.maxX - 0.3;
+        slot.vel.x = -Math.abs(slot.vel.x) * GRENADE_RESTITUTION;
+      }
+      if (slot.pos.z < bounds.minZ + 0.3) {
+        slot.pos.z = bounds.minZ + 0.3;
+        slot.vel.z = Math.abs(slot.vel.z) * GRENADE_RESTITUTION;
+      } else if (slot.pos.z > bounds.maxZ - 0.3) {
+        slot.pos.z = bounds.maxZ - 0.3;
+        slot.vel.z = -Math.abs(slot.vel.z) * GRENADE_RESTITUTION;
+      }
+
+      // Terrain / elevated catwalk surface contact & ground rolling friction
+      const floorY = physics.getGroundHeight(slot.pos.x, slot.pos.z) + GRENADE_RADIUS;
+      if (slot.pos.y <= floorY) {
+        slot.pos.y = floorY;
+        if (slot.vel.y < -1.1) {
+          const impactSpd = -slot.vel.y;
+          slot.vel.y = impactSpd * GRENADE_RESTITUTION;
+          slot.vel.x *= 0.68;
+          slot.vel.z *= 0.68;
+          slot.rotVel.multiplyScalar(0.58);
+          if (slot.bounceSoundCooldown <= 0) {
+            audio?.playGrenadeBounce(slot.pos);
+            slot.bounceSoundCooldown = 0.14;
+          }
+          slot.resting = false;
+        } else {
+          slot.vel.y = 0;
+          const rollFriction = Math.pow(0.06, dt);
+          slot.vel.x *= rollFriction;
+          slot.vel.z *= rollFriction;
+          slot.rotVel.multiplyScalar(Math.pow(0.04, dt));
+          if (slot.vel.x * slot.vel.x + slot.vel.z * slot.vel.z < 0.0025) {
+            slot.vel.set(0, 0, 0);
+            slot.rotVel.set(0, 0, 0);
+            slot.resting = true;
+          }
+        }
+      } else {
+        slot.resting = false;
+      }
+
+      // Update spin & world transform
+      slot.rot.x += slot.rotVel.x * dt;
+      slot.rot.y += slot.rotVel.y * dt;
+      slot.rot.z += slot.rotVel.z * dt;
+      slot.root.position.copy(slot.pos);
+      slot.root.rotation.set(slot.rot.x, slot.rot.y, slot.rot.z);
+
+      // Subtle flight fuse spark / smoke vent trail (0 extra draw calls)
+      slot.trailTimer -= dt;
+      if (slot.trailTimer <= 0) {
+        if (slot.kind === 'frag') {
+          slot.trailTimer = slot.fuse < 0.9 ? 0.09 : 0.18;
+          this.spawnBurst(slot.pos, slot.fuse < 0.9 ? 0xff4422 : 0xffaa44, 1, 1.1, 0.32);
+        } else {
+          slot.trailTimer = 0.14;
+          this.spawnBurst(slot.pos, 0xd4e2ec, 1, 0.9, 0.34);
+        }
+      }
+
+      // Fuse expiry -> Frag detonation or Dense Tactical Smoke Cloud deployment!
+      if (slot.fuse <= 0) {
+        slot.active = false;
+        slot.root.visible = false;
+        this._impactPos.copy(slot.pos);
+
+        if (slot.kind === 'frag') {
+          this.spawnWorldMuzzleFlash(this._impactPos, 3.6);
+          this.spawnShockwaveRing(this._impactPos, 6.8, 0xff6220, 0.48);
+          this.spawnBurst(this._impactPos, 0xff6a18, 28, 11.0, 1.55);
+          this.spawnBurst(this._impactPos, 0xffd266, 16, 13.5, 1.0);
+          this.spawnBurst(this._impactPos, 0x2b2e33, 12, 8.2, 1.15);
+          this.triggerMuzzleLight(this._impactPos, 0xff7722, 16.0, 0.2);
+          this.spawnChemCloud(this._impactPos, 2.8, 2.6, 0x3c4046);
+          onFragDetonate(this._impactPos, slot.ownerFaction);
+        } else {
+          this.spawnTacticalSmokeCloud(this._impactPos, 6.5, 14.0);
+          this.spawnBurst(this._impactPos, 0xdde8f0, 12, 4.4, 0.85);
+          physics.registerSmokeCloud(this._impactPos, 6.5, 14.0);
+          audio?.playSmokeHiss(this._impactPos);
+          onSmokeDeploy(this._impactPos);
+        }
+      }
+    }
+  }
+
+  /**
+   * Writes the world position of the closest active `PURGE_CORPS` Frag grenade into `out` and returns `true`
+   * (zero allocations; used by HUD for the 3D incoming-grenade danger indicator!).
+   */
+  public getActiveEnemyGrenadePos(out: THREE.Vector3): boolean {
+    let bestIdx = -1;
+    let bestDistSq = Infinity;
+    for (let i = 0; i < this.thrownGrenades.length; i++) {
+      const g = this.thrownGrenades[i];
+      if (!g.active || g.kind !== 'frag' || g.ownerFaction !== 'PURGE_CORPS') continue;
+      if (this._hasLastCameraPos) {
+        const dSq = g.pos.distanceToSquared(this._lastCameraPos);
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestIdx = i;
+        }
+      } else {
+        bestIdx = i;
+        break;
+      }
+    }
+    if (bestIdx < 0) return false;
+    out.copy(this.thrownGrenades[bestIdx].pos);
+    return true;
+  }
+
   public update(
     dt: number,
     onFlarePulse: (pos: THREE.Vector3, radius: number, intensity: number) => void,
@@ -1393,6 +2010,10 @@ export class VFXPool {
   ): void {
     if (this.disposed) return;
     this.simTime += dt;
+    if (cameraPos) {
+      this._lastCameraPos.copy(cameraPos);
+      this._hasLastCameraPos = true;
+    }
 
     // 1. Muzzle flash light decay (includes safety decay if a legacy caller writes muzzleLight.intensity directly)
     if (this.muzzleLightLife > 0) {
@@ -1817,6 +2438,55 @@ export class VFXPool {
     if (chemDirty) this.chemCloudMesh.instanceMatrix.needsUpdate = true;
     this.chemCloudMesh.visible = chemActive > 0;
 
+    // 10b. Expanding Dense 20-Lobe Volumetric Tactical Smoke Clouds (<= 1 DC when active, 0 DC idle!)
+    let tacSmokeDirty = false;
+    let tacSmokeActive = 0;
+    for (let i = 0; i < this.tacticalSmokeClouds.length; i++) {
+      const c = this.tacticalSmokeClouds[i];
+      if (!c.active) continue;
+      tacSmokeDirty = true;
+      c.life -= dt;
+      const baseIdx = i * TACTICAL_SMOKE_PUFFS_PER_CLOUD;
+      if (c.life <= 0) {
+        c.active = false;
+        for (let p = 0; p < TACTICAL_SMOKE_PUFFS_PER_CLOUD; p++) {
+          this.tacticalSmokeMesh.setMatrixAt(baseIdx + p, this._zeroMatrix);
+        }
+        continue;
+      }
+      tacSmokeActive++;
+      const age = c.maxLife - c.life;
+      // Smooth cubic billow expansion over 1.8s, steady opaque screen, then smooth 2.4s fade-out
+      const growLinear = Math.min(1, age / 1.8);
+      const growIn = 1 - (1 - growLinear) * (1 - growLinear) * (1 - growLinear);
+      const fadeOut = Math.min(1, c.life / 2.4);
+      const scaleEnv = (0.28 + 0.72 * growIn) * (0.25 + 0.75 * fadeOut);
+      const spreadEnv = 0.22 + 0.78 * growIn;
+
+      for (let p = 0; p < TACTICAL_SMOKE_PUFFS_PER_CLOUD; p++) {
+        const lay = TACTICAL_SMOKE_LAYOUT[p];
+        const ang = c.seed + lay.angle + this.simTime * lay.driftSpeed;
+        const r = c.radius * lay.distFrac * spreadEnv;
+        const bob = Math.sin(this.simTime * 0.85 + lay.bobPhase + c.seed) * 0.24;
+        const lift = (1 - fadeOut) * 0.65;
+        this._dummy.position.set(
+          c.pos.x + Math.cos(ang) * r,
+          c.pos.y + lay.heightBase * (0.55 + 0.45 * growIn) + bob + lift,
+          c.pos.z + Math.sin(ang) * r
+        );
+        if (cameraPos) {
+          this._dummy.lookAt(cameraPos);
+        }
+        this._dummy.rotateZ(c.seed + p * 0.77 + this.simTime * (lay.driftSpeed * 0.8));
+        const puffScale = Math.max(0.01, c.radius * lay.scaleFrac * scaleEnv);
+        this._dummy.scale.setScalar(puffScale);
+        this._dummy.updateMatrix();
+        this.tacticalSmokeMesh.setMatrixAt(baseIdx + p, this._dummy.matrix);
+      }
+    }
+    if (tacSmokeDirty) this.tacticalSmokeMesh.instanceMatrix.needsUpdate = true;
+    this.tacticalSmokeMesh.visible = tacSmokeActive > 0;
+
     // 11. Bio-Spitter Parabolic Glowing Acid Spit Projectiles
     let spitDirty = false;
     let spitActive = 0;
@@ -1916,7 +2586,8 @@ export class VFXPool {
   }
 
   /**
-   * Clears all active pooled VFX instances, resets simulation clock, and hides every pool (0 DC).
+   * Clears all active pooled VFX instances, thrown grenades, tactical smoke clouds, arc preview,
+   * resets simulation clock, and hides every pool (0 DC).
    */
   public reset(): void {
     this.simTime = 0;
@@ -1925,6 +2596,8 @@ export class VFXPool {
     this.flareLight.intensity = 0;
     this.contactShadowCursor = 0;
     this.prevContactShadowCount = 0;
+    this.grenadeArcLine.visible = false;
+    this.grenadeArcLine.geometry.setDrawRange(0, 0);
 
     for (let i = 0; i < this.tracers.length; i++) {
       this.tracers[i].active = false;
@@ -1966,6 +2639,19 @@ export class VFXPool {
     for (let i = 0; i < MAX_CHEM_CLOUDS * CHEM_PUFFS_PER_CLOUD; i++) {
       this.chemCloudMesh.setMatrixAt(i, this._zeroMatrix);
     }
+    for (let i = 0; i < this.tacticalSmokeClouds.length; i++) {
+      this.tacticalSmokeClouds[i].active = false;
+    }
+    for (let i = 0; i < MAX_TACTICAL_SMOKE_CLOUDS * TACTICAL_SMOKE_PUFFS_PER_CLOUD; i++) {
+      this.tacticalSmokeMesh.setMatrixAt(i, this._zeroMatrix);
+    }
+    for (let i = 0; i < this.thrownGrenades.length; i++) {
+      const g = this.thrownGrenades[i];
+      g.active = false;
+      g.fuse = 0;
+      g.resting = false;
+      g.root.visible = false;
+    }
     for (let i = 0; i < this.spitProjectiles.length; i++) {
       this.spitProjectiles[i].active = false;
       this.spitProjectiles[i].onImpact = undefined;
@@ -1990,7 +2676,7 @@ export class VFXPool {
   }
 
   /**
-   * Permanently disposes all instanced meshes, geometries, materials, textures, and dynamic lights.
+   * Permanently disposes all instanced meshes, geometries, materials, textures, grenade pool resources, and dynamic lights.
    */
   public dispose(): void {
     if (this.disposed) return;
@@ -2011,6 +2697,22 @@ export class VFXPool {
       m.dispose();
     }
     this.ownedMeshes = [];
+
+    for (let i = 0; i < this.thrownGrenades.length; i++) {
+      const g = this.thrownGrenades[i];
+      this.scene.remove(g.root);
+      g.fragModel = null;
+      g.smokeModel = null;
+    }
+    this.thrownGrenades = [];
+    this.fragFallbackGeom.dispose();
+    this.fragFallbackMat.dispose();
+    this.smokeFallbackGeom.dispose();
+    this.smokeFallbackMat.dispose();
+
+    this.scene.remove(this.grenadeArcLine);
+    this.grenadeArcLine.geometry.dispose();
+    this.grenadeArcMat.dispose();
 
     for (let i = 0; i < this.ownedTextures.length; i++) {
       this.ownedTextures[i].dispose();

@@ -71,8 +71,8 @@ export class CameraController {
   private orthoHalfHeight = 9.2;
   private currentTpsDist = 3.5;
   private currentTpsShoulder = 0.62;
+  private _cameraToTargetDist = 3.5;
   private aspect = 16 / 9;
-  private _tpsFringeFrame = 0;
 
   // Dynamic tactical feel: subtle FOV punch, camera bank/roll, stance heights & Cover-Lean peek
   private _fovPunch = 0;
@@ -99,10 +99,16 @@ export class CameraController {
   private readonly _headOrigin = new THREE.Vector3();
   private readonly _pivot = new THREE.Vector3();
   private readonly _rayDir = new THREE.Vector3();
+  private readonly _shakenDir = new THREE.Vector3();
+  private readonly _boomTarget = new THREE.Vector3();
+  private readonly _probeOrigin = new THREE.Vector3();
   private readonly _probeEnd = new THREE.Vector3();
   private readonly _probeDir = new THREE.Vector3();
   private readonly _fwd = new THREE.Vector3();
   private readonly _right = new THREE.Vector3();
+  private readonly _camUp = new THREE.Vector3(0, 1, 0);
+  private readonly _upDir = new THREE.Vector3(0, 1, 0);
+  private readonly _downDir = new THREE.Vector3(0, -1, 0);
   private readonly _smoothedPos = new THREE.Vector3(-76, 17, 17);
 
   constructor(aspect: number) {
@@ -284,12 +290,27 @@ export class CameraController {
   }
 
   /**
-   * Resets transient ADS, recoil, slide tilt, stance, shake, and follow-smoothing state cleanly on match reset / deploy.
+   * Returns exact post-collision distance (meters) from the active camera lens to the player target pivot.
+   * Used by PlayerController to cleanly hide/fade the actor mesh in tight TPS corridors when `< 0.35m`.
+   */
+  public getCameraToTargetDist(): number {
+    return this._cameraToTargetDist;
+  }
+
+  /**
+   * Resets transient ADS, recoil spring, slide tilt, stance, shake, and follow-smoothing state cleanly on match reset / deploy.
    */
   public resetTransientState(pos?: THREE.Vector3): void {
     this._adsLerp = 0;
     this._adsScopeIntensity = 0;
+    this._recoilSpring.reset();
     this.recoilPitch = 0;
+    this.recoilYaw = 0;
+    this.recoilRoll = 0;
+    this.lookYawVel = 0;
+    this.lookPitchVel = 0;
+    this._prevYawForVel = this._yaw;
+    this._prevPitchForVel = this._pitch;
     this.screenShake = 0;
     this._fovPunch = 0;
     this._cameraRoll = 0;
@@ -303,6 +324,9 @@ export class CameraController {
     this._heavySmashRollTimer = 0;
     this._smoothedPivotH = 1.62;
     this._smoothedEyeH = 1.66;
+    this.currentTpsDist = 3.5;
+    this.currentTpsShoulder = 0.62;
+    this._cameraToTargetDist = 3.5;
     this.snapFollowPosition(pos);
   }
 
@@ -683,6 +707,7 @@ export class CameraController {
       this.perspCamera.position.copy(this._smoothedPos);
       this._lookTarget.set(this._followPos.x + leadX, this._followPos.y + 0.9, this._followPos.z + leadZ);
       this.perspCamera.lookAt(this._lookTarget);
+      this._cameraToTargetDist = this.perspCamera.position.distanceTo(this._followPos);
 
       updateWallCutawayUniforms(playerPos, this.perspCamera.position, true);
     } else if (this.mode === 'ortho') {
@@ -712,26 +737,13 @@ export class CameraController {
       this.orthoCamera.position.copy(this._smoothedPos);
       this._lookTarget.set(this._followPos.x + leadX, this._followPos.y + 0.9, this._followPos.z + leadZ);
       this.orthoCamera.lookAt(this._lookTarget);
+      this._cameraToTargetDist = this.orthoCamera.position.distanceTo(this._followPos);
 
       updateWallCutawayUniforms(playerPos, this.orthoCamera.position, true);
     } else if (this.mode === 'tps') {
-      // Competitive Over-the-Shoulder TPP (58° FOV) with Smoothstep Optical ADS Zoom + Multi-Ray BVH Spring-Arm!
-      const baseFov = THREE.MathUtils.lerp(58, this.adsTargetFovTpp, adsEased);
-      const targetFov = THREE.MathUtils.clamp(baseFov + this._fovPunch * (1 - 0.65 * adsEased), 22, 76);
-      let projDirty = false;
-      if (Math.abs(this.perspCamera.near - 0.15) > 0.001) {
-        this.perspCamera.near = 0.15;
-        projDirty = true;
-      }
-      if (Math.abs(this.perspCamera.fov - targetFov) > 0.015) {
-        this.perspCamera.fov += (targetFov - this.perspCamera.fov) * adsFovAlpha;
-        projDirty = true;
-      } else if (this.perspCamera.fov !== targetFov) {
-        this.perspCamera.fov = targetFov;
-        projDirty = true;
-      }
-      if (projDirty) this.perspCamera.updateProjectionMatrix();
-
+      // Competitive Over-the-Shoulder TPP (58° FOV) with Smoothstep Optical ADS Zoom,
+      // Camera-Basis Trauma Shake BEFORE Wall Clamp, Continuous Pole/Pillar Boom Sweep,
+      // 0.0m Safe-Distance Floor, and Floor-Height Clamp!
       const effYaw = this._yaw + this.recoilYaw;
       const effPitch = THREE.MathUtils.clamp(this._pitch + this.recoilPitch, -0.78, 0.88);
       this._fwd.set(
@@ -741,6 +753,8 @@ export class CameraController {
       );
       // Camera right vector (facing +Z when yaw=0 -> right is -X so character sits cleanly in lower-left)
       this._right.set(-Math.cos(effYaw), 0, Math.sin(effYaw));
+      // Camera-basis up vector (right x forward = +Y when level, orthogonal to forward & right at any pitch)
+      this._camUp.crossVectors(this._right, this._fwd).normalize();
 
       // Step 1: Safe Right-Shoulder Probe + wall-safe Cover-Lean Peek shift (±0.34m)
       this._headOrigin.set(
@@ -752,15 +766,23 @@ export class CameraController {
       const desiredShoulder = THREE.MathUtils.lerp(0.62, 0.56, adsEased);
       const shoulderProbeMax = desiredShoulder + 0.38;
       const shoulderHit = physics.raycastStatic(this._headOrigin, this._right, shoulderProbeMax);
-      const safeShoulder = Math.max(0.0, Math.min(desiredShoulder, shoulderHit - 0.36));
+      this._probeEnd.copy(this._headOrigin).addScaledVector(this._right, desiredShoulder);
+      const shoulderSweepT = physics.sweepCameraBoom(this._headOrigin, this._probeEnd, 0.2);
+      const safeShoulder = Math.max(
+        0.0,
+        Math.min(desiredShoulder, shoulderHit - 0.36, shoulderSweepT * desiredShoulder)
+      );
 
       const pullInAlpha = safeDt > 0 ? 1 - Math.exp(-22 * safeDt) : 1;
       const glideOutAlpha = safeDt > 0 ? 1 - Math.exp(-9 * safeDt) : 1;
 
       if (safeShoulder < this.currentTpsShoulder) {
         this.currentTpsShoulder += (safeShoulder - this.currentTpsShoulder) * pullInAlpha;
-        // Hard instant ceiling so rapid flicks next to containers/walls never penetrate even 1 frame
-        this.currentTpsShoulder = Math.min(this.currentTpsShoulder, Math.max(0.0, shoulderHit - 0.24));
+        // Hard instant ceiling so rapid flicks next to containers/poles/walls never penetrate even 1 frame
+        this.currentTpsShoulder = Math.min(
+          this.currentTpsShoulder,
+          Math.max(0.0, Math.min(shoulderHit - 0.24, shoulderSweepT * desiredShoulder))
+        );
       } else {
         this.currentTpsShoulder += (safeShoulder - this.currentTpsShoulder) * glideOutAlpha;
       }
@@ -788,84 +810,155 @@ export class CameraController {
         this._headOrigin.z + this._right.z * totalLat
       );
 
-      // Step 2: Adaptive Multi-Ray BVH Spring-Arm Probes:
+      // Step 2: Apply Camera-Basis Trauma Shake BEFORE Wall & Pole Collision Clamping
+      // so explosions/gunfire shake NEVER pushes the camera back into walls or below the floor!
       const targetDist = THREE.MathUtils.lerp(3.5, 2.4, adsEased);
-      const probeMax = targetDist + 0.42;
       this._rayDir.copy(this._fwd).multiplyScalar(-1).normalize();
+      this._boomTarget.copy(this._pivot).addScaledVector(this._rayDir, targetDist);
+      if (traumaSq > 0.0001) {
+        this._boomTarget.addScaledVector(this._right, shakeX);
+        this._boomTarget.addScaledVector(this._camUp, shakeY);
+      }
+      this._shakenDir.subVectors(this._boomTarget, this._pivot);
+      const shakenTargetDist = this._shakenDir.length();
+      if (shakenTargetDist > 0.001) {
+        this._shakenDir.divideScalar(shakenTargetDist);
+      } else {
+        this._shakenDir.copy(this._rayDir);
+      }
 
-      let minWallDist = physics.raycastStatic(this._pivot, this._rayDir, probeMax);
+      // Step 3: Full Multi-Ray BVH Spring-Arm Probes + Continuous 3D Pole/Pillar OBB Boom Sweep
+      const probeMax = shakenTargetDist + 0.36;
+      let minWallDist = physics.raycastStatic(this._pivot, this._shakenDir, probeMax);
 
-      // Head-to-desired-camera diagonal probe (catches thin corridor pillars between head & camera!)
-      this._probeEnd.copy(this._pivot).addScaledVector(this._rayDir, probeMax);
+      // Head-to-desired-camera diagonal probe (catches thin pillars/walls between head & camera!)
+      this._probeEnd.copy(this._pivot).addScaledVector(this._shakenDir, probeMax);
       this._probeDir.subVectors(this._probeEnd, this._headOrigin);
       const diagLen = this._probeDir.length();
       if (diagLen > 0.001) {
         this._probeDir.divideScalar(diagLen);
         const d = physics.raycastStatic(this._headOrigin, this._probeDir, diagLen);
         if (d < diagLen) {
-          const projAlongArm = (d / diagLen) * probeMax;
-          minWallDist = Math.min(minWallDist, projAlongArm);
+          minWallDist = Math.min(minWallDist, (d / diagLen) * probeMax);
         }
       }
 
-      const nearWall = minWallDist < probeMax - 0.05 || shoulderHit < shoulderProbeMax - 0.05;
-      const runFringe = nearWall || (this._tpsFringeFrame++ & 1) === 0;
-      if (runFringe) {
-        // Right fringe probe (+0.22m)
-        this._probeEnd.copy(this._pivot).addScaledVector(this._rayDir, probeMax).addScaledVector(this._right, 0.22);
-        this._probeDir.subVectors(this._probeEnd, this._pivot);
-        const rightLen = this._probeDir.length();
-        if (rightLen > 0.001) {
-          this._probeDir.divideScalar(rightLen);
-          const d = physics.raycastStatic(this._pivot, this._probeDir, rightLen);
-          if (d < rightLen) {
-            minWallDist = Math.min(minWallDist, d * (probeMax / rightLen));
-          }
-        }
-
-        // Left fringe probe (-0.22m)
-        this._probeEnd.copy(this._pivot).addScaledVector(this._rayDir, probeMax).addScaledVector(this._right, -0.22);
-        this._probeDir.subVectors(this._probeEnd, this._pivot);
-        const leftLen = this._probeDir.length();
-        if (leftLen > 0.001) {
-          this._probeDir.divideScalar(leftLen);
-          const d = physics.raycastStatic(this._pivot, this._probeDir, leftLen);
-          if (d < leftLen) {
-            minWallDist = Math.min(minWallDist, d * (probeMax / leftLen));
-          }
-        }
-
-        // Upper ceiling/lintel probe (+0.18m)
-        this._probeEnd.copy(this._pivot).addScaledVector(this._rayDir, probeMax);
-        this._probeEnd.y += 0.18;
-        this._probeDir.subVectors(this._probeEnd, this._pivot);
-        const topLen = this._probeDir.length();
-        if (topLen > 0.001) {
-          this._probeDir.divideScalar(topLen);
-          const d = physics.raycastStatic(this._pivot, this._probeDir, topLen);
-          if (d < topLen) {
-            minWallDist = Math.min(minWallDist, d * (probeMax / topLen));
-          }
+      // Right fringe probe (+0.22m camera-right)
+      this._probeEnd.copy(this._pivot).addScaledVector(this._shakenDir, probeMax).addScaledVector(this._right, 0.22);
+      this._probeDir.subVectors(this._probeEnd, this._pivot);
+      const rightLen = this._probeDir.length();
+      if (rightLen > 0.001) {
+        this._probeDir.divideScalar(rightLen);
+        const d = physics.raycastStatic(this._pivot, this._probeDir, rightLen);
+        if (d < rightLen) {
+          minWallDist = Math.min(minWallDist, d * (probeMax / rightLen));
         }
       }
 
-      const rawClear = Math.min(targetDist, minWallDist - 0.42);
-      const safeDist =
-        minWallDist >= 1.17
-          ? Math.max(0.75, rawClear)
-          : Math.max(0.24, Math.min(0.75, minWallDist - 0.26));
+      // Left fringe probe (-0.22m camera-right)
+      this._probeEnd.copy(this._pivot).addScaledVector(this._shakenDir, probeMax).addScaledVector(this._right, -0.22);
+      this._probeDir.subVectors(this._probeEnd, this._pivot);
+      const leftLen = this._probeDir.length();
+      if (leftLen > 0.001) {
+        this._probeDir.divideScalar(leftLen);
+        const d = physics.raycastStatic(this._pivot, this._probeDir, leftLen);
+        if (d < leftLen) {
+          minWallDist = Math.min(minWallDist, d * (probeMax / leftLen));
+        }
+      }
+
+      // Upper ceiling/lintel fringe probe (+0.18m camera-up)
+      this._probeEnd.copy(this._pivot).addScaledVector(this._shakenDir, probeMax).addScaledVector(this._camUp, 0.18);
+      this._probeDir.subVectors(this._probeEnd, this._pivot);
+      const topLen = this._probeDir.length();
+      if (topLen > 0.001) {
+        this._probeDir.divideScalar(topLen);
+        const d = physics.raycastStatic(this._pivot, this._probeDir, topLen);
+        if (d < topLen) {
+          minWallDist = Math.min(minWallDist, d * (probeMax / topLen));
+        }
+      }
+
+      // Lower floor/curb fringe probe (-0.18m camera-up)
+      this._probeEnd.copy(this._pivot).addScaledVector(this._shakenDir, probeMax).addScaledVector(this._camUp, -0.18);
+      this._probeDir.subVectors(this._probeEnd, this._pivot);
+      const botLen = this._probeDir.length();
+      if (botLen > 0.001) {
+        this._probeDir.divideScalar(botLen);
+        const d = physics.raycastStatic(this._pivot, this._probeDir, botLen);
+        if (d < botLen) {
+          minWallDist = Math.min(minWallDist, d * (probeMax / botLen));
+        }
+      }
+
+      // Continuous 3D sphere-expanded OBB boom sweep against all static poles, pillars, barriers & walls
+      this._probeEnd.copy(this._pivot).addScaledVector(this._shakenDir, shakenTargetDist);
+      const pivotSweepT = physics.sweepCameraBoom(this._pivot, this._probeEnd, 0.24);
+      const headSweepT = physics.sweepCameraBoom(this._headOrigin, this._probeEnd, 0.22);
+      const sweepClearDist = Math.min(pivotSweepT, headSweepT) * shakenTargetDist;
+
+      // Collapse safeDist floor all the way down to 0.0 (eliminates corridor wall clipping!)
+      const bvhSafeDist =
+        minWallDist >= 1.09
+          ? Math.max(0.0, Math.min(shakenTargetDist, minWallDist - 0.34))
+          : Math.max(0.0, Math.min(shakenTargetDist, minWallDist - 0.22));
+      const safeDist = Math.max(0.0, Math.min(bvhSafeDist, sweepClearDist));
 
       if (safeDist < this.currentTpsDist) {
         this.currentTpsDist += (safeDist - this.currentTpsDist) * pullInAlpha;
-        this.currentTpsDist = Math.min(this.currentTpsDist, Math.max(0.22, minWallDist - 0.2));
+        const hardCap = Math.max(0.0, Math.min(minWallDist - 0.18, sweepClearDist));
+        this.currentTpsDist = Math.min(this.currentTpsDist, hardCap);
       } else {
         this.currentTpsDist += (safeDist - this.currentTpsDist) * glideOutAlpha;
       }
+      if (this.currentTpsDist < 0) this.currentTpsDist = 0;
 
-      this._desiredPos.copy(this._pivot).addScaledVector(this._rayDir, this.currentTpsDist);
-      this._desiredPos.x += shakeX;
-      this._desiredPos.y += shakeY;
+      const baseFov = THREE.MathUtils.lerp(58, this.adsTargetFovTpp, adsEased);
+      const targetFov = THREE.MathUtils.clamp(baseFov + this._fovPunch * (1 - 0.65 * adsEased), 22, 76);
+      const targetNear = this.currentTpsDist < 0.45 ? 0.08 : 0.15;
+      let projDirty = false;
+      if (Math.abs(this.perspCamera.near - targetNear) > 0.001) {
+        this.perspCamera.near = targetNear;
+        projDirty = true;
+      }
+      if (Math.abs(this.perspCamera.fov - targetFov) > 0.015) {
+        this.perspCamera.fov += (targetFov - this.perspCamera.fov) * adsFovAlpha;
+        projDirty = true;
+      } else if (this.perspCamera.fov !== targetFov) {
+        this.perspCamera.fov = targetFov;
+        projDirty = true;
+      }
+      if (projDirty) this.perspCamera.updateProjectionMatrix();
+
+      // Step 4: Final TPS Position + Floor Height Clamp (analytic ground + downward BVH deck probe)
+      this._desiredPos.copy(this._pivot).addScaledVector(this._shakenDir, this.currentTpsDist);
+
+      const analyticGroundY = physics.getGroundHeight(this._desiredPos.x, this._desiredPos.z);
+      const downProbeStartY = Math.max(this._desiredPos.y + 0.55, this._pivot.y);
+      this._probeOrigin.set(this._desiredPos.x, downProbeStartY, this._desiredPos.z);
+      const downMax = Math.max(0.6, downProbeStartY - analyticGroundY + 0.6);
+      const downHit = physics.raycastStatic(this._probeOrigin, this._downDir, downMax);
+      let bvhFloorY = -Infinity;
+      if (downHit < downMax - 0.01) {
+        const hitY = downProbeStartY - downHit;
+        if (hitY <= this._pivot.y + 0.05) {
+          bvhFloorY = hitY;
+        }
+      }
+      const minCamY = Math.max(analyticGroundY, bvhFloorY) + 0.22;
+      if (this._desiredPos.y < minCamY) {
+        this._desiredPos.y = minCamY;
+        // If lifting off the floor squeezes into a low ceiling, pull cleanly toward pivot
+        if (physics.raycastStatic(this._desiredPos, this._upDir, 0.24) < 0.18) {
+          this._desiredPos.lerp(this._pivot, 0.5);
+        }
+      }
+
       this.perspCamera.position.copy(this._desiredPos);
+      this._cameraToTargetDist = Math.min(
+        this.perspCamera.position.distanceTo(this._pivot),
+        this.perspCamera.position.distanceTo(this._headOrigin)
+      );
 
       this._lookTarget.copy(this._pivot).addScaledVector(this._fwd, 45);
       this.perspCamera.lookAt(this._lookTarget);
@@ -904,31 +997,53 @@ export class CameraController {
         ? this._strideBobLat * 0.02 * bobScale
         : Math.cos(timeSec * 5.25) * 0.02 * moveSpeedRatio * bobScale;
 
+      this._fwd.set(
+        Math.sin(effYaw) * Math.cos(effPitch),
+        Math.sin(effPitch),
+        Math.cos(effYaw) * Math.cos(effPitch)
+      );
       this._right.set(-Math.cos(effYaw), 0, Math.sin(effYaw));
+      this._camUp.crossVectors(this._right, this._fwd).normalize();
       const eyeY = this._followPos.y + this._smoothedEyeH + this._landingDipY * 0.65;
+      this._headOrigin.set(playerPos.x, eyeY, playerPos.z);
 
       let safePeek = this._smoothedCoverPeek;
       if (Math.abs(safePeek) > 0.005) {
         const peekSign = safePeek >= 0 ? 1 : -1;
         this._probeDir.copy(this._right).multiplyScalar(peekSign);
-        this._headOrigin.set(playerPos.x, eyeY, playerPos.z);
         const peekHit = physics.raycastStatic(this._headOrigin, this._probeDir, Math.abs(safePeek) + 0.24);
         const maxSafePeek = Math.max(0, peekHit - 0.22);
         safePeek = peekSign * Math.min(Math.abs(safePeek), maxSafePeek);
       }
       this._appliedCoverPeek = safePeek;
 
-      this.perspCamera.position.set(
-        playerPos.x + this._right.x * safePeek + shakeX * 0.3,
-        eyeY + bobY + shakeY * 0.3,
+      // Apply camera-basis trauma shake BEFORE wall & floor collision clamp in FPP too
+      this._desiredPos.set(
+        playerPos.x + this._right.x * safePeek,
+        eyeY + bobY,
         playerPos.z + this._right.z * safePeek
       );
+      if (traumaSq > 0.0001) {
+        this._desiredPos.addScaledVector(this._right, shakeX * 0.3);
+        this._desiredPos.addScaledVector(this._camUp, shakeY * 0.3);
+        this._probeDir.subVectors(this._desiredPos, this._headOrigin);
+        const shakeLen = this._probeDir.length();
+        if (shakeLen > 0.005) {
+          this._probeDir.divideScalar(shakeLen);
+          const wallHit = physics.raycastStatic(this._headOrigin, this._probeDir, shakeLen + 0.14);
+          const safeLen = Math.max(0, Math.min(shakeLen, wallHit - 0.14));
+          this._desiredPos.copy(this._headOrigin).addScaledVector(this._probeDir, safeLen);
+        }
+      }
 
-      this._fwd.set(
-        Math.sin(effYaw) * Math.cos(effPitch),
-        Math.sin(effPitch),
-        Math.cos(effYaw) * Math.cos(effPitch)
-      );
+      const fpsFloorMinY = Math.max(physics.getGroundHeight(this._desiredPos.x, this._desiredPos.z), playerPos.y) + 0.2;
+      if (this._desiredPos.y < fpsFloorMinY) {
+        this._desiredPos.y = fpsFloorMinY;
+      }
+
+      this.perspCamera.position.copy(this._desiredPos);
+      this._cameraToTargetDist = 0;
+
       this._lookTarget.copy(this.perspCamera.position).addScaledVector(this._fwd, 30);
       this.perspCamera.lookAt(this._lookTarget);
       const fpsTotalRoll = this._cameraRoll + this.recoilRoll + shakeRoll * 0.65;

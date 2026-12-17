@@ -61,6 +61,16 @@ export interface StaticRaycastHit {
   mesh: THREE.Mesh | null;
 }
 
+export interface SmokeCloudSlot {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  remainingSec: number;
+  durationSec: number;
+}
+
 type BVHBufferGeometry = THREE.BufferGeometry & {
   boundsTree?: MeshBVH;
   computeBoundsTree?: () => void;
@@ -68,6 +78,8 @@ type BVHBufferGeometry = THREE.BufferGeometry & {
 };
 
 export class PhysicsWorld {
+  private static readonly MAX_SMOKE_CLOUDS = 8;
+
   public world!: RAPIER.World;
   public playerBody!: RAPIER.RigidBody;
   public playerCollider!: RAPIER.Collider;
@@ -81,7 +93,27 @@ export class PhysicsWorld {
   private _rapierInitialized = false;
   private _rapierStepAccum = 0;
   private _playerStance: PlayerStance = 'stand';
+  private _playerStanceHeightM = 1.82;
   private _playerBodyOffsetY = 0.91;
+  private _lastPlayerX = 0;
+  private _lastPlayerY = 0;
+  private _lastPlayerZ = 0;
+  private _hasPlayerPos = false;
+  private readonly _kinematicTarget = { x: 0, y: 0, z: 0 };
+
+  private readonly _smokeClouds: SmokeCloudSlot[] = Array.from(
+    { length: PhysicsWorld.MAX_SMOKE_CLOUDS },
+    () => ({
+      active: false,
+      x: 0,
+      y: 0,
+      z: 0,
+      radius: 0,
+      remainingSec: 0,
+      durationSec: 0
+    })
+  );
+  private _activeSmokeCloudCount = 0;
 
   private readonly _bounds: ArenaBounds = {
     minX: DEFAULT_ARENA_BOUNDS.minX,
@@ -179,7 +211,12 @@ export class PhysicsWorld {
       this.world.removeRigidBody(this.playerBody);
     }
     this._playerStance = 'stand';
+    this._playerStanceHeightM = 1.82;
     this._playerBodyOffsetY = 0.91;
+    this._lastPlayerX = x;
+    this._lastPlayerY = y - this._playerBodyOffsetY;
+    this._lastPlayerZ = z;
+    this._hasPlayerPos = true;
     const bodyDesc = RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z);
     this.playerBody = this.world.createRigidBody(bodyDesc);
     const colDesc = RAPIER.ColliderDesc.capsule(0.55, 0.36);
@@ -187,33 +224,59 @@ export class PhysicsWorld {
   }
 
   /**
-   * Adjusts Rapier player capsule height & center offset cleanly per stance without reallocating:
-   * - `stand`: 1.82m total height (`halfHeight 0.55`, `radius 0.36`, `offsetY 0.91`)
-   * - `crouch`: 1.08m total height (`halfHeight 0.18`, `radius 0.36`, `offsetY 0.54`)
-   * - `prone`: 0.48m total height (`halfHeight 0.02`, `radius 0.22`, `offsetY 0.24`)
+   * Resizes the active Rapier player capsule & analytic collision height cleanly per stance
+   * without teleporting the player through the floor:
+   * - Standing `1.82m`: `halfHeight 0.55`, `radius 0.36`, `offsetY 0.91`
+   * - Crouch   `1.08m`: `halfHeight 0.18`, `radius 0.36`, `offsetY 0.54`
+   * - Prone    `0.48m`: `halfHeight 0.02`, `radius 0.22`, `offsetY 0.24`
    */
-  public setPlayerCapsuleStance(stance: PlayerStance): void {
-    if (stance === this._playerStance && this.playerCollider) return;
-    this._playerStance = stance;
-
-    let halfHeight = 0.55;
-    let radius = 0.36;
-    let offsetY = 0.91;
-    if (stance === 'crouch') {
-      halfHeight = 0.18;
-      radius = 0.36;
-      offsetY = 0.54;
-    } else if (stance === 'prone') {
-      halfHeight = 0.02;
-      radius = 0.22;
-      offsetY = 0.24;
+  public setPlayerStanceHeight(heightM: number): void {
+    const clampedH = Math.max(0.42, Math.min(2.1, Number.isFinite(heightM) ? heightM : 1.82));
+    if (Math.abs(clampedH - this._playerStanceHeightM) < 0.005 && this.playerCollider) {
+      return;
     }
+
+    let stance: PlayerStance = 'stand';
+    let radius = 0.36;
+    if (clampedH <= 0.65) {
+      stance = 'prone';
+      radius = Math.max(0.18, Math.min(0.24, clampedH * 0.458333));
+    } else if (clampedH <= 1.35) {
+      stance = 'crouch';
+      radius = Math.min(0.36, clampedH * 0.44);
+    } else {
+      stance = 'stand';
+      radius = 0.36;
+    }
+    const halfHeight = Math.max(0.01, clampedH * 0.5 - radius);
+    const offsetY = halfHeight + radius;
+
+    this._playerStance = stance;
+    this._playerStanceHeightM = clampedH;
     this._playerBodyOffsetY = offsetY;
 
     if (this.playerCollider) {
       this.playerCollider.setHalfHeight(halfHeight);
       this.playerCollider.setRadius(radius);
     }
+    if (this.playerBody && this._hasPlayerPos) {
+      this._kinematicTarget.x = this._lastPlayerX;
+      this._kinematicTarget.y = this._lastPlayerY + offsetY;
+      this._kinematicTarget.z = this._lastPlayerZ;
+      this.playerBody.setNextKinematicTranslation(this._kinematicTarget);
+    }
+  }
+
+  public getPlayerStanceHeight(): number {
+    return this._playerStanceHeightM;
+  }
+
+  /**
+   * Adjusts Rapier player capsule height & center offset cleanly per stance without reallocating.
+   */
+  public setPlayerCapsuleStance(stance: PlayerStance): void {
+    if (stance === this._playerStance && this.playerCollider) return;
+    this.setPlayerStanceHeight(stance === 'prone' ? 0.48 : stance === 'crouch' ? 1.08 : 1.82);
   }
 
   private _createRapierBoxCollider(box: StaticBoxCollider): RAPIER.Collider | null {
@@ -312,8 +375,9 @@ export class PhysicsWorld {
   }
 
   /**
-   * Checks whether a circle at `pos` overlaps any active waist-high cover box and computes
-   * a smooth parabolic vault lift height (zero heap allocations).
+   * Checks whether a circle at `pos` overlaps the vaultable broad span of any active waist-high cover box
+   * (rejecting narrow end-caps so brushing ends never triggers a vertical pop) and computes a smooth
+   * surface-clamped parabolic vault lift height (zero heap allocations).
    */
   public checkVaultBarrier(pos: THREE.Vector3, radius: number, outResult?: VaultCheckResult): boolean {
     if (outResult) {
@@ -346,15 +410,32 @@ export class PhysicsWorld {
       const ox = lx - clx;
       const oz = lz - clz;
       if (ox * ox + oz * oz < radius * radius) {
+        const thinAlongZ = b.hz <= b.hx;
+        const halfThin = thinAlongZ ? b.hz : b.hx;
+        const halfLong = thinAlongZ ? b.hx : b.hz;
+        const isElongated = halfLong > halfThin + 0.08;
+        let useZAsAcross = thinAlongZ;
+        if (isElongated) {
+          const localAlong = thinAlongZ ? lx : lz;
+          if (Math.abs(localAlong) > halfLong) continue;
+        } else {
+          useZAsAcross = Math.abs(lz) * b.hx >= Math.abs(lx) * b.hz;
+          const localAlong = useZAsAcross ? lx : lz;
+          const spanHalf = useZAsAcross ? b.hx : b.hz;
+          if (Math.abs(localAlong) > spanHalf + radius * 0.15) continue;
+        }
+
         found = true;
         if (outResult) {
           const baseY = b.cy - b.hy;
           const topY = b.cy + b.hy;
-          const thinAlongZ = b.hz <= b.hx;
-          const halfThick = (thinAlongZ ? b.hz : b.hx) + radius;
-          const localAcross = thinAlongZ ? lz : lx;
+          const halfThick = (useZAsAcross ? b.hz : b.hx) + radius;
+          const localAcross = useZAsAcross ? lz : lx;
           const t = Math.max(0, Math.min(1, (localAcross + halfThick) / Math.max(0.01, halfThick * 2)));
-          const height = baseY + Math.sin(t * Math.PI) * (topY - baseY + 0.16);
+          const groundHere = this.getGroundHeight(px, pz);
+          const smoothBaseY = Math.abs(baseY - groundHere) <= 0.45 ? groundHere : baseY;
+          const arcPeak = Math.max(0.08, topY - smoothBaseY + 0.16);
+          const height = Math.max(smoothBaseY, Math.min(topY + 0.16, smoothBaseY + Math.sin(t * Math.PI) * arcPeak));
           if (!outResult.vaulting || height > outResult.vaultHeight) {
             outResult.vaulting = true;
             outResult.vaultHeight = height;
@@ -380,7 +461,8 @@ export class PhysicsWorld {
     y: number,
     z: number,
     radius: number,
-    ignoreWaistHigh = false
+    ignoreWaistHigh = false,
+    actorHeightM = 1.85
   ): boolean {
     const bnd = this._bounds;
     if (
@@ -399,7 +481,7 @@ export class PhysicsWorld {
       if (b.disabled) continue;
       if (ignoreWaistHigh && b.isWaistHigh) continue;
       if (y > b.cy + b.hy + 0.1) continue;
-      if (y + 1.85 < b.cy - b.hy) continue;
+      if (y + actorHeightM < b.cy - b.hy) continue;
 
       const relX = x - b.cx;
       const relZ = z - b.cz;
@@ -422,9 +504,10 @@ export class PhysicsWorld {
 
   /**
    * Resolves horizontal capsule collision cleanly against all static AABB + rotated OBB boxes
-   * and dynamic arena bounds using 2 solver passes to prevent corner push-back. Zero heap allocations.
-   * When `canVaultWaistHigh` is true and `outVaultInfo` is supplied, populates smooth parabolic
-   * vault elevation data over waist-high cover.
+   * and dynamic arena bounds using up to 3 solver passes (early-breaking when clear) to prevent
+   * corner push-back, vault end-cap vertical pops, and sideways wall teleports. Zero heap allocations.
+   * When `canVaultWaistHigh` is true and `outVaultInfo` is supplied, populates smooth surface-clamped
+   * parabolic vault elevation data over waist-high cover and uses the active player stance height.
    */
   public resolveCircleMovement(
     pos: THREE.Vector3,
@@ -432,10 +515,13 @@ export class PhysicsWorld {
     dz: number,
     radius: number,
     canVaultWaistHigh = false,
-    outVaultInfo?: VaultCheckResult
+    outVaultInfo?: VaultCheckResult,
+    actorHeightM?: number
   ): void {
-    let nx = pos.x + dx;
-    let nz = pos.z + dz;
+    const prevX = pos.x;
+    const prevZ = pos.z;
+    let nx = prevX + dx;
+    let nz = prevZ + dz;
 
     if (outVaultInfo) {
       outVaultInfo.vaulting = false;
@@ -453,18 +539,19 @@ export class PhysicsWorld {
     if (nz > bnd.maxZ) nz = bnd.maxZ;
 
     const py = pos.y;
+    const actorH = actorHeightM ?? (outVaultInfo !== undefined ? this._playerStanceHeightM : 1.85);
     const rSq = radius * radius;
     const boxes = this._internalBoxes;
     const boxCount = boxes.length;
 
-    for (let pass = 0; pass < 2; pass++) {
+    for (let pass = 0; pass < 3; pass++) {
       let anySolidHit = false;
       for (let i = 0; i < boxCount; i++) {
         const b = boxes[i];
         if (b.disabled) continue;
-        // Standing above elevated platform / watchtower OR walking cleanly beneath overhead bridge/catwalk
+        // Standing above elevated platform / watchtower OR walking/crouching/crawling cleanly beneath overhead bridge/catwalk
         if (py > b.cy + b.hy + 0.1) continue;
-        if (py + 1.85 < b.cy - b.hy) continue;
+        if (py + actorH < b.cy - b.hy) continue;
 
         // Fast broadphase AABB reject (zero trig!)
         const relX = nx - b.cx;
@@ -484,23 +571,63 @@ export class PhysicsWorld {
         if (distSq >= rSq) continue;
 
         if (canVaultWaistHigh && b.isWaistHigh && b.cy + b.hy - py <= 1.38) {
-          if (pass === 0 && outVaultInfo) {
-            const baseY = b.cy - b.hy;
-            const topY = b.cy + b.hy;
-            const thinAlongZ = b.hz <= b.hx;
-            const halfThick = (thinAlongZ ? b.hz : b.hx) + radius;
-            const localAcross = thinAlongZ ? lz : lx;
-            const t = Math.max(0, Math.min(1, (localAcross + halfThick) / Math.max(0.01, halfThick * 2)));
-            const height = baseY + Math.sin(t * Math.PI) * (topY - baseY + 0.16);
-            if (!outVaultInfo.vaulting || height > outVaultInfo.vaultHeight) {
-              outVaultInfo.vaulting = true;
-              outVaultInfo.vaultHeight = height;
-              outVaultInfo.barrierTopY = topY;
-              outVaultInfo.progress = t;
-              outVaultInfo.colliderIndex = i;
+          const thinAlongZ = b.hz <= b.hx;
+          const halfThin = thinAlongZ ? b.hz : b.hx;
+          const halfLong = thinAlongZ ? b.hx : b.hz;
+          const isElongated = halfLong > halfThin + 0.08;
+          let allowVaultThisBox = true;
+          let useZAsAcross = thinAlongZ;
+
+          if (isElongated) {
+            // Reject narrow end-cap contact: brushing past a barrier end resolves cleanly as solid slide,
+            // eliminating the t=0.5 vertical teleport and end-cap sideways snap.
+            const localAlong = thinAlongZ ? lx : lz;
+            if (Math.abs(localAlong) > halfLong) {
+              allowVaultThisBox = false;
+            }
+          } else {
+            const prevRelX = prevX - b.cx;
+            const prevRelZ = prevZ - b.cz;
+            const prevLx = b._hasYaw ? prevRelX * b._cosY - prevRelZ * b._sinY : prevRelX;
+            const prevLz = b._hasYaw ? prevRelX * b._sinY + prevRelZ * b._cosY : prevRelZ;
+            const ldx = b._hasYaw ? dx * b._cosY - dz * b._sinY : dx;
+            const ldz = b._hasYaw ? dx * b._sinY + dz * b._cosY : dz;
+            if (Math.abs(prevLx) > b.hx || Math.abs(prevLz) > b.hz) {
+              useZAsAcross = Math.abs(prevLz) * b.hx >= Math.abs(prevLx) * b.hz;
+            } else {
+              useZAsAcross = Math.abs(ldz) >= Math.abs(ldx);
+            }
+            const localAlong = useZAsAcross ? lx : lz;
+            const spanHalf = useZAsAcross ? b.hx : b.hz;
+            if (Math.abs(localAlong) > spanHalf + radius * 0.15) {
+              allowVaultThisBox = false;
             }
           }
-          continue;
+
+          if (allowVaultThisBox) {
+            if (pass === 0 && outVaultInfo) {
+              const baseY = b.cy - b.hy;
+              const topY = b.cy + b.hy;
+              const halfThick = (useZAsAcross ? b.hz : b.hx) + radius;
+              const localAcross = useZAsAcross ? lz : lx;
+              const t = Math.max(0, Math.min(1, (localAcross + halfThick) / Math.max(0.01, halfThick * 2)));
+              const groundHere = this.getGroundHeight(nx, nz);
+              const smoothBaseY = Math.abs(baseY - groundHere) <= 0.45 ? groundHere : baseY;
+              const arcPeak = Math.max(0.08, topY - smoothBaseY + 0.16);
+              const height = Math.max(
+                smoothBaseY,
+                Math.min(topY + 0.16, smoothBaseY + Math.sin(t * Math.PI) * arcPeak)
+              );
+              if (!outVaultInfo.vaulting || height > outVaultInfo.vaultHeight) {
+                outVaultInfo.vaulting = true;
+                outVaultInfo.vaultHeight = height;
+                outVaultInfo.barrierTopY = topY;
+                outVaultInfo.progress = t;
+                outVaultInfo.colliderIndex = i;
+              }
+            }
+            continue;
+          }
         }
 
         anySolidHit = true;
@@ -510,15 +637,24 @@ export class PhysicsWorld {
           lx = clx + ox * invDist;
           lz = clz + oz * invDist;
         } else {
-          // Circle center is inside the box: push to nearest face
+          // Circle center is inside the box: bias exit toward entry side (prevX, prevZ) to prevent sideways snap
+          const prevRelX = prevX - b.cx;
+          const prevRelZ = prevZ - b.cz;
+          const prevLx = b._hasYaw ? prevRelX * b._cosY - prevRelZ * b._sinY : prevRelX;
+          const prevLz = b._hasYaw ? prevRelX * b._sinY + prevRelZ * b._cosY : prevRelZ;
           const penLeft = lx + b.hx + radius;
           const penRight = b.hx + radius - lx;
           const penBack = lz + b.hz + radius;
           const penFront = b.hz + radius - lz;
-          const minPen = Math.min(penLeft, penRight, penBack, penFront);
-          if (minPen === penLeft) lx = -b.hx - radius;
-          else if (minPen === penRight) lx = b.hx + radius;
-          else if (minPen === penBack) lz = -b.hz - radius;
+          const prevBias = 0.25;
+          const costLeft = penLeft + (prevLx > 0 ? prevBias : 0);
+          const costRight = penRight + (prevLx < 0 ? prevBias : 0);
+          const costBack = penBack + (prevLz > 0 ? prevBias : 0);
+          const costFront = penFront + (prevLz < 0 ? prevBias : 0);
+          const minCost = Math.min(costLeft, costRight, costBack, costFront);
+          if (minCost === costLeft) lx = -b.hx - radius;
+          else if (minCost === costRight) lx = b.hx + radius;
+          else if (minCost === costBack) lz = -b.hz - radius;
           else lz = b.hz + radius;
         }
 
@@ -540,17 +676,33 @@ export class PhysicsWorld {
     if (nz < bnd.minZ) nz = bnd.minZ;
     if (nz > bnd.maxZ) nz = bnd.maxZ;
 
+    // Anti-squeeze wall-teleport guard: never allow multi-box ejection to push horizontally into a solid wall
+    const stepLen = Math.hypot(dx, dz);
+    const dispFromTarget = Math.hypot(nx - (prevX + dx), nz - (prevZ + dz));
+    if (dispFromTarget > radius * 1.15 + stepLen) {
+      if (
+        this.isCircleBlocked(nx, py, nz, radius * 0.85, canVaultWaistHigh, actorH) &&
+        !this.isCircleBlocked(prevX, py, prevZ, radius * 0.85, canVaultWaistHigh, actorH)
+      ) {
+        nx = prevX;
+        nz = prevZ;
+      }
+    }
+
     pos.x = nx;
     pos.z = nz;
   }
 
   public syncPlayerBody(pos: THREE.Vector3): void {
+    this._lastPlayerX = pos.x;
+    this._lastPlayerY = pos.y;
+    this._lastPlayerZ = pos.z;
+    this._hasPlayerPos = true;
     if (this.playerBody) {
-      this.playerBody.setNextKinematicTranslation({
-        x: pos.x,
-        y: pos.y + this._playerBodyOffsetY,
-        z: pos.z
-      });
+      this._kinematicTarget.x = pos.x;
+      this._kinematicTarget.y = pos.y + this._playerBodyOffsetY;
+      this._kinematicTarget.z = pos.z;
+      this.playerBody.setNextKinematicTranslation(this._kinematicTarget);
     }
   }
 
@@ -702,21 +854,15 @@ export class PhysicsWorld {
   }
 
   /**
-   * Zero-allocation BVH + static collider ceiling clearance check before rising from prone or crouch.
+   * Zero-allocation ceiling clearance check before rising from prone or crouch:
+   * checks static box overhead overlap + center & 4 shoulder-inset upward static BVH rays
+   * so crouched/prone players never stand up inside low beams, ducts, or catwalk undersides.
    */
-  public hasOverheadClearance(pos: THREE.Vector3, targetHeight: number): boolean {
-    const startY = pos.y + 0.2;
-    const neededDist = Math.max(0.1, targetHeight - 0.16);
-    this._probeOrigin.set(pos.x, startY, pos.z);
-    const hitDist = this.raycastStatic(this._probeOrigin, this._upDir, neededDist);
-    if (hitDist < neededDist - 0.02) {
-      return false;
-    }
-
+  public canStandUp(pos: THREE.Vector3, targetHeightM: number): boolean {
     const r = 0.26;
     const rSq = r * r;
     const minCeilY = pos.y + 0.26;
-    const maxCeilY = pos.y + targetHeight - 0.04;
+    const maxCeilY = pos.y + targetHeightM + 0.02;
     const boxes = this._internalBoxes;
     for (let i = 0; i < boxes.length; i++) {
       const b = boxes[i];
@@ -739,7 +885,157 @@ export class PhysicsWorld {
         return false;
       }
     }
+
+    const startY = pos.y + 0.22;
+    const neededDist = Math.max(0.1, targetHeightM - 0.2);
+    const clearThreshold = neededDist - 0.02;
+
+    this._probeOrigin.set(pos.x, startY, pos.z);
+    if (this.raycastStatic(this._probeOrigin, this._upDir, neededDist) < clearThreshold) {
+      return false;
+    }
+
+    // 4 shoulder-inset upward BVH probes catch beam/lintel overhangs overlapping the player's capsule rim
+    const inset = 0.2;
+    this._probeOrigin.set(pos.x + inset, startY, pos.z);
+    if (this.raycastStatic(this._probeOrigin, this._upDir, neededDist) < clearThreshold) return false;
+    this._probeOrigin.set(pos.x - inset, startY, pos.z);
+    if (this.raycastStatic(this._probeOrigin, this._upDir, neededDist) < clearThreshold) return false;
+    this._probeOrigin.set(pos.x, startY, pos.z + inset);
+    if (this.raycastStatic(this._probeOrigin, this._upDir, neededDist) < clearThreshold) return false;
+    this._probeOrigin.set(pos.x, startY, pos.z - inset);
+    if (this.raycastStatic(this._probeOrigin, this._upDir, neededDist) < clearThreshold) return false;
+
     return true;
+  }
+
+  /**
+   * Backward-compatible alias for `canStandUp` (zero allocations).
+   */
+  public hasOverheadClearance(pos: THREE.Vector3, targetHeight: number): boolean {
+    return this.canStandUp(pos, targetHeight);
+  }
+
+  /**
+   * Exact zero-allocation 3D sphere-expanded OBB boom sweep along `[from, to]` against all active
+   * static colliders (light poles, pillars, walls, barriers, decks). Returns safe fraction `0..1`.
+   */
+  public sweepCameraBoom(from: THREE.Vector3, to: THREE.Vector3, radius: number): number {
+    const segDx = to.x - from.x;
+    const segDy = to.y - from.y;
+    const segDz = to.z - from.z;
+    if (segDx * segDx + segDy * segDy + segDz * segDz < 1e-8) return 1;
+
+    const minX = (from.x < to.x ? from.x : to.x) - radius;
+    const maxX = (from.x > to.x ? from.x : to.x) + radius;
+    const minY = (from.y < to.y ? from.y : to.y) - radius;
+    const maxY = (from.y > to.y ? from.y : to.y) + radius;
+    const minZ = (from.z < to.z ? from.z : to.z) - radius;
+    const maxZ = (from.z > to.z ? from.z : to.z) + radius;
+
+    let bestT = 1.0;
+    const boxes = this._internalBoxes;
+    const count = boxes.length;
+
+    for (let i = 0; i < count; i++) {
+      const b = boxes[i];
+      if (b.disabled) continue;
+
+      // Fast world AABB broadphase reject
+      if (b.cx + b._broadHx < minX || b.cx - b._broadHx > maxX) continue;
+      if (b.cy + b.hy < minY || b.cy - b.hy > maxY) continue;
+      if (b.cz + b._broadHz < minZ || b.cz - b._broadHz > maxZ) continue;
+
+      // Transform segment into box local space
+      const relFx = from.x - b.cx;
+      const relFy = from.y - b.cy;
+      const relFz = from.z - b.cz;
+      const fx = b._hasYaw ? relFx * b._cosY - relFz * b._sinY : relFx;
+      const fy = relFy;
+      const fz = b._hasYaw ? relFx * b._sinY + relFz * b._cosY : relFz;
+
+      // Skip if boom origin sits strictly inside unexpanded collider
+      if (Math.abs(fx) < b.hx && Math.abs(fy) < b.hy && Math.abs(fz) < b.hz) continue;
+
+      const dx = b._hasYaw ? segDx * b._cosY - segDz * b._sinY : segDx;
+      const dy = segDy;
+      const dz = b._hasYaw ? segDx * b._sinY + segDz * b._cosY : segDz;
+
+      const ex = b.hx + radius;
+      const ey = b.hy + radius;
+      const ez = b.hz + radius;
+
+      let tMin = 0.0;
+      let tMax = bestT;
+
+      // X slab
+      if (Math.abs(dx) < 1e-7) {
+        if (fx < -ex || fx > ex) continue;
+      } else {
+        const inv = 1 / dx;
+        let t1 = (-ex - fx) * inv;
+        let t2 = (ex - fx) * inv;
+        if (t1 > t2) {
+          const tmp = t1;
+          t1 = t2;
+          t2 = tmp;
+        }
+        if (t1 > tMin) tMin = t1;
+        if (t2 < tMax) tMax = t2;
+        if (tMin > tMax) continue;
+      }
+
+      // Y slab
+      if (Math.abs(dy) < 1e-7) {
+        if (fy < -ey || fy > ey) continue;
+      } else {
+        const inv = 1 / dy;
+        let t1 = (-ey - fy) * inv;
+        let t2 = (ey - fy) * inv;
+        if (t1 > t2) {
+          const tmp = t1;
+          t1 = t2;
+          t2 = tmp;
+        }
+        if (t1 > tMin) tMin = t1;
+        if (t2 < tMax) tMax = t2;
+        if (tMin > tMax) continue;
+      }
+
+      // Z slab
+      if (Math.abs(dz) < 1e-7) {
+        if (fz < -ez || fz > ez) continue;
+      } else {
+        const inv = 1 / dz;
+        let t1 = (-ez - fz) * inv;
+        let t2 = (ez - fz) * inv;
+        if (t1 > t2) {
+          const tmp = t1;
+          t1 = t2;
+          t2 = tmp;
+        }
+        if (t1 > tMin) tMin = t1;
+        if (t2 < tMax) tMax = t2;
+        if (tMin > tMax) continue;
+      }
+
+      if (tMax < 0 || tMin > bestT) continue;
+
+      if (tMin > 1e-5) {
+        bestT = tMin;
+      } else {
+        // Boom starts inside the radius cushion of this collider: only clamp if heading deeper into it
+        const movingIntoX = Math.abs(fx) >= b.hx && fx * dx < 0;
+        const movingIntoY = Math.abs(fy) >= b.hy && fy * dy < 0;
+        const movingIntoZ = Math.abs(fz) >= b.hz && fz * dz < 0;
+        if (movingIntoX || movingIntoY || movingIntoZ) {
+          bestT = 0;
+          break;
+        }
+      }
+    }
+
+    return bestT;
   }
 
   /**
@@ -786,7 +1082,8 @@ export class PhysicsWorld {
 
   /**
    * Zero-allocation cover & corner-peek probe using `raycastStaticDetailed` at 0.65m and 1.20m
-   * within 0.95m around the player. Populates `out` and returns `true` when cover is found.
+   * within 0.95m forward/left/right of the player (rear walls are excluded so walking away from
+   * a wall never falsely snaps into cover). Populates `out` and returns `true` when cover is found.
    */
   public probeCoverState(
     pos: THREE.Vector3,
@@ -827,7 +1124,8 @@ export class PhysicsWorld {
     let bestHitY = pos.y + 0.65;
     let bestHitZ = pos.z;
 
-    for (let dirIdx = 0; dirIdx < 4; dirIdx++) {
+    // Probe ONLY forward (0), left (1), and right (2) — never rear (3) so walking away from walls never snaps into cover
+    for (let dirIdx = 0; dirIdx < 3; dirIdx++) {
       let dx = ufx;
       let dz = ufz;
       if (dirIdx === 1) {
@@ -836,9 +1134,6 @@ export class PhysicsWorld {
       } else if (dirIdx === 2) {
         dx = urx;
         dz = urz;
-      } else if (dirIdx === 3) {
-        dx = -ufx;
-        dz = -ufz;
       }
       this._probeDir.set(dx, 0, dz);
 
@@ -855,8 +1150,8 @@ export class PhysicsWorld {
       const useHigh =
         highValid && (!lowValid || this._probeHitHigh.distance <= this._probeHitLow.distance + 0.08);
       const chosen = useHigh ? this._probeHitHigh : this._probeHitLow;
-      // Favor forward-facing cover slightly over side/rear walls
-      const score = chosen.distance + (dirIdx === 0 ? 0 : dirIdx === 3 ? 0.14 : 0.08);
+      // Favor forward-facing cover slightly over side walls
+      const score = chosen.distance + (dirIdx === 0 ? 0 : 0.08);
       if (score < bestScore) {
         bestScore = score;
         bestLowValid = lowValid;
@@ -942,11 +1237,126 @@ export class PhysicsWorld {
   }
 
   /**
-   * Disposes all BVH boundsTrees, clears static colliders, resets bounds/height callbacks,
-   * and cleanly recreates the Rapier WASM world for leak-free arena swaps.
+   * Registers an active tactical smoke cloud in the fixed 8-slot zero-allocation pool.
+   * Recycles the soonest-expiring cloud if all 8 slots are occupied.
+   */
+  public registerSmokeCloud(pos: THREE.Vector3, radius: number, durationSec: number): void {
+    if (!(radius > 0) || !(durationSec > 0)) return;
+    let targetIdx = -1;
+    let lowestRem = Infinity;
+    for (let i = 0; i < PhysicsWorld.MAX_SMOKE_CLOUDS; i++) {
+      const slot = this._smokeClouds[i];
+      if (!slot.active) {
+        targetIdx = i;
+        break;
+      }
+      if (slot.remainingSec < lowestRem) {
+        lowestRem = slot.remainingSec;
+        targetIdx = i;
+      }
+    }
+    if (targetIdx < 0) return;
+
+    const slot = this._smokeClouds[targetIdx];
+    const wasActive = slot.active;
+    slot.active = true;
+    slot.x = pos.x;
+    slot.y = pos.y;
+    slot.z = pos.z;
+    slot.radius = radius;
+    slot.remainingSec = durationSec;
+    slot.durationSec = durationSec;
+    if (!wasActive) {
+      this._activeSmokeCloudCount++;
+    }
+  }
+
+  /**
+   * Advances tactical smoke cloud lifetimes (zero heap allocations).
+   */
+  public updateSmokeClouds(dt: number): void {
+    if (this._activeSmokeCloudCount === 0 || dt <= 0) return;
+    let activeCount = 0;
+    for (let i = 0; i < PhysicsWorld.MAX_SMOKE_CLOUDS; i++) {
+      const slot = this._smokeClouds[i];
+      if (!slot.active) continue;
+      slot.remainingSec -= dt;
+      if (slot.remainingSec <= 0) {
+        slot.active = false;
+        slot.remainingSec = 0;
+        slot.radius = 0;
+      } else {
+        activeCount++;
+      }
+    }
+    this._activeSmokeCloudCount = activeCount;
+  }
+
+  /**
+   * Clears all active tactical smoke clouds (zero allocations). Also invoked inside `reset()`.
+   */
+  public clearSmokeClouds(): void {
+    for (let i = 0; i < PhysicsWorld.MAX_SMOKE_CLOUDS; i++) {
+      const slot = this._smokeClouds[i];
+      slot.active = false;
+      slot.x = 0;
+      slot.y = 0;
+      slot.z = 0;
+      slot.radius = 0;
+      slot.remainingSec = 0;
+      slot.durationSec = 0;
+    }
+    this._activeSmokeCloudCount = 0;
+  }
+
+  /**
+   * Returns a read-only view of the fixed 8-slot smoke cloud pool (zero allocations, for radar minimap).
+   */
+  public getActiveSmokeClouds(): readonly SmokeCloudSlot[] {
+    return this._smokeClouds;
+  }
+
+  /**
+   * Exact zero-allocation 3D line-segment `[a, b]` vs sphere distance test across all active tactical
+   * smoke clouds so Purge Soldiers and Watchmen immediately lose visual LOS through smoke.
+   */
+  public isSegmentBlockedBySmoke(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    if (this._activeSmokeCloudCount === 0) return false;
+    const ax = a.x;
+    const ay = a.y;
+    const az = a.z;
+    const abx = b.x - ax;
+    const aby = b.y - ay;
+    const abz = b.z - az;
+    const abLenSq = abx * abx + aby * aby + abz * abz;
+
+    for (let i = 0; i < PhysicsWorld.MAX_SMOKE_CLOUDS; i++) {
+      const c = this._smokeClouds[i];
+      if (!c.active) continue;
+      let t = 0;
+      if (abLenSq > 1e-8) {
+        t = ((c.x - ax) * abx + (c.y - ay) * aby + (c.z - az) * abz) / abLenSq;
+        if (t < 0) t = 0;
+        else if (t > 1) t = 1;
+      }
+      const dx = ax + abx * t - c.x;
+      const dy = ay + aby * t - c.y;
+      const dz = az + abz * t - c.z;
+      const r = c.radius;
+      if (dx * dx + dy * dy + dz * dz <= r * r) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Disposes all BVH boundsTrees, clears static colliders and smoke clouds, resets bounds/height
+   * callbacks, and cleanly recreates the Rapier WASM world for leak-free arena swaps.
    */
   public reset(): void {
     this._disposeAllBVHTrees();
+    this.clearSmokeClouds();
     this.bvhColliders.length = 0;
     this._bvhWorldSpheres.length = 0;
     this.staticBoxes.length = 0;
@@ -955,7 +1365,9 @@ export class PhysicsWorld {
     this._groundCollider = null;
     this._rapierStepAccum = 0;
     this._playerStance = 'stand';
+    this._playerStanceHeightM = 1.82;
     this._playerBodyOffsetY = 0.91;
+    this._hasPlayerPos = false;
     this.playerBody = undefined!;
     this.playerCollider = undefined!;
 
@@ -971,10 +1383,11 @@ export class PhysicsWorld {
   }
 
   /**
-   * Permanently releases all BVH boundsTrees and frees the Rapier WASM world.
+   * Permanently releases all BVH boundsTrees, clears smoke clouds, and frees the Rapier WASM world.
    */
   public dispose(): void {
     this._disposeAllBVHTrees();
+    this.clearSmokeClouds();
     this.bvhColliders.length = 0;
     this._bvhWorldSpheres.length = 0;
     this.staticBoxes.length = 0;
@@ -982,6 +1395,7 @@ export class PhysicsWorld {
     this._rapierColliders.length = 0;
     this._groundCollider = null;
     this._rapierStepAccum = 0;
+    this._hasPlayerPos = false;
     this.playerBody = undefined!;
     this.playerCollider = undefined!;
     if (this.world) {

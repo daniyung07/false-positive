@@ -2,6 +2,13 @@ import * as THREE from 'three';
 import storyData from '../data/storyModules.json';
 import { unlockSurvivor } from '../config/characters';
 import type { HumanClassId, ZombieCategoryId } from '../config/enemies';
+import {
+  HARD_PERF_LIMITS,
+  THERMAL_PRESETS,
+  detectMobileDevice,
+  type ThermalPreset,
+  type ThermalPresetId
+} from '../config/thermalPresets';
 import { WEAPONS } from '../config/weapons';
 import type { AudioManager } from '../engine/AudioManager';
 import type { VFXPool } from '../engine/ObjectPool';
@@ -87,6 +94,7 @@ type VoiceAudioBridge = Omit<AudioManager, 'speakVoiceLine'> & {
 type PlayerCombatBridge = PlayerController & {
   grantAmmoPack?: (fraction?: number, showToast?: boolean, toastLabel?: string) => void;
   topUpAmmoToMin?: (minRatio: number) => void;
+  refillGrenades?: (frags: number, smokes: number) => void;
   isLowAmmo?: boolean;
   upgradeActiveWeaponOverclock?: () => 0 | 1 | 2;
   grantPowerUp?: (kind: CombatPowerUpKind) => void;
@@ -377,6 +385,11 @@ export class AIDirector {
   public sandboxTargetZombies = 12;
   public sandboxTargetHumans = 6;
 
+  // Thermal-preset-aware actor pool ceilings (hard-clamped <= 18 infected / <= 8 humans desktop, <= 12 / <= 6 mobile)
+  private maxActiveZombies: number = detectMobileDevice() ? 12 : HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES;
+  private maxActiveHumans: number = detectMobileDevice() ? 6 : HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS;
+  private _pickupsDirty = true;
+
   public activeChapter: 1 | 2 | 3 = 1;
   public activeSurvivorId = 'marcus';
   public currentZone: ArenaZone | null = null;
@@ -610,8 +623,8 @@ export class AIDirector {
       }
       let nonBossZ = this.countNonBossZombies();
       for (let i = 0; i < summonCount; i++) {
-        if (this.zombies.activeCount + i >= 18) break;
-        if (climax && nonBossZ >= MAX_ACTIVE_ZOMBIES_CLIMAX) break;
+        if (this.zombies.activeCount + i >= this.effectiveMaxZombies) break;
+        if (climax && nonBossZ >= Math.min(MAX_ACTIVE_ZOMBIES_CLIMAX, this.effectiveMaxZombies)) break;
         nonBossZ++;
         const ang = (i / summonCount) * Math.PI * 2;
         const clearPos = this.sampleClearRadialSpawn(bossPos.x, bossPos.z, 4.5, ang).clone();
@@ -634,15 +647,50 @@ export class AIDirector {
       // In Story Campaign finale, honor guard is strictly finite — no infinite reinforcement refills!
       if (this.isStoryCampaignMode()) return;
       const climax = this.isClimaxActive();
-      const maxHMinions = climax ? MAX_ACTIVE_HUMANS_CLIMAX : 6;
+      const maxHMinions = Math.min(climax ? MAX_ACTIVE_HUMANS_CLIMAX : 6, this.effectiveMaxHumans);
       const nonBossH = this.countNonBossHumans();
-      if (this.humans.activeCount <= 2 && nonBossH + 2 <= maxHMinions) {
+      if (this.humans.activeCount <= 2 && nonBossH + 2 <= maxHMinions && this.humans.activeCount + 2 <= this.effectiveMaxHumans) {
         const backupPos = this.pickSafeHumanSpawn(0, 4).clone();
         void this.humans.spawn('trooper', backupPos, false);
         const backupPos2 = this.pickSafeHumanSpawn(1, 4).clone();
         void this.humans.spawn('breacher', backupPos2, false);
       }
     };
+  }
+
+  private get effectiveMaxZombies(): number {
+    return Math.min(HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES, Math.max(1, this.maxActiveZombies));
+  }
+
+  private get effectiveMaxHumans(): number {
+    return Math.min(HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS, Math.max(1, this.maxActiveHumans));
+  }
+
+  /**
+   * Applies strict thermal preset actor pool caps (clamped <= 18 infected / <= 8 humans desktop,
+   * <= 12 / <= 6 mobile) and immediately trims excess non-boss actors if above cap.
+   */
+  public setThermalPresetCaps(presetOrId: ThermalPreset | ThermalPresetId): void {
+    const preset = typeof presetOrId === 'string' ? THERMAL_PRESETS[presetOrId] : presetOrId;
+    if (!preset) return;
+    const isMob = detectMobileDevice();
+    const zCap = isMob ? Math.min(preset.maxZombies, 12) : preset.maxZombies;
+    const hCap = isMob ? Math.min(preset.maxHumans, 6) : preset.maxHumans;
+    this.setActorPoolCaps(zCap, hCap);
+  }
+
+  /**
+   * Explicitly updates active actor pool limits (hard-clamped to HARD_PERF_LIMITS: 18 infected / 8 humans).
+   */
+  public setActorPoolCaps(maxZombies: number, maxHumans: number): void {
+    this.maxActiveZombies = Math.max(1, Math.min(HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES, Math.floor(maxZombies)));
+    this.maxActiveHumans = Math.max(1, Math.min(HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS, Math.floor(maxHumans)));
+    this.sandboxTargetZombies = Math.min(this.sandboxTargetZombies, this.effectiveMaxZombies);
+    this.sandboxTargetHumans = Math.min(this.sandboxTargetHumans, this.effectiveMaxHumans);
+    const focus = this.lastPlayerRef?.position ?? this.arena.playerSpawn;
+    if (this.zombies.activeCount > this.effectiveMaxZombies || this.humans.activeCount > this.effectiveMaxHumans) {
+      this.enforceClimaxMinionCaps(focus, this.effectiveMaxZombies, this.effectiveMaxHumans);
+    }
   }
 
   private chapterForArena(id: ArenaId): 1 | 2 | 3 {
@@ -731,9 +779,14 @@ export class AIDirector {
   }
 
   /**
-   * Swaps the active ArenaData cleanly when switching between Sector 7, Ward 5 Hospital, and Sektor-9 Factory.
+   * Swaps the active ArenaData cleanly when switching between Sector 7, Ward 5 Hospital, and Sektor-9 Factory,
+   * flushing pooled pickups & loot tracking so zero pickups leak across arena swaps!
    */
   public setArena(arena: ArenaData): void {
+    this.clearPickups();
+    this.lootDroppedIds.clear();
+    this.hvtAgentIds.clear();
+    this.setConvoyBeaconVisible(false);
     this.arena = arena;
     this.currentZone = null;
     this.view.arenaId = arena.id;
@@ -1192,22 +1245,23 @@ export class AIDirector {
 
     const ringColor = kind === 'overdrive' ? 0x38bdf8 : kind === 'double_damage' ? 0xf97316 : 0x34d399;
     this.vfx.spawnShockwaveRing(ent.pos, 4.2, ringColor, 0.6);
-    this.syncPickupInstances(this.elapsedSec);
+    this._pickupsDirty = true;
+    this.syncPickupInstances(this.elapsedSec, true);
     return ent;
   }
 
   /**
-   * Spawns a glowing enemy drop ('ammo' or 'medkit') inside our existing 5 InstancedMeshes (0 extra DC!),
+   * Spawns a grounded enemy/crate drop ('ammo' or 'medkit') inside our existing InstancedMeshes (0 extra DC!),
    * reusing collected drop slots or recycling the oldest active drop when at pool cap.
    */
-  private spawnEnemyDrop(kind: 'ammo' | 'medkit', worldPos: THREE.Vector3): void {
+  private spawnEnemyDrop(kind: 'ammo' | 'medkit', worldPos: THREE.Vector3): PickupEntity {
     this.getOrCreateSharedAssets();
     const x = this.clampX(worldPos.x);
     const z = this.clampZ(worldPos.z);
     const baseY = this.arena.getGroundHeight(x, z);
     const maxActive = kind === 'ammo' ? MAX_ACTIVE_ENEMY_AMMO_DROPS : MAX_ACTIVE_ENEMY_MEDKIT_DROPS;
 
-    // 1. Prefer reusing an already-collected enemy drop slot in-place (zero heap growth!)
+    // 1. Prefer reusing an already-collected enemy/crate drop slot in-place (zero heap growth!)
     let recycleSlot: PickupEntity | null = null;
     let oldestActiveSlot: PickupEntity | null = null;
     let activeCount = 0;
@@ -1223,21 +1277,25 @@ export class AIDirector {
     }
 
     const target = recycleSlot ?? (activeCount >= maxActive ? oldestActiveSlot : null);
+    let ent: PickupEntity;
     if (target) {
       target.pos.set(x, baseY, z);
       target.baseY = baseY;
       target.collected = false;
       target.phase = (++this.enemyDropCounter) * 0.75;
+      ent = target;
     } else {
       this._dropPos.set(x, baseY, z);
-      const ent = this.createPickup(kind, this._dropPos, `enemy_drop_${kind}_${++this.enemyDropCounter}`);
+      ent = this.createPickup(kind, this._dropPos, `enemy_drop_${kind}_${++this.enemyDropCounter}`);
       ent.isEnemyDrop = true;
     }
-    this.syncPickupInstances(this.elapsedSec);
+    this._pickupsDirty = true;
+    this.syncPickupInstances(this.elapsedSec, true);
+    return ent;
   }
 
   /**
-   * 100% of killed Purge Corps soldiers drop a glowing yellow AMMO PACK at their exact death spot.
+   * 100% of killed Purge Corps soldiers drop a grounded AMMO PACK at their exact death spot.
    * Commander Vance & HVT Shield defenders drop guaranteed Combat Power-Ups; Shield Enforcers drop ~55%!
    */
   private processNewlyDeadHumans(): void {
@@ -1267,6 +1325,9 @@ export class AIDirector {
         this._dropPos.set(a.position.x + 0.85, a.position.y, a.position.z);
         this.spawnPowerUpDrop(this._dropPos);
       }
+    }
+    if (this.lootDroppedIds.size > 48) {
+      this.pruneStaleLootIds();
     }
   }
 
@@ -1329,6 +1390,35 @@ export class AIDirector {
         this.spawnPowerUpDrop(this._dropPos);
       }
     }
+    if (this.lootDroppedIds.size > 48) {
+      this.pruneStaleLootIds();
+    }
+  }
+
+  /**
+   * Prunes dead/removed enemy IDs from `lootDroppedIds` so endless waves never leak memory.
+   */
+  private pruneStaleLootIds(): void {
+    this.lootDroppedIds.forEach((id) => {
+      let stillTracked = false;
+      for (let i = 0; i < this.zombies.agents.length; i++) {
+        if (this.zombies.agents[i].id === id) {
+          stillTracked = true;
+          break;
+        }
+      }
+      if (!stillTracked) {
+        for (let i = 0; i < this.humans.agents.length; i++) {
+          if (this.humans.agents[i].id === id) {
+            stillTracked = true;
+            break;
+          }
+        }
+      }
+      if (!stillTracked) {
+        this.lootDroppedIds.delete(id);
+      }
+    });
   }
 
   /**
@@ -2165,14 +2255,14 @@ export class AIDirector {
     // vs North Morgue Infected Surge (5 Infected) — fighting EACH OTHER in front of you!
     const purgeSquad: HumanClassId[] = ['trooper', 'breacher', 'trooper', 'shield'];
     for (let i = 0; i < purgeSquad.length; i++) {
-      if (this.humans.activeCount + i >= 8) break;
+      if (this.humans.activeCount + i >= this.effectiveMaxHumans) break;
       const sp = this.pickSafeHumanSpawn(i, 3.5).clone();
       void this.humans.spawn(purgeSquad[i], sp, false);
     }
 
     const morgueSurge: ZombieCategoryId[] = ['shambler', 'sprinter', 'spitter', 'stalker', 'sprinter', 'shambler'];
     for (let i = 0; i < morgueSurge.length; i++) {
-      if (this.zombies.activeCount + i >= 18) break;
+      if (this.zombies.activeCount + i >= this.effectiveMaxZombies) break;
       const sp = this.pickSafeZombieSpawn(i, 4.0).clone();
       void this.zombies.spawn(morgueSurge[i], sp, false);
     }
@@ -2200,7 +2290,7 @@ export class AIDirector {
     ];
     const zAmbush: ZombieCategoryId[] = ['sprinter', 'stalker', 'shambler', 'sprinter'];
     for (let i = 0; i < zAmbush.length; i++) {
-      if (this.zombies.activeCount + i >= 18) break;
+      if (this.zombies.activeCount + i >= this.effectiveMaxZombies) break;
       const spot = spots[i % spots.length];
       const sx = this.clampX(spot[0]);
       const sz = this.clampZ(spot[1]);
@@ -2210,7 +2300,7 @@ export class AIDirector {
         : new THREE.Vector3(sx, sy, sz);
       void this.zombies.spawn(zAmbush[i], pos, false);
     }
-    if (this.humans.activeCount < 8) {
+    if (this.humans.activeCount < this.effectiveMaxHumans) {
       const sx = this.clampX(spots[2][0]);
       const sz = this.clampZ(spots[2][1]);
       const sy = this.arena.getGroundHeight(sx, sz);
@@ -2229,13 +2319,13 @@ export class AIDirector {
     // Classic Halo Two-Betrayals reinforcement clash: 7 Infected (incl. Armored Brute) vs 3 Purge Corps!
     const zReinforce: ZombieCategoryId[] = ['brute', 'sprinter', 'spitter', 'stalker', 'shambler', 'sprinter', 'stalker'];
     for (let i = 0; i < zReinforce.length; i++) {
-      if (this.zombies.activeCount + i >= 18) break;
+      if (this.zombies.activeCount + i >= this.effectiveMaxZombies) break;
       const sp = this.pickSafeZombieSpawn(i, 4.5).clone();
       void this.zombies.spawn(zReinforce[i], sp, false);
     }
     const hReinforce: HumanClassId[] = ['shield', 'trooper', 'breacher'];
     for (let i = 0; i < hReinforce.length; i++) {
-      if (this.humans.activeCount + i >= 8) break;
+      if (this.humans.activeCount + i >= this.effectiveMaxHumans) break;
       const sp = this.pickSafeHumanSpawn(i, 4.0).clone();
       void this.humans.spawn(hReinforce[i], sp, false);
     }
@@ -2302,13 +2392,13 @@ export class AIDirector {
           'AEGIS INTERCOM',
           true
         );
-        if (this.zombies.activeCount < 16) {
+        if (this.zombies.activeCount < Math.min(16, this.effectiveMaxZombies)) {
           void this.zombies.spawn('stalker', this.pickSafeZombieSpawn(undefined, 5).clone(), true);
         }
-        if (this.zombies.activeCount < 15) {
+        if (this.zombies.activeCount < Math.min(15, this.effectiveMaxZombies - 1)) {
           void this.zombies.spawn('sprinter', this.pickSafeZombieSpawn(undefined, 5).clone(), true);
         }
-        if (this.humans.activeCount < 7) {
+        if (this.humans.activeCount < Math.min(7, this.effectiveMaxHumans)) {
           void this.humans.spawn('breacher', this.pickSafeHumanSpawn(undefined, 5).clone(), false);
         }
       }
@@ -2504,7 +2594,7 @@ export class AIDirector {
       // Mid-chapter flanking pack surge rushing the foundry floor (strictly <= 18 active cap!)
       const jammerSurge: ZombieCategoryId[] = ['stalker', 'sprinter', 'shambler', 'sprinter'];
       for (let k = 0; k < jammerSurge.length; k++) {
-        if (this.zombies.activeCount + k >= 18) break;
+        if (this.zombies.activeCount + k >= this.effectiveMaxZombies) break;
         const sp = this.pickSafeZombieSpawn(k + 1, 4.5).clone();
         void this.zombies.spawn(jammerSurge[k], sp, false);
       }
@@ -2527,6 +2617,7 @@ export class AIDirector {
     for (let i = 0; i < this.pickups.length; i++) {
       if (this.pickups[i].id === 'sektor9_fp01_vaccine' && !this.pickups[i].collected) {
         this.pickups[i].collected = true;
+        this._pickupsDirty = true;
         break;
       }
     }
@@ -2583,6 +2674,7 @@ export class AIDirector {
     for (let i = 0; i < this.pickups.length; i++) {
       if (this.pickups[i].id === 'ward5_intel_pack' && !this.pickups[i].collected) {
         this.pickups[i].collected = true;
+        this._pickupsDirty = true;
         break;
       }
     }
@@ -2774,8 +2866,9 @@ export class AIDirector {
     this.reset();
     const gen = this.runGeneration;
 
-    // Guarantee >= 75% reserve ammo + topped-up magazines when advancing to Chapter 2 or Chapter 3!
+    // Guarantee >= 75% reserve ammo + topped-up magazines + grenades when advancing to Chapter 2 or Chapter 3!
     this.topUpPlayerAmmo(0.75);
+    (this.lastPlayerRef as PlayerCombatBridge | null)?.refillGrenades?.(1, 1);
 
     this.zombies.clearAll();
     this.humans.clearAll();
@@ -2810,7 +2903,7 @@ export class AIDirector {
         : Math.max(1, Math.min(3, this.arena.bioDrivePoints.length || 3));
     this.view.bioDrivesTotal = bioTotal;
 
-    // Spawn 2 permanent glowing Armory Ammo Resupply Crates (restock every 25s) on EVERY arena & mode!
+    // Spawn 2 permanent grounded Armory Ammo Resupply Crates (restock every 25s) on EVERY arena & mode!
     this.spawnArenaArmoryCrates();
 
     // Spawn supply caches across the active arena
@@ -2838,7 +2931,7 @@ export class AIDirector {
       const perchCount = Math.min(maxPerches, this.arena.watchtowerPerches.length);
       for (let p = 0; p < perchCount; p++) {
         if (gen !== this.runGeneration) return;
-        if (this.humans.activeCount < 8) {
+        if (this.humans.activeCount < this.effectiveMaxHumans) {
           await this.humans.spawn('watchman', this.arena.watchtowerPerches[p], true);
         }
       }
@@ -2897,11 +2990,11 @@ export class AIDirector {
         if (gen !== this.runGeneration) return;
         // Spawn an HVT mini-boss defender guarding each Bio-Drive (alternating Armored Brute & Shield Enforcer!)
         const guardPos = this.sampleClearRadialSpawn(pt.x, pt.z, 3.2, i * 2.1).clone();
-        if (i % 2 === 0 && this.zombies.activeCount < 16) {
+        if (i % 2 === 0 && this.zombies.activeCount < Math.min(16, this.effectiveMaxZombies)) {
           const hvtZ = await this.zombies.spawn('brute', guardPos, false);
           if (gen !== this.runGeneration) return;
           if (hvtZ) this.hvtAgentIds.add(hvtZ.id);
-        } else if (this.humans.activeCount < 7) {
+        } else if (this.humans.activeCount < Math.min(7, this.effectiveMaxHumans)) {
           const hvtH = await this.humans.spawn('shield', guardPos, false);
           if (gen !== this.runGeneration) return;
           if (hvtH) this.hvtAgentIds.add(hvtH.id);
@@ -2940,7 +3033,7 @@ export class AIDirector {
           'sprinter'
         ];
         for (let i = 0; i < ch1Stage1.length; i++) {
-          if (gen !== this.runGeneration || this.zombies.activeCount >= 18) return;
+          if (gen !== this.runGeneration || this.zombies.activeCount >= this.effectiveMaxZombies) return;
           const sp = this.pickSafeZombieSpawn(i, 4.5).clone();
           await this.zombies.spawn(ch1Stage1[i], sp);
         }
@@ -2966,12 +3059,12 @@ export class AIDirector {
 
         const watchmenCount = Math.min(2, this.arena.watchtowerPerches.length);
         for (let p = 0; p < watchmenCount; p++) {
-          if (gen !== this.runGeneration || this.humans.activeCount >= 8) return;
+          if (gen !== this.runGeneration || this.humans.activeCount >= this.effectiveMaxHumans) return;
           await this.humans.spawn('watchman', this.arena.watchtowerPerches[p], true);
         }
         const ch2Humans: HumanClassId[] = ['trooper', 'breacher', 'shield', 'trooper', 'trooper'];
         for (let i = 0; i < ch2Humans.length; i++) {
-          if (gen !== this.runGeneration || this.humans.activeCount >= 8) return;
+          if (gen !== this.runGeneration || this.humans.activeCount >= this.effectiveMaxHumans) return;
           const sp = this.pickSafeHumanSpawn(i, 4.5).clone();
           await this.humans.spawn(ch2Humans[i], sp, false);
         }
@@ -2989,7 +3082,7 @@ export class AIDirector {
           'sprinter'
         ];
         for (let i = 0; i < ch2Zombies.length; i++) {
-          if (gen !== this.runGeneration || this.zombies.activeCount >= 18) return;
+          if (gen !== this.runGeneration || this.zombies.activeCount >= this.effectiveMaxZombies) return;
           const sp = this.pickSafeZombieSpawn(i, 5.0).clone();
           await this.zombies.spawn(ch2Zombies[i], sp);
         }
@@ -3009,12 +3102,12 @@ export class AIDirector {
 
         const watchmenCount = Math.min(2, this.arena.watchtowerPerches.length);
         for (let p = 0; p < watchmenCount; p++) {
-          if (gen !== this.runGeneration || this.humans.activeCount >= 8) return;
+          if (gen !== this.runGeneration || this.humans.activeCount >= this.effectiveMaxHumans) return;
           await this.humans.spawn('watchman', this.arena.watchtowerPerches[p], true);
         }
         const ch3Humans: HumanClassId[] = ['trooper', 'breacher', 'shield'];
         for (let i = 0; i < ch3Humans.length; i++) {
-          if (gen !== this.runGeneration || this.humans.activeCount >= 8) return;
+          if (gen !== this.runGeneration || this.humans.activeCount >= this.effectiveMaxHumans) return;
           const sp = this.pickSafeHumanSpawn(i, 4.5).clone();
           await this.humans.spawn(ch3Humans[i], sp, false);
         }
@@ -3033,7 +3126,7 @@ export class AIDirector {
           { type: 'stalker', spawnIdx: 4 }
         ];
         for (let i = 0; i < ch3Zombies.length; i++) {
-          if (gen !== this.runGeneration || this.zombies.activeCount >= 18) return;
+          if (gen !== this.runGeneration || this.zombies.activeCount >= this.effectiveMaxZombies) return;
           const entry = ch3Zombies[i];
           const jitter = entry.spawnIdx === 6 ? 1.5 : 4.5;
           const sp = this.pickSafeZombieSpawn(entry.spawnIdx, jitter).clone();
@@ -3057,14 +3150,16 @@ export class AIDirector {
       'sprinter',
       'shambler'
     ];
+    const zLim = Math.min(16, this.effectiveMaxZombies);
     for (let i = 0; i < zTypes.length; i++) {
-      if (this.zombies.activeCount >= 16) break;
+      if (this.zombies.activeCount >= zLim) break;
       const sp = this.pickSafeZombieSpawn(i, 5).clone();
       await this.zombies.spawn(zTypes[i], sp);
     }
     const hTypes: HumanClassId[] = ['breacher', 'trooper', 'breacher', 'shield'];
+    const hLim = Math.min(7, this.effectiveMaxHumans);
     for (let i = 0; i < hTypes.length; i++) {
-      if (this.humans.activeCount >= 7) break;
+      if (this.humans.activeCount >= hLim) break;
       const sp = this.pickSafeHumanSpawn(i, 5).clone();
       await this.humans.spawn(hTypes[i], sp, false);
     }
@@ -3084,17 +3179,17 @@ export class AIDirector {
       'sprinter',
       'shambler'
     ];
-    const zCap = Math.min(zCount, 16);
+    const zCap = Math.min(zCount, Math.min(16, this.effectiveMaxZombies));
     for (let i = 0; i < zCap; i++) {
-      if (this.zombies.activeCount >= 18) break;
+      if (this.zombies.activeCount >= this.effectiveMaxZombies) break;
       const sp = this.pickSafeZombieSpawn(i, 6).clone();
       await this.zombies.spawn(zTypes[i % zTypes.length], sp);
     }
 
     const hTypes: HumanClassId[] = ['trooper', 'breacher', 'shield', 'trooper', 'trooper'];
-    const hCap = Math.min(hCount, 6);
+    const hCap = Math.min(hCount, Math.min(6, this.effectiveMaxHumans));
     for (let i = 0; i < hCap; i++) {
-      if (this.humans.activeCount >= 8) break;
+      if (this.humans.activeCount >= this.effectiveMaxHumans) break;
       const sp = this.pickSafeHumanSpawn(i, 5).clone();
       await this.humans.spawn(hTypes[i % hTypes.length], sp, false);
     }
@@ -3264,32 +3359,36 @@ export class AIDirector {
       this.view.objectiveText = `W${wave} · ${mut.name}`;
 
       // Honor strict <= 100 DC envelope on Dual-Boss waves (<= 8Z + <= 4H + 2 Bosses = 14 actors max!)
-      // and strict <= 18 active Infected pool cap across all Survival waves!
+      // and strict thermal-preset-aware actor pool caps (max 18 Infected / max 8 Humans desktop)!
       const isDualBoss = mut.spawnSpecimen && mut.spawnWarden;
-      const zCap = isDualBoss ? MAX_ACTIVE_ZOMBIES_CLIMAX : Math.min(16, mut.zCount);
-      const hCap = isDualBoss ? MAX_ACTIVE_HUMANS_CLIMAX : 7;
+      const zCap = isDualBoss
+        ? Math.min(MAX_ACTIVE_ZOMBIES_CLIMAX, this.effectiveMaxZombies)
+        : Math.min(16, mut.zCount, this.effectiveMaxZombies);
+      const hCap = isDualBoss
+        ? Math.min(MAX_ACTIVE_HUMANS_CLIMAX, this.effectiveMaxHumans)
+        : Math.min(7, this.effectiveMaxHumans);
 
-      if (mut.spawnSpecimen && this.zombies.activeCount < 18) {
+      if (mut.spawnSpecimen && this.zombies.activeCount < this.effectiveMaxZombies) {
         if (gen !== this.runGeneration) return;
         const bossPos = this.pickSafeZombieSpawn(0, 4).clone();
         await this.zombies.spawn('specimen0', bossPos, true);
       }
 
       for (let i = 0; i < zCap; i++) {
-        if (gen !== this.runGeneration || this.zombies.activeCount >= 18) return;
-        if (isDualBoss && this.countNonBossZombies() >= MAX_ACTIVE_ZOMBIES_CLIMAX) break;
+        if (gen !== this.runGeneration || this.zombies.activeCount >= this.effectiveMaxZombies) return;
+        if (isDualBoss && this.countNonBossZombies() >= Math.min(MAX_ACTIVE_ZOMBIES_CLIMAX, this.effectiveMaxZombies)) break;
         const sp = this.pickSafeZombieSpawn(i, 6).clone();
         await this.zombies.spawn(mut.zPool[i % mut.zPool.length], sp);
       }
 
-      if (mut.spawnWarden && this.humans.activeCount < 8) {
+      if (mut.spawnWarden && this.humans.activeCount < this.effectiveMaxHumans) {
         if (gen !== this.runGeneration) return;
         const wardenPos = this.pickSafeHumanSpawn(0, 4).clone();
         await this.humans.spawn('warden', wardenPos, false);
       }
 
       for (let i = 0; i < mut.hClasses.length; i++) {
-        if (gen !== this.runGeneration || this.humans.activeCount >= 8) return;
+        if (gen !== this.runGeneration || this.humans.activeCount >= this.effectiveMaxHumans) return;
         if (this.countNonBossHumans() >= hCap) break;
         const sp = this.pickSafeHumanSpawn(i + 1, 5).clone();
         await this.humans.spawn(mut.hClasses[i], sp, false);
@@ -3299,7 +3398,7 @@ export class AIDirector {
         mut.watchman &&
         gen === this.runGeneration &&
         this.arena.watchtowerPerches.length > 0 &&
-        this.humans.activeCount < 8 &&
+        this.humans.activeCount < this.effectiveMaxHumans &&
         this.countNonBossHumans() < hCap
       ) {
         await this.humans.spawn('watchman', this.arena.watchtowerPerches[0], true);
@@ -3333,21 +3432,29 @@ export class AIDirector {
     const pts = this.arena.supplyPoints;
     if (!pts.length) return;
 
+    const maxActiveSupplies = Math.max(3, pts.length);
+    let activeSupplies = 0;
     let spawned = 0;
-    for (let i = 0; i < this.pickups.length && spawned < count; i++) {
+    for (let i = 0; i < this.pickups.length; i++) {
       const p = this.pickups[i];
-      if (p.kind === 'supply' && !p.powerUpKind && p.collected) {
+      if (p.kind !== 'supply' || p.powerUpKind) continue;
+      if (!p.collected) {
+        activeSupplies++;
+      } else if (spawned < count && activeSupplies < maxActiveSupplies) {
         p.collected = false;
         spawned++;
+        activeSupplies++;
       }
     }
-    while (spawned < count) {
+    while (spawned < count && activeSupplies < maxActiveSupplies) {
       const pt = pts[this.waveSupplyCounter % pts.length];
       this.waveSupplyCounter++;
       this.createPickup('supply', pt, `wave_supply_${this.waveSupplyCounter}`);
       spawned++;
+      activeSupplies++;
     }
-    this.syncPickupInstances(this.elapsedSec);
+    this._pickupsDirty = true;
+    this.syncPickupInstances(this.elapsedSec, true);
   }
 
   private isClimaxActive(): boolean {
@@ -3378,16 +3485,15 @@ export class AIDirector {
 
   /**
    * Trims the farthest non-boss minions from `focusPos` during Dual-Boss Extraction / Ending Climax
-   * so active non-boss minions immediately respect MAX_ACTIVE_ZOMBIES_CLIMAX (8) and
-   * MAX_ACTIVE_HUMANS_CLIMAX (4), leaving headroom for Specimen-0 + Commander Vance (14 actors max -> <= 100 DC).
+   * so active non-boss minions immediately respect thermal preset & climax pool caps (<= 100 DC).
    */
   private enforceClimaxMinionCaps(
     focusPos: THREE.Vector3,
     maxNonBossZ = MAX_ACTIVE_ZOMBIES_CLIMAX,
     maxNonBossH = MAX_ACTIVE_HUMANS_CLIMAX
   ): void {
-    const zTarget = Math.max(0, maxNonBossZ);
-    const hTarget = Math.max(0, maxNonBossH);
+    const zTarget = Math.max(0, Math.min(maxNonBossZ, this.effectiveMaxZombies));
+    const hTarget = Math.max(0, Math.min(maxNonBossH, this.effectiveMaxHumans));
 
     while (this.countNonBossZombies() > zTarget) {
       let farthestIdx = -1;
@@ -3407,6 +3513,7 @@ export class AIDirector {
       const victim = this.zombies.agents[farthestIdx];
       victim.alive = false;
       victim.actor.alive = false;
+      victim.deathReported = true;
       victim.deathTimer = 0;
       victim.rigged.root.visible = false;
     }
@@ -3429,6 +3536,7 @@ export class AIDirector {
       const victim = this.humans.agents[farthestIdx];
       victim.alive = false;
       victim.actor.alive = false;
+      victim.deathReported = true;
       victim.deathTimer = 0;
       victim.rigged.root.visible = false;
       if (victim.laserLine) victim.laserLine.visible = false;
@@ -3538,7 +3646,7 @@ export class AIDirector {
     this.view.objectiveProgress = 0;
 
     const gen = this.runGeneration;
-    if (!this.bossSpawned && this.zombies.activeCount < 18) {
+    if (!this.bossSpawned && this.zombies.activeCount < this.effectiveMaxZombies) {
       this.bossSpawned = true;
       void this.zombies.spawn('specimen0', this.pickSafeZombieSpawn(0, 5).clone(), true).then((ag) => {
         if (gen !== this.runGeneration) return;
@@ -3548,7 +3656,7 @@ export class AIDirector {
       this.finaleSpecimenSpawned = true;
     }
 
-    if (!this.wardenSpawned && this.humans.activeCount < 8) {
+    if (!this.wardenSpawned && this.humans.activeCount < this.effectiveMaxHumans) {
       this.wardenSpawned = true;
       void this.humans.spawn('warden', this.pickSafeHumanSpawn(0, 5).clone(), false).then((ag) => {
         if (gen !== this.runGeneration) return;
@@ -3562,13 +3670,13 @@ export class AIDirector {
     if (isStory) {
       let nonBossZ = this.countNonBossZombies();
       for (let i = 0; i < 4; i++) {
-        if (nonBossZ >= MAX_ACTIVE_ZOMBIES_CLIMAX || this.zombies.activeCount + i >= 18) break;
+        if (nonBossZ >= MAX_ACTIVE_ZOMBIES_CLIMAX || this.zombies.activeCount + i >= this.effectiveMaxZombies) break;
         nonBossZ++;
         void this.zombies.spawn('sprinter', this.pickSafeZombieSpawn(i + 1, 5).clone(), true);
       }
       let nonBossH = this.countNonBossHumans();
       for (let i = 0; i < 2; i++) {
-        if (nonBossH >= MAX_ACTIVE_HUMANS_CLIMAX || this.humans.activeCount + i >= 7) break;
+        if (nonBossH >= MAX_ACTIVE_HUMANS_CLIMAX || this.humans.activeCount + i >= Math.min(7, this.effectiveMaxHumans)) break;
         nonBossH++;
         void this.humans.spawn('breacher', this.pickSafeHumanSpawn(i + 1, 5).clone(), false);
       }
@@ -3627,14 +3735,14 @@ export class AIDirector {
       );
       let nonBossZ = this.countNonBossZombies();
       for (let i = 0; i < 3; i++) {
-        if (nonBossZ >= MAX_ACTIVE_ZOMBIES_CLIMAX || this.zombies.activeCount + i >= 18) break;
+        if (nonBossZ >= MAX_ACTIVE_ZOMBIES_CLIMAX || this.zombies.activeCount + i >= this.effectiveMaxZombies) break;
         nonBossZ++;
         void this.zombies.spawn('sprinter', this.pickSafeZombieSpawn(i, 6).clone(), true);
       }
       const hWave: HumanClassId[] = ['trooper', 'breacher'];
       let nonBossH = this.countNonBossHumans();
       for (let i = 0; i < hWave.length; i++) {
-        if (nonBossH >= MAX_ACTIVE_HUMANS_CLIMAX || this.humans.activeCount + i >= 7) break;
+        if (nonBossH >= MAX_ACTIVE_HUMANS_CLIMAX || this.humans.activeCount + i >= Math.min(7, this.effectiveMaxHumans)) break;
         nonBossH++;
         void this.humans.spawn(hWave[i], this.pickSafeHumanSpawn(i, 5).clone(), false);
       }
@@ -3747,12 +3855,13 @@ export class AIDirector {
   }
 
   /**
-   * Spawns a grounded ammo or medkit pickup drop when a destructible wooden crate is smashed/shot!
+   * Spawns a grounded ammo or medkit pickup drop when a destructible wooden crate is smashed/shot,
+   * reusing our bounded transient pickup pool so smashed crates never leak slots across waves!
    */
   public spawnCrateDrop(pos: THREE.Vector3): PickupEntity {
     const kind: 'ammo' | 'medkit' = Math.random() < 0.56 ? 'ammo' : 'medkit';
-    const id = `crate_drop_${++this.crateDropCounter}`;
-    return this.createPickup(kind, pos, id);
+    this.crateDropCounter++;
+    return this.spawnEnemyDrop(kind, pos);
   }
 
   private startConvoyDistressEvent(): void {
@@ -3771,16 +3880,16 @@ export class AIDirector {
     this.audio.playFlareToss(convoyPos);
 
     this.factions.emitSound(convoyPos, 42, 1.35, 'PLAYER_IMMUNE', true);
-    if (this.humans.activeCount < 6) {
+    if (this.humans.activeCount < Math.min(6, this.effectiveMaxHumans)) {
       void this.humans.spawn('trooper', this.pickSafeHumanSpawn(0, 4).clone(), false);
-      if (this.humans.activeCount < 5) {
+      if (this.humans.activeCount < Math.min(5, this.effectiveMaxHumans - 1)) {
         void this.humans.spawn('breacher', this.pickSafeHumanSpawn(1, 4).clone(), false);
       }
     }
 
     const spawns: Promise<ZombieAgent | null>[] = [];
     for (let i = 0; i < 4; i++) {
-      if (this.zombies.activeCount + i >= 18) break;
+      if (this.zombies.activeCount + i >= this.effectiveMaxZombies) break;
       const ang = (i / 4) * Math.PI * 2 + 0.4;
       const clearPos = this.sampleClearRadialSpawn(convoyPos.x, convoyPos.z, 4.2, ang).clone();
       spawns.push(this.zombies.spawn('sprinter', clearPos, true));
@@ -3914,7 +4023,7 @@ export class AIDirector {
       this.view.activePowerUpSec = 0;
     }
 
-    // 2. Tick 25s Armory Crate respawns + collect & animate batched InstancedMesh Pickups (<= 5 DC total!)
+    // 2. Tick 25s Armory Crate respawns + collect grounded batched InstancedMesh Pickups (<= 5 DC total!)
     for (let i = 0; i < this.pickups.length; i++) {
       const p = this.pickups[i];
       if (p.collected) {
@@ -3923,6 +4032,7 @@ export class AIDirector {
           if (nextTimer <= 0) {
             p.collected = false;
             p.respawnTimer = 0;
+            this._pickupsDirty = true;
             this.vfx.spawnShockwaveRing(p.pos, 3.2, 0xf2c22e, 0.5);
           } else {
             p.respawnTimer = nextTimer;
@@ -3936,6 +4046,7 @@ export class AIDirector {
       const dy = Math.abs(p.baseY - player.position.y);
       if (dx * dx + dz * dz < 2.6 * 2.6 && dy < 2.2) {
         p.collected = true;
+        this._pickupsDirty = true;
         this._lastPickupSyncSec = -10;
         if (p.powerUpKind) {
           const puKind = p.powerUpKind;
@@ -3949,6 +4060,9 @@ export class AIDirector {
             player.onStatusToast?.('⚡ OVERDRIVE — SPEED & RELOAD SURGE!');
           } else {
             player.onStatusToast?.('🔥 2× OVERCHARGE — DOUBLE DAMAGE!');
+          }
+          if (puKind === 'max_ammo_armor') {
+            pBridge.refillGrenades?.(2, 2);
           }
 
           if (typeof this.audio.playPowerUp === 'function') {
@@ -3977,20 +4091,22 @@ export class AIDirector {
           );
         } else if (p.kind === 'supply') {
           player.grantSupplyPack();
+          pBridge.refillGrenades?.(1, 1);
           this.view.score += 100;
         } else if (p.kind === 'ammo') {
           if (p.isArmoryCrate) {
             p.respawnTimer = ARMORY_CRATE_RESPAWN_SEC;
-            // Armory Crates restore ammo AND +40 Armor Plates!
+            // Armory Crates restore ammo, +40 Armor Plates, AND Frag + Smoke grenades!
             if (typeof pBridge.grantArmorPlates === 'function') {
               pBridge.grantArmorPlates(40);
             } else {
               player.armor = Math.min(player.maxArmor, player.armor + 40);
             }
           }
+          pBridge.refillGrenades?.(1, 1);
           const toastLabel = p.isArmoryCrate
-            ? '+AMMO & +40 ARMOR PLATES · ARMORY CRATE'
-            : '+AMMO RESUPPLIED';
+            ? '+AMMO, +40 ARMOR & GRENADES · ARMORY CRATE'
+            : '+AMMO & GRENADES RESUPPLIED';
           if (typeof pBridge.grantAmmoPack === 'function') {
             pBridge.grantAmmoPack(p.isArmoryCrate ? 1.0 : 0.45, true, toastLabel);
           } else {
@@ -4219,8 +4335,8 @@ export class AIDirector {
       }
       if (this.spawnTimer <= 0) {
         this.spawnTimer = 2.4;
-        const zTarget = Math.min(18, this.sandboxTargetZombies);
-        const hTarget = Math.min(8, this.sandboxTargetHumans);
+        const zTarget = Math.min(this.effectiveMaxZombies, this.sandboxTargetZombies);
+        const hTarget = Math.min(this.effectiveMaxHumans, this.sandboxTargetHumans);
         if (this.zombies.activeCount < zTarget) {
           const zPick = SANDBOX_Z_TYPES[Math.floor(Math.random() * SANDBOX_Z_TYPES.length)];
           void this.zombies.spawn(zPick, this.pickSafeZombieSpawn(undefined, 6).clone());
@@ -4326,6 +4442,8 @@ export class AIDirector {
             'announcer_wave_clear'
           );
           player.grantSupplyPack();
+          pBridge.refillGrenades?.(1, 1);
+          this.pruneStaleLootIds();
           this.respawnBetweenWaveSupplies(2);
           const dropAnchor =
             this.arena.supplyPoints.length > 0
@@ -4337,11 +4455,17 @@ export class AIDirector {
       } else if (this.spawnTimer <= 0) {
         // Active Exfil Hold pressure during Endless Siege Exfil
         this.spawnTimer = 4.2;
-        if (this.countNonBossZombies() < MAX_ACTIVE_ZOMBIES_CLIMAX && this.zombies.activeCount < 16) {
+        if (
+          this.countNonBossZombies() < Math.min(MAX_ACTIVE_ZOMBIES_CLIMAX, this.effectiveMaxZombies) &&
+          this.zombies.activeCount < Math.min(16, this.effectiveMaxZombies)
+        ) {
           const zPick = UPLINK_Z_TYPES[Math.floor(Math.random() * UPLINK_Z_TYPES.length)];
           void this.zombies.spawn(zPick, this.pickSafeZombieSpawn(undefined, 5).clone());
         }
-        if (this.countNonBossHumans() < MAX_ACTIVE_HUMANS_CLIMAX && this.humans.activeCount < 7) {
+        if (
+          this.countNonBossHumans() < Math.min(MAX_ACTIVE_HUMANS_CLIMAX, this.effectiveMaxHumans) &&
+          this.humans.activeCount < Math.min(7, this.effectiveMaxHumans)
+        ) {
           const hPick = SANDBOX_H_TYPES[Math.floor(Math.random() * SANDBOX_H_TYPES.length)];
           void this.humans.spawn(hPick, this.pickSafeHumanSpawn(undefined, 5).clone(), false);
         }
@@ -4373,9 +4497,9 @@ export class AIDirector {
       if (this.spawnTimer <= 0 && (climaxActive || this.view.phase !== 'SCAVENGE_BREATHER')) {
         const isBlackout = this.mode === 'blackout_containment';
         this.spawnTimer = climaxActive ? 3.8 : isBlackout ? 5.2 : 6.8;
-        const zCap = climaxActive ? MAX_ACTIVE_ZOMBIES_CLIMAX : isBlackout ? 11 : 9;
-        const hCap = climaxActive ? MAX_ACTIVE_HUMANS_CLIMAX : 4;
-        if (this.countNonBossZombies() < zCap && this.zombies.activeCount < 18) {
+        const zCap = Math.min(climaxActive ? MAX_ACTIVE_ZOMBIES_CLIMAX : isBlackout ? 11 : 9, this.effectiveMaxZombies);
+        const hCap = Math.min(climaxActive ? MAX_ACTIVE_HUMANS_CLIMAX : 4, this.effectiveMaxHumans);
+        if (this.countNonBossZombies() < zCap && this.zombies.activeCount < this.effectiveMaxZombies) {
           const zTable = isBlackout
             ? BLACKOUT_Z_TYPES
             : this.view.uplinkActive
@@ -4386,7 +4510,7 @@ export class AIDirector {
             this.pickSafeZombieSpawn(undefined, 5).clone()
           );
         }
-        if (this.countNonBossHumans() < hCap && this.humans.activeCount < 8) {
+        if (this.countNonBossHumans() < hCap && this.humans.activeCount < this.effectiveMaxHumans) {
           const hTable = isBlackout ? BLACKOUT_H_TYPES : SANDBOX_H_TYPES;
           void this.humans.spawn(
             hTable[Math.floor(Math.random() * hTable.length)],
@@ -4618,7 +4742,7 @@ export class AIDirector {
     pickupBumpTex.colorSpace = THREE.NoColorSpace;
     pickupBumpTex.needsUpdate = true;
 
-    // 1. Supply Cache — Heavy chamfered Pelican/military tactical footlocker + 32-seg holo-ring (1 DC)
+    // 1. Supply Cache — Heavy chamfered Pelican/military tactical footlocker (1 DC, realistic PBR)
     const supplyGeom = buildSupplyCachePickupGeometry();
     const supplyMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -4626,8 +4750,8 @@ export class AIDirector {
       map: pickupSurfaceTex,
       bumpMap: pickupBumpTex,
       bumpScale: 0.014,
-      emissive: 0x164224,
-      emissiveIntensity: 0.34,
+      emissive: 0x102818,
+      emissiveIntensity: 0.10,
       roughness: 0.56,
       metalness: 0.32
     });
@@ -4640,9 +4764,9 @@ export class AIDirector {
       map: pickupSurfaceTex,
       bumpMap: pickupBumpTex,
       bumpScale: 0.012,
-      emissive: 0x1498b8,
-      emissiveIntensity: 0.72,
-      roughness: 0.28,
+      emissive: 0x0e5668,
+      emissiveIntensity: 0.24,
+      roughness: 0.30,
       metalness: 0.52
     });
 
@@ -4654,8 +4778,8 @@ export class AIDirector {
       map: pickupSurfaceTex,
       bumpMap: pickupBumpTex,
       bumpScale: 0.014,
-      emissive: 0x704208,
-      emissiveIntensity: 0.48,
+      emissive: 0x4a2c06,
+      emissiveIntensity: 0.16,
       roughness: 0.48,
       metalness: 0.42
     });
@@ -4668,10 +4792,10 @@ export class AIDirector {
       map: pickupSurfaceTex,
       bumpMap: pickupBumpTex,
       bumpScale: 0.015,
-      emissive: 0x9c7208,
-      emissiveIntensity: 0.64,
-      roughness: 0.42,
-      metalness: 0.44
+      emissive: 0x523b08,
+      emissiveIntensity: 0.14,
+      roughness: 0.44,
+      metalness: 0.46
     });
 
     // 5. Trauma Medkit Drop — Contoured hard-shell EMT trauma case + embossed medical cross (1 DC)
@@ -4682,9 +4806,9 @@ export class AIDirector {
       map: pickupSurfaceTex,
       bumpMap: pickupBumpTex,
       bumpScale: 0.011,
-      emissive: 0x164a2a,
-      emissiveIntensity: 0.32,
-      roughness: 0.42,
+      emissive: 0x10301c,
+      emissiveIntensity: 0.10,
+      roughness: 0.44,
       metalness: 0.18
     });
 
@@ -4708,8 +4832,8 @@ export class AIDirector {
       map: pickupSurfaceTex,
       bumpMap: pickupBumpTex,
       bumpScale: 0.01,
-      emissive: 0x1a4638,
-      emissiveIntensity: 0.22,
+      emissive: 0x14382c,
+      emissiveIntensity: 0.14,
       roughness: 0.32,
       metalness: 0.56
     });
@@ -4825,7 +4949,8 @@ export class AIDirector {
 
   private syncPickupInstances(timeSec: number, force = true): void {
     if (!this.sharedAssets) return;
-    if (!force && Math.abs(timeSec - this._lastPickupSyncSec) < 0.032) return;
+    if (!force && !this._pickupsDirty) return;
+    this._pickupsDirty = false;
     this._lastPickupSyncSec = timeSec;
 
     this._pickupCounts.supply = 0;
@@ -4836,6 +4961,8 @@ export class AIDirector {
     this._pickupCounts.intel = 0;
     this._pickupCounts.vial = 0;
 
+    // Ground ALL health/ammo/supply/intel/vial/biodrive pickups cleanly ON the surface (groundY + 0.08,
+    // deterministic static yaw — ZERO cartoon neon bobbing or spinning hover!).
     for (let i = 0; i < this.pickups.length; i++) {
       const p = this.pickups[i];
       if (p.collected) continue;
@@ -4843,11 +4970,10 @@ export class AIDirector {
       if (slot >= MAX_PICKUP_INSTANCES_PER_KIND) continue;
 
       const isPowerUp = Boolean(p.powerUpKind);
-      const bobY = p.baseY + (isPowerUp ? 0.72 : 0.55) + Math.sin(timeSec * (isPowerUp ? 4.2 : 3.0) + p.phase) * 0.14;
-      this._pickupPos.set(p.pos.x, bobY, p.pos.z);
-      this._pickupEuler.set(0, timeSec * (isPowerUp ? 3.4 : 1.8) + p.phase * 0.35, 0);
+      this._pickupPos.set(p.pos.x, p.baseY + 0.08, p.pos.z);
+      this._pickupEuler.set(0, p.phase, 0);
       this._pickupQuat.setFromEuler(this._pickupEuler);
-      this._pickupScale.setScalar(p.isArmoryCrate ? 1.28 : isPowerUp ? 1.18 : 1.0);
+      this._pickupScale.setScalar(p.isArmoryCrate ? 1.24 : isPowerUp ? 1.12 : 1.0);
       this._pickupMat.compose(this._pickupPos, this._pickupQuat, this._pickupScale);
 
       this.sharedAssets.instancedMeshes[p.kind].setMatrixAt(slot, this._pickupMat);
@@ -4874,28 +5000,74 @@ export class AIDirector {
   ): PickupEntity {
     this.getOrCreateSharedAssets();
     const baseY = this.arena.getGroundHeight(pos.x, pos.z);
-    const entity: PickupEntity = {
-      id,
-      kind,
-      pos: new THREE.Vector3(pos.x, baseY, pos.z),
-      baseY,
-      collected: false,
-      logIndex,
-      phase: this.pickups.length * 0.9
-    };
-    this.pickups.push(entity);
+
+    // Leak-free pooling: recycle an existing collected non-armory slot of matching transient kind,
+    // or recycle oldest transient drop if active count for this kind approaches MAX_PICKUP_INSTANCES_PER_KIND!
+    const isReusableKind = kind === 'ammo' || kind === 'medkit' || kind === 'supply';
+    let recycleSlot: PickupEntity | null = null;
+    let oldestTransientActive: PickupEntity | null = null;
+    let activeForKind = 0;
+
+    for (let i = 0; i < this.pickups.length; i++) {
+      const existing = this.pickups[i];
+      if (existing.kind !== kind) continue;
+      if (!existing.collected) {
+        activeForKind++;
+        if (existing.isEnemyDrop && !existing.isArmoryCrate && !oldestTransientActive) {
+          oldestTransientActive = existing;
+        }
+      } else if (isReusableKind && !existing.isArmoryCrate && !existing.powerUpKind && !recycleSlot) {
+        recycleSlot = existing;
+      }
+    }
+
+    const slotToReuse =
+      recycleSlot ?? (activeForKind >= MAX_PICKUP_INSTANCES_PER_KIND ? oldestTransientActive : null);
+
+    let entity: PickupEntity;
+    if (slotToReuse) {
+      slotToReuse.id = id;
+      slotToReuse.pos.set(pos.x, baseY, pos.z);
+      slotToReuse.baseY = baseY;
+      slotToReuse.collected = false;
+      slotToReuse.logIndex = logIndex;
+      slotToReuse.isEnemyDrop = false;
+      slotToReuse.isArmoryCrate = false;
+      slotToReuse.respawnTimer = 0;
+      slotToReuse.powerUpKind = undefined;
+      slotToReuse.phase = ((pos.x * 0.37 + pos.z * 0.53) % (Math.PI * 2));
+      entity = slotToReuse;
+    } else {
+      entity = {
+        id,
+        kind,
+        pos: new THREE.Vector3(pos.x, baseY, pos.z),
+        baseY,
+        collected: false,
+        logIndex,
+        phase: ((pos.x * 0.37 + pos.z * 0.53) % (Math.PI * 2))
+      };
+      this.pickups.push(entity);
+    }
+
+    this._pickupsDirty = true;
     this.syncPickupInstances(this.elapsedSec, true);
     return entity;
   }
 
   private clearPickups(): void {
     this.pickups.length = 0;
+    this._pickupsDirty = false;
     this._lastPickupSyncSec = -10;
+    for (let k = 0; k < PICKUP_KINDS.length; k++) {
+      this._pickupCounts[PICKUP_KINDS[k]] = 0;
+    }
     if (this.sharedAssets) {
       for (let k = 0; k < PICKUP_KINDS.length; k++) {
         const inst = this.sharedAssets.instancedMeshes[PICKUP_KINDS[k]];
         inst.count = 0;
         inst.visible = false;
+        inst.instanceMatrix.needsUpdate = true;
       }
     }
   }
@@ -4908,6 +5080,10 @@ export class AIDirector {
     this.clearAllTimers();
     this.audio.stopVoice?.();
     this.clearPickups();
+    this.lootDroppedIds.clear();
+    this.hvtAgentIds.clear();
+    this.convoySprinters.length = 0;
+    this.lastPlayerRef = null;
     if (this.convoyBeaconGroup) {
       this.scene.remove(this.convoyBeaconGroup);
       this.convoyBeaconGroup.clear();

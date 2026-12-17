@@ -89,7 +89,16 @@ export interface ZombieAgent {
   needsInitialRoam: boolean;
   animSkipAccum: number;
   animLodFlip: boolean;
+  deathReported: boolean;
+  verticalVel: number;
+  isFalling: boolean;
+  stallTimer: number;
 }
+
+const ZOMBIE_SPATIAL_CELL = 1.8;
+const ZOMBIE_SPATIAL_BUCKETS = 64;
+const ZOMBIE_MAX_GRID_AGENTS = 64;
+const ZOMBIE_FALL_GRAVITY = 18.0;
 
 /**
  * Manages the pooled Infected faction (max 18 active simultaneously per blueprint).
@@ -107,6 +116,10 @@ export class ZombieManager {
   private _physics: PhysicsWorld | null = null;
   private idCounter = 0;
   private elapsedSec = 0;
+
+  // O(N) zero-allocation spatial hash buffers for horde crowd separation
+  private readonly _gridHead = new Int16Array(ZOMBIE_SPATIAL_BUCKETS);
+  private readonly _gridNext = new Int16Array(ZOMBIE_MAX_GRID_AGENTS);
 
   // Zero-allocation scratch vectors
   private readonly _eyeFrom = new THREE.Vector3();
@@ -339,7 +352,11 @@ export class ZombieManager {
       unstickDirZ: 0,
       needsInitialRoam: true,
       animSkipAccum: 0,
-      animLodFlip: false
+      animLodFlip: false,
+      deathReported: false,
+      verticalVel: 0,
+      isFalling: false,
+      stallTimer: 0
     };
 
     const actor: CombatActor = {
@@ -370,6 +387,12 @@ export class ZombieManager {
         if (eff >= 0.25) {
           agent.meleePending = false;
           agent.pounceWindupTimer = 0;
+          if (agent.pounceActiveTimer > 0 || agent.vaultTimer > 0) {
+            agent.pounceActiveTimer = 0;
+            agent.vaultTimer = 0;
+            agent.isFalling = true;
+            agent.verticalVel = Math.min(agent.verticalVel, -1.8);
+          }
         }
       },
       takeDamage: (amount, attackerFaction, attackerName, hitPos, isHeadshot, stagger = 0, attacker) => {
@@ -415,7 +438,7 @@ export class ZombieManager {
     stagger: number,
     attacker?: CombatActor
   ): void {
-    if (!agent.alive) return;
+    if (!agent.alive || !agent.actor.alive || agent.deathReported) return;
 
     let dmg = amount;
     let isWeakspotHit = false;
@@ -495,10 +518,16 @@ export class ZombieManager {
       const heavyDur = agent.spec.id === 'brute' ? 0.24 : 0.36;
       agent.staggerTimer = Math.max(agent.staggerTimer, heavyDur);
       agent.actor.stunTimer = agent.staggerTimer;
-      // Heavy stagger (shotgun blast / melee bash) cleanly interrupts telegraphed claw windups & pounces!
+      // Heavy stagger (shotgun blast / melee bash) cleanly interrupts telegraphed claw windups & mid-air pounces!
       if (agent.spec.id !== 'brute') {
         agent.meleePending = false;
         agent.pounceWindupTimer = 0;
+        if (agent.pounceActiveTimer > 0 || agent.vaultTimer > 0) {
+          agent.pounceActiveTimer = 0;
+          agent.vaultTimer = 0;
+          agent.isFalling = true;
+          agent.verticalVel = Math.min(agent.verticalVel, -1.8);
+        }
       }
     }
 
@@ -559,12 +588,17 @@ export class ZombieManager {
       return;
     }
 
-    // Killed — play real Mixamo ground-collapse death mocap + spatial wet death rattle!
+    // Strict guard against multi-kill double-counting (shotgun pellets / re-entrant splash / AoE)
+    if (!agent.alive || agent.deathReported) return;
     agent.alive = false;
     agent.actor.alive = false;
+    agent.deathReported = true;
     agent.meleePending = false;
     agent.pounceWindupTimer = 0;
     agent.pounceActiveTimer = 0;
+    agent.vaultTimer = 0;
+    agent.chargeWindupTimer = 0;
+    agent.chargeActiveTimer = 0;
     agent.state = 'DEAD';
     agent.deathTimer = 3.4;
     agent.rigged.playAction('death', 0.12, true);
@@ -604,6 +638,9 @@ export class ZombieManager {
     this._physics = physics;
     this.elapsedSec += dt;
 
+    // Build O(N) zero-allocation spatial hash grid for non-stacking horde crowd separation
+    this.rebuildSpatialGrid();
+
     for (let i = this.agents.length - 1; i >= 0; i--) {
       const a = this.agents[i];
 
@@ -614,7 +651,15 @@ export class ZombieManager {
         }
         a.deathTimer -= dt;
         const groundY = physics.getGroundHeight(a.position.x, a.position.z);
-        a.rigged.root.position.y = THREE.MathUtils.lerp(a.rigged.root.position.y, groundY, Math.min(1, dt * 10));
+        if (a.rigged.root.position.y - groundY > 0.06) {
+          a.verticalVel = Math.max(-24, a.verticalVel - ZOMBIE_FALL_GRAVITY * dt);
+          a.rigged.root.position.y = Math.max(groundY, a.rigged.root.position.y + a.verticalVel * dt);
+          a.position.y = a.rigged.root.position.y;
+        } else {
+          a.verticalVel = 0;
+          a.rigged.root.position.y = THREE.MathUtils.lerp(a.rigged.root.position.y, groundY, Math.min(1, dt * 10));
+          a.position.y = a.rigged.root.position.y;
+        }
         if (a.rigged.isDeadAnim) {
           a.rigged.mixer.update(dt);
         } else {
@@ -752,14 +797,20 @@ export class ZombieManager {
       }
 
       if (a.staggerTimer > 0) {
+        // Cleanly terminate any mid-air pounce / vault and drop smoothly under gravity onto groundY (no mid-air freeze!)
         a.chargeWindupTimer = 0;
         a.chargeActiveTimer = 0;
         a.pounceWindupTimer = 0;
         a.pounceActiveTimer = 0;
+        a.vaultTimer = 0;
         a.unstickTimer = 0;
+        a.stallTimer = 0;
         a.lastCheckX = a.position.x;
         a.lastCheckZ = a.position.z;
         a.stuckCheckTimer = 0.55;
+        this.stepVerticalGrounding(a, dt, physics, true);
+        a.rigged.root.position.copy(a.position);
+        a.rigged.root.rotation.y = a.yaw;
         a.rigged.mixer.update(dt * 0.42);
         const staggerPulse = THREE.MathUtils.clamp(a.staggerTimer * 2.2, 0.35, 1.0);
         this.assets.applyZombieHunchPose(
@@ -1406,14 +1457,106 @@ export class ZombieManager {
         }
       } else if (!desiredMovePos) {
         a.unstickTimer = 0;
+        a.stallTimer = 0;
         a.stuckCheckTimer = 0.55;
         a.stuckAccum = 0;
         a.lastCheckX = a.position.x;
         a.lastCheckZ = a.position.z;
       }
 
-      // Parabolic vault jump arc (~1.15m lift over 0.45s) or leap-pounce arc (~0.58m lift over 0.36s).
-      // Grounded infected ALWAYS stay strictly at `groundY` (Night Stalker duck uses skeletal crouch bones — ZERO foot sink!).
+      // O(N) spatial crowd separation so infected hordes fan into menacing surrounds instead of clipping into one mesh!
+      if (a.chargeActiveTimer <= 0 && a.vaultTimer <= 0) {
+        this.applyCrowdSeparation(a, i, dt, physics);
+      }
+
+      // Measure actual horizontal progress BEFORE animation selection to fix blocked in-place running!
+      const actualSpeed = dt > 1e-4 ? Math.hypot(a.position.x - preMoveX, a.position.z - preMoveZ) / dt : 0;
+      if (
+        desiredMovePos &&
+        !directChargeMove &&
+        a.roarTimer <= 0 &&
+        a.lungeTimer <= 0 &&
+        a.chargeWindupTimer <= 0 &&
+        a.pounceWindupTimer <= 0
+      ) {
+        const minProgressSpd = Math.max(0.42, moveSpeed * 0.22);
+        if (actualSpeed < minProgressSpd) {
+          a.stallTimer += dt;
+          if (a.stallTimer >= 0.35) {
+            a.stallTimer = 0;
+            // First try vaulting low barriers if archetype supports vaulting!
+            if (
+              a.spec.canVault &&
+              a.vaultTimer <= 0 &&
+              a.vaultCooldown <= 0 &&
+              a.pounceActiveTimer <= 0 &&
+              physics.checkVaultBarrier(a.position, a.actor.radius + 0.28)
+            ) {
+              a.vaultTimer = a.vaultDuration;
+              a.vaultCooldown = 0.85;
+            } else {
+              // Trigger immediate path recompute + clean lateral sidestep around wall/barrier!
+              this.invalidateNavCache(a.id);
+              a.repathTimer = 0;
+              a.flankSign *= -1;
+              const uDestX = desiredMovePos.x - a.position.x;
+              const uDestZ = desiredMovePos.z - a.position.z;
+              const uLen = Math.hypot(uDestX, uDestZ);
+              const fx = uLen > 0.1 ? uDestX / uLen : a.forward.x;
+              const fz = uLen > 0.1 ? uDestZ / uLen : a.forward.z;
+              let px = -fz * a.flankSign;
+              let pz = fx * a.flankSign;
+              const probeRad = a.actor.radius + 0.18;
+              const sideBlocked = this.isCircleBlocked(
+                physics,
+                a.position.x + px * 1.15,
+                a.position.y,
+                a.position.z + pz * 1.15,
+                probeRad,
+                a.spec.canVault
+              );
+              const oppBlocked = this.isCircleBlocked(
+                physics,
+                a.position.x - px * 1.15,
+                a.position.y,
+                a.position.z - pz * 1.15,
+                probeRad,
+                a.spec.canVault
+              );
+              let ux = px * 0.94 + fx * 0.34;
+              let uz = pz * 0.94 + fz * 0.34;
+              if (sideBlocked && !oppBlocked) {
+                a.flankSign *= -1;
+                px = -px;
+                pz = -pz;
+                ux = px * 0.94 + fx * 0.34;
+                uz = pz * 0.94 + fz * 0.34;
+              } else if (sideBlocked && oppBlocked) {
+                // Both sides tight -> back-diagonal out cleanly!
+                ux = px * 0.72 - fx * 0.69;
+                uz = pz * 0.72 - fz * 0.69;
+              }
+              const un = Math.hypot(ux, uz) || 1;
+              a.unstickDirX = ux / un;
+              a.unstickDirZ = uz / un;
+              a.unstickTimer = 0.65;
+
+              if (a.state === 'ROAM' || a.state === 'INVESTIGATE') {
+                this.pickClearRoamPoint(a, physics, a.investigatePos, true);
+                if (a.state === 'INVESTIGATE') a.investigateTimer = 8.5;
+                else a.roamTimer = 5.5 + Math.random() * 3.0;
+              }
+            }
+          }
+        } else {
+          a.stallTimer = Math.max(0, a.stallTimer - dt * 2.0);
+        }
+      } else {
+        a.stallTimer = 0;
+      }
+
+      // Parabolic vault jump arc (~1.15m lift over 0.45s), leap-pounce arc (~0.58m lift over 0.36s),
+      // and smooth physical -18 m/s² gravity fall when dropping > 1.2m off catwalks/ledges!
       const groundY = physics.getGroundHeight(a.position.x, a.position.z);
       if (a.spec.canVault && moved && a.vaultTimer <= 0 && a.vaultCooldown <= 0 && a.pounceActiveTimer <= 0) {
         if (physics.checkVaultBarrier(a.position, a.actor.radius)) {
@@ -1424,16 +1567,17 @@ export class ZombieManager {
       if (a.pounceActiveTimer > 0) {
         const progress = 1 - a.pounceActiveTimer / 0.36;
         a.position.y = groundY + Math.sin(progress * Math.PI) * 0.58;
+        a.verticalVel = 0;
+        a.isFalling = false;
       } else if (a.vaultTimer > 0) {
         a.vaultTimer = Math.max(0, a.vaultTimer - dt);
         const progress = 1 - a.vaultTimer / a.vaultDuration;
         const parabolicLift = Math.sin(progress * Math.PI) * 1.15;
         a.position.y = groundY + parabolicLift;
+        a.verticalVel = 0;
+        a.isFalling = false;
       } else {
-        a.position.y =
-          Math.abs(groundY - a.position.y) > 1.25
-            ? groundY
-            : THREE.MathUtils.lerp(a.position.y, groundY, Math.min(1, dt * 16));
+        this.stepVerticalGrounding(a, dt, physics, false);
       }
 
       // Sync rigged visual transform & snappy animation crossfade (full 0.58s claw swings never chopped mid-air!)
@@ -1441,20 +1585,22 @@ export class ZombieManager {
       a.rigged.root.rotation.y = a.yaw;
       a.forward.set(Math.sin(a.yaw), 0, Math.cos(a.yaw));
 
-      const actualSpeed = dt > 1e-4 ? Math.hypot(a.position.x - preMoveX, a.position.z - preMoveZ) / dt : 0;
-      const wantsSprint = moved && (a.chargeActiveTimer > 0 || a.pounceActiveTimer > 0 || moveSpeed >= 5.2);
-      const nextAnim = !moved
+      const isAirMove = a.chargeActiveTimer > 0 || a.pounceActiveTimer > 0 || a.vaultTimer > 0;
+      const effectivelyMoving = moved && (isAirMove || actualSpeed >= 0.32);
+      const wantsSprint =
+        effectivelyMoving && (a.chargeActiveTimer > 0 || a.pounceActiveTimer > 0 || (moveSpeed >= 5.2 && actualSpeed >= 2.2));
+      const nextAnim = !effectivelyMoving
         ? 'idle'
         : wantsSprint
         ? a.rigged.actions.sprint
           ? 'sprint'
           : 'run'
-        : moveSpeed >= 3.2
+        : moveSpeed >= 3.2 && actualSpeed >= 1.25
         ? 'run'
         : 'walk';
       const roarJustEnded = wasRoaring && a.roarTimer <= 0;
       const busyOneShot = a.lungeTimer > 0 || a.roarTimer > 0 || a.pounceWindupTimer > 0 || a.pounceActiveTimer > 0;
-      const forceInterrupt = roarJustEnded || (moved && !busyOneShot);
+      const forceInterrupt = roarJustEnded || (effectivelyMoving && !busyOneShot);
       if (a.roarTimer <= 0 && a.lungeTimer <= 0) {
         const phaseOffset = nextAnim === 'idle' ? undefined : (a.seedPhase / (Math.PI * 2)) % 1;
         a.rigged.playAction(nextAnim, 0.08, false, forceInterrupt, phaseOffset);
@@ -1463,24 +1609,24 @@ export class ZombieManager {
         a.currentAnim = a.rigged.currentActionName;
       }
 
-      // Stride-matched animation playback speed (floor 0.35, dividing out action.timeScale so blocked zombies never sprint in place!)
+      // Stride-matched animation playback speed (zero in-place running when blocked against walls!)
       let animSpeed = 1.0;
       if (a.lungeTimer > 0 || a.roarTimer > 0 || a.pounceWindupTimer > 0) {
         animSpeed = 1.0;
       } else if (a.chargeActiveTimer > 0) {
         const baseTs = Math.max(0.5, Math.abs(a.rigged.activeAction?.timeScale ?? 1.0));
         animSpeed = THREE.MathUtils.clamp(actualSpeed / 5.4, 1.05, 1.55) / baseTs;
-      } else if (moved) {
+      } else if (effectivelyMoving) {
         const refSpeed = nextAnim === 'sprint' ? 5.6 : nextAnim === 'run' ? 3.8 : 2.6;
         const baseTs = Math.max(0.5, Math.abs(a.rigged.activeAction?.timeScale ?? 1.0));
-        const desiredEffective = THREE.MathUtils.clamp(actualSpeed / refSpeed, 0.35, 1.42);
+        const desiredEffective = THREE.MathUtils.clamp(actualSpeed / refSpeed, 0.4, 1.42);
         animSpeed = desiredEffective / baseTs;
       }
       if (!a.rigged.root.visible) {
         a.animSkipAccum = Math.min(0.2, a.animSkipAccum + dt * animSpeed);
         continue;
       }
-      let stepAnimDt = dt * animSpeed + a.animSkipAccum;
+      const stepAnimDt = dt * animSpeed + a.animSkipAccum;
       let farFromPlayer = false;
       for (let pi = 0; pi < this.factions.actors.length; pi++) {
         const pa = this.factions.actors[pi];
@@ -1522,6 +1668,101 @@ export class ZombieManager {
         flinchVal,
         a.hitFlinchSign,
         pounceVisualPhase
+      );
+    }
+  }
+
+  private stepVerticalGrounding(a: ZombieAgent, dt: number, physics: PhysicsWorld, forceDropIfAirborne: boolean): void {
+    const groundY = physics.getGroundHeight(a.position.x, a.position.z);
+    const dropHeight = a.position.y - groundY;
+    const dropThreshold = forceDropIfAirborne ? 0.04 : 1.2;
+    if (dropHeight > dropThreshold || a.isFalling) {
+      a.isFalling = true;
+      a.verticalVel = Math.max(-24, a.verticalVel - ZOMBIE_FALL_GRAVITY * dt);
+      a.position.y += a.verticalVel * dt;
+      if (a.position.y <= groundY) {
+        a.position.y = groundY;
+        a.verticalVel = 0;
+        a.isFalling = false;
+      }
+    } else if (groundY - a.position.y > 1.2) {
+      a.position.y = Math.min(groundY, a.position.y + Math.max(0.55, dt * 8.5));
+      a.verticalVel = 0;
+      a.isFalling = false;
+    } else {
+      a.position.y = THREE.MathUtils.lerp(a.position.y, groundY, Math.min(1, dt * 16));
+      a.verticalVel = 0;
+      a.isFalling = false;
+    }
+  }
+
+  private hashCell(cx: number, cz: number): number {
+    return (((cx * 73856093) ^ (cz * 19349663)) & 0x7fffffff) % ZOMBIE_SPATIAL_BUCKETS;
+  }
+
+  private rebuildSpatialGrid(): void {
+    this._gridHead.fill(-1);
+    const count = Math.min(this.agents.length, ZOMBIE_MAX_GRID_AGENTS);
+    for (let i = 0; i < count; i++) {
+      const a = this.agents[i];
+      if (!a.alive) {
+        this._gridNext[i] = -1;
+        continue;
+      }
+      const cx = Math.floor(a.position.x / ZOMBIE_SPATIAL_CELL);
+      const cz = Math.floor(a.position.z / ZOMBIE_SPATIAL_CELL);
+      const h = this.hashCell(cx, cz);
+      this._gridNext[i] = this._gridHead[h];
+      this._gridHead[h] = i;
+    }
+  }
+
+  private applyCrowdSeparation(a: ZombieAgent, agentIdx: number, dt: number, physics: PhysicsWorld): void {
+    if (agentIdx >= ZOMBIE_MAX_GRID_AGENTS) return;
+    const baseCx = Math.floor(a.position.x / ZOMBIE_SPATIAL_CELL);
+    const baseCz = Math.floor(a.position.z / ZOMBIE_SPATIAL_CELL);
+    let pushX = 0;
+    let pushZ = 0;
+
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oz = -1; oz <= 1; oz++) {
+        let j = this._gridHead[this.hashCell(baseCx + ox, baseCz + oz)];
+        while (j >= 0) {
+          if (j !== agentIdx) {
+            const other = this.agents[j];
+            if (other && other.alive && Math.abs(other.position.y - a.position.y) < 1.8) {
+              const dx = a.position.x - other.position.x;
+              const dz = a.position.z - other.position.z;
+              const minSep = a.actor.radius + other.actor.radius + 0.16;
+              const dSq = dx * dx + dz * dz;
+              if (dSq < minSep * minSep) {
+                const d = Math.sqrt(dSq);
+                if (d > 0.001) {
+                  const overlap = (minSep - d) / minSep;
+                  pushX += (dx / d) * overlap;
+                  pushZ += (dz / d) * overlap;
+                } else {
+                  const angle = (agentIdx * 2.39996) % (Math.PI * 2);
+                  pushX += Math.cos(angle) * 0.55;
+                  pushZ += Math.sin(angle) * 0.55;
+                }
+              }
+            }
+          }
+          j = this._gridNext[j];
+        }
+      }
+    }
+
+    const pLen = Math.hypot(pushX, pushZ);
+    if (pLen > 0.01) {
+      const capSpd = Math.min(2.5, pLen * 3.6);
+      physics.resolveCircleMovement(
+        a.position,
+        (pushX / pLen) * capSpd * dt,
+        (pushZ / pLen) * capSpd * dt,
+        a.actor.radius,
+        false
       );
     }
   }
@@ -2008,9 +2249,13 @@ export class ZombieManager {
 
       this._eyeTo.set(cand.position.x, cand.position.y + 1.35, cand.position.z);
       // Smoke / Bio-Chem shroud breaks sightlines beyond point-blank range (3.2m)
+      const smokePhys = physics as PhysicsWorld & {
+        isSegmentBlockedBySmoke?: (from: THREE.Vector3, to: THREE.Vector3) => boolean;
+      };
       if (
         dSq > 3.2 * 3.2 &&
-        (this.factions.isPointInSmokeOrShroud(cand.position) ||
+        (smokePhys.isSegmentBlockedBySmoke?.(this._eyeFrom, this._eyeTo) ||
+          this.factions.isPointInSmokeOrShroud(cand.position) ||
           this.factions.segmentIntersectsSmokeOrShroud(this._eyeFrom, this._eyeTo))
       ) {
         continue;
@@ -2044,9 +2289,13 @@ export class ZombieManager {
         const tdz = a.targetActor.position.z - a.position.z;
         const tDistSq = tdx * tdx + tdz * tdz;
         this._eyeTo.set(a.targetActor.position.x, a.targetActor.position.y + 1.35, a.targetActor.position.z);
+        const smokePhys = physics as PhysicsWorld & {
+          isSegmentBlockedBySmoke?: (from: THREE.Vector3, to: THREE.Vector3) => boolean;
+        };
         const smokeBlocked =
           tDistSq > 3.2 * 3.2 &&
-          (this.factions.isPointInSmokeOrShroud(a.targetActor.position) ||
+          (Boolean(smokePhys.isSegmentBlockedBySmoke?.(this._eyeFrom, this._eyeTo)) ||
+            this.factions.isPointInSmokeOrShroud(a.targetActor.position) ||
             this.factions.segmentIntersectsSmokeOrShroud(this._eyeFrom, this._eyeTo));
         a.hasTargetLos =
           tDistSq <= rangeSq && !smokeBlocked && physics.hasLineOfSight(this._eyeFrom, this._eyeTo);

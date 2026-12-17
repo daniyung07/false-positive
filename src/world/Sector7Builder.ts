@@ -11,9 +11,8 @@ import {
   buildFramedMilitaryCrateGeometry,
   buildJerseyBarrierGeometry,
   buildRibbedSteelDrumGeometry,
-  createOrganicPuddleTexture,
-  createPuddleRippleNormalTexture,
-  createVehicleMetalNormalTexture
+  createVehicleMetalNormalTexture,
+  extractCachedPropMesh
 } from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import {
@@ -494,9 +493,10 @@ export function buildSector7Arena(
       normalMap: asphaltTex.nor,
       armMap: asphaltTex.arm,
       aoMapIntensity: 0.72,
-      roughness: 0.82,
-      metalness: 0.14,
-      color: 0x86909a,
+      roughness: 0.78,
+      metalness: 0.12,
+      color: 0xaab4be,
+      wetPuddles: true,
       useNodeMaterials
     })
   );
@@ -507,9 +507,9 @@ export function buildSector7Arena(
       normalMap: gravelTex.nor,
       armMap: gravelTex.arm,
       aoMapIntensity: 0.7,
-      roughness: 0.94,
-      metalness: 0.08,
-      color: 0x8d8478,
+      roughness: 0.92,
+      metalness: 0.06,
+      color: 0xb0a698,
       useNodeMaterials
     })
   );
@@ -519,10 +519,10 @@ export function buildSector7Arena(
       map: plasterStainedTex.diff,
       normalMap: plasterStainedTex.nor,
       armMap: concreteTex.arm,
-      aoMapIntensity: 0.76,
-      roughness: 0.86,
-      metalness: 0.10,
-      color: 0x989ea4,
+      aoMapIntensity: 0.74,
+      roughness: 0.84,
+      metalness: 0.08,
+      color: 0xbec4ca,
       useNodeMaterials
     })
   );
@@ -536,9 +536,9 @@ export function buildSector7Arena(
         metalnessMap: brickTex.arm,
         aoMap: brickTex.arm,
         aoMapIntensity: 0.72,
-        roughness: 0.88,
-        metalness: 0.1,
-        color: 0xb89c8c
+        roughness: 0.86,
+        metalness: 0.08,
+        color: 0xc8aea0
       },
       useNodeMaterials
     )
@@ -553,9 +553,9 @@ export function buildSector7Arena(
         metalnessMap: corrugatedTex.arm,
         aoMap: corrugatedTex.arm,
         aoMapIntensity: 0.72,
-        roughness: 0.72,
-        metalness: 0.65,
-        color: 0x9aa4ad
+        roughness: 0.66,
+        metalness: 0.38,
+        color: 0xb6c0c8
       },
       useNodeMaterials
     )
@@ -569,8 +569,8 @@ export function buildSector7Arena(
       normalScale: new THREE.Vector2(1.25, 1.25),
       armMap: corrugatedTex.arm,
       aoMapIntensity: 0.68,
-      roughness: 0.68,
-      metalness: 0.48,
+      roughness: 0.64,
+      metalness: 0.42,
       color: 0xf4eee8,
       useNodeMaterials
     })
@@ -581,10 +581,10 @@ export function buildSector7Arena(
       map: rustTex.diff,
       normalMap: rustTex.nor,
       armMap: rustTex.arm,
-      aoMapIntensity: 0.72,
-      roughness: 0.82,
-      metalness: 0.62,
-      color: 0xc29e88,
+      aoMapIntensity: 0.70,
+      roughness: 0.76,
+      metalness: 0.44,
+      color: 0xd0ae98,
       useNodeMaterials
     })
   );
@@ -594,10 +594,10 @@ export function buildSector7Arena(
       map: steelPlateTex.diff,
       normalMap: steelPlateTex.nor,
       armMap: steelPlateTex.arm,
-      aoMapIntensity: 0.78,
-      roughness: 0.48,
-      metalness: 0.78,
-      color: 0x737f88,
+      aoMapIntensity: 0.72,
+      roughness: 0.46,
+      metalness: 0.44,
+      color: 0xd4dce4,
       useNodeMaterials
     })
   );
@@ -608,15 +608,16 @@ export function buildSector7Arena(
       normalMap: woodTex.nor,
       armMap: woodTex.arm,
       aoMapIntensity: 0.7,
-      roughness: 0.9,
+      roughness: 0.88,
       metalness: 0.08,
-      color: 0xa0886d,
+      color: 0xb69c80,
       useNodeMaterials
     })
   );
 
   // =========================================================================
   // 1. Main 160m x 120m Yard Asphalt Ground (1 DC, registered to BVH + NavMesh)
+  // Real-time shader wet puddles & concentric rain ripples run inside asphaltMat (0 extra DC!).
   // =========================================================================
   const groundGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(164, 124)));
   groundGeom.rotateX(-Math.PI / 2);
@@ -627,49 +628,6 @@ export function buildSector7Arena(
   group.add(groundMesh);
   physics.registerBVHMesh(groundMesh);
   navMeshes.push(groundMesh);
-
-  // 1b. Organic Feathered Dielectric Wet Reflective Rain Puddles on open asphalt (1 DC, polygonOffset!)
-  const puddleTex = trackTex(createOrganicPuddleTexture('rain'));
-  const puddleRippleNor = trackTex(createPuddleRippleNormalTexture());
-  const puddleMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      map: puddleTex,
-      normalMap: puddleRippleNor,
-      normalScale: new THREE.Vector2(0.22, 0.22),
-      color: 0xa2b6c6,
-      roughness: 0.13,
-      metalness: 0.03,
-      envMapIntensity: 0.72,
-      transparent: true,
-      opacity: 0.80,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2
-    })
-  );
-  // Every puddle sits strictly on open asphalt lanes BETWEEN gravel railbeds & OUTSIDE the concrete helipad!
-  const puddleCoords: Array<[number, number, number, number]> = [
-    [-48, -9.0, 3.6, 2.0], [-34, 10.4, 3.8, 1.8], [-20, -9.2, 3.4, 1.8], [-12, 1.0, 3.8, 2.0],
-    [4, -9.0, 3.6, 1.9], [14, 10.5, 4.0, 1.8], [24, -9.0, 3.4, 1.8], [36, 1.0, 3.8, 2.0],
-    [46, 20.5, 3.8, 2.1], [56, 22.0, 4.2, 2.2], [-4, 20.5, 3.9, 2.1], [18, 26.5, 4.2, 2.2],
-    [-26, -22.0, 4.0, 2.3], [62, -25.0, 3.8, 2.1]
-  ];
-  const puddleParts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < puddleCoords.length; i++) {
-    const [px, pz, sx, sz] = puddleCoords[i];
-    const pg = new THREE.PlaneGeometry(sx * 2.25, sz * 2.25);
-    pg.rotateX(-Math.PI / 2);
-    pg.rotateY(i * 0.92);
-    pg.translate(px, 0.012, pz);
-    puddleParts.push(pg);
-  }
-  const puddlesMesh = new THREE.Mesh(
-    trackGeom(mergeAndDispose(puddleParts, { ensureUv1: false })),
-    puddleMat
-  );
-  puddlesMesh.receiveShadow = true;
-  group.add(puddlesMesh);
 
   // Zone highlight markers for Minimap (both legacy minimapRects & dynamic minimapFeatures)
   const addMinimapRect = (rect: MinimapRect, label?: string) => {
@@ -760,7 +718,7 @@ export function buildSector7Arena(
       stroke: 'rgba(145, 160, 170, 0.25)',
       lineWidth: 1
     });
-    for (let sx = -62; sx <= railEndX - 0.8; sx += 2.2) {
+    for (let sx = -62; sx <= railEndX - 0.8; sx += 0.85) {
       sleeperPositions.push([sx, rz]);
     }
   }
@@ -768,7 +726,7 @@ export function buildSector7Arena(
   gravelParts.push(makePositionedBox(36, 0.08, 3.4, 58, 0.04, -19));
   steelParts.push(makePositionedBox(36, 0.12, 0.14, 58, 0.14, -19.75));
   steelParts.push(makePositionedBox(36, 0.12, 0.14, 58, 0.14, -18.25));
-  for (let sx = 42; sx <= 74; sx += 2.2) {
+  for (let sx = 42; sx <= 74; sx += 0.85) {
     sleeperPositions.push([sx, -19]);
   }
   minimapFeatures.push({
@@ -1273,18 +1231,27 @@ export function buildSector7Arena(
     [40, -14, -0.55]
   ];
   const vehicleMetalNor = trackTex(createVehicleMetalNormalTexture());
-  const humveeMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      vertexColors: true,
-      normalMap: vehicleMetalNor,
-      normalScale: new THREE.Vector2(0.35, 0.35),
-      roughness: 0.66,
-      metalness: 0.22
-    })
-  );
+  const glbHumvee = extractCachedPropMesh(assets, 'assets/models/props/humvee_m1009.glb', {
+    targetDepthZ: 4.85,
+    offsetY: 0,
+    rotY: Math.PI,
+    roughnessFloor: 0.52,
+    metalnessCap: 0.35
+  });
+  const humveeMat = glbHumvee
+    ? trackMat(glbHumvee.material)
+    : trackMat(
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          vertexColors: true,
+          normalMap: vehicleMetalNor,
+          normalScale: new THREE.Vector2(0.35, 0.35),
+          roughness: 0.66,
+          metalness: 0.22
+        })
+      );
   const humveeInst = new THREE.InstancedMesh(
-    trackGeom(buildArmoredHumveeGeometry()),
+    trackGeom(glbHumvee ? glbHumvee.geometry : buildArmoredHumveeGeometry()),
     humveeMat,
     vehicleSpecs.length
   );
@@ -1334,6 +1301,64 @@ export function buildSector7Arena(
   humveeInst.instanceMatrix.needsUpdate = true;
   humveeInst.computeBoundingSphere();
   group.add(humveeInst);
+
+  // =========================================================================
+  // ABANDONED DRAPED CIVILIAN CARS (3 instances along outer yard / parking bays, 1 DC + OBB colliders!)
+  // =========================================================================
+  const glbCoveredCar = extractCachedPropMesh(assets, 'assets/models/props/covered_car.glb', {
+    targetDepthZ: 4.45,
+    offsetY: 0,
+    trackGeom,
+    trackMat,
+    roughnessFloor: 0.62,
+    metalnessCap: 0.22
+  });
+  if (glbCoveredCar) {
+    const coveredCarSpecs: Array<[number, number, number]> = [
+      [-58, 34, 0.16],   // SW outer staging parking bay
+      [-56, -34, -0.22], // NW outer yard parking bay (14m clear of depot/spawns)
+      [58, 32, -0.28]    // SE outer perimeter parking lot
+    ];
+    const coveredCarInst = new THREE.InstancedMesh(
+      glbCoveredCar.geometry,
+      glbCoveredCar.material,
+      coveredCarSpecs.length
+    );
+    coveredCarInst.name = 'Sector7_CoveredCarsGLB';
+    coveredCarInst.castShadow = true;
+    coveredCarInst.receiveShadow = true;
+    for (let i = 0; i < coveredCarSpecs.length; i++) {
+      const [cx, cz, cry] = coveredCarSpecs[i];
+      dummy.position.set(cx, 0, cz);
+      dummy.rotation.set(0, cry, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      coveredCarInst.setMatrixAt(i, dummy.matrix);
+
+      // Exact rotated OBB collider + BVH/NavMesh proxy matching covered_car.glb (1.83m x 1.44m x 4.45m)
+      registerStaticCollider({ cx, cy: 0.72, cz, hx: 0.96, hy: 0.72, hz: 2.26, yaw: cry }, 'barrier');
+      humveeProxyParts.push(makePositionedBox(1.92, 1.44, 4.52, cx, 0.72, cz, cry));
+
+      const cosY = Math.cos(cry);
+      const sinY = Math.sin(cry);
+      const sideOff = 1.6;
+      coverNodes.push(
+        {
+          position: new THREE.Vector3(cx + cosY * sideOff, 0, cz - sinY * sideOff),
+          normal: new THREE.Vector3(cosY, 0, -sinY),
+          isWaistHigh: false
+        },
+        {
+          position: new THREE.Vector3(cx - cosY * sideOff, 0, cz + sinY * sideOff),
+          normal: new THREE.Vector3(-cosY, 0, sinY),
+          isWaistHigh: false
+        }
+      );
+    }
+    coveredCarInst.instanceMatrix.needsUpdate = true;
+    coveredCarInst.computeBoundingSphere();
+    group.add(coveredCarInst);
+  }
 
   const hazardMesh = new THREE.Mesh(trackGeom(mergeAndDispose(hazardParts, { ensureUv1: false })), amberHazardMat);
   group.add(hazardMesh);
@@ -1449,8 +1474,17 @@ export function buildSector7Arena(
     [-8, 25, 0.2], [16, 22, 0], [36, 25, -0.22], [16, 33, 0],
     [43, -9, Math.PI / 2], [43, 5, Math.PI / 2], [48, -14, 0.15], [48, 12, -0.15]
   ];
-  const barrierGeom = trackGeom(buildJerseyBarrierGeometry(3.4));
-  const barriersInst = new THREE.InstancedMesh(barrierGeom, concreteMat, barrierSpecs.length);
+  const glbBarrier = extractCachedPropMesh(assets, 'assets/models/props/concrete_barrier.glb', {
+    targetWidthX: 3.4,
+    targetHeightY: 1.12,
+    targetDepthZ: 0.82,
+    offsetY: 0,
+    roughnessFloor: 0.72,
+    metalnessCap: 0.15
+  });
+  const barrierGeom = trackGeom(glbBarrier ? glbBarrier.geometry : buildJerseyBarrierGeometry(3.4));
+  const barrierMat = glbBarrier ? trackMat(glbBarrier.material) : concreteMat;
+  const barriersInst = new THREE.InstancedMesh(barrierGeom, barrierMat, barrierSpecs.length);
   barriersInst.castShadow = true;
   barriersInst.receiveShadow = true;
 
@@ -1535,7 +1569,12 @@ export function buildSector7Arena(
   barriersInst.computeBoundingSphere();
   stripeInst.instanceMatrix.needsUpdate = true;
   stripeInst.computeBoundingSphere();
-  group.add(barriersInst, stripeInst);
+  if (glbBarrier) {
+    // Real Poly Haven barrier has weathered concrete relief & lift loops — skip boxy stripe overlay to save 1 DC
+    group.add(barriersInst);
+  } else {
+    group.add(barriersInst, stripeInst);
+  }
 
   const barriersCollisionProxy = new THREE.Mesh(
     mergeAndDispose(barrierProxyParts, { ensureUv1: false, nonIndexed: true })
@@ -1553,8 +1592,17 @@ export function buildSector7Arena(
     [-55, -12], [-54, -11.2], [-30, -25], [-12, -31], [11, -33],
     [-25, -8], [4, -9], [18, 9], [-8, 18], [28, 30], [44, 15], [52, -17]
   ];
-  const barrelGeom = trackGeom(buildRibbedSteelDrumGeometry(0.37, 1.05));
-  const barrelInst = new THREE.InstancedMesh(barrelGeom, rustSteelMat, barrelCoords.length);
+  const glbBarrel = extractCachedPropMesh(assets, 'assets/models/props/oil_barrel.glb', {
+    targetWidthX: 0.74,
+    targetHeightY: 1.05,
+    targetDepthZ: 0.74,
+    offsetY: -0.525,
+    roughnessFloor: 0.45,
+    metalnessCap: 0.48
+  });
+  const barrelGeom = trackGeom(glbBarrel ? glbBarrel.geometry : buildRibbedSteelDrumGeometry(0.37, 1.05));
+  const barrelMat = glbBarrel ? trackMat(glbBarrel.material) : rustSteelMat;
+  const barrelInst = new THREE.InstancedMesh(barrelGeom, barrelMat, barrelCoords.length);
   barrelInst.castShadow = false;
   barrelInst.receiveShadow = true;
 
@@ -1575,7 +1623,7 @@ export function buildSector7Arena(
     barrelInst.setMatrixAt(i, dummy.matrix);
     // Bold red volatile drums so players recognize shootable explosive hazards immediately
     const isBurning = fireBarrelSlotByBarrelIndex.has(i);
-    barrelInst.setColorAt(i, _sColor.setHex(isBurning ? 0xc63222 : 0xa82c22));
+    barrelInst.setColorAt(i, _sColor.setHex(isBurning ? 0xd43624 : 0xb82e22));
 
     const colliderIndex = registerStaticCollider({
       cx: x,
@@ -1631,8 +1679,17 @@ export function buildSector7Arena(
     [-10, -10, 0.2], [16, -9, -0.1], [-16, 10, 0.4], [14, 38, 0],
     [30, 34, 0.25], [43.8, -1.0, 0.12], [50.2, 8.8, -0.15]
   ];
-  const crateGeom = trackGeom(buildFramedMilitaryCrateGeometry(1.45, 1.05, 1.15));
-  const crateInst = new THREE.InstancedMesh(crateGeom, woodMat, crateCoords.length);
+  const glbCrate = extractCachedPropMesh(assets, 'assets/models/props/military_crate.glb', {
+    targetWidthX: 1.45,
+    targetHeightY: 1.05,
+    targetDepthZ: 1.15,
+    offsetY: -0.525,
+    roughnessFloor: 0.65,
+    metalnessCap: 0.22
+  });
+  const crateGeom = trackGeom(glbCrate ? glbCrate.geometry : buildFramedMilitaryCrateGeometry(1.45, 1.05, 1.15));
+  const crateMat = glbCrate ? trackMat(glbCrate.material) : woodMat;
+  const crateInst = new THREE.InstancedMesh(crateGeom, crateMat, crateCoords.length);
   crateInst.castShadow = true;
   crateInst.receiveShadow = true;
   for (let i = 0; i < crateCoords.length; i++) {
@@ -1692,6 +1749,59 @@ export function buildSector7Arena(
   crateInst.computeBoundingSphere();
   group.add(crateInst);
 
+  // =========================================================================
+  // EN2500 FIELD GENERATORS (2 instances near floodlight towers / checkpoint, 1 DC + OBB colliders!)
+  // =========================================================================
+  const glbGenerator = extractCachedPropMesh(assets, 'assets/models/props/generator.glb', {
+    targetWidthX: 1.25,
+    offsetY: 0,
+    trackGeom,
+    trackMat,
+    roughnessFloor: 0.45,
+    metalnessCap: 0.48
+  });
+  if (glbGenerator) {
+    const generatorSpecs: Array<[number, number, number]> = [
+      [-42.1, -18.2, 0.24], // Beside West Checkpoint floodlight tower (-44, -18)
+      [30.2, 25.4, -0.35]   // Beside Yellow Outpost floodlight tower (32, 24)
+    ];
+    const generatorInst = new THREE.InstancedMesh(
+      glbGenerator.geometry,
+      glbGenerator.material,
+      generatorSpecs.length
+    );
+    generatorInst.name = 'Sector7_FieldGeneratorsGLB';
+    generatorInst.castShadow = false;
+    generatorInst.receiveShadow = true;
+    const genBvhParts: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < generatorSpecs.length; i++) {
+      const [gx, gz, gry] = generatorSpecs[i];
+      dummy.position.set(gx, 0, gz);
+      dummy.rotation.set(0, gry, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      generatorInst.setMatrixAt(i, dummy.matrix);
+
+      registerStaticCollider(
+        { cx: gx, cy: 0.45, cz: gz, hx: 0.65, hy: 0.45, hz: 0.46, yaw: gry, isWaistHigh: true },
+        'barrier'
+      );
+      genBvhParts.push(makePositionedBox(1.3, 0.9, 0.92, gx, 0.45, gz, gry));
+      propsNavParts.push(makePositionedBox(1.36, 0.94, 0.98, gx, 0.47, gz, gry));
+    }
+    generatorInst.instanceMatrix.needsUpdate = true;
+    generatorInst.computeBoundingSphere();
+    group.add(generatorInst);
+
+    const genBvhProxy = new THREE.Mesh(
+      mergeAndDispose(genBvhParts, { ensureUv1: false, nonIndexed: true })
+    );
+    genBvhProxy.name = 'Sector7_GeneratorCollisionProxy';
+    genBvhProxy.updateMatrixWorld(true);
+    physics.registerBVHMesh(genBvhProxy);
+    orphanProxyMeshes.push(genBvhProxy);
+  }
+
   const propsNavProxy = new THREE.Mesh(
     mergeAndDispose(propsNavParts, { ensureUv1: false, nonIndexed: true })
   );
@@ -1738,7 +1848,9 @@ export function buildSector7Arena(
       makeDiagonalStrut(lx, 8.2, lz, lx - 0.85, 9.15, lz, 0.08),
       makeDiagonalStrut(lx, 8.2, lz, lx + 0.85, 9.15, lz, 0.08)
     );
-    registerStaticCollider({ cx: lx, cy: 4.6, cz: lz, hx: 0.48, hy: 4.6, hz: 0.48 });
+    // Stacked colliders: concrete anchor plinth (y = 0..0.55m) + slim tapered steel mast (y = 0.55..9.2m)
+    registerStaticCollider({ cx: lx, cy: 0.275, cz: lz, hx: 0.48, hy: 0.275, hz: 0.48 });
+    registerStaticCollider({ cx: lx, cy: 4.875, cz: lz, hx: 0.22, hy: 4.325, hz: 0.22 });
 
     dummy.position.set(lx, 9.05, lz);
     dummy.rotation.set(0, 0, 0);
@@ -2289,7 +2401,7 @@ export function buildSector7Arena(
   navMeshes.push(concreteMesh);
 
   const roofMesh = new THREE.Mesh(trackGeom(mergeAndDispose(roofParts)), corrugatedCutawayMat);
-  roofMesh.castShadow = false;
+  roofMesh.castShadow = true;
   roofMesh.receiveShadow = true;
   roofMesh.name = 'Sector7_CutawayRoofs';
   roofMesh.updateMatrixWorld(true);
@@ -2706,7 +2818,12 @@ export function buildSector7Arena(
     }
     ownedTextures.length = 0;
 
-    interactiveIndicatorsInst.dispose();
+    group.traverse((child) => {
+      if ((child as THREE.InstancedMesh).isInstancedMesh) {
+        (child as THREE.InstancedMesh).dispose();
+      }
+    });
+    group.removeFromParent();
     group.clear();
   };
 

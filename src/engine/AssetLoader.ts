@@ -78,9 +78,9 @@ const MODEL_GROUND_OFFSETS: Record<string, number> = {
   'boss_specimen0.glb': 0.045
 };
 
-/** Default 1:1 world-meter RightHand socket transform aligning rifle/shotgun pistol grip in palm & foregrip in LeftHand */
-const FIREARM_SOCKET_POS = new THREE.Vector3(0.048, 0.124, 0.014);
-const FIREARM_SOCKET_ROT = new THREE.Euler(-1.44, -0.04, -1.62, 'XYZ');
+/** Default 1:1 world-meter RightHand socket transform aligning rifle/shotgun pistol grip in palm & foregrip in LeftHand (level horizontal barrel, zero sky-aim!) */
+const FIREARM_SOCKET_POS = new THREE.Vector3(0.048, 0.118, 0.014);
+const FIREARM_SOCKET_ROT = new THREE.Euler(-1.56, -0.02, -1.58, 'XYZ');
 
 /** Clean 1:1 world-meter RightHand socket offset for pistols (Glock-17 / 9mm Tactical) */
 const GLOCK_SOCKET_POS = new THREE.Vector3(0.048, 0.072, 0.008);
@@ -91,7 +91,7 @@ const CROWBAR_SOCKET_ROT = new THREE.Euler(-1.12, -0.06, -1.62, 'XYZ');
 
 /** Right firing-notch pistol offset for Ballistic Shield Enforcer (clears shield edge & viewport glass cleanly) */
 const SHIELD_GLOCK_SOCKET_POS = new THREE.Vector3(0.075, 0.125, 0.019);
-const SHIELD_GLOCK_SOCKET_ROT = new THREE.Euler(-1.127, 0.104, -1.742, 'XYZ');
+const SHIELD_GLOCK_SOCKET_ROT = new THREE.Euler(-1.38, 0.06, -1.64, 'XYZ');
 
 /** Meter-scale LeftHand palm grip offset for Leo's Compound Bow (upright alignment solved dynamically in actor space) */
 const BOW_GRIP_LOCAL_POS = new THREE.Vector3(0.014, 0.072, 0.018);
@@ -163,6 +163,10 @@ export interface TacticalLocomotionPose {
   offHandIKWeight?: number;
   /** Compound bow draw tension [0..1] for RightHand bowstring nock IK */
   bowDrawWeight?: number;
+  /** Smooth 0..1 weapon holster/back-sling tuck blend (1 = stowed on Spine2 back for +22% speed 2-arm sprint) */
+  holsterBlend?: number;
+  /** 0..1 overhand Frag/Smoke grenade throw animation progress */
+  grenadeThrowProgress?: number;
 }
 
 export interface PreAimQuatCache {
@@ -956,6 +960,7 @@ export class AssetLoader {
   private gltfCache = new Map<string, GLTF>();
   private gltfPending = new Map<string, Promise<GLTF>>();
   private gltfUrlByObj = new WeakMap<GLTF, string>();
+  private actorMixerMap = new WeakMap<THREE.Object3D, THREE.AnimationMixer>();
   private optionalMissingUrls = new Set<string>();
   private sharedAnimClips = new Map<string, THREE.AnimationClip>();
   private sharedAnimPromise: Promise<Map<string, THREE.AnimationClip>> | null = null;
@@ -1936,16 +1941,64 @@ export class AssetLoader {
     return wrapper;
   }
 
+  private sharedModelsPreloaded = false;
+
+  public async preloadSharedModels(): Promise<void> {
+    if (this.sharedModelsPreloaded) return;
+    this.sharedModelsPreloaded = true;
+    const sharedPaths = [
+      // Real free-license 3D weapons (Poly Haven CC0 / BlenderKit Free, normalized +Z forward, 1-2 DC)
+      'assets/models/weapons/m4a1.glb',
+      'assets/models/weapons/benelli_m4.glb',
+      'assets/models/weapons/mp5a3.glb',
+      'assets/models/weapons/vector_45.glb',
+      'assets/models/weapons/remington_700.glb',
+      'assets/models/weapons/glock17_sup.glb',
+      'assets/models/weapons/tactical_pistol.glb',
+      'assets/models/weapons/compound_bow.glb',
+      'assets/models/weapons/barbed_crowbar.glb',
+      'assets/models/weapons/purge_shield.glb',
+      'assets/models/weapons/frag_grenade.glb',
+      'assets/models/weapons/smoke_grenade.glb',
+      // Shared ruined skyline buildings & common arena cover/destructibles
+      'assets/models/props/skyline_bldg_1.glb',
+      'assets/models/props/skyline_bldg_2.glb',
+      'assets/models/props/concrete_barrier.glb',
+      'assets/models/props/oil_barrel.glb',
+      'assets/models/props/military_crate.glb'
+    ];
+    await Promise.all(sharedPaths.map((p) => this.tryLoadOptionalGLTF(p)));
+  }
+
   public async preloadArenaSetpieces(arenaId: string): Promise<void> {
     const paths = ['assets/models/uh60_blackhawk.glb'];
     if (arenaId === 'ward5') {
-      paths.push('assets/models/ward5_setpieces.glb');
+      paths.push(
+        'assets/models/ward5_setpieces.glb',
+        'assets/models/props/hospital_bed.glb',
+        'assets/models/props/ambulance_van.glb',
+        'assets/models/props/medical_trolley.glb',
+        'assets/models/props/wheelchair.glb',
+        'assets/models/props/medical_box.glb'
+      );
     } else if (arenaId === 'sector7') {
-      paths.push('assets/models/sector7_car07.glb');
+      paths.push(
+        'assets/models/sector7_car07.glb',
+        'assets/models/props/humvee_m1009.glb',
+        'assets/models/props/covered_car.glb',
+        'assets/models/props/generator.glb',
+        'assets/models/props/ammo_box.glb'
+      );
     } else if (arenaId === 'sektor9') {
-      paths.push('assets/models/sektor9_coldvault.glb');
+      paths.push(
+        'assets/models/sektor9_coldvault.glb',
+        'assets/models/props/shipping_container.glb',
+        'assets/models/props/generator.glb',
+        'assets/models/props/tool_cart.glb',
+        'assets/models/props/power_box.glb'
+      );
     }
-    await Promise.all(paths.map((p) => this.tryLoadOptionalGLTF(p)));
+    await Promise.all([this.preloadSharedModels(), ...paths.map((p) => this.tryLoadOptionalGLTF(p))]);
   }
 
   public loadPBRSet(name: string, repeatX = 1, repeatY = 1): PBRTextureSet {
@@ -2288,6 +2341,8 @@ export class AssetLoader {
 
     // Bind real in-place mocap clips from `mixamo_anims_shared.glb`
     const mixer = new THREE.AnimationMixer(cloned);
+    this.actorMixerMap.set(root, mixer);
+    this.actorMixerMap.set(cloned, mixer);
     const actions: Record<string, THREE.AnimationAction> = {};
     const restHipsY = hipsBone ? (hipsBone as THREE.Bone).position.y : 0.96;
 
@@ -2648,7 +2703,7 @@ export class AssetLoader {
 
     const upperClips: Partial<Record<Exclude<UpperActionSlot, 'none'>, THREE.AnimationClip>> = {
       reload: pick('Reload', 'reload'),
-      bow: pick('ADS_Hold', 'bow'),
+      bow: pick('Bow_Draw', 'bow'),
       ads: pick('ADS_Hold'),
       fire_recoil: pick('Fire_Recoil'),
       hit_react: pick('HitReact')
@@ -3158,16 +3213,27 @@ export class AssetLoader {
   }
 
   /**
-   * Builds a SINGLE draw-call merged realistic PBR weapon assembly (vertex-colored brushed metal/polymer).
+   * Builds a SINGLE/DUAL draw-call realistic PBR weapon assembly, preferring real free-license 3D GLBs
+   * (`assets/models/weapons/*.glb`) when preloaded, with seamless fallback to merged procedural meshes.
    */
   public buildWeaponModel(weaponId: WorldWeaponModelId): THREE.Group {
     const g = new THREE.Group();
     g.name = `weapon_${weaponId}`;
     g.scale.set(1, 1, 1);
-    const mesh = new THREE.Mesh(this.getMergedWeaponGeometry(weaponId), this.sharedWeaponMat);
-    mesh.castShadow = false;
-    mesh.receiveShadow = false;
-    g.add(mesh);
+
+    const glbPath = weaponId !== 'trauma_injector' ? `assets/models/weapons/${weaponId}.glb` : '';
+    const glbModel = glbPath
+      ? this.instantiatePropFromCache(glbPath, undefined, { castShadow: false, receiveShadow: false })
+      : null;
+    if (glbModel) {
+      glbModel.name = `weapon_glb_${weaponId}`;
+      g.add(glbModel);
+    } else {
+      const mesh = new THREE.Mesh(this.getMergedWeaponGeometry(weaponId), this.sharedWeaponMat);
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      g.add(mesh);
+    }
 
     const muzzle = new THREE.Object3D();
     muzzle.name = 'muzzle';
@@ -3659,57 +3725,11 @@ export class AssetLoader {
       }
     }
 
-    // 3. Ballistic Shield Enforcer: dead-vertical matte-charcoal steel shield with open cutout + transparent polycarbonate glass!
+    // 3. Ballistic Shield Enforcer: mount cached purge_shield.glb (1 DC) with seamless procedural fallback!
     let shieldMesh: THREE.Mesh | undefined;
     const shieldParent = actor.hipsBone ?? actor.spine2Bone;
     if (spec.hasShield && shieldParent) {
       actor.hasShield = true;
-      const shieldGeom = this.getOrCreateAttachmentGeometry('purge_ballistic_shield_m_v3', () =>
-        mergeAndDispose([
-          // Lower ballistic steel plate below viewport (y = -0.52 .. +0.26 -> leaves real cutout window at y = 0.26..0.38!)
-          xformGeom(new THREE.BoxGeometry(0.54, 0.78, 0.046), 0, -0.13, 0, 0, 0, 0, 0x171b21),
-          // Upper brow ballistic plate above viewport (y = +0.38 .. +0.52)
-          xformGeom(new THREE.BoxGeometry(0.54, 0.14, 0.046), 0, 0.45, 0, 0, 0, 0, 0x171b21),
-          // Left & right steel cheek pillars flanking the open polycarbonate viewport slit
-          xformGeom(new THREE.BoxGeometry(0.14, 0.12, 0.046), -0.20, 0.32, 0, 0, 0, 0, 0x171b21),
-          xformGeom(new THREE.BoxGeometry(0.14, 0.12, 0.046), 0.20, 0.32, 0, 0, 0, 0, 0x171b21),
-          // Recessed bolted steel viewport bezel bars around open window
-          xformGeom(new THREE.BoxGeometry(0.32, 0.024, 0.058), 0, 0.385, 0.004, 0, 0, 0, 0x101318),
-          xformGeom(new THREE.BoxGeometry(0.32, 0.024, 0.058), 0, 0.255, 0.004, 0, 0, 0, 0x101318),
-          xformGeom(new THREE.BoxGeometry(0.028, 0.15, 0.058), -0.146, 0.32, 0.004, 0, 0, 0, 0x101318),
-          xformGeom(new THREE.BoxGeometry(0.028, 0.15, 0.058), 0.146, 0.32, 0.004, 0, 0, 0, 0x101318),
-          // Chamfered armored side wings & beveled top/bottom ballistic lips
-          xformGeom(new THREE.BoxGeometry(0.088, 0.96, 0.042), -0.292, 0, -0.026, 0, 0.38, 0, 0x1e242c),
-          xformGeom(new THREE.BoxGeometry(0.088, 0.96, 0.042), 0.292, 0, -0.026, 0, -0.38, 0, 0x1e242c),
-          xformGeom(new THREE.BoxGeometry(0.50, 0.055, 0.036), 0, 0.528, -0.012, 0.34, 0, 0, 0x20262f),
-          xformGeom(new THREE.BoxGeometry(0.50, 0.055, 0.036), 0, -0.528, -0.012, -0.34, 0, 0, 0x20262f),
-          // High-visibility Aegis containment hazard accent bar across front
-          xformGeom(new THREE.BoxGeometry(0.44, 0.048, 0.012), 0, 0.16, 0.029, 0, 0, 0, 0xc99220),
-          // Rear horizontal forearm brace handle strictly behind back face (zero front-face bleed!)
-          xformGeom(new THREE.BoxGeometry(0.20, 0.042, 0.042), 0.04, 0.04, -0.058, 0, 0, 0, 0x222830)
-        ])
-      );
-      const shieldMat = this.getOrCreateAttachmentMaterial('purge_ballistic_shield_m_v3', {
-        color: 0xffffff,
-        vertexColors: true,
-        normalMap: this.weaponNormalTex,
-        normalScale: new THREE.Vector2(0.35, 0.35),
-        roughness: 0.48,
-        metalness: 0.62
-      });
-      const shieldGlassGeom = this.getOrCreateAttachmentGeometry('purge_shield_polycarb_glass', () => {
-        const g = new THREE.BoxGeometry(0.265, 0.112, 0.016);
-        g.translate(0, 0.32, 0.004);
-        return g;
-      });
-      const shieldGlassMat = this.getOrCreateAttachmentMaterial('purge_shield_polycarb_mat', {
-        color: 0x6ea8c2,
-        roughness: 0.08,
-        metalness: 0.12,
-        transparent: true,
-        opacity: 0.34,
-        depthWrite: false
-      });
       // Zero-DC pivot keeps shield dead-vertical in actor space while letting HumanSquadAI animate shieldMesh.rotation.y on shin-stagger!
       const shieldPivot = new THREE.Group();
       shieldPivot.name = 'ballistic_shield_pivot';
@@ -3720,16 +3740,90 @@ export class AssetLoader {
       shieldParent.add(shieldPivot);
       actor.shieldPivot = shieldPivot;
 
-      shieldMesh = new THREE.Mesh(shieldGeom, shieldMat);
-      shieldMesh.name = 'ballistic_shield';
-      shieldMesh.castShadow = false;
-      shieldMesh.receiveShadow = false;
-      shieldMesh.position.set(0, 0, 0);
-      shieldMesh.rotation.set(0, 0, 0);
-      const glassPane = new THREE.Mesh(shieldGlassGeom, shieldGlassMat);
-      glassPane.name = 'ballistic_shield_viewport_glass';
-      shieldMesh.add(glassPane);
-      shieldPivot.add(shieldMesh);
+      const cachedShieldGltf = this.getCachedGLTF('assets/models/weapons/purge_shield.glb');
+      let cachedShieldSrcMesh: THREE.Mesh | null = null;
+      if (cachedShieldGltf?.scene) {
+        cachedShieldGltf.scene.traverse((obj) => {
+          const m = obj as THREE.Mesh;
+          if (!cachedShieldSrcMesh && m.isMesh && m.geometry) {
+            cachedShieldSrcMesh = m;
+          }
+        });
+      }
+
+      if (cachedShieldSrcMesh) {
+        const srcMesh = cachedShieldSrcMesh as THREE.Mesh;
+        srcMesh.geometry.userData.sharedGeometry = true;
+        const mats = Array.isArray(srcMesh.material) ? srcMesh.material : [srcMesh.material];
+        for (let mi = 0; mi < mats.length; mi++) {
+          if (mats[mi]) mats[mi].userData.sharedMaterial = true;
+        }
+        shieldMesh = new THREE.Mesh(srcMesh.geometry, srcMesh.material);
+        shieldMesh.name = 'ballistic_shield';
+        shieldMesh.userData.sharedGeometry = true;
+        shieldMesh.castShadow = false;
+        shieldMesh.receiveShadow = false;
+        shieldMesh.position.set(0, 0, 0);
+        shieldMesh.rotation.set(0, 0, 0);
+        shieldPivot.add(shieldMesh);
+      } else {
+        const shieldGeom = this.getOrCreateAttachmentGeometry('purge_ballistic_shield_m_v3', () =>
+          mergeAndDispose([
+            // Lower ballistic steel plate below viewport (y = -0.52 .. +0.26 -> leaves real cutout window at y = 0.26..0.38!)
+            xformGeom(new THREE.BoxGeometry(0.54, 0.78, 0.046), 0, -0.13, 0, 0, 0, 0, 0x171b21),
+            // Upper brow ballistic plate above viewport (y = +0.38 .. +0.52)
+            xformGeom(new THREE.BoxGeometry(0.54, 0.14, 0.046), 0, 0.45, 0, 0, 0, 0, 0x171b21),
+            // Left & right steel cheek pillars flanking the open polycarbonate viewport slit
+            xformGeom(new THREE.BoxGeometry(0.14, 0.12, 0.046), -0.20, 0.32, 0, 0, 0, 0, 0x171b21),
+            xformGeom(new THREE.BoxGeometry(0.14, 0.12, 0.046), 0.20, 0.32, 0, 0, 0, 0, 0x171b21),
+            // Recessed bolted steel viewport bezel bars around open window
+            xformGeom(new THREE.BoxGeometry(0.32, 0.024, 0.058), 0, 0.385, 0.004, 0, 0, 0, 0x101318),
+            xformGeom(new THREE.BoxGeometry(0.32, 0.024, 0.058), 0, 0.255, 0.004, 0, 0, 0, 0x101318),
+            xformGeom(new THREE.BoxGeometry(0.028, 0.15, 0.058), -0.146, 0.32, 0.004, 0, 0, 0, 0x101318),
+            xformGeom(new THREE.BoxGeometry(0.028, 0.15, 0.058), 0.146, 0.32, 0.004, 0, 0, 0, 0x101318),
+            // Chamfered armored side wings & beveled top/bottom ballistic lips
+            xformGeom(new THREE.BoxGeometry(0.088, 0.96, 0.042), -0.292, 0, -0.026, 0, 0.38, 0, 0x1e242c),
+            xformGeom(new THREE.BoxGeometry(0.088, 0.96, 0.042), 0.292, 0, -0.026, 0, -0.38, 0, 0x1e242c),
+            xformGeom(new THREE.BoxGeometry(0.50, 0.055, 0.036), 0, 0.528, -0.012, 0.34, 0, 0, 0x20262f),
+            xformGeom(new THREE.BoxGeometry(0.50, 0.055, 0.036), 0, -0.528, -0.012, -0.34, 0, 0, 0x20262f),
+            // High-visibility Aegis containment hazard accent bar across front
+            xformGeom(new THREE.BoxGeometry(0.44, 0.048, 0.012), 0, 0.16, 0.029, 0, 0, 0, 0xc99220),
+            // Rear horizontal forearm brace handle strictly behind back face (zero front-face bleed!)
+            xformGeom(new THREE.BoxGeometry(0.20, 0.042, 0.042), 0.04, 0.04, -0.058, 0, 0, 0, 0x222830)
+          ])
+        );
+        const shieldMat = this.getOrCreateAttachmentMaterial('purge_ballistic_shield_m_v3', {
+          color: 0xffffff,
+          vertexColors: true,
+          normalMap: this.weaponNormalTex,
+          normalScale: new THREE.Vector2(0.35, 0.35),
+          roughness: 0.48,
+          metalness: 0.62
+        });
+        const shieldGlassGeom = this.getOrCreateAttachmentGeometry('purge_shield_polycarb_glass', () => {
+          const g = new THREE.BoxGeometry(0.265, 0.112, 0.016);
+          g.translate(0, 0.32, 0.004);
+          return g;
+        });
+        const shieldGlassMat = this.getOrCreateAttachmentMaterial('purge_shield_polycarb_mat', {
+          color: 0x6ea8c2,
+          roughness: 0.08,
+          metalness: 0.12,
+          transparent: true,
+          opacity: 0.34,
+          depthWrite: false
+        });
+        shieldMesh = new THREE.Mesh(shieldGeom, shieldMat);
+        shieldMesh.name = 'ballistic_shield';
+        shieldMesh.castShadow = false;
+        shieldMesh.receiveShadow = false;
+        shieldMesh.position.set(0, 0, 0);
+        shieldMesh.rotation.set(0, 0, 0);
+        const glassPane = new THREE.Mesh(shieldGlassGeom, shieldGlassMat);
+        glassPane.name = 'ballistic_shield_viewport_glass';
+        shieldMesh.add(glassPane);
+        shieldPivot.add(shieldMesh);
+      }
     }
 
     // 4. Commander Vance ("The Warden"): armored dorsal thermal radiator manifolds + subtle warm bronze core slats (<= 0.15)
@@ -3786,6 +3880,7 @@ export class AssetLoader {
     let laserLine: THREE.Mesh | undefined;
     if (spec.hasLaserSight) {
       // Per-sniper cloned material so lock-on telegraph pulsing never overwrites another Watchman; geometry is shared!
+      // Starts hidden — HumanSquadAI pulses a brief subtle 0.25s scope glint right before firing!
       const laserMat = this.sharedLaserMat.clone();
       laserMat.userData.sharedMaterial = false;
       laserLine = new THREE.Mesh(this.sharedLaserGeom, laserMat);
@@ -3793,6 +3888,7 @@ export class AssetLoader {
       laserLine.castShadow = false;
       laserLine.receiveShadow = false;
       laserLine.frustumCulled = false;
+      laserLine.visible = false;
       actor.root.add(laserLine);
     }
 
@@ -3955,7 +4051,8 @@ export class AssetLoader {
     actor._aimPoseApplied = true;
 
     const invScale = 1 / Math.max(0.1, actor.baseScale || 1.0);
-    const isReloading = actor.currentActionName === 'reload';
+    const isReloading =
+      actor.currentActionName === 'reload' || actor.layeredAnim?.getActiveUpperSlot() === 'reload';
     let activeWeaponObj: THREE.Object3D | undefined;
     if (actor.weaponSocket) {
       const ch = actor.weaponSocket.children;
@@ -4206,10 +4303,38 @@ export class AssetLoader {
       applyActorSpaceBoneRot(actor.root, actor.spineBone, 0.14, 0, 0);
     }
 
+    const meleeSwing = Number.isFinite(meleeSwingProgress) ? THREE.MathUtils.clamp(meleeSwingProgress, 0, 1) : 0;
+    const holsterBlend = loco?.holsterBlend ? THREE.MathUtils.clamp(loco.holsterBlend, 0, 1) : 0;
+    const grenadeThrow = loco?.grenadeThrowProgress ? THREE.MathUtils.clamp(loco.grenadeThrowProgress, 0, 1) : 0;
+    const isHolsterOrThrow = holsterBlend > 0.04 || grenadeThrow > 0.01;
+
+    // Full Head->Neck->Spine->Arms->Hands->WeaponSocket->30-Finger-Bone Solver eligibility (also handles back-sling holster & grenade throw!)
+    const canUseFullGripSolver =
+      Boolean(actor.weaponRig && activeWeaponObj) &&
+      !suppressAimOffsets &&
+      !actor.hasShield &&
+      !isInjector &&
+      (isHolsterOrThrow ||
+        (!isReloading &&
+          meleeSwing <= 0.001 &&
+          heavySmash <= 0.001 &&
+          vaultP <= 0.005 &&
+          healP <= 0.005 &&
+          proneBlend <= 0.2));
+
+    // When full grip solver drives active firearm/bow aim, it applies weapon pitch & hitFlinch directly — avoid doubling spine aimPitch!
+    const willUseFullGripAim =
+      canUseFullGripSolver &&
+      !isHolsterOrThrow &&
+      !isMeleeWeapon &&
+      Boolean(actor.rightArmBone && actor.rightForeArmBone && actor.leftArmBone && actor.leftForeArmBone);
+
     // Unified Actor-Space Spine/Neck/Head Aim Pitch + Turn-in-Place Twist + RunStop Lean-Back + Directional Hit-Flinch
     // (100% consistent across standing & crouching — eliminates crouch yaw pop & raw local Euler drift!)
     if (!suppressAimOffsets && !isReloading) {
-      const pitchTotal = spinePitchDelta + runStopPitch * 0.55 + flinchPitch;
+      const pitchTotal = willUseFullGripAim
+        ? runStopPitch * 0.55
+        : spinePitchDelta + runStopPitch * 0.55 + flinchPitch;
       const yawTotal = turnYaw + flinchYaw;
       if (actor.spineRootBone && (Math.abs(pitchTotal) > 0.002 || Math.abs(yawTotal) > 0.002 || Math.abs(bankRoll) > 0.002)) {
         applyActorSpaceBoneRot(
@@ -4236,7 +4361,7 @@ export class AssetLoader {
         applyActorSpaceBoneRot(
           actor.root,
           actor.neckBone,
-          headPitchDelta * 0.35 + flinchPitch * 0.25,
+          headPitchDelta * 0.35 + (willUseFullGripAim ? 0 : flinchPitch * 0.25),
           yawTotal * 0.14,
           0
         );
@@ -4245,7 +4370,7 @@ export class AssetLoader {
         applyActorSpaceBoneRot(
           actor.root,
           actor.headBone,
-          headPitchDelta * 0.65 + flinchPitch * 0.30,
+          headPitchDelta * 0.65 + (willUseFullGripAim ? 0 : flinchPitch * 0.30),
           yawTotal * 0.14,
           0
         );
@@ -4253,7 +4378,6 @@ export class AssetLoader {
     }
 
     // Pose 10: Heavy Two-Handed Overhead Smash (3-phase windup -> explosive slam -> smooth recovery!)
-    const meleeSwing = Number.isFinite(meleeSwingProgress) ? THREE.MathUtils.clamp(meleeSwingProgress, 0, 1) : 0;
     if (!suppressAimOffsets && heavySmash > 0.001) {
       let armRx = 0;
       let rightRy = 0;
@@ -4327,7 +4451,7 @@ export class AssetLoader {
         applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -meleeSwing * 0.24, meleeSwing * 0.36, -meleeSwing * 0.04);
         applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -meleeSwing * 0.06, meleeSwing * 0.24, 0);
       }
-    } else if (!suppressAimOffsets && isMeleeWeapon && !isReloading) {
+    } else if (!suppressAimOffsets && isMeleeWeapon && !isReloading && !isHolsterOrThrow) {
       // Pose 01/02/03: Natural one-handed Barbed-Wire Crowbar carry (left arm relaxed at side, right hand ready forward!)
       setActorSpaceBoneTargetDir(actor.root, actor.rightArmBone, actor.rightForeArmBone, -0.18, -0.78, 0.58);
       setActorSpaceBoneTargetDir(actor.root, actor.rightForeArmBone, actor.rightHandBone, 0.08, 0.28, 0.95);
@@ -4420,25 +4544,12 @@ export class AssetLoader {
           ? THREE.MathUtils.clamp(loco?.offHandIKWeight ?? 1.0, 0, 1)
           : 0;
 
-      // Full Head->Neck->Spine->Arms->Hands->WeaponSocket->30-Finger-Bone Solver (zero alloc, 0.00mm grip locks!)
-      const canUseFullGripSolver =
-        Boolean(actor.weaponRig && activeWeaponObj) &&
-        !suppressAimOffsets &&
-        !isReloading &&
-        !actor.hasShield &&
-        !isInjector &&
-        meleeSwing <= 0.001 &&
-        heavySmash <= 0.001 &&
-        vaultP <= 0.005 &&
-        healP <= 0.005 &&
-        proneBlend <= 0.2;
-
       const solvedByFullGrip =
         canUseFullGripSolver && activeWeaponObj
           ? solveFullWeaponPoseAndGrips(actor, activeWeaponObj, p, wKickZ, wKickPitch, offHandWeight, loco)
           : false;
 
-      if (!solvedByFullGrip) {
+      if (!solvedByFullGrip && holsterBlend < 0.48) {
         if (isBow) {
           if (actor.weaponSocket.parent !== actor.leftHandBone) {
             actor.leftHandBone.add(actor.weaponSocket);
@@ -4712,8 +4823,23 @@ export class AssetLoader {
     );
   }
 
-  public disposeObjectHierarchy(obj: THREE.Object3D): void {
+  public disposeObjectHierarchy(obj: THREE.Object3D, mixer?: THREE.AnimationMixer): void {
+    const uncacheTrackedMixer = (target: THREE.Object3D, explicitMixer?: THREE.AnimationMixer): void => {
+      const m = explicitMixer ?? this.actorMixerMap.get(target);
+      if (!m) return;
+      m.stopAllAction();
+      const mixerRoot = m.getRoot() as THREE.Object3D | undefined;
+      if (mixerRoot) {
+        m.uncacheRoot(mixerRoot);
+        this.actorMixerMap.delete(mixerRoot);
+      }
+      m.uncacheRoot(target);
+      this.actorMixerMap.delete(target);
+    };
+
+    uncacheTrackedMixer(obj, mixer);
     obj.traverse((child) => {
+      uncacheTrackedMixer(child);
       const mesh = child as THREE.Mesh;
       if (mesh.geometry && !mesh.userData.sharedGeometry && !mesh.geometry.userData?.sharedGeometry) {
         mesh.geometry.dispose();

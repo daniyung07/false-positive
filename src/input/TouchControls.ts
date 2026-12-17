@@ -31,6 +31,11 @@ export interface TouchInputSnapshot {
   dodgeRollJustPressed: boolean;
   proneToggleJustPressed: boolean;
   flashlightJustPressed: boolean;
+  holsterJustPressed: boolean;
+  throwFragHeld: boolean;
+  throwFragJustReleased: boolean;
+  throwSmokeHeld: boolean;
+  throwSmokeJustReleased: boolean;
 }
 
 /**
@@ -38,12 +43,12 @@ export interface TouchInputSnapshot {
  * - Dynamic floating left movement stick (wide lower-left 0..42% × 0..65% pad) with
  *   yellow Auto-Sprint Lock when pushing thumb far upward (dragY < -72px).
  * - Generous uninterrupted right-half camera swipe canvas (right 58%) with gentle 1-frame
- *   exponential smoothing (0.65 weight) + snappy flick acceleration (zero per-frame allocations).
+ *   exponential smoothing + snappy flick acceleration (zero per-frame allocations).
  * - Natural right-thumb arc: Primary Right Fire (Fire + Drag Aim + 1-Tap ADS), ADS/Scope,
- *   Jump/Vault (never interrupts sprint), Crouch/Slide (non-locking slide when sprinting!),
- *   Reload, Melee, plus Left Hip-Fire and individually movable utility buttons.
- * - Auto-hides on non-touch PCs and whenever a physical Gamepad connects; pauses cleanly
- *   when CustomHudEditor (`body.hud-editing`) is active.
+ *   Jump/Vault (never interrupts sprint), Crouch/Slide/Hold-Prone, Reload/Interact, Melee
+ *   (tap Light / hold >= 240ms Heavy Smash), plus STOW, FRAG, SMOKE, Left Hip-Fire & utility cluster.
+ * - Auto-hides on non-touch PCs in AUTO mode and ALWAYS auto-hides whenever a W3C Gamepad connects
+ *   or Pointer Lock engages; explicit ON mode works cleanly on laptops/hybrid screens when unlocked.
  */
 export class TouchControls {
   public visibilityMode: TouchVisibilityMode = 'auto';
@@ -75,6 +80,12 @@ export class TouchControls {
   private flareBadgeEl: HTMLElement | null;
   private healBadgeEl: HTMLElement | null;
   private camModeLabelEl: HTMLElement | null;
+  private stowBtnEl: HTMLElement | null;
+  private fragBtnEl: HTMLElement | null;
+  private fragBadgeEl: HTMLElement | null;
+  private smokeBtnEl: HTMLElement | null;
+  private smokeBadgeEl: HTMLElement | null;
+  private interactPromptEl: HTMLElement | null;
 
   private readonly stickMaxRadius = 52;
   private readonly aimMaxRadius = 56;
@@ -97,8 +108,11 @@ export class TouchControls {
   private lastAdsActiveState: boolean | null = null;
   private lastCrouchActiveState: boolean | null = null;
   private lastLightActiveState: boolean | null = null;
+  private lastHolsterActiveState: boolean | null = null;
+  private lastFragEmptyState: boolean | null = null;
+  private lastSmokeEmptyState: boolean | null = null;
 
-  // Multi-touch pointer identifiers (simultaneous Move + Aim + Right/Left Fire + Jump/Crouch)
+  // Multi-touch pointer identifiers (simultaneous Move + Aim + Right/Left Fire + Grenade Drag-Aim)
   private moveTouchId: number | null = null;
   private moveOriginX = 0;
   private moveOriginY = 0;
@@ -117,6 +131,22 @@ export class TouchControls {
   private fireLastY = 0;
 
   private fireLeftTouchId: number | null = null;
+
+  private fragTouchId: number | null = null;
+  private fragLastX = 0;
+  private fragLastY = 0;
+  private fragHeld = false;
+  private fragJustPressedThisFrame = false;
+  private fragJustReleased = false;
+  private fragDeferredRelease = false;
+
+  private smokeTouchId: number | null = null;
+  private smokeLastX = 0;
+  private smokeLastY = 0;
+  private smokeHeld = false;
+  private smokeJustPressedThisFrame = false;
+  private smokeJustReleased = false;
+  private smokeDeferredRelease = false;
 
   // Live analog, auto-sprint & smoothed aim state (zero per-frame heap allocations)
   private moveX = 0;
@@ -153,6 +183,7 @@ export class TouchControls {
   private flashlightJustPressed = false;
   private cameraCycleJustPressed = false;
   private pauseJustPressed = false;
+  private holsterJustPressed = false;
 
   private lastCrouchTapMs = -9999;
   private crouchTouchHoldActive = false;
@@ -167,6 +198,8 @@ export class TouchControls {
   private lastTrayTouchMs = 0;
   private lastFlaresText = '';
   private lastMedkitsText = '';
+  private lastFragsText = '';
+  private lastSmokesText = '';
   private lastCamLabel = '';
   private lastCrouchLabel = 'CROUCH';
   private lastSlideReady = false;
@@ -207,7 +240,12 @@ export class TouchControls {
     heavyMeleeJustPressed: false,
     dodgeRollJustPressed: false,
     proneToggleJustPressed: false,
-    flashlightJustPressed: false
+    flashlightJustPressed: false,
+    holsterJustPressed: false,
+    throwFragHeld: false,
+    throwFragJustReleased: false,
+    throwSmokeHeld: false,
+    throwSmokeJustReleased: false
   };
 
   constructor() {
@@ -236,8 +274,92 @@ export class TouchControls {
     this.flareBadgeEl = document.getElementById('tc-flare-cnt');
     this.healBadgeEl = document.getElementById('tc-heal-cnt');
     this.camModeLabelEl = document.getElementById('tc-cam-label');
+    this.interactPromptEl = document.getElementById('interact-prompt');
+
+    this.ensureOrdnanceButtons();
+    this.stowBtnEl = document.getElementById('tc-stow');
+    this.fragBtnEl = document.getElementById('tc-frag');
+    this.fragBadgeEl = document.getElementById('tc-frag-cnt');
+    this.smokeBtnEl = document.getElementById('tc-smoke');
+    this.smokeBadgeEl = document.getElementById('tc-smoke-cnt');
 
     this.bindEvents();
+  }
+
+  /**
+   * Ensures `#tc-stow`, `#tc-frag` (`#tc-frag-cnt`), and `#tc-smoke` (`#tc-smoke-cnt`) exist inside
+   * `#touch-controls`. If `index.html` already declares all 3, performs zero DOM writes and leaves
+   * `styles.css` layout untouched; otherwise creates clean non-overlapping fallback buttons styled
+   * responsively for 667x375 and 844x390 landscape screens.
+   */
+  private ensureOrdnanceButtons(): void {
+    if (!this.rootEl || typeof document === 'undefined') return;
+    let injectedAny = false;
+
+    if (!document.getElementById('tc-stow')) {
+      const btn = document.createElement('button');
+      btn.id = 'tc-stow';
+      btn.type = 'button';
+      btn.className = 'tc-btn tc-movable tc-mini tc-stow';
+      btn.setAttribute('aria-label', 'Stow or Draw Weapon');
+      btn.setAttribute('data-hud-label', 'STOW WEAPON');
+      btn.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M5 17L17 5"/><path d="M13 5h4v4"/><path d="M7 11l6 6"/><path d="M4 20h16"/>' +
+        '</svg><span class="tc-label">STOW</span>';
+      this.rootEl.appendChild(btn);
+      injectedAny = true;
+    }
+
+    if (!document.getElementById('tc-frag')) {
+      const btn = document.createElement('button');
+      btn.id = 'tc-frag';
+      btn.type = 'button';
+      btn.className = 'tc-btn tc-movable tc-mini tc-frag';
+      btn.setAttribute('aria-label', 'Frag Grenade');
+      btn.setAttribute('data-hud-label', 'FRAG GRENADE');
+      btn.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+        '<path d="M10 2h4v2h2v2h-2.2A6.5 6.5 0 1 1 7.5 12c0-2.5 1.4-4.7 3.5-5.8V4H10V2zm2 6.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/>' +
+        '</svg><span class="tc-label">FRAG</span><span id="tc-frag-cnt" class="tc-count">3</span>';
+      this.rootEl.appendChild(btn);
+      injectedAny = true;
+    }
+
+    if (!document.getElementById('tc-smoke')) {
+      const btn = document.createElement('button');
+      btn.id = 'tc-smoke';
+      btn.type = 'button';
+      btn.className = 'tc-btn tc-movable tc-mini tc-smoke';
+      btn.setAttribute('aria-label', 'Smoke Grenade');
+      btn.setAttribute('data-hud-label', 'SMOKE GRENADE');
+      btn.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+        '<path d="M8.5 3h7v2.4H14v2.1h2a1.5 1.5 0 0 1 1.5 1.5v10a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V9a1.5 1.5 0 0 1 1.5-1.5h2V5.4H8.5V3z"/>' +
+        '</svg><span class="tc-label">SMOKE</span><span id="tc-smoke-cnt" class="tc-count">2</span>';
+      this.rootEl.appendChild(btn);
+      injectedAny = true;
+    }
+
+    if (injectedAny && !document.getElementById('tc-ordnance-fallback-style')) {
+      const style = document.createElement('style');
+      style.id = 'tc-ordnance-fallback-style';
+      style.textContent =
+        '.tc-stow{left:66.8%;top:50%;}' +
+        '.tc-frag{left:84.5%;top:44%;border-color:rgba(249,115,22,0.72);color:#fed7aa;}' +
+        '.tc-smoke{left:76.0%;top:39%;border-color:rgba(148,163,184,0.72);color:#e2e8f0;}' +
+        '.tc-stow.active{border-color:#38bdf8;background:rgba(14,165,233,0.34);color:#e0f2fe;box-shadow:0 0 14px rgba(56,189,248,0.45);}' +
+        '.tc-frag.active{border-color:#fb923c;background:rgba(234,88,12,0.46);color:#fff7ed;box-shadow:0 0 16px rgba(249,115,22,0.55);}' +
+        '.tc-smoke.active{border-color:#67e8f9;background:rgba(6,182,212,0.38);color:#ecfeff;box-shadow:0 0 16px rgba(103,232,249,0.5);}' +
+        '.tc-frag.empty,.tc-smoke.empty{opacity:0.42;}' +
+        '@media (max-width:740px),(max-height:400px){' +
+        '.tc-stow,.tc-frag,.tc-smoke{width:42px;height:42px;}' +
+        '.tc-stow{left:65.8%;top:49%;}' +
+        '.tc-frag{left:84.5%;top:43%;}' +
+        '.tc-smoke{left:75.5%;top:38%;}' +
+        '}';
+      document.head.appendChild(style);
+    }
   }
 
   public setHipSensitivity(mult: number): void {
@@ -295,9 +417,10 @@ export class TouchControls {
     this.pointerLocked = pointerLocked;
     const docLocked = typeof document !== 'undefined' && Boolean(document.pointerLockElement);
     let shouldShow = false;
+    // AGENTS.md invariant: ALWAYS hide touch controls when W3C Gamepad connects or Pointer Lock engages.
+    // Explicit 'on' mode works cleanly on laptops / hybrid touchscreens when unlocked and no gamepad is attached.
     if (
       isPlaying &&
-      isMobileBrowser &&
       !gamepadConnected &&
       !pointerLocked &&
       !docLocked &&
@@ -307,7 +430,7 @@ export class TouchControls {
       if (this.visibilityMode === 'on') {
         shouldShow = true;
       } else if (this.visibilityMode === 'auto') {
-        shouldShow = this.isTouchCapable || this.seenTouchEvent;
+        shouldShow = isMobileBrowser && (this.isTouchCapable || this.seenTouchEvent);
       }
     }
 
@@ -388,6 +511,40 @@ export class TouchControls {
     }
   }
 
+  /**
+   * Syncs live Frag count, Smoke count, and Holster/Stow active state onto `#tc-frag-cnt`,
+   * `#tc-smoke-cnt`, and `#tc-stow` with zero redundant DOM mutations.
+   */
+  public syncOrdnanceBadges(fragCount: number, smokeCount: number, isHolstered: boolean): void {
+    const fStr = String(Math.max(0, fragCount | 0));
+    if (this.fragBadgeEl && fStr !== this.lastFragsText) {
+      this.lastFragsText = fStr;
+      this.fragBadgeEl.textContent = fStr;
+    }
+    const fragEmpty = fragCount <= 0;
+    if (fragEmpty !== this.lastFragEmptyState) {
+      this.lastFragEmptyState = fragEmpty;
+      this.fragBtnEl?.classList.toggle('empty', fragEmpty);
+    }
+
+    const sStr = String(Math.max(0, smokeCount | 0));
+    if (this.smokeBadgeEl && sStr !== this.lastSmokesText) {
+      this.lastSmokesText = sStr;
+      this.smokeBadgeEl.textContent = sStr;
+    }
+    const smokeEmpty = smokeCount <= 0;
+    if (smokeEmpty !== this.lastSmokeEmptyState) {
+      this.lastSmokeEmptyState = smokeEmpty;
+      this.smokeBtnEl?.classList.toggle('empty', smokeEmpty);
+    }
+
+    const holstered = Boolean(isHolstered);
+    if (holstered !== this.lastHolsterActiveState) {
+      this.lastHolsterActiveState = holstered;
+      this.stowBtnEl?.classList.toggle('active', holstered);
+    }
+  }
+
   public syncBadges(
     flares: number,
     medkits: number,
@@ -395,10 +552,20 @@ export class TouchControls {
     crouching: boolean,
     flashlightOn?: boolean,
     isSprinting?: boolean,
-    isNvg?: boolean
+    isNvg?: boolean,
+    fragCount?: number,
+    smokeCount?: number,
+    isHolstered?: boolean
   ): void {
     if (isNvg !== undefined) {
       this.setLightLabel(isNvg);
+    }
+    if (fragCount !== undefined || smokeCount !== undefined || isHolstered !== undefined) {
+      this.syncOrdnanceBadges(
+        fragCount ?? 0,
+        smokeCount ?? 0,
+        Boolean(isHolstered)
+      );
     }
     if (!this.isVisible) return;
     const fStr = String(flares);
@@ -441,6 +608,17 @@ export class TouchControls {
     this.aimTouchId = null;
     this.fireRightTouchId = null;
     this.fireLeftTouchId = null;
+    this.fragTouchId = null;
+    this.fragHeld = false;
+    this.fragJustPressedThisFrame = false;
+    this.fragJustReleased = false;
+    this.fragDeferredRelease = false;
+    this.smokeTouchId = null;
+    this.smokeHeld = false;
+    this.smokeJustPressedThisFrame = false;
+    this.smokeJustReleased = false;
+    this.smokeDeferredRelease = false;
+    this.holsterJustPressed = false;
     this.moveX = 0;
     this.moveY = 0;
     this.sprint = false;
@@ -451,6 +629,7 @@ export class TouchControls {
     this.adsBlend = 0;
     this.slideJustPressed = false;
     this.crouchJustPressed = false;
+    this.meleeJustPressed = false;
     this.heavyMeleeJustPressed = false;
     this.dodgeRollJustPressed = false;
     this.proneToggleJustPressed = false;
@@ -468,6 +647,8 @@ export class TouchControls {
     this.fireBtnEl?.classList.remove('active');
     this.fireLeftBtnEl?.classList.remove('active');
     this.adsBtnEl?.classList.remove('active');
+    this.fragBtnEl?.classList.remove('active');
+    this.smokeBtnEl?.classList.remove('active');
     this.crouchBtnEl?.classList.remove('active', 'slide-ready');
     this.applySlideHintVisual(false, false);
     this.resetMoveStickVisual(false);
@@ -499,19 +680,24 @@ export class TouchControls {
     const hipFiring = this.fireLeftTouchId !== null;
     const isFiring = primaryFiring || hipFiring;
 
-    // Gentle 1-frame exponential smoothing (0.65 weight) eliminates raw touchscreen micro-jitter
+    // Gentle 1-frame exponential smoothing eliminates raw touchscreen micro-jitter
     // while preserving 100% of fast 180° flick acceleration!
     const w = this.aimSmoothWeight;
     this.smoothAimX = this.aimDeltaX * w + this.smoothAimX * (1 - w);
     this.smoothAimY = this.aimDeltaY * w + this.smoothAimY * (1 - w);
-    const aimingHeld = this.aimTouchId !== null || primaryFiring;
+    const aimingHeld = this.aimTouchId !== null || primaryFiring || this.fragHeld || this.smokeHeld;
     if (!aimingHeld) {
       if (Math.abs(this.smoothAimX) < 0.04) this.smoothAimX = 0;
       if (Math.abs(this.smoothAimY) < 0.04) this.smoothAimY = 0;
     }
 
-    // If auto-sprint lock is active hands-free after thumb release, maintain forward sprint
-    if (this.autoSprintLocked && this.moveTouchId === null) {
+    // While Touch ADS is active, suppress sprint so walking forward on the left stick NEVER cancels ADS!
+    const adsLock = this.adsToggled || this.externalAdsActive;
+    if (adsLock) {
+      this.sprint = false;
+      this.autoSprintLocked = false;
+    } else if (this.autoSprintLocked && this.moveTouchId === null) {
+      // Hands-free auto-sprint lock after thumb release
       this.moveX = 0;
       this.moveY = -1;
       this.sprint = true;
@@ -519,18 +705,51 @@ export class TouchControls {
 
     const stickMag = Math.hypot(this.moveX, this.moveY);
     this.sprintingNow =
-      !this.adsToggled &&
-      !this.externalAdsActive &&
+      !adsLock &&
       !primaryFiring &&
       this.moveY <= 0.18 &&
       (this.autoSprintLocked || this.sprint || stickMag > 0.58);
+
+    // Resolve Frag & Smoke hold-to-aim + quick-tap release semantics cleanly (zero dropped taps)
+    let outFragHeld = this.fragHeld;
+    let outFragReleased = this.fragJustReleased;
+    if (this.fragDeferredRelease) {
+      if (!this.fragHeld) {
+        outFragHeld = false;
+        outFragReleased = true;
+      }
+      this.fragDeferredRelease = false;
+    } else if (this.fragJustPressedThisFrame && !this.fragHeld && this.fragJustReleased) {
+      // Same-frame tap: emit Held for 1 frame (pin pull + arc) and queue Release on next frame
+      outFragHeld = true;
+      outFragReleased = false;
+      this.fragDeferredRelease = true;
+    }
+
+    let outSmokeHeld = this.smokeHeld;
+    let outSmokeReleased = this.smokeJustReleased;
+    if (this.smokeDeferredRelease) {
+      if (!this.smokeHeld) {
+        outSmokeHeld = false;
+        outSmokeReleased = true;
+      }
+      this.smokeDeferredRelease = false;
+    } else if (this.smokeJustPressedThisFrame && !this.smokeHeld && this.smokeJustReleased) {
+      outSmokeHeld = true;
+      outSmokeReleased = false;
+      this.smokeDeferredRelease = true;
+    }
 
     s.active =
       this.anyActivityThisFrame ||
       this.moveTouchId !== null ||
       this.autoSprintLocked ||
       this.aimTouchId !== null ||
-      isFiring;
+      isFiring ||
+      outFragHeld ||
+      outFragReleased ||
+      outSmokeHeld ||
+      outSmokeReleased;
     s.moveX = this.moveX;
     s.moveY = this.moveY;
     s.sprint = this.sprint;
@@ -560,6 +779,11 @@ export class TouchControls {
     s.flashlightJustPressed = this.flashlightJustPressed;
     s.cameraCycleJustPressed = this.cameraCycleJustPressed;
     s.pauseJustPressed = this.pauseJustPressed;
+    s.holsterJustPressed = this.holsterJustPressed;
+    s.throwFragHeld = outFragHeld;
+    s.throwFragJustReleased = outFragReleased;
+    s.throwSmokeHeld = outSmokeHeld;
+    s.throwSmokeJustReleased = outSmokeReleased;
 
     // Clear per-frame raw deltas & edge triggers
     this.aimDeltaX = 0;
@@ -582,6 +806,11 @@ export class TouchControls {
     this.flashlightJustPressed = false;
     this.cameraCycleJustPressed = false;
     this.pauseJustPressed = false;
+    this.holsterJustPressed = false;
+    this.fragJustPressedThisFrame = false;
+    this.fragJustReleased = false;
+    this.smokeJustPressedThisFrame = false;
+    this.smokeJustReleased = false;
 
     return s;
   }
@@ -718,15 +947,16 @@ export class TouchControls {
             const ny = dist > 0.001 ? dy / dist : 0;
             const norm = clampedDist / this.stickMaxRadius;
 
-            // Yellow Auto-Sprint Lock engagement when pushing thumb far upward (dragY < -72px) — suppressed during 1-Tap ADS fire!
+            const adsLock = this.adsToggled || this.externalAdsActive;
+            // Yellow Auto-Sprint Lock engagement when pushing thumb far upward (dragY < -72px) — suppressed during ADS or 1-Tap ADS fire!
             if (
+              !adsLock &&
               this.fireRightTouchId === null &&
-              !this.adsToggled &&
               dy < -this.autoSprintLockThresholdPx &&
               Math.abs(dx) < 62
             ) {
               this.autoSprintLocked = true;
-            } else if (dy > -52 || this.fireRightTouchId !== null) {
+            } else if (adsLock || dy > -52 || this.fireRightTouchId !== null) {
               this.autoSprintLocked = false;
             }
 
@@ -739,24 +969,21 @@ export class TouchControls {
               const scaled = Math.max(0, (norm - this.deadzone) / (1 - this.deadzone));
               this.moveX = nx * scaled;
               this.moveY = ny * scaled;
-              this.sprint = this.autoSprintLocked || (norm > 0.68 && ny <= 0.15);
+              // Never engage sprint or silently cancel Touch ADS when walking forward on left stick!
+              this.sprint = !adsLock && (this.autoSprintLocked || (norm > 0.68 && ny <= 0.15));
               this.sprintingNow =
-                !this.adsToggled &&
-                !this.externalAdsActive &&
+                !adsLock &&
                 this.fireRightTouchId === null &&
                 ny <= 0.18 &&
                 (this.autoSprintLocked || this.sprint || norm > 0.58);
-              if (this.sprint) {
-                this.cancelAds();
-              }
             }
 
             // Update yellow Auto-Sprint Lock indicator position & state
             if (this.autoSprintLocked) {
               this.positionSprintLock(this.moveOriginX, this.moveOriginY - 78, 'locked');
             } else if (
+              !adsLock &&
               this.fireRightTouchId === null &&
-              !this.adsToggled &&
               dy < -this.autoSprintHintThresholdPx &&
               Math.abs(dx) < 66
             ) {
@@ -786,7 +1013,7 @@ export class TouchControls {
         for (let i = 0; i < e.changedTouches.length; i++) {
           if (e.changedTouches[i].identifier === this.moveTouchId) {
             this.moveTouchId = null;
-            if (this.autoSprintLocked) {
+            if (this.autoSprintLocked && !this.adsToggled && !this.externalAdsActive) {
               // Keep hands-free sprint locked until user pulls back or cancels!
               this.moveX = 0;
               this.moveY = -1;
@@ -1004,6 +1231,10 @@ export class TouchControls {
       this.fireLeftBtnEl.addEventListener('touchcancel', endFireL, { passive: true });
     }
 
+    // Hold-to-Aim / Cook + Drag-Aim + Release-to-Throw Grenade Buttons (`#tc-frag` & `#tc-smoke`)
+    this.bindGrenadeHoldButton(this.fragBtnEl, 'frag');
+    this.bindGrenadeHoldButton(this.smokeBtnEl, 'smoke');
+
     // Natural Right-Thumb Arc & Utility Buttons
     this.bindTapButton('tc-ads', () => {
       this.adsToggled = !this.adsToggled;
@@ -1022,9 +1253,10 @@ export class TouchControls {
           this.moveY <= 0.18 &&
           (this.sprintingNow || this.autoSprintLocked || this.sprint || forwardSprintPush);
         if (isSprinting) {
-          // Non-locking Tactical Slide: emit slideJustPressed WITHOUT toggling crouchToggled or killing auto-sprint!
+          // Non-locking Tactical Slide: immediate on press WITHOUT toggling crouchToggled or killing auto-sprint!
           this.slideJustPressed = true;
           this.crouchTouchHoldActive = false;
+          this.crouchTouchProneFired = false;
           this.lastCrouchTapMs = -9999;
         } else {
           const nowMs = performance.now();
@@ -1032,21 +1264,35 @@ export class TouchControls {
             this.dodgeRollJustPressed = true;
             this.lastCrouchTapMs = -9999;
             this.crouchTouchHoldActive = false;
+            this.crouchTouchProneFired = false;
           } else {
+            // Defer crouch toggle until short-tap release (< 380ms) so holding crouch transitions
+            // smoothly straight into prone WITHOUT a 380ms stand-up pop on press or release!
             this.lastCrouchTapMs = nowMs;
             this.crouchTouchHoldActive = true;
             this.crouchTouchHoldStartMs = nowMs;
             this.crouchTouchProneFired = false;
-            this.crouchJustPressed = true;
           }
         }
       },
       () => {
+        if (!this.crouchTouchHoldActive) return;
         this.crouchTouchHoldActive = false;
+        if (!this.crouchTouchProneFired) {
+          this.crouchJustPressed = true;
+        }
+        this.crouchTouchProneFired = false;
+      },
+      () => {
+        this.crouchTouchHoldActive = false;
+        this.crouchTouchProneFired = false;
       }
     );
     this.bindTapButton('tc-reload', () => {
-      this.cancelAds();
+      // Only cancel ADS when reloading (not when prioritizing an active Interact prompt!)
+      if (!this.interactPromptEl?.classList.contains('visible')) {
+        this.cancelAds();
+      }
       this.reloadJustPressed = true;
     });
     this.bindTapButton('tc-jump', () => {
@@ -1056,15 +1302,28 @@ export class TouchControls {
     this.bindTapButton(
       'tc-melee',
       () => {
-        this.meleeJustPressed = true;
+        // Do NOT emit light meleeJustPressed on touchstart (that burns meleeCooldown before the 240ms
+        // Heavy Smash hold-threshold check!). Tap release (< 240ms) fires Light Melee; hold >= 240ms fires Heavy Smash!
         this.meleeTouchHoldActive = true;
         this.meleeTouchHoldStartMs = performance.now();
         this.meleeTouchHeavyFired = false;
       },
       () => {
+        if (!this.meleeTouchHoldActive) return;
         this.meleeTouchHoldActive = false;
+        if (!this.meleeTouchHeavyFired) {
+          this.meleeJustPressed = true;
+        }
+        this.meleeTouchHeavyFired = false;
+      },
+      () => {
+        this.meleeTouchHoldActive = false;
+        this.meleeTouchHeavyFired = false;
       }
     );
+    this.bindTapButton('tc-stow', () => {
+      this.holsterJustPressed = true;
+    });
     this.bindTapButton('tc-flare', () => {
       this.flareJustPressed = true;
     });
@@ -1114,6 +1373,141 @@ export class TouchControls {
         flashTray();
       });
     }
+  }
+
+  /**
+   * Binds `#tc-frag` / `#tc-smoke` for tap AND hold-to-aim/cook + thumb drag-aim + release-to-throw
+   * across both touchscreens and laptop/hybrid `'on'` mode mouse clicks.
+   */
+  private bindGrenadeHoldButton(el: HTMLElement | null, kind: 'frag' | 'smoke'): void {
+    if (!el) return;
+    let mouseDown = false;
+
+    const beginHold = (fromTouch: boolean, touchId: number | null, cx: number, cy: number) => {
+      if (fromTouch) {
+        this.lastTouchButtonMs = performance.now();
+      }
+      this.anyActivityThisFrame = true;
+      el.classList.add('active');
+      if (kind === 'frag') {
+        this.fragTouchId = touchId;
+        this.fragLastX = cx;
+        this.fragLastY = cy;
+        this.fragHeld = true;
+        this.fragJustPressedThisFrame = true;
+      } else {
+        this.smokeTouchId = touchId;
+        this.smokeLastX = cx;
+        this.smokeLastY = cy;
+        this.smokeHeld = true;
+        this.smokeJustPressedThisFrame = true;
+      }
+    };
+
+    const endHold = (emitRelease: boolean) => {
+      el.classList.remove('active');
+      if (kind === 'frag') {
+        const wasHeld = this.fragHeld;
+        this.fragTouchId = null;
+        this.fragHeld = false;
+        if (emitRelease && wasHeld) {
+          this.fragJustReleased = true;
+        }
+      } else {
+        const wasHeld = this.smokeHeld;
+        this.smokeTouchId = null;
+        this.smokeHeld = false;
+        if (emitRelease && wasHeld) {
+          this.smokeJustReleased = true;
+        }
+      }
+    };
+
+    el.addEventListener(
+      'touchstart',
+      (e) => {
+        if (this.isGameplayTouchBlocked()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const activeId = kind === 'frag' ? this.fragTouchId : this.smokeTouchId;
+        if (activeId !== null) return;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        beginHold(true, t.identifier, t.clientX, t.clientY);
+      },
+      { passive: false }
+    );
+
+    el.addEventListener(
+      'touchmove',
+      (e) => {
+        const activeId = kind === 'frag' ? this.fragTouchId : this.smokeTouchId;
+        if (activeId === null || this.isGameplayTouchBlocked()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const t = e.changedTouches[i];
+          if (t.identifier !== activeId) continue;
+          const prevX = kind === 'frag' ? this.fragLastX : this.smokeLastX;
+          const prevY = kind === 'frag' ? this.fragLastY : this.smokeLastY;
+          const ddx = t.clientX - prevX;
+          const ddy = t.clientY - prevY;
+          if (kind === 'frag') {
+            this.fragLastX = t.clientX;
+            this.fragLastY = t.clientY;
+          } else {
+            this.smokeLastX = t.clientX;
+            this.smokeLastY = t.clientY;
+          }
+          this.accelerateDelta(ddx, ddy);
+          this.aimDeltaX += this.accelOutX;
+          this.aimDeltaY += this.accelOutY;
+          this.anyActivityThisFrame = true;
+        }
+      },
+      { passive: false }
+    );
+
+    const onTouchEnd = (e: TouchEvent, cancelled: boolean) => {
+      const activeId = kind === 'frag' ? this.fragTouchId : this.smokeTouchId;
+      if (activeId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === activeId) {
+          endHold(!cancelled);
+          break;
+        }
+      }
+    };
+    el.addEventListener('touchend', (e) => onTouchEnd(e, false), { passive: true });
+    el.addEventListener('touchcancel', (e) => onTouchEnd(e, true), { passive: true });
+
+    // Support mouse press/release on laptops/hybrid screens when explicit Touch 'ON' mode is active
+    el.addEventListener('mousedown', (e) => {
+      if (this.isGameplayTouchBlocked()) return;
+      if (performance.now() - this.lastTouchButtonMs < 450) return;
+      e.preventDefault();
+      e.stopPropagation();
+      mouseDown = true;
+      beginHold(false, null, e.clientX, e.clientY);
+    });
+    el.addEventListener(
+      'mouseup',
+      () => {
+        if (!mouseDown) return;
+        mouseDown = false;
+        endHold(true);
+      },
+      { passive: true }
+    );
+    el.addEventListener(
+      'mouseleave',
+      () => {
+        if (!mouseDown) return;
+        mouseDown = false;
+        endHold(true);
+      },
+      { passive: true }
+    );
   }
 
   public requestMobileFullscreen(): void {
@@ -1168,9 +1562,15 @@ export class TouchControls {
     );
   }
 
-  private bindTapButton(id: string, onPress: () => void, onRelease?: () => void): void {
+  private bindTapButton(
+    id: string,
+    onPress: () => void,
+    onRelease?: () => void,
+    onCancel?: () => void
+  ): void {
     const el = document.getElementById(id);
     if (!el) return;
+    let mousePressed = false;
     const trigger = (e: Event, fromTouch: boolean) => {
       if (this.isGameplayTouchBlocked()) return;
       e.preventDefault();
@@ -1180,8 +1580,11 @@ export class TouchControls {
         this.anyActivityThisFrame = true;
       } else if (performance.now() - this.lastTouchButtonMs < 450) {
         return;
-      } else if (this.visibilityMode === 'on') {
-        this.anyActivityThisFrame = true;
+      } else {
+        mousePressed = true;
+        if (this.visibilityMode === 'on') {
+          this.anyActivityThisFrame = true;
+        }
       }
       el.classList.add('pressed');
       window.setTimeout(() => el.classList.remove('pressed'), 120);
@@ -1192,11 +1595,40 @@ export class TouchControls {
       if (this.isGameplayTouchBlocked()) return;
       trigger(e, false);
     });
-    if (onRelease) {
-      el.addEventListener('touchend', onRelease, { passive: true });
-      el.addEventListener('touchcancel', onRelease, { passive: true });
-      el.addEventListener('mouseup', onRelease, { passive: true });
-      el.addEventListener('mouseleave', onRelease, { passive: true });
+    if (onRelease || onCancel) {
+      const cancelCb = onCancel ?? onRelease;
+      el.addEventListener(
+        'touchend',
+        () => {
+          onRelease?.();
+        },
+        { passive: true }
+      );
+      el.addEventListener(
+        'touchcancel',
+        () => {
+          cancelCb?.();
+        },
+        { passive: true }
+      );
+      el.addEventListener(
+        'mouseup',
+        () => {
+          if (!mousePressed) return;
+          mousePressed = false;
+          onRelease?.();
+        },
+        { passive: true }
+      );
+      el.addEventListener(
+        'mouseleave',
+        () => {
+          if (!mousePressed) return;
+          mousePressed = false;
+          cancelCb?.();
+        },
+        { passive: true }
+      );
     }
   }
 

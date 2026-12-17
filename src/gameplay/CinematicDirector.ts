@@ -144,6 +144,11 @@ const _chopperMat = new THREE.Matrix4();
 const _bayWorldPos = new THREE.Vector3();
 const _freezeCamWorld = new THREE.Vector3();
 const _freezeLookWorld = new THREE.Vector3();
+const _pathCamPt = new THREE.Vector3();
+const _pathLookPt = new THREE.Vector3();
+const _pathTanA = new THREE.Vector3();
+const _pathTanB = new THREE.Vector3();
+const _pathCross = new THREE.Vector3();
 
 function clamp01(t: number): number {
   return t < 0 ? 0 : t > 1 ? 1 : t;
@@ -359,6 +364,10 @@ export class CinematicDirector {
   private suppressLiveCenter = new THREE.Vector3();
   private suppressLiveRadius = 0;
 
+  // Continuous Single-Shot Follow-Path splines (Blender Follow-Path + Track-To equivalent, zero per-frame alloc!)
+  private activeCamPath: THREE.CatmullRomCurve3 | null = null;
+  private activeLookPath: THREE.CatmullRomCurve3 | null = null;
+
   constructor(audio?: AudioManager, sceneCtx?: CinematicSceneContext) {
     this.audio = (audio as unknown as VoiceAudioBridge | undefined) ?? null;
     this.stuntGroup.name = 'Cinematic_StuntStage';
@@ -491,6 +500,8 @@ export class CinematicDirector {
     this.chopperControlled = false;
     this.heroControlled = false;
     this.suppressLiveRadius = 0;
+    this.activeCamPath = null;
+    this.activeLookPath = null;
   }
 
   private captureSnapshots(arena: ArenaData): void {
@@ -505,6 +516,9 @@ export class CinematicDirector {
       this.savedHeroAction = rig.currentActionName || 'idle';
       this.savedHeroModelPos.copy(rig.model.position);
       this.savedHeroModelRot.copy(rig.model.rotation);
+      // Pause LayeredAnimController actions while cutscene drives single-track choreography cleanly
+      rig.mixer.stopAllAction();
+      rig.activeAction = null;
     }
 
     if (arena?.chopper && !this.chopperSnapshotValid) {
@@ -549,6 +563,8 @@ export class CinematicDirector {
       }
       rig.root.visible = this.savedHeroVisible;
       rig.isDeadAnim = false;
+      rig.mixer.stopAllAction();
+      rig.activeAction = null;
       rig.playAction('idle', 0.05, false, true);
       rig.mixer.update(0.016);
       this.heroSnapshotValid = false;
@@ -1101,11 +1117,76 @@ export class CinematicDirector {
     this.chopperControlled = this.variant === 'ward5_breach';
 
     if (this.variant === 'ward5_breach') {
-      // Pre-spawn the 3 North Morgue stunt Infected (2 Sprinters + 1 Brute) immediately so they are primed by Shot 3 (t=4.6s)
+      // Single-shot continuous Follow-Path spline: glides INSIDE the rain-slick enclosed hospital ward
+      // (strictly below the 4.1m..5.2m concrete ceiling beams!) across Nurse Hub -> West Bio-Scanner ->
+      // tracks hero slide & North Morgue breach -> banks right behind Marcus's shoulder with ZERO hard cuts!
+      this.activeCamPath = new THREE.CatmullRomCurve3(
+        [
+          new THREE.Vector3(-12.0, 2.75, 13.5),
+          new THREE.Vector3(-22.0, 2.45, 7.2),
+          new THREE.Vector3(-33.5, 2.05, 3.8),
+          new THREE.Vector3(-41.5, 1.48, 3.4),
+          new THREE.Vector3(-34.5, 1.85, -3.2),
+          new THREE.Vector3(-38.0, 1.92, 1.8),
+          new THREE.Vector3(-46.4, 1.82, 1.15),
+          new THREE.Vector3(-45.15, 1.66, 0.24)
+        ],
+        false,
+        'centripetal',
+        0.5
+      );
+      this.activeLookPath = new THREE.CatmullRomCurve3(
+        [
+          new THREE.Vector3(-14.0, 1.65, -2.0),
+          new THREE.Vector3(-28.0, 1.60, 0.0),
+          new THREE.Vector3(-44.8, 1.25, 0.0),
+          new THREE.Vector3(-43.5, 1.05, 0.0),
+          new THREE.Vector3(-24.0, 1.55, -19.5),
+          new THREE.Vector3(-38.5, 1.4, -4.0),
+          new THREE.Vector3(-36.0, 1.48, 0.0),
+          new THREE.Vector3(-26.0, 1.48, 0.0)
+        ],
+        false,
+        'centripetal',
+        0.5
+      );
+
+      // Pre-spawn the 3 North Morgue stunt Infected (2 Sprinters + 1 Brute) immediately
       const sid = this.stuntSessionSeq;
       void this.spawnStuntZombie(sid, 'sprinter', -25.6, 0, -25.5, 0.14, 'sprint', 0.4);
       void this.spawnStuntZombie(sid, 'brute', -24.0, 0, -26.8, 0.0, 'sprint', 1.7);
       void this.spawnStuntZombie(sid, 'sprinter', -22.4, 0, -25.2, -0.16, 'sprint', 3.1);
+    } else {
+      // Single-shot continuous Follow-Path flythrough for Sector 7 & Sektor-9 chapter intros
+      const sp = arena.playerSpawn;
+      const spY = arena.getGroundHeight(sp.x, sp.z);
+      const mid = arena.cinematicPoints.introMid;
+      this.activeCamPath = new THREE.CatmullRomCurve3(
+        [
+          new THREE.Vector3(mid.x, 12.2, mid.z + 4.0),
+          new THREE.Vector3(THREE.MathUtils.lerp(mid.x, sp.x + 12, 0.55), 6.2, THREE.MathUtils.lerp(mid.z, sp.z + 9.0, 0.55)),
+          new THREE.Vector3(sp.x + 7.5, spY + 2.8, sp.z + 6.4),
+          new THREE.Vector3(sp.x - 1.4, spY + 2.15, sp.z + 3.4),
+          new THREE.Vector3(sp.x - 3.2, spY + 1.9, sp.z + 1.0),
+          new THREE.Vector3(sp.x - 1.35, spY + 1.66, sp.z + 0.22)
+        ],
+        false,
+        'centripetal',
+        0.5
+      );
+      this.activeLookPath = new THREE.CatmullRomCurve3(
+        [
+          new THREE.Vector3(sp.x + 18, spY + 2.6, sp.z),
+          new THREE.Vector3(sp.x + 10, spY + 1.8, sp.z),
+          new THREE.Vector3(sp.x + 2.5, spY + 1.45, sp.z),
+          new THREE.Vector3(sp.x + 6.0, spY + 1.45, sp.z),
+          new THREE.Vector3(sp.x + 14.0, spY + 1.45, sp.z),
+          new THREE.Vector3(sp.x + 20.0, spY + 1.48, sp.z)
+        ],
+        false,
+        'centripetal',
+        0.5
+      );
     }
   }
 
@@ -1365,6 +1446,47 @@ export class CinematicDirector {
     }
   }
 
+  /**
+   * Evaluates a smooth continuous Follow-Path + Track-To CatmullRomCurve3 trajectory
+   * with automatic subtle drone/crane banking roll derived from path curvature (ZERO per-frame allocs).
+   */
+  private applyFollowPathCamera(
+    camera: THREE.PerspectiveCamera,
+    u: number,
+    fov: number,
+    bankScale = 0.09,
+    extraRollRad = 0
+  ): boolean {
+    if (!this.activeCamPath || !this.activeLookPath) return false;
+    const t = clamp01(u);
+    this.activeCamPath.getPoint(t, _pathCamPt);
+    this.activeLookPath.getPoint(t, _pathLookPt);
+
+    // Subtle lateral banking roll from path curvature (gives smooth drone/crane glide feel!)
+    let bankRoll = extraRollRad;
+    if (bankScale > 0.0001) {
+      const tA = clamp01(t - 0.015);
+      const tB = clamp01(t + 0.015);
+      this.activeCamPath.getTangent(tA, _pathTanA);
+      this.activeCamPath.getTangent(tB, _pathTanB);
+      _pathCross.crossVectors(_pathTanA, _pathTanB);
+      bankRoll += THREE.MathUtils.clamp(_pathCross.y * 1.8 * bankScale, -0.14, 0.14);
+    }
+
+    this.applyCameraShot(
+      camera,
+      _pathCamPt.x,
+      _pathCamPt.y,
+      _pathCamPt.z,
+      _pathLookPt.x,
+      _pathLookPt.y,
+      _pathLookPt.z,
+      fov,
+      bankRoll
+    );
+    return true;
+  }
+
   private updateHeroRig(
     scaledDt: number,
     x: number,
@@ -1476,7 +1598,7 @@ export class CinematicDirector {
   }
 
   // =========================================================================
-  // CUTSCENE 1 — CH1 OPENING "BREACH & DROP" (WARD 5, 8.4s)
+  // CUTSCENE 1 — CH1 OPENING "BREACH & DROP" (WARD 5, 8.4s SINGLE-SHOT FOLLOW-PATH!)
   // =========================================================================
 
   private updateWard5Breach(safeDt: number, scaledDt: number, camera: THREE.PerspectiveCamera, arena: ArenaData): void {
@@ -1487,72 +1609,57 @@ export class CinematicDirector {
     this.heroControlled = true;
     this.state.desaturate = 0;
     this.suppressLiveCenter.set(-24, 0, -20);
-    this.suppressLiveRadius = t >= 4.4 && t < 7.0 ? 11.5 : 0;
+    this.suppressLiveRadius = t >= 4.2 && t < 7.2 ? 11.5 : 0;
 
     // Opening VO + breach stinger + thunder + bio-scanner alarm
     if (this.fireOnce(0)) {
       this.playStinger('breach_drop');
       this.audio?.playThunder(0.9);
       this.audio?.playBioScannerAlert();
+      this.state.dialogueSpeaker = this.beat1Speaker;
+      this.state.dialogueLine = this.beat1Line;
       this.speakBeat(this.beat1Line, this.beat1VoiceRole, true, this.beat1ClipId);
     }
 
     // Smooth brief opening fade-in (0..0.45s)
     this.state.fadeAlpha = t < 0.45 ? 1 - easeOutCubic(t / 0.45) : 0;
 
-    // Only render North Morgue stunt Infected during Shot 3 (0 extra DC during S1/S2/S4!)
-    const showMorgueCast = t >= 4.45 && t < 6.95;
+    // Render North Morgue stunt Infected during approach & breach beat
+    const showMorgueCast = t >= 4.0 && t < 7.1;
     for (let i = 0; i < this.stuntActors.length; i++) {
       this.stuntActors[i].rigged.root.visible = showMorgueCast;
     }
 
-    if (t < 2.3) {
-      // S1 (0.0–2.3s): Low-altitude UH-60 storm flyover over Ward 5 Atrium & Biohazard Gantry Sign
-      const u = segmentU(t, 0, 2.3);
-      const ue = easeInOutCubic(u);
-      this.state.timeScale = 1.0;
-      this.state.musicIntensity = THREE.MathUtils.lerp(0.55, 0.68, ue);
-      this.state.shotLabel = 'CAM 01 // WARD 5 AIRSPACE';
-      this.state.flashAlpha = 0;
-
-      arena.chopper.group.visible = true;
+    // Continuous UH-60 storm flyover across the opening 3.4s
+    const showChopper = t < 3.4;
+    arena.chopper.group.visible = showChopper;
+    if (showChopper) {
+      const cu = easeInOutCubic(segmentU(t, 0, 3.4));
       arena.chopper.group.position.set(
-        THREE.MathUtils.lerp(-32, 18, ue),
-        THREE.MathUtils.lerp(13.0, 13.6, ue),
-        THREE.MathUtils.lerp(-14, 6, ue)
+        THREE.MathUtils.lerp(-32, 24, cu),
+        THREE.MathUtils.lerp(13.0, 14.2, cu),
+        THREE.MathUtils.lerp(-14, 8, cu)
       );
-      // Nose (+Z) points east-southeast along flight path (+X, +Z), banked aggressively!
       arena.chopper.group.rotation.set(-0.08, Math.PI * 0.38, -0.24);
       this.spinChopperVisuals(arena, scaledDt, 2.8);
       this.tickChopperAudio(arena, safeDt);
-      this.addShake(0.035);
+    }
 
-      // Camera positioned in 100% open Central Atrium (clear of West Triage y=5.25 ceiling) looking UP at chopper!
-      this.applyCameraShot(
-        camera,
-        THREE.MathUtils.lerp(-22.0, -12.0, ue),
-        THREE.MathUtils.lerp(3.0, 4.3, ue),
-        THREE.MathUtils.lerp(15.0, 10.5, ue),
-        arena.chopper.group.position.x + 2.0,
-        arena.chopper.group.position.y - 1.0,
-        arena.chopper.group.position.z,
-        42
-      );
-
-      // Keep hero staged inside West Obs Bay ready for Shot 2
+    // Continuous hero choreography & VFX beats while Follow-Path camera glides in ONE unbroken shot!
+    if (t < 2.2) {
+      this.state.timeScale = 1.0;
+      this.state.musicIntensity = THREE.MathUtils.lerp(0.55, 0.70, segmentU(t, 0, 2.2));
+      this.state.shotLabel = 'FOLLOW PATH // WARD 5 AIRSPACE';
+      this.state.flashAlpha = 0;
       this.updateHeroRig(scaledDt, -50.5, 0, 0, Math.PI * 0.5, 'run', 0, false);
     } else if (t < 4.6) {
-      // S2 (2.3–4.6s): Hero sprints & tactical-slides into West Obs Bay (-44, 0, 0)
-      const u = segmentU(t, 2.3, 4.6);
-      const isSlide = t >= 3.35;
-      const slideU = segmentU(t, 3.35, 4.45);
-      this.state.timeScale = isSlide ? THREE.MathUtils.lerp(1.0, 0.55, easeOutCubic(slideU)) : 1.0;
-      this.state.musicIntensity = 0.74;
-      this.state.shotLabel = 'CAM 02 // WEST OBSERVATION BAY';
-      arena.chopper.group.visible = false;
+      const isSlide = t >= 3.3;
+      const slideU = segmentU(t, 3.3, 4.45);
+      this.state.timeScale = isSlide ? THREE.MathUtils.lerp(1.0, 0.58, easeOutCubic(slideU)) : 1.0;
+      this.state.musicIntensity = 0.76;
+      this.state.shotLabel = 'FOLLOW PATH // WEST OBSERVATION BREACH';
 
       if (this.fireOnce(1)) {
-        // Sparks burst off shattered doorframe as hero breaches!
         _vfxPos.set(-46.8, 1.5, -1.6);
         vfx?.spawnBurst(_vfxPos, 0xffcc55, 22, 6.8, 1.15);
         this.playCutsceneWeaponShot('m4a1', 0.72, _vfxPos);
@@ -1566,7 +1673,7 @@ export class CinematicDirector {
       }
 
       const heroX = !isSlide
-        ? THREE.MathUtils.lerp(-50.5, -45.6, easeOutCubic(segmentU(t, 2.3, 3.35)))
+        ? THREE.MathUtils.lerp(-50.5, -45.6, easeOutCubic(segmentU(t, 2.2, 3.3)))
         : THREE.MathUtils.lerp(-45.6, -44.0, easeOutCubic(slideU));
       const slideWeight = isSlide ? Math.sin(clamp01(slideU) * Math.PI * 0.85) : 0;
       this.updateHeroRig(
@@ -1582,29 +1689,14 @@ export class CinematicDirector {
         -0.28 * slideWeight,
         0
       );
-
-      this.state.flashAlpha = t < 2.48 ? 0.22 * (1 - segmentU(t, 2.3, 2.48)) : 0;
+      this.state.flashAlpha = t < 2.38 ? 0.20 * (1 - segmentU(t, 2.2, 2.38)) : 0;
       this.state.flashColor = '#ffd27a';
-
-      // Low-angle tracking side-profile strictly inside West Obs Bay (z < 18, y < 4.7)
-      this.applyCameraShot(
-        camera,
-        THREE.MathUtils.lerp(-48.6, -42.2, easeInOutCubic(u)),
-        THREE.MathUtils.lerp(1.38, 1.12, u),
-        THREE.MathUtils.lerp(4.2, 2.95, u),
-        heroX + 0.8,
-        isSlide ? 0.92 : 1.28,
-        0,
-        52
-      );
-    } else if (t < 6.9) {
-      // S3 (4.6–6.9s): Dutch-angle North Morgue burst ambush — 3 stunt Infected sprint & roar!
-      const u = segmentU(t, 4.6, 6.9);
+    } else if (t < 6.8) {
+      const u = segmentU(t, 4.6, 6.8);
       const ue = easeOutCubic(u);
       this.state.timeScale = 1.0;
       this.state.musicIntensity = 0.84;
-      this.state.shotLabel = 'CAM 03 // NORTH MORGUE BREACH';
-      arena.chopper.group.visible = false;
+      this.state.shotLabel = 'FOLLOW PATH // NORTH MORGUE BREACH';
 
       if (this.fireOnce(3)) {
         _vfxPos.set(-24.0, 1.3, -22.5);
@@ -1612,14 +1704,11 @@ export class CinematicDirector {
         vfx?.spawnShockwaveRing(_vfxPos, 6.5, 0xff8833, 0.42);
         this.audio?.playExplosion(_vfxPos, 0.72);
         this.audio?.playInfectedRoar(true, _vfxPos);
-        this.addShake(0.18);
+        this.addShake(0.16);
       }
-
-      // Flash decay on morgue door breach
-      this.state.flashAlpha = t < 4.86 ? 0.34 * (1 - segmentU(t, 4.6, 4.86)) : 0;
+      this.state.flashAlpha = t < 4.84 ? 0.30 * (1 - segmentU(t, 4.6, 4.84)) : 0;
       this.state.flashColor = '#ffaa44';
 
-      // Drive the 3 stunt Infected bursting south out of North Morgue doorway (-24, 0, -26 -> -16.5)
       for (let i = 0; i < this.stuntActors.length; i++) {
         const st = this.stuntActors[i];
         const rig = st.rigged;
@@ -1642,59 +1731,31 @@ export class CinematicDirector {
           t > 5.75 ? 0.45 : 0.15
         );
       }
-
       this.updateHeroRig(scaledDt, -44.0, 0, 0, Math.PI * 0.5, 'crouch_idle', 0, true);
-
-      // Unobstructed atrium camera looking straight into North Morgue breach (x = -24 between walls)
-      this.applyCameraShot(
-        camera,
-        THREE.MathUtils.lerp(-27.5, -26.0, u),
-        THREE.MathUtils.lerp(1.65, 1.48, u),
-        THREE.MathUtils.lerp(-7.6, -10.8, u),
-        -24.0,
-        1.38,
-        THREE.MathUtils.lerp(-22.5, -18.0, ue),
-        46,
-        0.08
-      );
     } else {
-      // S4 (6.9–8.4s): Hero lock-in & over-the-shoulder smash-cut into live play + survivor Ch1 VO!
-      const u = segmentU(t, 6.9, 8.4);
-      const ue = easeInOutCubic(u);
       this.state.timeScale = 1.0;
       this.state.musicIntensity = 0.86;
-      this.state.shotLabel = 'CAM 04 // LOCK & LOAD';
-      arena.chopper.group.visible = false;
+      this.state.shotLabel = 'FOLLOW PATH // LOCK & LOAD';
 
       if (this.fireOnce(4)) {
-        this.state.dialogueSpeaker = '';
-        this.state.dialogueLine = '';
+        this.state.dialogueSpeaker = this.beat2Speaker;
+        this.state.dialogueLine = this.beat2Line;
         this.speakBeat(this.beat2Line, this.beat2VoiceRole, true, this.beat2ClipId);
         this.audio?.playReload();
       }
-
-      // Hero snaps cleanly upright into combat stance at exact Ward 5 spawn (-44, 0, 0) facing +X
       this.updateHeroRig(scaledDt, -44.0, 0, 0, Math.PI * 0.5, 'idle', -0.03, false);
-
-      // Crisp 0.14s smash-cut flash at the very end into live combat
-      this.state.flashAlpha = t > 8.22 ? 0.36 * segmentU(t, 8.22, 8.4) : 0;
+      this.state.flashAlpha = t > 8.22 ? 0.28 * segmentU(t, 8.22, 8.4) : 0;
       this.state.flashColor = '#eef8ff';
-
-      this.applyCameraShot(
-        camera,
-        THREE.MathUtils.lerp(-46.8, -44.65, ue),
-        THREE.MathUtils.lerp(1.85, 1.65, ue),
-        THREE.MathUtils.lerp(1.25, 0.22, ue),
-        THREE.MathUtils.lerp(-35.0, -26.0, ue),
-        1.48,
-        0,
-        THREE.MathUtils.lerp(54, 62, ue)
-      );
     }
+
+    // Continuous smooth single-shot spline glide across entire 8.4s (zero jarring jump cuts!)
+    const pathU = easeInOutCubic(clamp01(t / CH1_BREACH_DURATION));
+    const dynFov = THREE.MathUtils.lerp(44, 60, clamp01(t / CH1_BREACH_DURATION));
+    this.applyFollowPathCamera(camera, pathU, dynFov, 0.10);
   }
 
   // =========================================================================
-  // GENERIC MULTI-SHOT CHAPTER INTRO (FOR DIRECT CH2 / CH3 DEBUG TRIGGERS)
+  // GENERIC SINGLE-SHOT FOLLOW-PATH CHAPTER INTRO (SECTOR 7 & SEKTOR-9)
   // =========================================================================
 
   private updateGenericChapterIntro(
@@ -1715,64 +1776,42 @@ export class CinematicDirector {
     if (this.fireOnce(0)) {
       this.playStinger(this.activeChapter === 3 ? 'warden_reveal' : 'breach_drop');
       this.audio?.playBossAlert();
+      this.state.dialogueSpeaker = this.beat1Speaker;
+      this.state.dialogueLine = this.beat1Line;
       this.speakBeat(this.beat1Line, this.beat1VoiceRole, true, this.beat1ClipId);
     }
     this.state.fadeAlpha = t < 0.45 ? 1 - easeOutCubic(t / 0.45) : 0;
 
-    if (t < 3.4) {
-      const u = segmentU(t, 0, 3.4);
-      const ue = easeInOutCubic(u);
-      this.state.musicIntensity = 0.65;
-      this.state.shotLabel = `CAM 01 // ${arena.name}`;
-      if (t > 0.6 && this.fireOnce(1)) {
-        _tracerFrom.set(sp.x + 12, spY + 2.6, sp.z - 12);
-        _tracerTo.set(sp.x + 28, spY + 1.8, sp.z + 10);
-        vfx?.spawnTracer(_tracerFrom, _tracerTo, 0xffcc55, true);
-        _vfxPos.set(sp.x + 18, spY + 0.8, sp.z + 4);
-        vfx?.spawnBurst(_vfxPos, 0xff7722, 18, 6.5, 1.2);
-      }
-      this.updateHeroRig(
-        scaledDt,
-        THREE.MathUtils.lerp(sp.x - 4.5, sp.x, ue),
-        spY,
-        sp.z,
-        Math.PI * 0.5,
-        u < 0.85 ? 'run' : 'idle',
-        -0.04,
-        false
-      );
-      this.applyCameraShot(
-        camera,
-        THREE.MathUtils.lerp(arena.cinematicPoints.introMid.x, sp.x + 8, ue),
-        THREE.MathUtils.lerp(11.0, 3.4, ue),
-        THREE.MathUtils.lerp(arena.cinematicPoints.introMid.z, sp.z + 7.5, ue),
-        sp.x + 4,
-        spY + 1.5,
-        sp.z,
-        48
-      );
-    } else {
-      const u = segmentU(t, 3.4, GENERIC_INTRO_DURATION);
-      const ue = easeInOutCubic(u);
-      this.state.musicIntensity = 0.8;
-      this.state.shotLabel = 'CAM 02 // DEPLOY STANCE';
-      if (this.fireOnce(2)) {
-        this.state.dialogueSpeaker = '';
-        this.state.dialogueLine = '';
-        this.speakBeat(this.beat2Line, this.beat2VoiceRole, true, this.beat2ClipId);
-      }
-      this.updateHeroRig(scaledDt, sp.x, spY, sp.z, Math.PI * 0.5, 'idle', -0.04, false);
-      this.applyCameraShot(
-        camera,
-        THREE.MathUtils.lerp(sp.x - 3.6, sp.x - 1.2, ue),
-        spY + THREE.MathUtils.lerp(2.1, 1.65, ue),
-        sp.z + THREE.MathUtils.lerp(1.4, 0.2, ue),
-        sp.x + 16,
-        spY + 1.45,
-        sp.z,
-        THREE.MathUtils.lerp(52, 60, ue)
-      );
+    if (t > 0.6 && this.fireOnce(1)) {
+      _tracerFrom.set(sp.x + 12, spY + 2.6, sp.z - 12);
+      _tracerTo.set(sp.x + 28, spY + 1.8, sp.z + 10);
+      vfx?.spawnTracer(_tracerFrom, _tracerTo, 0xffcc55, true);
+      _vfxPos.set(sp.x + 18, spY + 0.8, sp.z + 4);
+      vfx?.spawnBurst(_vfxPos, 0xff7722, 18, 6.5, 1.2);
     }
+    if (t >= 3.4 && this.fireOnce(2)) {
+      this.state.dialogueSpeaker = this.beat2Speaker;
+      this.state.dialogueLine = this.beat2Line;
+      this.speakBeat(this.beat2Line, this.beat2VoiceRole, true, this.beat2ClipId);
+    }
+
+    const runU = easeOutCubic(segmentU(t, 0, 3.2));
+    this.state.musicIntensity = THREE.MathUtils.lerp(0.65, 0.82, clamp01(t / GENERIC_INTRO_DURATION));
+    this.state.shotLabel = t < 3.4 ? `FOLLOW PATH // ${arena.name}` : 'FOLLOW PATH // DEPLOY STANCE';
+    this.updateHeroRig(
+      scaledDt,
+      THREE.MathUtils.lerp(sp.x - 4.5, sp.x, runU),
+      spY,
+      sp.z,
+      Math.PI * 0.5,
+      t < 2.9 ? 'run' : 'idle',
+      -0.04,
+      false
+    );
+
+    const pathU = easeInOutCubic(clamp01(t / GENERIC_INTRO_DURATION));
+    const dynFov = THREE.MathUtils.lerp(46, 60, pathU);
+    this.applyFollowPathCamera(camera, pathU, dynFov, 0.09);
   }
 
   // =========================================================================

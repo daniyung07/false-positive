@@ -94,6 +94,7 @@ export type UpperActionSlot =
 export class LayeredAnimController {
   private readonly mixer: THREE.AnimationMixer;
   private readonly lowerActions: Partial<Record<LowerLocoSlot, THREE.AnimationAction>> = {};
+  private readonly locoUpperActions: Partial<Record<LowerLocoSlot, THREE.AnimationAction>> = {};
   private readonly upperActions: Partial<Record<Exclude<UpperActionSlot, 'none'>, THREE.AnimationAction>> = {};
   private readonly lowerWeights: Record<LowerLocoSlot, number> = {
     idle: 1,
@@ -164,11 +165,13 @@ export class LayeredAnimController {
   ) {
     this.mixer = mixer;
 
-    // Bind full-body locomotion slots (upper tracks naturally stay active unless masked out by an active upper action)
-    // Better yet: bind lower-body + full-body pairs so upper-body actions cleanly override ONLY upper bones!
+    // Split EVERY locomotion clip into pure lower-body + pure upper-body channels so active upper actions
+    // (reload/bow/ADS/recoil) get 100.0% clean bone ownership with 0.0% arm bleed from walk/run/crouch!
     const registerLower = (slot: LowerLocoSlot, clip: THREE.AnimationClip | undefined, loopOnce: boolean) => {
       if (!clip) return;
-      const act = this.mixer.clipAction(clip);
+      const split = getOrSplitHumanClip(clip);
+      const lowerClip = split.lower.tracks.length > 0 ? split.lower : clip;
+      const act = this.mixer.clipAction(lowerClip);
       act.enabled = true;
       if (loopOnce) {
         act.setLoop(THREE.LoopOnce, 1);
@@ -179,6 +182,20 @@ export class LayeredAnimController {
       act.setEffectiveWeight(slot === 'idle' ? 1 : 0);
       act.play();
       this.lowerActions[slot] = act;
+
+      if (split.upper.tracks.length > 0 && split.lower.tracks.length > 0) {
+        const uAct = this.mixer.clipAction(split.upper);
+        uAct.enabled = true;
+        if (loopOnce) {
+          uAct.setLoop(THREE.LoopOnce, 1);
+          uAct.clampWhenFinished = true;
+        } else {
+          uAct.setLoop(THREE.LoopRepeat, Infinity);
+        }
+        uAct.setEffectiveWeight(slot === 'idle' ? 1 : 0);
+        uAct.play();
+        this.locoUpperActions[slot] = uAct;
+      }
     };
 
     registerLower('idle', clips.idle, false);
@@ -229,6 +246,8 @@ export class LayeredAnimController {
       for (let i = 0; i < this.lowerSlots.length; i++) {
         const a = this.lowerActions[this.lowerSlots[i]];
         if (a) owned.add(a);
+        const ua = this.locoUpperActions[this.lowerSlots[i]];
+        if (ua) owned.add(ua);
       }
       for (let i = 0; i < upperKeys.length; i++) {
         const a = this.upperActions[upperKeys[i]];
@@ -243,12 +262,10 @@ export class LayeredAnimController {
         }
       }
     }
+  }
 
-    // Also keep a reference to split lower clips for any slot where we need to lower upper-body bleed:
-    // Because Three.js AnimationMixer normalizes additive/weighted tracks per property across active actions,
-    // an upper-only action at weight W competing against full-body actions of total weight 1 achieves W/(1+W).
-    // Giving upper-only actions clean dominance (weight = 3.5 * blend) overrides upper bones cleanly while leaving
-    // lower bones 100% driven by the locomotion blend tree (0% leg freeze / 0% statue ice-skating!).
+  public getActiveUpperSlot(): UpperActionSlot {
+    return this.activeUpperSlot;
   }
 
   public triggerDeath(): void {
@@ -257,10 +274,11 @@ export class LayeredAnimController {
     this.oneShotLowerSlot = 'death';
     this.oneShotRemaining = 999;
     this.activeUpperSlot = 'none';
+    this.upperBlendWeight = 0;
     const act = this.lowerActions.death;
-    if (act) {
-      act.reset().play();
-    }
+    if (act) act.reset().play();
+    const uAct = this.locoUpperActions.death;
+    if (uAct) uAct.reset().play();
   }
 
   public revive(): void {
@@ -271,6 +289,8 @@ export class LayeredAnimController {
     this.upperBlendWeight = 0;
     const d = this.lowerActions.death;
     if (d) d.setEffectiveWeight(0);
+    const du = this.locoUpperActions.death;
+    if (du) du.setEffectiveWeight(0);
   }
 
   public triggerRunStop(foot: 'L' | 'R'): boolean {
@@ -279,6 +299,8 @@ export class LayeredAnimController {
     const act = this.lowerActions[slot];
     if (!act) return false;
     act.reset().play();
+    const uAct = this.locoUpperActions[slot];
+    if (uAct) uAct.reset().play();
     this.oneShotLowerSlot = slot;
     this.oneShotRemaining = act.getClip().duration;
     return true;
@@ -290,6 +312,8 @@ export class LayeredAnimController {
     const act = this.lowerActions[slot];
     if (!act) return false;
     act.reset().play();
+    const uAct = this.locoUpperActions[slot];
+    if (uAct) uAct.reset().play();
     this.oneShotLowerSlot = slot;
     this.oneShotRemaining = act.getClip().duration;
     return true;
@@ -300,6 +324,8 @@ export class LayeredAnimController {
     const act = this.lowerActions.vault;
     if (!act) return false;
     act.reset().play();
+    const uAct = this.locoUpperActions.vault;
+    if (uAct) uAct.reset().play();
     this.oneShotLowerSlot = 'vault';
     this.oneShotRemaining = act.getClip().duration;
     return true;
@@ -419,15 +445,19 @@ export class LayeredAnimController {
 
     if (walkAct) {
       walkAct.timeScale = dirSign * THREE.MathUtils.clamp(planarSpeed / walkRefSpeed, 0.55, 1.95);
+      if (this.locoUpperActions.walk) this.locoUpperActions.walk.timeScale = walkAct.timeScale;
     }
     if (runAct) {
       runAct.timeScale = dirSign * THREE.MathUtils.clamp(planarSpeed / runRefSpeed, 0.65, 1.85);
+      if (this.locoUpperActions.run) this.locoUpperActions.run.timeScale = runAct.timeScale;
     }
     if (sprintAct) {
       sprintAct.timeScale = THREE.MathUtils.clamp(planarSpeed / sprintRefSpeed, 0.8, 1.55);
+      if (this.locoUpperActions.sprint) this.locoUpperActions.sprint.timeScale = sprintAct.timeScale;
     }
     if (crouchWalkAct) {
       crouchWalkAct.timeScale = dirSign * THREE.MathUtils.clamp(planarSpeed / crouchRefSpeed, 0.5, 1.85);
+      if (this.locoUpperActions.crouch_walk) this.locoUpperActions.crouch_walk.timeScale = crouchWalkAct.timeScale;
     }
 
     // Phase-synchronize walk and run whenever both have weight > 0.05 so legs NEVER scissors-pop during crossfade!
@@ -436,63 +466,22 @@ export class LayeredAnimController {
       const wDur = walkAct.getClip().duration;
       if (rDur > 0.05 && wDur > 0.05) {
         const runNorm = ((runAct.time % rDur) + rDur) % rDur / rDur;
-        const targetWalkNorm = walkHasTwoStrides ? (runNorm * 0.5) : runNorm;
         const walkStrideDur = walkHasTwoStrides ? wDur * 0.5 : wDur;
         const walkNorm = ((walkAct.time % walkStrideDur) + walkStrideDur) % walkStrideDur / walkStrideDur;
         let phaseErr = runNorm - walkNorm;
         if (phaseErr > 0.5) phaseErr -= 1;
         if (phaseErr < -0.5) phaseErr += 1;
-        // Gently nudge subordinate clip toward dominant clip phase
         if (this.lowerWeights.run >= this.lowerWeights.walk) {
           walkAct.time = (walkAct.time + phaseErr * walkStrideDur * Math.min(1, safeDt * 10) + wDur) % wDur;
+          if (this.locoUpperActions.walk) this.locoUpperActions.walk.time = walkAct.time;
         } else {
           runAct.time = (runAct.time - phaseErr * rDur * Math.min(1, safeDt * 10) + rDur) % rDur;
+          if (this.locoUpperActions.run) this.locoUpperActions.run.time = runAct.time;
         }
-        void targetWalkNorm;
       }
     }
 
-    // Apply smoothed weights to lower-body actions
-    for (let i = 0; i < this.lowerSlots.length; i++) {
-      const slot = this.lowerSlots[i];
-      const cur = this.lowerWeights[slot];
-      const tgt = this.targetLowerWeights[slot];
-      const next = cur + (tgt - cur) * alpha;
-      const cleaned = next < 0.004 && tgt === 0 ? 0 : next;
-      this.lowerWeights[slot] = cleaned;
-      const act = this.lowerActions[slot];
-      if (act) {
-        act.setEffectiveWeight(cleaned);
-      }
-    }
-
-    // Track dominant locomotion clip phase for FootPhaseTracker
-    let domAct: THREE.AnimationAction | undefined = undefined;
-    let domSteps = 2;
-    if (this.lowerWeights.sprint > 0.45 && sprintAct) {
-      domAct = sprintAct;
-      domSteps = 2;
-    } else if (this.lowerWeights.run >= this.lowerWeights.walk && this.lowerWeights.run > 0.25 && runAct) {
-      domAct = runAct;
-      domSteps = 2;
-    } else if (this.lowerWeights.walk > 0.25 && walkAct) {
-      domAct = walkAct;
-      domSteps = walkHasTwoStrides ? 4 : 2;
-    } else if (this.lowerWeights.crouch_walk > 0.25 && crouchWalkAct) {
-      domAct = crouchWalkAct;
-      domSteps = 2;
-    }
-
-    if (domAct) {
-      const dur = domAct.getClip().duration;
-      if (dur > 0.05) {
-        const norm = ((domAct.time % dur) + dur) % dur / dur;
-        this.normalizedLocoPhase = norm;
-        this.activeStepsPerCycle = domSteps;
-      }
-    }
-
-    // Upper-body overlay arbitration (priority: reload > bow > hit_react/fire_recoil > ads > none)
+    // Upper-body overlay arbitration FIRST so we know exact upperBlendWeight before applying locoUpperActions!
     let desiredUpper: UpperActionSlot = 'none';
     if (!this.isDead) {
       if (reloading && this.upperActions.reload) {
@@ -527,6 +516,52 @@ export class LayeredAnimController {
             ? THREE.MathUtils.clamp(adsWeight, 0, 1)
             : 1;
     this.upperBlendWeight += (targetUpperBlend - this.upperBlendWeight) * Math.min(1, safeDt * 14);
+    const locoUpperMask = Math.max(0, 1 - this.upperBlendWeight);
+
+    // Apply smoothed weights to pure lower-body + masked locomotion upper-body actions (0.0% arm bleed!)
+    for (let i = 0; i < this.lowerSlots.length; i++) {
+      const slot = this.lowerSlots[i];
+      const cur = this.lowerWeights[slot];
+      const tgt = this.targetLowerWeights[slot];
+      const next = cur + (tgt - cur) * alpha;
+      const cleaned = next < 0.004 && tgt === 0 ? 0 : next;
+      this.lowerWeights[slot] = cleaned;
+      const act = this.lowerActions[slot];
+      if (act) {
+        act.setEffectiveWeight(cleaned);
+      }
+      const uAct = this.locoUpperActions[slot];
+      if (uAct) {
+        uAct.setEffectiveWeight(cleaned * locoUpperMask);
+        if (act) uAct.time = act.time;
+      }
+    }
+
+    // Track dominant locomotion clip phase for FootPhaseTracker
+    let domAct: THREE.AnimationAction | undefined = undefined;
+    let domSteps = 2;
+    if (this.lowerWeights.sprint > 0.45 && sprintAct) {
+      domAct = sprintAct;
+      domSteps = 2;
+    } else if (this.lowerWeights.run >= this.lowerWeights.walk && this.lowerWeights.run > 0.25 && runAct) {
+      domAct = runAct;
+      domSteps = 2;
+    } else if (this.lowerWeights.walk > 0.25 && walkAct) {
+      domAct = walkAct;
+      domSteps = walkHasTwoStrides ? 4 : 2;
+    } else if (this.lowerWeights.crouch_walk > 0.25 && crouchWalkAct) {
+      domAct = crouchWalkAct;
+      domSteps = 2;
+    }
+
+    if (domAct) {
+      const dur = domAct.getClip().duration;
+      if (dur > 0.05) {
+        const norm = ((domAct.time % dur) + dur) % dur / dur;
+        this.normalizedLocoPhase = norm;
+        this.activeStepsPerCycle = domSteps;
+      }
+    }
 
     // Scrub bow draw pose smoothly on upper-body ONLY while legs remain 100% mobile!
     if (desiredUpper === 'bow' && this.upperActions.bow) {
@@ -535,7 +570,7 @@ export class LayeredAnimController {
       bowAct.time = THREE.MathUtils.clamp(bowDrawWeight, 0, 1) * bowAct.getClip().duration * 0.62;
     }
 
-    // Apply upper-body override weights cleanly (high relative weight overrides upper bones cleanly while lower bones have 0 upper tracks!)
+    // Apply upper-body overlay weights cleanly (100% authority since locoUpperMask = 1 - upperBlendWeight!)
     const upperKeys: readonly Exclude<UpperActionSlot, 'none'>[] = [
       'reload',
       'bow',
@@ -547,8 +582,7 @@ export class LayeredAnimController {
       const k = upperKeys[i];
       const act = this.upperActions[k];
       if (!act) continue;
-      const w = k === desiredUpper ? this.upperBlendWeight * 4.5 : 0;
-      act.setEffectiveWeight(w);
+      act.setEffectiveWeight(k === desiredUpper ? this.upperBlendWeight : 0);
     }
   }
 }

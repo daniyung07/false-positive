@@ -46,6 +46,7 @@ import {
 } from './ui/HUD';
 import { CircularMinimap } from './ui/Minimap';
 import { buildArena, getArenaMeta, type ArenaData, type ArenaId } from './world/ArenaRegistry';
+import { updateArenaWetnessUniforms } from './world/ArenaMaterials';
 
 type AppState = 'start' | 'deploy' | 'playing' | 'paused';
 
@@ -231,6 +232,16 @@ export interface FPDebugCutsceneState {
   heroAction: string;
 }
 
+export interface FPDebugHolsterState {
+  isHolstered: boolean;
+  holsterBlend: number;
+  fragCount: number;
+  maxFragCount: number;
+  smokeCount: number;
+  maxSmokeCount: number;
+  throwingGrenade: boolean;
+}
+
 export interface FPDebugAPI {
   getStats: () => FPDebugStats;
   selectArena: (id: ArenaId) => Promise<void>;
@@ -243,6 +254,10 @@ export interface FPDebugAPI {
   triggerFire: () => void;
   triggerPerk: () => void;
   triggerFlare: () => void;
+  toggleHolster: () => boolean;
+  throwFrag: () => boolean;
+  throwSmoke: () => boolean;
+  getHolsterState: () => FPDebugHolsterState;
   skipCinematic: () => void;
   triggerCutscene: (
     kind: CinematicKind,
@@ -600,7 +615,7 @@ async function bootstrap(): Promise<void> {
       const victim = zombies.agents[victimIdx];
       factions.unregisterActor(victim.actor);
       rendererMgr.scene.remove(victim.rigged.root);
-      assets.disposeObjectHierarchy(victim.rigged.root);
+      assets.disposeObjectHierarchy(victim.rigged.root, victim.rigged.mixer);
       zombies.agents.splice(victimIdx, 1);
     }
   }
@@ -634,14 +649,15 @@ async function bootstrap(): Promise<void> {
         }
       }
       rendererMgr.scene.remove(victim.rigged.root);
-      assets.disposeObjectHierarchy(victim.rigged.root);
+      assets.disposeObjectHierarchy(victim.rigged.root, victim.rigged.mixer);
       humans.agents.splice(victimIdx, 1);
     }
   }
 
   const rawZombieSpawn = zombies.spawn.bind(zombies);
   zombies.spawn = async (category, pos, forceRecycleIfFull = false) => {
-    const maxZ = rendererMgr.getActivePreset().maxZombies;
+    const presetMaxZ = rendererMgr.getActivePreset().maxZombies;
+    const maxZ = rendererMgr.isMobileDevice ? Math.min(presetMaxZ, 12) : presetMaxZ;
     const isBoss = category === 'specimen0';
     if (zombies.activeCount + pendingZombieSpawns >= maxZ) {
       if (isBoss || forceRecycleIfFull) {
@@ -653,7 +669,8 @@ async function bootstrap(): Promise<void> {
     pendingZombieSpawns++;
     try {
       const spawned = await rawZombieSpawn(category, pos, forceRecycleIfFull);
-      const liveMaxZ = rendererMgr.getActivePreset().maxZombies;
+      const livePresetZ = rendererMgr.getActivePreset().maxZombies;
+      const liveMaxZ = rendererMgr.isMobileDevice ? Math.min(livePresetZ, 12) : livePresetZ;
       if (spawned && !isBoss && zombies.activeCount > liveMaxZ) {
         trimExcessZombies(liveMaxZ, player.position);
       }
@@ -665,7 +682,8 @@ async function bootstrap(): Promise<void> {
 
   const rawHumanSpawn = humans.spawn.bind(humans);
   humans.spawn = async (classId, pos, isPerchedSniper = false) => {
-    const maxH = rendererMgr.getActivePreset().maxHumans;
+    const presetMaxH = rendererMgr.getActivePreset().maxHumans;
+    const maxH = rendererMgr.isMobileDevice ? Math.min(presetMaxH, 6) : presetMaxH;
     const isBoss = classId === 'warden';
     if (humans.activeCount + pendingHumanSpawns >= maxH) {
       if (isBoss) {
@@ -677,7 +695,8 @@ async function bootstrap(): Promise<void> {
     pendingHumanSpawns++;
     try {
       const spawned = await rawHumanSpawn(classId, pos, isPerchedSniper);
-      const liveMaxH = rendererMgr.getActivePreset().maxHumans;
+      const livePresetH = rendererMgr.getActivePreset().maxHumans;
+      const liveMaxH = rendererMgr.isMobileDevice ? Math.min(livePresetH, 6) : livePresetH;
       if (spawned && !isBoss && humans.activeCount > liveMaxH) {
         trimExcessHumans(liveMaxH, player.position);
       }
@@ -716,6 +735,22 @@ async function bootstrap(): Promise<void> {
   const _aimTargetTmp = new THREE.Vector3();
   const _bowBoxTmp = new THREE.Box3();
   const _suppressSpherePos = new THREE.Vector3();
+  const _enemyGrenadePosTmp = new THREE.Vector3();
+  const _fragKnockDirTmp = new THREE.Vector3();
+  const _minimapOverlays: {
+    smokeClouds: ReadonlyArray<{
+      active: boolean;
+      x: number;
+      z: number;
+      radius: number;
+      remainingSec: number;
+      durationSec: number;
+    }> | null;
+    enemyGrenadePos: THREE.Vector3 | null;
+  } = {
+    smokeClouds: null,
+    enemyGrenadePos: null
+  };
   const turntableOrigin = new THREE.Vector3();
   const noopCutsceneFlareSound = (): void => {};
   const noopCutsceneLureDetonate = (): void => {};
@@ -787,11 +822,6 @@ async function bootstrap(): Promise<void> {
 
   let arenaSwitchInProgress = false;
   let pendingArenaSwitch: { id: ArenaId; force: boolean; preserveLighting: boolean } | null = null;
-
-  function resolveModeForArena(mode: GameModeId, _arenaId?: ArenaId): GameModeId {
-    if (mode === 'story_escape') return 'story_campaign';
-    return mode;
-  }
 
   function applyThermalPresetBudgets(preset: ThermalPreset): void {
     vfx.applyThermalPreset(preset.maxDecals, preset.enableFogParticles);
@@ -911,7 +941,9 @@ async function bootstrap(): Promise<void> {
     cameraForward: _camForward,
     helipadPos: undefined,
     arenaName: '',
-    scopeIntensity: 0
+    scopeIntensity: 0,
+    enemyGrenadePos: null,
+    camera: cameraCtrl.activeCamera
   };
 
   function syncAtmosphereRain(_isNight = nightStorm): void {
@@ -929,8 +961,8 @@ async function bootstrap(): Promise<void> {
     rendererMgr.setNightMode(isNight);
     hud?.setLightingUI(isNight);
     const url = isNight
-      ? assets.resolveUrl('assets/hdri/st_peters_square_night_1k.hdr')
-      : assets.resolveUrl('assets/hdri/overcast_industrial_courtyard_1k.hdr');
+      ? assets.resolveUrl('assets/hdri/storm_night_1k.hdr')
+      : assets.resolveUrl('assets/hdri/storm_overcast_1k.hdr');
     await rendererMgr.loadEnvironmentHDRI(url, isNight);
     syncAtmosphereRain(nightStorm);
     if (!arenaSwitchInProgress && activeArena) {
@@ -949,6 +981,18 @@ async function bootstrap(): Promise<void> {
     );
     hudOptions.helipadPos = arena.helipadCenter;
     hudOptions.arenaName = arena.name;
+  }
+
+  let skylineModelsMounted = false;
+  const overheadCeilingMeshes: THREE.Object3D[] = [];
+  let lastOverheadCeilingHidden = false;
+  function syncOverheadCeilings(hide: boolean): void {
+    if (hide === lastOverheadCeilingHidden) return;
+    lastOverheadCeilingHidden = hide;
+    const vis = !hide;
+    for (let i = 0; i < overheadCeilingMeshes.length; i++) {
+      overheadCeilingMeshes[i].visible = vis;
+    }
   }
 
   // Unified multi-arena boot + hot-swap pipeline (guarded against rapid overlapping clicks)
@@ -1006,7 +1050,25 @@ async function bootstrap(): Promise<void> {
 
       activeArenaId = id;
       await assets.preloadArenaSetpieces(id);
+      if (!skylineModelsMounted) {
+        const skyTemplates: THREE.Object3D[] = [];
+        const b1 = assets.getCachedGLTF('assets/models/props/skyline_bldg_1.glb');
+        const b2 = assets.getCachedGLTF('assets/models/props/skyline_bldg_2.glb');
+        if (b1?.scene) skyTemplates.push(b1.scene);
+        if (b2?.scene) skyTemplates.push(b2.scene);
+        if (skyTemplates.length > 0) {
+          rendererMgr.atmosphere.mountSkylineModels(skyTemplates);
+          skylineModelsMounted = true;
+        }
+      }
       activeArena = buildArena(id, assets, physics, rendererMgr.isUsingNodeMaterials(), rendererMgr.scene);
+      overheadCeilingMeshes.length = 0;
+      lastOverheadCeilingHidden = false;
+      activeArena.group.traverse((obj) => {
+        if (obj.userData?.hideInOverheadCam) {
+          overheadCeilingMeshes.push(obj);
+        }
+      });
       cinematics.setArena(activeArena);
 
       physics.setBounds(activeArena.bounds);
@@ -1090,9 +1152,12 @@ async function bootstrap(): Promise<void> {
   rendererMgr.markShadowDirty();
   prewarmSceneShaders(cameraCtrl.perspCamera);
 
-  // Wire combat, destructibles & AI Director callbacks
+  // Wire combat, destructibles, enemy grenades & AI Director callbacks
   zombies.onHitPlayer = (stagger, slowDuration, knockDir) => {
     player.applyStagger(stagger, slowDuration, knockDir);
+  };
+  humans.onEnemyThrowGrenade = (origin, vel, fuse) => {
+    vfx.spawnThrownGrenade('frag', origin, vel, fuse, 'PURGE_CORPS', physics, assets, audio);
   };
   player.onCrateDestroyed = (pos) => {
     director.spawnCrateDrop(pos);
@@ -1129,6 +1194,61 @@ async function bootstrap(): Promise<void> {
     }
     // Chain-detonate nearby explosive barrels & shatter crates!
     player.damageDestructiblesInRadius(blastPos, 8.5, 220, activeArena);
+  };
+
+  const onFragDetonate = (
+    blastPos: THREE.Vector3,
+    ownerFaction: 'PLAYER_IMMUNE' | 'PURGE_CORPS'
+  ): void => {
+    audio.playExplosion(blastPos);
+    cameraCtrl.addShake(0.38);
+    factions.emitSound(blastPos, 72, 1.9, ownerFaction, false);
+    const attackerName = ownerFaction === 'PLAYER_IMMUNE' ? player.profile.callsign : 'Purge Frag Grenade';
+    const attackerActor = ownerFaction === 'PLAYER_IMMUNE' ? player.actor : undefined;
+    for (let i = 0; i < factions.actors.length; i++) {
+      const a = factions.actors[i];
+      if (!a.alive || a.faction === 'PLAYER_IMMUNE') continue;
+      const d = a.position.distanceTo(blastPos);
+      if (d < 6.5) {
+        a.takeDamage(
+          (1 - d / 6.5) * 240,
+          ownerFaction,
+          attackerName,
+          a.position,
+          false,
+          1.45,
+          attackerActor
+        );
+      }
+    }
+    if (player.alive) {
+      const dp = player.position.distanceTo(blastPos);
+      if (dp < 6.2) {
+        const falloff = 1 - dp / 6.2;
+        player.applyDamage(
+          falloff * 65,
+          ownerFaction,
+          ownerFaction === 'PLAYER_IMMUNE' ? 'Frag Blast' : 'Purge Frag Grenade',
+          blastPos,
+          false,
+          undefined,
+          'blast'
+        );
+        _fragKnockDirTmp.subVectors(player.position, blastPos);
+        _fragKnockDirTmp.y = 0;
+        if (_fragKnockDirTmp.lengthSq() > 1e-4) {
+          _fragKnockDirTmp.normalize();
+          player.applyStagger(0.35 + falloff * 0.65, 0.25 + falloff * 0.35, _fragKnockDirTmp);
+        } else {
+          player.applyStagger(0.85, 0.45);
+        }
+      }
+    }
+    player.damageDestructiblesInRadius(blastPos, 6.5, 220, activeArena);
+  };
+
+  const onSmokeDeploy = (smokePos: THREE.Vector3): void => {
+    factions.emitSound(smokePos, 24, 0.7, 'PLAYER_IMMUNE', false);
   };
 
   const virtualControls = {
@@ -1239,18 +1359,8 @@ async function bootstrap(): Promise<void> {
       hud?.updateCinematic(cinematics.state);
     };
 
-    if (chapterNum === 1 && !skipOpeningVideo && hud) {
-      hud.tryPlayOpeningVideo('assets/video/opening_60s.mp4', audio.isUnlocked(), (didPlayVideo) => {
-        if (session !== cinematicSessionSeq) return;
-        if (didPlayVideo) {
-          finishCutsceneAndResumeCombat();
-        } else {
-          launch3DIntro();
-        }
-      });
-    } else {
-      launch3DIntro();
-    }
+    void skipOpeningVideo;
+    launch3DIntro();
   }
 
   function handleChapterTransit(
@@ -1481,7 +1591,7 @@ async function bootstrap(): Promise<void> {
       void switchArena(id);
     },
     onSelectMode: (mode) => {
-      selectedMode = resolveModeForArena(mode, activeArenaId);
+      selectedMode = mode;
     },
     onGearBuffsChange: (next, inMatch) => {
       gearBuffs = {
@@ -1518,6 +1628,7 @@ async function bootstrap(): Promise<void> {
       zombies.clearAll();
       humans.clearAll();
       vfx.reset();
+      physics.clearSmokeClouds();
       rendererMgr.setNightVision(false);
       hud?.setNightVisionUI(false);
       audio.stopVoice();
@@ -1789,6 +1900,7 @@ async function bootstrap(): Promise<void> {
       zombies.clearAll();
       humans.clearAll();
       vfx.reset();
+      physics.clearSmokeClouds();
       debugAdsOverride = null;
       audio.unlock();
       audio.setPaused(false);
@@ -1796,8 +1908,7 @@ async function bootstrap(): Promise<void> {
       rendererMgr.setNightVision(false);
       hud?.setNightVisionUI(false);
 
-      const effectiveMode = resolveModeForArena(selectedMode, activeArenaId);
-      selectedMode = effectiveMode;
+      const effectiveMode = selectedMode;
       hud?.setSelectedMode(effectiveMode);
 
       const isStoryCampaign = effectiveMode === 'story_campaign';
@@ -1879,7 +1990,9 @@ async function bootstrap(): Promise<void> {
     flare: false,
     reload: false,
     melee: false,
-    slide: false
+    slide: false,
+    throwFrag: false,
+    throwSmoke: false
   };
 
   // Typed QA / Playwright / Pictorial Review Inspection Hook
@@ -1948,7 +2061,7 @@ async function bootstrap(): Promise<void> {
     },
     deploy: async (mode?: GameModeId) => {
       if (mode) {
-        selectedMode = resolveModeForArena(mode, activeArenaId);
+        selectedMode = mode;
         hud?.setSelectedMode(selectedMode);
       }
       await deployMatch();
@@ -1989,6 +2102,29 @@ async function bootstrap(): Promise<void> {
     triggerFlare: () => {
       debugPulses.flare = true;
     },
+    toggleHolster: (): boolean => {
+      player.toggleHolster();
+      return player.isHolstered;
+    },
+    throwFrag: (): boolean => {
+      if (player.fragCount <= 0) return false;
+      debugPulses.throwFrag = true;
+      return true;
+    },
+    throwSmoke: (): boolean => {
+      if (player.smokeCount <= 0) return false;
+      debugPulses.throwSmoke = true;
+      return true;
+    },
+    getHolsterState: (): FPDebugHolsterState => ({
+      isHolstered: player.isHolstered,
+      holsterBlend: Number(player.holsterBlend.toFixed(4)),
+      fragCount: player.fragCount,
+      maxFragCount: player.maxFragCount,
+      smokeCount: player.smokeCount,
+      maxSmokeCount: player.maxSmokeCount,
+      throwingGrenade: player.isThrowingGrenade()
+    }),
     skipCinematic: () => {
       skipActiveCinematic();
     },
@@ -2693,7 +2829,7 @@ async function bootstrap(): Promise<void> {
         selectedSurvivor = survivor;
         hud?.setSelectedSurvivor(survivor);
       }
-      selectedMode = resolveModeForArena(mode, activeArenaId);
+      selectedMode = mode;
       hud?.setSelectedMode(selectedMode);
       await deployMatch();
     },
@@ -2994,6 +3130,14 @@ async function bootstrap(): Promise<void> {
       st.slideJustPressed = true;
       debugPulses.slide = false;
     }
+    if (debugPulses.throwFrag) {
+      st.throwFragJustReleased = true;
+      debugPulses.throwFrag = false;
+    }
+    if (debugPulses.throwSmoke) {
+      st.throwSmokeJustReleased = true;
+      debugPulses.throwSmoke = false;
+    }
 
     hud?.updateGamepadBanner(input.gamepadConnected, input.gamepadLabel);
 
@@ -3025,6 +3169,11 @@ async function bootstrap(): Promise<void> {
       activeArena.update(dt, timeSec, rendererMgr.isNightMode());
       activeArena.updateVisuals(timeSec, 42, false);
       rendererMgr.atmosphere.update(dt, timeSec, cameraCtrl.perspCamera.position, rendererMgr.sunLight);
+      updateArenaWetnessUniforms(
+        timeSec,
+        rendererMgr.atmosphere.isRainActive() ? 1.0 : 0.0,
+        rendererMgr.isNightMode() ? 1.0 : 0.72
+      );
       vfx.clearContactShadows();
       rendererMgr.updateSunTarget(_arenaCenter);
       if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
@@ -3074,6 +3223,11 @@ async function bootstrap(): Promise<void> {
         cameraCtrl.perspCamera.position,
         rendererMgr.sunLight
       );
+      updateArenaWetnessUniforms(
+        timeSec,
+        rendererMgr.atmosphere.isRainActive() ? 1.0 : 0.0,
+        rendererMgr.isNightMode() ? 1.0 : 0.72
+      );
       if (rendererMgr.isMobileDevice || !rendererMgr.getActivePreset().shadowsEnabled) {
         vfx.updateContactShadows(player, null, null);
       } else {
@@ -3087,6 +3241,8 @@ async function bootstrap(): Promise<void> {
     if (appState === 'paused') {
       lastPlayerSpeed = 0;
       hudOptions.scopeIntensity = 0;
+      hudOptions.enemyGrenadePos = null;
+      hudOptions.camera = cameraCtrl.activeCamera;
       hud?.updateWorldWaypoint(null);
       hud?.setScopeVignette(0);
       if (!hudEditorOpen && (st.pauseJustPressed || st.menuBack)) {
@@ -3118,6 +3274,7 @@ async function bootstrap(): Promise<void> {
       hud?.updateWorldWaypoint(null);
       hud?.setScopeVignette(0);
       hud?.setInteractPrompt(null);
+      input.setInteractPromptActive(false);
       if (!skipRender) {
         rendererMgr.render(cameraCtrl.activeCamera, frameDeltaMs, performance.now() - simStartMs);
       }
@@ -3139,6 +3296,7 @@ async function bootstrap(): Promise<void> {
 
       if (openingVideoPlaying && !cinematics.isActive()) {
         hud?.setInteractPrompt(null);
+        input.setInteractPromptActive(false);
         audio.setMusicIntensity(0);
         audio.updateMusic(dt);
         return;
@@ -3162,6 +3320,7 @@ async function bootstrap(): Promise<void> {
           hud?.updateCinematic(cinematics.isActive() ? cinState : null);
         }
         hud?.setInteractPrompt(null);
+        input.setInteractPromptActive(false);
 
         cameraCtrl.perspCamera.getWorldDirection(_camForward);
         audio.setListenerPose(cameraCtrl.perspCamera.position, _camForward);
@@ -3197,8 +3356,14 @@ async function bootstrap(): Promise<void> {
           activeArena.updateVisuals(cutsceneClockSec, director.view.chopperAltitude, director.view.extractionActive);
         }
         rendererMgr.atmosphere.update(scaledDt, cutsceneClockSec, cameraCtrl.perspCamera.position, rendererMgr.sunLight);
+        updateArenaWetnessUniforms(
+          cutsceneClockSec,
+          rendererMgr.atmosphere.isRainActive() ? 1.0 : 0.0,
+          rendererMgr.isNightMode() ? 1.0 : 0.72
+        );
 
         if (!skipRender) {
+          syncOverheadCeilings(false);
           applyActorFrustumCulling(cameraCtrl.perspCamera, kindBeforeUpdate === 'ending_flyout');
           const shadowsOn = !rendererMgr.isMobileDevice && rendererMgr.getActivePreset().shadowsEnabled;
           vfx.updateContactShadows(player, zombies.agents, humans.agents, shadowsOn);
@@ -3217,6 +3382,7 @@ async function bootstrap(): Promise<void> {
       if (transitInProgress) {
         hud?.updateCinematic(_transitHoldOverlay);
         hud?.setInteractPrompt(null);
+        input.setInteractPromptActive(false);
         if (!skipRender) {
           rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
         }
@@ -3229,6 +3395,8 @@ async function bootstrap(): Promise<void> {
       setAppState('paused');
       hud?.setScreen('paused');
       hudOptions.scopeIntensity = 0;
+      hudOptions.enemyGrenadePos = null;
+      hudOptions.camera = cameraCtrl.activeCamera;
       audio.stopVoice();
       audio.setPaused(true);
       input.exitPointerLock();
@@ -3279,6 +3447,7 @@ async function bootstrap(): Promise<void> {
       }
 
       physics.step(simDt);
+      physics.updateSmokeClouds(simDt);
       factions.update(simDt);
 
       const postCam = cameraCtrl.activeCamera;
@@ -3289,6 +3458,7 @@ async function bootstrap(): Promise<void> {
       zombies.setFlashlightState(flOn, _flashPos, _flashDir);
 
       vfx.update(simDt, onFlareEmitSound, onLureMineDetonate, postCam.position);
+      vfx.updateThrownGrenades(simDt, physics, onFragDetonate, onSmokeDeploy, audio);
       zombies.update(simDt, physics);
       humans.update(
         simDt,
@@ -3304,10 +3474,16 @@ async function bootstrap(): Promise<void> {
       audio.setMusicIntensity(director.view.musicIntensity ?? 0.25);
       audio.updateMusic(dt);
       rendererMgr.atmosphere.update(simDt, timeSec, postCam.position, rendererMgr.sunLight);
-
-      hud?.setInteractPrompt(
-        cinematics.isActive() || transitInProgress ? null : director.getNearbyInteractable(player.position)
+      updateArenaWetnessUniforms(
+        timeSec,
+        rendererMgr.atmosphere.isRainActive() ? 1.0 : 0.0,
+        rendererMgr.isNightMode() ? 1.0 : 0.72
       );
+
+      const interactPrompt =
+        cinematics.isActive() || transitInProgress ? null : director.getNearbyInteractable(player.position);
+      hud?.setInteractPrompt(interactPrompt);
+      input.setInteractPromptActive(Boolean(interactPrompt));
 
       syncMatchAndEndingModals();
     } else {
@@ -3319,10 +3495,12 @@ async function bootstrap(): Promise<void> {
       activeCam.getWorldDirection(_camForward);
       audio.setListenerPose(activeCam.position, _camForward);
       hud?.setInteractPrompt(null);
+      input.setInteractPromptActive(false);
     }
 
     const renderCam = cameraCtrl.activeCamera;
     if (!skipRender) {
+      syncOverheadCeilings(cameraCtrl.mode === 'elevated' || cameraCtrl.mode === 'ortho');
       applyActorFrustumCulling(renderCam);
       const shadowsOn = !rendererMgr.isMobileDevice && rendererMgr.getActivePreset().shadowsEnabled;
       vfx.updateContactShadows(player, zombies.agents, humans.agents, shadowsOn);
@@ -3360,11 +3538,18 @@ async function bootstrap(): Promise<void> {
       }
 
       if (!cinematics.isActive() && !transitInProgress) {
+        const liveEnemyGrenade =
+          liveCombatHud && vfx.getActiveEnemyGrenadePos(_enemyGrenadePosTmp) ? _enemyGrenadePosTmp : null;
+        hudOptions.enemyGrenadePos = liveEnemyGrenade;
+        hudOptions.camera = renderCam;
+
         minimapAccumSec += dt;
         const minimapInterval = rendererMgr.isMobileDevice ? 0.083 : 0.033;
         if (minimapAccumSec >= minimapInterval) {
           minimapAccumSec = 0;
-          minimap.render(player, factions, director, timeSec);
+          _minimapOverlays.smokeClouds = physics.getActiveSmokeClouds();
+          _minimapOverlays.enemyGrenadePos = liveEnemyGrenade;
+          minimap.render(player, factions, director, timeSec, _minimapOverlays);
         }
 
         hud?.updateCombatHUD(
@@ -3389,12 +3574,42 @@ async function bootstrap(): Promise<void> {
           player.isSprinting,
           player.profile.id === 'elena'
         );
+        input.touch.syncOrdnanceBadges(player.fragCount, player.smokeCount, player.isHolstered);
       }
     }
   }
 
+  let rafId = 0;
+  let disposedOnUnload = false;
+  const handleBeforeUnload = (): void => {
+    if (disposedOnUnload) return;
+    disposedOnUnload = true;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    if (voicePreloadTimer !== null) {
+      window.clearTimeout(voicePreloadTimer);
+      voicePreloadTimer = null;
+    }
+    cinematics.cancel();
+    zombies.clearAll();
+    humans.clearAll();
+    vfx.dispose();
+    player.dispose();
+    director?.dispose();
+    activeArena?.dispose();
+    nav.dispose();
+    physics.dispose();
+    assets.dispose();
+    audio.dispose();
+    rendererMgr.dispose();
+  };
+  window.addEventListener('beforeunload', handleBeforeUnload);
+
   const tick = (nowMs: number) => {
-    requestAnimationFrame(tick);
+    if (disposedOnUnload) return;
+    rafId = requestAnimationFrame(tick);
     if (captureMode || fixedStepMode || arenaSwitchInProgress) return;
     if (!rendererMgr.shouldRenderFrame(nowMs)) return;
 
@@ -3403,7 +3618,7 @@ async function bootstrap(): Promise<void> {
     stepSimulationAndRender((frameDeltaMs / 1000) * simTimeScale);
   };
 
-  requestAnimationFrame(tick);
+  rafId = requestAnimationFrame(tick);
 }
 
 void bootstrap();

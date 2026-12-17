@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import storyData from '../data/storyModules.json';
 import {
   countActiveGearBuffs,
@@ -27,7 +28,7 @@ import type { CombatActor, FactionMatrix } from '../gameplay/FactionMatrix';
 import type { HumanSquadManager } from '../gameplay/HumanSquadAI';
 import type { PlayerController } from '../gameplay/PlayerController';
 import type { ZombieManager } from '../gameplay/ZombieAI';
-import type { UnifiedInput, UnifiedInputState } from '../input/UnifiedInput';
+import type { InputDeviceKind, UnifiedInput, UnifiedInputState } from '../input/UnifiedInput';
 import type { TouchVisibilityMode } from '../input/TouchControls';
 import { CustomHudEditor } from './CustomHudEditor';
 
@@ -136,6 +137,10 @@ export interface CombatHUDUpdateOptions {
   bosses?: CombatActor[];
   helipadPos?: { x: number; z: number };
   cameraForward?: { x: number; z: number };
+  /** Nearest live enemy Frag grenade world position for the 3D directional danger indicator (<= 12m). */
+  enemyGrenadePos?: THREE.Vector3 | null;
+  /** Active Three.js render camera for exact 3D-to-screen projection of incoming grenades. */
+  camera?: THREE.Camera;
   bowCharge?: number;
   hitKind?: HitMarkerKind;
   damageWorldPos?: { x: number; z: number } | null;
@@ -220,6 +225,12 @@ interface ExtendedPlayerHUDFields {
   isInCover?: boolean;
   isCrouching?: boolean;
   catalystTriageTimer?: number;
+  isHolstered?: boolean;
+  holsterBlend?: number;
+  fragCount?: number;
+  maxFragCount?: number;
+  smokeCount?: number;
+  maxSmokeCount?: number;
 }
 
 interface ExtendedDirectorViewHUDFields {
@@ -427,6 +438,7 @@ export class GameHUD {
   private readonly hudBuffs: HTMLElement | null;
   private readonly lowAmmoPillEl: HTMLElement | null;
   private readonly pickupToastEl: HTMLElement | null;
+  private readonly hudWeaponTrayEl: HTMLElement | null;
   private readonly hudWeaponName: HTMLElement;
   private readonly hudMag: HTMLElement;
   private readonly hudReserve: HTMLElement;
@@ -435,6 +447,19 @@ export class GameHUD {
   private readonly hudMedkits: HTMLElement;
   private readonly hudPerk: HTMLElement;
   private readonly btnDeploy: HTMLButtonElement | null;
+
+  // Cached 2027 Tactical Holster Badge, Bottom-Right Ordnance Slots & Incoming Grenade Danger Indicator
+  private readonly hudHolsterBadge: HTMLElement | null;
+  private readonly hudHolsterKey: HTMLElement | null;
+  private readonly hudFragSlot: HTMLElement | null;
+  private readonly hudFragCount: HTMLElement | null;
+  private readonly hudFragKey: HTMLElement | null;
+  private readonly hudSmokeSlot: HTMLElement | null;
+  private readonly hudSmokeCount: HTMLElement | null;
+  private readonly hudSmokeKey: HTMLElement | null;
+  private readonly grenadeDangerEl: HTMLElement | null;
+  private readonly grenadeDangerArrowEl: HTMLElement | null;
+  private readonly grenadeDangerTextEl: HTMLElement | null;
 
   // Cached center HUD & Halo 360° damage radar wedges
   private readonly reticleEl: HTMLElement;
@@ -481,6 +506,7 @@ export class GameHUD {
   private commsLogDirty = false;
   private lastInputRef: UnifiedInput | null = null;
   private lastInteractTouchMs = 0;
+  private lastInteractFireMs = -9999;
 
   // Opening 1080p pre-rendered video & cinematic dirty caches
   private openingVideoActive = false;
@@ -517,6 +543,23 @@ export class GameHUD {
   private lastWpLabel = '';
   private lastWpKind: WaypointKind | '' = '';
   private lastWpColor = '';
+
+  // Incoming Enemy Frag Grenade 3D danger indicator scratch vectors & dirty caches (zero allocations!)
+  private readonly _grenadeProj = new THREE.Vector3();
+  private readonly _grenadeCam = new THREE.Vector3();
+  private lastGrenadeVisible = false;
+  private lastGrenadeX = -9999;
+  private lastGrenadeY = -9999;
+  private lastGrenadeArrowDeg = 9999;
+  private lastGrenadeDistTenths = -1;
+  private lastGrenadeCritical = false;
+  private lastGrenadeOnScreen = false;
+
+  // Holster, Ordnance & Dynamic Input Glyph dirty caches
+  private lastHolstered: boolean | null = null;
+  private lastFragCount = -1;
+  private lastSmokeCount = -1;
+  private lastGlyphDevice: InputDeviceKind | '' = '';
 
   // Deploy menu gamepad navigation state
   private navSection: DeployNavSection = 'survivor';
@@ -757,6 +800,7 @@ export class GameHUD {
     this.hudBuffs = document.getElementById('hud-buffs');
     this.lowAmmoPillEl = document.getElementById('hud-low-ammo-pill');
     this.pickupToastEl = document.getElementById('hud-pickup-toast');
+    this.hudWeaponTrayEl = document.getElementById('hud-weapon-tray');
     this.hudWeaponName = document.getElementById('hud-weapon-name')!;
     this.hudMag = document.getElementById('hud-mag')!;
     this.hudReserve = document.getElementById('hud-reserve')!;
@@ -765,6 +809,18 @@ export class GameHUD {
     this.hudMedkits = document.getElementById('hud-medkits')!;
     this.hudPerk = document.getElementById('hud-perk')!;
     this.btnDeploy = document.getElementById('btn-deploy') as HTMLButtonElement | null;
+
+    this.hudHolsterBadge = document.getElementById('hud-holster-badge');
+    this.hudHolsterKey = document.getElementById('hud-holster-key');
+    this.hudFragSlot = document.getElementById('hud-frag-slot');
+    this.hudFragCount = document.getElementById('hud-frag-count');
+    this.hudFragKey = document.getElementById('hud-frag-key');
+    this.hudSmokeSlot = document.getElementById('hud-smoke-slot');
+    this.hudSmokeCount = document.getElementById('hud-smoke-count');
+    this.hudSmokeKey = document.getElementById('hud-smoke-key');
+    this.grenadeDangerEl = document.getElementById('grenade-danger-indicator');
+    this.grenadeDangerArrowEl = document.getElementById('grenade-danger-arrow');
+    this.grenadeDangerTextEl = document.getElementById('grenade-danger-text');
 
     this.reticleEl = document.getElementById('reticle')!;
     this.reticleRing = document.getElementById('reticle-ring')!;
@@ -844,6 +900,7 @@ export class GameHUD {
     this.setVoiceEnabledUI(true);
     this.setPresetUI(this.currentPreset);
     this.setCameraModeUI(this.currentCameraMode);
+    this.syncDynamicInputGlyphs(isTouchCapable ? 'touch' : 'kbm');
 
     this.buildSurvivorCards();
     this.buildArenaCards();
@@ -883,8 +940,8 @@ export class GameHUD {
   }
 
   private normalizeCardMode(mode: GameModeId): ActiveGameModeId {
-    if (mode === 'story_escape') return 'story_campaign';
-    return mode;
+    if ((mode as string) === 'story_escape') return 'story_campaign';
+    return mode as ActiveGameModeId;
   }
 
   private resolveEffectiveMode(cardMode: GameModeId): ActiveGameModeId {
@@ -947,21 +1004,29 @@ export class GameHUD {
       }
     });
 
-    // Contextual Interact Prompt (Tappable Mobile Pill + Clickable Desktop Badge)
+    // Contextual Interact Prompt (250ms debounce guard + single dispatch so mobile/UI taps NEVER double-fire!)
     if (this.interactPromptEl) {
       const fireInteract = (e: Event, fromTouch: boolean) => {
         if (!this.lastInteractVisible || this.hudEditor.isOpen) return;
         e.preventDefault();
         e.stopPropagation();
-        if (fromTouch) {
-          this.lastInteractTouchMs = performance.now();
-        } else if (performance.now() - this.lastInteractTouchMs < 450) {
+        const nowMs = performance.now();
+        if (nowMs - this.lastInteractFireMs < 250) {
           return;
         }
+        if (fromTouch) {
+          this.lastInteractTouchMs = nowMs;
+        } else if (nowMs - this.lastInteractTouchMs < 450) {
+          return;
+        }
+        this.lastInteractFireMs = nowMs;
         this.interactPromptEl?.classList.add('pressed');
         window.setTimeout(() => this.interactPromptEl?.classList.remove('pressed'), 120);
-        this.lastInputRef?.triggerInteract();
-        this.cb.onInteractClick?.();
+        if (this.cb.onInteractClick) {
+          this.cb.onInteractClick();
+        } else {
+          this.lastInputRef?.triggerInteract();
+        }
       };
       this.interactPromptEl.addEventListener('touchstart', (e) => fireInteract(e, true), { passive: false });
       this.interactPromptEl.addEventListener('click', (e) => fireInteract(e, false));
@@ -1845,13 +1910,30 @@ export class GameHUD {
       this.cineSubtitleEl.style.display = subtitle ? 'block' : 'none';
     }
 
-    // Zero screen-blocking captions: keep dialogue box permanently hidden during cutscenes
-    if (this.lastCineSpeaker !== '' || this.lastCineLine !== '') {
-      this.lastCineSpeaker = '';
-      this.lastCineLine = '';
-      this.cineDialogueBoxEl?.classList.remove('visible');
-      if (this.cineSpeakerEl) this.cineSpeakerEl.textContent = '';
-      if (this.cineLineEl) this.cineLineEl.textContent = '';
+    // Non-blocking cutscene subtitles rendered cleanly inside the lower letterbox bar
+    const dlgSpeaker = (state.dialogueSpeaker ?? '').trim();
+    const dlgLine = (state.dialogueLine ?? '').trim();
+    if (dlgSpeaker !== this.lastCineSpeaker || dlgLine !== this.lastCineLine) {
+      this.lastCineSpeaker = dlgSpeaker;
+      this.lastCineLine = dlgLine;
+      if (this.cineDialogueBoxEl) {
+        if (dlgLine.length > 0) {
+          this.cineDialogueBoxEl.hidden = false;
+          this.cineDialogueBoxEl.removeAttribute('aria-hidden');
+          if (this.cineSpeakerEl) {
+            this.cineSpeakerEl.textContent = dlgSpeaker ? `${dlgSpeaker.toUpperCase()}:` : '';
+            this.cineSpeakerEl.style.display = dlgSpeaker ? 'inline' : 'none';
+          }
+          if (this.cineLineEl) {
+            this.cineLineEl.textContent = dlgLine;
+          }
+          this.cineDialogueBoxEl.classList.add('visible');
+        } else {
+          this.cineDialogueBoxEl.classList.remove('visible');
+          if (this.cineSpeakerEl) this.cineSpeakerEl.textContent = '';
+          if (this.cineLineEl) this.cineLineEl.textContent = '';
+        }
+      }
     }
 
     const progPct = Math.round(Math.max(0, Math.min(1, state.progress ?? 0)) * 100);
@@ -1901,6 +1983,7 @@ export class GameHUD {
     if (this.milestoneTitleEl) this.milestoneTitleEl.textContent = title.trim();
     this.milestoneBannerEl.style.setProperty('--ms-accent', accent || '#34d399');
     this.milestoneBannerEl.classList.add('visible');
+    this.hudEl.classList.add('has-milestone-banner');
     this.milestoneBannerTimer = 3.2;
 
     if (this.milestoneBannerFallbackTimeout !== null) {
@@ -1909,6 +1992,7 @@ export class GameHUD {
     this.milestoneBannerFallbackTimeout = window.setTimeout(() => {
       if (this.milestoneBannerTimer <= 0.05) {
         this.milestoneBannerEl?.classList.remove('visible');
+        this.hudEl.classList.remove('has-milestone-banner');
       }
       this.milestoneBannerFallbackTimeout = null;
     }, 3500);
@@ -1921,14 +2005,14 @@ export class GameHUD {
       this.milestoneBannerFallbackTimeout = null;
     }
     this.milestoneBannerEl?.classList.remove('visible');
+    this.hudEl.classList.remove('has-milestone-banner');
   }
 
   /**
    * Updates the Halo-style 3D Floating On-Screen Objective Waypoint (zero per-frame heap allocations).
-   * Accepts either `null` (hides waypoint), a `WorldWaypointData` object, or positional arguments:
-   * `(screenX, screenY, inFront, distanceM, label, kind, color?)`.
-   * - When in front & inside viewport: floats directly over the 3D objective.
-   * - When off-screen or behind camera: clamps neatly inside a 54px safe margin with a rotating chevron arrow!
+   * Strictly clamps projected world objective waypoint pills inside safe screen margins
+   * (`top: 68px .. bottom: 112px`, `left: 28px .. right: 28px`) so they NEVER collide with top
+   * objective/milestone banners or bottom weapon/touch bars!
    */
   public updateWorldWaypoint(data: WorldWaypointData | null): void;
   public updateWorldWaypoint(
@@ -2005,11 +2089,12 @@ export class GameHUD {
 
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;
-    const cx = vw * 0.5;
-    const cy = vh * 0.5;
-    const margin = 54;
-    const halfW = Math.max(24, cx - margin);
-    const halfH = Math.max(24, cy - margin);
+    const minX = 28;
+    const maxX = Math.max(minX + 16, vw - 28);
+    const minY = 68;
+    const maxY = Math.max(minY + 16, vh - 112);
+    const cx = Math.max(minX, Math.min(maxX, vw * 0.5));
+    const cy = Math.max(minY, Math.min(maxY, vh * 0.5));
 
     let vx = sx - cx;
     let vy = sy - cy;
@@ -2018,20 +2103,20 @@ export class GameHUD {
       vx = -vx;
       vy = -vy;
       if (Math.abs(vx) < 1 && Math.abs(vy) < 1) {
-        vy = 1; // Directly behind -> clamp cleanly to bottom center
+        vy = 1; // Directly behind -> clamp cleanly to bottom center safe margin
       }
     }
 
-    const isOnScreen = front && Math.abs(vx) <= halfW && Math.abs(vy) <= halfH;
+    const isOnScreen = front && sx >= minX && sx <= maxX && sy >= minY && sy <= maxY;
     let finalX = sx;
     let finalY = sy;
 
     if (!isOnScreen) {
-      const tx = Math.abs(vx) > 0.001 ? halfW / Math.abs(vx) : 1e6;
-      const ty = Math.abs(vy) > 0.001 ? halfH / Math.abs(vy) : 1e6;
-      const t = Math.min(tx, ty);
-      finalX = cx + vx * t;
-      finalY = cy + vy * t;
+      const tx = vx > 0.001 ? (maxX - cx) / vx : vx < -0.001 ? (minX - cx) / vx : 1e6;
+      const ty = vy > 0.001 ? (maxY - cy) / vy : vy < -0.001 ? (minY - cy) / vy : 1e6;
+      const t = Math.max(0, Math.min(tx, ty));
+      finalX = Math.max(minX, Math.min(maxX, cx + vx * t));
+      finalY = Math.max(minY, Math.min(maxY, cy + vy * t));
     }
 
     const px = Math.round(finalX);
@@ -2089,8 +2174,31 @@ export class GameHUD {
   }
 
   /**
+   * Synchronizes all tactical HUD keycaps & prompt glyphs cleanly whenever the active input device
+   * switches between KB/M (`E`, `H`, `G`, `B`), Gamepad (`X`/`□`, `D↓`, `LB`/`L1`, `D→`), and Touch (`TAP`).
+   */
+  private syncDynamicInputGlyphs(device: InputDeviceKind): void {
+    if (device === this.lastGlyphDevice) return;
+    this.lastGlyphDevice = device;
+
+    const isTouch = device === 'touch';
+    const isPlayStation = device === 'playstation';
+    const isGamepad = device === 'xbox' || device === 'gamepad' || device === 'switch' || isPlayStation;
+
+    const interactGlyph = isTouch ? 'TAP' : isPlayStation ? '□' : isGamepad ? 'X' : 'E';
+    const holsterGlyph = isTouch ? 'TAP' : isGamepad ? 'D↓' : 'H';
+    const fragGlyph = isTouch ? 'TAP' : isPlayStation ? 'L1' : isGamepad ? 'LB' : 'G';
+    const smokeGlyph = isTouch ? 'TAP' : isGamepad ? 'D→' : 'B';
+
+    if (this.interactKeyEl) this.interactKeyEl.textContent = interactGlyph;
+    if (this.hudHolsterKey) this.hudHolsterKey.textContent = holsterGlyph;
+    if (this.hudFragKey) this.hudFragKey.textContent = fragGlyph;
+    if (this.hudSmokeKey) this.hudSmokeKey.textContent = smokeGlyph;
+  }
+
+  /**
    * Shows or hides the Contextual Interact Prompt right above center-bottom HUD
-   * (Desktop: `[E] HACK SECURITY TERMINAL`; Mobile: tappable glowing pill button).
+   * with exact active device glyphs (`[E]` KB/M, `[X]`/`[□]` Gamepad, `[TAP]` Touch).
    */
   public setInteractPrompt(prompt: InteractPromptState | null): void {
     if (!this.interactPromptEl) return;
@@ -2098,8 +2206,15 @@ export class GameHUD {
     if (vis !== this.lastInteractVisible) {
       this.lastInteractVisible = vis;
       this.interactPromptEl.classList.toggle('visible', vis);
+      (this.lastInputRef as { setInteractPromptActive?: (active: boolean) => void } | null)?.setInteractPromptActive?.(
+        vis
+      );
     }
     if (!vis || !prompt) return;
+
+    if (this.lastInputRef) {
+      this.syncDynamicInputGlyphs(this.lastInputRef.activeDevice);
+    }
 
     const lbl = prompt.label.trim();
     if (lbl !== this.lastInteractLabel) {
@@ -2110,9 +2225,6 @@ export class GameHUD {
       this.lastInteractKind = prompt.kind;
       this.interactPromptEl.classList.toggle('kind-gate', prompt.kind === 'gate');
       this.interactPromptEl.classList.toggle('kind-terminal', prompt.kind === 'terminal');
-      if (this.interactKeyEl) {
-        this.interactKeyEl.textContent = 'E';
-      }
     }
   }
 
@@ -2263,6 +2375,7 @@ export class GameHUD {
     if (screen !== 'playing') {
       this.setInteractPrompt(null);
       this.updateWorldWaypoint(null);
+      this.hideGrenadeDangerIndicator();
       this.setScopeVignette(0);
       this.setLowAmmoHintVisible(false);
       this.hidePickupToast();
@@ -2423,11 +2536,12 @@ export class GameHUD {
   }
 
   /**
-   * Shows a sleek, concise floating pickup toast (`+AMMO`, `+MEDKIT`, `+SUPPLY`) right above the bottom HUD core.
+   * Shows a sleek, concise floating status/pickup toast (`+AMMO`, `+MEDKIT`, `STOWED`, `GRENADE EMPTY`,
+   * `TERMINAL HACKED`) right above the bottom HUD core — ALWAYS shown even when voice subtitles are OFF!
    */
   public showPickupToast(
     text: string,
-    kind: 'ammo' | 'medkit' | 'supply' = 'ammo',
+    kind: 'ammo' | 'medkit' | 'supply' | 'warn' | 'tactical' = 'ammo',
     durationSec = 2.0
   ): void {
     if (!this.pickupToastEl) return;
@@ -2438,15 +2552,50 @@ export class GameHUD {
     this.pickupToastTimer = Math.max(0.6, durationSec);
   }
 
+  public showStatusToast(
+    text: string,
+    kind: 'ammo' | 'medkit' | 'supply' | 'warn' | 'tactical' = 'tactical',
+    durationSec = 2.4
+  ): void {
+    this.showPickupToast(text, kind, durationSec);
+  }
+
   public hidePickupToast(): void {
     this.pickupToastTimer = 0;
     this.pickupToastEl?.classList.remove('visible');
   }
 
+  private classifyStatusToastKind(text: string): 'ammo' | 'medkit' | 'supply' | 'warn' | 'tactical' {
+    if (
+      /\b(?:EMPTY|OUT OF|NO\s+(?:FRAG|SMOKE|GRENADE|GRENADES|AMMO|MEDKIT|MEDKITS|FLARE|FLARES)|CANNOT|BLOCKED|LOW CEILING|DEPLETED|COOLDOWN|LOCKED|STAGE\s+2)\b/i.test(
+        text
+      )
+    ) {
+      return 'warn';
+    }
+    if (/\b(?:MEDKIT|INJECTOR|\+\d+\s*HP|HEAL|TRIAGE|BIO-CHEM|TOXIN)\b/i.test(text)) {
+      return 'medkit';
+    }
+    if (
+      /(?:^\+\s*\d*\s*(?:AMMO|ARMORY|ARROWS?|ROUNDS?|SHELLS?)|\b(?:AMMO|ARROWS?|OVERCLOCK|2×|OVERCHARGE)\b)/i.test(text)
+    ) {
+      return 'ammo';
+    }
+    if (
+      /\b(?:SUPPLY|CACHE|STOWED|HOLSTER|\+22%|SPEED\s+BOOST|OVERDRIVE|TERMINAL\s+HACKED|BREAKER|GATE\s+UNLOCKED|UNLOCKED|RESCUED)\b/i.test(
+        text
+      )
+    ) {
+      return 'supply';
+    }
+    return 'tactical';
+  }
+
   /**
-   * Shows a compact translucent radio / intel subtitle pill and logs EVERY message
+   * Shows a compact translucent radio / intel subtitle pill and logs EVERY narrative transmission
    * into the Pause Modal Comms Archive (deduplicating any leading [TAG] prefixes).
-   * Concise `+AMMO` pickup notices without a narrative sender render cleanly in the dedicated pickup toast pill.
+   * Tactical status toasts (ammo full, grenade empty, terminal hacked, holster speed boost, perks, pickups)
+   * ALWAYS render cleanly in the floating status toast pill even when voice subtitles are toggled OFF!
    */
   public showRadioMessage(msg: string, senderOrDuration?: string | number, durationSec?: number): void {
     const raw = (msg ?? '').trim();
@@ -2490,28 +2639,28 @@ export class GameHUD {
       }
     }
 
-    // Route short ammo/medkit pickup toasts cleanly to the concise floating pickup pill instead of cluttering comms!
-    if (
-      (!sender || sender.toUpperCase() === 'COMMS' || sender.toUpperCase() === 'AMMO' || sender.toUpperCase() === 'LOOT') &&
-      body.length <= 48
-    ) {
-      if (
-        /(?:^\+\s*\d*\s*(?:AMMO|ARMORY|ARROWS?|ROUNDS?|SHELLS?)|\bAMMO\s+(?:RESUPPLIED|RESTOCK|PACK|CRATE|REFILL|PICKUP|FULL|TOP[\s-]?UP)\b|\+AMMO\b)/i.test(
-          body
-        )
-      ) {
-        const cleanLabel = body.startsWith('+') ? body.toUpperCase() : `+${body.toUpperCase()}`;
-        this.showPickupToast(cleanLabel, 'ammo', Math.min(2.3, Math.max(1.7, duration)));
-        return;
-      }
-      if (/^(?:\+1\s+TRAUMA\s+MEDKIT|FIELD\s+MEDKIT\b)/i.test(body)) {
-        this.showPickupToast(body.toUpperCase(), 'medkit', 1.9);
-        return;
-      }
-    }
+    const upperSender = sender.toUpperCase();
+    const isGenericStatusToast =
+      !sender ||
+      upperSender === 'COMMS' ||
+      upperSender === 'STATUS' ||
+      upperSender === 'AMMO' ||
+      upperSender === 'LOOT' ||
+      upperSender === 'TACTICAL' ||
+      upperSender === 'HUD';
 
-    if (!sender) {
-      sender = 'COMMS';
+    // Route ALL player status toasts (ammo full, grenade empty, holster speed boost, supply/medkit, perks, low ceiling)
+    // directly to the visible floating status pill so they NEVER get dropped when voice subtitles are OFF!
+    if (isGenericStatusToast) {
+      const kind = this.classifyStatusToastKind(body);
+      const isAmmoGain =
+        kind === 'ammo' &&
+        /(?:^\+\s*\d*\s*(?:AMMO|ARMORY|ARROWS?|ROUNDS?|SHELLS?)|\bAMMO\s+(?:RESUPPLIED|RESTOCK|PACK|CRATE|REFILL|PICKUP|TOP[\s-]?UP)\b|\+AMMO\b)/i.test(
+          body
+        );
+      const label = isAmmoGain && !body.startsWith('+') ? `+${body.toUpperCase()}` : body.toUpperCase();
+      this.showPickupToast(label, kind, Math.min(3.2, Math.max(1.8, duration)));
+      return;
     }
 
     const nowMs = performance.now();
@@ -2530,6 +2679,16 @@ export class GameHUD {
     if (!this.radioSubtitlesEnabled) {
       this.radioBar.classList.remove('visible');
       this.radioTimer = 0;
+      // Even with narrative subtitles OFF, surface critical tactical system status alerts (e.g. terminal hacked,
+      // breaker online, gate unlocked, ammo full, grenade empty, holster boost, stage-2 alert) via status toast!
+      const isCriticalSystemStatus =
+        body.length <= 96 &&
+        /\b(?:AMMO\s+FULL|GRENADE\s+EMPTY|FRAG\s+EMPTY|SMOKE\s+EMPTY|TERMINAL\s+HACKED|BREAKER\s+(?:ONLINE|RESTORED|ACTIVE)|GATE\s+UNLOCKED|STOWED|HOLSTER|SPEED\s+BOOST|SUPPLY\s+CACHE|OVERCLOCK|OVERDRIVE|2×\s+OVERCHARGE|STAGE\s+2\s+DETECTED)\b/i.test(
+          body
+        );
+      if (isCriticalSystemStatus) {
+        this.showPickupToast(body.toUpperCase(), this.classifyStatusToastKind(body), 2.5);
+      }
       return;
     }
 
@@ -2757,6 +2916,7 @@ export class GameHUD {
         this.updateCinematic(null);
       }
       this.updateWorldWaypoint(null);
+      this.hideGrenadeDangerIndicator();
       this.setScopeVignette(0);
       if (eyebrow !== undefined && this.debriefEyebrow.textContent !== eyebrow) {
         this.debriefEyebrow.textContent = eyebrow;
@@ -2838,6 +2998,7 @@ export class GameHUD {
       if (this.milestoneBannerTimer <= 0) {
         this.milestoneBannerTimer = 0;
         this.milestoneBannerEl?.classList.remove('visible');
+        this.hudEl.classList.remove('has-milestone-banner');
       }
     }
 
@@ -2846,6 +3007,7 @@ export class GameHUD {
     const uplinkTimer = v.uplinkTimer ?? dirExt.uplinkTimer ?? 0;
     const uplinkTotal = Math.max(1, v.uplinkTotal ?? dirExt.uplinkTotal ?? 35);
     const extractionTotal = Math.max(1, v.extractionTotal ?? dirExt.extractionTotal ?? 60);
+    const modeStr = v.mode as string;
 
     const shortObj =
       v.objectiveText && v.objectiveText.length > 0
@@ -2949,7 +3111,7 @@ export class GameHUD {
         objProg = Math.max(0, Math.min(1, v.objectiveProgress));
         objStyle = v.activeEndingMode === 'scorched_earth' ? 'uplink' : 'drives';
       } else if (
-        (v.mode === 'scavenge_extraction' || v.mode === 'story_escape' || v.mode === 'story_campaign') &&
+        (modeStr === 'scavenge_extraction' || modeStr === 'story_escape' || modeStr === 'story_campaign') &&
         v.bioDrivesTotal > 0
       ) {
         objProg = Math.max(0, Math.min(1, v.bioDrivesCollected / v.bioDrivesTotal));
@@ -2987,7 +3149,7 @@ export class GameHUD {
       lzPos &&
         (v.extractionActive ||
           uplinkActive ||
-          ((v.mode === 'scavenge_extraction' || v.mode === 'story_escape' || v.mode === 'story_campaign') &&
+          ((modeStr === 'scavenge_extraction' || modeStr === 'story_escape' || modeStr === 'story_campaign') &&
             v.bioDrivesTotal > 0 &&
             v.bioDrivesCollected >= v.bioDrivesTotal))
     );
@@ -3052,7 +3214,8 @@ export class GameHUD {
       this.hudKillfeed.innerHTML = kfHtml;
     }
 
-    // 6. Pause Telemetry & Device Controls Legend
+    // 6. Pause Telemetry, Dynamic Input Glyphs & Device Controls Legend
+    this.syncDynamicInputGlyphs(input.activeDevice);
     if (stats.presetId !== this.currentPreset) {
       this.setPresetUI(stats.presetId);
     }
@@ -3101,18 +3264,27 @@ export class GameHUD {
     if (input.activeDevice !== this.lastControlsDevice) {
       this.lastControlsDevice = input.activeDevice;
       const p = input.getPromptLabels();
-      const extraStance =
-        input.activeDevice === 'kbm'
-          ? '<span><kbd>Z</kbd> Prone</span><span><kbd>Alt/X</kbd> Roll</span><span><kbd>Hold F</kbd> Smash</span>'
-          : '<span><kbd>Hold B</kbd> Prone</span><span><kbd>2×B</kbd> Roll</span><span><kbd>Hold RB</kbd> Smash</span>';
+      const isKbm = input.activeDevice === 'kbm';
+      const isTouch = input.activeDevice === 'touch';
+      const isPs = input.activeDevice === 'playstation';
+      const stowKey = isTouch ? 'STOW' : isKbm ? 'H' : 'D↓';
+      const fragKey = isTouch ? 'FRAG' : isKbm ? 'G' : isPs ? 'L1' : 'LB';
+      const smokeKey = isTouch ? 'SMOKE' : isKbm ? 'B' : 'D→';
+      const extraStance = isKbm
+        ? '<span><kbd>Z</kbd> Prone</span><span><kbd>Alt/X</kbd> Roll</span><span><kbd>Hold F</kbd> Smash</span>'
+        : isTouch
+        ? '<span><kbd>Hold CROUCH</kbd> Prone</span><span><kbd>2×CROUCH</kbd> Roll</span><span><kbd>Hold KNIFE</kbd> Smash</span>'
+        : '<span><kbd>Hold B</kbd> Prone</span><span><kbd>2×B</kbd> Roll</span><span><kbd>Hold RB</kbd> Smash</span>';
       this.hudControlsBar.innerHTML =
         `<span><kbd>${p.fire}</kbd> Fire</span>` +
         `<span><kbd>${p.ads}</kbd> Scope</span>` +
         `<span><kbd>${p.interact}</kbd> Interact</span>` +
         `<span><kbd>${p.reload}</kbd> Reload</span>` +
+        `<span><kbd>${stowKey}</kbd> Stow (+22% SPD)</span>` +
+        `<span><kbd>${fragKey}</kbd> Frag</span>` +
+        `<span><kbd>${smokeKey}</kbd> Smoke</span>` +
         `<span><kbd>${p.melee}</kbd> Melee</span>` +
         extraStance +
-        `<span><kbd>${p.flare}</kbd> Flare</span>` +
         `<span><kbd>${p.perk}</kbd> Perk</span>` +
         `<span><kbd>${p.heal}</kbd> Heal</span>` +
         `<span><kbd>${p.light}</kbd> Light</span>` +
@@ -3299,7 +3471,28 @@ export class GameHUD {
       }
     }
 
-    // 9. Weapon Tray, Low-Ammo Guidance Pill, Concise +AMMO Pickup Toast & Equipment Counters
+    // 9. Holster Status Badge, Weapon Tray, Low-Ammo Guidance Pill, Frag/Smoke Ordnance Cluster & Equipment Counters
+    const isHolstered = Boolean(pExt.isHolstered);
+    if (isHolstered !== this.lastHolstered) {
+      this.lastHolstered = isHolstered;
+      this.hudHolsterBadge?.classList.toggle('is-stowed', isHolstered);
+      this.hudWeaponTrayEl?.classList.toggle('holstered', isHolstered);
+    }
+
+    const fragCount = Math.max(0, Math.round(pExt.fragCount ?? 3));
+    if (fragCount !== this.lastFragCount) {
+      this.lastFragCount = fragCount;
+      if (this.hudFragCount) this.hudFragCount.textContent = `x${fragCount}`;
+      this.hudFragSlot?.classList.toggle('empty', fragCount <= 0);
+    }
+
+    const smokeCount = Math.max(0, Math.round(pExt.smokeCount ?? 2));
+    if (smokeCount !== this.lastSmokeCount) {
+      this.lastSmokeCount = smokeCount;
+      if (this.hudSmokeCount) this.hudSmokeCount.textContent = `x${smokeCount}`;
+      this.hudSmokeSlot?.classList.toggle('empty', smokeCount <= 0);
+    }
+
     const wState = player.currentWeaponState;
     const wSpec = player.currentWeaponSpec;
     const isMeleeWeapon = Boolean(wSpec.isMelee || wSpec.category === 'melee');
@@ -3445,7 +3638,7 @@ export class GameHUD {
       }
     }
 
-    // 11. Damage Vignette, Magnified Optic Scope Vignette, Halo 360° Damage Radar & Touch Micro-Labels
+    // 11. Damage Vignette, Magnified Optic Scope Vignette, Halo 360° Damage Radar, Incoming Frag Indicator & Touch Badges
     const vigOp = Math.min(1, player.damageFlash * 0.85).toFixed(2);
     if (vigOp !== this.lastDamageVigOpacity) {
       this.lastDamageVigOpacity = vigOp;
@@ -3454,9 +3647,13 @@ export class GameHUD {
     const rawScope = options?.scopeIntensity ?? pExt.adsScopeIntensity ?? 0;
     this.setScopeVignette(this.currentScreen === 'playing' && !this.cinematicActive ? rawScope : 0);
     this.updateDamageRadarFromCombat(dt, player, pExt, options);
+    this.updateGrenadeDangerIndicator(player, options);
 
-    // Sync Elena NVG micro-label (SLIDE/CROUCH glow is synced authoritatively in main.ts via input.touch.syncBadges)
+    // Sync Elena NVG micro-label & live Touch Ordnance/Holster counts seamlessly
     input.touch.setLightLabel(player.profile.id === 'elena');
+    (
+      input.touch as { syncOrdnanceBadges?: (frags: number, smokes: number, holstered: boolean) => void }
+    ).syncOrdnanceBadges?.(fragCount, smokeCount, isHolstered);
 
     // 12. Ending & Game Over Modals (guaranteed Pointer Lock release!)
     this.showEndingModal(v.endingChoicesAvailable);
@@ -3475,6 +3672,134 @@ export class GameHUD {
       );
     } else {
       this.showGameOver(false);
+    }
+  }
+
+  private hideGrenadeDangerIndicator(): void {
+    if (this.lastGrenadeVisible && this.grenadeDangerEl) {
+      this.lastGrenadeVisible = false;
+      this.grenadeDangerEl.classList.remove('visible', 'critical', 'onscreen');
+      this.lastGrenadeCritical = false;
+      this.lastGrenadeOnScreen = false;
+    }
+  }
+
+  /**
+   * Projects the nearest live enemy Frag grenade (within 12m) onto screen space / a radial danger ring
+   * around the crosshair with a pulsing red `⚠ FRAG 4.2m` distance badge (zero per-frame heap allocations!).
+   */
+  private updateGrenadeDangerIndicator(player: PlayerController, options?: CombatHUDUpdateOptions): void {
+    if (!this.grenadeDangerEl) return;
+
+    const gPos = options?.enemyGrenadePos;
+    if (
+      !gPos ||
+      this.currentScreen !== 'playing' ||
+      this.cinematicActive ||
+      this.hudEditor.isOpen ||
+      !player.alive
+    ) {
+      this.hideGrenadeDangerIndicator();
+      return;
+    }
+
+    const dx = gPos.x - player.position.x;
+    const dy = gPos.y - player.position.y;
+    const dz = gPos.z - player.position.z;
+    const distM = Math.hypot(dx, dy, dz);
+    if (!Number.isFinite(distM) || distM > 12.0) {
+      this.hideGrenadeDangerIndicator();
+      return;
+    }
+
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    const cx = vw * 0.5;
+    const cy = vh * 0.5;
+    const minX = 48;
+    const maxX = Math.max(minX + 16, vw - 48);
+    const minY = 72;
+    const maxY = Math.max(minY + 16, vh - 118);
+    const ringR = Math.min(vw, vh) < 460 ? 68 : 96;
+
+    let finalX = cx;
+    let finalY = cy + ringR;
+    let arrowDeg = 180;
+    let onScreenNear = false;
+
+    const cam = options?.camera;
+    if (cam) {
+      const isOrtho = Boolean((cam as THREE.OrthographicCamera).isOrthographicCamera);
+      this._grenadeCam.copy(gPos).applyMatrix4(cam.matrixWorldInverse);
+      const inFront = isOrtho || this._grenadeCam.z < -0.05;
+      this._grenadeProj.copy(gPos).project(cam);
+      const sx = (this._grenadeProj.x * 0.5 + 0.5) * vw;
+      const sy = (-this._grenadeProj.y * 0.5 + 0.5) * vh;
+
+      let vx = sx - cx;
+      let vy = sy - cy;
+      if (!inFront) {
+        vx = -vx;
+        vy = -vy;
+      }
+      const len = Math.hypot(vx, vy);
+      if (inFront && len <= ringR * 1.6 && sx >= minX && sx <= maxX && sy >= minY && sy <= maxY) {
+        onScreenNear = true;
+        finalX = sx;
+        finalY = sy;
+        arrowDeg = 180;
+      } else {
+        const dirX = len > 0.5 ? vx / len : 0;
+        const dirY = len > 0.5 ? vy / len : 1;
+        finalX = Math.max(minX, Math.min(maxX, cx + dirX * ringR));
+        finalY = Math.max(minY, Math.min(maxY, cy + dirY * ringR));
+        arrowDeg = Math.round((Math.atan2(dirX, -dirY) * 180) / Math.PI);
+      }
+    } else {
+      const fwd = options?.cameraForward ?? player.forward;
+      const camYaw = fwd && fwd.x * fwd.x + fwd.z * fwd.z > 0.0001 ? Math.atan2(fwd.x, fwd.z) : player.yaw;
+      const relAngle = Math.atan2(dx, dz) - camYaw;
+      const screenRad = -relAngle;
+      const dirX = Math.sin(screenRad);
+      const dirY = -Math.cos(screenRad);
+      finalX = Math.max(minX, Math.min(maxX, cx + dirX * ringR));
+      finalY = Math.max(minY, Math.min(maxY, cy + dirY * ringR));
+      arrowDeg = Math.round((screenRad * 180) / Math.PI);
+    }
+
+    if (!this.lastGrenadeVisible) {
+      this.lastGrenadeVisible = true;
+      this.grenadeDangerEl.classList.add('visible');
+    }
+
+    const px = Math.round(finalX);
+    const py = Math.round(finalY);
+    if (px !== this.lastGrenadeX || py !== this.lastGrenadeY) {
+      this.lastGrenadeX = px;
+      this.lastGrenadeY = py;
+      this.grenadeDangerEl.style.transform = `translate3d(${px}px, ${py}px, 0) translate(-50%, -50%)`;
+    }
+
+    if (onScreenNear !== this.lastGrenadeOnScreen) {
+      this.lastGrenadeOnScreen = onScreenNear;
+      this.grenadeDangerEl.classList.toggle('onscreen', onScreenNear);
+    }
+
+    if (this.grenadeDangerArrowEl && arrowDeg !== this.lastGrenadeArrowDeg) {
+      this.lastGrenadeArrowDeg = arrowDeg;
+      this.grenadeDangerArrowEl.style.transform = `translate(-50%, -50%) rotate(${arrowDeg}deg)`;
+    }
+
+    const distTenths = Math.max(0, Math.round(distM * 10));
+    if (this.grenadeDangerTextEl && distTenths !== this.lastGrenadeDistTenths) {
+      this.lastGrenadeDistTenths = distTenths;
+      this.grenadeDangerTextEl.textContent = `FRAG ${(distTenths * 0.1).toFixed(1)}m`;
+    }
+
+    const isCritical = distM <= 6.5;
+    if (isCritical !== this.lastGrenadeCritical) {
+      this.lastGrenadeCritical = isCritical;
+      this.grenadeDangerEl.classList.toggle('critical', isCritical);
     }
   }
 

@@ -2086,16 +2086,13 @@ export function createOrganicPuddleTexture(variant: 'rain' | 'chemical'): THREE.
       const internal = fbm(u * 4.8 + 11.0, v * 4.8 - 6.0);
 
       if (variant === 'rain') {
-        // Darkened damp-asphalt outer rim transitioning into glossy reflective slate-blue water core + subtle oil sheen
+        // Physically dark neutral wet surface so PMREM HDRI specular Fresnel carries sky/light reflections (zero neon-blue paint!)
         const sheen = Math.sin(u * 9.0 + v * 7.0 + internal * 5.0) * 0.5 + 0.5;
-        const rimDark = 24;
-        const cr = rimDark + core * (36 + sheen * 16);
-        const cg = rimDark + 4 + core * (48 + sheen * 18);
-        const cb = rimDark + 10 + core * (64 + (1 - sheen) * 20);
-        data[o] = Math.min(255, Math.floor(cr));
-        data[o + 1] = Math.min(255, Math.floor(cg));
-        data[o + 2] = Math.min(255, Math.floor(cb));
-        data[o + 3] = Math.floor(THREE.MathUtils.clamp(feather * (0.45 + core * 0.42), 0, 0.88) * 255);
+        const base = 18 + core * (12 + sheen * 6);
+        data[o] = Math.min(255, Math.floor(base));
+        data[o + 1] = Math.min(255, Math.floor(base + 1));
+        data[o + 2] = Math.min(255, Math.floor(base + 3));
+        data[o + 3] = Math.floor(THREE.MathUtils.clamp(feather * (0.42 + core * 0.44), 0, 0.86) * 255);
       } else {
         // Bio-hazardous Sektor-9 chemical spill: dark corroded concrete edge -> glowing toxic green veins & bubbles
         const vein = THREE.MathUtils.smoothstep(internal, 0.46, 0.76);
@@ -3127,3 +3124,211 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
 
   return { group: g, mainRotor, tailRotor, spotlightCone, strobeMat };
 }
+
+export interface ExtractedPropAsset {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+}
+
+/**
+ * Extracts a single baked BufferGeometry + PBR Material from a preloaded real 3D GLB prop
+ * (e.g. `assets/models/props/humvee_m1009.glb`, `ambulance_van.glb`, `hospital_bed.glb`, `concrete_barrier.glb`)
+ * ready for 1-draw-call `THREE.InstancedMesh` mounting across all 3 arenas!
+ * Optional `scale`, `rotY`, `centerY` normalize the asset cleanly to the arena slot footprint.
+ */
+export function extractCachedPropMesh(
+  assets: AssetLoader,
+  url: string,
+  options?: {
+    scale?: number;
+    scaleVec?: [number, number, number];
+    rotY?: number;
+    offsetY?: number;
+    targetWidthX?: number;
+    targetHeightY?: number;
+    targetDepthZ?: number;
+    trackGeom?: <T extends THREE.BufferGeometry>(g: T) => T;
+    trackMat?: <T extends THREE.Material>(m: T) => T;
+    colorHex?: number;
+    roughnessFloor?: number;
+    metalnessCap?: number;
+  }
+): ExtractedPropAsset | null {
+  const gltf = assets.getCachedGLTF(url);
+  if (!gltf?.scene) return null;
+
+  gltf.scene.updateMatrixWorld(true);
+  let bestMesh: THREE.Mesh | null = null;
+  let bestVerts = 0;
+  gltf.scene.traverse((child) => {
+    const m = child as THREE.Mesh;
+    if (!m.isMesh || !m.geometry) return;
+    const cnt = m.geometry.attributes.position?.count ?? 0;
+    if (cnt > bestVerts) {
+      bestVerts = cnt;
+      bestMesh = m;
+    }
+  });
+  if (!bestMesh) return null;
+
+  const bm = bestMesh as THREE.Mesh;
+  const geom = bm.geometry.clone();
+  geom.applyMatrix4(bm.matrixWorld);
+
+  if (options?.rotY) {
+    geom.rotateY(options.rotY);
+  }
+  geom.computeBoundingBox();
+  if (geom.boundingBox) {
+    const bb = geom.boundingBox;
+    const sx = Math.max(1e-4, bb.max.x - bb.min.x);
+    const sy = Math.max(1e-4, bb.max.y - bb.min.y);
+    const sz = Math.max(1e-4, bb.max.z - bb.min.z);
+    if (options?.targetWidthX || options?.targetHeightY || options?.targetDepthZ) {
+      const fx = options.targetWidthX ? options.targetWidthX / sx : 1;
+      const fy = options.targetHeightY ? options.targetHeightY / sy : 1;
+      const fz = options.targetDepthZ ? options.targetDepthZ / sz : 1;
+      const uniformF =
+        options.targetWidthX && !options.targetHeightY && !options.targetDepthZ
+          ? fx
+          : options.targetHeightY && !options.targetWidthX && !options.targetDepthZ
+          ? fy
+          : options.targetDepthZ && !options.targetWidthX && !options.targetHeightY
+          ? fz
+          : 0;
+      if (uniformF > 0) {
+        geom.scale(uniformF, uniformF, uniformF);
+      } else {
+        geom.scale(fx, fy, fz);
+      }
+    } else if (options?.scaleVec) {
+      geom.scale(options.scaleVec[0], options.scaleVec[1], options.scaleVec[2]);
+    } else if (options?.scale && options.scale !== 1) {
+      geom.scale(options.scale, options.scale, options.scale);
+    }
+    geom.computeBoundingBox();
+    const bb2 = geom.boundingBox!;
+    const cx = (bb2.min.x + bb2.max.x) * 0.5;
+    const cz = (bb2.min.z + bb2.max.z) * 0.5;
+    geom.translate(-cx, -bb2.min.y + (options?.offsetY ?? 0), -cz);
+  }
+  geom.computeBoundingBox();
+  geom.computeBoundingSphere();
+
+  const rawMat = Array.isArray(bm.material) ? bm.material[0] : bm.material;
+  const mat = (rawMat ? rawMat.clone() : new THREE.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.55, metalness: 0.25 })) as THREE.MeshStandardMaterial;
+  if (mat.isMeshStandardMaterial) {
+    if (options?.colorHex !== undefined) {
+      mat.color.setHex(options.colorHex);
+    }
+    if (options?.roughnessFloor !== undefined) {
+      mat.roughness = Math.max(options.roughnessFloor, mat.roughness ?? 0.5);
+    }
+    if (options?.metalnessCap !== undefined) {
+      mat.metalness = Math.min(options.metalnessCap, mat.metalness ?? 0.35);
+    }
+    if (geom.getAttribute('color')) {
+      mat.vertexColors = true;
+    }
+  }
+  if (options?.trackGeom) options.trackGeom(geom);
+  if (options?.trackMat) options.trackMat(mat);
+
+  return { geometry: geom, material: mat };
+}
+
+/**
+ * Generates a realistic fractured/shattered observation-glass texture (spiderweb bullet/impact cracks,
+ * missing jagged blowout hole, frosted dusty corners & glass glint) for Ward 5 Nurse Station panes.
+ */
+export function createShatteredGlassTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, S, S);
+
+  // Subtle dusty hospital tempered glass pane fill
+  const bg = ctx.createLinearGradient(0, 0, S, S);
+  bg.addColorStop(0, 'rgba(130, 170, 185, 0.36)');
+  bg.addColorStop(0.5, 'rgba(95, 130, 145, 0.22)');
+  bg.addColorStop(1, 'rgba(145, 185, 198, 0.42)');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, S, S);
+
+  // Grime border around frame edge
+  ctx.strokeStyle = 'rgba(26, 36, 40, 0.55)';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, S - 10, S - 10);
+
+  // Spiderweb fracture lines radiating from impact epicenter
+  const cx = S * 0.56;
+  const cy = S * 0.44;
+  ctx.strokeStyle = 'rgba(230, 248, 255, 0.78)';
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + (i % 3) * 0.09;
+    const len = 46 + ((i * 37) % 110);
+    ctx.lineWidth = i % 3 === 0 ? 1.8 : 1.0;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    const mx = cx + Math.cos(a + 0.06) * (len * 0.52);
+    const my = cy + Math.sin(a + 0.06) * (len * 0.52);
+    ctx.lineTo(mx, my);
+    ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+    ctx.stroke();
+  }
+  // Concentric stress rings
+  for (const rad of [24, 46, 74]) {
+    ctx.lineWidth = 1.0;
+    ctx.strokeStyle = 'rgba(215, 240, 250, 0.55)';
+    ctx.beginPath();
+    for (let k = 0; k <= 14; k++) {
+      const a = (k / 14) * Math.PI * 2;
+      const r = rad + ((k * 19) % 9) - 4;
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (k === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  // Jagged blown-out glass hole right at impact center (alpha = 0!)
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.beginPath();
+  for (let k = 0; k < 11; k++) {
+    const a = (k / 11) * Math.PI * 2;
+    const r = 16 + ((k * 23) % 18);
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Sharp white glint rim around jagged hole edge
+  ctx.strokeStyle = 'rgba(245, 252, 255, 0.92)';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  for (let k = 0; k < 11; k++) {
+    const a = (k / 11) * Math.PI * 2;
+    const r = 16 + ((k * 23) % 18);
+    const px = cx + Math.cos(a) * r;
+    const py = cy + Math.sin(a) * r;
+    if (k === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+

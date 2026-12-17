@@ -50,14 +50,18 @@ const sightlineCutawayNode = Fn(() => {
   const closest = uCutawayCameraPos.add(seg.mul(t));
   const distToRay = length(sub(positionWorld, closest));
 
-  // Only cut away tall geometry above waist height (> 1.45m) that lies between camera and player
-  const heightMask = smoothstep(float(1.35), float(2.15), positionWorld.y);
-  const betweenMask = smoothstep(float(0.08), float(0.2), t).mul(
+  // Cut away geometry above the player's waist/chest (player-relative, so upper catwalks never vanish beneath feet!)
+  const heightMask = smoothstep(
+    uCutawayPlayerPos.y.add(float(0.25)),
+    uCutawayPlayerPos.y.add(float(1.05)),
+    positionWorld.y
+  );
+  const betweenMask = smoothstep(float(0.06), float(0.18), t).mul(
     float(1.0).sub(smoothstep(float(0.86), float(0.96), t))
   );
-  const radiusFade = smoothstep(uCutawayRadius.mul(0.45), uCutawayRadius, distToRay);
+  const radiusFade = smoothstep(uCutawayRadius.mul(0.42), uCutawayRadius, distToRay);
   const cutFactor = float(1.0).sub(
-    float(1.0).sub(radiusFade).mul(heightMask).mul(betweenMask).mul(uCutawayEnabled).mul(0.82)
+    float(1.0).sub(radiusFade).mul(heightMask).mul(betweenMask).mul(uCutawayEnabled).mul(0.86)
   );
   return materialOpacity.mul(cutFactor);
 });
@@ -65,7 +69,7 @@ const sightlineCutawayNode = Fn(() => {
 /**
  * Enables or disables wall-cutaway transparency across all tracked cutaway materials.
  * Only mutates `mat.transparent` and `mat.needsUpdate` on actual state transitions (TOP/ISO <-> FPS/TPS),
- * never per frame.
+ * never per frame. WebGL2 uses screen-door Bayer dithered discard in opaque pass (zero depth-sort holes!).
  */
 export function setEnabled(enabled: boolean): void {
   const nextVal = enabled ? 1.0 : 0.0;
@@ -76,8 +80,12 @@ export function setEnabled(enabled: boolean): void {
   cutawayEnabledState = enabled;
 
   for (const mat of trackedCutawayMaterials) {
-    if (mat.transparent !== enabled) {
-      mat.transparent = enabled;
+    if (mat.userData.useDitherCutaway) continue;
+    const wantTrans = enabled;
+    const wantDepth = !enabled;
+    if (mat.transparent !== wantTrans || mat.depthWrite !== wantDepth) {
+      mat.transparent = wantTrans;
+      mat.depthWrite = wantDepth;
       mat.needsUpdate = true;
     }
   }
@@ -183,13 +191,14 @@ export function createCutawayStandardMaterial(
       metalness: metalVal,
       emissive: params.emissive !== undefined ? new THREE.Color(params.emissive) : new THREE.Color(0x000000),
       emissiveIntensity: params.emissiveIntensity ?? 0,
-      transparent: cutawayEnabledState,
+      transparent: false,
       depthWrite: true
     });
+    mat.userData.useDitherCutaway = true;
 
     const programCacheKey = useSingleFetchArm || useAnalyticalMatteIbl
-      ? `fp_wall_cutaway_webgl2_arm_${hasPackedAo ? 1 : 0}_${applyPackedMetal ? 1 : 0}_${useAnalyticalMatteIbl ? 1 : 0}_v3`
-      : 'fp_wall_cutaway_webgl2_v1';
+      ? `fp_wall_cutaway_webgl2_arm_${hasPackedAo ? 1 : 0}_${applyPackedMetal ? 1 : 0}_${useAnalyticalMatteIbl ? 1 : 0}_v4_dither`
+      : 'fp_wall_cutaway_webgl2_v4_dither';
     mat.customProgramCacheKey = () => programCacheKey;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uCutawayPlayerPos = webglCutawayUniforms.uCutawayPlayerPos;
@@ -228,7 +237,18 @@ uniform vec3 uCutawayPlayerPos;
 uniform vec3 uCutawayCameraPos;
 uniform float uCutawayEnabled;
 uniform float uCutawayRadius;${hasPackedAo ? '\nuniform float uFpArmAoIntensity;' : ''}
-varying vec3 vCutawayWorldPos;`
+varying vec3 vCutawayWorldPos;
+float fpBayer4x4(vec2 p) {
+  int x = int(mod(p.x, 4.0));
+  int y = int(mod(p.y, 4.0));
+  int idx = x + y * 4;
+  float m = 0.0;
+  if (idx == 0) m = 0.0; else if (idx == 1) m = 8.0; else if (idx == 2) m = 2.0; else if (idx == 3) m = 10.0;
+  else if (idx == 4) m = 12.0; else if (idx == 5) m = 4.0; else if (idx == 6) m = 14.0; else if (idx == 7) m = 6.0;
+  else if (idx == 8) m = 3.0; else if (idx == 9) m = 11.0; else if (idx == 10) m = 1.0; else if (idx == 11) m = 9.0;
+  else if (idx == 12) m = 15.0; else if (idx == 13) m = 7.0; else if (idx == 14) m = 13.0; else m = 5.0;
+  return (m + 0.5) / 16.0;
+}`
         )
         .replace(
           '#include <alphamap_fragment>',
@@ -240,11 +260,11 @@ if ( uCutawayEnabled > 0.5 ) {
   float cT = clamp( dot( cToFrag, cSeg ) / cSegLenSq, 0.05, 0.95 );
   vec3 cClosest = uCutawayCameraPos + cSeg * cT;
   float cDistToRay = length( vCutawayWorldPos - cClosest );
-  float cHeightMask = smoothstep( 1.35, 2.15, vCutawayWorldPos.y );
-  float cBetweenMask = smoothstep( 0.08, 0.20, cT ) * ( 1.0 - smoothstep( 0.86, 0.96, cT ) );
-  float cRadiusFade = smoothstep( uCutawayRadius * 0.45, uCutawayRadius, cDistToRay );
-  float cCutFactor = 1.0 - ( 1.0 - cRadiusFade ) * cHeightMask * cBetweenMask * uCutawayEnabled * 0.82;
-  diffuseColor.a *= cCutFactor;
+  float cHeightMask = smoothstep( uCutawayPlayerPos.y + 0.25, uCutawayPlayerPos.y + 1.05, vCutawayWorldPos.y );
+  float cBetweenMask = smoothstep( 0.06, 0.18, cT ) * ( 1.0 - smoothstep( 0.86, 0.96, cT ) );
+  float cRadiusFade = smoothstep( uCutawayRadius * 0.42, uCutawayRadius, cDistToRay );
+  float cCutFactor = 1.0 - ( 1.0 - cRadiusFade ) * cHeightMask * cBetweenMask * uCutawayEnabled * 0.88;
+  if ( cCutFactor < 0.99 && cCutFactor < fpBayer4x4( gl_FragCoord.xy ) ) discard;
 }`
         );
 
@@ -303,13 +323,13 @@ vec3 fpArm = vec3( 1.0 );
   #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
     #if defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG )
       float fpIblUp = clamp( transformNormalByInverseViewMatrix( geometryNormal, viewMatrix ).y * 0.5 + 0.5, 0.0, 1.0 );
-      iblIrradiance += mix( vec3( 0.24, 0.25, 0.27 ), vec3( 0.50, 0.55, 0.62 ), fpIblUp ) * envMapIntensity;
+      iblIrradiance += mix( vec3( 0.42, 0.44, 0.48 ), vec3( 0.74, 0.80, 0.88 ), fpIblUp ) * envMapIntensity;
     #endif
   #endif
 #endif
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
   float fpSpecUp = clamp( transformNormalByInverseViewMatrix( geometryNormal, viewMatrix ).y * 0.5 + 0.5, 0.0, 1.0 );
-  radiance += mix( vec3( 0.08, 0.09, 0.10 ), vec3( 0.18, 0.21, 0.25 ), fpSpecUp ) * envMapIntensity;
+  radiance += mix( vec3( 0.14, 0.16, 0.18 ), vec3( 0.28, 0.32, 0.38 ), fpSpecUp ) * envMapIntensity;
 #endif`
         );
       }
@@ -334,7 +354,7 @@ vec3 fpArm = vec3( 1.0 );
     emissive: params.emissive !== undefined ? new THREE.Color(params.emissive) : new THREE.Color(0x000000),
     emissiveIntensity: params.emissiveIntensity ?? 0,
     transparent: cutawayEnabledState,
-    depthWrite: true
+    depthWrite: !cutawayEnabledState
   });
 
   mat.opacityNode = sightlineCutawayNode();

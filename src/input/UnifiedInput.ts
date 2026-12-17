@@ -43,6 +43,11 @@ export interface UnifiedInputState {
   flashlightJustPressed: boolean;
   perkJustPressed: boolean;
   healJustPressed: boolean;
+  holsterJustPressed: boolean;
+  throwFragHeld: boolean;
+  throwFragJustReleased: boolean;
+  throwSmokeHeld: boolean;
+  throwSmokeJustReleased: boolean;
   pauseJustPressed: boolean;
   mapJustPressed: boolean;
   // Menu navigation via Gamepad D-Pad/A/B/LB/RB/Start
@@ -57,13 +62,17 @@ export interface UnifiedInputState {
   menuStart: boolean;
 }
 
+export type InputState = UnifiedInputState;
+
 /**
  * Unified W3C Standard Gamepad + Mobile Multi-Touch + Desktop Keyboard & Mouse (Pointer Lock) Input Layer.
  * - Separate Hip-Fire Sensitivity (0.4x–2.2x) and ADS Sensitivity (0.25x–1.5x, default 0.55x).
  * - Exposes `firePressed` and `hipFirePressed` (instant hip-fire on left shoot button) for 1-Tap ADS Fire.
  * - Non-locking Tactical Slide (`slideJustPressed`), Evasive Dodge Roll (`dodgeRollJustPressed`),
- *   Prone Toggle (`proneToggleJustPressed`), Heavy Smash (`heavyMeleeJustPressed`), and Cover-Lean (`coverLeanDir`).
- * - Auto-hiding CODM/PUBG/Free Fire multi-touch controls shown ONLY on mobile touchscreens when no Gamepad is connected.
+ *   Prone Toggle (`proneToggleJustPressed`), Heavy Smash (`heavyMeleeJustPressed`), Cover-Lean (`coverLeanDir`),
+ *   Weapon Holster (`holsterJustPressed`), and Hold-to-Cook Frag/Smoke Grenades (`throwFrag*`, `throwSmoke*`).
+ * - Auto-hiding CODM/PUBG/Free Fire multi-touch controls shown on mobile touchscreens (or explicit ON on
+ *   laptops/hybrids), always auto-hiding immediately when a W3C Gamepad connects or Pointer Lock engages.
  * - Fresh per-frame navigator.getGamepads() polling (Chromium static snapshot fix, zero snapshot caching).
  * - Scaled radial deadzone (inner 0.14, outer 0.95) + exponential aim curve (exp 2.2).
  * - Desktop Pointer Lock ({ unadjustedMovement: true }), skipped on mobile Chrome.
@@ -98,6 +107,8 @@ export class UnifiedInput {
   private readonly _stickOut: [number, number] = [0, 0];
 
   private canvas: HTMLCanvasElement;
+  private interactPromptEl: HTMLElement | null = null;
+  private interactPromptActiveOverride: boolean | null = null;
   private keys = new Set<string>();
   private keyJustPressed = new Set<string>();
   private mouseButtons = new Set<number>();
@@ -115,6 +126,7 @@ export class UnifiedInput {
   private crouchToggled = false;
   private padSprintLatched = false;
   private crouchDoubleTapTimer = 0;
+  private crouchHoldActive = false;
   private crouchHoldTimer = 0;
   private crouchHoldTriggeredProne = false;
   private kbMeleeHoldTime = 0;
@@ -124,6 +136,10 @@ export class UnifiedInput {
   private padMeleeHeavyFired = false;
   private prevPadMeleeDown = false;
   private prevPadAdsDown = false;
+  private prevFragDown = false;
+  private pendingFragTapRelease = false;
+  private prevSmokeDown = false;
+  private pendingSmokeTapRelease = false;
   private onPointerUnlockCallback: (() => void) | null = null;
 
   public readonly state: UnifiedInputState = {
@@ -159,6 +175,11 @@ export class UnifiedInput {
     flashlightJustPressed: false,
     perkJustPressed: false,
     healJustPressed: false,
+    holsterJustPressed: false,
+    throwFragHeld: false,
+    throwFragJustReleased: false,
+    throwSmokeHeld: false,
+    throwSmokeJustReleased: false,
     pauseJustPressed: false,
     mapJustPressed: false,
     menuLeft: false,
@@ -174,6 +195,7 @@ export class UnifiedInput {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
+    this.interactPromptEl = typeof document !== 'undefined' ? document.getElementById('interact-prompt') : null;
     this.isMobileBrowser = detectMobileDevice();
     this.touch = new TouchControls();
     this.touch.setHipSensitivity(this.sensitivityMultiplier);
@@ -206,6 +228,21 @@ export class UnifiedInput {
     this.externalAdsActive = active;
   }
 
+  /**
+   * Reports whether a contextual interactable prompt is currently active so shared Gamepad X /
+   * Touch Reload strictly prioritizes Interact over Reload while the prompt is visible.
+   */
+  public setInteractPromptActive(active: boolean): void {
+    this.interactPromptActiveOverride = Boolean(active);
+  }
+
+  private isInteractPromptActive(): boolean {
+    if (this.interactPromptActiveOverride !== null) {
+      return this.interactPromptActiveOverride;
+    }
+    return Boolean(this.interactPromptEl?.classList.contains('visible'));
+  }
+
   /** Triggers a single-frame interactJustPressed edge (used by mobile contextual Interact pill). */
   public triggerInteract(): void {
     this.pendingInteract = true;
@@ -235,6 +272,7 @@ export class UnifiedInput {
     this.crouchToggled = false;
     this.padSprintLatched = false;
     this.crouchDoubleTapTimer = 0;
+    this.crouchHoldActive = false;
     this.crouchHoldTimer = 0;
     this.crouchHoldTriggeredProne = false;
     this.kbMeleeHoldTime = 0;
@@ -244,6 +282,10 @@ export class UnifiedInput {
     this.padMeleeHeavyFired = false;
     this.prevPadMeleeDown = false;
     this.prevPadAdsDown = false;
+    this.prevFragDown = false;
+    this.pendingFragTapRelease = false;
+    this.prevSmokeDown = false;
+    this.pendingSmokeTapRelease = false;
     this.wheelSwap = false;
     this.pendingInteract = false;
     this.mouseDeltaX = 0;
@@ -263,6 +305,11 @@ export class UnifiedInput {
     this.state.firePressed = false;
     this.state.hipFirePressed = false;
     this.state.sprint = false;
+    this.state.holsterJustPressed = false;
+    this.state.throwFragHeld = false;
+    this.state.throwFragJustReleased = false;
+    this.state.throwSmokeHeld = false;
+    this.state.throwSmokeJustReleased = false;
   }
 
   public setOnPointerUnlock(cb: () => void): void {
@@ -320,6 +367,13 @@ export class UnifiedInput {
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.mouseButtons.clear();
+      this.crouchHoldActive = false;
+      this.crouchHoldTimer = 0;
+      this.crouchHoldTriggeredProne = false;
+      this.prevFragDown = false;
+      this.pendingFragTapRelease = false;
+      this.prevSmokeDown = false;
+      this.pendingSmokeTapRelease = false;
     });
 
     window.addEventListener('mousemove', (e) => {
@@ -488,13 +542,16 @@ export class UnifiedInput {
     let padCrouchEdge = false;
     let padCrouchHeld = false;
     let padSwapEdge = false;
-    let padFlareEdge = false;
+    let padFragDown = false;
+    let padFragEdge = false;
+    let padSmokeDown = false;
+    let padSmokeEdge = false;
+    let padHolsterEdge = false;
     let padMeleeHeld = false;
     let padMeleeEdge = false;
     let padCamEdge = false;
     let padLightEdge = false;
     let padPerkEdge = false;
-    let padHealEdge = false;
     let padPauseEdge = false;
     let padMapEdge = false;
     let menuL = false;
@@ -561,11 +618,12 @@ export class UnifiedInput {
       padJumpEdge = this.isPadButtonEdge(btns, 0); // A / Cross
       padCrouchHeld = this.isPadButtonPressed(btns, 1); // B / Circle
       padCrouchEdge = this.isPadButtonEdge(btns, 1); // B / Circle
-      padReloadEdge = this.isPadButtonEdge(btns, 2); // X / Square
+      padReloadEdge = this.isPadButtonEdge(btns, 2); // X / Square (shared Interact/Reload)
       padSwapEdge = this.isPadButtonEdge(btns, 3); // Y / Triangle
-      padFlareEdge = this.isPadButtonEdge(btns, 4); // LB / L1
-      padMeleeHeld = this.isPadButtonPressed(btns, 5); // RB / R1
-      padMeleeEdge = this.isPadButtonEdge(btns, 5); // RB / R1
+      padFragDown = this.isPadButtonPressed(btns, 4); // LB / L1 -> Frag Grenade (tap or hold-cook)
+      padFragEdge = this.isPadButtonEdge(btns, 4);
+      padMeleeHeld = this.isPadButtonPressed(btns, 5); // RB / R1 -> Melee (tap Light / hold Heavy)
+      padMeleeEdge = this.isPadButtonEdge(btns, 5);
       padAds = this.isPadButtonPressed(btns, 6, 0.25); // LT / L2
       padAdsEdge = padAds && !this.prevPadAdsDown;
       this.prevPadAdsDown = padAds;
@@ -577,11 +635,12 @@ export class UnifiedInput {
       padSprintEdge = this.isPadButtonEdge(btns, 10); // L3 click
       padSprint = this.isPadButtonPressed(btns, 10); // L3 hold
       padCamEdge = this.isPadButtonEdge(btns, 11); // R3
-      padLightEdge = this.isPadButtonEdge(btns, 12); // D-Pad Up
-      padHealEdge = this.isPadButtonEdge(btns, 13); // D-Pad Down
-      const padDpadLeftEdge = this.isPadButtonEdge(btns, 14); // D-Pad Left
-      const padDpadRightEdge = this.isPadButtonEdge(btns, 15); // D-Pad Right
-      padPerkEdge = padDpadLeftEdge || padDpadRightEdge;
+      padLightEdge = this.isPadButtonEdge(btns, 12); // D-Pad Up -> Flashlight / NVG
+      padHolsterEdge = this.isPadButtonEdge(btns, 13); // D-Pad Down -> Holster / Stow Weapon
+      const padDpadLeftEdge = this.isPadButtonEdge(btns, 14); // D-Pad Left -> Active Perk
+      padSmokeDown = this.isPadButtonPressed(btns, 15); // D-Pad Right -> Smoke Grenade (tap or hold-aim)
+      padSmokeEdge = this.isPadButtonEdge(btns, 15);
+      padPerkEdge = padDpadLeftEdge;
 
       // Latch L3 sprint while left stick stays pushed forward (never broken by Jump!)
       const padMoveMag = Math.hypot(lx, ly);
@@ -597,16 +656,16 @@ export class UnifiedInput {
       const stickU = ly < -0.55;
       const stickD = ly > 0.55;
       menuL = padDpadLeftEdge || (stickL && !this.prevStickNav.left);
-      menuR = padDpadRightEdge || (stickR && !this.prevStickNav.right);
+      menuR = padSmokeEdge || (stickR && !this.prevStickNav.right);
       menuU = padLightEdge || (stickU && !this.prevStickNav.up);
-      menuD = padHealEdge || (stickD && !this.prevStickNav.down);
+      menuD = padHolsterEdge || (stickD && !this.prevStickNav.down);
       this.prevStickNav.left = stickL;
       this.prevStickNav.right = stickR;
       this.prevStickNav.up = stickU;
       this.prevStickNav.down = stickD;
       menuConfirm = padJumpEdge;
       menuBack = padCrouchEdge;
-      menuPrevTab = padFlareEdge;
+      menuPrevTab = padFragEdge;
       menuNextTab = padMeleeEdge;
       menuStart = padPauseEdge || padJumpEdge;
     } else {
@@ -657,41 +716,59 @@ export class UnifiedInput {
       t.dodgeRollJustPressed;
     let proneTriggered = this.keyJustPressed.has('KeyZ') || t.proneToggleJustPressed;
 
-    // Keyboard C / Ctrl: sprint+moving -> Slide; rapid double-tap while moving -> Dodge Roll; tap -> Crouch
+    // Keyboard C / Ctrl: sprint+moving -> Slide; rapid double-tap while moving -> Dodge Roll;
+    // short tap (< 0.38s) -> Crouch toggle on release; hold (>= 0.38s) -> smooth Prone with ZERO 380ms stand-up pop!
     if (kbCrouchEdge) {
       const kbMoving = Math.hypot(kbX, kbY) > 0.25;
       if (kbMoving && kbSprinting) {
         slideTriggered = true;
         this.crouchDoubleTapTimer = 0;
+        this.crouchHoldActive = false;
       } else if (this.crouchDoubleTapTimer > 0 && kbMoving) {
         dodgeRollTriggered = true;
         this.crouchDoubleTapTimer = 0;
         this.crouchToggled = false;
-      } else {
+        this.crouchHoldActive = false;
+      } else if (!kbCrouchHeld) {
+        // Pressed & released in the same frame (quick synthetic tap) -> immediate crouch toggle
         this.crouchDoubleTapTimer = 0.3;
         this.crouchToggled = !this.crouchToggled;
+        this.crouchHoldActive = false;
+      } else {
+        this.crouchDoubleTapTimer = 0.3;
+        this.crouchHoldActive = true;
+        this.crouchHoldTimer = 0;
+        this.crouchHoldTriggeredProne = false;
       }
     }
 
-    // Gamepad B / Circle: sprint+moving -> Slide; rapid double-tap while moving -> Dodge Roll; tap -> Crouch
+    // Gamepad B / Circle: identical smooth Slide / Double-Tap Roll / Tap Crouch / Hold-to-Prone behavior
     if (padCrouchEdge) {
       const padMoving = Math.hypot(padMoveX, padMoveY) > 0.25;
       if (padMoving && padSprintActive) {
         slideTriggered = true;
         this.crouchDoubleTapTimer = 0;
+        this.crouchHoldActive = false;
       } else if (this.crouchDoubleTapTimer > 0 && padMoving) {
         dodgeRollTriggered = true;
         this.crouchDoubleTapTimer = 0;
         this.crouchToggled = false;
-      } else {
+        this.crouchHoldActive = false;
+      } else if (!padCrouchHeld) {
         this.crouchDoubleTapTimer = 0.3;
         this.crouchToggled = !this.crouchToggled;
+        this.crouchHoldActive = false;
+      } else {
+        this.crouchDoubleTapTimer = 0.3;
+        this.crouchHoldActive = true;
+        this.crouchHoldTimer = 0;
+        this.crouchHoldTriggeredProne = false;
       }
     }
 
-    // Holding Crouch (KeyC / Ctrl / Gamepad B) >= 0.38s -> Prone Toggle
+    // Holding Crouch (KeyC / Ctrl / Gamepad B) >= 0.38s -> Prone Toggle; releasing < 0.38s -> Crouch Toggle
     const anyCrouchHeld = kbCrouchHeld || padCrouchHeld;
-    if (anyCrouchHeld && !slideTriggered && !dodgeRollTriggered) {
+    if (anyCrouchHeld && this.crouchHoldActive && !slideTriggered && !dodgeRollTriggered) {
       if (!this.crouchHoldTriggeredProne) {
         this.crouchHoldTimer += safeDt;
         if (this.crouchHoldTimer >= 0.38) {
@@ -701,12 +778,18 @@ export class UnifiedInput {
           this.crouchDoubleTapTimer = 0;
         }
       }
-    } else {
+    } else if (!anyCrouchHeld) {
+      if (this.crouchHoldActive) {
+        if (!this.crouchHoldTriggeredProne && !slideTriggered && !dodgeRollTriggered) {
+          this.crouchToggled = !this.crouchToggled;
+        }
+        this.crouchHoldActive = false;
+      }
       this.crouchHoldTimer = 0;
       this.crouchHoldTriggeredProne = false;
     }
 
-    // Touch crouch tap (only emitted by TouchControls when NOT sprinting)
+    // Touch crouch tap (emitted by TouchControls ONLY on short-tap release < 380ms when NOT sliding/rolling/prone)
     if (t.crouchJustPressed && !slideTriggered && !dodgeRollTriggered) {
       this.crouchToggled = !this.crouchToggled;
     }
@@ -726,6 +809,16 @@ export class UnifiedInput {
       this.crouchToggled = false;
     }
 
+    // Resolve Interact priority over Reload on shared Gamepad X / Touch Reload whenever an interactable prompt is active!
+    const promptActive = this.isInteractPromptActive();
+    const sharedReloadInteract = padReloadEdge || t.reloadJustPressed;
+    const hasPromptSource = this.interactPromptEl !== null || this.interactPromptActiveOverride !== null;
+    const reloadTriggered = this.keyJustPressed.has('KeyR') || (!promptActive && sharedReloadInteract);
+    const interactTriggered =
+      this.keyJustPressed.has('KeyE') ||
+      this.pendingInteract ||
+      (promptActive ? sharedReloadInteract : !hasPromptSource && sharedReloadInteract);
+
     // Resolve firing, hip-fire, sprint, slide, reload, and ADS BEFORE scaling look deltas by ADS sensitivity!
     const isFiring = this.mouseButtons.has(0) || padFire || t.firing;
     s.firing = isFiring;
@@ -737,16 +830,17 @@ export class UnifiedInput {
     s.slideJustPressed = slideTriggered;
     s.dodgeRollJustPressed = dodgeRollTriggered;
     s.proneToggleJustPressed = proneTriggered;
+    s.reloadJustPressed = reloadTriggered;
 
-    s.reloadJustPressed = this.keyJustPressed.has('KeyR') || padReloadEdge || t.reloadJustPressed;
+    // Never silently cancel Touch ADS when walking forward on left stick — only explicit non-ADS actions cancel it!
     let touchAds = t.ads;
-    if (touchAds && (s.sprint || s.reloadJustPressed || slideTriggered || dodgeRollTriggered)) {
+    if (touchAds && (kbSprinting || padSprintActive || reloadTriggered || slideTriggered || dodgeRollTriggered)) {
       this.touch.cancelAds();
       touchAds = false;
     }
     const rawAds = this.mouseButtons.has(2) || padAds || touchAds;
 
-    // Resolve Light Melee Swing (tap KeyF / RB, or LMB with melee weapon) vs Heavy Overhead Smash (hold >= 0.24s or RMB/LT with melee weapon)
+    // Resolve Light Melee Swing (tap KeyF / RB / Touch, or LMB with melee weapon) vs Heavy Overhead Smash (hold >= 0.24s or RMB/LT with melee weapon)
     let lightMeleeTriggered = t.meleeJustPressed;
     let heavyMeleeTriggered = t.heavyMeleeJustPressed;
 
@@ -820,6 +914,49 @@ export class UnifiedInput {
       s.ads = rawAds;
     }
 
+    // Resolve Frag Grenade (`KeyG` / Gamepad LB btn 4 / Mobile `FRAG`) — supports both quick tap & hold-to-aim/cook!
+    const kbPadFragEdge = this.keyJustPressed.has('KeyG') || padFragEdge;
+    const kbPadFragDown = this.keys.has('KeyG') || padFragDown;
+    let kbPadFragHeld = false;
+    let kbPadFragReleased = false;
+    if (this.pendingFragTapRelease) {
+      if (!kbPadFragDown) {
+        kbPadFragReleased = true;
+      }
+      this.pendingFragTapRelease = false;
+    }
+    if (kbPadFragEdge && !kbPadFragDown && !this.prevFragDown) {
+      // Same-frame tap: emit Held this frame (pin pull + arc) and Release next frame
+      kbPadFragHeld = true;
+      this.pendingFragTapRelease = true;
+    } else if (kbPadFragDown) {
+      kbPadFragHeld = true;
+    } else if (this.prevFragDown) {
+      kbPadFragReleased = true;
+    }
+    this.prevFragDown = kbPadFragDown;
+
+    // Resolve Smoke Grenade (`KeyB` / Gamepad D-Pad Right btn 15 / Mobile `SMOKE`) — supports both quick tap & hold-to-aim!
+    const kbPadSmokeEdge = this.keyJustPressed.has('KeyB') || padSmokeEdge;
+    const kbPadSmokeDown = this.keys.has('KeyB') || padSmokeDown;
+    let kbPadSmokeHeld = false;
+    let kbPadSmokeReleased = false;
+    if (this.pendingSmokeTapRelease) {
+      if (!kbPadSmokeDown) {
+        kbPadSmokeReleased = true;
+      }
+      this.pendingSmokeTapRelease = false;
+    }
+    if (kbPadSmokeEdge && !kbPadSmokeDown && !this.prevSmokeDown) {
+      kbPadSmokeHeld = true;
+      this.pendingSmokeTapRelease = true;
+    } else if (kbPadSmokeDown) {
+      kbPadSmokeHeld = true;
+    } else if (this.prevSmokeDown) {
+      kbPadSmokeReleased = true;
+    }
+    this.prevSmokeDown = kbPadSmokeDown;
+
     // Dedicated optional manual wall-lean peek via '[' / ']' (never collides with KeyQ Perk or KeyE Interact!)
     const leanLeftHeld = this.keys.has('BracketLeft');
     const leanRightHeld = this.keys.has('BracketRight');
@@ -844,19 +981,25 @@ export class UnifiedInput {
     s.mouseNdcX = this.mouseNdcX;
     s.mouseNdcY = this.mouseNdcY;
 
-    s.interactJustPressed =
-      this.keyJustPressed.has('KeyE') || padReloadEdge || t.reloadJustPressed || this.pendingInteract;
+    s.interactJustPressed = interactTriggered;
     s.jumpJustPressed = jumpEdge;
     s.selectSlot0JustPressed = this.keyJustPressed.has('Digit1');
     s.selectSlot1JustPressed = this.keyJustPressed.has('Digit2');
     s.swapJustPressed = this.wheelSwap || padSwapEdge || t.swapJustPressed;
-    s.flareJustPressed = this.keyJustPressed.has('KeyG') || padFlareEdge || t.flareJustPressed;
+    s.holsterJustPressed = this.keyJustPressed.has('KeyH') || padHolsterEdge || t.holsterJustPressed;
+    s.throwFragHeld = kbPadFragHeld || t.throwFragHeld;
+    s.throwFragJustReleased = !s.throwFragHeld && (kbPadFragReleased || t.throwFragJustReleased);
+    s.throwSmokeHeld = kbPadSmokeHeld || t.throwSmokeHeld;
+    s.throwSmokeJustReleased = !s.throwSmokeHeld && (kbPadSmokeReleased || t.throwSmokeJustReleased);
+    s.flareJustPressed =
+      this.keyJustPressed.has('Digit3') || this.keyJustPressed.has('KeyN') || t.flareJustPressed;
     s.meleeJustPressed = lightMeleeTriggered;
     s.heavyMeleeJustPressed = heavyMeleeTriggered;
     s.cameraCycleJustPressed = this.keyJustPressed.has('KeyV') || padCamEdge || t.cameraCycleJustPressed;
     s.flashlightJustPressed = this.keyJustPressed.has('KeyT') || padLightEdge || t.flashlightJustPressed;
     s.perkJustPressed = this.keyJustPressed.has('KeyQ') || padPerkEdge || t.perkJustPressed;
-    s.healJustPressed = this.keyJustPressed.has('KeyH') || padHealEdge || t.healJustPressed;
+    s.healJustPressed =
+      this.keyJustPressed.has('Digit4') || this.keyJustPressed.has('KeyU') || t.healJustPressed;
     s.pauseJustPressed =
       this.keyJustPressed.has('KeyP') || this.keyJustPressed.has('Escape') || padPauseEdge || t.pauseJustPressed;
     s.mapJustPressed = this.keyJustPressed.has('Tab') || padMapEdge;
@@ -894,6 +1037,9 @@ export class UnifiedInput {
     heal: string;
     light: string;
     pause: string;
+    holster: string;
+    frag: string;
+    smoke: string;
   } {
     if (this.activeDevice === 'touch') {
       return {
@@ -907,7 +1053,10 @@ export class UnifiedInput {
         perk: 'PERK',
         heal: 'MED',
         light: 'LIGHT',
-        pause: '⚙'
+        pause: '⚙',
+        holster: 'STOW',
+        frag: 'FRAG',
+        smoke: 'SMOKE'
       };
     }
     if (this.activeDevice === 'playstation') {
@@ -916,13 +1065,16 @@ export class UnifiedInput {
         ads: 'L2',
         reload: '□',
         interact: '□',
-        flare: 'L1',
+        flare: 'FLARE',
         melee: 'R1',
         cam: 'R3',
         perk: 'D-PAD ◀',
-        heal: 'D-PAD ▼',
+        heal: 'MED',
         light: 'D-PAD ▲',
-        pause: 'OPTIONS'
+        pause: 'OPTIONS',
+        holster: 'D-PAD ▼',
+        frag: 'L1',
+        smoke: 'D-PAD ▶'
       };
     }
     if (this.activeDevice === 'xbox' || this.activeDevice === 'gamepad' || this.activeDevice === 'switch') {
@@ -931,13 +1083,16 @@ export class UnifiedInput {
         ads: 'LT',
         reload: 'X',
         interact: 'X',
-        flare: 'LB',
+        flare: 'FLARE',
         melee: 'RB',
         cam: 'R3',
         perk: 'D-PAD ◀',
-        heal: 'D-PAD ▼',
+        heal: 'MED',
         light: 'D-PAD ▲',
-        pause: 'MENU'
+        pause: 'MENU',
+        holster: 'D-PAD ▼',
+        frag: 'LB',
+        smoke: 'D-PAD ▶'
       };
     }
     return {
@@ -945,13 +1100,16 @@ export class UnifiedInput {
       ads: 'RMB',
       reload: 'R',
       interact: 'E',
-      flare: 'G',
+      flare: '3',
       melee: 'F',
       cam: 'V',
       perk: 'Q',
-      heal: 'H',
+      heal: '4',
       light: 'T',
-      pause: 'P / ESC'
+      pause: 'P / ESC',
+      holster: 'H',
+      frag: 'G',
+      smoke: 'B'
     };
   }
 }

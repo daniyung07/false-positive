@@ -16,14 +16,6 @@
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0e11'/%3E%3Ccircle cx='16' cy='16' r='11' fill='none' stroke='%23e03c32' stroke-width='2.5'/%3E%3Cpath d='M16 7v18M7 16h18' stroke='%23e2a43b' stroke-width='2'/%3E%3C/svg%3E"
     />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Rajdhani:wght@600;700&display=swap"
-      rel="stylesheet"
-      media="print"
-      onload="this.media='all'"
-    />
   </head>
   <body>
     <main id="viewport" aria-label="FALSE POSITIVE 3D Arena"></main>
@@ -50,14 +42,13 @@
           <h2 id="cine-title" class="cine-title"></h2>
           <div id="cine-subtitle" class="cine-subtitle"></div>
         </div>
-
-        <div id="cine-dialogue-box" class="cine-dialogue-box" aria-hidden="true" hidden>
-          <span id="cine-speaker" class="cine-speaker"></span>
-          <span id="cine-line" class="cine-line"></span>
-        </div>
       </div>
 
       <div class="cine-bar cine-bar-bottom">
+        <div id="cine-dialogue-box" class="cine-dialogue-box" aria-live="polite">
+          <span id="cine-speaker" class="cine-speaker"></span>
+          <span id="cine-line" class="cine-line"></span>
+        </div>
         <div class="cine-progress-track">
           <div id="cine-progress-fill" class="cine-progress-fill" style="width:0%"></div>
         </div>
@@ -139,7 +130,7 @@
       </div>
 
       <footer class="menu-footer">
-        <span class="footer-hint">E Interact · V / R3 Cam · Z Prone · Alt/X Roll · Hold F Smash · 1/2 Weapons</span>
+        <span class="footer-hint">E Interact · H Stow (+22% SPD) · G Frag · B Smoke · V / R3 Cam · Z Prone · Alt/X Roll · 1/2 Weapons</span>
         <button id="btn-deploy" class="btn-primary" type="button">DEPLOY ▶</button>
       </footer>
     </section>
@@ -288,6 +279,19 @@
         </div>
       </div>
 
+      <!-- Incoming Enemy Frag Grenade 3D Directional Danger Indicator (<= 12m) -->
+      <div id="grenade-danger-indicator" class="grenade-danger" role="alert" aria-live="assertive">
+        <div id="grenade-danger-arrow" class="grenade-danger-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 14" fill="currentColor">
+            <polygon points="12,0 23,13 12,8.5 1,13" />
+          </svg>
+        </div>
+        <div class="grenade-danger-pill">
+          <span class="grenade-danger-icon" aria-hidden="true">⚠</span>
+          <span id="grenade-danger-text" class="grenade-danger-text">FRAG 0.0m</span>
+        </div>
+      </div>
+
       <!-- Fixed Center Competitive Crosshair -->
       <div id="reticle">
         <div id="reticle-ring" class="reticle-cross">
@@ -315,13 +319,13 @@
         <span id="radio-text" class="radio-text"></span>
       </div>
 
-      <!-- Contextual Interact Prompt (Desktop [E] keycap / Mobile Tappable Glowing Pill) -->
+      <!-- Contextual Interact Prompt (Dynamic Device Glyph: [E] KB/M, [X] Gamepad, [TAP] Touch) -->
       <button id="interact-prompt" class="interact-prompt" type="button" aria-label="Interact">
         <span id="interact-key" class="interact-key">E</span>
         <span id="interact-label" class="interact-label">INTERACT</span>
       </button>
 
-      <!-- Bottom-Center Competitive Core (Active Buffs + Pickup Toast + Slim Vitals + Low-Ammo Hint + Weapon Tray) -->
+      <!-- Bottom-Center Competitive Core (Active Buffs + Pickup/Status Toast + Slim Vitals + Holster Pill + Weapon Tray) -->
       <div class="hud-bottom-center">
         <div id="hud-pickup-toast" class="pickup-toast" role="status" aria-live="polite"></div>
         <div id="hud-buffs" class="hud-buffs"></div>
@@ -346,6 +350,11 @@
           </div>
         </div>
 
+        <div id="hud-holster-badge" class="holster-badge" aria-live="polite">
+          <span id="hud-holster-pill" class="holster-pill">STOWED · +22% SPD</span>
+          <span id="hud-holster-hint" class="holster-hint"><kbd id="hud-holster-key">H</kbd> STOW</span>
+        </div>
+
         <div id="hud-low-ammo-pill" class="low-ammo-pill" role="status" aria-live="polite">
           LOW AMMO — KILL SOLDIERS OR GRAB YELLOW AMMO CRATES
         </div>
@@ -365,6 +374,26 @@
           <span class="eq-badge" title="Flares">▲ <strong id="hud-flares">3</strong></span>
           <span class="eq-badge" title="Medkits">+ <strong id="hud-medkits">2</strong></span>
           <span class="eq-badge" title="Active Perk">⚡ <strong id="hud-perk" class="ready">RDY</strong></span>
+        </div>
+      </div>
+
+      <!-- Bottom-Right 2027 Tactical Ordnance Cluster (Frag & Smoke Slots + Dynamic Input Glyphs) -->
+      <div id="hud-ordnance-cluster" class="hud-ordnance-cluster" aria-label="Tactical Ordnance">
+        <div id="hud-frag-slot" class="ordnance-slot slot-frag">
+          <svg class="ordnance-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M14.5 2.5h-4v2h1.2v1.3C8.5 6.4 6.5 9.1 6.5 12.6c0 4.3 2.5 8.4 5.5 8.4s5.5-4.1 5.5-8.4c0-3.5-2-6.2-5.2-6.8V4.5h2.2l1.8 2 1.3-1.2-2.2-2.5c-.2-.2-.6-.3-.9-.3zm-5.2 8.7h5.4v1.6H9.3v-1.6zm0 3h5.4v1.6H9.3v-1.6z" />
+          </svg>
+          <span class="ordnance-name">FRAG</span>
+          <span id="hud-frag-count" class="ordnance-count">x3</span>
+          <kbd id="hud-frag-key" class="ordnance-key">G</kbd>
+        </div>
+        <div id="hud-smoke-slot" class="ordnance-slot slot-smoke">
+          <svg class="ordnance-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M9 2.5h6v2.2h-1.2v1.5h1.8c.8 0 1.4.6 1.4 1.4v11.5c0 .8-.6 1.4-1.4 1.4H8.4c-.8 0-1.4-.6-1.4-1.4V7.6c0-.8.6-1.4 1.4-1.4h1.8V4.7H9V2.5zm-.4 6.7v2h6.8v-2H8.6zm0 4v2h6.8v-2H8.6z" />
+          </svg>
+          <span class="ordnance-name">SMOKE</span>
+          <span id="hud-smoke-count" class="ordnance-count">x2</span>
+          <kbd id="hud-smoke-key" class="ordnance-key">B</kbd>
         </div>
       </div>
 
@@ -463,6 +492,29 @@
             <path d="M20.7 3.3c-.4-.4-1.2-.3-2.3.3L9.6 12.4l-1.5-1.5-1.6 1.6 1.7 1.7-4.5 4.5c-.5.5-.5 1.3 0 1.8.5.5 1.3.5 1.8 0l4.5-4.5 1.7 1.7 1.6-1.6-1.5-1.5 8.8-8.8c.6-1.1.7-1.9.1-2.5z" />
           </svg>
           <span class="tc-label">KNIFE</span>
+        </button>
+
+        <!-- Tactical Mobility & Ordnance Touch Buttons (STOW, FRAG, SMOKE — zero overlap on 667×375 & 844×390) -->
+        <button id="tc-stow" class="tc-btn tc-movable tc-mini tc-stow" type="button" aria-label="Stow or Draw Weapon" data-hud-label="STOW WEAPON">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 17l10-10 3 3-10 10H4v-3z" />
+            <path d="M14 4h6v6" />
+          </svg>
+          <span class="tc-label">STOW</span>
+        </button>
+        <button id="tc-frag" class="tc-btn tc-movable tc-mini tc-frag" type="button" aria-label="Throw Frag Grenade" data-hud-label="FRAG GRENADE">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M14.5 2.5h-4v2h1.2v1.3C8.5 6.4 6.5 9.1 6.5 12.6c0 4.3 2.5 8.4 5.5 8.4s5.5-4.1 5.5-8.4c0-3.5-2-6.2-5.2-6.8V4.5h2.2l1.8 2 1.3-1.2-2.2-2.5c-.2-.2-.6-.3-.9-.3z" />
+          </svg>
+          <span class="tc-label">FRAG</span>
+          <span id="tc-frag-cnt" class="tc-count">3</span>
+        </button>
+        <button id="tc-smoke" class="tc-btn tc-movable tc-mini tc-smoke" type="button" aria-label="Throw Smoke Grenade" data-hud-label="SMOKE GRENADE">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M9 2.5h6v2.2h-1.2v1.5h1.8c.8 0 1.4.6 1.4 1.4v11.5c0 .8-.6 1.4-1.4 1.4H8.4c-.8 0-1.4-.6-1.4-1.4V7.6c0-.8.6-1.4 1.4-1.4h1.8V4.7H9V2.5zm-.4 6.7v2h6.8v-2H8.6z" />
+          </svg>
+          <span class="tc-label">SMOKE</span>
+          <span id="tc-smoke-cnt" class="tc-count">2</span>
         </button>
 
         <!-- Utility Cluster (Individually Movable: Flare, Medkit, Active Perk, Flashlight/NVG) -->

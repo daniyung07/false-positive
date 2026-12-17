@@ -96,23 +96,23 @@ function createWebGLSkyMaterial(uniforms: SkyGLUniforms): THREE.ShaderMaterial {
         float upper = clamp(elev, 0.0, 1.0);
 
         // Exact linear-space sky palettes (ACESFilmic + sRGB output applied at end)
-        // Day: #24364a zenith -> #4e6274 mid-sky -> #c8a882 warm sunlit overcast horizon
-        vec3 dayZenith   = vec3(0.0176, 0.0369, 0.0685);
-        vec3 dayMid      = vec3(0.0762, 0.1221, 0.1746);
-        vec3 dayHorizon  = vec3(0.5776, 0.3916, 0.2232);
+        // Day Storm Overcast: brooding slate zenith -> cool storm-mist horizon seamlessly matching FogExp2 (#6b7c8b)
+        vec3 dayZenith   = vec3(0.0220, 0.0369, 0.0595);
+        vec3 dayMid      = vec3(0.0886, 0.1274, 0.1683);
+        vec3 dayHorizon  = vec3(0.1651, 0.2159, 0.2664);
         vec3 dayBelow    = vec3(0.1070, 0.1329, 0.1620);
         vec3 dayNadir    = vec3(0.0343, 0.0467, 0.0612);
 
-        vec3 dayCol = mix(dayHorizon, dayMid, smoothstep(0.0, 0.28, upper));
-        dayCol = mix(dayCol, dayZenith, smoothstep(0.18, 0.85, upper));
+        vec3 dayCol = mix(dayHorizon, dayMid, smoothstep(0.0, 0.30, upper));
+        dayCol = mix(dayCol, dayZenith, smoothstep(0.20, 0.85, upper));
         dayCol = mix(dayCol, dayBelow, smoothstep(0.0, -0.10, elev));
         dayCol = mix(dayCol, dayNadir, smoothstep(-0.08, -0.45, elev));
 
-        // Night Storm: #060b16 ink-indigo zenith -> #142034 brooding slate -> #46221c burning horizon
+        // Night Storm: #060b16 ink-indigo zenith -> #142034 brooding slate -> warm distant ember horizon
         vec3 nightZenith  = vec3(0.0018, 0.0033, 0.0080);
-        vec3 nightMid     = vec3(0.0070, 0.0144, 0.0343);
-        vec3 nightHorizon = vec3(0.0612, 0.0160, 0.0116);
-        vec3 nightBelow   = vec3(0.0044, 0.0075, 0.0160);
+        vec3 nightMid     = vec3(0.0086, 0.0168, 0.0369);
+        vec3 nightHorizon = vec3(0.0482, 0.0203, 0.0194);
+        vec3 nightBelow   = vec3(0.0052, 0.0091, 0.0185);
         vec3 nightNadir   = vec3(0.0018, 0.0030, 0.0060);
 
         vec3 nightCol = mix(nightHorizon, nightMid, smoothstep(0.0, 0.24, upper));
@@ -134,56 +134,56 @@ function createWebGLSkyMaterial(uniforms: SkyGLUniforms): THREE.ShaderMaterial {
         float cloudMask = smoothstep(0.36, 0.78, fbm) * smoothstep(0.02, 0.22, elev);
         float cloudLitMask = smoothstep(0.45, 0.85, n2);
 
-        // Upper-left sun / storm-moon direction relative to East-facing spawn (+X)
-        vec3 sunDir = normalize(vec3(0.62, 0.34, -0.71));
+        // Aligned with RendererManager._sunOffset (38, 56, 26) -> (+0.525, +0.774, +0.359)
+        vec3 sunDir = normalize(vec3(0.525, 0.774, 0.359));
         float sunDot = max(dot(dir, sunDir), 0.0);
 
-        // Cloud shading (lit silver-warm undersides in Day, brooding slate rims in Night Storm)
-        vec3 dayCloudDark   = vec3(0.0262, 0.0452, 0.0723);
-        vec3 dayCloudLit    = vec3(0.7157, 0.5972, 0.4564);
-        float dayLitFactor  = clamp(cloudLitMask * 0.55 + pow(sunDot, 3.0) * 0.55 + (1.0 - smoothstep(0.05, 0.45, upper)) * 0.35, 0.0, 1.0);
+        // Cloud shading (lit silver-slate undersides in Day Storm, brooding slate rims in Night Storm)
+        vec3 dayCloudDark   = vec3(0.0319, 0.0497, 0.0723);
+        vec3 dayCloudLit    = vec3(0.3916, 0.4342, 0.4793);
+        float dayLitFactor  = clamp(cloudLitMask * 0.55 + pow(sunDot, 3.0) * 0.55 + (1.0 - smoothstep(0.05, 0.45, upper)) * 0.32, 0.0, 1.0);
         vec3 dayCloudCol    = mix(dayCloudDark, dayCloudLit, dayLitFactor);
 
         vec3 nightCloudDark = vec3(0.0024, 0.0048, 0.0123);
-        vec3 nightCloudLit  = vec3(0.0168, 0.0395, 0.0931);
+        vec3 nightCloudLit  = vec3(0.0194, 0.0437, 0.0999);
         float nightLitFac   = clamp(cloudLitMask * 0.55 + pow(sunDot, 4.0) * 0.55, 0.0, 1.0);
         vec3 nightCloudCol  = mix(nightCloudDark, nightCloudLit, nightLitFac);
 
         vec3 cloudCol = mix(dayCloudCol, nightCloudCol, uNightMix);
-        skyCol = mix(skyCol, cloudCol, cloudMask * mix(0.52, 0.62, uNightMix));
+        skyCol = mix(skyCol, cloudCol, cloudMask * mix(0.56, 0.66, uNightMix));
 
-        // Soft volumetric sun halo (Day) / brooding moon break (Night)
+        // Soft volumetric overcast sun break (Day) / brooding moon break (Night)
         float sunBroad = pow(sunDot, 7.0);
         float sunTight = pow(sunDot, 42.0);
         float sunCore  = smoothstep(0.9965, 0.9996, sunDot);
         float aboveH   = smoothstep(-0.04, 0.08, elev);
         float cloudAtten = 1.0 - cloudMask * 0.45;
 
-        vec3 daySunHalo = vec3(0.7913, 0.5149, 0.2542);
-        vec3 daySunCore = vec3(1.0000, 0.8714, 0.6584);
-        vec3 daySunAdd  = (daySunHalo * sunBroad * 0.42 + daySunCore * (sunTight * 0.58 + sunCore * 0.45) * cloudAtten) * aboveH;
+        vec3 daySunHalo = vec3(0.5776, 0.5029, 0.4020);
+        vec3 daySunCore = vec3(0.9560, 0.9216, 0.8469);
+        vec3 daySunAdd  = (daySunHalo * sunBroad * 0.36 + daySunCore * (sunTight * 0.52 + sunCore * 0.42) * cloudAtten) * aboveH;
 
-        vec3 nightMoon  = vec3(0.1981, 0.3712, 0.6584);
-        vec3 nightMoonAdd = nightMoon * (sunBroad * 0.22 + sunTight * 0.45 * cloudAtten) * aboveH;
+        vec3 nightMoon  = vec3(0.2232, 0.4020, 0.6939);
+        vec3 nightMoonAdd = nightMoon * (sunBroad * 0.24 + sunTight * 0.48 * cloudAtten) * aboveH;
         skyCol += mix(daySunAdd, nightMoonAdd, uNightMix);
 
-        // Seamless 360-deg burning quarantine city horizon ember patches + warm Day horizon glow
+        // Seamless 360-deg burning quarantine city horizon ember patches
         float hBand = exp(-abs(elev - 0.015) * 14.5) * smoothstep(-0.12, 0.005, elev);
         float w1 = 0.5 + 0.5 * sin(dir.x * 4.7 + dir.z * 3.1 + 0.6);
         float w2 = 0.5 + 0.5 * cos(dir.z * 6.1 - dir.x * 3.5 + 1.5);
         float emberMask = pow(clamp(w1 * 0.62 + w2 * 0.54 - 0.14, 0.0, 1.0), 2.1);
         float emberFlicker = 0.92 + 0.08 * sin(uTime * 1.8 + dir.x * 6.5 - dir.z * 4.2);
 
-        vec3 nightEmber = vec3(0.5841, 0.0437, 0.0103);
-        vec3 emberGlow = nightEmber * (emberMask * hBand * emberFlicker * 0.58 + cloudMask * exp(-upper * 5.2) * emberMask * 0.16);
-        vec3 dayMistGlow = daySunHalo * hBand * 0.12;
+        vec3 nightEmber = vec3(0.6240, 0.0561, 0.0116);
+        vec3 emberGlow = nightEmber * (emberMask * hBand * emberFlicker * 0.62 + cloudMask * exp(-upper * 5.2) * emberMask * 0.18);
+        vec3 dayMistGlow = daySunHalo * hBand * 0.08;
         skyCol += mix(dayMistGlow, emberGlow, uNightMix);
 
-        // Real-time Night Storm cloud lightning flash
+        // Real-time Storm cloud lightning flash (active in Night Storm and subtle in Overcast Storm Day)
         float flashSky = smoothstep(-0.02, 0.18, elev);
-        float flashCloud = 0.35 + cloudMask * 0.75 + cloudLitMask * 0.45;
-        vec3 lightningCol = vec3(0.3419, 0.5520, 1.0000);
-        skyCol += lightningCol * uLightningFlash * flashSky * flashCloud * 0.85 * uNightMix;
+        float flashCloud = 0.35 + cloudMask * 0.78 + cloudLitMask * 0.48;
+        vec3 lightningCol = vec3(0.4125, 0.6308, 1.0000);
+        skyCol += lightningCol * uLightningFlash * flashSky * flashCloud * mix(0.32, 0.92, uNightMix);
 
         gl_FragColor = vec4(skyCol, 1.0);
         #include <tonemapping_fragment>
@@ -232,23 +232,23 @@ function createTSLSkyMaterial(
     const elev = dir.y;
     const upper = clamp(elev, float(0.0), float(1.0));
 
-    // Day sky palette (linear RGB)
-    const dayZenith = vec3(0.0176, 0.0369, 0.0685);
-    const dayMid = vec3(0.0762, 0.1221, 0.1746);
-    const dayHorizon = vec3(0.5776, 0.3916, 0.2232);
+    // Day Storm Overcast sky palette (linear RGB, matched to FogExp2)
+    const dayZenith = vec3(0.022, 0.0369, 0.0595);
+    const dayMid = vec3(0.0886, 0.1274, 0.1683);
+    const dayHorizon = vec3(0.1651, 0.2159, 0.2664);
     const dayBelow = vec3(0.107, 0.1329, 0.162);
     const dayNadir = vec3(0.0343, 0.0467, 0.0612);
 
-    const dayCol1 = mix(dayHorizon, dayMid, smoothstep(float(0.0), float(0.28), upper));
-    const dayCol2 = mix(dayCol1, dayZenith, smoothstep(float(0.18), float(0.85), upper));
+    const dayCol1 = mix(dayHorizon, dayMid, smoothstep(float(0.0), float(0.3), upper));
+    const dayCol2 = mix(dayCol1, dayZenith, smoothstep(float(0.2), float(0.85), upper));
     const dayCol3 = mix(dayCol2, dayBelow, smoothstep(float(0.0), float(-0.1), elev));
     const dayCol = mix(dayCol3, dayNadir, smoothstep(float(-0.08), float(-0.45), elev));
 
     // Night Storm sky palette (linear RGB)
     const nightZenith = vec3(0.0018, 0.0033, 0.008);
-    const nightMid = vec3(0.007, 0.0144, 0.0343);
-    const nightHorizon = vec3(0.0612, 0.016, 0.0116);
-    const nightBelow = vec3(0.0044, 0.0075, 0.016);
+    const nightMid = vec3(0.0086, 0.0168, 0.0369);
+    const nightHorizon = vec3(0.0482, 0.0203, 0.0194);
+    const nightBelow = vec3(0.0052, 0.0091, 0.0185);
     const nightNadir = vec3(0.0018, 0.003, 0.006);
 
     const nightCol1 = mix(nightHorizon, nightMid, smoothstep(float(0.0), float(0.24), upper));
@@ -274,23 +274,23 @@ function createTSLSkyMaterial(
     const cloudMask = smoothstep(float(0.36), float(0.78), fbm).mul(smoothstep(float(0.02), float(0.22), elev));
     const cloudLitMask = smoothstep(float(0.45), float(0.85), n2);
 
-    const sunDir = normalize(vec3(0.62, 0.34, -0.71));
+    const sunDir = normalize(vec3(0.525, 0.774, 0.359));
     const sunDot = max(dot(dir, sunDir), float(0.0));
 
-    const dayCloudDark = vec3(0.0262, 0.0452, 0.0723);
-    const dayCloudLit = vec3(0.7157, 0.5972, 0.4564);
+    const dayCloudDark = vec3(0.0319, 0.0497, 0.0723);
+    const dayCloudLit = vec3(0.3916, 0.4342, 0.4793);
     const dayLitFactor = clamp(
       cloudLitMask
         .mul(float(0.55))
         .add(pow(sunDot, float(3.0)).mul(float(0.55)))
-        .add(float(1.0).sub(smoothstep(float(0.05), float(0.45), upper)).mul(float(0.35))),
+        .add(float(1.0).sub(smoothstep(float(0.05), float(0.45), upper)).mul(float(0.32))),
       float(0.0),
       float(1.0)
     );
     const dayCloudCol = mix(dayCloudDark, dayCloudLit, dayLitFactor);
 
     const nightCloudDark = vec3(0.0024, 0.0048, 0.0123);
-    const nightCloudLit = vec3(0.0168, 0.0395, 0.0931);
+    const nightCloudLit = vec3(0.0194, 0.0437, 0.0999);
     const nightLitFactor = clamp(
       cloudLitMask.mul(float(0.55)).add(pow(sunDot, float(4.0)).mul(float(0.55))),
       float(0.0),
@@ -299,7 +299,7 @@ function createTSLSkyMaterial(
     const nightCloudCol = mix(nightCloudDark, nightCloudLit, nightLitFactor);
 
     const cloudCol = mix(dayCloudCol, nightCloudCol, uNightMix);
-    const skyWithClouds = mix(baseSky, cloudCol, cloudMask.mul(mix(float(0.52), float(0.62), uNightMix)));
+    const skyWithClouds = mix(baseSky, cloudCol, cloudMask.mul(mix(float(0.56), float(0.66), uNightMix)));
 
     // Volumetric sun / storm-moon halo
     const sunBroad = pow(sunDot, float(7.0));
@@ -308,21 +308,21 @@ function createTSLSkyMaterial(
     const aboveH = smoothstep(float(-0.04), float(0.08), elev);
     const cloudAtten = float(1.0).sub(cloudMask.mul(float(0.45)));
 
-    const daySunHalo = vec3(0.7913, 0.5149, 0.2542);
-    const daySunCore = vec3(1.0, 0.8714, 0.6584);
+    const daySunHalo = vec3(0.5776, 0.5029, 0.402);
+    const daySunCore = vec3(0.956, 0.9216, 0.8469);
     const daySunAdd = daySunHalo
-      .mul(sunBroad.mul(float(0.42)))
-      .add(daySunCore.mul(sunTight.mul(float(0.58)).add(sunCore.mul(float(0.45))).mul(cloudAtten)))
+      .mul(sunBroad.mul(float(0.36)))
+      .add(daySunCore.mul(sunTight.mul(float(0.52)).add(sunCore.mul(float(0.42))).mul(cloudAtten)))
       .mul(aboveH);
 
-    const nightMoon = vec3(0.1981, 0.3712, 0.6584);
+    const nightMoon = vec3(0.2232, 0.402, 0.6939);
     const nightMoonAdd = nightMoon
-      .mul(sunBroad.mul(float(0.22)).add(sunTight.mul(float(0.45)).mul(cloudAtten)))
+      .mul(sunBroad.mul(float(0.24)).add(sunTight.mul(float(0.48)).mul(cloudAtten)))
       .mul(aboveH);
 
     const skyWithSun = skyWithClouds.add(mix(daySunAdd, nightMoonAdd, uNightMix));
 
-    // Seamless burning quarantine city horizon ember glow + subtle Day warm horizon mist
+    // Seamless burning quarantine city horizon ember glow + subtle Day mist
     const hBand = exp(abs(elev.sub(float(0.015))).mul(float(-14.5))).mul(
       smoothstep(float(-0.12), float(0.005), elev)
     );
@@ -341,23 +341,23 @@ function createTSLSkyMaterial(
         sin(uTime.mul(float(1.8)).add(dir.x.mul(float(6.5))).sub(dir.z.mul(float(4.2))))
       )
     );
-    const nightEmber = vec3(0.5841, 0.0437, 0.0103);
+    const nightEmber = vec3(0.624, 0.0561, 0.0116);
     const emberGlow = nightEmber.mul(
       emberMask
         .mul(hBand)
         .mul(emberFlicker)
-        .mul(float(0.58))
-        .add(cloudMask.mul(exp(upper.mul(float(-5.2)))).mul(emberMask).mul(float(0.16)))
+        .mul(float(0.62))
+        .add(cloudMask.mul(exp(upper.mul(float(-5.2)))).mul(emberMask).mul(float(0.18)))
     );
-    const dayMistGlow = daySunHalo.mul(hBand.mul(float(0.12)));
+    const dayMistGlow = daySunHalo.mul(hBand.mul(float(0.08)));
     const skyWithHorizon = skyWithSun.add(mix(dayMistGlow, emberGlow, uNightMix));
 
-    // Real-time Night Storm cloud lightning flash
+    // Real-time Storm cloud lightning flash
     const flashSky = smoothstep(float(-0.02), float(0.18), elev);
-    const flashCloud = float(0.35).add(cloudMask.mul(float(0.75))).add(cloudLitMask.mul(float(0.45)));
-    const lightningCol = vec3(0.3419, 0.552, 1.0);
+    const flashCloud = float(0.35).add(cloudMask.mul(float(0.78))).add(cloudLitMask.mul(float(0.48)));
+    const lightningCol = vec3(0.4125, 0.6308, 1.0);
     const skyLit = skyWithHorizon.add(
-      lightningCol.mul(uLightningFlash).mul(flashSky).mul(flashCloud).mul(float(0.85)).mul(uNightMix)
+      lightningCol.mul(uLightningFlash).mul(flashSky).mul(flashCloud).mul(mix(float(0.32), float(0.92), uNightMix))
     );
 
     // Subtle screen-space IGN TPDF dither (perceptually matched ±0.5/255 sRGB -> zero banding!)
@@ -398,11 +398,11 @@ const volumetricBeamOpacityNode = Fn(() => {
 
 /**
  * Atmospheric Quarantine Sky Dome (Analytical GPU Shader) + Distant Layered Industrial Metropolis Skyline
- * + Night Storm Rain & Lightning.
+ * + Storm Rain & Lightning (supports real imported instanced ruined skyline buildings!).
  */
 export class QuarantineAtmosphere {
   public group: THREE.Group;
-  /** Optional callback fired on each Night Storm lightning strike peak (e.g. for spatial thunderclap audio). */
+  /** Optional callback fired on each Storm lightning strike peak (e.g. for spatial thunderclap audio). */
   public onLightningFlash?: (intensity: number) => void;
 
   private skyMesh: THREE.Mesh;
@@ -419,6 +419,7 @@ export class QuarantineAtmosphere {
 
   private skylineMesh: THREE.Mesh;
   private skylineMat: THREE.MeshBasicMaterial;
+  private importedSkylineMeshes: THREE.InstancedMesh[] = [];
   private winTex: THREE.CanvasTexture;
   private beaconsMesh: THREE.Mesh;
   private beaconMat: THREE.MeshBasicMaterial;
@@ -432,7 +433,7 @@ export class QuarantineAtmosphere {
   private nextLightningTimer = 4.5;
   private disposed = false;
 
-  private readonly rainCount = 340;
+  private readonly rainCount = 380;
 
   constructor(scene: THREE.Scene, _compactSky = false) {
     this.group = new THREE.Group();
@@ -456,7 +457,7 @@ export class QuarantineAtmosphere {
     const e = new THREE.Euler();
     const pos = new THREE.Vector3();
     const unitScale = new THREE.Vector3(1, 1, 1);
-    const sunDir = new THREE.Vector3(0.62, 0.34, -0.71).normalize();
+    const sunDir = new THREE.Vector3(0.525, 0.774, 0.359).normalize();
 
     let seed = 7331;
     const rand = () => {
@@ -741,6 +742,99 @@ export class QuarantineAtmosphere {
     this.rainLines.visible = this.rainEnabled;
   }
 
+  public isRainActive(): boolean {
+    return this.rainEnabled && this.rainLines.visible;
+  }
+
+  /**
+   * Replaces the procedural cardboard skyline boxes with real imported ruined industrial/urban buildings
+   * instanced around the 360-degree horizon (strictly 1 draw call per building template, PBR lit & fogged!).
+   */
+  public mountSkylineModels(templates: THREE.Object3D[]): void {
+    if (this.disposed || templates.length === 0) return;
+
+    // Dispose any previously mounted instanced skyline meshes
+    for (let i = 0; i < this.importedSkylineMeshes.length; i++) {
+      const im = this.importedSkylineMeshes[i];
+      im.removeFromParent();
+      im.geometry.dispose();
+      const mats = Array.isArray(im.material) ? im.material : [im.material];
+      for (let m = 0; m < mats.length; m++) mats[m].dispose();
+    }
+    this.importedSkylineMeshes.length = 0;
+
+    // Extract the primary mesh from each imported building GLB
+    const extracted: Array<{ geom: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial }> = [];
+    for (let t = 0; t < templates.length; t++) {
+      let bestMesh: THREE.Mesh | null = null;
+      let bestVerts = 0;
+      templates[t].updateMatrixWorld(true);
+      templates[t].traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.geometry) return;
+        const cnt = mesh.geometry.attributes.position?.count ?? 0;
+        if (cnt > bestVerts) {
+          bestVerts = cnt;
+          bestMesh = mesh;
+        }
+      });
+      if (!bestMesh) continue;
+      const bm = bestMesh as THREE.Mesh;
+      const g = bm.geometry.clone();
+      g.applyMatrix4(bm.matrixWorld);
+      const srcMat = (Array.isArray(bm.material) ? bm.material[0] : bm.material) as THREE.MeshStandardMaterial;
+      const mat = new THREE.MeshStandardMaterial({
+        color: srcMat?.color ? srcMat.color.clone().multiplyScalar(0.85) : new THREE.Color(0x6e7884),
+        map: srcMat?.map ?? null,
+        normalMap: srcMat?.normalMap ?? null,
+        roughness: Math.max(0.72, srcMat?.roughness ?? 0.84),
+        metalness: Math.min(0.25, srcMat?.metalness ?? 0.12),
+        fog: true
+      });
+      extracted.push({ geom: g, mat });
+    }
+    if (extracted.length === 0) return;
+
+    let seed = 9187;
+    const rand = () => {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    };
+
+    const dummy = new THREE.Object3D();
+    const totalPerTemplate = extracted.length === 1 ? 36 : 22;
+
+    for (let ti = 0; ti < extracted.length; ti++) {
+      const { geom, mat } = extracted[ti];
+      const im = new THREE.InstancedMesh(geom, mat, totalPerTemplate);
+      im.castShadow = false;
+      im.receiveShadow = false;
+      im.frustumCulled = false;
+
+      for (let i = 0; i < totalPerTemplate; i++) {
+        const slotIndex = i * extracted.length + ti;
+        const totalSlots = totalPerTemplate * extracted.length;
+        const ang = (slotIndex / totalSlots) * Math.PI * 2 + (rand() - 0.5) * 0.08;
+        const isFar = i % 2 === 1;
+        const dist = isFar ? 168 + rand() * 32 : 136 + rand() * 22;
+        const sx = (isFar ? 1.15 : 0.85) + rand() * 0.65;
+        const sy = (isFar ? 1.25 : 0.82) + rand() * 0.95;
+        const sz = (isFar ? 1.15 : 0.85) + rand() * 0.65;
+        dummy.position.set(Math.cos(ang) * dist, -3.5, Math.sin(ang) * dist);
+        dummy.rotation.set(0, -ang + (rand() - 0.5) * 0.65, 0);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        im.setMatrixAt(i, dummy.matrix);
+      }
+      im.instanceMatrix.needsUpdate = true;
+      this.group.add(im);
+      this.importedSkylineMeshes.push(im);
+    }
+
+    // Hide legacy procedural box skyline once real ruined buildings are mounted!
+    this.skylineMesh.visible = false;
+  }
+
   public setNightMode(night: boolean, baseSunIntensity?: number): void {
     this.nightMode = night;
     if (baseSunIntensity !== undefined) {
@@ -752,8 +846,8 @@ export class QuarantineAtmosphere {
     this.glSkyUniforms.uLightningFlash.value = 0.0;
     this.uSkyLightning.value = 0.0;
 
-    this.skylineMat.color.setHex(night ? 0x647892 : 0xa0acb6);
-    this.rainMat.opacity = night ? 0.28 : 0.16;
+    this.skylineMat.color.setHex(night ? 0x647892 : 0x8694a2);
+    this.rainMat.opacity = night ? 0.30 : 0.19;
     this.rainLines.visible = this.rainEnabled;
     this.lightningFlash = 0;
   }
@@ -776,16 +870,16 @@ export class QuarantineAtmosphere {
     const strobe = Math.sin(timeSec * 3.4) > 0.55 ? 1.0 : 0.25;
     this.beaconMat.color.setRGB(strobe, 0.08 * strobe, 0.06 * strobe);
 
-    // Night storm lightning flash modulation
-    if (this.nightMode) {
+    // Storm lightning flash modulation (dramatic in Night Storm, subtle distant sheet lightning in Overcast Storm Day)
+    if (this.nightMode || this.rainEnabled) {
       this.nextLightningTimer -= dt;
       if (this.nextLightningTimer <= 0) {
-        this.lightningFlash = 0.85 + Math.random() * 0.35;
-        this.nextLightningTimer = 5.5 + Math.random() * 7.5;
+        this.lightningFlash = this.nightMode ? 0.85 + Math.random() * 0.40 : 0.45 + Math.random() * 0.28;
+        this.nextLightningTimer = this.nightMode ? 6.0 + Math.random() * 8.0 : 11.0 + Math.random() * 12.0;
         this.onLightningFlash?.(this.lightningFlash);
       }
       if (this.lightningFlash > 0) {
-        this.lightningFlash = Math.max(0, this.lightningFlash - dt * 3.8);
+        this.lightningFlash = Math.max(0, this.lightningFlash - dt * 3.6);
       }
       this.glSkyUniforms.uLightningFlash.value = this.lightningFlash;
       this.uSkyLightning.value = this.lightningFlash;
@@ -794,8 +888,8 @@ export class QuarantineAtmosphere {
         this.baseSunIntensity = baseSunIntensity;
       }
       if (sunLight) {
-        // Add lightning flash delta on top of configured base night sun intensity (never clobbers RendererManager!)
-        sunLight.intensity = this.baseSunIntensity + this.lightningFlash * 2.4;
+        const sunBoost = this.nightMode ? 2.5 : 1.05;
+        sunLight.intensity = this.baseSunIntensity + this.lightningFlash * sunBoost;
       }
     } else {
       this.glSkyUniforms.uLightningFlash.value = 0.0;
@@ -841,6 +935,14 @@ export class QuarantineAtmosphere {
     this.group.removeFromParent();
 
     this.winTex.dispose();
+
+    for (let i = 0; i < this.importedSkylineMeshes.length; i++) {
+      const im = this.importedSkylineMeshes[i];
+      im.geometry.dispose();
+      const mats = Array.isArray(im.material) ? im.material : [im.material];
+      for (let m = 0; m < mats.length; m++) mats[m].dispose();
+    }
+    this.importedSkylineMeshes.length = 0;
 
     this.skyMesh.geometry.dispose();
     this.skylineMesh.geometry.dispose();

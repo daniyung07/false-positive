@@ -14,7 +14,8 @@ import {
   buildJerseyBarrierGeometry,
   buildRibbedSteelDrumGeometry,
   createOrganicPuddleTexture,
-  createPuddleRippleNormalTexture
+  createPuddleRippleNormalTexture,
+  extractCachedPropMesh
 } from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import type {
@@ -745,9 +746,10 @@ export function buildSektor9FactoryArena(
       normalScale: new THREE.Vector2(0.72, 0.72),
       armMap: concreteTex.arm,
       aoMapIntensity: 0.72,
-      roughness: 0.70,
-      metalness: 0.14,
-      color: 0x929ca4,
+      roughness: 0.72,
+      metalness: 0.08,
+      color: 0xa0aab2,
+      wetPuddles: true,
       useNodeMaterials
     })
   );
@@ -758,9 +760,10 @@ export function buildSektor9FactoryArena(
       normalMap: asphaltTex.nor,
       armMap: asphaltTex.arm,
       aoMapIntensity: 0.74,
-      roughness: 0.80,
-      metalness: 0.12,
-      color: 0x747e86,
+      roughness: 0.78,
+      metalness: 0.06,
+      color: 0x869099,
+      wetPuddles: true,
       useNodeMaterials
     })
   );
@@ -771,9 +774,9 @@ export function buildSektor9FactoryArena(
       normalMap: metalTex.nor,
       armMap: metalTex.arm,
       aoMapIntensity: 0.65,
-      roughness: 0.56,
-      metalness: 0.74,
-      color: 0xb8c2ca,
+      roughness: 0.50,
+      metalness: 0.44,
+      color: 0xcbd4dc,
       useNodeMaterials
     })
   );
@@ -803,10 +806,10 @@ export function buildSektor9FactoryArena(
         roughnessMap: corrugatedTex.arm,
         metalnessMap: corrugatedTex.arm,
         aoMap: corrugatedTex.arm,
-        aoMapIntensity: 0.72,
-        roughness: 0.7,
-        metalness: 0.62,
-        color: 0x8f9aa4
+        aoMapIntensity: 0.70,
+        roughness: 0.66,
+        metalness: 0.36,
+        color: 0xadb8c2
       },
       useNodeMaterials
     )
@@ -820,7 +823,7 @@ export function buildSektor9FactoryArena(
       aoMapIntensity: 0.72,
       roughness: 0.86,
       metalness: 0.12,
-      color: 0x8d959c,
+      color: 0x9aa2aa,
       useNodeMaterials
     })
   );
@@ -830,10 +833,10 @@ export function buildSektor9FactoryArena(
       map: rustTex.diff,
       normalMap: rustTex.nor,
       armMap: rustTex.arm,
-      aoMapIntensity: 0.74,
-      roughness: 0.78,
-      metalness: 0.64,
-      color: 0xb8967e,
+      aoMapIntensity: 0.72,
+      roughness: 0.76,
+      metalness: 0.36,
+      color: 0xc8a48c,
       useNodeMaterials
     })
   );
@@ -843,10 +846,10 @@ export function buildSektor9FactoryArena(
       map: steelPlateTex.diff,
       normalMap: steelPlateTex.nor,
       armMap: steelPlateTex.arm,
-      aoMapIntensity: 0.74,
+      aoMapIntensity: 0.68,
       roughness: 0.44,
-      metalness: 0.78,
-      color: 0x8a98a2,
+      metalness: 0.44,
+      color: 0xc6d0d8,
       useNodeMaterials
     })
   );
@@ -857,9 +860,9 @@ export function buildSektor9FactoryArena(
       normalMap: metalTex.nor,
       armMap: metalTex.arm,
       aoMapIntensity: 0.65,
-      roughness: 0.58,
-      metalness: 0.56,
-      color: 0xdca024,
+      roughness: 0.56,
+      metalness: 0.36,
+      color: 0xe6ac2a,
       useNodeMaterials
     })
   );
@@ -871,8 +874,8 @@ export function buildSektor9FactoryArena(
       normalScale: new THREE.Vector2(1.15, 1.15),
       armMap: corrugatedTex.arm,
       aoMapIntensity: 0.65,
-      roughness: 0.74,
-      metalness: 0.44,
+      roughness: 0.72,
+      metalness: 0.32,
       color: 0xffffff,
       useNodeMaterials
     })
@@ -884,9 +887,9 @@ export function buildSektor9FactoryArena(
       normalMap: woodTex.nor,
       armMap: woodTex.arm,
       aoMapIntensity: 0.7,
-      roughness: 0.88,
-      metalness: 0.08,
-      color: 0xa48c70,
+      roughness: 0.86,
+      metalness: 0.06,
+      color: 0xb69c7e,
       useNodeMaterials
     })
   );
@@ -1003,47 +1006,8 @@ export function buildSektor9FactoryArena(
   physics.registerBVHMesh(yardFloorMesh);
   navMeshes.push(yardFloorMesh);
 
-  // 1b. Organic Feathered Dielectric Wet Floor Puddles inside Foundry & Cold-Vault (1 DC, polygonOffset!)
-  const puddleTex = trackTex(createOrganicPuddleTexture('rain'));
+  // Shared ripple normal map for glowing North Vat chemical spills (wet rainwater puddles are now shader-driven on floor!)
   const puddleRippleNor = trackTex(createPuddleRippleNormalTexture());
-  const puddleMat = trackMat(
-    new THREE.MeshStandardMaterial({
-      map: puddleTex,
-      normalMap: puddleRippleNor,
-      normalScale: new THREE.Vector2(0.20, 0.20),
-      color: 0x7e94a0,
-      roughness: 0.14,
-      metalness: 0.03,
-      envMapIntensity: 0.66,
-      transparent: true,
-      opacity: 0.74,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2
-    })
-  );
-  const s9PuddleCoords: Array<[number, number, number, number]> = [
-    [-4.8, 45.2, 2.7, 1.5], [-1.2, 46.8, 2.5, 1.5], [2.4, 45.5, 2.7, 1.6],
-    [-6.2, 48.2, 2.2, 1.4], [2.2, 48.0, 2.3, 1.4], [-14.0, -2.0, 3.2, 1.8],
-    [4.0, 2.0, 3.4, 1.9], [-22.0, 12.0, 3.0, 1.8], [16.0, -14.0, 3.2, 1.8]
-  ];
-  const s9PuddleParts: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < s9PuddleCoords.length; i++) {
-    const [px, pz, sx, sz] = s9PuddleCoords[i];
-    const pg = new THREE.PlaneGeometry(sx * 2.15, sz * 2.15);
-    pg.rotateX(-Math.PI / 2);
-    pg.rotateY(i * 0.91);
-    pg.translate(px, 0.012, pz);
-    s9PuddleParts.push(pg);
-  }
-  const s9PuddlesMesh = new THREE.Mesh(
-    trackGeom(mergeAndDispose(s9PuddleParts, { ensureUv1: false })),
-    puddleMat
-  );
-  s9PuddlesMesh.receiveShadow = true;
-  s9PuddlesMesh.name = 'Sektor9_WetConcretePuddles';
-  group.add(s9PuddlesMesh);
 
   // Structural merge buckets
   const catwalkDeckParts: THREE.BufferGeometry[] = [];
@@ -1144,15 +1108,15 @@ export function buildSektor9FactoryArena(
     catwalkDeckParts.push(makeSlopedRampX(22, CATWALK_Y, 33, 0, cz, 4.9, 0.28));
 
     // 4c. Solid industrial machinery plinth foundation beneath catwalk deck (y = 0..3.12)
-    // Visual plinth spans x = -26..22; physics collider inset to x = -25.1..21.1 & top 2.80m so ramp climbers NEVER snag!
+    // Exact full-span under-deck seal (x = -26.05..22.05, z = cz ± 2.98, top = 2.80m < 3.40m deck) -> ZERO 3.4m ground pockets!
     concreteParts.push(makePositionedBox(48.0, 3.12, 5.6, -2, 1.56, cz));
     registerStaticCollider({
       cx: -2,
       cy: 1.4,
       cz,
-      hx: 23.1,
+      hx: 24.05,
       hy: 1.4,
-      hz: 2.9
+      hz: 2.98
     });
     // Structural steel ribs, catwalk edge fascia girders & diagonal X-bracing along plinth bays (0 extra DC!)
     for (let sx = -24; sx <= 20; sx += 8) {
@@ -1192,13 +1156,11 @@ export function buildSektor9FactoryArena(
       catwalkRailProxyParts.push(makePositionedBox(48.0, 0.45, 0.18, -2, CATWALK_Y + 0.24, rz));
     }
 
-    // 4e. Ramp side guardrails along z = cz ± 2.55 (stepped waist-high vaultable rails + under-ramp solid skirts!)
+    // 4e. Ramp side guardrails along z = cz ± 2.55 (stepped waist-high vaultable rails + solid sealed under-ramp skirts!)
     const CATWALK_RAIL_STEPS = 8;
     for (const isWestRamp of [true, false]) {
       const rampFootX = isWestRamp ? -37.0 : 33.0;
       const rampTopX = isWestRamp ? -26.0 : 22.0;
-      const sealX0 = isWestRamp ? -26.0 : 21.0;
-      const sealX1 = isWestRamp ? -25.0 : 22.0;
       for (const side of [-1, 1]) {
         const wallZ = cz + side * 2.58;
         // Visual solid sloped stringer beam + steel rail posts
@@ -1213,7 +1175,7 @@ export function buildSektor9FactoryArena(
             1.05
           )
         );
-        // Stepped waist-high ramp rail colliders (vaultable/jumpable along the ramp) + under-ramp solid skirts
+        // Stepped waist-high ramp rail colliders (vaultable/jumpable along the ramp) + flush solid under-ramp skirts
         for (let s = 0; s < CATWALK_RAIL_STEPS; s++) {
           const f0 = s / CATWALK_RAIL_STEPS;
           const f1 = (s + 1) / CATWALK_RAIL_STEPS;
@@ -1234,27 +1196,18 @@ export function buildSektor9FactoryArena(
             hz: 0.18,
             isWaistHigh: true
           });
-          if (yLow > 0.65) {
-            const skirtTop = yLow - 0.35;
+          if (yLow > 0.25) {
+            const skirtTop = Math.max(0.22, yLow - 0.10);
             registerStaticCollider({
               cx: segCx,
               cy: skirtTop * 0.5,
               cz: wallZ,
               hx: segHx,
               hy: skirtTop * 0.5,
-              hz: 0.18
+              hz: 0.22
             });
           }
         }
-        // Under-plinth overlap seal (top at y = 2.8m -> below 3.4m catwalk deck, zero snagging!)
-        registerStaticCollider({
-          cx: (sealX0 + sealX1) * 0.5,
-          cy: 1.4,
-          cz: wallZ,
-          hx: (sealX1 - sealX0) * 0.5,
-          hy: 1.4,
-          hz: 0.18
-        });
         // Sloped BVH & NavMesh handrail proxy matching visual height so shots clear the ramp guardrail cleanly!
         catwalkRailProxyParts.push(
           makeSlopedRampX(
@@ -1267,6 +1220,23 @@ export function buildSektor9FactoryArena(
             1.08
           )
         );
+      }
+      // Solid interior under-ramp core block where ramp height >= 0.75m (prevents sliding sideways under ramps & popping up!)
+      for (let s = 2; s < CATWALK_RAIL_STEPS; s++) {
+        const f0 = s / CATWALK_RAIL_STEPS;
+        const f1 = (s + 1) / CATWALK_RAIL_STEPS;
+        const sx0 = rampFootX + (rampTopX - rampFootX) * f0;
+        const sx1 = rampFootX + (rampTopX - rampFootX) * f1;
+        const yLow = CATWALK_Y * f0;
+        const coreTop = Math.max(0.35, yLow - 0.35);
+        registerStaticCollider({
+          cx: (sx0 + sx1) * 0.5,
+          cy: coreTop * 0.5,
+          cz,
+          hx: Math.abs(sx1 - sx0) * 0.5 + 0.03,
+          hy: coreTop * 0.5,
+          hz: 2.52
+        });
       }
     }
 
@@ -1619,32 +1589,48 @@ export function buildSektor9FactoryArena(
     { x: 48, z: -26, ry: -0.22, color: 0x768e74 },
     { x: 48, z: 26, ry: 0.25, color: 0x9c7c5c }
   ];
-  const containerParts: THREE.BufferGeometry[] = [
-    makePositionedBox(10.0, 2.74, 2.5, 0, 1.4, 0),
-    makePositionedBox(10.2, 0.2, 2.7, 0, 2.82, 0),
-    makePositionedBox(10.2, 0.2, 2.7, 0, 0.12, 0)
-  ];
-  // Vertical corrugated side ribs + roof ribs + 8 ISO corner castings + twin rear door locking bars (STILL 1 DC!)
-  for (let rx = -4.5; rx <= 4.5; rx += 0.9) {
-    containerParts.push(makePositionedBox(0.14, 2.68, 2.66, rx, 1.42, 0));
-  }
-  for (let rx = -4.0; rx <= 4.0; rx += 1.6) {
-    containerParts.push(makePositionedBox(0.16, 0.08, 2.58, rx, 2.94, 0));
-  }
-  for (const sx of [-1, 1]) {
-    containerParts.push(
-      makePositionedBox(0.08, 2.62, 0.08, sx * 5.08, 1.42, -0.46),
-      makePositionedBox(0.08, 2.62, 0.08, sx * 5.08, 1.42, 0.46)
-    );
-    for (const sz of [-1, 1]) {
-      containerParts.push(
-        makePositionedBox(0.38, 0.28, 0.38, sx * 4.96, 2.82, sz * 1.22),
-        makePositionedBox(0.38, 0.28, 0.38, sx * 4.96, 0.14, sz * 1.22)
-      );
+  const glbContainer = extractCachedPropMesh(assets, 'assets/models/props/shipping_container.glb', {
+    targetWidthX: 10.0,
+    targetHeightY: 2.82,
+    targetDepthZ: 2.55,
+    trackGeom,
+    trackMat,
+    roughnessFloor: 0.56,
+    metalnessCap: 0.42
+  });
+  let containerGeom: THREE.BufferGeometry;
+  let containerRenderMat: THREE.Material;
+  if (glbContainer) {
+    containerGeom = glbContainer.geometry;
+    containerRenderMat = glbContainer.material;
+  } else {
+    const containerParts: THREE.BufferGeometry[] = [
+      makePositionedBox(10.0, 2.74, 2.5, 0, 1.4, 0),
+      makePositionedBox(10.2, 0.2, 2.7, 0, 2.82, 0),
+      makePositionedBox(10.2, 0.2, 2.7, 0, 0.12, 0)
+    ];
+    for (let rx = -4.5; rx <= 4.5; rx += 0.9) {
+      containerParts.push(makePositionedBox(0.14, 2.68, 2.66, rx, 1.42, 0));
     }
+    for (let rx = -4.0; rx <= 4.0; rx += 1.6) {
+      containerParts.push(makePositionedBox(0.16, 0.08, 2.58, rx, 2.94, 0));
+    }
+    for (const sx of [-1, 1]) {
+      containerParts.push(
+        makePositionedBox(0.08, 2.62, 0.08, sx * 5.08, 1.42, -0.46),
+        makePositionedBox(0.08, 2.62, 0.08, sx * 5.08, 1.42, 0.46)
+      );
+      for (const sz of [-1, 1]) {
+        containerParts.push(
+          makePositionedBox(0.38, 0.28, 0.38, sx * 4.96, 2.82, sz * 1.22),
+          makePositionedBox(0.38, 0.28, 0.38, sx * 4.96, 0.14, sz * 1.22)
+        );
+      }
+    }
+    containerGeom = trackGeom(mergeAndDispose(containerParts));
+    containerRenderMat = containerMat;
   }
-  const containerGeom = trackGeom(mergeAndDispose(containerParts));
-  const containersInst = new THREE.InstancedMesh(containerGeom, containerMat, containerSpecs.length);
+  const containersInst = new THREE.InstancedMesh(containerGeom, containerRenderMat, containerSpecs.length);
   containersInst.castShadow = true;
   containersInst.receiveShadow = true;
 
@@ -1682,7 +1668,7 @@ export function buildSektor9FactoryArena(
   group.add(containersInst);
 
   // =========================================================================
-  // 9. INSTANCED WAIST-HIGH CONCRETE BARRIERS & MACHINE GUARDS (14 props, 2 DC)
+  // 9. INSTANCED WAIST-HIGH CONCRETE BARRIERS & MACHINE GUARDS (14 props, 1-2 DC)
   // =========================================================================
   const barrierSpecs: Array<[number, number, number]> = [
     [-48, -7, 0.14], [-48, 7, -0.14],
@@ -1693,8 +1679,18 @@ export function buildSektor9FactoryArena(
     [46, -12.6, 0.05], [53, -12.6, -0.04], [60, -12.6, 0.08],
     [46, 12.6, -0.05], [53, 12.6, 0.04], [60, 12.6, -0.08]
   ];
-  const barrierGeom = trackGeom(buildJerseyBarrierGeometry(3.4));
-  const barriersInst = new THREE.InstancedMesh(barrierGeom, concreteStructMat, barrierSpecs.length);
+  const glbBarrier = extractCachedPropMesh(assets, 'assets/models/props/concrete_barrier.glb', {
+    targetWidthX: 3.4,
+    targetHeightY: 1.12,
+    targetDepthZ: 0.82,
+    trackGeom,
+    trackMat,
+    roughnessFloor: 0.72,
+    metalnessCap: 0.15
+  });
+  const barrierGeom = glbBarrier ? glbBarrier.geometry : trackGeom(buildJerseyBarrierGeometry(3.4));
+  const barrierMat = glbBarrier ? glbBarrier.material : concreteStructMat;
+  const barriersInst = new THREE.InstancedMesh(barrierGeom, barrierMat, barrierSpecs.length);
   barriersInst.castShadow = true;
   barriersInst.receiveShadow = true;
 
@@ -1754,7 +1750,11 @@ export function buildSektor9FactoryArena(
   barriersInst.computeBoundingSphere();
   stripeInst.instanceMatrix.needsUpdate = true;
   stripeInst.computeBoundingSphere();
-  group.add(barriersInst, stripeInst);
+  if (glbBarrier) {
+    group.add(barriersInst);
+  } else {
+    group.add(barriersInst, stripeInst);
+  }
 
   // Register unified baked collision proxy (railings, turbines, vats, containers, barriers -> 0 DC!)
   const propsCollisionProxy = new THREE.Mesh(
@@ -1774,8 +1774,19 @@ export function buildSektor9FactoryArena(
     [-28, 16], [18, 14], [-10, -35], [14, 38],
     [-8, -29.6], [44, -14] // Note: (-8, -29.6) sits on North Elevated Catwalk (y = 3.4m)!
   ];
-  const drumGeom = trackGeom(buildRibbedSteelDrumGeometry(0.38, 1.08));
-  const drumsInst = new THREE.InstancedMesh(drumGeom, rustedMachineryMat, drumCoords.length);
+  const glbDrum = extractCachedPropMesh(assets, 'assets/models/props/oil_barrel.glb', {
+    targetWidthX: 0.76,
+    targetHeightY: 1.08,
+    targetDepthZ: 0.76,
+    offsetY: -0.54,
+    trackGeom,
+    trackMat,
+    roughnessFloor: 0.45,
+    metalnessCap: 0.48
+  });
+  const drumGeom = glbDrum ? glbDrum.geometry : trackGeom(buildRibbedSteelDrumGeometry(0.38, 1.08));
+  const drumMat = glbDrum ? glbDrum.material : rustedMachineryMat;
+  const drumsInst = new THREE.InstancedMesh(drumGeom, drumMat, drumCoords.length);
   drumsInst.receiveShadow = true;
 
   const fireDrumIndices = [1, 2, 6, 9];
@@ -1794,7 +1805,7 @@ export function buildSektor9FactoryArena(
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     drumsInst.setMatrixAt(i, dummy.matrix);
-    drumsInst.setColorAt(i, _sColor.setHex(fireDrumSlotByIdx.has(i) ? 0xcc3020 : 0xb22c20));
+    drumsInst.setColorAt(i, _sColor.setHex(fireDrumSlotByIdx.has(i) ? 0xd43624 : 0xb82e22));
 
     const colliderIndex = registerStaticCollider({
       cx: dx,
@@ -1849,8 +1860,19 @@ export function buildSektor9FactoryArena(
     [22, 6, 0.15], [-20, -37, 0.3], [12, -37, -0.2], [-18, 42, 0.15],
     [8, -29.5, 0.05], [44, 14, -0.3] // Note: (8, -29.5) sits on North Elevated Catwalk (y = 3.4m)!
   ];
-  const crateGeom = trackGeom(buildFramedMilitaryCrateGeometry(1.45, 1.06, 1.16));
-  const cratesInst = new THREE.InstancedMesh(crateGeom, woodCrateMat, crateCoords.length);
+  const glbCrate = extractCachedPropMesh(assets, 'assets/models/props/military_crate.glb', {
+    targetWidthX: 1.45,
+    targetHeightY: 1.06,
+    targetDepthZ: 1.16,
+    offsetY: -0.53,
+    trackGeom,
+    trackMat,
+    roughnessFloor: 0.72,
+    metalnessCap: 0.15
+  });
+  const crateGeom = glbCrate ? glbCrate.geometry : trackGeom(buildFramedMilitaryCrateGeometry(1.45, 1.06, 1.16));
+  const crateMat = glbCrate ? glbCrate.material : woodCrateMat;
+  const cratesInst = new THREE.InstancedMesh(crateGeom, crateMat, crateCoords.length);
   cratesInst.castShadow = true;
   cratesInst.receiveShadow = true;
 
@@ -2616,7 +2638,7 @@ export function buildSektor9FactoryArena(
   navMeshes.push(brickMesh);
 
   const corrugatedMesh = new THREE.Mesh(trackGeom(mergeAndDispose(corrugatedParts)), corrugatedCutawayMat);
-  corrugatedMesh.castShadow = false;
+  corrugatedMesh.castShadow = true;
   corrugatedMesh.receiveShadow = true;
   corrugatedMesh.name = 'Sektor9_CorrugatedCutawayShell';
   corrugatedMesh.updateMatrixWorld(true);
@@ -2638,16 +2660,37 @@ export function buildSektor9FactoryArena(
   rustedMachineryMesh.name = 'Sektor9_TurbinesAndVats';
   group.add(rustedMachineryMesh);
 
-  const steelMesh = new THREE.Mesh(trackGeom(mergeAndDispose(steelParts)), darkSteelMat);
+  const lowerSteelParts: THREE.BufferGeometry[] = [];
+  const overheadSteelParts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < steelParts.length; i++) {
+    const g = steelParts[i];
+    g.computeBoundingBox();
+    if (g.boundingBox && g.boundingBox.min.y >= 6.0) {
+      overheadSteelParts.push(g);
+    } else {
+      lowerSteelParts.push(g);
+    }
+  }
+  const steelMesh = new THREE.Mesh(trackGeom(mergeAndDispose(lowerSteelParts)), darkSteelMat);
   steelMesh.castShadow = false;
   steelMesh.receiveShadow = true;
   steelMesh.name = 'Sektor9_SteelInfra';
   group.add(steelMesh);
 
+  if (overheadSteelParts.length > 0) {
+    const overheadSteelMesh = new THREE.Mesh(trackGeom(mergeAndDispose(overheadSteelParts)), darkSteelMat);
+    overheadSteelMesh.castShadow = false;
+    overheadSteelMesh.receiveShadow = true;
+    overheadSteelMesh.name = 'Sektor9_OverheadRoofTrusses';
+    overheadSteelMesh.userData.hideInOverheadCam = true;
+    group.add(overheadSteelMesh);
+  }
+
   const craneMesh = new THREE.Mesh(trackGeom(mergeAndDispose(craneParts)), yellowCraneMat);
   craneMesh.castShadow = false;
   craneMesh.receiveShadow = true;
   craneMesh.name = 'Sektor9_OverheadYellowCrane';
+  craneMesh.userData.hideInOverheadCam = true;
   group.add(craneMesh);
 
   // Localized non-shadow PointLight pools (desktop only; castShadow = false strictly!)
@@ -3100,6 +3143,14 @@ export function buildSektor9FactoryArena(
     }
     ownedTextures.length = 0;
 
+    containersInst.dispose();
+    barriersInst.dispose();
+    stripeInst.dispose();
+    drumsInst.dispose();
+    cratesInst.dispose();
+    lampHeadInst.dispose();
+    glowFlameInst.dispose();
+    steamSmokeInst.dispose();
     interactiveIndicatorsInst.dispose();
     group.removeFromParent();
     group.clear();

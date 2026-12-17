@@ -1123,8 +1123,108 @@ export function solveFullWeaponPoseAndGrips(
 
   const isAiming = Boolean(loco?.isAiming);
   const sprintBlend = loco?.sprintLeanBlend ? THREE.MathUtils.clamp(loco.sprintLeanBlend, 0, 1) : 0;
+  const holsterBlend = loco?.holsterBlend ? THREE.MathUtils.clamp(loco.holsterBlend, 0, 1) : 0;
+  const grenadeThrow = loco?.grenadeThrowProgress ? THREE.MathUtils.clamp(loco.grenadeThrowProgress, 0, 1) : 0;
   const aimFactor = isAiming ? 1.0 : Math.max(0, 1.0 - sprintBlend * 0.85);
   const sprintCarry = isAiming ? 0.0 : sprintBlend;
+  const extraYaw = THREE.MathUtils.clamp((loco?.turnInPlaceYaw ?? 0) + (loco?.hitFlinchYaw ?? 0), -0.65, 0.65);
+  const extraPitch = THREE.MathUtils.clamp(loco?.hitFlinchPitch ?? 0, -0.35, 0.35);
+
+  // --------------------------------------------------------------------------
+  // 0. HOLSTERED / BACK-SLING SOCKET MANAGEMENT (`Spine2` Back-Sling vs Hand Bone)
+  // --------------------------------------------------------------------------
+  const handParentBone = spec.mode === 'bow_2h' ? actor.leftHandBone : actor.rightHandBone;
+  if (holsterBlend >= 0.48 && actor.spine2Bone) {
+    const invS = 1 / Math.max(0.1, scale);
+    // Mount weapon cleanly slung diagonally across operator's upper back (1:1 world meters!)
+    if (actor.weaponSocket.parent !== actor.spine2Bone) {
+      actor.spine2Bone.add(actor.weaponSocket);
+    }
+    const isBowWpn = spec.mode === 'bow_2h';
+    const isPistolWpn = spec.mode === 'pistol_2h';
+    actor.weaponSocket.scale.set(invS, invS, invS);
+    if (isPistolWpn) {
+      // Sidearm tucked neatly into right-hip/lower-back tactical holster
+      actor.weaponSocket.position.set(-0.14 * invS, -0.22 * invS, -0.06 * invS);
+      actor.weaponSocket.rotation.set(1.42, 0.12, 0.18, 'XYZ');
+    } else if (isBowWpn) {
+      // Compound bow slung diagonally across upper back
+      actor.weaponSocket.position.set(0.02 * invS, 0.08 * invS, -0.18 * invS);
+      actor.weaponSocket.rotation.set(0.08, Math.PI * 0.5, 0.62, 'XYZ');
+    } else {
+      // Rifle / shotgun / SMG / crowbar slung diagonally across back plate carrier
+      actor.weaponSocket.position.set(-0.04 * invS, 0.09 * invS, -0.185 * invS);
+      actor.weaponSocket.rotation.set(-0.92, -0.12, 0.52, 'XYZ');
+    }
+    // If not throwing a grenade, run free with relaxed athletic runner fingers (ZERO weapon IK lock!)
+    if (grenadeThrow <= 0.01) {
+      applyHandFingerPreset(rig.rightHand, 'relaxed_open_left', holsterBlend);
+      applyHandFingerPreset(rig.leftHand, 'relaxed_open_left', holsterBlend);
+      return true;
+    }
+  } else if (actor.spine2Bone && actor.weaponSocket.parent === actor.spine2Bone) {
+    // Immediately recover weapon socket from back-sling back onto hand bone when drawing below 0.48
+    handParentBone.add(actor.weaponSocket);
+    actor.weaponSocket.position.set(0, 0, 0);
+    actor.weaponSocket.rotation.set(0, 0, 0);
+    actor.weaponSocket.scale.set(1, 1, 1);
+  }
+
+  // --------------------------------------------------------------------------
+  // 0b. OVERHAND GRENADE THROW POSE (Frag / Tactical Smoke — works armed OR holstered!)
+  // --------------------------------------------------------------------------
+  if (grenadeThrow > 0.01 && actor.rightArmBone && actor.rightForeArmBone) {
+    // C1-smooth Windup (0..0.40) -> Whip forward release (0.40..0.78) -> Follow-through (0.78..1.0)
+    let pitchArm = 0;
+    let yawArm = 0;
+    let elbowFlex = 0;
+    let leftBalance = 0;
+    if (grenadeThrow < 0.40) {
+      const u = grenadeThrow / 0.40;
+      const k = u * u * (3 - 2 * u);
+      pitchArm = -1.65 * k;
+      yawArm = -0.52 * k;
+      elbowFlex = -1.35 * k;
+      leftBalance = k;
+    } else if (grenadeThrow < 0.78) {
+      const u = (grenadeThrow - 0.40) / 0.38;
+      const k = u * u * (3 - 2 * u);
+      pitchArm = THREE.MathUtils.lerp(-1.65, 0.65, k);
+      yawArm = THREE.MathUtils.lerp(-0.52, 0.28, k);
+      elbowFlex = THREE.MathUtils.lerp(-1.35, -0.22, k);
+      leftBalance = 1 - k * 0.5;
+    } else {
+      const u = (grenadeThrow - 0.78) / 0.22;
+      const k = u * u * (3 - 2 * u);
+      pitchArm = THREE.MathUtils.lerp(0.65, 0, k);
+      yawArm = THREE.MathUtils.lerp(0.28, 0, k);
+      elbowFlex = THREE.MathUtils.lerp(-0.22, 0, k);
+      leftBalance = 0.5 * (1 - k);
+    }
+    applyActorDeltaRot(actor.root, actor.spine2Bone, 0.14 * Math.sin(grenadeThrow * Math.PI), -yawArm * 0.45, 0);
+    applyActorDeltaRot(actor.root, actor.rightArmBone, pitchArm, yawArm, 0.22);
+    applyActorDeltaRot(actor.root, actor.rightForeArmBone, elbowFlex, 0, 0);
+    if (actor.leftArmBone && leftBalance > 0.01) {
+      applyActorDeltaRot(actor.root, actor.leftArmBone, -0.35 * leftBalance, 0.24 * leftBalance, -0.18 * leftBalance);
+    }
+    applyHandFingerPreset(
+      rig.rightHand,
+      grenadeThrow < 0.52 ? 'crowbar_fist_right' : 'relaxed_open_left',
+      1.0
+    );
+    applyHandFingerPreset(rig.leftHand, 'relaxed_open_left', Math.max(holsterBlend, leftBalance * 0.8));
+    return true;
+  }
+
+  // Smooth reach-behind-shoulder stow/draw transition (0.04..0.48)
+  if (holsterBlend > 0.04 && actor.spine2Bone) {
+    const u = holsterBlend / 0.48;
+    const reachT = u * u * (3 - 2 * u);
+    applyActorDeltaRot(actor.root, actor.rightArmBone, -0.75 * reachT, -0.35 * reachT, 0.25 * reachT);
+    applyActorDeltaRot(actor.root, actor.rightForeArmBone, -0.95 * reachT, 0, 0);
+    applyHandFingerPreset(rig.rightHand, spec.mainFingers, 1.0 - reachT * 0.5);
+    return true;
+  }
 
   // --------------------------------------------------------------------------
   // 1. MELEE 1-HANDED (Clara's Barbed-Wire Crowbar)
@@ -1154,10 +1254,10 @@ export function solveFullWeaponPoseAndGrips(
       1
     );
 
-    // 2a. Closed-Loop Head-to-Pelvis Spine Chain: exact broadside torso (-57° at full draw) & exact 0° head downrange!
-    const targetChestYaw = THREE.MathUtils.lerp(-0.34, spec.torsoBladeYaw, drawBlend);
-    const leanPitch = THREE.MathUtils.lerp(0.04, spec.torsoForwardPitch, drawBlend);
-    alignSpineAndHeadYaw(actor, targetChestYaw, 0.0, leanPitch, spec.headCheekPitch);
+    // 2a. Closed-Loop Head-to-Pelvis Spine Chain: preserve turnInPlaceYaw & hitFlinch!
+    const targetChestYaw = THREE.MathUtils.lerp(-0.34, spec.torsoBladeYaw, drawBlend) + extraYaw * 0.65;
+    const leanPitch = THREE.MathUtils.lerp(0.04, spec.torsoForwardPitch, drawBlend) + extraPitch;
+    alignSpineAndHeadYaw(actor, targetChestYaw, extraYaw * 0.25, leanPitch, spec.headCheekPitch);
 
     // Subtle clavicle protraction on LeftShoulder (bow arm) & retraction on RightShoulder (draw arm)
     applyActorDeltaRot(actor.root, actor.leftShoulderBone, 0, -0.14 * drawBlend, 0.06 * drawBlend);
@@ -1323,13 +1423,11 @@ export function solveFullWeaponPoseAndGrips(
   // 3. FIREARMS: 2-Hand Rifles/Shotguns/SMGs (`rifle_2h`) & 2-Hand Isosceles Pistol (`pistol_2h`)
   // --------------------------------------------------------------------------
 
-  // 3a. Closed-Loop Head-to-Pelvis Full Spine Chain:
-  // Converges chest to exact tactical blade yaw (-23°..-26° long guns, -2° square Isosceles pistol)
-  // and keeps Head dead-straight 0° downrange through optics/sights!
+  // 3a. Closed-Loop Head-to-Pelvis Full Spine Chain: preserve turnInPlaceYaw & hitFlinch!
   const bladeScale = 1.0 - sprintCarry * 0.35;
-  const targetChestYaw = spec.torsoBladeYaw * bladeScale;
-  const leanPitch = spec.torsoForwardPitch * aimFactor;
-  alignSpineAndHeadYaw(actor, targetChestYaw, 0.0, leanPitch, spec.headCheekPitch * aimFactor);
+  const targetChestYaw = spec.torsoBladeYaw * bladeScale + extraYaw * 0.65;
+  const leanPitch = spec.torsoForwardPitch * aimFactor + extraPitch;
+  alignSpineAndHeadYaw(actor, targetChestYaw, extraYaw * 0.25, leanPitch, spec.headCheekPitch * aimFactor);
 
   // Subtle anatomical LeftShoulder clavicle protraction on long guns (brings left arm smoothly forward to foregrip/forend!)
   if (spec.mode === 'rifle_2h') {
@@ -1347,10 +1445,10 @@ export function solveFullWeaponPoseAndGrips(
   _midShoulderW.addVectors(_lShoulderW, _rShoulderW).multiplyScalar(0.5);
 
   // 3b. Exact Desired Firearm World Orientation:
-  // DEAD HORIZONTAL (0.0° pitch) at aimPitch = 0, pitching smoothly with camera aimPitch + recoil climb!
-  const sprintPitchDown = sprintCarry * 0.28; // Tactical low-ready barrel tilt while sprinting
-  const sprintYawAcross = sprintCarry * 0.38; // Natural across-chest sprint carry
-  const totalPitch = THREE.MathUtils.clamp(-safePitch * 0.85 - wKickPitch + sprintPitchDown, -0.58, 0.62);
+  // Clean single-applied pitch (no double aimPitch!) matching camera elevation + recoil climb + low-ready sprint carry
+  const sprintPitchDown = sprintCarry * 0.28;
+  const sprintYawAcross = sprintCarry * 0.38;
+  const totalPitch = THREE.MathUtils.clamp(-safePitch * 0.72 - wKickPitch + sprintPitchDown, -0.58, 0.62);
   const firearmYaw = spec.mode === 'rifle_2h' ? sprintYawAcross : sprintYawAcross * 0.5;
   const firearmRoll = sprintCarry * -0.18;
 
