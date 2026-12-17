@@ -10,6 +10,14 @@ import type { HumanSpec, ZombieSpec } from '../config/enemies';
 import { detectMobileDevice } from '../config/thermalPresets';
 import { solveGroundFootIK, solveTwoBoneIK, type FootIKOutput } from '../animation/TwoBoneIK';
 import { LayeredAnimController, type LowerLocoSlot, type UpperActionSlot } from '../animation/LayeredAnimController';
+import {
+  buildActorWeaponRig,
+  restorePreAimFingers,
+  snapshotPreAimFingers,
+  solveFullWeaponPoseAndGrips,
+  updateDynamicCompoundBowMesh,
+  type ActorWeaponRig
+} from '../animation/WeaponGripSolver';
 
 export type WorldWeaponModelId = WeaponId | 'remington_700' | 'trauma_injector';
 export type HitFlashVariant = 'crimson' | 'acid' | 'spark';
@@ -262,6 +270,8 @@ export interface RiggedActorInstance {
   /** Optional detached secondary-spring kit prop (whip antenna / IV pack / quiver) for dynamic motion. */
   kitDangleNode?: THREE.Object3D;
   kitDangleRestRot?: THREE.Euler;
+  /** Cached 30-bone finger rig + measured unscaled arm/palm proportions for zero-alloc WeaponGripSolver. */
+  weaponRig?: ActorWeaponRig;
   /** Cached bone name set for runtime layered clip binding on weapon family swaps. */
   boneNames?: Set<string>;
   meshes: THREE.SkinnedMesh[];
@@ -327,6 +337,7 @@ export function restorePreAimPose(rig: RiggedActorInstance | null | undefined): 
   if (rig.rightLegBone) rig.rightLegBone.quaternion.copy(q.rightLeg);
   if (rig.rightFootBone) rig.rightFootBone.quaternion.copy(q.rightFoot);
   if (rig.rightToeBone) rig.rightToeBone.quaternion.copy(q.rightToe);
+  restorePreAimFingers(rig.weaponRig);
   rig._aimPoseApplied = false;
 }
 
@@ -2249,6 +2260,20 @@ export class AssetLoader {
       }
     });
 
+    // Capture clean T-pose 30-bone finger bind quaternions & exact unscaled arm/palm lengths BEFORE mixer plays!
+    const weaponRig = !options.isZombie
+      ? buildActorWeaponRig(
+          cloned,
+          modelFile,
+          leftArmBone,
+          leftForeArmBone,
+          leftHandBone,
+          rightArmBone,
+          rightForeArmBone,
+          rightHandBone
+        )
+      : undefined;
+
     // True 1:1 world-meter weapon socket on RightHand (inverse-scaled by 1/baseScale so Elena 1.24x / Jax 1.07x stay 1:1!)
     let weaponSocket: THREE.Group | null = null;
     if (rightHandBone && !options.isZombie) {
@@ -2518,6 +2543,7 @@ export class AssetLoader {
       rightToeBone,
       restHipsY,
       ankleRestHeightY: measuredAnkleY,
+      weaponRig,
       boneNames,
       meshes,
       materials,
@@ -2850,16 +2876,9 @@ export class AssetLoader {
         xformGeom(new THREE.CylinderGeometry(0.005, 0.005, 0.034, 14), 0, -0.472, -0.150, 0, 0, Math.PI / 2, STEEL),
         xformGeom(makeWorldChamferedBox(0.008, 0.084, 0.008, 0.002), 0, -0.472, -0.150, 0.35, 0, 0, BRASS),
         xformGeom(makeWorldChamferedBox(0.008, 0.084, 0.008, 0.002), 0, -0.472, -0.150, 1.92, 0, 0, BRASS),
-        // Taut silver bowstring & twin dark power cables (12-seg!)
-        xformGeom(new THREE.CylinderGeometry(0.0032, 0.0032, 0.944, 12), 0, 0, -0.194, 0, 0, 0, 0xd8dce2),
+        // Twin dark static power cables (12-seg); main taut silver bowstring & sliding carbon arrow are attached dynamically in buildWeaponModel!
         xformGeom(new THREE.CylinderGeometry(0.0026, 0.0026, 0.91, 12), -0.012, 0, -0.145, 0, 0, 0, 0x565d66),
-        xformGeom(new THREE.CylinderGeometry(0.0026, 0.0026, 0.91, 12), 0.012, 0, -0.145, 0, 0, 0, 0x565d66),
-        // Smooth 14-seg carbon hunting arrow on inner archer rest (-X = -0.020): nock flush on string -> broadhead tip (z = +0.55)
-        xformGeom(new THREE.CylinderGeometry(0.0048, 0.0048, 0.72, 14), -0.020, 0.042, 0.166, Math.PI / 2, 0, 0, 0x1e2228),
-        xformGeom(new THREE.CylinderGeometry(0.0056, 0.0054, 0.022, 14), -0.020, 0.042, 0.518, Math.PI / 2, 0, 0, BRASS),
-        xformGeom(new THREE.ConeGeometry(0.013, 0.056, 3), -0.020, 0.042, 0.548, Math.PI / 2, 0, 0, 0x9aa4b0),
-        xformGeom(makeWorldChamferedBox(0.024, 0.0032, 0.066, 0.0006), -0.020, 0.042, -0.148, 0, 0, 0, FLETCH),
-        xformGeom(makeWorldChamferedBox(0.0032, 0.024, 0.066, 0.0006), -0.020, 0.042, -0.148, 0, 0, 0, FLETCH)
+        xformGeom(new THREE.CylinderGeometry(0.0026, 0.0026, 0.91, 12), 0.012, 0, -0.145, 0, 0, 0, 0x565d66)
       );
     } else if (weaponId === 'glock17_sup') {
       parts.push(
@@ -3207,28 +3226,70 @@ export class AssetLoader {
     );
     g.add(ejectionPort);
 
-    // Off-hand TwoBoneIK target markers (offset ~8.5cm behind palm grip center for Mixamo wrist joint, LL #52)
+    // Off-hand TwoBoneIK target markers + live dynamic Compound Bow string & sliding carbon arrow
     if (weaponId === 'compound_bow') {
       const bowNock = new THREE.Object3D();
       bowNock.name = 'bowNock';
-      bowNock.position.set(0.015, 0.045, -0.34);
+      bowNock.position.set(-0.020, 0.042, -0.194);
       g.add(bowNock);
+
+      // Sliding carbon hunting arrow (nock at local z = 0, broadhead tip at z = +0.74 -> slides cleanly with pulled string!)
+      const arrowParts: THREE.BufferGeometry[] = [
+        xformGeom(new THREE.CylinderGeometry(0.0048, 0.0048, 0.72, 14), 0, 0, 0.36, Math.PI / 2, 0, 0, 0x1e2228),
+        xformGeom(new THREE.CylinderGeometry(0.0056, 0.0054, 0.022, 14), 0, 0, 0.712, Math.PI / 2, 0, 0, 0xb99148),
+        xformGeom(new THREE.ConeGeometry(0.013, 0.056, 3), 0, 0, 0.742, Math.PI / 2, 0, 0, 0x9aa4b0),
+        xformGeom(makeWorldChamferedBox(0.024, 0.0032, 0.066, 0.0006), 0, 0, 0.046, 0, 0, 0, 0x3bb0ce),
+        xformGeom(makeWorldChamferedBox(0.0032, 0.024, 0.066, 0.0006), 0, 0, 0.046, 0, 0, 0, 0x3bb0ce)
+      ];
+      const arrowGeom = mergeAndDispose(arrowParts);
+      const arrowMesh = new THREE.Mesh(arrowGeom, this.sharedWeaponMat);
+      arrowMesh.name = 'bowArrow';
+      arrowMesh.castShadow = false;
+      arrowMesh.receiveShadow = false;
+      arrowMesh.position.set(-0.020, 0.042, -0.194);
+      g.add(arrowMesh);
+
+      // Dynamic 2-segment watertight 4-sided silver bowstring (48 vertices updated in-place zero-alloc on draw!)
+      const strGeom = new THREE.BufferGeometry();
+      const posArr = new Float32Array(48 * 3);
+      const norArr = new Float32Array(48 * 3);
+      const uvArr = new Float32Array(48 * 2);
+      const colArr = new Float32Array(48 * 3);
+      for (let vi = 0; vi < 48; vi++) {
+        norArr[vi * 3 + 2] = 1;
+        colArr[vi * 3 + 0] = 0.85;
+        colArr[vi * 3 + 1] = 0.87;
+        colArr[vi * 3 + 2] = 0.90;
+      }
+      strGeom.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+      strGeom.setAttribute('normal', new THREE.BufferAttribute(norArr, 3));
+      strGeom.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+      strGeom.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+      const strMesh = new THREE.Mesh(strGeom, this.sharedWeaponMat);
+      strMesh.name = 'bowStringMesh';
+      strMesh.castShadow = false;
+      strMesh.receiveShadow = false;
+      strMesh.frustumCulled = false;
+      g.add(strMesh);
+      updateDynamicCompoundBowMesh(g, -0.020, 0.042, -0.194);
     } else if (weaponId !== 'barbed_crowbar' && weaponId !== 'trauma_injector') {
       const foregrip = new THREE.Object3D();
       foregrip.name = 'foregrip';
-      if (weaponId === 'glock17_sup' || weaponId === 'tactical_pistol') {
-        foregrip.position.set(0.024, -0.062, -0.018);
+      if (weaponId === 'glock17_sup') {
+        foregrip.position.set(0.014, -0.068, -0.018);
+      } else if (weaponId === 'tactical_pistol') {
+        foregrip.position.set(0.014, -0.066, -0.012);
       } else if (weaponId === 'benelli_m4') {
-        foregrip.position.set(0.012, -0.036, 0.25);
+        foregrip.position.set(0.0, -0.036, 0.268);
       } else if (weaponId === 'mp5a3') {
-        foregrip.position.set(0.012, -0.034, 0.19);
+        foregrip.position.set(0.0, -0.026, 0.236);
       } else if (weaponId === 'vector_45') {
-        foregrip.position.set(0.012, -0.052, 0.17);
+        foregrip.position.set(0.0, -0.060, 0.228);
       } else if (weaponId === 'remington_700') {
-        foregrip.position.set(0.012, -0.042, 0.26);
+        foregrip.position.set(0.0, -0.042, 0.252);
       } else {
         // M4A1 angled tactical foregrip
-        foregrip.position.set(0.014, -0.054, 0.245);
+        foregrip.position.set(0.0, -0.052, 0.258);
       }
       g.add(foregrip);
     }
@@ -3890,6 +3951,7 @@ export class AssetLoader {
     if (actor.rightLegBone) pre.rightLeg.copy(actor.rightLegBone.quaternion);
     if (actor.rightFootBone) pre.rightFoot.copy(actor.rightFootBone.quaternion);
     if (actor.rightToeBone) pre.rightToe.copy(actor.rightToeBone.quaternion);
+    snapshotPreAimFingers(actor.weaponRig);
     actor._aimPoseApplied = true;
 
     const invScale = 1 / Math.max(0.1, actor.baseScale || 1.0);
@@ -4159,11 +4221,14 @@ export class AssetLoader {
         );
       }
       if (actor.spine2Bone) {
+        const useGripSolverSpine = Boolean(
+          actor.weaponRig && !actor.hasShield && !isInjector && !isMeleeWeapon && activeWeaponObj
+        );
         applyActorSpaceBoneRot(
           actor.root,
           actor.spine2Bone,
           pitchTotal * 0.52,
-          yawTotal * 0.44 - 0.10,
+          yawTotal * 0.44 - (useGripSolverSpine ? 0 : 0.10),
           bankRoll * 0.20
         );
       }
@@ -4340,51 +4405,7 @@ export class AssetLoader {
       if (activeWeaponObj) {
         activeWeaponObj.scale.set(1, 1, 1);
       }
-      if (isBow) {
-        if (actor.weaponSocket.parent !== actor.leftHandBone) {
-          actor.leftHandBone.add(actor.weaponSocket);
-        }
-        actor.weaponSocket.position.copy(BOW_GRIP_LOCAL_POS).multiplyScalar(invScale);
 
-        actor.root.updateWorldMatrix(false, false);
-        actor.leftHandBone.updateWorldMatrix(true, false);
-        actor.root.getWorldQuaternion(_bowRootWorldQ);
-        actor.leftHandBone.getWorldQuaternion(_bowHandWorldQ);
-        const bowPitch = THREE.MathUtils.clamp(-p * 0.65, -0.38, 0.38);
-        const bowCant = actor.currentActionName === 'bow' || (loco?.bowDrawWeight ?? 0) > 0.1 ? -0.10 : 0.0;
-        _bowAimEuler.set(bowPitch, 0, bowCant, 'YXZ');
-        _bowDesiredActorQ.setFromEuler(_bowAimEuler);
-        _bowDesiredWorldQ.copy(_bowRootWorldQ).multiply(_bowDesiredActorQ);
-        actor.weaponSocket.quaternion.copy(_bowHandWorldQ).invert().multiply(_bowDesiredWorldQ);
-      } else {
-        if (actor.weaponSocket.parent !== actor.rightHandBone) {
-          actor.rightHandBone.add(actor.weaponSocket);
-        }
-        if (actor.hasShield && !isReloading) {
-          actor.weaponSocket.position.copy(SHIELD_GLOCK_SOCKET_POS).multiplyScalar(invScale);
-          actor.weaponSocket.rotation.copy(SHIELD_GLOCK_SOCKET_ROT);
-        } else if (isPistol) {
-          actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invScale);
-          actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
-        } else if (isMeleeWeapon || isInjector) {
-          actor.weaponSocket.position.copy(CROWBAR_SOCKET_POS).multiplyScalar(invScale);
-          actor.weaponSocket.rotation.copy(isMeleeWeapon ? CROWBAR_SOCKET_ROT : FIREARM_SOCKET_ROT);
-        } else {
-          actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
-          actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
-        }
-
-        // Apply crisp 3rd-person damped firearm recoil kickback & muzzle climb directly on weaponSocket
-        if (Math.abs(wKickZ) > 0.0005 || Math.abs(wKickPitch) > 0.001) {
-          actor.weaponSocket.position.z += wKickZ * invScale;
-          _ikRecoilEuler.set(-wKickPitch, 0, 0, 'XYZ');
-          _ikRecoilQ.setFromEuler(_ikRecoilEuler);
-          actor.weaponSocket.quaternion.multiply(_ikRecoilQ);
-        }
-      }
-
-      // 2-Bone Analytical Off-Hand Weapon IK (zero alloc! Locks LeftHand onto rifle/shotgun/SMG/pistol foregrip
-      // OR RightHand onto Compound Bow string nock across ALL 8 skeleton proportions!)
       const offHandWeight =
         !suppressAimOffsets &&
         !isReloading &&
@@ -4399,68 +4420,125 @@ export class AssetLoader {
           ? THREE.MathUtils.clamp(loco?.offHandIKWeight ?? 1.0, 0, 1)
           : 0;
 
-      if (offHandWeight > 0.02 && activeWeaponObj) {
-        actor.root.updateMatrixWorld(true);
-        const ry = actor.root.rotation.y;
-        // Three.js +Z forward, +Y up: character LEFT is +X (+cos, 0, -sin), character RIGHT is -X (-cos, 0, +sin)!
-        _ikRootFwd.set(Math.sin(ry), 0, Math.cos(ry));
-        _ikRootRight.set(-Math.cos(ry), 0, Math.sin(ry));
+      // Full Head->Neck->Spine->Arms->Hands->WeaponSocket->30-Finger-Bone Solver (zero alloc, 0.00mm grip locks!)
+      const canUseFullGripSolver =
+        Boolean(actor.weaponRig && activeWeaponObj) &&
+        !suppressAimOffsets &&
+        !isReloading &&
+        !actor.hasShield &&
+        !isInjector &&
+        meleeSwing <= 0.001 &&
+        heavySmash <= 0.001 &&
+        vaultP <= 0.005 &&
+        healP <= 0.005 &&
+        proneBlend <= 0.2;
 
+      const solvedByFullGrip =
+        canUseFullGripSolver && activeWeaponObj
+          ? solveFullWeaponPoseAndGrips(actor, activeWeaponObj, p, wKickZ, wKickPitch, offHandWeight, loco)
+          : false;
+
+      if (!solvedByFullGrip) {
         if (isBow) {
-          // Baked `ADS_Hold_bow_2h` from anims_aaa_v2.glb already solves Leo's exact cheek-draw right hand & out-right elbow;
-          // run analytical fallback IK only when baked bow_2h clips aren't active.
-          const bowDrawW = THREE.MathUtils.clamp(loco?.bowDrawWeight ?? 0, 0, 1);
-          const nock = activeWeaponObj.getObjectByName('bowNock');
-          if (
-            !actor.layeredAnim?.hasBakedRunStops &&
-            bowDrawW > 0.08 &&
-            nock &&
-            actor.rightArmBone &&
-            actor.rightForeArmBone &&
-            actor.rightHandBone
-          ) {
-            nock.getWorldPosition(_ikTargetW);
-            // Pull bowstring nock smoothly back toward right cheek as draw tension rises
-            _ikTargetW.addScaledVector(_ikRootFwd, -0.22 * bowDrawW);
-            _ikShoulderW.setFromMatrixPosition(actor.rightArmBone.matrixWorld);
-            // Anatomical archer draw elbow pole: OUT-RIGHT + slightly UP-BACK (never behind head!)
-            _ikPoleW
-              .copy(_ikShoulderW)
-              .addScaledVector(_ikRootRight, 0.42)
-              .addScaledVector(_ikRootFwd, -0.22)
-              .addScaledVector(_ikRootUp, 0.14);
-            solveTwoBoneIK(
-              actor.rightArmBone,
-              actor.rightForeArmBone,
-              actor.rightHandBone,
-              _ikTargetW,
-              _ikPoleW,
-              bowDrawW * offHandWeight,
-              -0.55,
-              0
-            );
+          if (actor.weaponSocket.parent !== actor.leftHandBone) {
+            actor.leftHandBone.add(actor.weaponSocket);
           }
+          actor.weaponSocket.position.copy(BOW_GRIP_LOCAL_POS).multiplyScalar(invScale);
+
+          actor.root.updateWorldMatrix(false, false);
+          actor.leftHandBone.updateWorldMatrix(true, false);
+          actor.root.getWorldQuaternion(_bowRootWorldQ);
+          actor.leftHandBone.getWorldQuaternion(_bowHandWorldQ);
+          const bowPitch = THREE.MathUtils.clamp(-p * 0.65, -0.38, 0.38);
+          const bowCant = actor.currentActionName === 'bow' || (loco?.bowDrawWeight ?? 0) > 0.1 ? -0.10 : 0.0;
+          _bowAimEuler.set(bowPitch, 0, bowCant, 'YXZ');
+          _bowDesiredActorQ.setFromEuler(_bowAimEuler);
+          _bowDesiredWorldQ.copy(_bowRootWorldQ).multiply(_bowDesiredActorQ);
+          actor.weaponSocket.quaternion.copy(_bowHandWorldQ).invert().multiply(_bowDesiredWorldQ);
         } else {
-          const foregrip = activeWeaponObj.getObjectByName('foregrip');
-          if (foregrip && actor.leftArmBone && actor.leftForeArmBone && actor.leftHandBone) {
-            foregrip.getWorldPosition(_ikTargetW);
-            _ikShoulderW.setFromMatrixPosition(actor.leftArmBone.matrixWorld);
-            // Natural tactical support elbow pole: OUT-LEFT (-_ikRootRight) & DOWN (never pointing at camera lens!)
-            _ikPoleW
-              .copy(_ikShoulderW)
-              .addScaledVector(_ikRootRight, -0.34)
-              .addScaledVector(_ikRootUp, -0.44)
-              .addScaledVector(_ikRootFwd, -0.10);
-            solveTwoBoneIK(
-              actor.leftArmBone,
-              actor.leftForeArmBone,
-              actor.leftHandBone,
-              _ikTargetW,
-              _ikPoleW,
-              offHandWeight,
-              0.55,
-              0
-            );
+          if (actor.weaponSocket.parent !== actor.rightHandBone) {
+            actor.rightHandBone.add(actor.weaponSocket);
+          }
+          if (actor.hasShield && !isReloading) {
+            actor.weaponSocket.position.copy(SHIELD_GLOCK_SOCKET_POS).multiplyScalar(invScale);
+            actor.weaponSocket.rotation.copy(SHIELD_GLOCK_SOCKET_ROT);
+          } else if (isPistol) {
+            actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invScale);
+            actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+          } else if (isMeleeWeapon || isInjector) {
+            actor.weaponSocket.position.copy(CROWBAR_SOCKET_POS).multiplyScalar(invScale);
+            actor.weaponSocket.rotation.copy(isMeleeWeapon ? CROWBAR_SOCKET_ROT : FIREARM_SOCKET_ROT);
+          } else {
+            actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
+            actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+          }
+
+          // Apply crisp 3rd-person damped firearm recoil kickback & muzzle climb directly on weaponSocket
+          if (Math.abs(wKickZ) > 0.0005 || Math.abs(wKickPitch) > 0.001) {
+            actor.weaponSocket.position.z += wKickZ * invScale;
+            _ikRecoilEuler.set(-wKickPitch, 0, 0, 'XYZ');
+            _ikRecoilQ.setFromEuler(_ikRecoilEuler);
+            actor.weaponSocket.quaternion.multiply(_ikRecoilQ);
+          }
+        }
+
+        if (offHandWeight > 0.02 && activeWeaponObj) {
+          actor.root.updateMatrixWorld(true);
+          const ry = actor.root.rotation.y;
+          _ikRootFwd.set(Math.sin(ry), 0, Math.cos(ry));
+          _ikRootRight.set(-Math.cos(ry), 0, Math.sin(ry));
+
+          if (isBow) {
+            const bowDrawW = THREE.MathUtils.clamp(loco?.bowDrawWeight ?? 0, 0, 1);
+            const nock = activeWeaponObj.getObjectByName('bowNock');
+            if (
+              !actor.layeredAnim?.hasBakedRunStops &&
+              bowDrawW > 0.08 &&
+              nock &&
+              actor.rightArmBone &&
+              actor.rightForeArmBone &&
+              actor.rightHandBone
+            ) {
+              nock.getWorldPosition(_ikTargetW);
+              _ikTargetW.addScaledVector(_ikRootFwd, -0.22 * bowDrawW);
+              _ikShoulderW.setFromMatrixPosition(actor.rightArmBone.matrixWorld);
+              _ikPoleW
+                .copy(_ikShoulderW)
+                .addScaledVector(_ikRootRight, 0.42)
+                .addScaledVector(_ikRootFwd, -0.22)
+                .addScaledVector(_ikRootUp, 0.14);
+              solveTwoBoneIK(
+                actor.rightArmBone,
+                actor.rightForeArmBone,
+                actor.rightHandBone,
+                _ikTargetW,
+                _ikPoleW,
+                bowDrawW * offHandWeight,
+                -0.55,
+                0
+              );
+            }
+          } else {
+            const foregrip = activeWeaponObj.getObjectByName('foregrip');
+            if (foregrip && actor.leftArmBone && actor.leftForeArmBone && actor.leftHandBone) {
+              foregrip.getWorldPosition(_ikTargetW);
+              _ikShoulderW.setFromMatrixPosition(actor.leftArmBone.matrixWorld);
+              _ikPoleW
+                .copy(_ikShoulderW)
+                .addScaledVector(_ikRootRight, -0.34)
+                .addScaledVector(_ikRootUp, -0.44)
+                .addScaledVector(_ikRootFwd, -0.10);
+              solveTwoBoneIK(
+                actor.leftArmBone,
+                actor.leftForeArmBone,
+                actor.leftHandBone,
+                _ikTargetW,
+                _ikPoleW,
+                offHandWeight,
+                0.55,
+                0
+              );
+            }
           }
         }
       }
