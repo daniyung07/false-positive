@@ -969,6 +969,15 @@ export class PlayerController {
     forceInterrupt = false
   ): boolean {
     if (!this.rigged) return false;
+    if (this.rigged.layeredAnim) {
+      if (name === 'death') {
+        this.rigged.layeredAnim.triggerDeath();
+      } else if (forceInterrupt && name === 'idle') {
+        this.rigged.layeredAnim.revive();
+      }
+      this.currentAnim = name;
+      return true;
+    }
     if (name === this.currentAnim && !loopOnce && !forceInterrupt) return true;
 
     const rigExt = this.rigged as RiggedWithPlayAction;
@@ -2150,17 +2159,20 @@ export class PlayerController {
           input.setCrouch(true);
         }
       } else if (waistBarrierAhead) {
-        // Pressing Jump facing a waist-high barrier launches straight into a 1-hand Barrier Vault!
+        // Pressing Jump facing a waist-high barrier or railing launches straight into a clean Vault over it!
         this.vaultAnimTimer = this._vaultDuration;
         this.vaultTimer = this._vaultDuration;
-        this.verticalVel = 2.4;
+        this.verticalVel = 3.6;
         this.grounded = false;
+        this.rigged?.layeredAnim?.triggerVault();
+        input.clearCrouch();
+        this.prevCrouch = false;
         if (this.wasSprinting || st.sprint) {
           this.airborneSprintCarry = true;
           this.wasSprinting = true;
         }
       } else {
-        this.verticalVel = 6.2;
+        this.verticalVel = 6.75;
         this.grounded = false;
         if (this.wasSprinting || st.sprint || this.slideTimer > 0) {
           this.airborneSprintCarry = true;
@@ -2288,8 +2300,8 @@ export class PlayerController {
         ? this.forward.z * this.profile.moveSpeed * 1.15
         : this._moveDir.z * speed * moveMag;
 
-    // Responsive AAA locomotion inertia (snappy start/brake; instant during acrobatics so rolls & slides stay crisp)
-    if (this.dodgeRollTimer > 0 || this.slideTimer > 0) {
+    // Responsive AAA locomotion inertia (snappy start/brake; instant during acrobatics so rolls, slides & vaults stay crisp)
+    if (this.dodgeRollTimer > 0 || this.slideTimer > 0 || this.vaultAnimTimer > 0) {
       this.locoKinematics.velX = rawDesiredVelX;
       this.locoKinematics.velZ = rawDesiredVelZ;
       this.locoKinematics.planarSpeed = Math.hypot(rawDesiredVelX, rawDesiredVelZ);

@@ -851,6 +851,8 @@ export function buildSector7Arena(
     makeDiagonalStrut(-45, 4.2, -8.5, -45, 6.0, -6.5, 0.16),
     makeDiagonalStrut(-45, 4.2, 8.5, -45, 6.0, 6.5, 0.16)
   );
+  registerStaticCollider({ cx: -45, cy: 3.1, cz: -8.5, hx: 0.28, hy: 3.1, hz: 0.28 });
+  registerStaticCollider({ cx: -45, cy: 3.1, cz: 8.5, hx: 0.28, hy: 3.1, hz: 0.28 });
   const signTex = trackTex(createQuarantineSignTexture());
   const signMat = trackMat(new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.55, metalness: 0.25 }));
   const signGeom = trackGeom(new THREE.BoxGeometry(0.22, 1.75, 7.2));
@@ -967,15 +969,18 @@ export function buildSector7Arena(
         makeDiagonalStrut(lx, 0.2, wz - 1.42, lx, ly - 0.35, wz + 1.42, 0.1),
         makeDiagonalStrut(lx, 0.2, wz + 1.42, lx, ly - 0.35, wz - 1.42, 0.1)
       );
+      const trestleH = Math.max(0.3, ly - 0.35);
+      registerStaticCollider({ cx: lx, cy: trestleH * 0.5, cz: wz - 1.42, hx: 0.18, hy: trestleH * 0.5, hz: 0.18 });
+      registerStaticCollider({ cx: lx, cy: trestleH * 0.5, cz: wz + 1.42, hx: 0.18, hy: trestleH * 0.5, hz: 0.18 });
     }
 
     // Sloped steel side guardrails + vertical stanchion posts along BOTH ramp flanks (0 extra DC!)
-    const wallSpanStart = Math.min(footX, wx + dir * 1.65);
-    const wallSpanEnd = Math.max(footX, wx + dir * 1.65);
-    const wallLen = wallSpanEnd - wallSpanStart;
-    const wallCx = (wallSpanStart + wallSpanEnd) * 0.5;
+    const RAMP_RAIL_STEPS = 10;
+    const deckSealX0 = Math.min(topX, wx + dir * 1.65);
+    const deckSealX1 = Math.max(topX, wx + dir * 1.65);
     for (const side of [-1, 1]) {
       const railZ = wz + side * (WATCHTOWER_RAMP_HALF_W + 0.06);
+      const colZ = wz + side * (WATCHTOWER_RAMP_HALF_W + 0.1);
       // Solid sloped curb stringer + mid rail + top handrail
       steelParts.push(
         makeSlopedRampX(x0, y0 + 0.14, x1, y1 + 0.14, railZ, 0.14, 0.32),
@@ -989,13 +994,46 @@ export function buildSector7Arena(
         steelParts.push(makePositionedBox(0.1, 1.04, 0.1, px, py + 0.52, railZ));
       }
 
-      // Full-height ramp side guard collider overlapping inset base -> zero side leaks, zero snagging!
+      // Stepped waist-high ramp rail colliders (vaultable/jumpable at any point along the ramp) + under-ramp skirt
+      for (let s = 0; s < RAMP_RAIL_STEPS; s++) {
+        const f0 = s / RAMP_RAIL_STEPS;
+        const f1 = (s + 1) / RAMP_RAIL_STEPS;
+        const sx0 = footX - dir * (WATCHTOWER_RAMP_RUN * f0);
+        const sx1 = footX - dir * (WATCHTOWER_RAMP_RUN * f1);
+        const segCx = (sx0 + sx1) * 0.5;
+        const segHx = Math.abs(sx1 - sx0) * 0.5 + 0.04;
+        const yLow = WATCHTOWER_Y * f0;
+        const yMid = WATCHTOWER_Y * ((f0 + f1) * 0.5);
+        const railBottom = Math.max(0, yLow - 0.05);
+        const railTop = yMid + 1.02;
+        registerStaticCollider({
+          cx: segCx,
+          cy: (railBottom + railTop) * 0.5,
+          cz: colZ,
+          hx: segHx,
+          hy: (railTop - railBottom) * 0.5,
+          hz: 0.16,
+          isWaistHigh: true
+        });
+        if (yLow > 0.65) {
+          const skirtTop = yLow - 0.35;
+          registerStaticCollider({
+            cx: segCx,
+            cy: skirtTop * 0.5,
+            cz: colZ,
+            hx: segHx,
+            hy: skirtTop * 0.5,
+            hz: 0.16
+          });
+        }
+      }
+      // Solid under-deck seal overlapping inset base cleanly (top at y = 4.40m -> below 5.25m deck)
       registerStaticCollider({
-        cx: wallCx,
-        cy: 3.15,
-        cz: wz + side * (WATCHTOWER_RAMP_HALF_W + 0.1),
-        hx: wallLen * 0.5,
-        hy: 3.15,
+        cx: (deckSealX0 + deckSealX1) * 0.5,
+        cy: 2.2,
+        cz: colZ,
+        hx: (deckSealX1 - deckSealX0) * 0.5,
+        hy: 2.2,
         hz: 0.16
       });
       watchtowerRampProxyParts.push(
@@ -1024,12 +1062,12 @@ export function buildSector7Arena(
     registerStaticCollider({ cx: wx + dir * 2.08, cy: 2.2, cz: wz - 2.08, hx: 0.46, hy: 2.2, hz: 0.48 });
     registerStaticCollider({ cx: wx + dir * 2.08, cy: 2.2, cz: wz + 2.08, hx: 0.46, hy: 2.2, hz: 0.48 });
 
-    // Upper deck parapet colliders (active strictly at y >= 5.25m -> ground actors never hit them, climbers stay safe!)
-    registerStaticCollider({ cx: wx, cy: WATCHTOWER_Y + 0.52, cz: wz - 2.42, hx: 2.55, hy: 0.52, hz: 0.18 });
-    registerStaticCollider({ cx: wx, cy: WATCHTOWER_Y + 0.52, cz: wz + 2.42, hx: 2.55, hy: 0.52, hz: 0.18 });
-    registerStaticCollider({ cx: wx - dir * 2.42, cy: WATCHTOWER_Y + 0.52, cz: wz, hx: 0.18, hy: 0.52, hz: 2.55 });
-    registerStaticCollider({ cx: wx + dir * 2.42, cy: WATCHTOWER_Y + 0.52, cz: wz - 2.02, hx: 0.18, hy: 0.52, hz: 0.52 });
-    registerStaticCollider({ cx: wx + dir * 2.42, cy: WATCHTOWER_Y + 0.52, cz: wz + 2.02, hx: 0.18, hy: 0.52, hz: 0.52 });
+    // Upper deck parapet colliders (active at y >= 5.25m, waist-high so players can jump/vault over railings cleanly!)
+    registerStaticCollider({ cx: wx, cy: WATCHTOWER_Y + 0.52, cz: wz - 2.42, hx: 2.55, hy: 0.52, hz: 0.18, isWaistHigh: true });
+    registerStaticCollider({ cx: wx, cy: WATCHTOWER_Y + 0.52, cz: wz + 2.42, hx: 2.55, hy: 0.52, hz: 0.18, isWaistHigh: true });
+    registerStaticCollider({ cx: wx - dir * 2.42, cy: WATCHTOWER_Y + 0.52, cz: wz, hx: 0.18, hy: 0.52, hz: 2.55, isWaistHigh: true });
+    registerStaticCollider({ cx: wx + dir * 2.42, cy: WATCHTOWER_Y + 0.52, cz: wz - 2.02, hx: 0.18, hy: 0.52, hz: 0.52, isWaistHigh: true });
+    registerStaticCollider({ cx: wx + dir * 2.42, cy: WATCHTOWER_Y + 0.52, cz: wz + 2.02, hx: 0.18, hy: 0.52, hz: 0.52, isWaistHigh: true });
 
     // Low upper-deck parapet BVH & NavMesh edge carvers (allow shooting cleanly over parapet while fencing NavMesh!)
     watchtowerRampProxyParts.push(
@@ -1084,6 +1122,7 @@ export function buildSector7Arena(
 
   for (let fx = -10; fx <= 44; fx += 6) {
     steelParts.push(makePositionedCylinder(0.08, 0.08, 3.0, 6, fx, 1.5, 55));
+    registerStaticCollider({ cx: fx, cy: 1.5, cz: 55, hx: 0.14, hy: 1.5, hz: 0.14 });
   }
 
   // =========================================================================
@@ -1699,6 +1738,7 @@ export function buildSector7Arena(
       makeDiagonalStrut(lx, 8.2, lz, lx - 0.85, 9.15, lz, 0.08),
       makeDiagonalStrut(lx, 8.2, lz, lx + 0.85, 9.15, lz, 0.08)
     );
+    registerStaticCollider({ cx: lx, cy: 4.6, cz: lz, hx: 0.48, hy: 4.6, hz: 0.48 });
 
     dummy.position.set(lx, 9.05, lz);
     dummy.rotation.set(0, 0, 0);

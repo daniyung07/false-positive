@@ -1125,6 +1125,8 @@ export function buildWard5HospitalArena(
     makePositionedBox(0.22, 0.42, 0.22, -30.15, 5.56, -2.5),
     makePositionedBox(0.22, 0.42, 0.22, -30.15, 5.56, 2.5)
   );
+  registerStaticCollider({ cx: -30, cy: 2.525, cz: -3.5, hx: 0.18, hy: 2.525, hz: 0.18 });
+  registerStaticCollider({ cx: -30, cy: 2.525, cz: 3.5, hx: 0.18, hy: 2.525, hz: 0.18 });
   // Matte acoustic concrete architectural ceiling slab over West Triage annex (y = 5.25m, cutaway!)
   ceilingParts.push(makePositionedBox(23, 0.36, 37, -41.5, 5.25, 0));
 
@@ -1469,15 +1471,16 @@ export function buildWard5HospitalArena(
           makePositionedBox(0.2, ly, 0.2, lx, ly * 0.5, mz + 1.32),
           makePositionedBox(0.18, 0.18, 2.66, lx, ly - 0.3, mz)
         );
+        const trestleH = Math.max(0.3, ly - 0.35);
+        registerStaticCollider({ cx: lx, cy: trestleH * 0.5, cz: mz - 1.32, hx: 0.16, hy: trestleH * 0.5, hz: 0.16 });
+        registerStaticCollider({ cx: lx, cy: trestleH * 0.5, cz: mz + 1.32, hx: 0.16, hy: trestleH * 0.5, hz: 0.16 });
       }
 
-      // Sloped steel handrails & ramp side guard walls
-      const wallStart = footX;
-      const wallEnd = topX + 0.9; // Overlaps inset under-deck collider cleanly!
-      const wallLen = wallEnd - wallStart;
-      const wallCx = (wallStart + wallEnd) * 0.5;
+      // Sloped steel handrails & stepped waist-high vaultable ramp guardrails
+      const MEZZ_RAIL_STEPS = 8;
       for (const side of [-1, 1]) {
         const railZ = mz + side * (MEZZ_RAMP_HALF_W + 0.06);
+        const colZ = mz + side * (MEZZ_RAMP_HALF_W + 0.1);
         steelParts.push(
           makeSlopedRampX(footX, 0.14, topX, MEZZ_Y + 0.14, railZ, 0.12, 0.28),
           makeSlopedRampX(footX, 0.54, topX, MEZZ_Y + 0.54, railZ, 0.07, 0.07),
@@ -1490,12 +1493,45 @@ export function buildWard5HospitalArena(
           steelParts.push(makePositionedBox(0.09, 1.0, 0.09, px, py + 0.5, railZ));
         }
 
+        for (let s = 0; s < MEZZ_RAIL_STEPS; s++) {
+          const f0 = s / MEZZ_RAIL_STEPS;
+          const f1 = (s + 1) / MEZZ_RAIL_STEPS;
+          const sx0 = footX + MEZZ_RAMP_RUN * f0;
+          const sx1 = footX + MEZZ_RAMP_RUN * f1;
+          const segCx = (sx0 + sx1) * 0.5;
+          const segHx = Math.abs(sx1 - sx0) * 0.5 + 0.04;
+          const yLow = MEZZ_Y * f0;
+          const yMid = MEZZ_Y * ((f0 + f1) * 0.5);
+          const railBottom = Math.max(0, yLow - 0.05);
+          const railTop = yMid + 1.0;
+          registerStaticCollider({
+            cx: segCx,
+            cy: (railBottom + railTop) * 0.5,
+            cz: colZ,
+            hx: segHx,
+            hy: (railTop - railBottom) * 0.5,
+            hz: 0.16,
+            isWaistHigh: true
+          });
+          if (yLow > 0.65) {
+            const skirtTop = yLow - 0.35;
+            registerStaticCollider({
+              cx: segCx,
+              cy: skirtTop * 0.5,
+              cz: colZ,
+              hx: segHx,
+              hy: skirtTop * 0.5,
+              hz: 0.16
+            });
+          }
+        }
+        // Under-deck overlap seal (top at 3.10m -> below 3.80m mezzanine deck, zero snagging!)
         registerStaticCollider({
-          cx: wallCx,
-          cy: 2.45,
-          cz: mz + side * (MEZZ_RAMP_HALF_W + 0.1),
-          hx: wallLen * 0.5,
-          hy: 2.45,
+          cx: topX + 0.45,
+          cy: 1.55,
+          cz: colZ,
+          hx: 0.45,
+          hy: 1.55,
           hz: 0.16
         });
         mezzanineRampProxyParts.push(
@@ -1508,12 +1544,12 @@ export function buildWard5HospitalArena(
       registerStaticCollider({ cx: mx - 2.32, cy: 1.55, cz: mz - 1.95, hx: 0.42, hy: 1.55, hz: 0.42 });
       registerStaticCollider({ cx: mx - 2.32, cy: 1.55, cz: mz + 1.95, hx: 0.42, hy: 1.55, hz: 0.42 });
 
-      // Upper deck parapet colliders (active strictly at y >= 3.8m -> clear for ground floor actors!)
-      registerStaticCollider({ cx: mx, cy: MEZZ_Y + 0.5, cz: mz - 2.22, hx: 2.75, hy: 0.5, hz: 0.16 });
-      registerStaticCollider({ cx: mx, cy: MEZZ_Y + 0.5, cz: mz + 2.22, hx: 2.75, hy: 0.5, hz: 0.16 });
-      registerStaticCollider({ cx: mx + 2.62, cy: MEZZ_Y + 0.5, cz: mz, hx: 0.16, hy: 0.5, hz: 2.35 });
-      registerStaticCollider({ cx: mx - 2.62, cy: MEZZ_Y + 0.5, cz: mz - 1.84, hx: 0.16, hy: 0.5, hz: 0.48 });
-      registerStaticCollider({ cx: mx - 2.62, cy: MEZZ_Y + 0.5, cz: mz + 1.84, hx: 0.16, hy: 0.5, hz: 0.48 });
+      // Upper deck parapet colliders (active at y >= 3.8m, waist-high so players can jump/vault over railings cleanly!)
+      registerStaticCollider({ cx: mx, cy: MEZZ_Y + 0.5, cz: mz - 2.22, hx: 2.75, hy: 0.5, hz: 0.16, isWaistHigh: true });
+      registerStaticCollider({ cx: mx, cy: MEZZ_Y + 0.5, cz: mz + 2.22, hx: 2.75, hy: 0.5, hz: 0.16, isWaistHigh: true });
+      registerStaticCollider({ cx: mx + 2.62, cy: MEZZ_Y + 0.5, cz: mz, hx: 0.16, hy: 0.5, hz: 2.35, isWaistHigh: true });
+      registerStaticCollider({ cx: mx - 2.62, cy: MEZZ_Y + 0.5, cz: mz - 1.84, hx: 0.16, hy: 0.5, hz: 0.48, isWaistHigh: true });
+      registerStaticCollider({ cx: mx - 2.62, cy: MEZZ_Y + 0.5, cz: mz + 1.84, hx: 0.16, hy: 0.5, hz: 0.48, isWaistHigh: true });
 
       mezzanineRampProxyParts.push(
         makePositionedBox(5.4, 0.9, 0.22, mx, MEZZ_Y + 0.45, mz - 2.18),
@@ -1569,15 +1605,16 @@ export function buildWard5HospitalArena(
           makePositionedBox(0.2, ly, 0.2, mx + 1.32, ly * 0.5, lz),
           makePositionedBox(2.66, 0.18, 0.18, mx, ly - 0.3, lz)
         );
+        const trestleH = Math.max(0.3, ly - 0.35);
+        registerStaticCollider({ cx: mx - 1.32, cy: trestleH * 0.5, cz: lz, hx: 0.16, hy: trestleH * 0.5, hz: 0.16 });
+        registerStaticCollider({ cx: mx + 1.32, cy: trestleH * 0.5, cz: lz, hx: 0.16, hy: trestleH * 0.5, hz: 0.16 });
       }
 
-      // Sloped steel handrails & ramp side guard walls
-      const wallStart = footZ;
-      const wallEnd = topZ + 0.9; // Overlaps inset under-deck collider cleanly!
-      const wallLen = wallEnd - wallStart;
-      const wallCz = (wallStart + wallEnd) * 0.5;
+      // Sloped steel handrails & stepped waist-high vaultable ramp guardrails
+      const MEZZ_RAIL_STEPS = 8;
       for (const side of [-1, 1]) {
         const railX = mx + side * (MEZZ_RAMP_HALF_W + 0.06);
+        const colX = mx + side * (MEZZ_RAMP_HALF_W + 0.1);
         steelParts.push(
           makeSlopedRampZ(footZ, 0.14, topZ, MEZZ_Y + 0.14, railX, 0.12, 0.28),
           makeSlopedRampZ(footZ, 0.54, topZ, MEZZ_Y + 0.54, railX, 0.07, 0.07),
@@ -1590,13 +1627,46 @@ export function buildWard5HospitalArena(
           steelParts.push(makePositionedBox(0.09, 1.0, 0.09, railX, py + 0.5, pz));
         }
 
+        for (let s = 0; s < MEZZ_RAIL_STEPS; s++) {
+          const f0 = s / MEZZ_RAIL_STEPS;
+          const f1 = (s + 1) / MEZZ_RAIL_STEPS;
+          const sz0 = footZ + MEZZ_RAMP_RUN * f0;
+          const sz1 = footZ + MEZZ_RAMP_RUN * f1;
+          const segCz = (sz0 + sz1) * 0.5;
+          const segHz = Math.abs(sz1 - sz0) * 0.5 + 0.04;
+          const yLow = MEZZ_Y * f0;
+          const yMid = MEZZ_Y * ((f0 + f1) * 0.5);
+          const railBottom = Math.max(0, yLow - 0.05);
+          const railTop = yMid + 1.0;
+          registerStaticCollider({
+            cx: colX,
+            cy: (railBottom + railTop) * 0.5,
+            cz: segCz,
+            hx: 0.16,
+            hy: (railTop - railBottom) * 0.5,
+            hz: segHz,
+            isWaistHigh: true
+          });
+          if (yLow > 0.65) {
+            const skirtTop = yLow - 0.35;
+            registerStaticCollider({
+              cx: colX,
+              cy: skirtTop * 0.5,
+              cz: segCz,
+              hx: 0.16,
+              hy: skirtTop * 0.5,
+              hz: segHz
+            });
+          }
+        }
+        // Under-deck overlap seal (top at 3.10m -> below 3.80m mezzanine deck, zero snagging!)
         registerStaticCollider({
-          cx: mx + side * (MEZZ_RAMP_HALF_W + 0.1),
-          cy: 2.45,
-          cz: wallCz,
+          cx: colX,
+          cy: 1.55,
+          cz: topZ + 0.45,
           hx: 0.16,
-          hy: 2.45,
-          hz: wallLen * 0.5
+          hy: 1.55,
+          hz: 0.45
         });
         mezzanineRampProxyParts.push(
           makeSlopedRampZ(footZ, 0.9, topZ, MEZZ_Y + 0.9, mx + side * (MEZZ_RAMP_HALF_W + 0.08), 0.18, 1.1)
@@ -1608,12 +1678,12 @@ export function buildWard5HospitalArena(
       registerStaticCollider({ cx: mx - 2.32, cy: 1.55, cz: mz - 1.95, hx: 0.44, hy: 1.55, hz: 0.42 });
       registerStaticCollider({ cx: mx + 2.32, cy: 1.55, cz: mz - 1.95, hx: 0.44, hy: 1.55, hz: 0.42 });
 
-      // Upper deck parapet colliders (active strictly at y >= 3.8m)
-      registerStaticCollider({ cx: mx, cy: MEZZ_Y + 0.5, cz: mz + 2.22, hx: 2.75, hy: 0.5, hz: 0.16 });
-      registerStaticCollider({ cx: mx - 2.62, cy: MEZZ_Y + 0.5, cz: mz, hx: 0.16, hy: 0.5, hz: 2.35 });
-      registerStaticCollider({ cx: mx + 2.62, cy: MEZZ_Y + 0.5, cz: mz, hx: 0.16, hy: 0.5, hz: 2.35 });
-      registerStaticCollider({ cx: mx - 2.08, cy: MEZZ_Y + 0.5, cz: mz - 2.22, hx: 0.65, hy: 0.5, hz: 0.16 });
-      registerStaticCollider({ cx: mx + 2.08, cy: MEZZ_Y + 0.5, cz: mz - 2.22, hx: 0.65, hy: 0.5, hz: 0.16 });
+      // Upper deck parapet colliders (active at y >= 3.8m, waist-high so players can jump/vault over railings cleanly!)
+      registerStaticCollider({ cx: mx, cy: MEZZ_Y + 0.5, cz: mz + 2.22, hx: 2.75, hy: 0.5, hz: 0.16, isWaistHigh: true });
+      registerStaticCollider({ cx: mx - 2.62, cy: MEZZ_Y + 0.5, cz: mz, hx: 0.16, hy: 0.5, hz: 2.35, isWaistHigh: true });
+      registerStaticCollider({ cx: mx + 2.62, cy: MEZZ_Y + 0.5, cz: mz, hx: 0.16, hy: 0.5, hz: 2.35, isWaistHigh: true });
+      registerStaticCollider({ cx: mx - 2.08, cy: MEZZ_Y + 0.5, cz: mz - 2.22, hx: 0.65, hy: 0.5, hz: 0.16, isWaistHigh: true });
+      registerStaticCollider({ cx: mx + 2.08, cy: MEZZ_Y + 0.5, cz: mz - 2.22, hx: 0.65, hy: 0.5, hz: 0.16, isWaistHigh: true });
 
       mezzanineRampProxyParts.push(
         makePositionedBox(5.4, 0.9, 0.22, mx, MEZZ_Y + 0.45, mz + 2.18),
@@ -2192,6 +2262,7 @@ export function buildWard5HospitalArena(
     makePositionedCylinder(0.13, 0.2, 7.7, 8, 32, 3.85, -12),
     makePositionedBox(1.7, 0.2, 0.3, 32, 7.68, -12)
   );
+  registerStaticCollider({ cx: 32, cy: 3.85, cz: -12, hx: 0.26, hy: 3.85, hz: 0.26 });
 
   const HELIPAD_HALO_OFFSET = 0; // 8 slots [0..7]
   const LAMP_HALO_OFFSET = helipadHaloPositions.length; // 5 slots [8..12]

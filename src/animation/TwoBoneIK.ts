@@ -291,27 +291,29 @@ export function solveGroundFootIK(
     _footPosR.setFromMatrixPosition(rightFoot.matrixWorld);
   }
 
-  // Forward & right vectors of actor root for natural knee poles (knees always bend forward!)
+  // Forward & right vectors of actor root for natural knee poles (Three.js +Z fwd, +Y up => RIGHT is -X!)
   const yaw = root.rotation.y;
   _fwdW.set(Math.sin(yaw), 0, Math.cos(yaw));
-  _rightW.set(Math.cos(yaw), 0, -Math.sin(yaw));
+  _rightW.set(-Math.cos(yaw), 0, Math.sin(yaw));
 
-  // Target ankle heights: when planted, lock to ground + ankleRestHeightY; when swinging, preserve lift above local ground
+  // Target ankle heights: on slopes/steps adapt cleanly to groundL/R; on flat floors ONLY prevent subterranean
+  // sink (sinkFix > 0.004) so crouched ball-of-foot raised trailing heels stay crisp & natural!
   const animLiftL = Math.max(0, _footPosL.y - (rootGroundY + pelvisDropWorld + ankleRestHeightY));
   const animLiftR = Math.max(0, _footPosR.y - (rootGroundY + pelvisDropWorld + ankleRestHeightY));
 
-  const targetYL = Math.max(
-    minAllowedAnkleL,
-    groundL + ankleRestHeightY + animLiftL * (1 - leftPlantWeight * 0.85) + sinkFixL * 0.0
-  );
-  const targetYR = Math.max(
-    minAllowedAnkleR,
-    groundR + ankleRestHeightY + animLiftR * (1 - rightPlantWeight * 0.85) + sinkFixR * 0.0
-  );
+  const onSlopeL = Math.abs(rawDeltaL) > 0.015;
+  const onSlopeR = Math.abs(rawDeltaR) > 0.015;
 
-  // Only invoke leg IK if slope or sink correction is meaningful (> 4 mm)
-  const needL = Math.abs(targetYL - _footPosL.y) > 0.004 || sinkFixL > 0.004 || Math.abs(rawDeltaL) > 0.015;
-  const needR = Math.abs(targetYR - _footPosR.y) > 0.004 || sinkFixR > 0.004 || Math.abs(rawDeltaR) > 0.015;
+  const targetYL = onSlopeL
+    ? Math.max(minAllowedAnkleL, groundL + ankleRestHeightY + animLiftL * (1 - leftPlantWeight * 0.85))
+    : minAllowedAnkleL;
+  const targetYR = onSlopeR
+    ? Math.max(minAllowedAnkleR, groundR + ankleRestHeightY + animLiftR * (1 - rightPlantWeight * 0.85))
+    : minAllowedAnkleR;
+
+  // Invoke leg IK ONLY when sinking below floor OR adapting to a real slope/step (never flatten raised crouch heels!)
+  const needL = sinkFixL > 0.004 || (onSlopeL && Math.abs(targetYL - _footPosL.y) > 0.004);
+  const needR = sinkFixR > 0.004 || (onSlopeR && Math.abs(targetYR - _footPosR.y) > 0.004);
 
   if (needL) {
     const wL = overallWeight * THREE.MathUtils.clamp(0.45 + leftPlantWeight * 0.55, 0, 1);

@@ -483,7 +483,7 @@ export class PhysicsWorld {
 
         if (distSq >= rSq) continue;
 
-        if (canVaultWaistHigh && b.isWaistHigh) {
+        if (canVaultWaistHigh && b.isWaistHigh && b.cy + b.hy - py <= 1.38) {
           if (pass === 0 && outVaultInfo) {
             const baseY = b.cy - b.hy;
             const topY = b.cy + b.hy;
@@ -749,8 +749,8 @@ export class PhysicsWorld {
     pos: THREE.Vector3,
     dirX: number,
     dirZ: number,
-    checkDist = 0.62,
-    radius = 0.42
+    checkDist = 0.82,
+    radius = 0.44
   ): boolean {
     const len = Math.hypot(dirX, dirZ);
     if (len < 1e-4) return false;
@@ -764,7 +764,10 @@ export class PhysicsWorld {
     for (let i = 0; i < boxes.length; i++) {
       const b = boxes[i];
       if (b.disabled || !b.isWaistHigh) continue;
-      if (py > b.cy + b.hy + 0.1 || py + 1.4 < b.cy - b.hy) continue;
+      const topY = b.cy + b.hy;
+      const baseY = b.cy - b.hy;
+      // Only vault railings/barriers whose top sits cleanly within jump/vault reach of the player's current elevation
+      if (py > topY + 0.14 || py + 1.45 < baseY || topY - py > 1.38) continue;
       const relX = nx - b.cx;
       const relZ = nz - b.cz;
       if (Math.abs(relX) > b._broadHx + radius || Math.abs(relZ) > b._broadHz + radius) continue;

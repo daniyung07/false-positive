@@ -2628,9 +2628,9 @@ export class AssetLoader {
       hit_react: pick('HitReact')
     };
 
-    // Stop legacy single-track actions so LayeredAnimController owns the mixer weights cleanly
+    // Stop legacy single-track actions so LayeredAnimController owns the mixer weights exclusively
     actor.mixer.stopAllAction();
-    const ctrl = new LayeredAnimController(actor.mixer, lowerClips, upperClips);
+    const ctrl = new LayeredAnimController(actor.mixer, lowerClips, upperClips, Object.values(actor.actions));
     actor.layeredAnim = ctrl;
     return ctrl;
   }
@@ -4137,6 +4137,7 @@ export class AssetLoader {
       actor.spineBone &&
       isCrouching &&
       slideBlend < 0.2 &&
+      !actor.layeredAnim &&
       actor.currentActionName !== 'crouch' &&
       actor.currentActionName !== 'crouch_idle'
     ) {

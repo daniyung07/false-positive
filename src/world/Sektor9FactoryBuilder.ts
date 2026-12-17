@@ -1179,52 +1179,89 @@ export function buildSektor9FactoryArena(
       for (let px = -25; px <= 21; px += 4.6) {
         steelParts.push(makePositionedBox(0.1, 1.02, 0.1, px, CATWALK_Y + 0.51, rz));
       }
-      // Upper-level guardrail collider (active only at catwalk height y >= 3.35, clear for ground actors!)
+      // Upper-level guardrail collider (active at catwalk height y >= 3.35, waist-high so players can jump/vault over cleanly!)
       registerStaticCollider({
         cx: -2,
         cy: CATWALK_Y + 0.55,
         cz: rz,
         hx: 24.0,
         hy: 0.55,
-        hz: 0.24
+        hz: 0.24,
+        isWaistHigh: true
       });
       catwalkRailProxyParts.push(makePositionedBox(48.0, 0.45, 0.18, -2, CATWALK_Y + 0.24, rz));
     }
 
-    // 4e. Ramp side guard walls along z = cz ± 2.55 (full height y = 0..4.5 -> prevents stepping off ramp sides!)
-    for (const [rxStart, rxEnd] of [[-36.8, -25.0], [21.0, 32.8]]) {
-      const rLen = rxEnd - rxStart;
-      const rCx = (rxStart + rxEnd) * 0.5;
+    // 4e. Ramp side guardrails along z = cz ± 2.55 (stepped waist-high vaultable rails + under-ramp solid skirts!)
+    const CATWALK_RAIL_STEPS = 8;
+    for (const isWestRamp of [true, false]) {
+      const rampFootX = isWestRamp ? -37.0 : 33.0;
+      const rampTopX = isWestRamp ? -26.0 : 22.0;
+      const sealX0 = isWestRamp ? -26.0 : 21.0;
+      const sealX1 = isWestRamp ? -25.0 : 22.0;
       for (const side of [-1, 1]) {
         const wallZ = cz + side * 2.58;
         // Visual solid sloped stringer beam + steel rail posts
         steelParts.push(
           makeSlopedRampX(
-            rxStart < 0 ? -37 : 22,
-            rxStart < 0 ? 1.0 : CATWALK_Y + 1.0,
-            rxStart < 0 ? -26 : 33,
-            rxStart < 0 ? CATWALK_Y + 1.0 : 1.0,
+            isWestRamp ? -37 : 22,
+            isWestRamp ? 1.0 : CATWALK_Y + 1.0,
+            isWestRamp ? -26 : 33,
+            isWestRamp ? CATWALK_Y + 1.0 : 1.0,
             wallZ,
             0.16,
             1.05
           )
         );
-        // Solid guard collider overlapping cleanly with plinth ends so ZERO side leaks exist!
+        // Stepped waist-high ramp rail colliders (vaultable/jumpable along the ramp) + under-ramp solid skirts
+        for (let s = 0; s < CATWALK_RAIL_STEPS; s++) {
+          const f0 = s / CATWALK_RAIL_STEPS;
+          const f1 = (s + 1) / CATWALK_RAIL_STEPS;
+          const sx0 = rampFootX + (rampTopX - rampFootX) * f0;
+          const sx1 = rampFootX + (rampTopX - rampFootX) * f1;
+          const segCx = (sx0 + sx1) * 0.5;
+          const segHx = Math.abs(sx1 - sx0) * 0.5 + 0.04;
+          const yLow = CATWALK_Y * f0;
+          const yMid = CATWALK_Y * ((f0 + f1) * 0.5);
+          const railBottom = Math.max(0, yLow - 0.05);
+          const railTop = yMid + 1.02;
+          registerStaticCollider({
+            cx: segCx,
+            cy: (railBottom + railTop) * 0.5,
+            cz: wallZ,
+            hx: segHx,
+            hy: (railTop - railBottom) * 0.5,
+            hz: 0.18,
+            isWaistHigh: true
+          });
+          if (yLow > 0.65) {
+            const skirtTop = yLow - 0.35;
+            registerStaticCollider({
+              cx: segCx,
+              cy: skirtTop * 0.5,
+              cz: wallZ,
+              hx: segHx,
+              hy: skirtTop * 0.5,
+              hz: 0.18
+            });
+          }
+        }
+        // Under-plinth overlap seal (top at y = 2.8m -> below 3.4m catwalk deck, zero snagging!)
         registerStaticCollider({
-          cx: rCx,
-          cy: 2.25,
+          cx: (sealX0 + sealX1) * 0.5,
+          cy: 1.4,
           cz: wallZ,
-          hx: rLen * 0.5,
-          hy: 2.25,
+          hx: (sealX1 - sealX0) * 0.5,
+          hy: 1.4,
           hz: 0.18
         });
         // Sloped BVH & NavMesh handrail proxy matching visual height so shots clear the ramp guardrail cleanly!
         catwalkRailProxyParts.push(
           makeSlopedRampX(
-            rxStart < 0 ? -37 : 22,
-            rxStart < 0 ? 1.0 : CATWALK_Y + 1.0,
-            rxStart < 0 ? -26 : 33,
-            rxStart < 0 ? CATWALK_Y + 1.0 : 1.0,
+            isWestRamp ? -37 : 22,
+            isWestRamp ? 1.0 : CATWALK_Y + 1.0,
+            isWestRamp ? -26 : 33,
+            isWestRamp ? CATWALK_Y + 1.0 : 1.0,
             wallZ,
             0.22,
             1.08
@@ -1570,6 +1607,8 @@ export function buildSektor9FactoryArena(
     makePositionedCylinder(0.09, 0.09, 1.05, 8, 66.85, 0.525, -1.05), // Yellow safety bollards flanking centered door
     makePositionedCylinder(0.09, 0.09, 1.05, 8, 66.85, 0.525, 1.05)
   );
+  registerStaticCollider({ cx: 66.85, cy: 0.525, cz: -1.05, hx: 0.16, hy: 0.525, hz: 0.16, isWaistHigh: true });
+  registerStaticCollider({ cx: 66.85, cy: 0.525, cz: 1.05, hx: 0.16, hy: 0.525, hz: 0.16, isWaistHigh: true });
 
   // =========================================================================
   // 8. INSTANCED SHIPPING CONTAINERS (4 corrugated ISO containers in Loading Bay & Crane Yard, 1 DC!)
@@ -1970,6 +2009,7 @@ export function buildSektor9FactoryArena(
         makePositionedCylinder(0.14, 0.22, ls.y + 0.1, 8, ls.x, ls.y * 0.5, ls.z),
         makePositionedBox(1.8, 0.22, 0.34, ls.x, ls.y + 0.1, ls.z)
       );
+      registerStaticCollider({ cx: ls.x, cy: ls.y * 0.5, cz: ls.z, hx: 0.26, hy: ls.y * 0.5, hz: 0.26 });
     } else {
       steelParts.push(makePositionedBox(1.85, 0.24, 0.55, ls.x, ls.y + 0.16, ls.z));
     }

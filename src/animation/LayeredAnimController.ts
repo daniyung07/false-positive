@@ -154,11 +154,13 @@ export class LayeredAnimController {
     'death'
   ];
 
+  private readonly legacyActions: THREE.AnimationAction[] = [];
+
   constructor(
     mixer: THREE.AnimationMixer,
     clips: Partial<Record<LowerLocoSlot, THREE.AnimationClip>>,
     upperClips: Partial<Record<Exclude<UpperActionSlot, 'none'>, THREE.AnimationClip>>,
-    upperBaseClips?: Partial<Record<LowerLocoSlot, THREE.AnimationClip>>
+    legacyActions?: THREE.AnimationAction[]
   ) {
     this.mixer = mixer;
 
@@ -207,7 +209,7 @@ export class LayeredAnimController {
     ];
     for (let i = 0; i < upperKeys.length; i++) {
       const k = upperKeys[i];
-      const src = upperClips[k] ?? (upperBaseClips ? undefined : undefined);
+      const src = upperClips[k];
       if (!src) continue;
       const split = getOrSplitHumanClip(src);
       if (split.upper.tracks.length === 0) continue;
@@ -219,6 +221,27 @@ export class LayeredAnimController {
       act.setEffectiveWeight(0);
       act.play();
       this.upperActions[k] = act;
+    }
+
+    // Track any legacy actor.actions NOT owned by this controller so cutscenes or reset() can NEVER leak a ghost action!
+    if (legacyActions && legacyActions.length > 0) {
+      const owned = new Set<THREE.AnimationAction>();
+      for (let i = 0; i < this.lowerSlots.length; i++) {
+        const a = this.lowerActions[this.lowerSlots[i]];
+        if (a) owned.add(a);
+      }
+      for (let i = 0; i < upperKeys.length; i++) {
+        const a = this.upperActions[upperKeys[i]];
+        if (a) owned.add(a);
+      }
+      for (let i = 0; i < legacyActions.length; i++) {
+        const leg = legacyActions[i];
+        if (leg && !owned.has(leg) && !this.legacyActions.includes(leg)) {
+          leg.stop();
+          leg.setEffectiveWeight(0);
+          this.legacyActions.push(leg);
+        }
+      }
     }
 
     // Also keep a reference to split lower clips for any slot where we need to lower upper-body bleed:
@@ -309,6 +332,15 @@ export class LayeredAnimController {
     isVaulting: boolean
   ): void {
     const safeDt = Math.min(0.05, Math.max(0.0001, dt));
+
+    // Guarantee exclusive mixer ownership: silence any legacy actor.actions started externally (e.g. cutscenes/reset)
+    for (let i = 0; i < this.legacyActions.length; i++) {
+      const leg = this.legacyActions[i];
+      if (leg.isRunning() || leg.getEffectiveWeight() > 0) {
+        leg.stop();
+        leg.setEffectiveWeight(0);
+      }
+    }
 
     // Reset target lower weights
     for (let i = 0; i < this.lowerSlots.length; i++) {
