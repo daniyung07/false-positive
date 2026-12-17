@@ -1,0 +1,112 @@
+{
+  "version": 2,
+  "clipRefHipsY": 1.03,
+  "fps": 30,
+  "families": {
+    "rifle_2h": {
+      "hand": "right",
+      "pos": [
+        0.0023,
+        0.1291,
+        0.0319
+      ],
+      "quat": [
+        -0.45124,
+        -0.61788,
+        -0.34384,
+        0.54441
+      ],
+      "muzzleLocalPos": [
+        -0.0,
+        0.092,
+        0.62
+      ],
+      "foregripLocalPos": [
+        -0.0,
+        0.005,
+        0.325
+      ],
+      "ejectionPortLocalPos": [
+        -0.028,
+        0.072,
+        0.085
+      ]
+    },
+    "bow_2h": {
+      "hand": "left",
+      "pos": [
+        -0.048,
+        0.112,
+        0.024
+      ],
+      "quat": [
+        -0.5,
+        0.5,
+        0.5,
+        0.5
+      ],
+      "muzzleLocalPos": [
+        -0.012,
+        0.062,
+        0.34
+      ],
+      "bowStringNockLocalPos": [
+        -0.01,
+        0.062,
+        -0.56
+      ]
+    }
+  },
+  "characters": {
+    "marcus": {
+      "heightM": 1.852,
+      "hipsY": 0.9653,
+      "modelScale": 1.0
+    },
+    "marcus_meshy_swat.glb": {
+      "heightM": 1.852,
+      "hipsY": 0.9653,
+      "modelScale": 1.0
+    },
+    "leo": {
+      "heightM": 1.82,
+      "hipsY": 0.9757,
+      "modelScale": 1.0
+    },
+    "leo_scout.glb": {
+      "heightM": 1.82,
+      "hipsY": 0.9757,
+      "modelScale": 1.0
+    },
+    "elena": {
+      "heightM": 1.74,
+      "hipsY": 1.021,
+      "modelScale": 1.0
+    },
+    "elena_breacher.glb": {
+      "heightM": 1.74,
+      "hipsY": 1.021,
+      "modelScale": 1.0
+    },
+    "talia": {
+      "heightM": 1.68,
+      "hipsY": 0.9091,
+      "modelScale": 1.0
+    },
+    "talia_hazmat.glb": {
+      "heightM": 1.68,
+      "hipsY": 0.9091,
+      "modelScale": 1.0
+    },
+    "vance": {
+      "heightM": 1.88,
+      "hipsY": 1.0052,
+      "modelScale": 1.0
+    },
+    "warden_vanguard.glb": {
+      "heightM": 1.88,
+      "hipsY": 1.0052,
+      "modelScale": 1.0
+    }
+  }
+}

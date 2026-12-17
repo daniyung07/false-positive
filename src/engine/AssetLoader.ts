@@ -8,10 +8,13 @@ import type { WeaponId } from '../config/weapons';
 import type { SurvivorProfile } from '../config/characters';
 import type { HumanSpec, ZombieSpec } from '../config/enemies';
 import { detectMobileDevice } from '../config/thermalPresets';
+import { solveGroundFootIK, solveTwoBoneIK, type FootIKOutput } from '../animation/TwoBoneIK';
+import { LayeredAnimController, type LowerLocoSlot, type UpperActionSlot } from '../animation/LayeredAnimController';
 
-export type WorldWeaponModelId = WeaponId | 'remington_700';
+export type WorldWeaponModelId = WeaponId | 'remington_700' | 'trauma_injector';
 export type HitFlashVariant = 'crimson' | 'acid' | 'spark';
 export type ActorArchetype = 'human' | 'zombie' | 'mutant';
+export type WeaponGripFamily = 'rifle_2h' | 'shotgun_2h' | 'smg_2h' | 'bow_2h' | 'pistol_2h' | 'melee_crowbar' | 'shield_1h';
 export type ActorActionName =
   | 'idle'
   | 'walk'
@@ -26,6 +29,25 @@ export type ActorActionName =
   | 'death';
 
 export const SHARED_ANIM_PACK_URL = 'assets/models/mixamo_anims_shared.glb';
+export const AAA_ANIM_PACK_URL = 'assets/models/anims_aaa_v2.glb';
+export const WEAPON_SOCKETS_URL = 'assets/models/weapon_sockets.json';
+
+export interface WeaponSocketManifest {
+  version?: number;
+  families?: Record<
+    string,
+    {
+      hand?: 'right' | 'left';
+      pos?: [number, number, number];
+      quat?: [number, number, number, number];
+      foregripLocalPos?: [number, number, number];
+      ejectionPortLocalPos?: [number, number, number];
+      muzzleLocalPos?: [number, number, number];
+      bowStringNockLocalPos?: [number, number, number];
+    }
+  >;
+  characters?: Record<string, { heightM?: number; hipsY?: number; modelScale?: number }>;
+}
 
 /** Reference standing Hips.y (meters) of the unified Leeoo Mixamo animation donor rig */
 const CLIP_REF_HIPS_Y = 1.03;
@@ -33,11 +55,13 @@ const CLIP_REF_HIPS_Y = 1.03;
 /** Calibrated ground Y offsets (in unscaled model meters) after Hips-proportional scaling */
 const MODEL_GROUND_OFFSETS: Record<string, number> = {
   'marcus_swat.glb': 0.0,
+  'marcus_meshy_swat.glb': 0.0,
   'elena_breacher.glb': 0.0,
   'leo_scout.glb': 0.0,
   'talia_hazmat.glb': 0.0,
   'jax_eod.glb': 0.0,
-  'warden_vanguard.glb': -0.015,
+  'clara_catalyst.glb': 0.0,
+  'warden_vanguard.glb': 0.0,
   'zombie_shambler.glb': 0.0,
   'zombie_sprinter.glb': 0.0,
   'zombie_spitter.glb': 0.0,
@@ -50,8 +74,12 @@ const MODEL_GROUND_OFFSETS: Record<string, number> = {
 const FIREARM_SOCKET_POS = new THREE.Vector3(0.048, 0.124, 0.014);
 const FIREARM_SOCKET_ROT = new THREE.Euler(-1.44, -0.04, -1.62, 'XYZ');
 
-/** Clean 1:1 world-meter RightHand socket offset for suppressed Glock-17 (keeps grip in right palm & away from suppressor) */
+/** Clean 1:1 world-meter RightHand socket offset for pistols (Glock-17 / 9mm Tactical) */
 const GLOCK_SOCKET_POS = new THREE.Vector3(0.048, 0.072, 0.008);
+
+/** Clean 1:1 world-meter RightHand palm grip offset for Clara's Barbed-Wire Crowbar */
+const CROWBAR_SOCKET_POS = new THREE.Vector3(0.036, 0.088, 0.012);
+const CROWBAR_SOCKET_ROT = new THREE.Euler(-1.12, -0.06, -1.62, 'XYZ');
 
 /** Right firing-notch pistol offset for Ballistic Shield Enforcer (clears shield edge & viewport glass cleanly) */
 const SHIELD_GLOCK_SOCKET_POS = new THREE.Vector3(0.075, 0.125, 0.019);
@@ -59,6 +87,16 @@ const SHIELD_GLOCK_SOCKET_ROT = new THREE.Euler(-1.127, 0.104, -1.742, 'XYZ');
 
 /** Meter-scale LeftHand palm grip offset for Leo's Compound Bow (upright alignment solved dynamically in actor space) */
 const BOW_GRIP_LOCAL_POS = new THREE.Vector3(0.014, 0.072, 0.018);
+
+// Zero-alloc scratch vectors for Analytical 2-Bone Off-Hand Weapon IK inside applyTacticalAimPose
+const _ikTargetW = new THREE.Vector3();
+const _ikPoleW = new THREE.Vector3();
+const _ikRootFwd = new THREE.Vector3();
+const _ikRootRight = new THREE.Vector3();
+const _ikRootUp = new THREE.Vector3(0, 1, 0);
+const _ikShoulderW = new THREE.Vector3();
+const _ikRecoilQ = new THREE.Quaternion();
+const _ikRecoilEuler = new THREE.Euler(0, 0, 0, 'XYZ');
 
 export interface TacticalLocomotionPose {
   /** Smooth 0..1 grounded low combat slide blend */
@@ -71,6 +109,52 @@ export interface TacticalLocomotionPose {
   verticalVel?: number;
   /** Lower-body strafe hip yaw twist in radians (clamped strictly to [-0.733, +0.733] = ±42 deg) */
   strafeHipYaw?: number;
+  /** Smooth 0..1 tactical sprint forward athletic lean blend (Pose 03) */
+  sprintLeanBlend?: number;
+  /** 0..1 evasive 360-deg shoulder dodge roll progress (Pose 06) */
+  dodgeRollProgress?: number;
+  /** Dodge roll lateral sign (-1 left, 0 forward/back, +1 right) */
+  dodgeRollDirX?: number;
+  /** 0..1 one-handed barrier vault progress (Pose 07) */
+  vaultProgress?: number;
+  /** Smooth 0..1 take-cover / wall-brace blend (Pose 08) */
+  coverBlend?: number;
+  /** Cover wall-lean peek direction (-1 left, 0 centered, +1 right) */
+  coverPeekDir?: number;
+  /** 0..1 heavy two-handed overhead smash progress (Pose 10) */
+  heavySmashProgress?: number;
+  /** Smooth 0..1 belly-flat prone crawl stance blend (Pose 12) */
+  proneBlend?: number;
+  /** Continuous crawl alternation phase in radians when moving prone */
+  proneCrawlPhase?: number;
+  /** 0..1 kneeling field auto-injector heal progress */
+  healProgress?: number;
+  /** True when wielding a one-handed melee weapon (e.g. barbed_crowbar) */
+  isMeleeWeapon?: boolean;
+  /** True when actively aiming/firing in combat */
+  isAiming?: boolean;
+  /** Signed RunStop lean-back deceleration pitch (rad, negative = leaning back against momentum) */
+  runStopLeanPitch?: number;
+  /** Pelvis drop in meters during hard sprint RunStop brace */
+  runStopPelvisDrop?: number;
+  /** Turn-in-Place upper-body yaw twist (rad) while boots stay planted */
+  turnInPlaceYaw?: number;
+  /** High-speed curved sprint lateral banking roll (rad) */
+  bankRollRad?: number;
+  /** Critically damped landing knee/pelvis compression drop (meters, negative = dip down) */
+  landingDropY?: number;
+  /** Directional hit-flinch pitch impulse (rad) for Purge troopers & player stagger */
+  hitFlinchPitch?: number;
+  /** Directional hit-flinch yaw impulse (rad) */
+  hitFlinchYaw?: number;
+  /** 3rd-person damped weapon socket rearward recoil kick (meters) */
+  weaponKickZ?: number;
+  /** 3rd-person damped weapon muzzle climb kick (rad) */
+  weaponKickPitch?: number;
+  /** Off-hand 2-bone IK lock weight [0..1] (smoothly 0 during reload mag-pull / melee) */
+  offHandIKWeight?: number;
+  /** Compound bow draw tension [0..1] for RightHand bowstring nock IK */
+  bowDrawWeight?: number;
 }
 
 export interface PreAimQuatCache {
@@ -79,6 +163,7 @@ export interface PreAimQuatCache {
   spineRoot: THREE.Quaternion;
   spine: THREE.Quaternion;
   spine2: THREE.Quaternion;
+  neck: THREE.Quaternion;
   head: THREE.Quaternion;
   leftShoulder: THREE.Quaternion;
   leftArm: THREE.Quaternion;
@@ -91,9 +176,11 @@ export interface PreAimQuatCache {
   leftUpLeg: THREE.Quaternion;
   leftLeg: THREE.Quaternion;
   leftFoot: THREE.Quaternion;
+  leftToe: THREE.Quaternion;
   rightUpLeg: THREE.Quaternion;
   rightLeg: THREE.Quaternion;
   rightFoot: THREE.Quaternion;
+  rightToe: THREE.Quaternion;
 }
 
 export interface PreZombieQuatCache {
@@ -126,6 +213,8 @@ export interface RiggedActorInstance {
   model: THREE.Object3D;
   mixer: THREE.AnimationMixer;
   actions: Record<string, THREE.AnimationAction>;
+  /** Optional AAA Upper/Lower layered animation controller (eliminates statue ice-skating & 80ms snaps). */
+  layeredAnim?: LayeredAnimController;
   /** Direct action handles preserved for backward compatibility */
   idleAction: THREE.AnimationAction | null;
   walkAction: THREE.AnimationAction | null;
@@ -141,10 +230,12 @@ export interface RiggedActorInstance {
     name: ActorActionName | string,
     fadeSec?: number,
     loopOnce?: boolean,
-    forceInterrupt?: boolean
+    forceInterrupt?: boolean,
+    initialPhase?: number
   ) => boolean;
   weaponSocket: THREE.Group | null;
   hipsBone: THREE.Bone | null;
+  neckBone: THREE.Bone | null;
   headBone: THREE.Bone | null;
   spineRootBone: THREE.Bone | null;
   spineBone: THREE.Bone | null;
@@ -160,10 +251,19 @@ export interface RiggedActorInstance {
   leftUpLegBone: THREE.Bone | null;
   leftLegBone: THREE.Bone | null;
   leftFootBone: THREE.Bone | null;
+  leftToeBone: THREE.Bone | null;
   rightUpLegBone: THREE.Bone | null;
   rightLegBone: THREE.Bone | null;
   rightFootBone: THREE.Bone | null;
+  rightToeBone: THREE.Bone | null;
   restHipsY: number;
+  /** Measured rest-pose ankle joint height above ground (world meters) for exact Foot IK. */
+  ankleRestHeightY: number;
+  /** Optional detached secondary-spring kit prop (whip antenna / IV pack / quiver) for dynamic motion. */
+  kitDangleNode?: THREE.Object3D;
+  kitDangleRestRot?: THREE.Euler;
+  /** Cached bone name set for runtime layered clip binding on weapon family swaps. */
+  boneNames?: Set<string>;
   meshes: THREE.SkinnedMesh[];
   /** Per-instance owned materials (empty when sharing archetype materials to avoid cross-instance mutation). */
   materials: THREE.Material[];
@@ -209,6 +309,7 @@ export function restorePreAimPose(rig: RiggedActorInstance | null | undefined): 
   if (rig.spineRootBone) rig.spineRootBone.quaternion.copy(q.spineRoot);
   if (rig.spineBone) rig.spineBone.quaternion.copy(q.spine);
   if (rig.spine2Bone) rig.spine2Bone.quaternion.copy(q.spine2);
+  if (rig.neckBone) rig.neckBone.quaternion.copy(q.neck);
   if (rig.headBone) rig.headBone.quaternion.copy(q.head);
   if (rig.leftShoulderBone) rig.leftShoulderBone.quaternion.copy(q.leftShoulder);
   if (rig.leftArmBone) rig.leftArmBone.quaternion.copy(q.leftArm);
@@ -221,9 +322,11 @@ export function restorePreAimPose(rig: RiggedActorInstance | null | undefined): 
   if (rig.leftUpLegBone) rig.leftUpLegBone.quaternion.copy(q.leftUpLeg);
   if (rig.leftLegBone) rig.leftLegBone.quaternion.copy(q.leftLeg);
   if (rig.leftFootBone) rig.leftFootBone.quaternion.copy(q.leftFoot);
+  if (rig.leftToeBone) rig.leftToeBone.quaternion.copy(q.leftToe);
   if (rig.rightUpLegBone) rig.rightUpLegBone.quaternion.copy(q.rightUpLeg);
   if (rig.rightLegBone) rig.rightLegBone.quaternion.copy(q.rightLeg);
   if (rig.rightFootBone) rig.rightFootBone.quaternion.copy(q.rightFoot);
+  if (rig.rightToeBone) rig.rightToeBone.quaternion.copy(q.rightToe);
   rig._aimPoseApplied = false;
 }
 
@@ -273,17 +376,17 @@ interface TacticalArmorPalette {
   plateBoost: number;
 }
 
-/** Dark Aegis Commander armor bake specifically for Commander Vance ("The Warden") on Vanguard's armor atlas */
+/** Grounded matte slate armor palette for Commander Damien Vance ("The Warden") */
 const WARDEN_ARMOR_PALETTE: TacticalArmorPalette = {
-  id: 'purge_warden_v2',
-  armorHex: 0x353c48,      // Dark obsidian-gunmetal ballistic plates (preserves full scratch/panel detail!)
-  undersuitHex: 0x161920,  // Matte black Kevlar honeycomb undersuit
-  accentHex: 0xe63518,     // Incandescent Directive-9 crimson armor trim
-  visorHex: 0xff3311,
-  visorEmissive: 2.2,
-  roughness: 0.64,
-  metalness: 0.3,
-  plateBoost: 1.18
+  id: 'purge_warden_v3',
+  armorHex: 0x2b3038,      // Matte slate command armor
+  undersuitHex: 0x16191f,  // Matte black Kevlar honeycomb undersuit
+  accentHex: 0x9e5426,     // Subtle burnt-orange / warm bronze seam trim
+  visorHex: 0x2b3038,
+  visorEmissive: 0.0,
+  roughness: 0.72,
+  metalness: 0.24,
+  plateBoost: 1.05
 };
 
 const _xfMat = new THREE.Matrix4();
@@ -315,6 +418,11 @@ const _actorRelParentQ = new THREE.Quaternion();
 const _actorRelInvQ = new THREE.Quaternion();
 const _poseDeltaQ = new THREE.Quaternion();
 const _poseEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const _boneWorldPos = new THREE.Vector3();
+const _childWorldPos = new THREE.Vector3();
+const _curBoneDir = new THREE.Vector3();
+const _targetBoneDir = new THREE.Vector3();
+const _rootInvWorldQ = new THREE.Quaternion();
 
 /**
  * Applies an actor-space rotation delta `actorDeltaQ` cleanly onto `bone` without allocating.
@@ -336,6 +444,41 @@ function applyActorSpaceBoneRot(
   root.getWorldQuaternion(_actorRootQ);
   bone.parent.getWorldQuaternion(_actorParentQ);
   _actorRelParentQ.copy(_actorRootQ).invert().multiply(_actorParentQ);
+  _actorRelInvQ.copy(_actorRelParentQ).invert();
+  bone.quaternion.premultiply(_actorRelParentQ).premultiply(_poseDeltaQ).premultiply(_actorRelInvQ);
+}
+
+/**
+ * Aims a limb segment (`bone -> childBone`) cleanly along `(tx, ty, tz)` in actor space (zero allocations).
+ */
+function setActorSpaceBoneTargetDir(
+  root: THREE.Object3D,
+  bone: THREE.Bone | null,
+  childBone: THREE.Bone | null,
+  tx: number,
+  ty: number,
+  tz: number,
+  blend = 1.0
+): void {
+  if (!bone || !bone.parent || !childBone) return;
+  root.updateWorldMatrix(false, true);
+  bone.getWorldPosition(_boneWorldPos);
+  childBone.getWorldPosition(_childWorldPos);
+  _curBoneDir.subVectors(_childWorldPos, _boneWorldPos);
+  if (_curBoneDir.lengthSq() < 1e-6) return;
+  root.getWorldQuaternion(_actorRootQ);
+  _rootInvWorldQ.copy(_actorRootQ).invert();
+  _curBoneDir.applyQuaternion(_rootInvWorldQ).normalize();
+  _targetBoneDir.set(tx, ty, tz);
+  if (_targetBoneDir.lengthSq() < 1e-6) return;
+  _targetBoneDir.normalize();
+  _poseDeltaQ.setFromUnitVectors(_curBoneDir, _targetBoneDir);
+  if (blend < 0.999) {
+    _actorParentQ.identity();
+    _poseDeltaQ.slerp(_actorParentQ, 1 - blend);
+  }
+  bone.parent.getWorldQuaternion(_actorParentQ);
+  _actorRelParentQ.copy(_rootInvWorldQ).multiply(_actorParentQ);
   _actorRelInvQ.copy(_actorRelParentQ).invert();
   bone.quaternion.premultiply(_actorRelParentQ).premultiply(_poseDeltaQ).premultiply(_actorRelInvQ);
 }
@@ -802,6 +945,7 @@ export class AssetLoader {
   private gltfCache = new Map<string, GLTF>();
   private gltfPending = new Map<string, Promise<GLTF>>();
   private gltfUrlByObj = new WeakMap<GLTF, string>();
+  private optionalMissingUrls = new Set<string>();
   private sharedAnimClips = new Map<string, THREE.AnimationClip>();
   private sharedAnimPromise: Promise<Map<string, THREE.AnimationClip>> | null = null;
   private adaptedClipCache = new Map<string, THREE.AnimationClip>();
@@ -825,6 +969,8 @@ export class AssetLoader {
   private sharedWeaponMat: THREE.MeshStandardMaterial;
   private sharedLaserGeom: THREE.CylinderGeometry;
   private sharedLaserMat: THREE.MeshBasicMaterial;
+  private weaponSocketManifest: WeaponSocketManifest | null = null;
+  private readonly _footIKOut: FootIKOutput = { pelvisOffsetY: 0, leftGroundY: 0, rightGroundY: 0 };
   private disposed = false;
 
   constructor(renderer: WebGPURenderer | THREE.WebGLRenderer) {
@@ -834,6 +980,7 @@ export class AssetLoader {
     this.texLoader = new THREE.TextureLoader();
     this.gltfLoader = new GLTFLoader();
     this.ktx2Loader = new KTX2Loader();
+    this.ktx2Loader.setTranscoderPath(this.resolveUrl('basis/'));
     try {
       this.ktx2Loader.detectSupport(renderer as unknown as THREE.WebGLRenderer);
     } catch {
@@ -847,11 +994,11 @@ export class AssetLoader {
     this.sharedWeaponMat = new THREE.MeshStandardMaterial({
       map: this.weaponSurfaceTex,
       normalMap: this.weaponNormalTex,
-      normalScale: new THREE.Vector2(0.38, 0.38),
+      normalScale: new THREE.Vector2(0.42, 0.42),
       color: 0xffffff,
       vertexColors: true,
-      roughness: 0.52,
-      metalness: 0.48
+      roughness: 0.44,
+      metalness: 0.62
     });
     this.sharedWeaponMat.userData.sharedMaterial = true;
 
@@ -873,7 +1020,8 @@ export class AssetLoader {
   }
 
   /**
-   * Loads and caches the 18-clip shared in-place Mixamo animation pack once for all 12 character rigs.
+   * Loads and caches the shared Mixamo animation pack PLUS the AAA v2 baked weapon-family pack (`anims_aaa_v2.glb`)
+   * and Blender-solved `weapon_sockets.json` manifest (gracefully falling back if v2 pack is absent).
    */
   public loadSharedAnimations(): Promise<Map<string, THREE.AnimationClip>> {
     if (this.sharedAnimPromise) return this.sharedAnimPromise;
@@ -888,16 +1036,43 @@ export class AssetLoader {
       } catch (err) {
         console.warn('[AssetLoader] Failed to load shared Mixamo animation pack:', err);
       }
+
+      // Opportunistically load baked 6-stage AAA weapon-family clips (`anims_aaa_v2.glb`)
+      try {
+        const aaaGltf = await this.gltfLoader.loadAsync(this.resolveUrl(AAA_ANIM_PACK_URL));
+        this.gltfCache.set(AAA_ANIM_PACK_URL, aaaGltf);
+        this.gltfUrlByObj.set(aaaGltf, AAA_ANIM_PACK_URL);
+        for (const clip of aaaGltf.animations) {
+          this.sharedAnimClips.set(clip.name, clip);
+        }
+      } catch {
+        // Optional v2 pack not yet present — shared Mixamo clips + runtime LayeredAnim/IK provide full coverage
+      }
+
+      // Opportunistically load Blender-solved weapon socket manifest
+      try {
+        const resp = await fetch(this.resolveUrl(WEAPON_SOCKETS_URL));
+        if (resp.ok) {
+          this.weaponSocketManifest = (await resp.json()) as WeaponSocketManifest;
+        }
+      } catch {
+        // Fallback to calibrated built-in socket constants
+      }
       return this.sharedAnimClips;
     })();
     return this.sharedAnimPromise;
   }
 
+  public getWeaponSocketManifest(): WeaponSocketManifest | null {
+    return this.weaponSocketManifest;
+  }
+
   /**
-   * Adapts a shared Mixamo AnimationClip ONCE per (modelFile, clipName):
-   * 1. Filters out bone tracks missing from the target skeleton (zero Three.js PropertyBinding warnings on 37-joint Mutant!).
-   * 2. Scales Hips vertical translation proportionally to `restHipsY / CLIP_REF_HIPS_Y` so every character (1.36m Eve -> 2.13m Maw)
-   *    keeps its feet planted cleanly on y = 0 during idle, locomotion, attacks, AND full-ground death collapse!
+   * Adapts a shared Mixamo / AAA v2 AnimationClip ONCE per (modelFile, clipName):
+   * 1. Matches exact bone names first, falling back to suffix-stripped Mixamo bone names (`mixamorig:X` <-> `mixamorigX`)
+   *    so colon-stripped GLBs never drop tracks or freeze in T-pose!
+   * 2. Filters out missing bones (zero Three.js PropertyBinding warnings on 37-joint Mutant!).
+   * 3. Scales Hips vertical translation proportionally to `restHipsY / CLIP_REF_HIPS_Y`.
    */
   private getOrAdaptSharedClip(
     modelKey: string,
@@ -913,6 +1088,13 @@ export class AssetLoader {
     const src = this.sharedAnimClips.get(clipName);
     if (!src) return null;
 
+    // Build suffix lookup map once per adaptation for colon-safe matching
+    const suffixMap = new Map<string, string>();
+    for (const bn of boneNames) {
+      const stripped = bn.replace(/^mixamorig:?/i, '');
+      suffixMap.set(stripped, bn);
+    }
+
     const cloned = src.clone();
     const ratio = THREE.MathUtils.clamp(restHipsY / CLIP_REF_HIPS_Y, 0.55, 1.45);
     const kept: THREE.KeyframeTrack[] = [];
@@ -921,9 +1103,22 @@ export class AssetLoader {
       const tr = cloned.tracks[i];
       const dotIdx = tr.name.indexOf('.');
       const nodeName = dotIdx >= 0 ? tr.name.slice(0, dotIdx) : tr.name;
-      if (!boneNames.has(nodeName)) continue;
+      const propPart = dotIdx >= 0 ? tr.name.slice(dotIdx) : '';
 
-      if (tr.name.endsWith('.position') && nodeName.toLowerCase().includes('hips')) {
+      let matchedBone: string | undefined;
+      if (boneNames.has(nodeName)) {
+        matchedBone = nodeName;
+      } else {
+        const stripped = nodeName.replace(/^mixamorig:?/i, '');
+        matchedBone = suffixMap.get(stripped);
+      }
+      if (!matchedBone) continue;
+
+      if (matchedBone !== nodeName) {
+        tr.name = `${matchedBone}${propPart}`;
+      }
+
+      if (propPart === '.position' && matchedBone.toLowerCase().includes('hips')) {
         const vals = tr.values;
         for (let k = 1; k < vals.length; k += 3) {
           vals[k] *= ratio;
@@ -1408,6 +1603,43 @@ export class AssetLoader {
     return tex;
   }
 
+  private getOrCreateCatalystArmbandTexture(): THREE.CanvasTexture | null {
+    const cacheKey = 'clara_catalyst_armband_v1';
+    const existing = this.tacticalTexCache.get(cacheKey);
+    if (existing) return existing;
+    if (typeof document === 'undefined') return null;
+
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+
+    // Weathered mustard-yellow cloth base
+    ctx.fillStyle = '#c8a32b';
+    ctx.fillRect(0, 0, c.width, c.height);
+    // Subtle stitched edge trim
+    ctx.fillStyle = '#8b6f17';
+    ctx.fillRect(0, 0, c.width, 6);
+    ctx.fillRect(0, c.height - 6, c.width, 6);
+    // Stenciled FALSE POSITIVE text repeated around armband
+    ctx.fillStyle = '#181c20';
+    ctx.font = 'bold 17px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('FALSE POSITIVE', 72, 33);
+    ctx.fillText('FALSE POSITIVE', 200, 33);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    this.tacticalTexCache.set(cacheKey, tex);
+    return tex;
+  }
+
   private getOrCreateArchetypeMaterial(
     origMat: THREE.MeshStandardMaterial,
     key: string,
@@ -1526,8 +1758,8 @@ export class AssetLoader {
   }
 
   /**
-   * Pulses Commander Vance's ("The Warden") recessed thermal vent core slats incandescent molten orange
-   * during his 2.6s overheating weakspot window.
+   * Pulses Commander Damien Vance's ("The Warden") recessed thermal vent core slats subtle warm bronze
+   * during his overheating weakspot window (strictly <= 0.15 emissiveIntensity, zero sci-fi neon!).
    */
   public setWardenVentOverheat(actor: RiggedActorInstance, overheating: boolean): void {
     const targetMesh = actor.ventCoreMesh ?? actor.ventMesh;
@@ -1535,13 +1767,13 @@ export class AssetLoader {
     const mat = targetMesh.material as THREE.MeshStandardMaterial;
     if (!mat || !mat.emissive) return;
     if (overheating) {
-      mat.color.setHex(0xff7722);
-      mat.emissive.setHex(0xff3b00);
-      mat.emissiveIntensity = 3.2;
+      mat.color.setHex(0xb8662a);
+      mat.emissive.setHex(0x9e4b16);
+      mat.emissiveIntensity = 0.15;
     } else {
-      mat.color.setHex(0x4a2216);
-      mat.emissive.setHex(0x8a1e08);
-      mat.emissiveIntensity = 0.65;
+      mat.color.setHex(0x5c3e26);
+      mat.emissive.setHex(0x6e421c);
+      mat.emissiveIntensity = 0.10;
     }
   }
 
@@ -1565,10 +1797,19 @@ export class AssetLoader {
     return `./${clean}`;
   }
 
+  private isStaticSetpieceGLB(relativePath: string): boolean {
+    return /(?:uh60_blackhawk|ward5_setpieces|sector7_car07|sektor9_coldvault)\.glb$/i.test(relativePath);
+  }
+
   public async loadGLTF(relativePath: string): Promise<GLTF> {
+    const isCharacterModel =
+      relativePath.includes('assets/models/') &&
+      !relativePath.endsWith('mixamo_anims_shared.glb') &&
+      !this.isStaticSetpieceGLB(relativePath);
+
     const cached = this.gltfCache.get(relativePath);
     if (cached) {
-      if (relativePath.includes('assets/models/') && !relativePath.endsWith('mixamo_anims_shared.glb')) {
+      if (isCharacterModel) {
         await this.loadSharedAnimations();
       }
       return cached;
@@ -1576,8 +1817,6 @@ export class AssetLoader {
 
     let pending = this.gltfPending.get(relativePath);
     if (!pending) {
-      const isCharacterModel =
-        relativePath.includes('assets/models/') && !relativePath.endsWith('mixamo_anims_shared.glb');
       pending = (async () => {
         const animPromise = isCharacterModel ? this.loadSharedAnimations() : Promise.resolve(this.sharedAnimClips);
         const [gltf] = await Promise.all([this.gltfLoader.loadAsync(this.resolveUrl(relativePath)), animPromise]);
@@ -1592,6 +1831,110 @@ export class AssetLoader {
       this.gltfPending.set(relativePath, pending);
     }
     return pending;
+  }
+
+  /**
+   * Non-throwing optional loader for static setpiece / vehicle GLBs (`uh60_blackhawk.glb`, etc.).
+   * Validates the binary `glTF` header so Vite's SPA HTML fallback never triggers parse errors.
+   */
+  public async tryLoadOptionalGLTF(relativePath: string): Promise<GLTF | null> {
+    const cached = this.gltfCache.get(relativePath);
+    if (cached) return cached;
+    if (this.optionalMissingUrls.has(relativePath) || typeof fetch !== 'function') return null;
+
+    try {
+      const resolvedUrl = this.resolveUrl(relativePath);
+      const res = await fetch(resolvedUrl);
+      if (!res.ok) {
+        this.optionalMissingUrls.add(relativePath);
+        return null;
+      }
+      const ctype = (res.headers.get('content-type') || '').toLowerCase();
+      if (ctype.includes('text/html')) {
+        this.optionalMissingUrls.add(relativePath);
+        return null;
+      }
+      const buf = await res.arrayBuffer();
+      if (buf.byteLength < 12) {
+        this.optionalMissingUrls.add(relativePath);
+        return null;
+      }
+      const magic = new DataView(buf).getUint32(0, true);
+      if (magic !== 0x46546c67) {
+        this.optionalMissingUrls.add(relativePath);
+        return null;
+      }
+      const basePath = resolvedUrl.slice(0, resolvedUrl.lastIndexOf('/') + 1);
+      const gltf = await new Promise<GLTF>((resolve, reject) => {
+        this.gltfLoader.parse(buf, basePath, resolve, reject);
+      });
+      gltf.scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.isMesh) {
+          if (mesh.geometry) mesh.geometry.userData.sharedGeometry = true;
+          if (mesh.material) {
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const m of mats) {
+              m.userData.sharedMaterial = true;
+            }
+          }
+        }
+      });
+      this.gltfCache.set(relativePath, gltf);
+      this.gltfUrlByObj.set(gltf, relativePath);
+      return gltf;
+    } catch {
+      this.optionalMissingUrls.add(relativePath);
+      return null;
+    }
+  }
+
+  public getCachedGLTF(relativePath: string): GLTF | null {
+    return this.gltfCache.get(relativePath) ?? null;
+  }
+
+  public instantiatePropFromCache(
+    relativePath: string,
+    nodeName?: string,
+    opts?: { castShadow?: boolean; receiveShadow?: boolean }
+  ): THREE.Object3D | null {
+    const gltf = this.gltfCache.get(relativePath);
+    if (!gltf) return null;
+    const src = nodeName ? gltf.scene.getObjectByName(nodeName) : gltf.scene;
+    if (!src) return null;
+    const cloned = src.clone(true);
+    const castShadow = opts?.castShadow ?? false;
+    const receiveShadow = opts?.receiveShadow ?? true;
+    cloned.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = castShadow;
+        mesh.receiveShadow = receiveShadow;
+        if (mesh.geometry) mesh.geometry.userData.sharedGeometry = true;
+        if (mesh.material) {
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (const m of mats) {
+            m.userData.sharedMaterial = true;
+          }
+        }
+      }
+    });
+    const wrapper = new THREE.Group();
+    wrapper.name = src.name || 'GLTFPropWrapper';
+    wrapper.add(cloned);
+    return wrapper;
+  }
+
+  public async preloadArenaSetpieces(arenaId: string): Promise<void> {
+    const paths = ['assets/models/uh60_blackhawk.glb'];
+    if (arenaId === 'ward5') {
+      paths.push('assets/models/ward5_setpieces.glb');
+    } else if (arenaId === 'sector7') {
+      paths.push('assets/models/sector7_car07.glb');
+    } else if (arenaId === 'sektor9') {
+      paths.push('assets/models/sektor9_coldvault.glb');
+    }
+    await Promise.all(paths.map((p) => this.tryLoadOptionalGLTF(p)));
   }
 
   public loadPBRSet(name: string, repeatX = 1, repeatY = 1): PBRTextureSet {
@@ -1614,6 +1957,7 @@ export class AssetLoader {
             this.basePbrPendingClones.delete(resolvedUrl);
             const ver = Math.max(1, loaded.version);
             for (let i = 0; i < clones.length; i++) {
+              clones[i].source = loaded.source;
               clones[i].version = ver;
             }
           }
@@ -1640,6 +1984,10 @@ export class AssetLoader {
       if (baseTex.image) {
         tex.version = Math.max(1, baseTex.version);
       } else {
+        // THREE.Texture.clone() calls copy() which sets needsUpdate=true (version=1) even when
+        // baseTex.image is still null — causing WebGPURenderer.updateTexture() to throw on image.complete.
+        // Hold version at 0 until the base texture's onLoad callback resolves.
+        tex.version = 0;
         const pending = this.basePbrPendingClones.get(resolvedUrl);
         if (pending) {
           pending.push(tex);
@@ -1745,12 +2093,15 @@ export class AssetLoader {
     let rightShoulderBone: THREE.Bone | null = null;
     let rightArmBone: THREE.Bone | null = null;
     let rightForeArmBone: THREE.Bone | null = null;
+    let neckBone: THREE.Bone | null = null;
     let leftUpLegBone: THREE.Bone | null = null;
     let leftLegBone: THREE.Bone | null = null;
     let leftFootBone: THREE.Bone | null = null;
+    let leftToeBone: THREE.Bone | null = null;
     let rightUpLegBone: THREE.Bone | null = null;
     let rightLegBone: THREE.Bone | null = null;
     let rightFootBone: THREE.Bone | null = null;
+    let rightToeBone: THREE.Bone | null = null;
     let sourceDiffuseMap: THREE.Texture | null = null;
 
     const tintHex = options.tint ?? 0xffffff;
@@ -1765,6 +2116,7 @@ export class AssetLoader {
         if (bn.endsWith('Hips') && !hipsBone) hipsBone = bone;
         if (bn.endsWith('RightHand') && !rightHandBone) rightHandBone = bone;
         if (bn.endsWith('LeftHand') && !leftHandBone) leftHandBone = bone;
+        if (bn.endsWith('Neck') && !neckBone) neckBone = bone;
         if (bn.endsWith('Head') && !headBone) headBone = bone;
         if (bn.endsWith('Spine') && !spineRootBone) spineRootBone = bone;
         if (bn.endsWith('Spine1') && !spineBone) spineBone = bone;
@@ -1778,9 +2130,11 @@ export class AssetLoader {
         if (bn.endsWith('LeftUpLeg') && !leftUpLegBone) leftUpLegBone = bone;
         if (bn.endsWith('LeftLeg') && !bn.endsWith('UpLeg') && !leftLegBone) leftLegBone = bone;
         if (bn.endsWith('LeftFoot') && !leftFootBone) leftFootBone = bone;
+        if (bn.endsWith('LeftToeBase') && !leftToeBone) leftToeBone = bone;
         if (bn.endsWith('RightUpLeg') && !rightUpLegBone) rightUpLegBone = bone;
         if (bn.endsWith('RightLeg') && !bn.endsWith('UpLeg') && !rightLegBone) rightLegBone = bone;
         if (bn.endsWith('RightFoot') && !rightFootBone) rightFootBone = bone;
+        if (bn.endsWith('RightToeBase') && !rightToeBone) rightToeBone = bone;
       }
 
       if ((obj as THREE.SkinnedMesh).isSkinnedMesh) {
@@ -1861,11 +2215,15 @@ export class AssetLoader {
                 return c;
               })();
         } else {
-          // Human rigs (Playable Survivors preserve natural PBR textures at 0xffffff; Purge Corps receive dark Aegis tint)
-          const effTint = preserveOrig ? 0xffffff : tintHex;
+          // Human rigs: Playable Survivors & authored hero/boss GLBs keep their exact GLB-authored baseColorFactor
+          // (both textured 2K PBR maps AND solid PBR sub-materials like Elena's leather boots/CBRN tanks, Leo's quiver/harness,
+          // Talia's olive vest, and Vance's burnt-orange trim/hair); Purge troopers receive dark Aegis tint.
+          const effTint = preserveOrig ? origMat.color.getHex() : tintHex;
           matKey = `h_${modelFile}_${origMat?.name ?? sm.name}_${effTint.toString(16)}_${emHex.toString(16)}`;
           const configureHuman = (m: THREE.MeshStandardMaterial) => {
-            m.color.setHex(effTint);
+            if (!preserveOrig) {
+              m.color.setHex(tintHex);
+            }
             if (!m.roughnessMap) {
               m.roughness = Math.max(m.roughness ?? 0.75, 0.72);
               m.metalness = Math.min(m.metalness ?? 0.1, 0.18);
@@ -1990,12 +2348,21 @@ export class AssetLoader {
     let oneShotActive = false;
     let desiredLoopAction: ActorActionName = 'idle';
 
+    // Measure live rest-pose ankle height above root y = 0 for accurate ramp & crouch Foot IK
+    root.updateMatrixWorld(true);
+    let measuredAnkleY = 0.095;
+    if (leftFootBone) {
+      _ikTargetW.setFromMatrixPosition((leftFootBone as THREE.Bone).matrixWorld);
+      measuredAnkleY = THREE.MathUtils.clamp(_ikTargetW.y, 0.065, 0.165);
+    }
+
     const _preAimQuats: PreAimQuatCache = {
       hipsPos: new THREE.Vector3(),
       hips: new THREE.Quaternion(),
       spineRoot: new THREE.Quaternion(),
       spine: new THREE.Quaternion(),
       spine2: new THREE.Quaternion(),
+      neck: new THREE.Quaternion(),
       head: new THREE.Quaternion(),
       leftShoulder: new THREE.Quaternion(),
       leftArm: new THREE.Quaternion(),
@@ -2008,9 +2375,11 @@ export class AssetLoader {
       leftUpLeg: new THREE.Quaternion(),
       leftLeg: new THREE.Quaternion(),
       leftFoot: new THREE.Quaternion(),
+      leftToe: new THREE.Quaternion(),
       rightUpLeg: new THREE.Quaternion(),
       rightLeg: new THREE.Quaternion(),
-      rightFoot: new THREE.Quaternion()
+      rightFoot: new THREE.Quaternion(),
+      rightToe: new THREE.Quaternion()
     };
     const _preZombieQuats: PreZombieQuatCache = {
       hipsPos: new THREE.Vector3(),
@@ -2042,7 +2411,7 @@ export class AssetLoader {
       activeAction: null,
       currentActionName: 'idle',
       isDeadAnim: false,
-      playAction: (rawName, fadeSec, loopOnce, forceInterrupt = false) => {
+      playAction: (rawName, fadeSec, loopOnce, forceInterrupt = false, initialPhase?: number) => {
         const key = normalizeActionKey(rawName);
         if (actor.isDeadAnim) return false;
         // Clear stale oneShotActive latch if caller revived a previously dead rig (cleared isDeadAnim)
@@ -2104,6 +2473,13 @@ export class AssetLoader {
 
         const prev = actor.activeAction;
         targetAction.reset();
+        if (initialPhase !== undefined && Number.isFinite(initialPhase)) {
+          const dur = targetAction.getClip().duration;
+          if (dur > 0.05) {
+            const norm = ((initialPhase % 1) + 1) % 1;
+            targetAction.time = norm * dur;
+          }
+        }
         targetAction.setLoop(THREE.LoopRepeat, Infinity);
         targetAction.clampWhenFinished = false;
         targetAction.enabled = true;
@@ -2119,6 +2495,7 @@ export class AssetLoader {
       },
       weaponSocket,
       hipsBone,
+      neckBone,
       headBone,
       spineRootBone,
       spineBone,
@@ -2134,10 +2511,14 @@ export class AssetLoader {
       leftUpLegBone,
       leftLegBone,
       leftFootBone,
+      leftToeBone,
       rightUpLegBone,
       rightLegBone,
       rightFootBone,
+      rightToeBone,
       restHipsY,
+      ankleRestHeightY: measuredAnkleY,
+      boneNames,
       meshes,
       materials,
       baseMaterials,
@@ -2173,6 +2554,7 @@ export class AssetLoader {
     // Smoothly return to desired locomotion loop when a non-death one-shot ('attack' / 'roar' / 'reload') completes
     mixer.addEventListener('finished', (evt: { action: THREE.AnimationAction }) => {
       if (actor.isDeadAnim) return;
+      if (actor.layeredAnim) return; // LayeredAnimController manages its own upper/lower blending
       if (evt.action === actor.activeAction) {
         oneShotActive = false;
         const resumeAct = actor.actions[desiredLoopAction] ?? actor.actions.idle;
@@ -2200,6 +2582,103 @@ export class AssetLoader {
   }
 
   /**
+   * Attaches a zero-allocation Upper/Lower `LayeredAnimController` to a human RiggedActorInstance.
+   * Prefers baked 6-stage AAA weapon-family clips (`Idle_<fam>`, `RunStop_L_<fam>`, `Turn_L_<fam>`, etc. from
+   * `anims_aaa_v2.glb`) and seamlessly falls back to `mixamo_anims_shared.glb` when a family isn't baked yet.
+   */
+  public attachLayeredAnimController(
+    actor: RiggedActorInstance,
+    weaponFamily: WeaponGripFamily = 'rifle_2h'
+  ): LayeredAnimController {
+    const modelFile = actor.modelUrl.split('/').pop() ?? actor.modelUrl;
+    const bones = actor.boneNames ?? new Set<string>();
+    const pick = (aaaBase: string, fallbackActionKey?: ActorActionName): THREE.AnimationClip | undefined => {
+      const famClip = this.getOrAdaptSharedClip(modelFile, `${aaaBase}_${weaponFamily}`, actor.restHipsY, bones, weaponFamily);
+      if (famClip) return famClip;
+      if (weaponFamily !== 'rifle_2h') {
+        const rifleClip = this.getOrAdaptSharedClip(modelFile, `${aaaBase}_rifle_2h`, actor.restHipsY, bones, 'rifle_2h');
+        if (rifleClip) return rifleClip;
+      }
+      if (fallbackActionKey && actor.actions[fallbackActionKey]) {
+        return actor.actions[fallbackActionKey].getClip();
+      }
+      return undefined;
+    };
+
+    const lowerClips: Partial<Record<LowerLocoSlot, THREE.AnimationClip>> = {
+      idle: pick('Idle', 'idle'),
+      walk: pick('Walk', 'walk'),
+      run: pick('Run', 'run'),
+      sprint: pick('Sprint_Carry'),
+      crouch_idle: pick('Crouch_Idle', 'crouch_idle'),
+      crouch_walk: pick('Crouch_Walk', 'crouch'),
+      runstop_l: pick('RunStop_L'),
+      runstop_r: pick('RunStop_R'),
+      turn_l: pick('Turn_L'),
+      turn_r: pick('Turn_R'),
+      vault: pick('Vault'),
+      death: pick('Death', 'death')
+    };
+
+    const upperClips: Partial<Record<Exclude<UpperActionSlot, 'none'>, THREE.AnimationClip>> = {
+      reload: pick('Reload', 'reload'),
+      bow: pick('ADS_Hold', 'bow'),
+      ads: pick('ADS_Hold'),
+      fire_recoil: pick('Fire_Recoil'),
+      hit_react: pick('HitReact')
+    };
+
+    // Stop legacy single-track actions so LayeredAnimController owns the mixer weights cleanly
+    actor.mixer.stopAllAction();
+    const ctrl = new LayeredAnimController(actor.mixer, lowerClips, upperClips);
+    actor.layeredAnim = ctrl;
+    return ctrl;
+  }
+
+  /**
+   * Zero-allocation O(1) Ground-Contact & Ramp Slope Foot IK wrapper for players & human AI.
+   * Keeps both boots grounded flush on Sektor-9 17.2° ramps and prevents crouch left-boot floor sink.
+   */
+  public applyGroundFootIK(
+    actor: RiggedActorInstance,
+    getGroundHeight: (x: number, z: number) => number,
+    leftPlantWeight: number,
+    rightPlantWeight: number,
+    overallWeight = 1.0
+  ): void {
+    if (
+      actor.isDeadAnim ||
+      overallWeight <= 0.01 ||
+      !actor.hipsBone ||
+      !actor.leftUpLegBone ||
+      !actor.leftLegBone ||
+      !actor.leftFootBone ||
+      !actor.rightUpLegBone ||
+      !actor.rightLegBone ||
+      !actor.rightFootBone
+    ) {
+      return;
+    }
+    const scaledAnkle = actor.ankleRestHeightY * Math.max(0.5, actor.baseScale || 1.0);
+    solveGroundFootIK(
+      actor.root,
+      actor.hipsBone,
+      actor.leftUpLegBone,
+      actor.leftLegBone,
+      actor.leftFootBone,
+      actor.rightUpLegBone,
+      actor.rightLegBone,
+      actor.rightFootBone,
+      getGroundHeight,
+      scaledAnkle,
+      leftPlantWeight,
+      rightPlantWeight,
+      overallWeight,
+      this._footIKOut
+    );
+  }
+
+  /**
    * Builds high-detail multi-part vertex-colored weapon BufferGeometries merged into 1 draw call each.
    * Supports all 6 player weapons plus the `remington_700` scoped bolt-action sniper rifle!
    */
@@ -2207,13 +2686,13 @@ export class AssetLoader {
     const cached = this.weaponGeomCache.get(weaponId);
     if (cached) return cached;
 
-    const STEEL = 0x424a54;
-    const DARK_STEEL = 0x242a31;
-    const MATTE_BLACK = 0x1a1e24;
-    const POLYMER = 0x272c32;
-    const FDE = 0x8f7b5e;
-    const OD_CHASSIS = 0x485340;
-    const LENS = 0x2c7394;
+    const STEEL = 0x262c34;
+    const DARK_STEEL = 0x161a20;
+    const MATTE_BLACK = 0x0f1217;
+    const POLYMER = 0x1b1f25;
+    const FDE = 0x7c6a50;
+    const OD_CHASSIS = 0x3b4435;
+    const LENS = 0x245d78;
     const BRASS = 0xb99148;
     const SHELL_RED = 0x962620;
     const FLETCH = 0x3bb0ce;
@@ -2527,6 +3006,83 @@ export class AssetLoader {
         xformGeom(makeWorldChamferedBox(0.034, 0.032, 0.056, 0.005), 0, 0.068, 0.025, 0, 0, 0, MATTE_BLACK),
         xformGeom(makeWorldChamferedBox(0.024, 0.018, 0.010, 0.002), 0, 0.071, 0.048, 0, 0, 0, LENS)
       );
+    } else if (weaponId === 'barbed_crowbar') {
+      // Barbed-Wire Crowbar — Forged hexagonal steel shaft, curved split J-hook head, chisel claw, taped grip & coiled barbed wire!
+      const RUST_WIRE = 0x5c3e2e;
+      const TAPE_GRIP = 0x3a3731;
+      parts.push(
+        // Main forged steel hexagonal shaft (grip at z=0, hook toward +Z, chisel tail at -Z)
+        xformGeom(new THREE.CylinderGeometry(0.0115, 0.0115, 0.62, 6), 0, 0, 0.11, Math.PI / 2, 0, 0, DARK_STEEL),
+        // Taped cloth/rubber grip sleeve centered on palm (z = -0.05 .. +0.11)
+        xformGeom(new THREE.CylinderGeometry(0.0145, 0.0142, 0.165, 10), 0, 0, 0.03, Math.PI / 2, 0, 0, TAPE_GRIP),
+        xformGeom(new THREE.TorusGeometry(0.0148, 0.0025, 6, 12), 0, 0, -0.048, 0, 0, 0, MATTE_BLACK),
+        xformGeom(new THREE.TorusGeometry(0.0148, 0.0025, 6, 12), 0, 0, 0.108, 0, 0, 0, MATTE_BLACK),
+        // Angled forged rear chisel pry tip (-Z pommel)
+        xformGeom(makeWorldChamferedBox(0.024, 0.009, 0.068, 0.002), 0, -0.012, -0.225, 0.36, 0, 0, STEEL),
+        // Curved J-hook gooseneck crowbar head (+Z end) + split nail-puller prongs
+        xformGeom(makeWorldChamferedBox(0.022, 0.046, 0.032, 0.004), 0, 0.018, 0.432, -0.45, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.024, 0.048, 0.028, 0.004), 0, 0.054, 0.456, 0.12, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.026, 0.022, 0.068, 0.0035), 0, 0.072, 0.422, 0.58, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.0085, 0.012, 0.038, 0.002), -0.008, 0.052, 0.388, 0.72, 0, 0, STEEL),
+        xformGeom(makeWorldChamferedBox(0.0085, 0.012, 0.038, 0.002), 0.008, 0.052, 0.388, 0.72, 0, 0, STEEL)
+      );
+      // Coiled 3D barbed wire wraps & radial steel barbs along upper shaft (z = 0.21 .. 0.40)
+      for (let wi = 0; wi < 6; wi++) {
+        const wz = 0.215 + wi * 0.034;
+        const ang = wi * 1.15;
+        parts.push(
+          xformGeom(new THREE.TorusGeometry(0.0155, 0.0028, 6, 12), 0, 0, wz, 0.28 * Math.sin(ang), 0.28 * Math.cos(ang), 0, RUST_WIRE),
+          xformGeom(
+            new THREE.ConeGeometry(0.0026, 0.018, 4),
+            Math.cos(ang) * 0.021,
+            Math.sin(ang) * 0.021,
+            wz,
+            0,
+            0,
+            ang - Math.PI / 2,
+            STEEL
+          ),
+          xformGeom(
+            new THREE.ConeGeometry(0.0026, 0.018, 4),
+            -Math.cos(ang) * 0.021,
+            -Math.sin(ang) * 0.021,
+            wz + 0.012,
+            0,
+            0,
+            ang + Math.PI / 2,
+            STEEL
+          )
+        );
+      }
+    } else if (weaponId === 'tactical_pistol') {
+      // 9mm Tactical Service Pistol — chamfered gunmetal slide, exposed muzzle, 3-dot tritium sights, polymer rail frame + tactical light
+      parts.push(
+        // Chamfered brushed gunmetal slide + muzzle barrel tip
+        xformGeom(makeWorldChamferedBox(0.032, 0.036, 0.205, 0.0045), 0, 0.024, 0.068, 0, 0, 0, STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.0085, 0.0085, 0.032, 12), 0, 0.024, 0.174, Math.PI / 2, 0, 0, DARK_STEEL),
+        // High-vis 3-dot tritium front & rear sights
+        xformGeom(makeWorldChamferedBox(0.007, 0.011, 0.012, 0.0015), 0, 0.045, 0.156, 0, 0, 0, MATTE_BLACK),
+        xformGeom(makeWorldChamferedBox(0.026, 0.011, 0.014, 0.0015), 0, 0.045, -0.022, 0, 0, 0, MATTE_BLACK),
+        // Polymer receiver frame + accessory Picatinny rail + compact underbarrel weapon light
+        xformGeom(makeWorldChamferedBox(0.030, 0.024, 0.184, 0.004), 0, 0.0, 0.06, 0, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.026, 0.024, 0.056, 0.004), 0, -0.022, 0.118, 0, 0, 0, MATTE_BLACK),
+        xformGeom(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 10), 0, -0.022, 0.148, Math.PI / 2, 0, 0, LENS),
+        // Textured ergonomic grip + trigger guard + extended mag baseplate
+        xformGeom(makeWorldChamferedBox(0.032, 0.112, 0.046, 0.0065), 0, -0.064, -0.02, -0.24, 0, 0, POLYMER),
+        xformGeom(makeWorldChamferedBox(0.034, 0.016, 0.052, 0.003), 0, -0.118, -0.032, -0.24, 0, 0, DARK_STEEL),
+        xformGeom(makeWorldChamferedBox(0.014, 0.007, 0.054, 0.002), 0, -0.036, 0.038, 0, 0, 0, POLYMER)
+      );
+    } else if (weaponId === 'trauma_injector') {
+      // Field Auto-Injector — brushed alloy body, olive grip collar, teal serum ampoule, stainless needle shroud & safety-orange plunger
+      const SERUM_TEAL = 0x2ec4b6;
+      const SAFETY_ORANGE = 0xd96b27;
+      parts.push(
+        xformGeom(new THREE.CylinderGeometry(0.013, 0.013, 0.115, 12), 0, 0, 0.01, Math.PI / 2, 0, 0, STEEL),
+        xformGeom(new THREE.CylinderGeometry(0.0145, 0.0145, 0.048, 12), 0, 0, -0.018, Math.PI / 2, 0, 0, 0x4b5743),
+        xformGeom(new THREE.CylinderGeometry(0.0105, 0.0105, 0.042, 12), 0, 0, 0.035, Math.PI / 2, 0, 0, SERUM_TEAL),
+        xformGeom(new THREE.CylinderGeometry(0.0065, 0.0095, 0.032, 10), 0, 0, 0.082, Math.PI / 2, 0, 0, MATTE_BLACK),
+        xformGeom(new THREE.CylinderGeometry(0.014, 0.014, 0.022, 12), 0, 0, -0.058, Math.PI / 2, 0, 0, SAFETY_ORANGE)
+      );
     } else {
       // HK MP5A3 SMG — Chamfered stamped steel receiver, 16-seg tubular cocking tube, compact suppressor,
       // 20-seg hooded front sight, rear drum diopter, curved 3-seg banana mag & twin-rod A3 stock!
@@ -2599,6 +3155,12 @@ export class AssetLoader {
     const muzzleZ =
       weaponId === 'glock17_sup'
         ? 0.38
+        : weaponId === 'tactical_pistol'
+        ? 0.18
+        : weaponId === 'barbed_crowbar'
+        ? 0.48
+        : weaponId === 'trauma_injector'
+        ? 0.1
         : weaponId === 'vector_45'
         ? 0.44
         : weaponId === 'mp5a3'
@@ -2614,6 +3176,12 @@ export class AssetLoader {
       weaponId === 'compound_bow' ? -0.02 : 0,
       weaponId === 'compound_bow'
         ? 0.042
+        : weaponId === 'barbed_crowbar'
+        ? 0.055
+        : weaponId === 'tactical_pistol'
+        ? 0.024
+        : weaponId === 'trauma_injector'
+        ? 0.0
         : weaponId === 'remington_700'
         ? 0.026
         : weaponId === 'vector_45'
@@ -2622,6 +3190,49 @@ export class AssetLoader {
       muzzleZ
     );
     g.add(muzzle);
+
+    // Receiver ejection port marker (0 DC) so 3rd-person spent casings eject from the receiver, never the barrel tip!
+    const ejectionPort = new THREE.Object3D();
+    ejectionPort.name = 'ejectionPort';
+    ejectionPort.position.set(
+      -0.028,
+      weaponId === 'vector_45' ? -0.01 : 0.022,
+      weaponId === 'benelli_m4'
+        ? 0.04
+        : weaponId === 'remington_700'
+        ? 0.06
+        : weaponId === 'glock17_sup' || weaponId === 'tactical_pistol'
+        ? 0.05
+        : 0.02
+    );
+    g.add(ejectionPort);
+
+    // Off-hand TwoBoneIK target markers (offset ~8.5cm behind palm grip center for Mixamo wrist joint, LL #52)
+    if (weaponId === 'compound_bow') {
+      const bowNock = new THREE.Object3D();
+      bowNock.name = 'bowNock';
+      bowNock.position.set(0.015, 0.045, -0.34);
+      g.add(bowNock);
+    } else if (weaponId !== 'barbed_crowbar' && weaponId !== 'trauma_injector') {
+      const foregrip = new THREE.Object3D();
+      foregrip.name = 'foregrip';
+      if (weaponId === 'glock17_sup' || weaponId === 'tactical_pistol') {
+        foregrip.position.set(0.024, -0.062, -0.018);
+      } else if (weaponId === 'benelli_m4') {
+        foregrip.position.set(0.012, -0.036, 0.25);
+      } else if (weaponId === 'mp5a3') {
+        foregrip.position.set(0.012, -0.034, 0.19);
+      } else if (weaponId === 'vector_45') {
+        foregrip.position.set(0.012, -0.052, 0.17);
+      } else if (weaponId === 'remington_700') {
+        foregrip.position.set(0.012, -0.042, 0.26);
+      } else {
+        // M4A1 angled tactical foregrip
+        foregrip.position.set(0.014, -0.054, 0.245);
+      }
+      g.add(foregrip);
+    }
+
     return g;
   }
 
@@ -2649,13 +3260,19 @@ export class AssetLoader {
         if (actor.rightHandBone && actor.weaponSocket.parent !== actor.rightHandBone) {
           actor.rightHandBone.add(actor.weaponSocket);
         }
-        actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invS);
+        if (profile.primaryWeapon === 'tactical_pistol' || profile.primaryWeapon === 'glock17_sup') {
+          actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invS);
+        } else if (profile.primaryWeapon === 'barbed_crowbar') {
+          actor.weaponSocket.position.copy(CROWBAR_SOCKET_POS).multiplyScalar(invS);
+        } else {
+          actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invS);
+        }
         actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
       }
     }
 
     // Normalize body material tint to pure 0xffffff so genuine PBR textures (Talia white hazmat + teal gloves,
-    // Marcus SWAT uniform, Elena dark leather/gold breacher, Leo matte stealth, Jax urban camo) never darken!
+    // Marcus SWAT uniform, Elena dark leather/gold breacher, Leo matte stealth, Jax urban camo, Clara Catalyst) never darken!
     for (let i = 0; i < actor.meshes.length; i++) {
       const sm = actor.meshes[i];
       if (!sm.visible) continue;
@@ -2663,10 +3280,12 @@ export class AssetLoader {
       if (!baseRef?.isMeshStandardMaterial) continue;
       const matKey = `surv_pbr_${profile.id}_${sm.name}_${i}`;
       const pbrMat = this.getOrCreateArchetypeMaterial(baseRef, matKey, (m) => {
-        m.color.setHex(0xffffff);
-        if (!m.roughnessMap) {
-          m.roughness = Math.max(m.roughness ?? 0.74, 0.7);
-          m.metalness = Math.min(m.metalness ?? 0.1, 0.16);
+        if (m.map) {
+          m.color.setHex(0xffffff);
+          if (!m.roughnessMap) {
+            m.roughness = Math.max(m.roughness ?? 0.74, 0.7);
+            m.metalness = Math.min(m.metalness ?? 0.1, 0.16);
+          }
         }
         // Fix Talia's Ch11_body alphaMode=BLEND export artifact causing hood forehead bleed
         if (profile.id === 'talia' && m.transparent) {
@@ -2686,21 +3305,30 @@ export class AssetLoader {
     const leftForearm = actor.leftForeArmBone;
     // Elena's unscaled mesh is ~0.78x Marcus's before her 1.24x modelScale -> scale local attachment dims cleanly!
     const localUnit = profile.id === 'elena' ? 0.80 : 1.0;
+    const isCatalyst = profile.visual.kitStyle === 'catalyst';
 
-    // 1. Snug Muted Dirty-Gauze Bite Bandage flush on left wrist cuff (signature FALSE POSITIVE hook, zero sleeve clipping!)
+    // 1. Snug Muted Dirty-Gauze Bite Bandage / Forearm Bandage Wrap on Left Forearm (1 merged mesh = 0 extra DCs)
     if (leftForearm) {
       const invS = 1 / Math.max(0.1, s);
       const wristLen = actor.leftHandBone ? actor.leftHandBone.position.y : 0.25 * localUnit;
       const wristY = Math.max(0.06, wristLen - 0.042 * invS);
-      const bandageKey = `survivor_bandage_wrist_v2_${profile.id}`;
-      const bandageGeom = this.getOrCreateAttachmentGeometry(bandageKey, () =>
-        xformGeom(
+      const bandageKey = `survivor_bandage_wrist_v3_${profile.id}`;
+      const bandageGeom = this.getOrCreateAttachmentGeometry(bandageKey, () => {
+        if (isCatalyst) {
+          // Clara: multi-band rolled forearm gauze wrap covering wrist & lower forearm
+          return mergeAndDispose([
+            xformGeom(new THREE.CylinderGeometry(0.036 * invS, 0.034 * invS, 0.095 * invS, 10), 0, Math.max(0.055, wristY - 0.02 * invS), 0),
+            xformGeom(new THREE.TorusGeometry(0.036 * invS, 0.0045 * invS, 6, 12), 0, Math.max(0.06, wristY - 0.055 * invS), 0, Math.PI / 2, 0, 0),
+            xformGeom(new THREE.TorusGeometry(0.0355 * invS, 0.004 * invS, 6, 12), 0, wristY + 0.02 * invS, 0, Math.PI / 2, 0, 0)
+          ]);
+        }
+        return xformGeom(
           new THREE.CylinderGeometry(0.036 * invS, 0.035 * invS, 0.065 * invS, 10),
           0,
           wristY,
           0
-        )
-      );
+        );
+      });
       const bandageMat = this.getOrCreateAttachmentMaterial('survivor_bandage_gauze_v2', {
         color: 0x9e9082,
         emissive: 0x5c0d0d,
@@ -2715,55 +3343,80 @@ export class AssetLoader {
       leftForearm.add(bandage);
     }
 
-    // 2. Role-Distinct Meter-Scale Survivor Kit on Spine2 (1 merged vertex-colored mesh, castShadow = false!)
-    if (spineBone) {
-      const kitStyle = profile.visual.kitStyle;
-      const geomKey = `survivor_kit_m_v4_${profile.id}`;
+    // 1b. Clara ("Catalyst"): Yellow FALSE POSITIVE right-bicep armband on RightArm bone
+    if (isCatalyst && actor.rightArmBone) {
+      const invS = 1 / Math.max(0.1, s);
+      const armLen = actor.rightForeArmBone ? actor.rightForeArmBone.position.y : 0.24;
+      const bandY = Math.max(0.06, armLen * 0.48);
+      const armbandKey = `catalyst_armband_${profile.id}`;
+      const armbandGeom = this.getOrCreateAttachmentGeometry(armbandKey, () =>
+        xformGeom(
+          new THREE.CylinderGeometry(0.068 * invS, 0.065 * invS, 0.068 * invS, 14),
+          0,
+          bandY,
+          0,
+          0,
+          Math.PI * 0.5,
+          0
+        )
+      );
+      let armbandMat = this.attachmentMatCache.get('catalyst_armband_m');
+      if (!armbandMat) {
+        const tex = this.getOrCreateCatalystArmbandTexture();
+        armbandMat = new THREE.MeshStandardMaterial({
+          color: tex ? 0xffffff : 0xc8a32b,
+          map: tex ?? null,
+          roughness: 0.88,
+          metalness: 0.0,
+          emissive: new THREE.Color(0x000000),
+          emissiveIntensity: 0.0
+        });
+        armbandMat.userData.sharedMaterial = true;
+        this.attachmentMatCache.set('catalyst_armband_m', armbandMat);
+      }
+      const armbandMesh = new THREE.Mesh(armbandGeom, armbandMat);
+      armbandMesh.name = 'catalyst_armband';
+      armbandMesh.castShadow = false;
+      armbandMesh.receiveShadow = false;
+      actor.rightArmBone.add(armbandMesh);
+    }
+
+    // 2. Role-Distinct Meter-Scale Survivor Kit on Spine2 (1 merged vertex-colored mesh = 0 extra draw calls!)
+    // Audited v2 GLBs for Marcus ('recon'), Elena ('cbrn'), Leo ('stealth'), and Talia ('medic') already carry
+    // full sculpted backpacks, twin CBRN tanks, arrow quiver, and olive vest baked into the GLB — skip duplicate boxes!
+    const kitStyle = profile.visual.kitStyle;
+    const needsProceduralKit = kitStyle === 'heavy' || kitStyle === 'catalyst';
+    if (spineBone && needsProceduralKit) {
+      const geomKey = `survivor_kit_m_v5_${profile.id}`;
       const kitGeom = this.getOrCreateAttachmentGeometry(geomKey, () => {
         const parts: THREE.BufferGeometry[] = [];
-        if (kitStyle === 'recon') {
-          // Marcus: Tactical shoulder radio handset + whip antenna + compact assault pack
+        if (kitStyle === 'catalyst') {
+          // Dr. Clara "Catalyst" Reyes: Olive-drab medical backpack w/ hanging IV saline bag, top red-capped sample vials,
+          // side water bottle & coiled triage rope — merged into 1 single mesh (0 extra draw calls!)
           parts.push(
-            xformGeom(new THREE.BoxGeometry(0.16, 0.22, 0.068), 0, 0.04, -0.145, 0, 0, 0, 0x2c3640),
-            xformGeom(new THREE.BoxGeometry(0.14, 0.08, 0.036), 0, -0.02, -0.19, 0, 0, 0, 0x1e242a),
-            xformGeom(new THREE.BoxGeometry(0.045, 0.095, 0.035), -0.095, 0.145, -0.12, 0, 0, 0, 0x1c2024),
-            xformGeom(new THREE.CylinderGeometry(0.0045, 0.006, 0.28, 6), -0.105, 0.29, -0.125, -0.12, 0, 0.06, 0x181b1f),
-            xformGeom(new THREE.BoxGeometry(0.085, 0.022, 0.012), 0, 0.11, -0.185, 0, 0, 0, 0xc9a24b)
-          );
-        } else if (kitStyle === 'cbrn') {
-          // Elena: Compact twin CBRN containment tanks tightened flush against Eve's back!
-          const u = localUnit;
-          parts.push(
-            xformGeom(new THREE.BoxGeometry(0.13 * u, 0.18 * u, 0.030 * u), 0, 0.05 * u, -0.092 * u, 0, 0, 0, 0x252d34),
-            xformGeom(new THREE.CylinderGeometry(0.031 * u, 0.031 * u, 0.20 * u, 10), -0.040 * u, 0.055 * u, -0.122 * u, 0, 0, 0, 0x354049),
-            xformGeom(new THREE.CylinderGeometry(0.031 * u, 0.031 * u, 0.20 * u, 10), 0.040 * u, 0.055 * u, -0.122 * u, 0, 0, 0, 0x354049),
-            xformGeom(new THREE.CylinderGeometry(0.033 * u, 0.033 * u, 0.034 * u, 10), -0.040 * u, 0.108 * u, -0.122 * u, 0, 0, 0, 0xc49c24),
-            xformGeom(new THREE.CylinderGeometry(0.033 * u, 0.033 * u, 0.034 * u, 10), 0.040 * u, 0.108 * u, -0.122 * u, 0, 0, 0, 0xc49c24),
-            xformGeom(new THREE.CylinderGeometry(0.011 * u, 0.011 * u, 0.028 * u, 8), -0.040 * u, 0.165 * u, -0.122 * u, 0, 0, 0, 0x7d868e),
-            xformGeom(new THREE.CylinderGeometry(0.011 * u, 0.011 * u, 0.028 * u, 8), 0.040 * u, 0.165 * u, -0.122 * u, 0, 0, 0, 0x7d868e)
-          );
-        } else if (kitStyle === 'stealth') {
-          // Leo: Angled composite carbon arrow quiver + fletched carbon arrows over RIGHT shoulder (-X in Mixamo Spine2!)
-          parts.push(
-            xformGeom(new THREE.CylinderGeometry(0.038, 0.030, 0.42, 8), -0.085, 0.09, -0.145, 0, 0, 0.34, 0x20252c),
-            xformGeom(new THREE.CylinderGeometry(0.041, 0.041, 0.028, 8), -0.145, 0.26, -0.145, 0, 0, 0.34, 0x6f93b0),
-            xformGeom(new THREE.CylinderGeometry(0.0045, 0.0045, 0.12, 6), -0.16, 0.32, -0.14, 0, 0, 0.34, 0x16191e),
-            xformGeom(new THREE.CylinderGeometry(0.0045, 0.0045, 0.12, 6), -0.18, 0.31, -0.155, 0, 0, 0.34, 0x16191e),
-            xformGeom(new THREE.BoxGeometry(0.016, 0.036, 0.004), -0.175, 0.365, -0.14, 0, 0, 0.34, 0x3ba8c4),
-            xformGeom(new THREE.BoxGeometry(0.016, 0.036, 0.004), -0.195, 0.355, -0.155, 0, 0, 0.34, 0x3ba8c4)
-          );
-        } else if (kitStyle === 'medic') {
-          // Dr. Talia: Sleek muted clinical slate/ivory trauma pouch flush against back + compact teal bio-vials
-          parts.push(
-            xformGeom(new THREE.BoxGeometry(0.145, 0.185, 0.050), 0, 0.048, -0.124, 0, 0, 0, 0xb8c0c8),
-            xformGeom(new THREE.BoxGeometry(0.150, 0.048, 0.054), 0, 0.122, -0.126, 0, 0, 0, 0x3d4852),
-            xformGeom(new THREE.BoxGeometry(0.120, 0.064, 0.022), 0, -0.012, -0.154, 0, 0, 0, 0x8e99a4),
-            xformGeom(new THREE.BoxGeometry(0.056, 0.016, 0.008), 0, 0.055, -0.151, 0, 0, 0, 0x9e2a24),
-            xformGeom(new THREE.BoxGeometry(0.016, 0.056, 0.008), 0, 0.055, -0.151, 0, 0, 0, 0x9e2a24),
-            xformGeom(new THREE.CylinderGeometry(0.013, 0.013, 0.082, 8), -0.082, 0.055, -0.128, 0, 0, 0, 0x2b7e7e),
-            xformGeom(new THREE.CylinderGeometry(0.013, 0.013, 0.082, 8), 0.082, 0.055, -0.128, 0, 0, 0, 0x2b7e7e),
-            xformGeom(new THREE.CylinderGeometry(0.0145, 0.0145, 0.016, 8), -0.082, 0.100, -0.128, 0, 0, 0, 0x525c66),
-            xformGeom(new THREE.CylinderGeometry(0.0145, 0.0145, 0.016, 8), 0.082, 0.100, -0.128, 0, 0, 0, 0x525c66)
+            // Main olive-drab medical rucksack + top storm flap + rear trauma pocket
+            xformGeom(new THREE.BoxGeometry(0.22, 0.27, 0.095), 0, 0.042, -0.145, 0, 0, 0, 0x4c5743),
+            xformGeom(new THREE.BoxGeometry(0.23, 0.068, 0.102), 0, 0.155, -0.142, 0.08, 0, 0, 0x3b4434),
+            xformGeom(new THREE.BoxGeometry(0.165, 0.11, 0.038), 0, -0.025, -0.198, 0, 0, 0, 0x3d4636),
+            // Twin compression straps + muted crimson trauma emblem
+            xformGeom(new THREE.BoxGeometry(0.022, 0.23, 0.012), -0.055, 0.042, -0.196, 0, 0, 0, 0x262b22),
+            xformGeom(new THREE.BoxGeometry(0.022, 0.23, 0.012), 0.055, 0.042, -0.196, 0, 0, 0, 0x262b22),
+            xformGeom(new THREE.BoxGeometry(0.048, 0.014, 0.008), 0, 0.02, -0.218, 0, 0, 0, 0x9c2c26),
+            xformGeom(new THREE.BoxGeometry(0.014, 0.048, 0.008), 0, 0.02, -0.218, 0, 0, 0, 0x9c2c26),
+            // Two top red-capped sample tubes/vials protruding cleanly from top utility collar
+            xformGeom(new THREE.CylinderGeometry(0.013, 0.013, 0.085, 8), -0.045, 0.215, -0.135, 0, 0, 0.08, 0x2d646b),
+            xformGeom(new THREE.CylinderGeometry(0.015, 0.015, 0.018, 8), -0.048, 0.258, -0.135, 0, 0, 0.08, 0xa82e26),
+            xformGeom(new THREE.CylinderGeometry(0.013, 0.013, 0.085, 8), 0.015, 0.215, -0.145, 0, 0, -0.05, 0x2d646b),
+            xformGeom(new THREE.CylinderGeometry(0.015, 0.015, 0.018, 8), 0.017, 0.258, -0.145, 0, 0, -0.05, 0xa82e26),
+            // Side hanging translucent IV saline pouch on left (+X) side of backpack
+            xformGeom(new THREE.BoxGeometry(0.036, 0.115, 0.068), 0.132, 0.045, -0.145, 0, 0, -0.08, 0xc3d0d4),
+            xformGeom(new THREE.BoxGeometry(0.038, 0.022, 0.070), 0.132, 0.105, -0.145, 0, 0, -0.08, 0x5c7c85),
+            xformGeom(new THREE.CylinderGeometry(0.0035, 0.0035, 0.065, 6), 0.132, -0.04, -0.145, 0, 0, 0, 0x9eb2b8),
+            // Side hydration water bottle tucked in right (-X) mesh sleeve
+            xformGeom(new THREE.CylinderGeometry(0.028, 0.028, 0.145, 10), -0.135, 0.035, -0.142, 0, 0, 0, 0x53707f),
+            xformGeom(new THREE.CylinderGeometry(0.018, 0.022, 0.022, 10), -0.135, 0.114, -0.142, 0, 0, 0, 0x23282e),
+            // Coiled triage/climbing rope loop clipped under bottom-right pack base
+            xformGeom(new THREE.TorusGeometry(0.048, 0.012, 7, 14), -0.068, -0.105, -0.165, 0.35, 0.2, 0, 0x8b7b5f)
           );
         } else {
           // Jax: Heavy safety-orange trimmed EOD ballistic blast collar neatly resting on upper shoulders + EOD pack
@@ -2794,7 +3447,8 @@ export class AssetLoader {
   /**
    * Purge Corps tactical equipment (meter-scale):
    * - Dark Aegis material tinting preserving full realistic fabric/armor texture detail (never muddy black!)
-   * - Commander Vance ("The Warden"): dark obsidian-gunmetal baked Vanguard armor + glowing crimson visor + armored thermal vents
+   * - Commander Damien Vance ("The Warden"): unhelmeted scarred human head (`Vance_Head` / `Mat_Vance_Head`)
+   *   over grounded matte slate command plate armor (`0x2b3038`, zero glowing sci-fi visors!) + subtle warm bronze vents
    * - Patrol Trooper: clean dark Aegis tint + subtle emissive amber accent (ZERO floating clipping visor mesh -> -1 DC!)
    * - Breacher / Shield / Watchman: glowing Aegis tactical visor strip on headBone
    * - 1-DC merged weapon in 1:1 `weaponSocket` + exact `muzzleObj` handle for Watchman sniper laser & gunfire tracers
@@ -2803,39 +3457,73 @@ export class AssetLoader {
   public decorateHumanEnemy(actor: RiggedActorInstance, spec: HumanSpec): HumanDecorationResult {
     // 1. Apply Purge Corps class materials
     if (spec.id === 'warden') {
-      // Commander Vance ("The Warden"): dark obsidian Aegis baked Vanguard armor + glowing crimson visor!
-      const bakedTex = this.getOrBakeTacticalAlbedoTexture(actor.sourceDiffuseMap, WARDEN_ARMOR_PALETTE);
+      // Commander Damien Vance ("The Warden"): unhelmeted scarred human head + matte slate command armor (ZERO glowing crimson visors!)
       for (let i = 0; i < actor.meshes.length; i++) {
         const sm = actor.meshes[i];
         if (!sm.visible) continue;
-        const isVisorSubmesh = sm.name.toLowerCase().includes('visor');
-        if (isVisorSubmesh) {
-          const visorMat = this.getOrCreateVisorMaterial(
-            sm.material as THREE.MeshStandardMaterial,
-            WARDEN_ARMOR_PALETTE.visorHex,
-            WARDEN_ARMOR_PALETTE.visorEmissive
-          );
-          sm.material = visorMat;
-          actor.baseMaterials[i] = visorMat;
-          actor.materialKeys[i] = 'warden_visor';
-          continue;
-        }
-        const matKey = `warden_body_${bakedTex ? 't1' : 't0'}`;
-        const bodyMat = this.getOrCreateArchetypeMaterial(sm.material as THREE.MeshStandardMaterial, matKey, (m) => {
-          if (bakedTex) {
-            m.map = bakedTex;
+        const origMat = sm.material as THREE.MeshStandardMaterial;
+        if (!origMat?.isMeshStandardMaterial) continue;
+        const smLower = sm.name.toLowerCase();
+        const matNameLower = (origMat.name || '').toLowerCase();
+        const isHeadMesh =
+          smLower.includes('head') ||
+          smLower.includes('face') ||
+          smLower.includes('skin') ||
+          smLower.includes('hair') ||
+          smLower.includes('eye') ||
+          matNameLower.includes('head');
+        const isPrebakedVanceArmor =
+          smLower.includes('vance_armor') || matNameLower.includes('vance_armor') || matNameLower.includes('vance');
+
+        if (isHeadMesh) {
+          // Preserve sculpted scarred human head textures at true 0xffffff color with zero glow!
+          const matKey = `warden_head_${origMat.name || sm.name}_${i}`;
+          const headMat = this.getOrCreateArchetypeMaterial(origMat, matKey, (m) => {
             m.color.setHex(0xffffff);
-          } else {
-            m.color.setHex(WARDEN_ARMOR_PALETTE.armorHex);
-          }
-          m.roughness = WARDEN_ARMOR_PALETTE.roughness;
-          m.metalness = WARDEN_ARMOR_PALETTE.metalness;
-          m.emissive.setHex(0x000000);
-          m.emissiveIntensity = 0.0;
-        });
-        sm.material = bodyMat;
-        actor.baseMaterials[i] = bodyMat;
-        actor.materialKeys[i] = matKey;
+            if (!m.roughnessMap) {
+              m.roughness = Math.max(m.roughness ?? 0.64, 0.58);
+              m.metalness = Math.min(m.metalness ?? 0.05, 0.08);
+            }
+            m.emissive.setHex(0x000000);
+            m.emissiveIntensity = 0.0;
+          });
+          sm.material = headMat;
+          actor.baseMaterials[i] = headMat;
+          actor.materialKeys[i] = matKey;
+        } else if (isPrebakedVanceArmor) {
+          // Preserve already-baked matte slate-black, burnt-orange command trim, gaiter & hair PBR on warden_vanguard.glb
+          const matKey = `warden_armor_${origMat.name || sm.name}_${i}`;
+          const armorMat = this.getOrCreateArchetypeMaterial(origMat, matKey, (m) => {
+            if (!m.roughnessMap) {
+              m.roughness = Math.max(m.roughness ?? WARDEN_ARMOR_PALETTE.roughness, 0.56);
+              m.metalness = Math.min(m.metalness ?? WARDEN_ARMOR_PALETTE.metalness, 0.28);
+            }
+            m.emissive.setHex(0x000000);
+            m.emissiveIntensity = 0.0;
+          });
+          sm.material = armorMat;
+          actor.baseMaterials[i] = armorMat;
+          actor.materialKeys[i] = matKey;
+        } else {
+          // Fallback matte slate armor bake (never glowing crimson!)
+          const bakedTex = this.getOrBakeTacticalAlbedoTexture(origMat.map ?? actor.sourceDiffuseMap, WARDEN_ARMOR_PALETTE);
+          const matKey = `warden_body_${bakedTex ? 't1' : 't0'}_${i}`;
+          const bodyMat = this.getOrCreateArchetypeMaterial(origMat, matKey, (m) => {
+            if (bakedTex) {
+              m.map = bakedTex;
+              m.color.setHex(0xffffff);
+            } else {
+              m.color.setHex(WARDEN_ARMOR_PALETTE.armorHex);
+            }
+            m.roughness = WARDEN_ARMOR_PALETTE.roughness;
+            m.metalness = WARDEN_ARMOR_PALETTE.metalness;
+            m.emissive.setHex(0x000000);
+            m.emissiveIntensity = 0.0;
+          });
+          sm.material = bodyMat;
+          actor.baseMaterials[i] = bodyMat;
+          actor.materialKeys[i] = matKey;
+        }
       }
     } else {
       // Non-boss Purge Corps troopers: dark Aegis tinting keeping realistic fabric & armor grain clearly visible!
@@ -2910,34 +3598,56 @@ export class AssetLoader {
       }
     }
 
-    // 3. Ballistic Shield Enforcer: dead-vertical steel ballistic shield via hipsBone pivot (zero thigh/hand/pistol clipping!)
+    // 3. Ballistic Shield Enforcer: dead-vertical matte-charcoal steel shield with open cutout + transparent polycarbonate glass!
     let shieldMesh: THREE.Mesh | undefined;
     const shieldParent = actor.hipsBone ?? actor.spine2Bone;
     if (spec.hasShield && shieldParent) {
       actor.hasShield = true;
-      const shieldGeom = this.getOrCreateAttachmentGeometry('purge_ballistic_shield_m_v2', () =>
+      const shieldGeom = this.getOrCreateAttachmentGeometry('purge_ballistic_shield_m_v3', () =>
         mergeAndDispose([
-          // Main heavy ballistic steel plate (0.54m wide x 1.04m tall -> leaves lower shins <0.52m visibly exposed!)
-          xformGeom(new THREE.BoxGeometry(0.54, 1.04, 0.048), 0, 0, 0, 0, 0, 0, 0x1e242c),
+          // Lower ballistic steel plate below viewport (y = -0.52 .. +0.26 -> leaves real cutout window at y = 0.26..0.38!)
+          xformGeom(new THREE.BoxGeometry(0.54, 0.78, 0.046), 0, -0.13, 0, 0, 0, 0, 0x171b21),
+          // Upper brow ballistic plate above viewport (y = +0.38 .. +0.52)
+          xformGeom(new THREE.BoxGeometry(0.54, 0.14, 0.046), 0, 0.45, 0, 0, 0, 0, 0x171b21),
+          // Left & right steel cheek pillars flanking the open polycarbonate viewport slit
+          xformGeom(new THREE.BoxGeometry(0.14, 0.12, 0.046), -0.20, 0.32, 0, 0, 0, 0, 0x171b21),
+          xformGeom(new THREE.BoxGeometry(0.14, 0.12, 0.046), 0.20, 0.32, 0, 0, 0, 0, 0x171b21),
+          // Recessed bolted steel viewport bezel bars around open window
+          xformGeom(new THREE.BoxGeometry(0.32, 0.024, 0.058), 0, 0.385, 0.004, 0, 0, 0, 0x101318),
+          xformGeom(new THREE.BoxGeometry(0.32, 0.024, 0.058), 0, 0.255, 0.004, 0, 0, 0, 0x101318),
+          xformGeom(new THREE.BoxGeometry(0.028, 0.15, 0.058), -0.146, 0.32, 0.004, 0, 0, 0, 0x101318),
+          xformGeom(new THREE.BoxGeometry(0.028, 0.15, 0.058), 0.146, 0.32, 0.004, 0, 0, 0, 0x101318),
           // Chamfered armored side wings & beveled top/bottom ballistic lips
-          xformGeom(new THREE.BoxGeometry(0.088, 0.96, 0.042), -0.292, 0, -0.026, 0, 0.38, 0, 0x262d36),
-          xformGeom(new THREE.BoxGeometry(0.088, 0.96, 0.042), 0.292, 0, -0.026, 0, -0.38, 0, 0x262d36),
-          xformGeom(new THREE.BoxGeometry(0.50, 0.055, 0.036), 0, 0.528, -0.012, 0.34, 0, 0, 0x2a323c),
-          xformGeom(new THREE.BoxGeometry(0.50, 0.055, 0.036), 0, -0.528, -0.012, -0.34, 0, 0, 0x2a323c),
-          // Recessed ballistic polycarbonate viewport frame + dark tinted glass slit
-          xformGeom(new THREE.BoxGeometry(0.34, 0.14, 0.056), 0, 0.32, 0.008, 0, 0, 0, 0x14181e),
-          xformGeom(new THREE.BoxGeometry(0.26, 0.08, 0.062), 0, 0.32, 0.011, 0, 0, 0, 0x2d586e),
+          xformGeom(new THREE.BoxGeometry(0.088, 0.96, 0.042), -0.292, 0, -0.026, 0, 0.38, 0, 0x1e242c),
+          xformGeom(new THREE.BoxGeometry(0.088, 0.96, 0.042), 0.292, 0, -0.026, 0, -0.38, 0, 0x1e242c),
+          xformGeom(new THREE.BoxGeometry(0.50, 0.055, 0.036), 0, 0.528, -0.012, 0.34, 0, 0, 0x20262f),
+          xformGeom(new THREE.BoxGeometry(0.50, 0.055, 0.036), 0, -0.528, -0.012, -0.34, 0, 0, 0x20262f),
           // High-visibility Aegis containment hazard accent bar across front
-          xformGeom(new THREE.BoxGeometry(0.44, 0.048, 0.012), 0, 0.16, 0.029, 0, 0, 0, 0xd49b24),
+          xformGeom(new THREE.BoxGeometry(0.44, 0.048, 0.012), 0, 0.16, 0.029, 0, 0, 0, 0xc99220),
           // Rear horizontal forearm brace handle strictly behind back face (zero front-face bleed!)
-          xformGeom(new THREE.BoxGeometry(0.20, 0.042, 0.042), 0.04, 0.04, -0.058, 0, 0, 0, 0x2c3238)
+          xformGeom(new THREE.BoxGeometry(0.20, 0.042, 0.042), 0.04, 0.04, -0.058, 0, 0, 0, 0x222830)
         ])
       );
-      const shieldMat = this.getOrCreateAttachmentMaterial('purge_ballistic_shield_m', {
+      const shieldMat = this.getOrCreateAttachmentMaterial('purge_ballistic_shield_m_v3', {
         color: 0xffffff,
         vertexColors: true,
-        roughness: 0.46,
-        metalness: 0.68
+        normalMap: this.weaponNormalTex,
+        normalScale: new THREE.Vector2(0.35, 0.35),
+        roughness: 0.48,
+        metalness: 0.62
+      });
+      const shieldGlassGeom = this.getOrCreateAttachmentGeometry('purge_shield_polycarb_glass', () => {
+        const g = new THREE.BoxGeometry(0.265, 0.112, 0.016);
+        g.translate(0, 0.32, 0.004);
+        return g;
+      });
+      const shieldGlassMat = this.getOrCreateAttachmentMaterial('purge_shield_polycarb_mat', {
+        color: 0x6ea8c2,
+        roughness: 0.08,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false
       });
       // Zero-DC pivot keeps shield dead-vertical in actor space while letting HumanSquadAI animate shieldMesh.rotation.y on shin-stagger!
       const shieldPivot = new THREE.Group();
@@ -2955,10 +3665,13 @@ export class AssetLoader {
       shieldMesh.receiveShadow = false;
       shieldMesh.position.set(0, 0, 0);
       shieldMesh.rotation.set(0, 0, 0);
+      const glassPane = new THREE.Mesh(shieldGlassGeom, shieldGlassMat);
+      glassPane.name = 'ballistic_shield_viewport_glass';
+      shieldMesh.add(glassPane);
       shieldPivot.add(shieldMesh);
     }
 
-    // 4. Commander Vance ("The Warden"): sleek armored dorsal thermal radiator manifolds + glowing core slats
+    // 4. Commander Vance ("The Warden"): armored dorsal thermal radiator manifolds + subtle warm bronze core slats (<= 0.15)
     let ventMesh: THREE.Mesh | undefined;
     if (spec.isBoss && actor.spine2Bone) {
       const housingGeom = this.getOrCreateAttachmentGeometry('warden_vent_housing_m', () =>
@@ -2986,19 +3699,19 @@ export class AssetLoader {
 
       const coreGeom = this.getOrCreateAttachmentGeometry('warden_vent_cores_m', () =>
         mergeAndDispose([
-          // Recessed molten-orange thermal radiator grilles inside the twin exhaust manifolds
+          // Recessed warm-bronze thermal radiator grilles inside the twin exhaust manifolds
           xformGeom(new THREE.CylinderGeometry(0.028, 0.030, 0.20, 8), -0.148, 0.145, -0.172, -0.14, 0, 0.16),
           xformGeom(new THREE.CylinderGeometry(0.028, 0.030, 0.20, 8), 0.148, 0.145, -0.172, -0.14, 0, -0.16),
           xformGeom(new THREE.BoxGeometry(0.16, 0.045, 0.028), 0, 0.06, -0.205, 0, 0, 0)
         ])
       );
-      // Dedicated per-boss emissive material (only 1 Warden spawns at a time) for smooth overheat flare animation!
+      // Dedicated per-boss warm bronze vent material (emissiveIntensity <= 0.15)
       const coreMat = new THREE.MeshStandardMaterial({
-        color: 0x4a2216,
-        emissive: 0x8a1e08,
-        emissiveIntensity: 0.65,
-        roughness: 0.34,
-        metalness: 0.35
+        color: 0x5c3e26,
+        emissive: 0x6e421c,
+        emissiveIntensity: 0.12,
+        roughness: 0.42,
+        metalness: 0.48
       });
       ventMesh = new THREE.Mesh(coreGeom, coreMat);
       ventMesh.name = 'warden_vents';
@@ -3159,6 +3872,7 @@ export class AssetLoader {
     if (actor.spineRootBone) pre.spineRoot.copy(actor.spineRootBone.quaternion);
     if (actor.spineBone) pre.spine.copy(actor.spineBone.quaternion);
     if (actor.spine2Bone) pre.spine2.copy(actor.spine2Bone.quaternion);
+    if (actor.neckBone) pre.neck.copy(actor.neckBone.quaternion);
     if (actor.headBone) pre.head.copy(actor.headBone.quaternion);
     if (actor.leftShoulderBone) pre.leftShoulder.copy(actor.leftShoulderBone.quaternion);
     if (actor.leftArmBone) pre.leftArm.copy(actor.leftArmBone.quaternion);
@@ -3171,26 +3885,106 @@ export class AssetLoader {
     if (actor.leftUpLegBone) pre.leftUpLeg.copy(actor.leftUpLegBone.quaternion);
     if (actor.leftLegBone) pre.leftLeg.copy(actor.leftLegBone.quaternion);
     if (actor.leftFootBone) pre.leftFoot.copy(actor.leftFootBone.quaternion);
+    if (actor.leftToeBone) pre.leftToe.copy(actor.leftToeBone.quaternion);
     if (actor.rightUpLegBone) pre.rightUpLeg.copy(actor.rightUpLegBone.quaternion);
     if (actor.rightLegBone) pre.rightLeg.copy(actor.rightLegBone.quaternion);
     if (actor.rightFootBone) pre.rightFoot.copy(actor.rightFootBone.quaternion);
+    if (actor.rightToeBone) pre.rightToe.copy(actor.rightToeBone.quaternion);
     actor._aimPoseApplied = true;
 
     const invScale = 1 / Math.max(0.1, actor.baseScale || 1.0);
     const isReloading = actor.currentActionName === 'reload';
-    const firstChild = actor.weaponSocket ? actor.weaponSocket.children[0] : undefined;
-    const isBow = Boolean(firstChild && firstChild.name === 'weapon_compound_bow');
-    const isPistol = Boolean(firstChild && firstChild.name === 'weapon_glock17_sup');
+    let activeWeaponObj: THREE.Object3D | undefined;
+    if (actor.weaponSocket) {
+      const ch = actor.weaponSocket.children;
+      for (let ci = 0; ci < ch.length; ci++) {
+        if (ch[ci].visible) {
+          activeWeaponObj = ch[ci];
+          break;
+        }
+      }
+      if (!activeWeaponObj) activeWeaponObj = ch[0];
+    }
+    const weaponName = activeWeaponObj?.name ?? '';
+    const isBow = weaponName === 'weapon_compound_bow';
+    const isPistol = weaponName === 'weapon_glock17_sup' || weaponName === 'weapon_tactical_pistol';
+    const isInjector = weaponName === 'weapon_trauma_injector';
+    const isMeleeWeapon = Boolean(loco?.isMeleeWeapon || weaponName === 'weapon_barbed_crowbar');
 
-    // 1. Dynamic Lower-Body Locomotion Overrides (Strafe Leg-Twist / Grounded Slide / Airborne Jump)
+    const safePitch = Number.isFinite(aimPitch) ? aimPitch : 0;
+    const safeRecoil = Number.isFinite(recoilKick) ? THREE.MathUtils.clamp(recoilKick, 0, 0.35) : 0;
+    const p = THREE.MathUtils.clamp(safePitch, -0.68, 0.68);
+    // Strict [-0.38, +0.38] rad clamp makes backward 180-degree spine bend mathematically impossible!
+    const spinePitchDelta = THREE.MathUtils.clamp(-p * 0.42 - safeRecoil * 0.22, -0.38, 0.38);
+    const headPitchDelta = THREE.MathUtils.clamp(-p * 0.28, -0.38, 0.38);
+
+    // 1. Dynamic Lower-Body & Full-Body Stance Overrides (Dodge Roll / Prone / Slide / Vault / Heal / Strafe / Jump / Sprint / Cover)
     const slideBlend = loco?.slideBlend ? THREE.MathUtils.clamp(loco.slideBlend, 0, 1) : 0;
     const airborneBlend = loco?.airborneBlend ? THREE.MathUtils.clamp(loco.airborneBlend, 0, 1) : 0;
     const strafeHipYaw = loco?.strafeHipYaw
       ? THREE.MathUtils.clamp(loco.strafeHipYaw, -0.733, 0.733) // strictly <= ±42 deg!
       : 0;
+    const sprintLean = loco?.sprintLeanBlend ? THREE.MathUtils.clamp(loco.sprintLeanBlend, 0, 1) : 0;
+    const dodgeRoll = loco?.dodgeRollProgress ? THREE.MathUtils.clamp(loco.dodgeRollProgress, 0, 1) : 0;
+    const dodgeDirX = loco?.dodgeRollDirX ?? 0;
+    const vaultP = loco?.vaultProgress ? THREE.MathUtils.clamp(loco.vaultProgress, 0, 1) : 0;
+    const coverBlend = loco?.coverBlend ? THREE.MathUtils.clamp(loco.coverBlend, 0, 1) : 0;
+    const coverPeekDir = loco?.coverPeekDir ? THREE.MathUtils.clamp(loco.coverPeekDir, -1, 1) : 0;
+    const heavySmash = loco?.heavySmashProgress ? THREE.MathUtils.clamp(loco.heavySmashProgress, 0, 1) : 0;
+    const proneBlend = loco?.proneBlend ? THREE.MathUtils.clamp(loco.proneBlend, 0, 1) : 0;
+    const pronePhase = loco?.proneCrawlPhase ?? 0;
+    const healP = loco?.healProgress ? THREE.MathUtils.clamp(loco.healProgress, 0, 1) : 0;
 
-    if (slideBlend > 0.005 && actor.hipsBone) {
-      // Verified Grounded Low Combat Slide (ALL 5 survivors keep minFootY >= 0.079m, pelvis cleanly lowered, weapon aimed forward!)
+    let suppressAimOffsets = false;
+
+    if (dodgeRoll > 0.005 && actor.hipsBone) {
+      // Pose 06: Evasive 360-deg Tucked Shoulder Roll (scaled by invScale so Elena/Jax/Marcus keep identical clearance!)
+      suppressAimOffsets = true;
+      const env = Math.sin(dodgeRoll * Math.PI);
+      const restY = actor.restHipsY || 0.94;
+      const rollHipsY = (0.62 + 0.16 * env) * invScale;
+      actor.hipsBone.position.y = THREE.MathUtils.lerp(restY, rollHipsY, env);
+
+      const rollSpinX = dodgeRoll * Math.PI * 2;
+      const diagTiltZ = -dodgeDirX * 0.42 * env;
+      applyActorSpaceBoneRot(actor.root, actor.hipsBone, rollSpinX, dodgeDirX * 0.28 * env, diagTiltZ);
+      applyActorSpaceBoneRot(actor.root, actor.spineRootBone ?? actor.spineBone, 0.42 * env, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.42 * env, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.headBone, 0.48 * env, 0, 0);
+
+      applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -0.95 * env, 0.32 * env, 0);
+      applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -1.25 * env, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightArmBone, -0.95 * env, -0.32 * env, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -1.25 * env, 0, 0);
+
+      applyActorSpaceBoneRot(actor.root, actor.leftUpLegBone, -1.55 * env, 0.08 * env, 0);
+      applyActorSpaceBoneRot(actor.root, actor.leftLegBone, 2.05 * env, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -1.55 * env, -0.08 * env, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 2.05 * env, 0, 0);
+    } else if (proneBlend > 0.005 && actor.hipsBone) {
+      // Pose 12: Belly-Flat Prone Crawl (all limbs strictly horizontal >= 0.08m above floor!)
+      const crawlSwing = Math.sin(pronePhase) * 0.28 * proneBlend;
+      const targetProneY = 0.22 * invScale;
+      actor.hipsBone.position.y = THREE.MathUtils.lerp(actor.hipsBone.position.y, targetProneY, proneBlend);
+
+      applyActorSpaceBoneRot(actor.root, actor.hipsBone, 1.42 * proneBlend, crawlSwing * 0.25, 0);
+      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, -0.20 * proneBlend, -crawlSwing * 0.15, 0);
+      applyActorSpaceBoneRot(actor.root, actor.headBone, (-1.02 - p * 0.22) * proneBlend, 0, 0);
+
+      // Legs extended flat behind with alternating knee crawl push
+      applyActorSpaceBoneRot(actor.root, actor.leftUpLegBone, (-0.14 + Math.max(0, crawlSwing) * 0.55) * proneBlend, -0.10 * proneBlend, 0.08 * proneBlend);
+      applyActorSpaceBoneRot(actor.root, actor.leftLegBone, (0.18 + Math.max(0, crawlSwing) * 0.85) * proneBlend, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, (-0.14 + Math.max(0, -crawlSwing) * 0.55) * proneBlend, 0.10 * proneBlend, -0.08 * proneBlend);
+      applyActorSpaceBoneRot(actor.root, actor.rightLegBone, (0.18 + Math.max(0, -crawlSwing) * 0.85) * proneBlend, 0, 0);
+
+      // Elbows propped forward on floor ahead of shoulders
+      applyActorSpaceBoneRot(actor.root, actor.leftArmBone, (-1.58 + crawlSwing * 0.65) * proneBlend, 0.22 * proneBlend, 0);
+      applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -0.78 * proneBlend, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightArmBone, (-1.58 - crawlSwing * 0.65) * proneBlend, -0.22 * proneBlend, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -0.78 * proneBlend, 0, 0);
+      suppressAimOffsets = true;
+    } else if (slideBlend > 0.005 && actor.hipsBone) {
+      // Pose 04: Verified Grounded Low Combat Slide (minFootY >= 0.079m, pelvis lowered cleanly)
       const sign = (loco?.slideTiltSign ?? 1) < 0 ? -1 : 1;
       const targetHipsY = (actor.restHipsY || 0.94) * 0.5;
       actor.hipsBone.position.y = THREE.MathUtils.lerp(actor.hipsBone.position.y, targetHipsY, slideBlend);
@@ -3204,7 +3998,6 @@ export class AssetLoader {
         0.08 * sign * slideBlend
       );
 
-      // Lead leg extends cleanly forward skimming above ground; trailing knee tucks bent cleanly above ground!
       const leadUp = sign > 0 ? actor.leftUpLegBone : actor.rightUpLegBone;
       const leadKnee = sign > 0 ? actor.leftLegBone : actor.rightLegBone;
       const leadFoot = sign > 0 ? actor.leftFootBone : actor.rightFootBone;
@@ -3219,6 +4012,54 @@ export class AssetLoader {
       applyActorSpaceBoneRot(actor.root, trailUp, -0.78 * slideBlend, -0.42 * sign * slideBlend, -0.32 * sign * slideBlend);
       applyActorSpaceBoneRot(actor.root, trailKnee, 1.62 * slideBlend, 0, 0);
       applyActorSpaceBoneRot(actor.root, trailFoot, -0.18 * slideBlend, 0, 0);
+
+      if (isMeleeWeapon) {
+        applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -0.32 * slideBlend, 0.18 * slideBlend, -0.45 * slideBlend);
+        applyActorSpaceBoneRot(actor.root, actor.rightArmBone, 0.42 * slideBlend, -0.24 * slideBlend, 0.35 * slideBlend);
+      }
+    } else if (vaultP > 0.005 && actor.hipsBone) {
+      // Pose 07: One-Handed Barrier Vault (left hand plants on concrete barrier, legs tuck sideways over rail!)
+      suppressAimOffsets = true;
+      const env = Math.sin(vaultP * Math.PI);
+      actor.hipsBone.position.y += 0.08 * env;
+      applyActorSpaceBoneRot(actor.root, actor.hipsBone, 0.14 * env, 0.38 * env, 0.22 * env);
+      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.32 * env, -0.22 * env, 0);
+      applyActorSpaceBoneRot(actor.root, actor.headBone, -0.30 * env, 0, 0);
+
+      // Left hand plants on barrier top; right arm sweeps back clear with weapon
+      applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -0.88 * env, 0.18 * env, 0.26 * env);
+      applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -0.26 * env, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightArmBone, 0.36 * env, -0.22 * env, -0.32 * env);
+      applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -0.32 * env, 0, 0);
+
+      // Legs swept sideways & tucked cleanly above barrier
+      applyActorSpaceBoneRot(actor.root, actor.leftUpLegBone, -1.18 * env, 0.38 * env, 0.22 * env);
+      applyActorSpaceBoneRot(actor.root, actor.leftLegBone, 1.65 * env, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -0.78 * env, 0.34 * env, 0.18 * env);
+      applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 1.45 * env, 0, 0);
+    } else if (healP > 0.005 && actor.hipsBone) {
+      // Field First-Aid Heal Pose: kneeling low while injecting trauma auto-injector into left forearm!
+      suppressAimOffsets = true;
+      const env = Math.sin(healP * Math.PI);
+      const plunge = healP > 0.36 && healP < 0.74 ? Math.sin(((healP - 0.36) / 0.38) * Math.PI) * 0.18 : 0;
+      const targetHealY = (actor.restHipsY || 0.94) * 0.62;
+      actor.hipsBone.position.y = THREE.MathUtils.lerp(actor.hipsBone.position.y, targetHealY, env);
+
+      applyActorSpaceBoneRot(actor.root, actor.hipsBone, 0.06 * env, 0.10 * env, 0);
+      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.24 * env, 0.12 * env, 0);
+      applyActorSpaceBoneRot(actor.root, actor.headBone, 0.34 * env, 0.16 * env, 0);
+
+      // Kneeling stance (left foot braced, right knee lowered)
+      applyActorSpaceBoneRot(actor.root, actor.leftUpLegBone, -1.05 * env, 0.10 * env, 0);
+      applyActorSpaceBoneRot(actor.root, actor.leftLegBone, 1.55 * env, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -0.35 * env, -0.10 * env, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 1.65 * env, 0, 0);
+
+      // Left forearm braced across lap/chest; right hand brings trauma auto-injector to left forearm
+      applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -0.58 * env, -0.45 * env, -0.22 * env);
+      applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -0.82 * env, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightArmBone, (-0.78 - plunge) * env, 0.56 * env, 0.12 * env);
+      applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, (-0.95 - plunge) * env, 0, 0);
     } else {
       // Strafe lower-body hip twist (<= ±42 deg) with exact upper-body counter-rotation so aim stays rock-solid!
       if (Math.abs(strafeHipYaw) > 0.005 && actor.hipsBone) {
@@ -3226,6 +4067,37 @@ export class AssetLoader {
         applyActorSpaceBoneRot(actor.root, actor.hipsBone, 0, effStrafe, 0);
         applyActorSpaceBoneRot(actor.root, actor.spineRootBone ?? actor.spineBone, 0, -effStrafe * 0.55, 0);
         applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0, -effStrafe * 0.45, 0);
+      }
+
+      // Pose 03: Tactical Sprint Athletic Forward Lean
+      if (sprintLean > 0.005 && airborneBlend < 0.2) {
+        applyActorSpaceBoneRot(actor.root, actor.spineRootBone ?? actor.spineBone, 0.16 * sprintLean, 0, 0);
+        applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.14 * sprintLean, 0, 0);
+        applyActorSpaceBoneRot(actor.root, actor.headBone, -0.20 * sprintLean, 0, 0);
+      }
+
+      // Pose 08: Take Cover / Wall-Lean Peek
+      if (coverBlend > 0.005 && actor.hipsBone) {
+        const lean = coverPeekDir * coverBlend;
+        actor.hipsBone.position.y -= (isCrouching ? 0.02 : 0.05) * coverBlend;
+        if (Math.abs(lean) > 0.01) {
+          actor.hipsBone.position.x -= lean * 0.08 * invScale;
+        }
+        applyActorSpaceBoneRot(
+          actor.root,
+          actor.spineRootBone ?? actor.spineBone,
+          -0.06 * coverBlend,
+          0,
+          lean * 0.20
+        );
+        applyActorSpaceBoneRot(
+          actor.root,
+          actor.spine2Bone,
+          -0.04 * coverBlend,
+          -lean * 0.14,
+          lean * 0.22
+        );
+        applyActorSpaceBoneRot(actor.root, actor.headBone, 0, 0, -lean * 0.16);
       }
 
       // Athletic Airborne Jump/Fall Pose (replaces slow-mo mid-air run!)
@@ -3241,54 +4113,160 @@ export class AssetLoader {
       }
     }
 
-    const safePitch = Number.isFinite(aimPitch) ? aimPitch : 0;
-    const safeRecoil = Number.isFinite(recoilKick) ? THREE.MathUtils.clamp(recoilKick, 0, 0.35) : 0;
-    const p = THREE.MathUtils.clamp(safePitch, -0.68, 0.68);
-    // Strict [-0.38, +0.38] rad clamp makes backward 180-degree spine bend mathematically impossible!
-    const spinePitchDelta = THREE.MathUtils.clamp(-p * 0.42 - safeRecoil * 0.22, -0.38, 0.38);
-    const headPitchDelta = THREE.MathUtils.clamp(-p * 0.28, -0.38, 0.38);
+    // 1b. AAA Kinematic Posture Modifiers: RunStop Lean-Back, Turn-in-Place Twist, Banking Roll, Landing Compression & Directional Hit-Flinch
+    const runStopPitch = loco?.runStopLeanPitch ? THREE.MathUtils.clamp(loco.runStopLeanPitch, -0.32, 0.12) : 0;
+    const runStopDrop = loco?.runStopPelvisDrop ? THREE.MathUtils.clamp(loco.runStopPelvisDrop, 0, 0.18) : 0;
+    const turnYaw = loco?.turnInPlaceYaw ? THREE.MathUtils.clamp(loco.turnInPlaceYaw, -1.15, 1.15) : 0;
+    const bankRoll = loco?.bankRollRad ? THREE.MathUtils.clamp(loco.bankRollRad, -0.18, 0.18) : 0;
+    const landingDrop = loco?.landingDropY ? THREE.MathUtils.clamp(loco.landingDropY, -0.16, 0.04) : 0;
+    const flinchPitch = loco?.hitFlinchPitch ? THREE.MathUtils.clamp(loco.hitFlinchPitch, -0.34, 0.34) : 0;
+    const flinchYaw = loco?.hitFlinchYaw ? THREE.MathUtils.clamp(loco.hitFlinchYaw, -0.45, 0.45) : 0;
+
+    if (!suppressAimOffsets && actor.hipsBone) {
+      const totalDropY = (-runStopDrop + landingDrop) * invScale;
+      if (Math.abs(totalDropY) > 0.001) {
+        actor.hipsBone.position.y += totalDropY;
+      }
+      if (Math.abs(runStopPitch) > 0.002 || Math.abs(bankRoll) > 0.002) {
+        applyActorSpaceBoneRot(actor.root, actor.hipsBone, runStopPitch * 0.45, 0, bankRoll * 0.45);
+      }
+    }
 
     if (
+      !suppressAimOffsets &&
       actor.spineBone &&
       isCrouching &&
       slideBlend < 0.2 &&
       actor.currentActionName !== 'crouch' &&
       actor.currentActionName !== 'crouch_idle'
     ) {
-      actor.spineBone.rotation.x += 0.14;
+      applyActorSpaceBoneRot(actor.root, actor.spineBone, 0.14, 0, 0);
     }
 
-    if (actor.spine2Bone && !isReloading) {
-      // Additive pitch tilt + subtle -Y trim so weapon aims dead-center toward +Z target
-      actor.spine2Bone.rotation.x += spinePitchDelta;
-      if (
-        actor.currentActionName === 'idle' ||
-        actor.currentActionName === 'walk' ||
-        actor.currentActionName === 'run'
-      ) {
-        actor.spine2Bone.rotation.y -= 0.14;
+    // Unified Actor-Space Spine/Neck/Head Aim Pitch + Turn-in-Place Twist + RunStop Lean-Back + Directional Hit-Flinch
+    // (100% consistent across standing & crouching — eliminates crouch yaw pop & raw local Euler drift!)
+    if (!suppressAimOffsets && !isReloading) {
+      const pitchTotal = spinePitchDelta + runStopPitch * 0.55 + flinchPitch;
+      const yawTotal = turnYaw + flinchYaw;
+      if (actor.spineRootBone && (Math.abs(pitchTotal) > 0.002 || Math.abs(yawTotal) > 0.002 || Math.abs(bankRoll) > 0.002)) {
+        applyActorSpaceBoneRot(
+          actor.root,
+          actor.spineRootBone,
+          pitchTotal * 0.28,
+          yawTotal * 0.28,
+          bankRoll * 0.35
+        );
+      }
+      if (actor.spine2Bone) {
+        applyActorSpaceBoneRot(
+          actor.root,
+          actor.spine2Bone,
+          pitchTotal * 0.52,
+          yawTotal * 0.44 - 0.10,
+          bankRoll * 0.20
+        );
+      }
+      if (actor.neckBone) {
+        applyActorSpaceBoneRot(
+          actor.root,
+          actor.neckBone,
+          headPitchDelta * 0.35 + flinchPitch * 0.25,
+          yawTotal * 0.14,
+          0
+        );
+      }
+      if (actor.headBone) {
+        applyActorSpaceBoneRot(
+          actor.root,
+          actor.headBone,
+          headPitchDelta * 0.65 + flinchPitch * 0.30,
+          yawTotal * 0.14,
+          0
+        );
       }
     }
 
-    if (actor.headBone && !isReloading) {
-      actor.headBone.rotation.x += headPitchDelta;
-    }
-
-    // Coordinated Two-Handed Rifle-Butt Melee Bash Arc (left hand stays strictly under handguard — ZERO M4A1 clipping!)
+    // Pose 10: Heavy Two-Handed Overhead Smash (3-phase windup -> explosive slam -> smooth recovery!)
     const meleeSwing = Number.isFinite(meleeSwingProgress) ? THREE.MathUtils.clamp(meleeSwingProgress, 0, 1) : 0;
-    if (meleeSwing > 0.001) {
-      if (isBow || isPistol) {
+    if (!suppressAimOffsets && heavySmash > 0.001) {
+      let armRx = 0;
+      let rightRy = 0;
+      let rightRz = 0;
+      let leftRy = 0;
+      let leftRz = 0;
+      let foreRx = 0;
+      let spineRx = 0;
+      let headRx = 0;
+      let lungeScale = 0;
+
+      if (heavySmash < 0.36) {
+        const w = THREE.MathUtils.smoothstep(heavySmash, 0, 0.36);
+        armRx = -2.35 * w;
+        rightRy = -0.22 * w;
+        rightRz = 0.26 * w;
+        leftRy = 0.28 * w;
+        leftRz = -0.26 * w;
+        foreRx = -0.58 * w;
+        spineRx = -0.26 * w;
+        headRx = 0.16 * w;
+      } else if (heavySmash < 0.62) {
+        const s = THREE.MathUtils.smoothstep(heavySmash, 0.36, 0.62);
+        armRx = THREE.MathUtils.lerp(-2.35, -0.32, s);
+        rightRy = THREE.MathUtils.lerp(-0.22, 0.24, s);
+        rightRz = THREE.MathUtils.lerp(0.26, -0.14, s);
+        leftRy = THREE.MathUtils.lerp(0.28, -0.18, s);
+        leftRz = THREE.MathUtils.lerp(-0.26, 0.14, s);
+        foreRx = THREE.MathUtils.lerp(-0.58, -0.18, s);
+        spineRx = THREE.MathUtils.lerp(-0.26, 0.42, s);
+        headRx = THREE.MathUtils.lerp(0.16, -0.24, s);
+        lungeScale = s;
+      } else {
+        const r = 1 - THREE.MathUtils.smoothstep(heavySmash, 0.62, 1.0);
+        armRx = -0.32 * r;
+        rightRy = 0.24 * r;
+        rightRz = -0.14 * r;
+        leftRy = -0.18 * r;
+        leftRz = 0.14 * r;
+        foreRx = -0.18 * r;
+        spineRx = 0.42 * r;
+        headRx = -0.24 * r;
+        lungeScale = r;
+      }
+
+      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, spineRx, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.headBone, headRx, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.rightArmBone, armRx, rightRy, rightRz);
+      applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, foreRx, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.leftArmBone, armRx * 0.96, leftRy, leftRz);
+      applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, foreRx, 0, 0);
+      if (lungeScale > 0.01 && airborneBlend < 0.2 && slideBlend < 0.2) {
+        applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -0.36 * lungeScale, 0, 0);
+        applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 0.58 * lungeScale, 0, 0);
+      }
+    } else if (!suppressAimOffsets && meleeSwing > 0.001) {
+      // Pose 09: Light Melee Swing (diagonal crowbar sweep or two-handed rifle-butt bash)
+      if (isMeleeWeapon) {
+        applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.18 * meleeSwing, 0.48 * meleeSwing, 0);
+        applyActorSpaceBoneRot(actor.root, actor.rightArmBone, -0.92 * meleeSwing, 0.62 * meleeSwing, -0.44 * meleeSwing);
+        applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -0.42 * meleeSwing, 0.22 * meleeSwing, 0);
+        applyActorSpaceBoneRot(actor.root, actor.leftArmBone, 0.18 * meleeSwing, 0.12 * meleeSwing, -0.35 * meleeSwing);
+      } else if (isBow || isPistol) {
         applyActorSpaceBoneRot(actor.root, actor.spine2Bone, meleeSwing * 0.16, meleeSwing * 0.38, 0);
         applyActorSpaceBoneRot(actor.root, actor.rightArmBone, -meleeSwing * 0.38, meleeSwing * 0.42, 0);
         applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -meleeSwing * 0.18, meleeSwing * 0.24, 0);
       } else {
-        // Verified FK two-handed horizontal cross-body rifle-butt bash: BOTH arms move in lockstep!
         applyActorSpaceBoneRot(actor.root, actor.spine2Bone, meleeSwing * 0.14, meleeSwing * 0.44, 0);
         applyActorSpaceBoneRot(actor.root, actor.rightArmBone, -meleeSwing * 0.16, meleeSwing * 0.18, meleeSwing * 0.12);
         applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -meleeSwing * 0.06, meleeSwing * 0.12, 0);
         applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -meleeSwing * 0.24, meleeSwing * 0.36, -meleeSwing * 0.04);
         applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -meleeSwing * 0.06, meleeSwing * 0.24, 0);
       }
+    } else if (!suppressAimOffsets && isMeleeWeapon && !isReloading) {
+      // Pose 01/02/03: Natural one-handed Barbed-Wire Crowbar carry (left arm relaxed at side, right hand ready forward!)
+      setActorSpaceBoneTargetDir(actor.root, actor.rightArmBone, actor.rightForeArmBone, -0.18, -0.78, 0.58);
+      setActorSpaceBoneTargetDir(actor.root, actor.rightForeArmBone, actor.rightHandBone, 0.08, 0.28, 0.95);
+      setActorSpaceBoneTargetDir(actor.root, actor.leftArmBone, actor.leftForeArmBone, 0.22, -0.94, 0.22);
+      setActorSpaceBoneTargetDir(actor.root, actor.leftForeArmBone, actor.leftHandBone, 0.06, -0.82, 0.56);
     }
 
     // Shield Enforcer: keep left arm/forearm/gloved hand gripping cleanly behind the rear shield brace across idle/walk/run/reload,
@@ -3300,7 +4278,6 @@ export class AssetLoader {
         actor.leftArmBone.rotation.y += 0.54;
         actor.leftArmBone.rotation.z -= 0.76;
       }
-      // Pull left arm & forearm cleanly onto the rear brace (cancels Human_Walk's +19cm forward arm reach!)
       applyActorSpaceBoneRot(
         actor.root,
         actor.leftArmBone,
@@ -3316,7 +4293,6 @@ export class AssetLoader {
         0
       );
       if (actor.leftHandBone) {
-        // Curl gloved wrist gently onto the horizontal rear grip bar
         actor.leftHandBone.rotation.x += 0.16;
       }
       if (!isReloading) {
@@ -3331,7 +4307,6 @@ export class AssetLoader {
       if (actor.shieldPivot && actor.shieldPivot.parent) {
         actor.root.updateWorldMatrix(false, false);
         actor.shieldPivot.parent.updateWorldMatrix(true, false);
-        // Scale shield offset cleanly with actor scale (1.06 -> 1.16) + 0.03m forward clearance -> ZERO fingertip poke-through!
         const shieldRatio = THREE.MathUtils.clamp((actor.baseScale || 1.06) / 1.06, 0.92, 1.25);
         _shieldDesiredMat
           .makeTranslation(0.11 * shieldRatio, 1.10 * shieldRatio, 0.62 * shieldRatio)
@@ -3343,22 +4318,26 @@ export class AssetLoader {
         actor.shieldPivot.quaternion.copy(_shieldQuat);
         actor.shieldPivot.scale.copy(_shieldScale);
       }
-    } else if (isPistol && !isReloading && actor.leftArmBone && actor.leftForeArmBone) {
-      // Suppressed Glock-17 two-handed pistol hold: support hand cleanly under grip frame
-      actor.leftArmBone.rotation.y += 0.60;
-      actor.leftArmBone.rotation.z -= 0.40;
-      actor.leftForeArmBone.rotation.z += 0.80;
-    } else if (isBow && !isReloading && actor.currentActionName !== 'bow' && actor.leftHandBone) {
-      // Rotate Leo's bow-holding wrist slightly inward so his left fingers wrap vertically around the riser grip
+    } else if (
+      isBow &&
+      !suppressAimOffsets &&
+      !isReloading &&
+      actor.currentActionName !== 'bow' &&
+      !actor.layeredAnim?.hasBakedRunStops &&
+      actor.leftHandBone
+    ) {
       actor.leftHandBone.rotation.y += 0.35;
     }
 
-    // Keep Compound Bow cleanly in LeftHand (vertical upright archer grip!) and firearms cleanly in RightHand
-    // at absolute 1:1 world-meter scale (NEVER .multiplyScalar() on weaponSocket.scale!)
+    // Keep Compound Bow cleanly in LeftHand (vertical upright archer grip!) and firearms/crowbar/injector in RightHand
+    // at absolute 1:1 world-meter scale, plus 3rd-person damped weapon kickback & muzzle climb impulse!
+    const wKickZ = loco?.weaponKickZ ? THREE.MathUtils.clamp(loco.weaponKickZ, -0.08, 0.02) : 0;
+    const wKickPitch = loco?.weaponKickPitch ? THREE.MathUtils.clamp(loco.weaponKickPitch, -0.28, 0.28) : 0;
+
     if (actor.weaponSocket && actor.rightHandBone && actor.leftHandBone) {
       actor.weaponSocket.scale.set(invScale, invScale, invScale);
-      if (firstChild) {
-        firstChild.scale.set(1, 1, 1);
+      if (activeWeaponObj) {
+        activeWeaponObj.scale.set(1, 1, 1);
       }
       if (isBow) {
         if (actor.weaponSocket.parent !== actor.leftHandBone) {
@@ -3366,14 +4345,12 @@ export class AssetLoader {
         }
         actor.weaponSocket.position.copy(BOW_GRIP_LOCAL_POS).multiplyScalar(invScale);
 
-        // Solve exact world-upright actor-space orientation AFTER spine & arm poses so the curved riser & brass cams
-        // sit vertically upright in front of Leo and the nocked arrow points straight forward along his gaze (+Z)!
         actor.root.updateWorldMatrix(false, false);
         actor.leftHandBone.updateWorldMatrix(true, false);
         actor.root.getWorldQuaternion(_bowRootWorldQ);
         actor.leftHandBone.getWorldQuaternion(_bowHandWorldQ);
         const bowPitch = THREE.MathUtils.clamp(-p * 0.65, -0.38, 0.38);
-        const bowCant = actor.currentActionName === 'bow' ? -0.10 : 0.0;
+        const bowCant = actor.currentActionName === 'bow' || (loco?.bowDrawWeight ?? 0) > 0.1 ? -0.10 : 0.0;
         _bowAimEuler.set(bowPitch, 0, bowCant, 'YXZ');
         _bowDesiredActorQ.setFromEuler(_bowAimEuler);
         _bowDesiredWorldQ.copy(_bowRootWorldQ).multiply(_bowDesiredActorQ);
@@ -3388,9 +4365,102 @@ export class AssetLoader {
         } else if (isPistol) {
           actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invScale);
           actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+        } else if (isMeleeWeapon || isInjector) {
+          actor.weaponSocket.position.copy(CROWBAR_SOCKET_POS).multiplyScalar(invScale);
+          actor.weaponSocket.rotation.copy(isMeleeWeapon ? CROWBAR_SOCKET_ROT : FIREARM_SOCKET_ROT);
         } else {
           actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
           actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+        }
+
+        // Apply crisp 3rd-person damped firearm recoil kickback & muzzle climb directly on weaponSocket
+        if (Math.abs(wKickZ) > 0.0005 || Math.abs(wKickPitch) > 0.001) {
+          actor.weaponSocket.position.z += wKickZ * invScale;
+          _ikRecoilEuler.set(-wKickPitch, 0, 0, 'XYZ');
+          _ikRecoilQ.setFromEuler(_ikRecoilEuler);
+          actor.weaponSocket.quaternion.multiply(_ikRecoilQ);
+        }
+      }
+
+      // 2-Bone Analytical Off-Hand Weapon IK (zero alloc! Locks LeftHand onto rifle/shotgun/SMG/pistol foregrip
+      // OR RightHand onto Compound Bow string nock across ALL 8 skeleton proportions!)
+      const offHandWeight =
+        !suppressAimOffsets &&
+        !isReloading &&
+        !actor.hasShield &&
+        !isMeleeWeapon &&
+        !isInjector &&
+        meleeSwing <= 0.001 &&
+        heavySmash <= 0.001 &&
+        vaultP <= 0.005 &&
+        healP <= 0.005 &&
+        proneBlend <= 0.2
+          ? THREE.MathUtils.clamp(loco?.offHandIKWeight ?? 1.0, 0, 1)
+          : 0;
+
+      if (offHandWeight > 0.02 && activeWeaponObj) {
+        actor.root.updateMatrixWorld(true);
+        const ry = actor.root.rotation.y;
+        // Three.js +Z forward, +Y up: character LEFT is +X (+cos, 0, -sin), character RIGHT is -X (-cos, 0, +sin)!
+        _ikRootFwd.set(Math.sin(ry), 0, Math.cos(ry));
+        _ikRootRight.set(-Math.cos(ry), 0, Math.sin(ry));
+
+        if (isBow) {
+          // Baked `ADS_Hold_bow_2h` from anims_aaa_v2.glb already solves Leo's exact cheek-draw right hand & out-right elbow;
+          // run analytical fallback IK only when baked bow_2h clips aren't active.
+          const bowDrawW = THREE.MathUtils.clamp(loco?.bowDrawWeight ?? 0, 0, 1);
+          const nock = activeWeaponObj.getObjectByName('bowNock');
+          if (
+            !actor.layeredAnim?.hasBakedRunStops &&
+            bowDrawW > 0.08 &&
+            nock &&
+            actor.rightArmBone &&
+            actor.rightForeArmBone &&
+            actor.rightHandBone
+          ) {
+            nock.getWorldPosition(_ikTargetW);
+            // Pull bowstring nock smoothly back toward right cheek as draw tension rises
+            _ikTargetW.addScaledVector(_ikRootFwd, -0.22 * bowDrawW);
+            _ikShoulderW.setFromMatrixPosition(actor.rightArmBone.matrixWorld);
+            // Anatomical archer draw elbow pole: OUT-RIGHT + slightly UP-BACK (never behind head!)
+            _ikPoleW
+              .copy(_ikShoulderW)
+              .addScaledVector(_ikRootRight, 0.42)
+              .addScaledVector(_ikRootFwd, -0.22)
+              .addScaledVector(_ikRootUp, 0.14);
+            solveTwoBoneIK(
+              actor.rightArmBone,
+              actor.rightForeArmBone,
+              actor.rightHandBone,
+              _ikTargetW,
+              _ikPoleW,
+              bowDrawW * offHandWeight,
+              -0.55,
+              0
+            );
+          }
+        } else {
+          const foregrip = activeWeaponObj.getObjectByName('foregrip');
+          if (foregrip && actor.leftArmBone && actor.leftForeArmBone && actor.leftHandBone) {
+            foregrip.getWorldPosition(_ikTargetW);
+            _ikShoulderW.setFromMatrixPosition(actor.leftArmBone.matrixWorld);
+            // Natural tactical support elbow pole: OUT-LEFT (-_ikRootRight) & DOWN (never pointing at camera lens!)
+            _ikPoleW
+              .copy(_ikShoulderW)
+              .addScaledVector(_ikRootRight, -0.34)
+              .addScaledVector(_ikRootUp, -0.44)
+              .addScaledVector(_ikRootFwd, -0.10);
+            solveTwoBoneIK(
+              actor.leftArmBone,
+              actor.leftForeArmBone,
+              actor.leftHandBone,
+              _ikTargetW,
+              _ikPoleW,
+              offHandWeight,
+              0.55,
+              0
+            );
+          }
         }
       }
     }
@@ -3398,8 +4468,7 @@ export class AssetLoader {
 
   /**
    * Immediately parents and aligns `actor.weaponSocket` onto the correct hand bone (LeftHand for Compound Bow,
-   * RightHand for firearms) at 1:1 world-meter scale so swapping weapons (e.g. Leo Bow <-> KRISS Vector .45)
-   * never shows a 1-frame hand mismatch on turntable, pause, or live combat!
+   * RightHand for firearms, crowbar, and trauma injector) at 1:1 world-meter scale.
    */
   public syncWeaponSocket(actor: RiggedActorInstance, weaponId: WorldWeaponModelId): void {
     if (!actor.weaponSocket) return;
@@ -3422,12 +4491,16 @@ export class AssetLoader {
       if (actor.weaponSocket.parent !== actor.rightHandBone) {
         actor.rightHandBone.add(actor.weaponSocket);
       }
-      if (weaponId === 'glock17_sup') {
+      if (weaponId === 'glock17_sup' || weaponId === 'tactical_pistol') {
         actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invScale);
+        actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+      } else if (weaponId === 'barbed_crowbar' || weaponId === 'trauma_injector') {
+        actor.weaponSocket.position.copy(CROWBAR_SOCKET_POS).multiplyScalar(invScale);
+        actor.weaponSocket.rotation.copy(weaponId === 'barbed_crowbar' ? CROWBAR_SOCKET_ROT : FIREARM_SOCKET_ROT);
       } else {
         actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
+        actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
       }
-      actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
     }
   }
 

@@ -34,8 +34,9 @@
     <!-- Full-Screen Cinematic Transition Fade Layer -->
     <div id="cinematic-fade" aria-hidden="true"></div>
 
-    <!-- Cinematic Story Cutscene Overlay (Letterbox Bars, Chapter Title, Character Dialogue, Skip) -->
+    <!-- Cinematic Story Cutscene Overlay (Letterbox Bars, 1080p Opening Video Hook, Corner Location Stamp, Skip) -->
     <section id="cinematic-overlay" class="hidden" aria-label="Story Cutscene" aria-live="polite">
+      <video id="cine-opening-video" class="cine-opening-video" playsinline preload="metadata"></video>
       <div class="cine-bar cine-bar-top">
         <div class="cine-bar-tag">FALSE POSITIVE // DIRECTIVE 9</div>
         <button id="btn-cine-skip" class="cine-skip-btn" type="button" aria-label="Skip Cutscene">
@@ -50,7 +51,7 @@
           <div id="cine-subtitle" class="cine-subtitle"></div>
         </div>
 
-        <div id="cine-dialogue-box" class="cine-dialogue-box">
+        <div id="cine-dialogue-box" class="cine-dialogue-box" aria-hidden="true" hidden>
           <span id="cine-speaker" class="cine-speaker"></span>
           <span id="cine-line" class="cine-line"></span>
         </div>
@@ -138,7 +139,7 @@
       </div>
 
       <footer class="menu-footer">
-        <span class="footer-hint">E Interact · V / R3 Camera · G / LB Flare · Q / ◀ Perk · 1/2 Weapons · LB/RB Menu</span>
+        <span class="footer-hint">E Interact · V / R3 Cam · Z Prone · Alt/X Roll · Hold F Smash · 1/2 Weapons</span>
         <button id="btn-deploy" class="btn-primary" type="button">DEPLOY ▶</button>
       </footer>
     </section>
@@ -238,10 +239,10 @@
         </div>
       </div>
 
-      <!-- Top-Right: Competitive Quick Nav (TPP/FPP Toggle, Fullscreen, Settings/Pause) -->
+      <!-- Top-Right: Competitive Quick Nav (4-Mode Camera Cycle, Fullscreen, Settings/Pause) -->
       <div class="hud-top-right">
-        <button id="tc-cam" class="nav-pill nav-cam-pill" type="button" aria-label="Toggle TPP or FPP">
-          <span id="tc-cam-label">TPP</span>
+        <button id="tc-cam" class="nav-pill nav-cam-pill" type="button" aria-label="Cycle Camera Perspective">
+          <span id="tc-cam-label">TOP</span>
         </button>
         <button id="tc-fullscreen" class="nav-pill" type="button" aria-label="Fullscreen">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -329,7 +330,8 @@
           <div class="vitals-top">
             <span id="hud-callsign" class="callsign-mini">ZERO</span>
             <span id="hud-scanner-banner" class="scanner-dot">● STAGE 2</span>
-            <span id="hud-cam-badge" class="cam-mini">TPP</span>
+            <span id="hud-cam-badge" class="cam-mini">TOP</span>
+            <span id="hud-stance-badge" class="stance-mini">STAND</span>
             <span id="num-hp" class="vital-num">110</span>
           </div>
           <div class="bars-stack">
@@ -552,9 +554,9 @@
             <div class="settings-col">
               <div class="section-label">CAMERA PERSPECTIVE</div>
               <div class="cam-mode-row">
-                <button id="btn-cam-tps" class="btn-secondary active" type="button">TPP</button>
+                <button id="btn-cam-tps" class="btn-secondary" type="button">TPP</button>
                 <button id="btn-cam-fps" class="btn-secondary" type="button">FPP</button>
-                <button id="btn-cam-elevated" class="btn-secondary" type="button">TOP</button>
+                <button id="btn-cam-elevated" class="btn-secondary active" type="button">TOP</button>
                 <button id="btn-cam-ortho" class="btn-secondary" type="button">ISO</button>
               </div>
 
@@ -566,12 +568,16 @@
                 </button>
                 <button id="btn-preset-cool" class="select-card preset-card" type="button">
                   <div class="select-card-title">MOBILE / COOL</div>
-                  <div class="select-card-sub">1.25× · 1024 · 60 FPS</div>
+                  <div class="select-card-sub">1.0× · 1024 · 60 FPS</div>
                 </button>
                 <button id="btn-preset-balanced" class="select-card preset-card active" type="button">
                   <div class="select-card-title">HIGH</div>
                   <div class="select-card-sub">1.5× · 2048 · 60 FPS</div>
                 </button>
+              </div>
+              <div class="touch-hud-row" style="margin-top: 8px;" role="group" aria-label="FPS Frame Limiter">
+                <button id="btn-fps-45" class="btn-secondary" type="button" title="Thermal-friendly 45 FPS frame limiter">45 FPS CAP</button>
+                <button id="btn-fps-60" class="btn-secondary active" type="button" title="Smooth 60 FPS frame limiter">60 FPS CAP</button>
               </div>
 
               <div class="section-label">TOUCH CONTROLS &amp; HUD</div>
@@ -579,7 +585,7 @@
                 <button id="btn-touch-auto" class="btn-secondary active" type="button">AUTO</button>
                 <button id="btn-touch-on" class="btn-secondary" type="button">ON</button>
                 <button id="btn-touch-off" class="btn-secondary" type="button">OFF</button>
-                <button id="btn-radio-subtitles" class="btn-secondary active" type="button">RADIO: ON</button>
+                <button id="btn-radio-subtitles" class="btn-secondary" type="button">RADIO: OFF</button>
               </div>
               <button id="btn-pause-hud" class="btn-customize-hud" type="button">
                 ✦ CUSTOMIZE HUD LAYOUT (MOVE / RESIZE / PRESETS)

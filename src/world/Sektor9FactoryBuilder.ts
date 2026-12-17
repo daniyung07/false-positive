@@ -1,17 +1,20 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { detectMobileDevice } from '../config/thermalPresets';
 import type { AssetLoader } from '../engine/AssetLoader';
 import type { PhysicsWorld, StaticBoxCollider } from '../engine/PhysicsWorld';
 import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/TSLOcclusion';
 import { createArenaPBRMaterial } from './ArenaMaterials';
 import {
   buildChemicalVatParts,
+  buildColdVaultSafeGeometry,
   buildDetailedUH60Helicopter,
   buildFramedMilitaryCrateGeometry,
   buildIndustrialTurbineParts,
   buildJerseyBarrierGeometry,
   buildRibbedSteelDrumGeometry,
-  createOrganicPuddleTexture
+  createOrganicPuddleTexture,
+  createPuddleRippleNormalTexture
 } from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import type {
@@ -402,6 +405,233 @@ function createSteamSmokeTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+interface CachedHelipadPixels {
+  diffCanvas: HTMLCanvasElement;
+  roughCanvas: HTMLCanvasElement;
+  bumpCanvas: HTMLCanvasElement;
+}
+
+let cachedHelipadPixels: CachedHelipadPixels | null = null;
+
+function createStormHelipadTextures(
+  trackTex: <T extends THREE.Texture>(t: T) => T
+): { diff: THREE.CanvasTexture; roughness: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
+  if (!cachedHelipadPixels) {
+    const S = 1024;
+    const diffC = document.createElement('canvas');
+    diffC.width = S;
+    diffC.height = S;
+    const roughC = document.createElement('canvas');
+    roughC.width = S;
+    roughC.height = S;
+    const bumpC = document.createElement('canvas');
+    bumpC.width = S;
+    bumpC.height = S;
+
+    const dCtx = diffC.getContext('2d')!;
+    const rCtx = roughC.getContext('2d')!;
+    const bCtx = bumpC.getContext('2d')!;
+
+    // 1. Gritty wet asphalt/concrete base + expansion seams + weathered markings
+    const dImg = dCtx.createImageData(S, S);
+    const rImg = rCtx.createImageData(S, S);
+    const bImg = bCtx.createImageData(S, S);
+    const dd = dImg.data;
+    const rd = rImg.data;
+    const bd = bImg.data;
+
+    const hash2 = (ix: number, iy: number) => {
+      const n = Math.sin(ix * 127.1 + iy * 311.7 + 19.3) * 43758.5453;
+      return n - Math.floor(n);
+    };
+    const noise2 = (x: number, y: number) => {
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      const fx = x - ix;
+      const fy = y - iy;
+      const ux = fx * fx * (3 - 2 * fx);
+      const uy = fy * fy * (3 - 2 * fy);
+      const a = hash2(ix, iy);
+      const b = hash2(ix + 1, iy);
+      const c = hash2(ix, iy + 1);
+      const e = hash2(ix + 1, iy + 1);
+      return a + (b - a) * ux + ((c + (e - c) * ux) - (a + (b - a) * ux)) * uy;
+    };
+
+    for (let py = 0; py < S; py++) {
+      const ny = py / S;
+      const v = ny * 2 - 1;
+      for (let px = 0; px < S; px++) {
+        const nx = px / S;
+        const u = nx * 2 - 1;
+        const o = (py * S + px) * 4;
+
+        const grain = hash2(px * 0.87, py * 0.87);
+        const fbm =
+          noise2(nx * 9.0, ny * 9.0) * 0.56 +
+          noise2(nx * 21.0 + 4.3, ny * 21.0 - 2.1) * 0.3 +
+          noise2(nx * 46.0 - 1.7, ny * 46.0 + 7.2) * 0.14;
+
+        // Expansion joint seams (4x4 concrete apron slabs)
+        const sx = Math.abs(((nx * 4.0) % 1.0) - 0.5);
+        const sy = Math.abs(((ny * 4.0) % 1.0) - 0.5);
+        const seam = sx > 0.493 || sy > 0.493 ? 1.0 : 0.0;
+
+        // Rainwater puddle pools (wide feathered edge -> zero white specular donut ring in daylight)
+        const rad = Math.hypot(u, v);
+        const ang = Math.atan2(v, u);
+        const puddleField =
+          noise2(nx * 6.5 + 3.2, ny * 6.5 + 1.8) * 0.62 +
+          noise2(nx * 14.0 - 2.4, ny * 14.0 + 5.1) * 0.28 +
+          0.1 * Math.sin(ang * 3 + rad * 5.0);
+        const puddleMask = THREE.MathUtils.smoothstep(puddleField, 0.48, 0.64);
+
+        // Realistic wet daylight concrete/asphalt (52..68 damp, 36..46 puddles) with fine aggregate grain
+        const dampRim = THREE.MathUtils.smoothstep(puddleField, 0.40, 0.56);
+        const agg = (grain - 0.5) * 9.0 + (fbm - 0.5) * 14.0;
+        let cr = 59 + agg - dampRim * 7 - puddleMask * 15 - seam * 12;
+        let cg = 62 + agg - dampRim * 7 - puddleMask * 14 - seam * 12;
+        let cb = 66 + agg - dampRim * 6 - puddleMask * 13 - seam * 12;
+
+        // Weathered faded off-white/grey concentric aiming circle (R in 0.49..0.55) + H (within |u|<=0.25, |v|<=0.29)
+        const inCircle = rad >= 0.485 && rad <= 0.545;
+        const inHLeft = Math.abs(u + 0.145) <= 0.044 && Math.abs(v) <= 0.27;
+        const inHRight = Math.abs(u - 0.145) <= 0.044 && Math.abs(v) <= 0.27;
+        const inHCross = Math.abs(u) <= 0.145 && Math.abs(v) <= 0.046;
+        const inH = inCircle || inHLeft || inHRight || inHCross;
+
+        if (inH) {
+          const wear = THREE.MathUtils.clamp((0.68 + fbm * 0.30 - grain * 0.20) * (1 - puddleMask * 0.35), 0.20, 0.78);
+          cr = THREE.MathUtils.lerp(cr, 182, wear);
+          cg = THREE.MathUtils.lerp(cg, 188, wear);
+          cb = THREE.MathUtils.lerp(cb, 194, wear);
+        }
+
+        // 45° Diagonal yellow-and-black hazard perimeter border stripe (inset at |u|,|v| in 0.85..0.925)
+        const maxEdge = Math.max(Math.abs(u), Math.abs(v));
+        if (maxEdge >= 0.85 && maxEdge <= 0.922) {
+          const stripeDiag = Math.floor((px + py) / 34) % 2 === 0;
+          const borderWear = THREE.MathUtils.clamp(0.84 - fbm * 0.18 - puddleMask * 0.25, 0.35, 0.92);
+          if (stripeDiag) {
+            cr = THREE.MathUtils.lerp(cr, 208, borderWear);
+            cg = THREE.MathUtils.lerp(cg, 148, borderWear);
+            cb = THREE.MathUtils.lerp(cb, 24, borderWear);
+          } else {
+            cr = THREE.MathUtils.lerp(cr, 28, borderWear);
+            cg = THREE.MathUtils.lerp(cg, 30, borderWear);
+            cb = THREE.MathUtils.lerp(cb, 34, borderWear);
+          }
+        }
+
+        dd[o] = Math.max(0, Math.min(255, Math.round(cr)));
+        dd[o + 1] = Math.max(0, Math.min(255, Math.round(cg)));
+        dd[o + 2] = Math.max(0, Math.min(255, Math.round(cb)));
+        dd[o + 3] = 255;
+
+        // Gentle wet roughness transition (0.64 damp -> 0.26 puddles, zero mirror cliff!)
+        const roughVal = Math.round(THREE.MathUtils.lerp(163 + (grain - 0.5) * 16, 66, puddleMask));
+        rd[o] = roughVal;
+        rd[o + 1] = roughVal;
+        rd[o + 2] = roughVal;
+        rd[o + 3] = 255;
+
+        // Flat continuous bump across puddle boundaries (zero sharp crater edge normals!)
+        const bumpVal = Math.max(0, Math.min(255, Math.round(128 + (grain - 0.5) * 28 * (1 - puddleMask * 0.45) - seam * 68)));
+        bd[o] = bumpVal;
+        bd[o + 1] = bumpVal;
+        bd[o + 2] = bumpVal;
+        bd[o + 3] = 255;
+      }
+    }
+
+    dCtx.putImageData(dImg, 0, 0);
+    rCtx.putImageData(rImg, 0, 0);
+    bCtx.putImageData(bImg, 0, 0);
+    cachedHelipadPixels = { diffCanvas: diffC, roughCanvas: roughC, bumpCanvas: bumpC };
+  }
+
+  const diff = trackTex(new THREE.CanvasTexture(cachedHelipadPixels.diffCanvas));
+  diff.colorSpace = THREE.SRGBColorSpace;
+  diff.anisotropy = 4;
+
+  const roughness = trackTex(new THREE.CanvasTexture(cachedHelipadPixels.roughCanvas));
+  roughness.colorSpace = THREE.NoColorSpace;
+  roughness.anisotropy = 4;
+
+  const bump = trackTex(new THREE.CanvasTexture(cachedHelipadPixels.bumpCanvas));
+  bump.colorSpace = THREE.NoColorSpace;
+  bump.anisotropy = 4;
+
+  return { diff, roughness, bump };
+}
+
+function createSkylineWindowTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d')!;
+
+  // Dark slate spandrel masonry / window sash frame
+  ctx.fillStyle = '#0f1419';
+  ctx.fillRect(0, 0, 512, 512);
+
+  let seed = 7331;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  const cols = 8;
+  const rows = 8;
+  const cellW = 512 / cols;
+  const cellH = 512 / rows;
+
+  for (let r = 0; r < rows; r++) {
+    for (let col = 0; col < cols; col++) {
+      const px = col * cellW + 5;
+      const py = r * cellH + 6;
+      const pw = cellW - 10;
+      const ph = cellH - 12;
+      const roll = rand();
+
+      if (roll > 0.84) {
+        // ~16% varied muted warm amber or cool slate inhabited offices with venetian blind gradient
+        const warm = rand() > 0.38;
+        const grad = ctx.createLinearGradient(px, py, px, py + ph);
+        if (warm) {
+          grad.addColorStop(0.0, 'rgba(176, 134, 72, 0.72)');
+          grad.addColorStop(0.55, 'rgba(116, 82, 42, 0.56)');
+          grad.addColorStop(1.0, 'rgba(30, 24, 18, 0.78)');
+        } else {
+          grad.addColorStop(0.0, 'rgba(94, 128, 154, 0.62)');
+          grad.addColorStop(0.6, 'rgba(54, 74, 92, 0.52)');
+          grad.addColorStop(1.0, 'rgba(18, 24, 32, 0.78)');
+        }
+        ctx.fillStyle = grad;
+      } else {
+        // ~84% dark storm-sky glass panes
+        const grad = ctx.createLinearGradient(px, py, px, py + ph);
+        grad.addColorStop(0.0, '#161e27');
+        grad.addColorStop(1.0, '#0a0f14');
+        ctx.fillStyle = grad;
+      }
+      ctx.fillRect(px, py, pw, ph);
+
+      // Center window mullion crossbars
+      ctx.fillStyle = '#0d1116';
+      ctx.fillRect(px + pw * 0.5 - 1.5, py, 3, ph);
+      ctx.fillRect(px, py + ph * 0.5 - 1.5, pw, 3);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 /**
  * Builds Field 4: Sektor-9 Industrial Factory (140 m x 110 m, defaultNight: false).
  * - Multi-tier vertical industrial combat with North & South elevated grated steel catwalks (y = 3.4 m)
@@ -502,6 +732,8 @@ export function buildSektor9FactoryArena(
   const metalTex = assets.loadPBRSet('metal', 3, 2);
   const rustTex = assets.loadPBRSet('rust', 4, 2);
   const woodTex = assets.loadPBRSet('wood', 2, 2);
+  const steelPlateTex = assets.loadPBRSet('steel_plate', 2, 2);
+  const plasterStainedTex = assets.loadPBRSet('plaster_stained', 6, 4);
 
   const catwalkTex = trackTex(createGratedCatwalkTexture());
   const containerTex = trackTex(createContainerTexture());
@@ -509,12 +741,13 @@ export function buildSektor9FactoryArena(
   const factoryFloorMat = trackMat(
     createArenaPBRMaterial({
       map: concreteTex.diff,
-      normalMap: concreteTex.nor,
+      normalMap: plasterStainedTex.nor,
+      normalScale: new THREE.Vector2(0.72, 0.72),
       armMap: concreteTex.arm,
-      aoMapIntensity: 0.74,
-      roughness: 0.74,
-      metalness: 0.16,
-      color: 0x828b92,
+      aoMapIntensity: 0.72,
+      roughness: 0.70,
+      metalness: 0.14,
+      color: 0x929ca4,
       useNodeMaterials
     })
   );
@@ -524,10 +757,10 @@ export function buildSektor9FactoryArena(
       map: asphaltTex.diff,
       normalMap: asphaltTex.nor,
       armMap: asphaltTex.arm,
-      aoMapIntensity: 0.72,
-      roughness: 0.82,
-      metalness: 0.14,
-      color: 0x8c959e,
+      aoMapIntensity: 0.74,
+      roughness: 0.80,
+      metalness: 0.12,
+      color: 0x747e86,
       useNodeMaterials
     })
   );
@@ -553,10 +786,10 @@ export function buildSektor9FactoryArena(
         roughnessMap: brickTex.arm,
         metalnessMap: brickTex.arm,
         aoMap: brickTex.arm,
-        aoMapIntensity: 0.72,
-        roughness: 0.88,
+        aoMapIntensity: 0.68,
+        roughness: 0.85,
         metalness: 0.1,
-        color: 0xa48c7e
+        color: 0xc2aea2
       },
       useNodeMaterials
     )
@@ -587,7 +820,7 @@ export function buildSektor9FactoryArena(
       aoMapIntensity: 0.72,
       roughness: 0.86,
       metalness: 0.12,
-      color: 0x969ea4,
+      color: 0x8d959c,
       useNodeMaterials
     })
   );
@@ -607,13 +840,13 @@ export function buildSektor9FactoryArena(
 
   const darkSteelMat = trackMat(
     createArenaPBRMaterial({
-      map: metalTex.diff,
-      normalMap: metalTex.nor,
-      armMap: metalTex.arm,
-      aoMapIntensity: 0.75,
-      roughness: 0.54,
+      map: steelPlateTex.diff,
+      normalMap: steelPlateTex.nor,
+      armMap: steelPlateTex.arm,
+      aoMapIntensity: 0.74,
+      roughness: 0.44,
       metalness: 0.78,
-      color: 0x6c7a86,
+      color: 0x8a98a2,
       useNodeMaterials
     })
   );
@@ -769,6 +1002,48 @@ export function buildSektor9FactoryArena(
   group.add(yardFloorMesh);
   physics.registerBVHMesh(yardFloorMesh);
   navMeshes.push(yardFloorMesh);
+
+  // 1b. Organic Feathered Dielectric Wet Floor Puddles inside Foundry & Cold-Vault (1 DC, polygonOffset!)
+  const puddleTex = trackTex(createOrganicPuddleTexture('rain'));
+  const puddleRippleNor = trackTex(createPuddleRippleNormalTexture());
+  const puddleMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: puddleTex,
+      normalMap: puddleRippleNor,
+      normalScale: new THREE.Vector2(0.20, 0.20),
+      color: 0x7e94a0,
+      roughness: 0.14,
+      metalness: 0.03,
+      envMapIntensity: 0.66,
+      transparent: true,
+      opacity: 0.74,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    })
+  );
+  const s9PuddleCoords: Array<[number, number, number, number]> = [
+    [-4.8, 45.2, 2.7, 1.5], [-1.2, 46.8, 2.5, 1.5], [2.4, 45.5, 2.7, 1.6],
+    [-6.2, 48.2, 2.2, 1.4], [2.2, 48.0, 2.3, 1.4], [-14.0, -2.0, 3.2, 1.8],
+    [4.0, 2.0, 3.4, 1.9], [-22.0, 12.0, 3.0, 1.8], [16.0, -14.0, 3.2, 1.8]
+  ];
+  const s9PuddleParts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < s9PuddleCoords.length; i++) {
+    const [px, pz, sx, sz] = s9PuddleCoords[i];
+    const pg = new THREE.PlaneGeometry(sx * 2.15, sz * 2.15);
+    pg.rotateX(-Math.PI / 2);
+    pg.rotateY(i * 0.91);
+    pg.translate(px, 0.012, pz);
+    s9PuddleParts.push(pg);
+  }
+  const s9PuddlesMesh = new THREE.Mesh(
+    trackGeom(mergeAndDispose(s9PuddleParts, { ensureUv1: false })),
+    puddleMat
+  );
+  s9PuddlesMesh.receiveShadow = true;
+  s9PuddlesMesh.name = 'Sektor9_WetConcretePuddles';
+  group.add(s9PuddlesMesh);
 
   // Structural merge buckets
   const catwalkDeckParts: THREE.BufferGeometry[] = [];
@@ -1099,14 +1374,16 @@ export function buildSektor9FactoryArena(
   const chemSpillMat = trackMat(
     new THREE.MeshStandardMaterial({
       map: chemSpillTex,
-      color: 0xffffff,
-      emissive: 0x26c83e,
+      normalMap: puddleRippleNor,
+      normalScale: new THREE.Vector2(0.22, 0.22),
+      color: 0xe6f2e8,
+      emissive: 0x24a83a,
       emissiveMap: chemSpillTex,
-      emissiveIntensity: 1.2,
-      roughness: 0.14,
-      metalness: 0.25,
+      emissiveIntensity: 0.65,
+      roughness: 0.16,
+      metalness: 0.04,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.86,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -2,
@@ -1119,7 +1396,7 @@ export function buildSektor9FactoryArena(
   );
   group.add(chemSpillMesh);
 
-  // South Security Loading Control Blockhouse (cutaway brick walls + corrugated roof!)
+  // South Security Loading Control Blockhouse (cutaway brick walls + corrugated roof + Subterranean Cold-Vault Safe!)
   const controlWalls: Array<[number, number, number, number, number, number]> = [
     [16, 3.8, 1.1, -2, 1.9, 51],
     [1.1, 3.8, 9.0, -9.5, 1.9, 46.5],
@@ -1135,6 +1412,82 @@ export function buildSektor9FactoryArena(
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
   }
   corrugatedParts.push(makePositionedBox(17, 0.32, 10, -2, 3.95, 46.5));
+
+  // South Security Cold-Vault I-Beam Corner Columns, Conduit Piping, Breaker Boxes, Floor Cables & Caged Lamps (0 extra DC!)
+  for (const vx of [-8.8, -5.0, 1.2, 4.8]) {
+    steelParts.push(
+      makePositionedBox(0.28, 3.8, 0.28, vx, 1.9, 50.32),
+      makePositionedBox(0.42, 0.16, 0.42, vx, 0.08, 50.32)
+    );
+  }
+  steelParts.push(
+    makePositionedBox(13.8, 0.22, 0.24, -2.0, 3.65, 50.25),
+    makePositionedBox(3.4, 0.02, 2.0, -2.0, 0.01, 47.4),
+    makePositionedCylinder(0.06, 0.06, 13.6, 8, -2.0, 2.85, 50.34, 0, Math.PI / 2),
+    makePositionedCylinder(0.045, 0.045, 13.6, 8, -2.0, 3.05, 50.34, 0, Math.PI / 2),
+    // Wall electrical breaker boxes & vertical conduit runs flanking Cold-Vault
+    makePositionedBox(0.56, 0.72, 0.16, -7.2, 1.55, 50.35),
+    makePositionedBox(0.56, 0.72, 0.16, 3.2, 1.55, 50.35),
+    makePositionedCylinder(0.03, 0.03, 1.85, 8, -7.28, 2.8, 50.35),
+    makePositionedCylinder(0.03, 0.03, 1.85, 8, 3.28, 2.8, 50.35),
+    // Overhead caged bulkhead light frames inside South Security Cold-Vault
+    makePositionedBox(0.74, 0.14, 0.28, -5.2, 3.74, 46.2),
+    makePositionedBox(0.74, 0.14, 0.28, 1.2, 3.74, 46.2),
+    // Floor power conduit runs tucked cleanly along the back south wall toward Cold-Vault base
+    makePositionedCylinder(0.026, 0.026, 4.2, 8, -5.2, 0.024, 49.85, 0, Math.PI / 2),
+    makePositionedCylinder(0.022, 0.022, 4.0, 8, -5.2, 0.022, 49.72, 0, Math.PI / 2),
+    makePositionedCylinder(0.024, 0.024, 3.8, 8, 1.4, 0.024, 49.85, 0, Math.PI / 2)
+  );
+  rustParts.push(
+    makePositionedCylinder(0.09, 0.09, 8.2, 8, -8.82, 2.6, 46.5, Math.PI / 2),
+    makePositionedCylinder(0.09, 0.09, 8.2, 8, 4.82, 2.6, 46.5, Math.PI / 2)
+  );
+
+  // Subterranean Cold-Vault Safe (mounted from sektor9_coldvault.glb via wrapper so quantized t.y=1.57 is preserved!)
+  const glbVault = assets.instantiatePropFromCache(
+    'assets/models/sektor9_coldvault.glb',
+    'Sektor9_ColdVaultSafe_GLB',
+    { castShadow: false, receiveShadow: true }
+  );
+  if (glbVault) {
+    glbVault.position.set(-2.0, 0, 49.0);
+    glbVault.name = 'Sektor9_ColdVaultSafe';
+    group.add(glbVault);
+  } else {
+    const coldVaultGeom = trackGeom(buildColdVaultSafeGeometry());
+    const coldVaultMat = trackMat(
+      createArenaPBRMaterial({
+        map: steelPlateTex.diff,
+        normalMap: steelPlateTex.nor,
+        armMap: steelPlateTex.arm,
+        aoMapIntensity: 0.78,
+        color: 0xe6ecf0,
+        vertexColors: true,
+        roughness: 0.46,
+        metalness: 0.72,
+        useNodeMaterials
+      })
+    );
+    const coldVaultMesh = new THREE.Mesh(coldVaultGeom, coldVaultMat);
+    coldVaultMesh.position.set(-2.0, 0, 49.0);
+    coldVaultMesh.castShadow = true;
+    coldVaultMesh.receiveShadow = true;
+    coldVaultMesh.name = 'Sektor9_ColdVaultSafe';
+    group.add(coldVaultMesh);
+  }
+  registerStaticCollider({ cx: -2, cy: 1.25, cz: 49.0, hx: 1.28, hy: 1.25, hz: 0.85 }, 'building');
+  minimapFeatures.push({
+    type: 'rect',
+    x: -2,
+    z: 49.0,
+    w: 3.4,
+    h: 2.2,
+    fill: 'rgba(34, 211, 238, 0.22)',
+    stroke: 'rgba(34, 211, 238, 0.85)',
+    lineWidth: 1.2,
+    label: 'VAULT',
+    labelColor: '#a5f3fc'
+  });
 
   // Beveled steel industrial doorway threshold plates & structural portal frames across East Factory Facade (x = +36.0 seam, 0 extra DC!)
   for (const [cz, span] of [[-26.5, 23.0], [0, 14.0], [26.5, 23.0]]) {
@@ -1159,39 +1512,64 @@ export function buildSektor9FactoryArena(
   }
 
   // =========================================================================
-  // 7. EAST CRANE YARD HELIPAD (Extraction LZ) + SAFETY FLOOR MARKINGS (1 DC)
+  // 7. EAST CRANE YARD STORM HELIPAD (1024x1024 Wet Puddle PBR + H Circle + Hazard Border + Grates + Centered Booth)
   // =========================================================================
-  concreteParts.push(makePositionedBox(22, 0.35, 22, helipadCenter.x, 0.175, helipadCenter.z));
+  concreteParts.push(makePositionedBox(22, 0.33, 22, helipadCenter.x, 0.165, helipadCenter.z));
 
-  const padMarkMat = trackMat(
+  const helipadTex = createStormHelipadTextures(trackTex);
+  const helipadSurfaceMat = trackMat(
     new THREE.MeshStandardMaterial({
-      color: 0xe6b62e,
-      emissive: 0x483608,
-      emissiveIntensity: 0.3,
-      roughness: 0.76,
-      metalness: 0.05,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2
+      map: helipadTex.diff,
+      roughnessMap: helipadTex.roughness,
+      bumpMap: helipadTex.bump,
+      bumpScale: 0.012,
+      roughness: 1.0,
+      metalness: 0.03,
+      envMapIntensity: 0.38
     })
   );
-  const markParts: THREE.BufferGeometry[] = [
-    // Yellow H on Crane Yard Helipad (crossbar trimmed cleanly to 3.9m between ±2.5m uprights -> ZERO self-overlap!)
-    makePositionedBox(1.1, 0.012, 7.6, helipadCenter.x - 2.5, 0.356, helipadCenter.z),
-    makePositionedBox(1.1, 0.012, 7.6, helipadCenter.x + 2.5, 0.356, helipadCenter.z),
-    makePositionedBox(3.9, 0.012, 1.1, helipadCenter.x, 0.356, helipadCenter.z),
-    // Outer square border (N/S strips trimmed strictly between E/W inner edges -> ZERO corner self-overlap!)
-    makePositionedBox(18.15, 0.012, 0.45, helipadCenter.x, 0.356, helipadCenter.z - 9.3),
-    makePositionedBox(18.15, 0.012, 0.45, helipadCenter.x, 0.356, helipadCenter.z + 9.3),
-    makePositionedBox(0.45, 0.012, 19.05, helipadCenter.x - 9.3, 0.356, helipadCenter.z),
-    makePositionedBox(0.45, 0.012, 19.05, helipadCenter.x + 9.3, 0.356, helipadCenter.z),
-    // Foundry central vehicle lane stripes (flush 8mm + polygonOffset = ZERO Z-fight!)
-    makePositionedBox(74, 0.008, 0.25, -4, 0.005, -3.5),
-    makePositionedBox(74, 0.008, 0.25, -4, 0.005, 3.5)
-  ];
-  const padMarksMesh = new THREE.Mesh(trackGeom(mergeAndDispose(markParts, { ensureUv1: false })), padMarkMat);
-  padMarksMesh.receiveShadow = true;
-  group.add(padMarksMesh);
+  const helipadSurfaceGeom = trackGeom(ensureUV1(new THREE.BoxGeometry(22, 0.02, 22)));
+  const helipadSurfaceMesh = new THREE.Mesh(helipadSurfaceGeom, helipadSurfaceMat);
+  helipadSurfaceMesh.position.set(helipadCenter.x, 0.34, helipadCenter.z);
+  helipadSurfaceMesh.receiveShadow = true;
+  helipadSurfaceMesh.name = 'Sektor9_StormHelipadDeck';
+  group.add(helipadSurfaceMesh);
+
+  // Cast-iron slotted drainage grates at all 4 helipad apron corners (0 extra DC!)
+  for (const gx of [helipadCenter.x - 8.4, helipadCenter.x + 8.4]) {
+    for (const gz of [helipadCenter.z - 8.4, helipadCenter.z + 8.4]) {
+      steelParts.push(makePositionedBox(1.55, 0.022, 1.05, gx, 0.352, gz));
+      for (let slot = -0.58; slot <= 0.59; slot += 0.22) {
+        steelParts.push(makePositionedBox(0.08, 0.028, 0.88, gx + slot, 0.356, gz));
+      }
+    }
+  }
+
+  // Centered Weathered Concrete Utility Penthouse Booth behind Helipad (z = 0) + East Parapet Coping + Chain-Link Fence (0 extra DC!)
+  concreteParts.push(
+    makePositionedBox(2.2, 3.2, 4.4, 68.4, 1.6, 0),
+    makePositionedBox(2.5, 0.25, 4.7, 68.4, 3.32, 0),
+    makePositionedBox(1.5, 0.24, 110, 70.0, 5.26, 0) // East perimeter parapet concrete coping cap
+  );
+  steelParts.push(
+    makePositionedBox(0.18, 2.2, 1.15, 67.22, 1.1, 0), // Steel penthouse door centered at z = 0
+    makePositionedBox(0.24, 0.26, 1.25, 67.22, 2.28, 0), // Door lintel frame
+    makePositionedBox(0.55, 0.75, 0.95, 67.15, 0.45, 2.9), // AC utility condenser box
+    makePositionedBox(2.56, 0.14, 4.76, 68.4, 3.44, 0), // Steel roof parapet flashing
+    // Perimeter chain-link fence posts, horizontal rails & angled barbed-wire brackets behind helipad
+    makePositionedBox(0.12, 0.08, 32.0, 69.25, 2.45, 0),
+    makePositionedBox(0.12, 0.08, 32.0, 69.25, 1.35, 0)
+  );
+  for (let fz = -16; fz <= 16; fz += 4.0) {
+    steelParts.push(
+      makePositionedCylinder(0.06, 0.07, 2.7, 6, 69.25, 1.35, fz),
+      makeDiagonalStrut(69.25, 2.65, fz, 69.02, 2.90, fz, 0.05)
+    );
+  }
+  craneParts.push(
+    makePositionedCylinder(0.09, 0.09, 1.05, 8, 66.85, 0.525, -1.05), // Yellow safety bollards flanking centered door
+    makePositionedCylinder(0.09, 0.09, 1.05, 8, 66.85, 0.525, 1.05)
+  );
 
   // =========================================================================
   // 8. INSTANCED SHIPPING CONTAINERS (4 corrugated ISO containers in Loading Bay & Crane Yard, 1 DC!)
@@ -1272,7 +1650,9 @@ export function buildSektor9FactoryArena(
     [-31, -2, Math.PI / 2], [-10, 0, 0.12], [2, 0, -0.12], [22, -2, Math.PI / 2],
     [-6, -18, 0.08], [6, 18, -0.08],
     [-22, 36, 0.1], [-10, 36, 0], [6, 36, 0], [18, 36, -0.1],
-    [40, -10, Math.PI / 2], [40, 10, Math.PI / 2]
+    [40, -10, Math.PI / 2], [40, 10, Math.PI / 2],
+    [46, -12.6, 0.05], [53, -12.6, -0.04], [60, -12.6, 0.08],
+    [46, 12.6, -0.05], [53, 12.6, 0.04], [60, 12.6, -0.08]
   ];
   const barrierGeom = trackGeom(buildJerseyBarrierGeometry(3.4));
   const barriersInst = new THREE.InstancedMesh(barrierGeom, concreteStructMat, barrierSpecs.length);
@@ -1535,8 +1915,8 @@ export function buildSektor9FactoryArena(
     })
   );
   const redBeaconParts: THREE.BufferGeometry[] = [];
-  for (const [rx, ry, rz] of [[-14, 6.4, -45], [2, 6.4, -45], [-5, 9.8, -4.5], [36, 6.3, -11], [36, 6.3, 11]]) {
-    const sg = new THREE.SphereGeometry(0.24, 8, 8);
+  for (const [rx, ry, rz] of [[-14, 6.4, -45], [2, 6.4, -45], [-5, 9.8, -4.5], [36, 6.3, -11], [36, 6.3, 11], [67.12, 2.38, 0]]) {
+    const sg = new THREE.SphereGeometry(0.22, 8, 8);
     sg.translate(rx, ry, rz);
     redBeaconParts.push(sg);
   }
@@ -1566,13 +1946,22 @@ export function buildSektor9FactoryArena(
   const workConeGeom = trackGeom(new THREE.CylinderGeometry(0.65, 5.4, 9.2, 18, 1, true));
   workConeGeom.translate(0, -4.6, 0);
 
+  const puddleReflectPositions: Array<[number, number, number]> = [
+    [helipadCenter.x - 7.5, 0.37, helipadCenter.z - 7.2],
+    [helipadCenter.x + 7.5, 0.37, helipadCenter.z - 7.2],
+    [helipadCenter.x - 7.5, 0.37, helipadCenter.z + 7.2],
+    [helipadCenter.x + 7.5, 0.37, helipadCenter.z + 7.2]
+  ];
+  let wasHelipadExtractionColor = false;
+
   const HELIPAD_HALO_OFFSET = 0; // 8 slots [0..7]
   const LAMP_HALO_OFFSET = helipadHaloPositions.length; // 5 slots [8..12]
   const FIRE_GLOW_OFFSET = LAMP_HALO_OFFSET + lightSpecs.length; // 4 * 3 = 12 slots [13..24]
   const CHOPPER_GLOW_OFFSET = FIRE_GLOW_OFFSET + fireDrumIndices.length * 3; // 4 slots [25..28]
   const TERMINAL_GLOW_OFFSET = CHOPPER_GLOW_OFFSET + 4; // 3 slots [29..31]
   const GATE_GLOW_OFFSET = TERMINAL_GLOW_OFFSET + 3; // 2 slots [32..33]
-  const TOTAL_GLOW_INSTANCES = GATE_GLOW_OFFSET + 2;
+  const PUDDLE_REFLECT_OFFSET = GATE_GLOW_OFFSET + 2; // 4 slots [34..37]
+  const TOTAL_GLOW_INSTANCES = PUDDLE_REFLECT_OFFSET + puddleReflectPositions.length;
 
   for (let i = 0; i < lightSpecs.length; i++) {
     const ls = lightSpecs[i];
@@ -1643,7 +2032,7 @@ export function buildSektor9FactoryArena(
   glowFlameInst.frustumCulled = false;
 
   for (let i = 0; i < helipadHaloPositions.length; i++) {
-    glowFlameInst.setColorAt(HELIPAD_HALO_OFFSET + i, _sColor.setHex(0x32ff76));
+    glowFlameInst.setColorAt(HELIPAD_HALO_OFFSET + i, _sColor.setHex(i % 2 === 0 ? 0xff381e : 0xff9424));
   }
   for (let i = 0; i < lightSpecs.length; i++) {
     glowFlameInst.setColorAt(LAMP_HALO_OFFSET + i, _sColor.setHex(lightSpecs[i].color));
@@ -1663,6 +2052,9 @@ export function buildSektor9FactoryArena(
   glowFlameInst.setColorAt(TERMINAL_GLOW_OFFSET + 2, _sColor.setHex(0xffa824));
   glowFlameInst.setColorAt(GATE_GLOW_OFFSET, _sColor.setHex(0xff2620));
   glowFlameInst.setColorAt(GATE_GLOW_OFFSET + 1, _sColor.setHex(0xff2620));
+  for (let i = 0; i < puddleReflectPositions.length; i++) {
+    glowFlameInst.setColorAt(PUDDLE_REFLECT_OFFSET + i, _sColor.setHex(i % 2 === 0 ? 0xd42814 : 0xd46814));
+  }
   if (glowFlameInst.instanceColor) glowFlameInst.instanceColor.needsUpdate = true;
   group.add(glowFlameInst);
 
@@ -1970,9 +2362,14 @@ export function buildSektor9FactoryArena(
     gateFocus: new THREE.Vector3(gatePos.x, 2.8, gatePos.z)
   };
 
-  // Steam plumes rising from burning fuel drums + chemical vat vents (1 DC)
+  // Steam plumes rising from burning fuel drums, chemical vat vents & rooftop skyline vents (1 DC)
   const PUFFS_PER_SOURCE = 3;
   const vatVentCoords: Array<[number, number]> = [[-22, -41], [-6, -40], [10, -41]];
+  const rooftopVentCoords: Array<[number, number, number]> = [
+    [77.5, 22.0, 18.0],
+    [79.0, 27.5, -21.0],
+    [54.0, 19.5, 61.0]
+  ];
   const steamSmokeTex = trackTex(createSteamSmokeTexture());
   const steamSmokeMat = trackMat(
     new THREE.MeshBasicMaterial({
@@ -1987,11 +2384,184 @@ export function buildSektor9FactoryArena(
   const steamSmokeInst = new THREE.InstancedMesh(
     billboardGeom,
     steamSmokeMat,
-    (fireDrumIndices.length + vatVentCoords.length) * PUFFS_PER_SOURCE
+    (fireDrumIndices.length + vatVentCoords.length + rooftopVentCoords.length) * PUFFS_PER_SOURCE
   );
   steamSmokeInst.name = 'Sektor9_PooledSteamSmoke';
   steamSmokeInst.frustumCulled = false;
   group.add(steamSmokeInst);
+
+  // =========================================================================
+  // 12c. URBAN BRICK & CONCRETE SKYLINE TOWERS + WATER TOWERS + LAYERED WINDOWS (3 DC!)
+  // =========================================================================
+  const skyBrickParts: THREE.BufferGeometry[] = [];
+  const skyConcreteParts: THREE.BufferGeometry[] = [];
+  const skyWinParts: THREE.BufferGeometry[] = [];
+
+  const skylineSpecs: Array<{
+    x: number;
+    z: number;
+    w: number;
+    h: number;
+    d: number;
+    kind: 'brick' | 'concrete';
+    waterTower: boolean;
+    fireEscape: boolean;
+  }> = [
+    // East backdrop skyline directly framing the UH-60 & Storm Helipad (1797008431428.jpg!)
+    { x: 85, z: 0, w: 18, h: 36, d: 24, kind: 'concrete', waterTower: true, fireEscape: false },
+    { x: 95, z: -18, w: 20, h: 46, d: 22, kind: 'concrete', waterTower: false, fireEscape: false },
+    { x: 83, z: 24, w: 17, h: 25, d: 24, kind: 'brick', waterTower: true, fireEscape: true },
+    { x: 88, z: -36, w: 18, h: 31, d: 22, kind: 'brick', waterTower: true, fireEscape: true },
+    { x: 96, z: 42, w: 20, h: 40, d: 24, kind: 'concrete', waterTower: false, fireEscape: false },
+    // North & South flanking mid-rise brick/concrete loft blocks
+    { x: 52, z: -68, w: 28, h: 29, d: 18, kind: 'concrete', waterTower: false, fireEscape: false },
+    { x: 52, z: 68, w: 28, h: 27, d: 18, kind: 'brick', waterTower: true, fireEscape: true },
+    { x: 24, z: -69, w: 24, h: 24, d: 16, kind: 'brick', waterTower: false, fireEscape: false }
+  ];
+
+  const pushTowerWindowFace = (cx: number, cy: number, cz: number, w: number, h: number, ry: number) => {
+    const wg = new THREE.PlaneGeometry(w, h);
+    wg.rotateY(ry);
+    wg.translate(cx, cy, cz);
+    const uvAttr = wg.getAttribute('uv');
+    const repU = Math.max(1, Math.round(w / 8));
+    const repV = Math.max(1, Math.round(h / 9));
+    for (let u = 0; u < uvAttr.count; u++) {
+      uvAttr.setXY(u, uvAttr.getX(u) * repU, uvAttr.getY(u) * repV);
+    }
+    skyWinParts.push(wg);
+  };
+
+  for (const sb of skylineSpecs) {
+    const targetParts = sb.kind === 'brick' ? skyBrickParts : skyConcreteParts;
+    // Main stepped tower mass + upper setback penthouse + cornice trim
+    targetParts.push(makePositionedBox(sb.w, sb.h, sb.d, sb.x, sb.h * 0.5, sb.z));
+    targetParts.push(
+      makePositionedBox(sb.w * 0.76, sb.h * 0.24, sb.d * 0.76, sb.x + 0.6, sb.h + sb.h * 0.12, sb.z),
+      makePositionedBox(sb.w + 0.7, 0.55, sb.d + 0.7, sb.x, sb.h - 0.3, sb.z)
+    );
+    // Vertical architectural concrete/brick window mullions framing the bay
+    for (let mz = sb.z - sb.d * 0.42; mz <= sb.z + sb.d * 0.43; mz += sb.d * 0.21) {
+      targetParts.push(makePositionedBox(0.45, sb.h - 2.2, 0.42, sb.x - sb.w * 0.5 - 0.15, sb.h * 0.5, mz));
+    }
+    // Layered recessed window panes facing West (-X toward helipad/arena) & South/North
+    pushTowerWindowFace(sb.x - sb.w * 0.5 - 0.04, sb.h * 0.52, sb.z, sb.d * 0.88, sb.h * 0.84, -Math.PI / 2);
+    pushTowerWindowFace(
+      sb.x - sb.w * 0.38 + 0.56,
+      sb.h + sb.h * 0.12,
+      sb.z,
+      sb.d * 0.66,
+      sb.h * 0.18,
+      -Math.PI / 2
+    );
+    if (sb.z < 0) {
+      pushTowerWindowFace(sb.x, sb.h * 0.52, sb.z + sb.d * 0.5 + 0.04, sb.w * 0.88, sb.h * 0.84, 0);
+    } else if (sb.z > 0) {
+      pushTowerWindowFace(sb.x, sb.h * 0.52, sb.z - sb.d * 0.5 - 0.04, sb.w * 0.88, sb.h * 0.84, Math.PI);
+    }
+    // Exterior steel fire-escape landings & diagonal stair flights on brick towers
+    if (sb.fireEscape) {
+      const fx = sb.x - sb.w * 0.5 - 0.55;
+      for (let fy = 4.5; fy < sb.h - 2.5; fy += 4.2) {
+        steelParts.push(
+          makePositionedBox(1.05, 0.14, 3.6, fx, fy, sb.z + 1.2),
+          makePositionedBox(0.08, 0.82, 3.6, fx - 0.48, fy + 0.44, sb.z + 1.2),
+          makeDiagonalStrut(fx, fy, sb.z - 0.2, fx, fy + 4.2, sb.z + 2.6, 0.1)
+        );
+      }
+    }
+    // Rooftop cylindrical cedar/steel water tower + pitched cone cap + support stilts
+    if (sb.waterTower) {
+      const wtx = sb.x - sb.w * 0.18;
+      const wty = sb.h + sb.h * 0.24;
+      const wtz = sb.z + sb.d * 0.18;
+      steelParts.push(
+        makePositionedCylinder(0.14, 0.16, 3.2, 6, wtx - 1.0, wty + 1.6, wtz - 1.0),
+        makePositionedCylinder(0.14, 0.16, 3.2, 6, wtx + 1.0, wty + 1.6, wtz - 1.0),
+        makePositionedCylinder(0.14, 0.16, 3.2, 6, wtx - 1.0, wty + 1.6, wtz + 1.0),
+        makePositionedCylinder(0.14, 0.16, 3.2, 6, wtx + 1.0, wty + 1.6, wtz + 1.0),
+        makePositionedCylinder(1.65, 1.65, 3.4, 14, wtx, wty + 4.8, wtz),
+        makePositionedCylinder(0.12, 1.85, 1.2, 14, wtx, wty + 7.1, wtz)
+      );
+    }
+  }
+
+  const skylineBrickMat = trackMat(
+    createArenaPBRMaterial({
+      map: brickTex.diff,
+      normalMap: brickTex.nor,
+      armMap: brickTex.arm,
+      aoMapIntensity: 0.72,
+      roughness: 0.88,
+      metalness: 0.08,
+      color: 0x865d4f,
+      useNodeMaterials
+    })
+  );
+  const skylineConcreteMat = trackMat(
+    createArenaPBRMaterial({
+      map: concreteTex.diff,
+      normalMap: concreteTex.nor,
+      armMap: concreteTex.arm,
+      aoMapIntensity: 0.72,
+      roughness: 0.84,
+      metalness: 0.12,
+      color: 0x6f777f,
+      useNodeMaterials
+    })
+  );
+  const skylineWinTex = trackTex(createSkylineWindowTexture());
+  const skylineWinMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: skylineWinTex,
+      emissive: 0xffffff,
+      emissiveMap: skylineWinTex,
+      emissiveIntensity: 0.34,
+      roughness: 0.42,
+      metalness: 0.22,
+      envMapIntensity: 0.42
+    })
+  );
+
+  const applySkylineTriplanarUVs = (geom: THREE.BufferGeometry, scale: number) => {
+    const g = geom.index ? geom.toNonIndexed() : geom;
+    if (g !== geom) geom.dispose();
+    const pos = g.getAttribute('position');
+    const nor = g.getAttribute('normal');
+    const uv = g.getAttribute('uv');
+    for (let i = 0; i < pos.count; i++) {
+      const nx = Math.abs(nor.getX(i));
+      const ny = Math.abs(nor.getY(i));
+      const nz = Math.abs(nor.getZ(i));
+      const px = pos.getX(i);
+      const py = pos.getY(i);
+      const pz = pos.getZ(i);
+      if (ny >= nx && ny >= nz) {
+        uv.setXY(i, px * scale, pz * scale);
+      } else if (nx >= nz) {
+        uv.setXY(i, pz * scale, py * scale);
+      } else {
+        uv.setXY(i, px * scale, py * scale);
+      }
+    }
+    uv.needsUpdate = true;
+    ensureUV1(g);
+    return g;
+  };
+
+  const skyBrickGeom = trackGeom(applySkylineTriplanarUVs(mergeAndDispose(skyBrickParts), 0.065));
+  const skylineBrickMesh = new THREE.Mesh(skyBrickGeom, skylineBrickMat);
+  skylineBrickMesh.name = 'Sektor9_SkylineBrickTowers';
+  group.add(skylineBrickMesh);
+
+  const skyConcreteGeom = trackGeom(applySkylineTriplanarUVs(mergeAndDispose(skyConcreteParts), 0.045));
+  const skylineConcreteMesh = new THREE.Mesh(skyConcreteGeom, skylineConcreteMat);
+  skylineConcreteMesh.name = 'Sektor9_SkylineConcreteTowers';
+  group.add(skylineConcreteMesh);
+
+  const skylineWindowsMesh = new THREE.Mesh(trackGeom(mergeAndDispose(skyWinParts, { ensureUv1: false })), skylineWinMat);
+  skylineWindowsMesh.name = 'Sektor9_SkylineWindows';
+  group.add(skylineWindowsMesh);
 
   // =========================================================================
   // 13. MERGED STATIC STRUCTURAL MESHES (6 DC: brick, corrugated, concrete, rust, steel, yellow crane)
@@ -2040,8 +2610,24 @@ export function buildSektor9FactoryArena(
   craneMesh.name = 'Sektor9_OverheadYellowCrane';
   group.add(craneMesh);
 
+  // Localized non-shadow PointLight pools (desktop only; castShadow = false strictly!)
+  if (!detectMobileDevice()) {
+    const s9Lights: Array<[number, number, number, number, number, number]> = [
+      [53.0, 2.2, 0.0, 0xff5a28, 6.0, 18],   // Helipad warm red/amber beacon + cabin bounce
+      [-2.0, 3.3, 47.0, 0xeaf2fa, 28.0, 22], // Cold-Vault overhead industrial worklight fill
+      [-2.0, 2.2, 45.2, 0xdceaf5, 24.0, 20], // Cold-Vault soft front fill on safe, FP-01 & Vance
+      [-2.0, 1.3, 48.0, 0x68c4e8, 10.0, 10]  // Cold-Vault cryo canister accent glow
+    ];
+    for (const [lx, ly, lz, hex, intensity, dist] of s9Lights) {
+      const pl = new THREE.PointLight(hex, intensity, dist, 1.5);
+      pl.position.set(lx, ly, lz);
+      pl.castShadow = false;
+      group.add(pl);
+    }
+  }
+
   // =========================================================================
-  // 14. UH-60 EXTRACTION BLACK HAWK (Shared High-Detail Hollow-Bay 5-DC Assembly!)
+  // 14. UH-60 EXTRACTION BLACK HAWK (Shared High-Detail Hollow-Bay Assembly!)
   // =========================================================================
   const chopperTex = trackTex(createFactoryChopperTexture());
   const chopperMat = trackMat(
@@ -2049,8 +2635,8 @@ export function buildSektor9FactoryArena(
       map: chopperTex,
       vertexColors: true,
       color: 0xffffff,
-      roughness: 0.68,
-      metalness: 0.34
+      roughness: 0.36,
+      metalness: 0.32
     })
   );
   const chopper = buildDetailedUH60Helicopter({
@@ -2059,6 +2645,8 @@ export function buildSektor9FactoryArena(
     useNodeMaterials,
     trackGeom,
     trackMat,
+    trackTex,
+    assets,
     accentColorHex: 0xe85d38
   });
   chopper.group.position.set(helipadCenter.x, 38, helipadCenter.z);
@@ -2149,17 +2737,38 @@ export function buildSektor9FactoryArena(
     lastAnimExtraction = extractionActive;
 
     const pulse = 0.65 + 0.35 * Math.sin(elapsed * (extractionActive ? 7.5 : 3.2));
-    greenBeaconMat.emissiveIntensity = extractionActive ? 1.55 + pulse * 2.4 : 1.15 + pulse * 0.6;
+    greenBeaconMat.color.setHex(0xff5a28);
+    greenBeaconMat.emissive.setHex(0xff3b18);
+    greenBeaconMat.emissiveIntensity = extractionActive ? 1.65 + pulse * 1.4 : 1.35 + pulse * 0.75;
     redBeaconMat.emissiveIntensity = 1.1 + Math.abs(Math.sin(elapsed * 4.2)) * 1.9;
     chemSpillMat.emissiveIntensity = 0.95 + 0.35 * Math.sin(elapsed * 2.4);
 
     const nightScale = isNight ? 1.25 : 0.92;
 
-    // 1. Helipad perimeter green halos (8 pooled instances)
-    const padScale = (extractionActive ? 1.08 + pulse * 0.52 : 0.95 + pulse * 0.22) * nightScale;
+    // 1. Helipad perimeter warm red/amber beacon halos (8 pooled instances) + 4 wet puddle reflection streaks
+    const padScale = (extractionActive ? 1.05 + pulse * 0.35 : 0.95 + pulse * 0.25) * nightScale;
+    let colorDirty = false;
+    if (extractionActive !== wasHelipadExtractionColor) {
+      wasHelipadExtractionColor = extractionActive;
+      for (let i = 0; i < helipadHaloPositions.length; i++) {
+        glowFlameInst.setColorAt(
+          HELIPAD_HALO_OFFSET + i,
+          _sColor.setHex(i % 2 === 0 ? 0xff381e : 0xff9424)
+        );
+      }
+      colorDirty = true;
+    }
     for (let i = 0; i < helipadHaloPositions.length; i++) {
       const h = helipadHaloPositions[i];
       setBillboardMatrix(glowFlameInst, HELIPAD_HALO_OFFSET + i, h[0], h[1], h[2], padScale, padScale, padScale);
+    }
+    for (let i = 0; i < puddleReflectPositions.length; i++) {
+      const p = puddleReflectPositions[i];
+      const ps = (1.05 + 0.16 * Math.sin(elapsed * 2.8 + i * 1.7)) * nightScale;
+      setBillboardMatrix(glowFlameInst, PUDDLE_REFLECT_OFFSET + i, p[0], p[1], p[2], ps * 0.95, ps * 0.28, ps * 0.95);
+    }
+    if (colorDirty && glowFlameInst.instanceColor) {
+      glowFlameInst.instanceColor.needsUpdate = true;
     }
 
     // 2. Overhead worklights & skylight shafts (zero-scaled when shot out!)
@@ -2235,7 +2844,7 @@ export function buildSektor9FactoryArena(
       }
     }
 
-    // 4. Chemical vat rising steam plumes
+    // 4. Chemical vat + skyline rooftop drifting steam plumes (0 extra DC!)
     const vatBaseOffset = fireDrumIndices.length * PUFFS_PER_SOURCE;
     for (let v = 0; v < vatVentCoords.length; v++) {
       const [vx, vz] = vatVentCoords[v];
@@ -2250,6 +2859,20 @@ export function buildSektor9FactoryArena(
         setBillboardMatrix(steamSmokeInst, base + k, sx, sy, sz, s, s * 0.85, s, phase * 1.5 + k);
       }
     }
+    const roofBaseOffset = vatBaseOffset + vatVentCoords.length * PUFFS_PER_SOURCE;
+    for (let r = 0; r < rooftopVentCoords.length; r++) {
+      const [rx, ry, rz] = rooftopVentCoords[r];
+      const base = roofBaseOffset + r * PUFFS_PER_SOURCE;
+      for (let k = 0; k < PUFFS_PER_SOURCE; k++) {
+        const phase = (elapsed * 0.22 + k / PUFFS_PER_SOURCE + r * 0.31) % 1.0;
+        const env = Math.sin(phase * Math.PI);
+        const s = (1.6 + phase * 3.2) * env;
+        const sx = rx + phase * 1.4 + Math.sin(elapsed * 0.8 + r + k * 1.9) * 0.45;
+        const sy = ry + phase * 4.2;
+        const sz = rz - phase * 0.7;
+        setBillboardMatrix(steamSmokeInst, base + k, sx, sy, sz, s, s * 0.82, s, phase * 1.3 + k);
+      }
+    }
 
     // 5. UH-60 Black Hawk nav/strobe/cabin glows (0 extra DC!)
     if (chopper.group.visible) {
@@ -2259,10 +2882,10 @@ export function buildSektor9FactoryArena(
       setBillboardMatrix(glowFlameInst, CHOPPER_GLOW_OFFSET, _sWorldPt.x, _sWorldPt.y, _sWorldPt.z, cs, cs, cs);
 
       _sWorldPt.set(-2.45, 1.78, 1.0).applyMatrix4(chopper.group.matrixWorld);
-      setBillboardMatrix(glowFlameInst, CHOPPER_GLOW_OFFSET + 1, _sWorldPt.x, _sWorldPt.y, _sWorldPt.z, 0.88, 0.88, 0.88);
+      setBillboardMatrix(glowFlameInst, CHOPPER_GLOW_OFFSET + 1, _sWorldPt.x, _sWorldPt.y, _sWorldPt.z, 0.30, 0.30, 0.30);
 
       _sWorldPt.set(2.45, 1.78, 1.0).applyMatrix4(chopper.group.matrixWorld);
-      setBillboardMatrix(glowFlameInst, CHOPPER_GLOW_OFFSET + 2, _sWorldPt.x, _sWorldPt.y, _sWorldPt.z, 0.88, 0.88, 0.88);
+      setBillboardMatrix(glowFlameInst, CHOPPER_GLOW_OFFSET + 2, _sWorldPt.x, _sWorldPt.y, _sWorldPt.z, 0.30, 0.30, 0.30);
 
       _sWorldPt.set(0, 1.45, -0.4).applyMatrix4(chopper.group.matrixWorld);
       setBillboardMatrix(glowFlameInst, CHOPPER_GLOW_OFFSET + 3, _sWorldPt.x, _sWorldPt.y, _sWorldPt.z, 2.2, 1.5, 2.2);

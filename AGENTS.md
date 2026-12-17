@@ -19,10 +19,11 @@
 ### Controls & UI Invariants
 
 - Support USB/Bluetooth Gamepad (W3C Standard Gamepad layout) on phone & laptop AND Keyboard/Mouse (Pointer Lock API) seamlessly.
-- NEVER create on-screen touch buttons or virtual joysticks.
+- Keep TouchControls.ts enabled on mobile touchscreens ONLY when no USB/Bluetooth W3C Gamepad is connected, and auto-hide touch controls immediately whenever a W3C Gamepad connects (or Keyboard/Mouse Pointer Lock engages).
 - Poll navigator.getGamepads() fresh every animation frame (never cache Chrome snapshots) and unlock Web Audio AudioContext.resume() via one start tap/click.
 
 ### Verification Loop
 
 - Run npm run typecheck && npm run build before finishing every task and confirm zero errors.
 - Always follow /plan -> Implementation Plan approval -> execution -> verification.
+- Read `.agents/LESSONS_LEARNED.md` before every task and never repeat a logged mistake (maintained by the learner agent; see `.agents/rules/learner.md`).

@@ -5,13 +5,23 @@ export type WeaponId =
   | 'glock17_sup'
   | 'mp5a3'
   | 'vector_45'
-  | 'remington_700';
+  | 'remington_700'
+  | 'barbed_crowbar'
+  | 'tactical_pistol';
 
 export interface WeaponSpec {
   id: WeaponId;
   name: string;
   shortName: string;
-  category: 'rifle' | 'shotgun' | 'bow' | 'pistol' | 'smg' | 'sniper';
+  category: 'rifle' | 'shotgun' | 'bow' | 'pistol' | 'smg' | 'sniper' | 'melee';
+  /** True for dedicated melee weapons (infinite durability, light swing + heavy overhead smash) */
+  isMelee?: boolean;
+  /** Light horizontal sweep melee damage (for melee weapons) */
+  lightMeleeDamage?: number;
+  /** Heavy two-handed overhead smash damage (for melee weapons) */
+  heavySmashDamage?: number;
+  /** Effective close-quarters melee hit arc reach in meters */
+  meleeReach?: number;
   damage: number;
   headshotMult: number;
   pellets: number;
@@ -270,6 +280,75 @@ export const WEAPONS: Record<WeaponId, WeaponSpec> = {
     adsFovTpp: 28,
     hasMagnifiedOptic: true,
     tracerColor: 0xff5a4a,
+    suppressed: false,
+    muzzleFlash: true
+  },
+  barbed_crowbar: {
+    id: 'barbed_crowbar',
+    name: 'Barbed-Wire Crowbar',
+    shortName: 'BARBED CROWBAR',
+    category: 'melee',
+    isMelee: true,
+    damage: 85,
+    lightMeleeDamage: 85,
+    heavySmashDamage: 195,
+    meleeReach: 2.35,
+    headshotMult: 1.6,
+    pellets: 1,
+    spreadRad: 0.0,
+    adsSpreadRad: 0.0,
+    fireRateRpm: 120,
+    automatic: false,
+    magSize: 1,
+    maxReserve: 0,
+    reloadTime: 0.4,
+    range: 2.6,
+    falloffStart: 2.6,
+    falloffEnd: 2.6,
+    minDamageRatio: 1.0,
+    noiseRadius: 4,
+    staggerPower: 1.15,
+    recoilKick: 0.0,
+    recoilRecoveryRatio: 1.0,
+    adsRecoilMult: 0.5,
+    adsFovMult: 0.92,
+    adsFovFpp: 66,
+    adsFovTpp: 54,
+    hasMagnifiedOptic: false,
+    tracerColor: 0xb8c2cc,
+    suppressed: true,
+    muzzleFlash: false
+  },
+  tactical_pistol: {
+    id: 'tactical_pistol',
+    name: '9mm Tactical Service Pistol',
+    shortName: '9MM TACTICAL',
+    category: 'pistol',
+    isMelee: false,
+    damage: 42,
+    headshotMult: 2.35,
+    pellets: 1,
+    spreadRad: 0.014,
+    adsSpreadRad: 0.0028,
+    fireRateRpm: 440,
+    automatic: false,
+    magSize: 15,
+    maxReserve: 120,
+    reloadTime: 1.2,
+    range: 78,
+    falloffStart: 28,
+    falloffEnd: 72,
+    minDamageRatio: 0.58,
+    noiseRadius: 32,
+    staggerPower: 0.34,
+    recoilKick: 0.014,
+    recoilRecoveryRatio: 0.74,
+    adsRecoilMult: 0.54,
+    adsFovMult: 0.8,
+    adsFovFpp: 44,
+    adsFovTpp: 44,
+    hasMagnifiedOptic: false,
+    tracerColor: 0xffd68a,
     suppressed: false,
     muzzleFlash: true
   }

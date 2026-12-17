@@ -49,10 +49,10 @@
         }
       ],
       "stages": {
-        "stage1Title": "CH I · HACK NURSE STATION CONSOLE",
-        "stage1Detail": "Fight past the West Observation ambush to the Central Glass Nurse Station and hack the Security Console [E / INTERACT].",
-        "stage2Title": "CH I · VANCE HIJACK — FLIP POWER BREAKER",
-        "stage2Detail": "Commander Vance hijacked the PA and dumped Purge breachers into South Triage as Morgue doors blow! Flip EITHER Emergency Power Breaker!",
+        "stage1Title": "CH I · HACK NURSE CONSOLE & GRAB INTEL PACK",
+        "stage1Detail": "Fight past the West Observation ambush, hack the Central Glass Nurse Station Console, and grab the Encrypted Intel Pack in North Medical Records (-19, -28) [E / INTERACT].",
+        "stage2Title": "CH I · VANCE HIJACK — INTEL & POWER BREAKER",
+        "stage2Detail": "Commander Vance hijacked the PA and dumped Purge breachers into South Triage! Secure the Encrypted Intel Pack (-19, -28) and flip EITHER Emergency Power Breaker!",
         "stage3Title": "CH I · BREACH EAST AMBULANCE GATE → SECTOR 7",
         "stage3Detail": "NEXT LEVEL UNLOCKED! East Ambulance Blast Gate is GREEN & OPEN — punch through the courtyard ambush into Sector 7!"
       },
@@ -119,10 +119,10 @@
       "stages": {
         "stage1Title": "CH III · DISABLE BOTH CATWALK SIGNAL JAMMERS",
         "stage1Detail": "Climb the sloped steel ramps (+3.4m) to the elevated North & South Catwalks and destroy BOTH Signal Jammers [E / INTERACT].",
-        "stage2Title": "CH III · IGNITE EAST CRANE EXTRACTION FLARE",
-        "stage2Detail": "Signal jammers dead! Sprint to the East Crane Yard Helipad and ignite the Extraction Flare [E / INTERACT or step onto pad]!",
+        "stage2Title": "CH III · CRACK COLD-VAULT SAFE FOR FP‑01 VACCINE",
+        "stage2Detail": "Signal jammers dead! Breach the Subterranean Cold-Vault Safe in South Security Control (-2, +46.5) to recover FP-01 (Catalyst Vaccine), then ignite the Extraction Flare!",
         "stage3Title": "CH III · PROTOCOL ZERO — DEFEAT VANCE & SPECIMEN-0",
-        "stage3Detail": "Eliminate Commander Vance and Specimen-0 OR hold the helipad for 45 seconds to decide the fate of Directive 9!"
+        "stage3Detail": "FP-01 secured! Eliminate Commander Vance and Specimen-0 OR hold the East Crane Helipad for 45 seconds to decide the fate of Directive 9!"
       },
       "transitionTitle": "SKYHOOK EXTRACTION",
       "transitionSubtitle": "EVAC-09 Mid-Air Catch Above Burning Sektor-9",
@@ -225,6 +225,25 @@
         "broadcast_truth": "Jax planted his boots on the helipad and absorbed every storm of gunfire until Voss's broadcast hit 100%. Quarantine gates across three districts threw open before EVAC-09 even set down.",
         "scorched_earth": "Rhino stared down Specimen-0 and Commander Vance in a thunderclap of buckshot and shrapnel until neither got back up. When EVAC-09 climbed into sunrise, Sektor-9 belonged to the survivors."
       }
+    },
+    "clara": {
+      "displayName": "DR. CLARA \"CATALYST\" REYES",
+      "callsign": "CATALYST",
+      "chapterIntros": {
+        "1": "These ward manifests are doctored — our antibodies aren't necrosis! Crack the Nurse Console, grab the truth — and burn straight out of Ward Five!",
+        "2": "Armored railcars, locked towers, and Voss's encrypted drive in the depot... Fry their scanner relay — we're pulling that rail manifest alive!",
+        "3": "Sektor-Nine's cold-vault holds Catalyst Formula Zero-One... Smash both catwalk jammers — and settle Directive Nine with Vance!"
+      },
+      "midChapterBeats": {
+        "1": "[CATALYST] Kestrel flagged our antibody cascade as Stage-Two necrosis on purpose. Ward 5 isn't a hospital — it's an incinerator for immune survivors.",
+        "2": "[CATALYST] Scanner relay's dead! These Purge rail manifests confirm Subject Zero and FP-01 left Sector 7 under armed escort straight for Sektor-9.",
+        "3": "[CATALYST] First jammer's down! Crack Sektor-9's Subterranean Cold-Vault Safe for FP-01, then I take Vance down myself."
+      },
+      "epilogues": {
+        "cold_escape": "Dr. Clara \"Catalyst\" Reyes sealed the cryo-insulated FP-01 vial inside her trauma satchel as EVAC-09 banked over Sektor-9's burning smokestacks. She escaped Project False Positive with the living seed of a real cure.",
+        "broadcast_truth": "Defending the helipad until the uplink saturated every emergency band, Clara beamed Dr. Voss's medical registry and FP-01 clinical sequencing worldwide. Directive 9 collapsed before sunrise under global exposure.",
+        "scorched_earth": "With her barbed crowbar and tactical sidearm, Dr. Reyes stood her ground until both Commander Vance and Specimen-0 fell on the foundry floor. She boarded EVAC-09 clutching FP-01 — leaving Vance's cover-up dead in the ash."
+      }
     }
   },
   "modules": {
@@ -243,14 +262,15 @@
     },
     "mod_survivor_stakes": {
       "enabled": true,
-      "name": "5 Survivor Personal Stakes",
-      "description": "Tailors mid-run solo monologues and HUD dialogue to whichever of the 5 immune survivors you picked.",
+      "name": "6 Survivor Personal Stakes",
+      "description": "Tailors mid-run solo monologues and HUD dialogue to whichever of the 6 immune survivors you picked.",
       "briefings": {
         "marcus": "[ZERO] My own Aegis squad's got kill orders on my tag. Not dying for Vance's lie — stay sharp!",
         "elena": "[SENTRY] Vance overrode every containment seal himself... Nobody's coming to save me — watch those Spitter pools!",
         "leo": "[GHOST] Solo hunt. Stay off the open rails. Full-draw bow kills won't wake the Sprinters.",
         "talia": "[DOC] Fourteen immune patients executed last night! My antigen surge trips their scanners — keep moving!",
-        "jax": "[RHINO] Solo breach! Eyes on those Purge perches — toss a flare under their sandbags and watch the fireworks!"
+        "jax": "[RHINO] Solo breach! Eyes on those Purge perches — toss a flare under their sandbags and watch the fireworks!",
+        "clara": "[CATALYST] Vance incinerated the clinical registry to bury Formula Zero-One. Triage stims primed — crowbar up, keep breathing!"
       }
     },
     "mod_scavenger_truce": {

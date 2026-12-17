@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { HUMAN_SPECS, type FactionId, type HumanClassId, type HumanSpec } from '../config/enemies';
 import { HARD_PERF_LIMITS } from '../config/thermalPresets';
-import type { AssetLoader, RiggedActorInstance } from '../engine/AssetLoader';
+import type { AssetLoader, RiggedActorInstance, TacticalLocomotionPose } from '../engine/AssetLoader';
 import type { AudioManager } from '../engine/AudioManager';
 import type { NavMeshManager } from '../engine/NavMeshManager';
 import type { VFXPool } from '../engine/ObjectPool';
@@ -80,6 +80,11 @@ export interface HumanAgent {
   lastAlertUpdateSec: number;
   animSkipAccum: number;
   animLodFlip: boolean;
+  hitFlinchPitch: number;
+  hitFlinchYaw: number;
+  recoilKick: number;
+  scanPhase: number;
+  strafeHipYaw: number;
 }
 
 /**
@@ -100,7 +105,7 @@ export class HumanSquadManager {
   private idCounter = 0;
   private coverNodes: TacticalCoverNode[] = [];
 
-  // Zero-allocation scratch vectors
+  // Zero-allocation scratch vectors & pose object
   private readonly _eyeFrom = new THREE.Vector3();
   private readonly _eyeTo = new THREE.Vector3();
   private readonly _shotDir = new THREE.Vector3();
@@ -111,6 +116,9 @@ export class HumanSquadManager {
   private readonly _laserEnd = new THREE.Vector3();
   private readonly _evadeDir = new THREE.Vector3();
   private readonly _spawnTmp = new THREE.Vector3();
+  private readonly _aiLocoPose: TacticalLocomotionPose = {};
+  private _boundGroundHeightPhysics: PhysicsWorld | null = null;
+  private _boundGroundHeightFn: ((x: number, z: number) => number) | null = null;
 
   public onHumanKilled: ((spec: HumanSpec, killerFaction: FactionId) => void) | null = null;
   public onWardenReinforcements: ((pos: THREE.Vector3, stageLabel: string) => void) | null = null;
@@ -165,7 +173,7 @@ export class HumanSquadManager {
       scale: spec.scale,
       castShadow: Boolean(spec.isBoss),
       archetype: 'human',
-      preserveOriginalTextures: false,
+      preserveOriginalTextures: spec.id === 'warden',
       stripTinySubmeshes: !spec.isBoss,
       modelUrl: spec.modelUrl
     });
@@ -260,7 +268,12 @@ export class HumanSquadManager {
       hasCustomSweepTarget: false,
       lastAlertUpdateSec: -1,
       animSkipAccum: 0,
-      animLodFlip: false
+      animLodFlip: false,
+      hitFlinchPitch: 0,
+      hitFlinchYaw: 0,
+      recoilKick: 0,
+      scanPhase: Math.random() * 4.0,
+      strafeHipYaw: 0
     };
 
     const actor: CombatActor = {
@@ -404,6 +417,18 @@ export class HumanSquadManager {
       this.vfx.spawnBurst(hitPos, 0xffd266, 8, 6.4, 0.75);
     } else {
       this.vfx.spawnBurst(hitPos, 0xc82222, isHeadshot ? 10 : 5, 4.2, isHeadshot ? 1.0 : 0.75);
+    }
+
+    if (!shieldBlocked && agent.hp > 0) {
+      agent.hitFlinchPitch = THREE.MathUtils.clamp(
+        agent.hitFlinchPitch - (isHeadshot ? 0.26 : 0.14),
+        -0.34,
+        0.1
+      );
+      const localRight =
+        (hitPos.x - agent.position.x) * -Math.cos(agent.yaw) +
+        (hitPos.z - agent.position.z) * Math.sin(agent.yaw);
+      agent.hitFlinchYaw = THREE.MathUtils.clamp(localRight >= 0 ? -0.2 : 0.2, -0.26, 0.26);
     }
 
     if (stagger >= 0.85 && !agent.spec.isBoss && !shieldBlocked) {
@@ -619,7 +644,7 @@ export class HumanSquadManager {
         if (a.ventMesh) {
           const mat = a.ventMesh.material as THREE.MeshStandardMaterial;
           if (mat.emissive) {
-            mat.emissiveIntensity = 3.6 + Math.sin(timeSec * 18) * 1.1;
+            mat.emissiveIntensity = 0.36 + Math.sin(timeSec * 14) * 0.09;
           }
         }
         a.wardenVentSparkTimer -= dt;
@@ -734,7 +759,19 @@ export class HumanSquadManager {
         a.lastCheckX = a.position.x;
         a.lastCheckZ = a.position.z;
         a.stuckCheckTimer = 0.6;
+        const flinchDecay = Math.max(0, 1 - dt * 8.5);
+        a.hitFlinchPitch *= flinchDecay;
+        a.hitFlinchYaw *= flinchDecay;
         a.rigged.mixer.update(dt * 0.35);
+        // Keep aim pose + directional hit-flinch active during stagger so weapons & shields NEVER violently snap!
+        this._aiLocoPose.strafeHipYaw = a.strafeHipYaw;
+        this._aiLocoPose.isAiming = false;
+        this._aiLocoPose.hitFlinchPitch = a.hitFlinchPitch - 0.14 * Math.min(1, a.staggerTimer * 2.5);
+        this._aiLocoPose.hitFlinchYaw = a.hitFlinchYaw;
+        this._aiLocoPose.weaponKickZ = 0;
+        this._aiLocoPose.weaponKickPitch = 0;
+        this._aiLocoPose.offHandIKWeight = a.spec.hasShield ? 0 : 0.75;
+        this.assets.applyTacticalAimPose(a.rigged, 0, 0, a.hasCoverPos && !a.isPerchedSniper, 0, this._aiLocoPose);
         this.updateWatchmanLaser(a, null, physics, timeSec);
         continue;
       }
@@ -1016,8 +1053,11 @@ export class HumanSquadManager {
             }
           }
         } else {
-          // Sweep scanning rotation for 3.0s, then pick an adjacent tactical sweep point (14-22m around LKP / center)!
-          a.yaw += Math.sin(timeSec * 1.4 + i) * 0.65 * dt;
+          // Deliberate military pause-and-hold sector scan (turn briskly to flank, hold sightline steady, sweep opposite)
+          a.scanPhase += dt;
+          const stepCycle = a.scanPhase % 2.4;
+          const scanRate = stepCycle < 0.55 ? 0.95 : stepCycle < 1.2 ? 0 : stepCycle < 1.75 ? -0.95 : 0;
+          a.yaw += scanRate * dt;
           a.sweepHoldTimer += dt;
           if (a.sweepHoldTimer >= 3.0) {
             a.sweepHoldTimer = 0;
@@ -1037,7 +1077,10 @@ export class HumanSquadManager {
 
         if (a.patrolPauseTimer > 0) {
           a.patrolPauseTimer = Math.max(0, a.patrolPauseTimer - dt);
-          a.yaw += Math.sin(timeSec * 1.35 + i * 1.9) * 0.55 * dt;
+          a.scanPhase += dt;
+          const stepCycle = a.scanPhase % 2.2;
+          const scanRate = stepCycle < 0.45 ? 0.85 : stepCycle < 1.1 ? 0 : stepCycle < 1.55 ? -0.85 : 0;
+          a.yaw += scanRate * dt;
           if (a.patrolPauseTimer <= 0) {
             this.pickClearPatrolPoint(a, physics, a.patrolPos);
             this.invalidateNavCache(a.id);
@@ -1078,8 +1121,19 @@ export class HumanSquadManager {
           }
         }
       } else if (a.isPerchedSniper) {
-        // Perimeter Watchman sweeps red laser across switchyard / gantry overlook
-        a.yaw = Math.PI + Math.sin(timeSec * 0.55 + i * 1.7) * 0.85;
+        // Perimeter Watchman performs deliberate overwatch hold-and-sweep laser passes across switchyard lanes
+        a.scanPhase += dt;
+        const cycle = a.scanPhase % 4.8;
+        const sectorTarget =
+          cycle < 1.6
+            ? Math.PI + 0.68
+            : cycle < 3.2
+            ? Math.PI
+            : Math.PI - 0.68;
+        let diff = sectorTarget - a.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        a.yaw += diff * Math.min(1, dt * 2.8);
         a.sniperLockTimer = 0;
       }
 
@@ -1149,17 +1203,41 @@ export class HumanSquadManager {
         }
       }
 
-      // Snap grounded troopers to arena ground height (supports multi-tier arenas!)
+      // Smoothly ground troopers on arena ramps & catwalks (supports multi-tier arenas without vertical pops!)
       if (!a.isPerchedSniper) {
-        a.position.y = physics.getGroundHeight(a.position.x, a.position.z);
+        const gY = physics.getGroundHeight(a.position.x, a.position.z);
+        a.position.y = Math.abs(gY - a.position.y) > 1.2 ? gY : THREE.MathUtils.lerp(a.position.y, gY, Math.min(1, dt * 16));
       }
+
+      // Decay directional hit-flinch & weapon recoil kick smoothly
+      const flinchDecay = Math.max(0, 1 - dt * 12);
+      a.hitFlinchPitch *= flinchDecay;
+      a.hitFlinchYaw *= flinchDecay;
+      a.recoilKick = Math.max(0, a.recoilKick - dt * 6.5);
 
       // Sync visual transform & drive snappy Mixamo human mocap animations (idle / walk / run / reload)!
       a.rigged.root.position.copy(a.position);
       a.rigged.root.rotation.y = a.yaw;
       a.forward.set(Math.sin(a.yaw), 0, Math.cos(a.yaw));
 
-      const actualSpeed = dt > 1e-4 ? Math.hypot(a.position.x - preMoveX, a.position.z - preMoveZ) / dt : 0;
+      const moveDx = a.position.x - preMoveX;
+      const moveDz = a.position.z - preMoveZ;
+      const actualSpeed = dt > 1e-4 ? Math.hypot(moveDx, moveDz) / dt : 0;
+      let targetStrafeYaw = 0;
+      if (actualSpeed > 0.25 && !a.isPerchedSniper) {
+        const invS = 1 / Math.max(0.001, Math.hypot(moveDx, moveDz));
+        const mx = moveDx * invS;
+        const mz = moveDz * invS;
+        const localFwd = mx * a.forward.x + mz * a.forward.z;
+        const localLeft = mx * Math.cos(a.yaw) - mz * Math.sin(a.yaw);
+        targetStrafeYaw = THREE.MathUtils.clamp(
+          Math.atan2(localFwd < -0.22 ? -localLeft : localLeft, Math.max(0.3, Math.abs(localFwd))),
+          -0.65,
+          0.65
+        );
+      }
+      a.strafeHipYaw = THREE.MathUtils.lerp(a.strafeHipYaw, targetStrafeYaw, Math.min(1, dt * 10));
+
       const isReloadOrVent = a.reloadTimer > 0 || a.wardenOverheatTimer > 0;
       const crouchedCover = a.hasCoverPos && !moved && !a.isPerchedSniper;
       const nextAnim = isReloadOrVent
@@ -1214,7 +1292,7 @@ export class HumanSquadManager {
       a.animSkipAccum = 0;
       a.rigged.mixer.update(Math.min(0.16, stepAnimDt));
 
-      // Subtle additive upper-body pitch tilt on Spine2 & Head so rifle aims cleanly at target!
+      // Unified upper-body aim pitch, recoil kick, directional hit-flinch, and 2-bone off-hand foregrip IK!
       const aimPitch =
         target && a.hasTargetLos
           ? THREE.MathUtils.clamp(
@@ -1225,7 +1303,32 @@ export class HumanSquadManager {
           : a.isPerchedSniper
           ? -0.22
           : 0;
-      this.assets.applyTacticalAimPose(a.rigged, aimPitch, a.fireCooldown > 0.08 ? 0.06 : 0, crouchedCover);
+      this._aiLocoPose.strafeHipYaw = a.strafeHipYaw;
+      this._aiLocoPose.isAiming = Boolean(target && a.hasTargetLos);
+      this._aiLocoPose.hitFlinchPitch = a.hitFlinchPitch;
+      this._aiLocoPose.hitFlinchYaw = a.hitFlinchYaw;
+      this._aiLocoPose.weaponKickZ = a.recoilKick * 0.032;
+      this._aiLocoPose.weaponKickPitch = a.recoilKick * 0.1;
+      this._aiLocoPose.offHandIKWeight = isReloadOrVent || a.spec.hasShield ? 0 : 1;
+      this.assets.applyTacticalAimPose(
+        a.rigged,
+        aimPitch,
+        a.recoilKick * 0.075,
+        crouchedCover,
+        0,
+        this._aiLocoPose
+      );
+
+      // Zero-allocation Ground-Contact & Ramp Slope Foot IK for near/mid Purge troopers
+      if (!a.isPerchedSniper && !farFromPlayer) {
+        if (this._boundGroundHeightPhysics !== physics) {
+          this._boundGroundHeightPhysics = physics;
+          this._boundGroundHeightFn = (x: number, z: number) => physics.getGroundHeight(x, z);
+        }
+        if (this._boundGroundHeightFn) {
+          this.assets.applyGroundFootIK(a.rigged, this._boundGroundHeightFn, 1, 1, 0.85);
+        }
+      }
 
       // Update Watchman sniper laser AFTER bone animation + aim pitch so origin locks to exact Remington 700 muzzle tip!
       this.updateWatchmanLaser(a, target && a.hasTargetLos ? target : null, physics, timeSec);
@@ -1712,8 +1815,31 @@ export class HumanSquadManager {
         ? 0xff7722
         : 0xffcc55;
 
+    // Teammate Line-of-Fire guard: hold fire & step laterally if an allied Purge trooper stands directly in the muzzle lane!
+    for (let ti = 0; ti < this.agents.length; ti++) {
+      const mate = this.agents[ti];
+      if (!mate.alive || mate === a) continue;
+      const mdx = mate.position.x - this._muzzle.x;
+      const mdz = mate.position.z - this._muzzle.z;
+      const proj = mdx * this._shotDir.x + mdz * this._shotDir.z;
+      if (proj > 0.35 && proj < dist - 0.55) {
+        const perpX = mdx - this._shotDir.x * proj;
+        const perpZ = mdz - this._shotDir.z * proj;
+        const clearR = mate.actor.radius + 0.16;
+        if (perpX * perpX + perpZ * perpZ < clearR * clearR) {
+          a.strafeSign *= -1;
+          a.fireCooldown = Math.max(a.fireCooldown, 0.22);
+          return;
+        }
+      }
+    }
+
+    a.recoilKick = Math.min(1.0, a.recoilKick + (a.spec.id === 'breacher' ? 1.0 : a.spec.id === 'watchman' ? 0.95 : 0.65));
+
     let totalDamageDealt = 0;
     let landedAny = false;
+    const hitCapR = target.radius + (a.spec.id === 'watchman' ? 0.08 : 0.16);
+    const hitCapRSq = hitCapR * hitCapR;
 
     for (let p = 0; p < pellets; p++) {
       this._pelletDir.copy(this._shotDir);
@@ -1723,22 +1849,22 @@ export class HumanSquadManager {
       this._pelletDir.normalize();
 
       const wallDist = physics.raycastStatic(this._muzzle, this._pelletDir, dist + 2.5, this._hitPt);
-      const baseAcc =
-        a.spec.id === 'watchman'
-          ? 0.82
-          : a.spec.id === 'breacher'
-          ? THREE.MathUtils.clamp(0.84 - dist * 0.025, 0.32, 0.84)
-          : 0.68;
-      const hitTarget = wallDist >= dist - 0.45 && Math.random() < baseAcc;
+
+      // Physical ray-to-capsule distance test (replaces fake RNG coin flip — dodging & cover peek physically evade shots!)
+      const toTx = target.position.x - this._muzzle.x;
+      const toTz = target.position.z - this._muzzle.z;
+      const tAlong = Math.max(0, toTx * this._pelletDir.x + toTz * this._pelletDir.z);
+      const px = this._muzzle.x + this._pelletDir.x * tAlong;
+      const py = this._muzzle.y + this._pelletDir.y * tAlong;
+      const pz = this._muzzle.z + this._pelletDir.z * tAlong;
+      const ex = px - target.position.x;
+      const ez = pz - target.position.z;
+      const horizHit = ex * ex + ez * ez <= hitCapRSq;
+      const vertHit = py >= target.position.y - 0.08 && py <= target.position.y + target.height + 0.14;
+      const hitTarget = wallDist >= tAlong - 0.25 && tAlong <= dist + 1.2 && horizHit && vertHit;
 
       if (hitTarget) {
-        this._shotEnd.copy(this._eyeTo);
-        // Zero-alloc subtle pellet impact jitter
-        if (pellets > 1) {
-          this._shotEnd.x += (Math.random() - 0.5) * 0.36;
-          this._shotEnd.y += (Math.random() - 0.5) * 0.42;
-          this._shotEnd.z += (Math.random() - 0.5) * 0.36;
-        }
+        this._shotEnd.set(px, py, pz);
         const perPellet = pellets > 1 ? a.spec.damage * 0.34 : a.spec.damage;
         totalDamageDealt += target.faction === 'INFECTED' ? perPellet * 1.05 : perPellet;
         landedAny = true;

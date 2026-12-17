@@ -32,6 +32,31 @@ interface ExtendedArenaMinimapFields {
   transitGate?: MinimapTransitGateLike | null;
 }
 
+const ALPHA_STEPS = 16;
+function buildRgbaLut(r: number, g: number, b: number): readonly string[] {
+  const lut: string[] = new Array(ALPHA_STEPS + 1);
+  for (let i = 0; i <= ALPHA_STEPS; i++) {
+    lut[i] = `rgba(${r}, ${g}, ${b}, ${(i / ALPHA_STEPS).toFixed(2)})`;
+  }
+  return lut;
+}
+function sampleRgbaLut(lut: readonly string[], alpha: number): string {
+  const idx = Math.max(0, Math.min(ALPHA_STEPS, Math.round(alpha * ALPHA_STEPS)));
+  return lut[idx];
+}
+
+const LUT_UPLINK_CYAN = buildRgbaLut(54, 215, 240);
+const LUT_LZ_GREEN = buildRgbaLut(62, 232, 124);
+const LUT_TERM_AMBER = buildRgbaLut(255, 192, 56);
+const LUT_TERM_CYAN = buildRgbaLut(54, 224, 255);
+const LUT_GATE_OPEN = buildRgbaLut(56, 248, 138);
+const LUT_GATE_LOCKED = buildRgbaLut(236, 60, 52);
+const LUT_CONVOY_GREEN = buildRgbaLut(116, 244, 134);
+const LUT_FLARE_RED = buildRgbaLut(255, 84, 54);
+const LUT_GUN_AMBER = buildRgbaLut(230, 180, 90);
+const LUT_BOSS_PURGE = buildRgbaLut(255, 168, 52);
+const LUT_BOSS_INFECTED = buildRgbaLut(255, 42, 86);
+
 /**
  * Zero-GPU-Overhead HTML5 Canvas 2D Circular Tactical Radar Minimap.
  * Dynamically pre-bakes any arena's static footprint (Sector 7, Ward 5 Hospital, Sektor-9 Factory)
@@ -365,9 +390,7 @@ export class CircularMinimap {
       const ly = this.worldToPxY(lzPos.z);
       const pulse = (timeSec * 1.45) % 1;
       const ringR = 5 + pulse * 14;
-      ctx.strokeStyle = v.uplinkActive
-        ? `rgba(54, 215, 240, ${(1 - pulse) * 0.9})`
-        : `rgba(62, 232, 124, ${(1 - pulse) * 0.9})`;
+      ctx.strokeStyle = sampleRgbaLut(v.uplinkActive ? LUT_UPLINK_CYAN : LUT_LZ_GREEN, (1 - pulse) * 0.9);
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.arc(lx, ly, ringR, 0, Math.PI * 2);
@@ -379,7 +402,7 @@ export class CircularMinimap {
     const terminals = arenaExt.terminals;
     if (terminals && terminals.length > 0) {
       const termPulse = (timeSec * 1.6) % 1;
-      const haloAlpha = ((1 - termPulse) * 0.78).toFixed(2);
+      const haloAlphaVal = (1 - termPulse) * 0.78;
       const haloR = 4.2 + termPulse * 5.8;
       for (let i = 0; i < terminals.length; i++) {
         const term = terminals[i];
@@ -401,9 +424,7 @@ export class CircularMinimap {
           ctx.stroke();
         } else {
           const isAmber = term.kind === 'breaker' || term.kind === 'jammer';
-          ctx.strokeStyle = isAmber
-            ? `rgba(255, 192, 56, ${haloAlpha})`
-            : `rgba(54, 224, 255, ${haloAlpha})`;
+          ctx.strokeStyle = sampleRgbaLut(isAmber ? LUT_TERM_AMBER : LUT_TERM_CYAN, haloAlphaVal);
           ctx.lineWidth = 1.25;
           ctx.beginPath();
           ctx.arc(tx, ty, haloR, 0, Math.PI * 2);
@@ -436,10 +457,9 @@ export class CircularMinimap {
       const gx = this.worldToPxX(gate.position.x);
       const gy = this.worldToPxY(gate.position.z);
       const gatePulse = (timeSec * 1.75) % 1;
-      const gateAlpha = ((1 - gatePulse) * 0.92).toFixed(2);
 
       if (gate.unlocked) {
-        ctx.strokeStyle = `rgba(56, 248, 138, ${gateAlpha})`;
+        ctx.strokeStyle = sampleRgbaLut(LUT_GATE_OPEN, (1 - gatePulse) * 0.92);
         ctx.lineWidth = 1.7;
         ctx.beginPath();
         ctx.arc(gx, gy, 5.5 + gatePulse * 11, 0, Math.PI * 2);
@@ -463,7 +483,7 @@ export class CircularMinimap {
         ctx.stroke();
         ctx.restore();
       } else {
-        ctx.strokeStyle = `rgba(236, 60, 52, ${((1 - gatePulse) * 0.72).toFixed(2)})`;
+        ctx.strokeStyle = sampleRgbaLut(LUT_GATE_LOCKED, (1 - gatePulse) * 0.72);
         ctx.lineWidth = 1.3;
         ctx.beginPath();
         ctx.arc(gx, gy, 4.8 + gatePulse * 5.2, 0, Math.PI * 2);
@@ -483,7 +503,7 @@ export class CircularMinimap {
       const cx = this.worldToPxX(convoyPos.x);
       const cy = this.worldToPxY(convoyPos.z);
       const pulse = (timeSec * 1.8) % 1;
-      ctx.strokeStyle = `rgba(116, 244, 134, ${(1 - pulse) * 0.85})`;
+      ctx.strokeStyle = sampleRgbaLut(LUT_CONVOY_GREEN, (1 - pulse) * 0.85);
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.arc(cx, cy, 4 + pulse * 10, 0, Math.PI * 2);
@@ -505,9 +525,10 @@ export class CircularMinimap {
       const sy = this.worldToPxY(stim.origin.z);
       const t = stim.age / stim.maxAge;
       const rPx = Math.max(3, stim.radius * scale * (0.25 + 0.75 * t));
-      ctx.strokeStyle = stim.isFlare
-        ? `rgba(255, 84, 54, ${(1 - t) * 0.85})`
-        : `rgba(230, 180, 90, ${(1 - t) * 0.55})`;
+      ctx.strokeStyle = sampleRgbaLut(
+        stim.isFlare ? LUT_FLARE_RED : LUT_GUN_AMBER,
+        (1 - t) * (stim.isFlare ? 0.85 : 0.55)
+      );
       ctx.lineWidth = stim.isFlare ? 1.8 : 1.0;
       ctx.beginPath();
       ctx.arc(sx, sy, rPx, 0, Math.PI * 2);
@@ -585,9 +606,7 @@ export class CircularMinimap {
       }
 
       // Outer pulsing threat halo
-      ctx.strokeStyle = isPurge
-        ? `rgba(255, 168, 52, ${0.4 + bossPulse * 0.5})`
-        : `rgba(255, 42, 86, ${0.4 + bossPulse * 0.5})`;
+      ctx.strokeStyle = sampleRgbaLut(isPurge ? LUT_BOSS_PURGE : LUT_BOSS_INFECTED, 0.4 + bossPulse * 0.5);
       ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.arc(bx, by, 6.2 + bossPulse * 2.8, 0, Math.PI * 2);

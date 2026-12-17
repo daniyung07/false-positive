@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import storyData from '../data/storyModules.json';
+import { unlockSurvivor } from '../config/characters';
 import type { HumanClassId, ZombieCategoryId } from '../config/enemies';
 import { WEAPONS } from '../config/weapons';
 import type { AudioManager } from '../engine/AudioManager';
@@ -15,9 +16,11 @@ import type {
 import {
   buildAmmoCanPickupGeometry,
   buildBioDrivePickupGeometry,
+  buildEncryptedIntelPackGeometry,
   buildMedkitPickupGeometry,
   buildRadioLogPickupGeometry,
   buildSupplyCachePickupGeometry,
+  buildVaccineVialCryoPickupGeometry,
   createPickupSurfaceTexture
 } from '../world/PropGeometry';
 import type { FactionMatrix } from './FactionMatrix';
@@ -31,7 +34,7 @@ export type StoryModuleKey = keyof typeof storyData.modules;
 
 export type BranchingEndingId = 'cold_escape' | 'broadcast_truth' | 'scorched_earth';
 
-export type PickupKind = 'supply' | 'biodrive' | 'radiolog' | 'ammo' | 'medkit';
+export type PickupKind = 'supply' | 'biodrive' | 'radiolog' | 'ammo' | 'medkit' | 'intel' | 'vial';
 
 export type CombatPowerUpKind = 'overdrive' | 'double_damage' | 'max_ammo_armor';
 
@@ -93,9 +96,11 @@ type PlayerCombatBridge = PlayerController & {
   doubleDamageTimer?: number;
 };
 
-function normalizeSurvivorClipPrefix(survivorId: string): 'marcus' | 'elena' | 'leo' | 'talia' | 'jax' {
+function normalizeSurvivorClipPrefix(
+  survivorId: string
+): 'marcus' | 'elena' | 'leo' | 'talia' | 'jax' | 'clara' {
   const lower = survivorId.toLowerCase();
-  if (lower === 'elena' || lower === 'leo' || lower === 'talia' || lower === 'jax') {
+  if (lower === 'elena' || lower === 'leo' || lower === 'talia' || lower === 'jax' || lower === 'clara') {
     return lower;
   }
   return 'marcus';
@@ -144,7 +149,15 @@ function resolveRadioVoiceRole(sender: string, activeSurvivorId: string): StoryV
   ) {
     return 'overwatch';
   }
-  if (upper.includes('ELENA') || upper.includes('SENTRY') || upper.includes('TALIA') || upper.includes('DOC')) {
+  if (
+    upper.includes('ELENA') ||
+    upper.includes('SENTRY') ||
+    upper.includes('TALIA') ||
+    upper.includes('DOC') ||
+    upper.includes('CLARA') ||
+    upper.includes('CATALYST') ||
+    upper.includes('REYES')
+  ) {
     return 'player_female';
   }
   if (
@@ -157,7 +170,9 @@ function resolveRadioVoiceRole(sender: string, activeSurvivorId: string): StoryV
   ) {
     return 'player_male';
   }
-  return activeSurvivorId === 'elena' || activeSurvivorId === 'talia' ? 'player_female' : 'player_male';
+  return activeSurvivorId === 'elena' || activeSurvivorId === 'talia' || activeSurvivorId === 'clara'
+    ? 'player_female'
+    : 'player_male';
 }
 
 function resolveChirpStyle(role: StoryVoiceRole): 'comms' | 'aegis' | 'overwatch' | null {
@@ -195,7 +210,7 @@ interface CharacterNarrativeData {
   epilogues: Record<string, string>;
 }
 
-const PICKUP_KINDS: readonly PickupKind[] = ['supply', 'biodrive', 'radiolog', 'ammo', 'medkit'];
+const PICKUP_KINDS: readonly PickupKind[] = ['supply', 'biodrive', 'radiolog', 'ammo', 'medkit', 'intel', 'vial'];
 const MAX_PICKUP_INSTANCES_PER_KIND = 32;
 
 export interface StoryModuleToggles {
@@ -436,6 +451,10 @@ export class AIDirector {
   // Multi-chapter finite Halo campaign, transit gate & personalized narrative state
   private storyStage2Spawned = false;
   private storyStage3Spawned = false;
+  private coldVaultSpawned = false;
+  private fp01Secured = false;
+  private car07Rescued = false;
+  private ward5IntelSecured = false;
   private survivorStakesQueued = false;
   private survivorStakesPlayed = false;
   private lastPlayerRef: PlayerController | null = null;
@@ -490,7 +509,9 @@ export class AIDirector {
     biodrive: 0,
     radiolog: 0,
     ammo: 0,
-    medkit: 0
+    medkit: 0,
+    intel: 0,
+    vial: 0
   };
   private _lastPickupSyncSec = -10;
 
@@ -1368,6 +1389,10 @@ export class AIDirector {
     this.wardenSpawned = false;
     this.storyStage2Spawned = false;
     this.storyStage3Spawned = false;
+    this.coldVaultSpawned = false;
+    this.fp01Secured = false;
+    this.car07Rescued = false;
+    this.ward5IntelSecured = false;
     this.survivorStakesQueued = false;
     this.survivorStakesPlayed = false;
     this.finaleSpecimenSpawned = false;
@@ -1623,6 +1648,17 @@ export class AIDirector {
             '#38bdf8'
           );
         }
+        if (!this.ward5IntelSecured) {
+          const gy = this.arena.getGroundHeight(-19.0, -27.2);
+          return this.setActiveWaypoint(
+            -19.0,
+            gy + 1.4,
+            -27.2,
+            'GRAB INTEL PACK',
+            'drive',
+            '#38bdf8'
+          );
+        }
         // Nearest unactivated Emergency Power Breaker
         const morgue = this.getTerminalById('ward5_morgue_breaker');
         const triage = this.getTerminalById('ward5_triage_breaker');
@@ -1718,6 +1754,17 @@ export class AIDirector {
           this.getShortTerminalWaypointLabel(bestJammer),
           'terminal',
           '#ef4444'
+        );
+      }
+      if (!this.fp01Secured) {
+        const gy = this.arena.getGroundHeight(-2, 47);
+        return this.setActiveWaypoint(
+          -2,
+          gy + 1.4,
+          47,
+          'CRACK COLD-VAULT (FP-01)',
+          'drive',
+          '#22d3ee'
         );
       }
       return null;
@@ -1870,6 +1917,79 @@ export class AIDirector {
       }
     }
 
+    // Chapter 1 Story Campaign — Ward 5 Medical Records Encrypted Intel Pack
+    if (
+      this.isStoryCampaignMode() &&
+      this.activeChapter === 1 &&
+      !this.ward5IntelSecured
+    ) {
+      const ix = -19.0;
+      const iz = -27.2;
+      const iy = this.arena.getGroundHeight(ix, iz);
+      const dy = Math.abs(iy - playerPos.y);
+      if (dy <= 2.4) {
+        const dx = ix - playerPos.x;
+        const dz = iz - playerPos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= 3.6 * 3.6) {
+          this._nearbyPrompt.id = 'ward5_intel_pack';
+          this._nearbyPrompt.label = 'GRAB ENCRYPTED INTEL PACK';
+          this._nearbyPrompt.kind = 'terminal';
+          this._nearbyPrompt.distance = Math.sqrt(dSq);
+          return this._nearbyPrompt;
+        }
+      }
+    }
+
+    // Chapter 2 Story Campaign — Freight Railcar CAR-07 Rescue (Dr. Clara "Catalyst" Reyes)
+    if (
+      this.isStoryCampaignMode() &&
+      this.activeChapter === 2 &&
+      !this.car07Rescued
+    ) {
+      const rx = -2.0;
+      const rz = 8.6;
+      const ry = this.arena.getGroundHeight(rx, rz);
+      const dy = Math.abs(ry - playerPos.y);
+      if (dy <= 2.4) {
+        const dx = rx - playerPos.x;
+        const dz = rz - playerPos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= 4.0 * 4.0) {
+          this._nearbyPrompt.id = 's7_car07_rescue';
+          this._nearbyPrompt.label = 'PRY OPEN RAILCAR CAR-07 (RESCUE CLARA)';
+          this._nearbyPrompt.kind = 'terminal';
+          this._nearbyPrompt.distance = Math.sqrt(dSq);
+          return this._nearbyPrompt;
+        }
+      }
+    }
+
+    // Chapter 3 Story Campaign — Sektor-9 Subterranean Cold-Vault Safe (FP-01 Catalyst Vaccine)
+    if (
+      this.isStoryCampaignMode() &&
+      this.activeChapter === 3 &&
+      this.coldVaultSpawned &&
+      !this.fp01Secured
+    ) {
+      const vx = -2.0;
+      const vz = 47.0;
+      const vy = this.arena.getGroundHeight(vx, vz);
+      const dy = Math.abs(vy - playerPos.y);
+      if (dy <= 2.4) {
+        const dx = vx - playerPos.x;
+        const dz = vz - playerPos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= 3.6 * 3.6) {
+          this._nearbyPrompt.id = 's9_cold_vault';
+          this._nearbyPrompt.label = 'CRACK COLD-VAULT SAFE (FP-01)';
+          this._nearbyPrompt.kind = 'terminal';
+          this._nearbyPrompt.distance = Math.sqrt(dSq);
+          return this._nearbyPrompt;
+        }
+      }
+    }
+
     const gate = this.arena.transitGate;
     if (gate && gate.unlocked && gate.targetArenaId && !this.transitRequested) {
       const dy = Math.abs(gate.position.y - playerPos.y);
@@ -1911,8 +2031,8 @@ export class AIDirector {
 
   /**
    * Executes contextual world interaction at `playerPos` (activates nearby Terminal/Breaker/Jammer/Relay,
-   * ignites ready Helipad Extraction/Exfil Flare, overclocks weapon at Armory Crate,
-   * OR triggers transition through an unlocked East Sector Transit Gate).
+   * grabs Ward 5 Intel Pack, rescues Dr. Clara Reyes in Railcar CAR-07, cracks Cold-Vault Safe for FP-01,
+   * ignites ready Helipad Flare, overclocks weapon at Armory Crate, OR enters an unlocked Transit Gate).
    */
   public interactAt(playerPos: THREE.Vector3, player?: PlayerController): boolean {
     const prompt = this.getNearbyInteractable(playerPos);
@@ -1924,6 +2044,21 @@ export class AIDirector {
 
     if (prompt.id === 'ARMORY_OVERCLOCK') {
       return this.tryOverclockAtArmory(player ?? this.lastPlayerRef ?? undefined);
+    }
+
+    if (prompt.id === 'ward5_intel_pack') {
+      this.secureWard5IntelPack();
+      return true;
+    }
+
+    if (prompt.id === 's7_car07_rescue') {
+      this.rescueClaraInCar07();
+      return true;
+    }
+
+    if (prompt.id === 's9_cold_vault') {
+      this.secureFp01Vaccine();
+      return true;
     }
 
     if (prompt.id === 'helipad_flare') {
@@ -2195,38 +2330,42 @@ export class AIDirector {
     this.triggerPersonalMidChapterBeat();
 
     if (ch === 1) {
-      // Chapter 1 (Ward 5): Stage 1 Nurse Console -> Stage 2 Vance PA Hijack + Triage Breach -> Stage 3 Unlock East Gate!
+      // Chapter 1 (Ward 5): Stage 1 Nurse Console -> Stage 2 Vance PA Hijack + Intel Pack + Power Breaker -> Stage 3 Unlock East Gate!
       const nurseDone = this.isTerminalActivated('ward5_nurse_terminal');
       const breakerDone =
         this.isTerminalActivated('ward5_morgue_breaker') ||
         this.isTerminalActivated('ward5_triage_breaker');
+      const intelDone = this.ward5IntelSecured;
 
-      if (nurseDone && breakerDone) {
-        this.view.storyAct = 3;
-        this.view.objectiveProgress = 1;
-        this.view.objectiveTitle = chData?.stages.stage3Title ?? 'CH I · BREACH EAST AMBULANCE GATE → SECTOR 7';
+      if (nurseDone && breakerDone && intelDone) {
+        this.unlockChapter1Gate();
+      } else if (nurseDone && breakerDone && !intelDone) {
+        this.view.storyAct = 2;
+        this.view.objectiveProgress = 0.78;
+        this.view.objectiveTitle = 'CH I · GRAB ENCRYPTED INTEL PACK (MEDICAL RECORDS)';
         this.view.objectiveDetail =
-          chData?.stages.stage3Detail ??
-          'NEXT LEVEL UNLOCKED! East Ambulance Blast Gate is GREEN & OPEN — enter the gate to reach Sector 7!';
-        this.view.objectiveText = 'NEXT LEVEL: SECTOR 7';
-        this.fireMilestoneBanner('NEXT LEVEL UNLOCKED', 'ENTER EAST AMBULANCE GATE → SECTOR 7', '#34d399');
-        this.unlockTransitGateWithFeedback(
-          '[DR. VOSS · RADIO] Lockdown broken and gate powered! The East Ambulance Gate is green and open — clear the courtyard and enter the gate into Sector 7!',
+          'Power restored! Grab the Encrypted Intel Pack in North Medical Records (-19, -28) to unseal the East Ambulance Gate!';
+        this.view.objectiveText = 'CH I · GRAB INTEL PACK';
+        this.fireMilestoneBanner('POWER ONLINE', 'GRAB ENCRYPTED INTEL PACK (-19, -28)', '#38bdf8');
+        this.emitRadio(
+          '[DR. VOSS · RADIO] East Gate power is back — grab my Encrypted Intel Pack from North Medical Records before moving out!',
           'DR. VOSS · RADIO',
-          'aegis_gate_open'
+          true
         );
-        this.scheduleSurvivorCallout('breach', 2600);
-        this.spawnChapter1Stage3CourtyardAmbush();
       } else if (nurseDone) {
         this.view.storyAct = 2;
-        this.view.objectiveProgress = 0.5;
-        this.view.objectiveTitle = chData?.stages.stage2Title ?? 'CH I · VANCE HIJACK — FLIP POWER BREAKER';
+        this.view.objectiveProgress = intelDone ? 0.65 : 0.45;
+        this.view.objectiveTitle = chData?.stages.stage2Title ?? 'CH I · VANCE HIJACK — INTEL & POWER BREAKER';
         this.view.objectiveDetail =
           chData?.stages.stage2Detail ??
-          'Commander Vance hijacked the PA and breached South Triage as Morgue doors fail! Flip EITHER Emergency Power Breaker.';
-        this.view.objectiveText = 'CH I · FLIP POWER BREAKER';
+          'Commander Vance hijacked the PA and breached Ward 5! Secure the Encrypted Intel Pack (-19, -28) and flip EITHER Emergency Power Breaker.';
+        this.view.objectiveText = intelDone ? 'CH I · FLIP POWER BREAKER' : 'CH I · INTEL & BREAKER';
         this.audio.playBossAlert();
-        this.fireMilestoneBanner('LOCKDOWN HIJACKED', 'VANCE BREACHED WARD 5 — FLIP POWER BREAKER', '#ef4444');
+        this.fireMilestoneBanner(
+          'LOCKDOWN HIJACKED',
+          intelDone ? 'VANCE BREACHED WARD 5 — FLIP POWER BREAKER' : 'GRAB INTEL PACK & FLIP POWER BREAKER',
+          '#ef4444'
+        );
         this.emitRadio(
           '[COMMANDER VANCE · PA HIJACK] Triage failed, carrier! Purge Squad, breach Ward 5 and leave zero ash standing!',
           'COMMANDER VANCE',
@@ -2236,10 +2375,10 @@ export class AIDirector {
         );
         this.spawnChapter1Stage2Encounter();
       } else {
-        this.view.objectiveProgress = 0.5;
-        this.view.objectiveTitle = chData?.stages.stage1Title ?? 'CH I · HACK NURSE STATION CONSOLE';
+        this.view.objectiveProgress = 0.45;
+        this.view.objectiveTitle = chData?.stages.stage1Title ?? 'CH I · HACK NURSE CONSOLE & GRAB INTEL PACK';
         this.view.objectiveDetail =
-          'Emergency power restored! Now hack the Central Glass Nurse Station Security Console to unlock the East Ambulance Gate.';
+          'Emergency power restored! Now hack the Central Glass Nurse Station Security Console and grab the Encrypted Intel Pack (-19, -28).';
         this.view.objectiveText = 'CH I · HACK NURSE CONSOLE';
         this.fireMilestoneBanner('POWER RESTORED', 'HACK NURSE STATION SECURITY CONSOLE', '#f59e0b');
         this.emitRadio(
@@ -2309,24 +2448,47 @@ export class AIDirector {
     const jammersDown = (northDown ? 1 : 0) + (southDown ? 1 : 0);
 
     if (jammersDown >= 2) {
-      this.view.storyAct = 2;
-      this.view.objectiveProgress = 1;
-      this.view.objectiveTitle = chData?.stages.stage2Title ?? 'CH III · IGNITE EAST CRANE EXTRACTION FLARE';
-      this.view.objectiveDetail =
-        chData?.stages.stage2Detail ??
-        'Both Signal Jammers destroyed! Sprint to the East Crane Yard Helipad and ignite the Extraction Flare [E / step onto pad]!';
-      this.view.objectiveText = 'CH III · IGNITE LZ FLARE';
-      this.fireMilestoneBanner('SIGNAL JAMMERS DESTROYED', 'IGNITE EAST CRANE EXTRACTION FLARE', '#34d399');
-      this.emitRadio(
-        '[EVAC-09 PILOT · RADIO] Both signal jammers are dead! Clear radar lock — sprint to the East Crane Helipad and ignite your extraction flare!',
-        'EVAC-09 PILOT · RADIO',
-        true,
-        true,
-        'pilot_inbound'
-      );
+      if (!this.fp01Secured) {
+        this.spawnColdVaultFp01();
+        this.view.storyAct = 2;
+        this.view.objectiveProgress = 0.72;
+        this.view.objectiveTitle =
+          chData?.stages.stage2Title ?? 'CH III · CRACK COLD-VAULT SAFE FOR FP-01 VACCINE';
+        this.view.objectiveDetail =
+          chData?.stages.stage2Detail ??
+          'Signal jammers dead! Breach the Subterranean Cold-Vault Safe in South Security Control (-2, +46.5) to recover FP-01 (Catalyst Vaccine)!';
+        this.view.objectiveText = 'CH III · RECOVER FP-01';
+        this.fireMilestoneBanner(
+          'COLD-VAULT SAFE UNLOCKED',
+          'CRACK SOUTH SECURITY VAULT FOR FP\u201101',
+          '#22d3ee'
+        );
+        this.emitRadio(
+          '[DR. VOSS · RADIO] Both jammers are slag — the Cold-Vault Safe in South Security is unlocked! Crack that vault and grab Catalyst Formula Zero-One before EVAC-09 drops!',
+          'DR. VOSS · RADIO',
+          true,
+          true,
+          'voss_vault_open'
+        );
+      } else {
+        this.view.storyAct = 2;
+        this.view.objectiveProgress = 1;
+        this.view.objectiveTitle = 'CH III · IGNITE EAST CRANE EXTRACTION FLARE';
+        this.view.objectiveDetail =
+          'Both Signal Jammers destroyed & FP-01 Catalyst Vaccine secured! Sprint to the East Crane Yard Helipad and ignite the Extraction Flare [E / step onto pad]!';
+        this.view.objectiveText = 'CH III · IGNITE LZ FLARE';
+        this.fireMilestoneBanner('SIGNAL JAMMERS DESTROYED', 'IGNITE EAST CRANE EXTRACTION FLARE', '#34d399');
+        this.emitRadio(
+          '[EVAC-09 PILOT · RADIO] Both signal jammers are dead! Clear radar lock — sprint to the East Crane Helipad and ignite your extraction flare!',
+          'EVAC-09 PILOT · RADIO',
+          true,
+          true,
+          'pilot_inbound'
+        );
+      }
     } else {
       const remaining = northDown ? 'South Catwalk Signal Jammer' : 'North Catwalk Signal Jammer';
-      this.view.objectiveProgress = 0.5;
+      this.view.objectiveProgress = 0.36;
       this.view.objectiveTitle = `CH III · DISABLE CATWALK SIGNAL JAMMERS (${jammersDown}/2)`;
       this.view.objectiveDetail = `1/2 Jammers offline! Vance is taunting on command PA — climb the ramp to smash the ${remaining} (+3.4m).`;
       this.view.objectiveText = `CH III · JAMMERS ${jammersDown}/2`;
@@ -2347,6 +2509,159 @@ export class AIDirector {
         void this.zombies.spawn(jammerSurge[k], sp, false);
       }
     }
+  }
+
+  private spawnColdVaultFp01(): void {
+    if (this.coldVaultSpawned || this.fp01Secured) return;
+    this.coldVaultSpawned = true;
+    const vx = -2.0;
+    const vz = 47.0;
+    this._dropPos.set(vx, this.arena.getGroundHeight(vx, vz), vz);
+    this.createPickup('vial', this._dropPos, 'sektor9_fp01_vaccine');
+    this.vfx.spawnShockwaveRing(this._dropPos, 1.15, 0x7c96a6, 0.28);
+  }
+
+  private secureFp01Vaccine(): void {
+    if (this.fp01Secured) return;
+    this.fp01Secured = true;
+    for (let i = 0; i < this.pickups.length; i++) {
+      if (this.pickups[i].id === 'sektor9_fp01_vaccine' && !this.pickups[i].collected) {
+        this.pickups[i].collected = true;
+        break;
+      }
+    }
+    this.syncPickupInstances(this.elapsedSec, true);
+    this.view.bioDrivesCollected++;
+    this.view.score += 500;
+    this.audio.playPickup();
+    this._dropPos.set(-2.0, this.arena.getGroundHeight(-2.0, 47.0), 47.0);
+    this.vfx.spawnBurst(this._dropPos, 0x22d3ee, 16, 5.2, 0.9);
+    this.vfx.spawnShockwaveRing(this._dropPos, 4.8, 0x34d399, 0.65);
+
+    this.triggerPersonalMidChapterBeat();
+    this.view.objectiveProgress = 1;
+    this.view.objectiveTitle = 'CH III · IGNITE EAST CRANE EXTRACTION FLARE';
+    this.view.objectiveDetail =
+      'FP-01 Catalyst Vaccine secured! Sprint to the East Crane Yard Helipad and ignite the Extraction Flare [E / step onto pad]!';
+    this.view.objectiveText = 'CH III · IGNITE LZ FLARE';
+    this.fireMilestoneBanner(
+      'FP-01 CATALYST VACCINE SECURED',
+      'SPRINT TO HELIPAD · IGNITE EXTRACTION FLARE',
+      '#34d399'
+    );
+    this.emitRadio(
+      "[DR. VOSS · RADIO] Formula Zero-One is in your hands — humanity's real cure! Sprint to the East Crane Helipad and light that extraction flare — now!",
+      'DR. VOSS · RADIO',
+      true,
+      true,
+      'voss_fp01_secured'
+    );
+  }
+
+  private unlockChapter1Gate(): void {
+    const chData = this.getChapterData(1);
+    this.view.storyAct = 3;
+    this.view.objectiveProgress = 1;
+    this.view.objectiveTitle = chData?.stages.stage3Title ?? 'CH I · BREACH EAST AMBULANCE GATE → SECTOR 7';
+    this.view.objectiveDetail =
+      chData?.stages.stage3Detail ??
+      'NEXT LEVEL UNLOCKED! East Ambulance Blast Gate is GREEN & OPEN — enter the gate to reach Sector 7!';
+    this.view.objectiveText = 'NEXT LEVEL: SECTOR 7';
+    this.fireMilestoneBanner('NEXT LEVEL UNLOCKED', 'ENTER EAST AMBULANCE GATE → SECTOR 7', '#34d399');
+    this.unlockTransitGateWithFeedback(
+      '[DR. VOSS · RADIO] Lockdown broken and gate powered! The East Ambulance Gate is green and open — clear the courtyard and enter the gate into Sector 7!',
+      'DR. VOSS · RADIO',
+      'aegis_gate_open'
+    );
+    this.scheduleSurvivorCallout('breach', 2600);
+    this.spawnChapter1Stage3CourtyardAmbush();
+  }
+
+  private secureWard5IntelPack(): void {
+    if (this.ward5IntelSecured) return;
+    this.ward5IntelSecured = true;
+    for (let i = 0; i < this.pickups.length; i++) {
+      if (this.pickups[i].id === 'ward5_intel_pack' && !this.pickups[i].collected) {
+        this.pickups[i].collected = true;
+        break;
+      }
+    }
+    this.syncPickupInstances(this.elapsedSec, true);
+    this.view.score += 400;
+    this.audio.playPickup();
+    this._dropPos.set(-19.0, this.arena.getGroundHeight(-19.0, -27.2), -27.2);
+    this.vfx.spawnBurst(this._dropPos, 0x38bdf8, 12, 4.4, 0.85);
+    this.vfx.spawnShockwaveRing(this._dropPos, 4.0, 0x38bdf8, 0.6);
+
+    const nurseDone = this.isTerminalActivated('ward5_nurse_terminal');
+    const breakerDone =
+      this.isTerminalActivated('ward5_morgue_breaker') ||
+      this.isTerminalActivated('ward5_triage_breaker');
+
+    if (nurseDone && breakerDone) {
+      this.unlockChapter1Gate();
+      return;
+    }
+
+    if (!nurseDone) {
+      this.view.objectiveProgress = 0.35;
+      this.view.objectiveTitle = 'CH I · HACK NURSE STATION CONSOLE';
+      this.view.objectiveDetail =
+        'Encrypted Intel Pack recovered! Now hack the Central Glass Nurse Station Console to breach lockdown.';
+      this.view.objectiveText = 'CH I · HACK NURSE CONSOLE';
+      this.fireMilestoneBanner('INTEL PACK SECURED', 'HACK NURSE STATION CONSOLE', '#38bdf8');
+    } else {
+      this.view.objectiveProgress = 0.72;
+      this.view.objectiveTitle = 'CH I · FLIP EMERGENCY POWER BREAKER';
+      this.view.objectiveDetail =
+        'Encrypted Intel Pack recovered! Flip EITHER Emergency Power Breaker to power the East Ambulance Gate!';
+      this.view.objectiveText = 'CH I · FLIP POWER BREAKER';
+      this.fireMilestoneBanner('INTEL PACK SECURED', 'FLIP EMERGENCY POWER BREAKER', '#f59e0b');
+    }
+    this.emitRadio(
+      '[DR. VOSS · RADIO] Log two — that forearm flare trips Stage-Two scanners, yet brain scans stay clean! Every execution here was a false positive!',
+      'DR. VOSS · RADIO',
+      true,
+      false,
+      'voss_log2'
+    );
+  }
+
+  private rescueClaraInCar07(): void {
+    if (this.car07Rescued) return;
+    this.car07Rescued = true;
+    const newlyUnlocked = unlockSurvivor('clara');
+    this.view.score += 600;
+    this.audio.playPickup();
+
+    const claraStandIn = this.scene.getObjectByName('Sector7_CAR07_ClaraStandIn');
+    if (claraStandIn) {
+      claraStandIn.visible = false;
+    }
+
+    const rx = -2.0;
+    const rz = 9.0;
+    const ry = this.arena.getGroundHeight(rx, rz);
+    this._dropPos.set(rx, ry, rz);
+    this.vfx.spawnShockwaveRing(this._dropPos, 5.2, 0x34d399, 0.72);
+    this.vfx.spawnBurst(this._dropPos, 0x34d399, 14, 4.8, 0.9);
+    this.createPickup('medkit', this._dropPos, 'car07_clara_medkit');
+    this._dropPos.set(rx + 1.2, ry, rz);
+    this.spawnPowerUpDrop(this._dropPos, 'overdrive');
+
+    this.fireMilestoneBanner(
+      newlyUnlocked ? 'SURVIVOR UNLOCKED · CAR-07' : 'CAR-07 RESCUE COMPLETE',
+      'DR. CLARA "CATALYST" REYES',
+      '#34d399'
+    );
+    this.lastPlayerRef?.onStatusToast?.('★ RESCUED DR. CLARA "CATALYST" REYES (CAR-07)');
+    this.emitRadio(
+      "[DR. CLARA REYES · CATALYST] Thanks for cracking Car-Zero-Seven! Vance sealed the cure registry inside Sektor-Nine — I'll meet you at the foundry!",
+      'DR. CLARA REYES',
+      true,
+      true,
+      'cutscene_rescue_clara'
+    );
   }
 
   private unlockChapter2Gate(): void {
@@ -2380,7 +2695,9 @@ export class AIDirector {
     }
     if (this.isStoryCampaignMode() && this.activeChapter === 3) {
       return (
-        this.isTerminalActivated('s9_jammer_north') && this.isTerminalActivated('s9_jammer_south')
+        this.isTerminalActivated('s9_jammer_north') &&
+        this.isTerminalActivated('s9_jammer_south') &&
+        this.fp01Secured
       );
     }
     return false;
@@ -2388,15 +2705,24 @@ export class AIDirector {
 
   private finalizeVictory(title: string, summary: string, objectiveBadge = 'EXTRACTION COMPLETE'): void {
     this.clearAllTimers();
+    let finalSummary = summary;
+    if (this.isStoryCampaignMode() && unlockSurvivor('clara')) {
+      this.fireMilestoneBanner(
+        'SURVIVOR UNLOCKED',
+        'DR. CLARA "CATALYST" REYES',
+        '#34d399'
+      );
+      finalSummary = `${summary} — UNLOCKED NEW SURVIVOR: DR. CLARA "CATALYST" REYES!`;
+    }
     this.view.objectiveProgress = 1;
     this.view.objectiveText = objectiveBadge;
     this.view.victoryTitle = title;
-    this.view.victorySummary = summary;
+    this.view.victorySummary = finalSummary;
     this.view.endingChoicesAvailable = false;
 
     if (this.onPlayEndingCutscene) {
       this.endingCutscenePlaying = true;
-      this.onPlayEndingCutscene(title, summary);
+      this.onPlayEndingCutscene(title, finalSummary);
     } else {
       this.view.victory = true;
     }
@@ -2591,12 +2917,15 @@ export class AIDirector {
       this.view.extractionTimer = STORY_FINALE_EXTRACTION_DURATION_SEC;
 
       if (ch === 1) {
-        // Chapter 1 — Ward 5 ("TRIAGE BETRAYAL"): Finite 10-Infected Observation Ambush, ZERO endless respawns!
-        this.view.objectiveTitle = chData?.stages.stage1Title ?? 'CH I · HACK NURSE STATION CONSOLE';
+        // Chapter 1 — Ward 5 ("TRIAGE BETRAYAL"): Finite 10-Infected Observation Ambush + Medical Records Intel Pack!
+        this.view.objectiveTitle = chData?.stages.stage1Title ?? 'CH I · HACK NURSE CONSOLE & GRAB INTEL PACK';
         this.view.objectiveDetail =
           chData?.stages.stage1Detail ??
-          'Push past the Ward 5 Observation Ambush to the Central Glass Nurse Station and hack the Security Console [E / INTERACT].';
-        this.view.objectiveText = 'CH I · HACK NURSE CONSOLE';
+          'Push past the Ward 5 Observation Ambush, hack the Central Nurse Station Console, and recover the Encrypted Intel Pack in North Medical Records (-19, -28).';
+        this.view.objectiveText = 'CH I · HACK CONSOLE & INTEL';
+
+        this._dropPos.set(-19.0, this.arena.getGroundHeight(-19.0, -27.2), -27.2);
+        this.createPickup('intel', this._dropPos, 'ward5_intel_pack');
 
         const ch1Stage1: ZombieCategoryId[] = [
           'shambler',
@@ -3676,7 +4005,26 @@ export class AIDirector {
         } else if (p.kind === 'medkit') {
           player.grantCrateDrop('medkit');
           this.view.score += 75;
+        } else if (p.kind === 'intel') {
+          if (this.isStoryCampaignMode() && this.activeChapter === 1) {
+            this.secureWard5IntelPack();
+            continue;
+          }
+          this.view.score += 400;
+          this.audio.playPickup();
+        } else if (p.kind === 'vial') {
+          if (this.isStoryCampaignMode() && this.activeChapter === 3) {
+            this.secureFp01Vaccine();
+            continue;
+          }
+          this.view.bioDrivesCollected++;
+          this.view.score += 500;
+          this.audio.playPickup();
         } else if (p.kind === 'biodrive') {
+          if (p.id === 'sektor9_fp01_vaccine' && this.isStoryCampaignMode() && this.activeChapter === 3) {
+            this.secureFp01Vaccine();
+            continue;
+          }
           this.view.bioDrivesCollected++;
           this.view.score += this.mode === 'scavenge_extraction' ? 500 : 450;
           this.audio.playPickup();
@@ -3943,7 +4291,14 @@ export class AIDirector {
           this.view.objectiveText = `WAVE ${this.view.wave} INBOUND`;
           this.view.objectiveProgress = 0;
 
-          if (openExfil) {
+          if (this.view.wave >= 3 && unlockSurvivor('clara')) {
+            this.fireMilestoneBanner(
+              'NEW SURVIVOR UNLOCKED',
+              'DR. CLARA "CATALYST" REYES',
+              '#34d399'
+            );
+            this.lastPlayerRef?.onStatusToast?.('★ SURVIVOR UNLOCKED: DR. CLARA "CATALYST" REYES');
+          } else if (openExfil) {
             this.exfilWindowActive = true;
             this.exfilWindowTimer = EXFIL_WINDOW_DURATION_SEC;
             this.fireMilestoneBanner(
@@ -3957,6 +4312,10 @@ export class AIDirector {
               `POWER-UP DROPPED · W${this.view.wave}: ${nextMut.name}`,
               '#f59e0b'
             );
+          }
+          if (openExfil && !this.exfilWindowActive) {
+            this.exfilWindowActive = true;
+            this.exfilWindowTimer = EXFIL_WINDOW_DURATION_SEC;
           }
 
           this.emitRadio(
@@ -4329,6 +4688,32 @@ export class AIDirector {
       metalness: 0.18
     });
 
+    // 6. Ward 5 Medical Records Encrypted Intel Pack — Grounded PBR slate case (1 DC in Ward 5 only)
+    const intelGeom = buildEncryptedIntelPackGeometry();
+    const intelMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      map: pickupSurfaceTex,
+      bumpMap: pickupBumpTex,
+      bumpScale: 0.012,
+      roughness: 0.46,
+      metalness: 0.38
+    });
+
+    // 7. Catalyst FP-01 Vaccine Vial Cryo-Pickup — Grounded frosted titanium + amber serum ampoule (1 DC in Ch3 vault only)
+    const vialGeom = buildVaccineVialCryoPickupGeometry();
+    const vialMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      map: pickupSurfaceTex,
+      bumpMap: pickupBumpTex,
+      bumpScale: 0.01,
+      emissive: 0x1a4638,
+      emissiveIntensity: 0.22,
+      roughness: 0.32,
+      metalness: 0.56
+    });
+
     const makeInstanced = (kind: PickupKind, geom: THREE.BufferGeometry, mat: THREE.MeshStandardMaterial) => {
       const im = new THREE.InstancedMesh(geom, mat, MAX_PICKUP_INSTANCES_PER_KIND);
       im.name = `pickups_instanced_${kind}`;
@@ -4346,7 +4731,9 @@ export class AIDirector {
       biodrive: makeInstanced('biodrive', biodriveGeom, biodriveMat),
       radiolog: makeInstanced('radiolog', radiologGeom, radiologMat),
       ammo: makeInstanced('ammo', ammoGeom, ammoMat),
-      medkit: makeInstanced('medkit', medkitGeom, medkitMat)
+      medkit: makeInstanced('medkit', medkitGeom, medkitMat),
+      intel: makeInstanced('intel', intelGeom, intelMat),
+      vial: makeInstanced('vial', vialGeom, vialMat)
     };
 
     const convoyPillarGeom = new THREE.CylinderGeometry(0.12, 0.52, 8.0, 12, 1, true);
@@ -4375,6 +4762,8 @@ export class AIDirector {
         radiologGeom,
         ammoGeom,
         medkitGeom,
+        intelGeom,
+        vialGeom,
         convoyPillarGeom,
         convoyRingGeom
       ],
@@ -4384,6 +4773,8 @@ export class AIDirector {
         radiologMat,
         ammoMat,
         medkitMat,
+        intelMat,
+        vialMat,
         convoyPillarMat,
         convoyRingMat
       ],
@@ -4442,6 +4833,8 @@ export class AIDirector {
     this._pickupCounts.radiolog = 0;
     this._pickupCounts.ammo = 0;
     this._pickupCounts.medkit = 0;
+    this._pickupCounts.intel = 0;
+    this._pickupCounts.vial = 0;
 
     for (let i = 0; i < this.pickups.length; i++) {
       const p = this.pickups[i];

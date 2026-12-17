@@ -27,6 +27,9 @@ export interface TouchInputSnapshot {
   cameraCycleJustPressed: boolean;
   pauseJustPressed: boolean;
   meleeJustPressed: boolean;
+  heavyMeleeJustPressed: boolean;
+  dodgeRollJustPressed: boolean;
+  proneToggleJustPressed: boolean;
   flashlightJustPressed: boolean;
 }
 
@@ -144,9 +147,20 @@ export class TouchControls {
   private perkJustPressed = false;
   private healJustPressed = false;
   private meleeJustPressed = false;
+  private heavyMeleeJustPressed = false;
+  private dodgeRollJustPressed = false;
+  private proneToggleJustPressed = false;
   private flashlightJustPressed = false;
   private cameraCycleJustPressed = false;
   private pauseJustPressed = false;
+
+  private lastCrouchTapMs = -9999;
+  private crouchTouchHoldActive = false;
+  private crouchTouchHoldStartMs = 0;
+  private crouchTouchProneFired = false;
+  private meleeTouchHoldActive = false;
+  private meleeTouchHoldStartMs = 0;
+  private meleeTouchHeavyFired = false;
 
   private seenTouchEvent = false;
   private lastTouchButtonMs = 0;
@@ -161,7 +175,7 @@ export class TouchControls {
   private externalSprinting = false;
   private externalAdsActive = false;
   private adsBlend = 0;
-  private activeCameraMode: 'tps' | 'fps' | 'elevated' | 'ortho' = 'tps';
+  private activeCameraMode: 'tps' | 'fps' | 'elevated' | 'ortho' = 'elevated';
 
   public readonly snapshot: TouchInputSnapshot = {
     active: false,
@@ -190,6 +204,9 @@ export class TouchControls {
     cameraCycleJustPressed: false,
     pauseJustPressed: false,
     meleeJustPressed: false,
+    heavyMeleeJustPressed: false,
+    dodgeRollJustPressed: false,
+    proneToggleJustPressed: false,
     flashlightJustPressed: false
   };
 
@@ -256,13 +273,41 @@ export class TouchControls {
     this.visibilityMode = mode;
   }
 
-  public syncVisibility(isPlaying: boolean, gamepadConnected: boolean): void {
+  private pointerLocked = false;
+
+  public setPointerLocked(locked: boolean): void {
+    this.pointerLocked = locked;
+    if (locked && this.isVisible) {
+      this.isVisible = false;
+      this.cachedStickRest = null;
+      this.rootEl?.classList.remove('visible');
+      document.body.classList.remove('touch-active');
+      this.resetAllTouches();
+    }
+  }
+
+  public syncVisibility(
+    isPlaying: boolean,
+    gamepadConnected: boolean,
+    isMobileBrowser = true,
+    pointerLocked = this.pointerLocked
+  ): void {
+    this.pointerLocked = pointerLocked;
+    const docLocked = typeof document !== 'undefined' && Boolean(document.pointerLockElement);
     let shouldShow = false;
-    if (isPlaying && !this.isEditing && !document.body.classList.contains('hud-editing')) {
+    if (
+      isPlaying &&
+      isMobileBrowser &&
+      !gamepadConnected &&
+      !pointerLocked &&
+      !docLocked &&
+      !this.isEditing &&
+      !document.body.classList.contains('hud-editing')
+    ) {
       if (this.visibilityMode === 'on') {
         shouldShow = true;
       } else if (this.visibilityMode === 'auto') {
-        shouldShow = (this.isTouchCapable || this.seenTouchEvent) && !gamepadConnected;
+        shouldShow = this.isTouchCapable || this.seenTouchEvent;
       }
     }
 
@@ -406,6 +451,13 @@ export class TouchControls {
     this.adsBlend = 0;
     this.slideJustPressed = false;
     this.crouchJustPressed = false;
+    this.heavyMeleeJustPressed = false;
+    this.dodgeRollJustPressed = false;
+    this.proneToggleJustPressed = false;
+    this.crouchTouchHoldActive = false;
+    this.crouchTouchProneFired = false;
+    this.meleeTouchHoldActive = false;
+    this.meleeTouchHeavyFired = false;
     this.aimDeltaX = 0;
     this.aimDeltaY = 0;
     this.smoothAimX = 0;
@@ -425,6 +477,24 @@ export class TouchControls {
 
   public poll(): TouchInputSnapshot {
     const s = this.snapshot;
+    const nowMs = performance.now();
+    if (
+      this.crouchTouchHoldActive &&
+      !this.crouchTouchProneFired &&
+      nowMs - this.crouchTouchHoldStartMs >= 380
+    ) {
+      this.crouchTouchProneFired = true;
+      this.proneToggleJustPressed = true;
+    }
+    if (
+      this.meleeTouchHoldActive &&
+      !this.meleeTouchHeavyFired &&
+      nowMs - this.meleeTouchHoldStartMs >= 240
+    ) {
+      this.meleeTouchHeavyFired = true;
+      this.heavyMeleeJustPressed = true;
+    }
+
     const primaryFiring = this.fireRightTouchId !== null;
     const hipFiring = this.fireLeftTouchId !== null;
     const isFiring = primaryFiring || hipFiring;
@@ -484,6 +554,9 @@ export class TouchControls {
     s.perkJustPressed = this.perkJustPressed;
     s.healJustPressed = this.healJustPressed;
     s.meleeJustPressed = this.meleeJustPressed;
+    s.heavyMeleeJustPressed = this.heavyMeleeJustPressed;
+    s.dodgeRollJustPressed = this.dodgeRollJustPressed;
+    s.proneToggleJustPressed = this.proneToggleJustPressed;
     s.flashlightJustPressed = this.flashlightJustPressed;
     s.cameraCycleJustPressed = this.cameraCycleJustPressed;
     s.pauseJustPressed = this.pauseJustPressed;
@@ -503,6 +576,9 @@ export class TouchControls {
     this.perkJustPressed = false;
     this.healJustPressed = false;
     this.meleeJustPressed = false;
+    this.heavyMeleeJustPressed = false;
+    this.dodgeRollJustPressed = false;
+    this.proneToggleJustPressed = false;
     this.flashlightJustPressed = false;
     this.cameraCycleJustPressed = false;
     this.pauseJustPressed = false;
@@ -934,22 +1010,41 @@ export class TouchControls {
       if (this.adsToggled) this.cancelAutoSprint();
       this.adsBtnEl?.classList.toggle('active', this.adsToggled);
     });
-    this.bindTapButton('tc-crouch', () => {
-      const stickMag = Math.hypot(this.moveX, this.moveY);
-      const forwardSprintPush = stickMag > 0.58 && this.moveY <= 0.18;
-      const isSprinting =
-        !this.adsToggled &&
-        !this.externalAdsActive &&
-        this.fireRightTouchId === null &&
-        this.moveY <= 0.18 &&
-        (this.sprintingNow || this.autoSprintLocked || this.sprint || forwardSprintPush);
-      if (isSprinting) {
-        // Non-locking Tactical Slide: emit slideJustPressed WITHOUT toggling crouchToggled or killing auto-sprint!
-        this.slideJustPressed = true;
-      } else {
-        this.crouchJustPressed = true;
+    this.bindTapButton(
+      'tc-crouch',
+      () => {
+        const stickMag = Math.hypot(this.moveX, this.moveY);
+        const forwardSprintPush = stickMag > 0.58 && this.moveY <= 0.18;
+        const isSprinting =
+          !this.adsToggled &&
+          !this.externalAdsActive &&
+          this.fireRightTouchId === null &&
+          this.moveY <= 0.18 &&
+          (this.sprintingNow || this.autoSprintLocked || this.sprint || forwardSprintPush);
+        if (isSprinting) {
+          // Non-locking Tactical Slide: emit slideJustPressed WITHOUT toggling crouchToggled or killing auto-sprint!
+          this.slideJustPressed = true;
+          this.crouchTouchHoldActive = false;
+          this.lastCrouchTapMs = -9999;
+        } else {
+          const nowMs = performance.now();
+          if (nowMs - this.lastCrouchTapMs < 300 && stickMag > 0.2) {
+            this.dodgeRollJustPressed = true;
+            this.lastCrouchTapMs = -9999;
+            this.crouchTouchHoldActive = false;
+          } else {
+            this.lastCrouchTapMs = nowMs;
+            this.crouchTouchHoldActive = true;
+            this.crouchTouchHoldStartMs = nowMs;
+            this.crouchTouchProneFired = false;
+            this.crouchJustPressed = true;
+          }
+        }
+      },
+      () => {
+        this.crouchTouchHoldActive = false;
       }
-    });
+    );
     this.bindTapButton('tc-reload', () => {
       this.cancelAds();
       this.reloadJustPressed = true;
@@ -958,9 +1053,18 @@ export class TouchControls {
       // Sprint-preserving jump: NEVER clear autoSprintLocked or interrupt sprint!
       this.jumpJustPressed = true;
     });
-    this.bindTapButton('tc-melee', () => {
-      this.meleeJustPressed = true;
-    });
+    this.bindTapButton(
+      'tc-melee',
+      () => {
+        this.meleeJustPressed = true;
+        this.meleeTouchHoldActive = true;
+        this.meleeTouchHoldStartMs = performance.now();
+        this.meleeTouchHeavyFired = false;
+      },
+      () => {
+        this.meleeTouchHoldActive = false;
+      }
+    );
     this.bindTapButton('tc-flare', () => {
       this.flareJustPressed = true;
     });
@@ -1064,7 +1168,7 @@ export class TouchControls {
     );
   }
 
-  private bindTapButton(id: string, onPress: () => void): void {
+  private bindTapButton(id: string, onPress: () => void, onRelease?: () => void): void {
     const el = document.getElementById(id);
     if (!el) return;
     const trigger = (e: Event, fromTouch: boolean) => {
@@ -1088,6 +1192,12 @@ export class TouchControls {
       if (this.isGameplayTouchBlocked()) return;
       trigger(e, false);
     });
+    if (onRelease) {
+      el.addEventListener('touchend', onRelease, { passive: true });
+      el.addEventListener('touchcancel', onRelease, { passive: true });
+      el.addEventListener('mouseup', onRelease, { passive: true });
+      el.addEventListener('mouseleave', onRelease, { passive: true });
+    }
   }
 
   private positionStick(

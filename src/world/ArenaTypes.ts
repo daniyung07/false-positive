@@ -292,7 +292,7 @@ export const ARENA_CATALOG: readonly ArenaMeta[] = [
     subtitle: 'Chapter I · Claustrophobic CQB Bio-Containment Wing',
     description:
       'Tight tiled clinical corridors, central glass nurse station loop, North Morgue cryo-wing, Armory Overclock crates, and East Ambulance Transit Gate to Sector 7.',
-    defaultNight: true,
+    defaultNight: false,
     accentColor: '#36d6b8',
     sizeLabel: '110m × 90m',
     recommendedMode: 'blackout_containment',
@@ -323,9 +323,9 @@ export const ARENA_CATALOG: readonly ArenaMeta[] = [
   {
     id: 'sektor9',
     name: 'SEKTOR-9: INDUSTRIAL FACTORY',
-    subtitle: 'Chapter III · Multi-Tier Foundry, Catwalks & Dawn LZ',
+    subtitle: 'Chapter III · Multi-Tier Foundry, Catwalks & Storm LZ',
     description:
-      'Vertical smelting hall with elevated steel catwalk gantries, signal jammers, volatile fuel clusters, Armory Overclock crates, and East Crane Yard extraction helipad.',
+      'Vertical smelting hall with elevated steel catwalk gantries, signal jammers, volatile fuel clusters, Armory Overclock crates, and East Crane Yard storm helipad.',
     defaultNight: false,
     accentColor: '#e85d38',
     sizeLabel: '140m × 110m',

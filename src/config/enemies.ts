@@ -106,7 +106,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
   shambler: {
     id: 'shambler',
     name: 'Shambler',
-    role: 'Relentless Swarm Walker',
+    role: 'Tattered-Officer Quarantine Walker',
     modelUrl: 'assets/models/zombie_shambler.glb',
     maxHp: 260,
     speed: 3.4,
@@ -131,7 +131,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
   sprinter: {
     id: 'sprinter',
     name: 'Rabid Sprinter',
-    role: 'High-Adrenaline Rusher',
+    role: 'Feral Hospital-Gown Rusher',
     modelUrl: 'assets/models/zombie_sprinter.glb',
     maxHp: 210,
     speed: 7.1,
@@ -155,7 +155,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
   spitter: {
     id: 'spitter',
     name: 'Bio-Spitter',
-    role: 'Corrosive Area-Denial Mutant',
+    role: 'Necrotic Acid-Vector Mutant',
     modelUrl: 'assets/models/zombie_spitter.glb',
     maxHp: 280,
     speed: 3.8,
@@ -204,7 +204,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
   brute: {
     id: 'brute',
     name: 'Armored Brute',
-    role: 'Siege Battering Ram',
+    role: 'Riot-Kevlar Siege Infected',
     modelUrl: 'assets/models/zombie_brute.glb',
     maxHp: 980,
     speed: 3.3,
@@ -231,7 +231,7 @@ export const ZOMBIE_SPECS: Record<ZombieCategoryId, ZombieSpec> = {
   specimen0: {
     id: 'specimen0',
     name: 'Specimen-0',
-    role: 'Apex Tyrant Boss',
+    role: 'Apex Bio-Containment Horror',
     modelUrl: 'assets/models/boss_specimen0.glb',
     maxHp: 2900,
     speed: 4.6,
@@ -279,7 +279,7 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     torsoRadius: 0.44,
     headRadius: 0.27,
     armorTint: 0x626b75,
-    visorColor: 0xffbb22,
+    visorColor: 0xb57c24,
     scoreValue: 180
   },
   breacher: {
@@ -304,7 +304,7 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     torsoRadius: 0.46,
     headRadius: 0.28,
     armorTint: 0x856657,
-    visorColor: 0xff7722,
+    visorColor: 0xa85928,
     scoreValue: 240
   },
   shield: {
@@ -329,7 +329,7 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     torsoRadius: 0.46,
     headRadius: 0.28,
     armorTint: 0x546478,
-    visorColor: 0xffcc33,
+    visorColor: 0xb38229,
     hasShield: true,
     scoreValue: 320
   },
@@ -356,14 +356,14 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     torsoRadius: 0.44,
     headRadius: 0.27,
     armorTint: 0x6c7a70,
-    visorColor: 0xff2222,
+    visorColor: 0x6b2c2c,
     hasLaserSight: true,
     scoreValue: 300
   },
   warden: {
     id: 'warden',
-    name: 'Commander Vance — "The Warden"',
-    role: 'Purge Corps Directive-9 Boss',
+    name: 'Commander Damien Vance',
+    role: 'Aegis Purge Corps Commander (Directive-9)',
     modelUrl: 'assets/models/warden_vanguard.glb',
     weaponId: 'm4a1',
     maxHp: 750,
@@ -380,11 +380,11 @@ export const HUMAN_SPECS: Record<HumanClassId, HumanSpec> = {
     sightRange: 56,
     fovCos: 0.1,
     noiseRadius: 68,
-    scale: 1.18,
+    scale: 1.02,
     torsoRadius: 0.48,
     headRadius: 0.29,
-    armorTint: 0x353c48,
-    visorColor: 0xff3311,
+    armorTint: 0x2b3038,
+    visorColor: 0xc25b28,
     isBoss: true,
     scoreValue: 1800
   }

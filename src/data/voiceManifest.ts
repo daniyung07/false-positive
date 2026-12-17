@@ -1,15 +1,16 @@
-export type VoiceFilterStyle = 'clean' | 'radio' | 'intercom';
+export type VoiceFilterStyle = 'clean' | 'radio' | 'intercom' | 'room';
 
-export type SurvivorVoiceId = 'marcus' | 'elena' | 'leo' | 'talia' | 'jax';
+export type SurvivorVoiceId = 'marcus' | 'elena' | 'leo' | 'talia' | 'jax' | 'clara';
 export type SurvivorCalloutKind = 'killstreak' | 'boss' | 'lowhp' | 'breach';
 
 export type VoiceClipId =
-  // 0. 4 Dedicated Halo-Style Animated Story Cutscene Clips (v1.8.0)
+  // 0. 5 Dedicated Halo-Style Animated Story Cutscene & Rescue Clips
   | 'cutscene_breach_voss'
   | 'cutscene_convoy_voss'
   | 'cutscene_foundry_warden'
   | 'cutscene_skyhook_pilot'
-  // 1. 5 Survivors x 3 Chapters (15 clips)
+  | 'cutscene_rescue_clara'
+  // 1. 6 Survivors x 3 Chapters (18 clips)
   | 'marcus_ch1'
   | 'marcus_ch2'
   | 'marcus_ch3'
@@ -25,13 +26,17 @@ export type VoiceClipId =
   | 'jax_ch1'
   | 'jax_ch2'
   | 'jax_ch3'
-  // 2. 5 Survivor Personal Stakes Mid-Mission Monologues (5 clips)
+  | 'clara_ch1'
+  | 'clara_ch2'
+  | 'clara_ch3'
+  // 2. 6 Survivor Personal Stakes Mid-Mission Monologues (6 clips)
   | 'marcus_stake'
   | 'elena_stake'
   | 'leo_stake'
   | 'talia_stake'
   | 'jax_stake'
-  // 3. 20 Dynamic Survivor Combat Callouts (5 Survivors x 4 kinds)
+  | 'clara_stake'
+  // 3. 24 Dynamic Survivor Combat Callouts (6 Survivors x 4 kinds)
   | 'marcus_killstreak'
   | 'marcus_boss'
   | 'marcus_lowhp'
@@ -52,7 +57,11 @@ export type VoiceClipId =
   | 'jax_boss'
   | 'jax_lowhp'
   | 'jax_breach'
-  // 4. 6 UNIQUE Dr. Voss Whistleblower Logs + 3 Voss Story Radio Beats (9 clips)
+  | 'clara_killstreak'
+  | 'clara_boss'
+  | 'clara_lowhp'
+  | 'clara_breach'
+  // 4. 6 UNIQUE Dr. Voss Whistleblower Logs + 5 Voss Story Radio Beats (11 clips)
   | 'voss_log1'
   | 'voss_log2'
   | 'voss_log3'
@@ -62,6 +71,8 @@ export type VoiceClipId =
   | 'voss_ch1'
   | 'voss_ch2'
   | 'voss_ch3'
+  | 'voss_vault_open'
+  | 'voss_fp01_secured'
   // 5. 6 Commander Vance ("The Warden") Villain Hijacks & Boss Taunts (6 clips)
   | 'warden_spawn'
   | 'warden_overheat'
@@ -109,6 +120,7 @@ export interface VoiceManifestEntry {
     | 'leo'
     | 'talia'
     | 'jax'
+    | 'clara'
     | 'aegis'
     | 'voss'
     | 'pilot'
@@ -118,11 +130,11 @@ export interface VoiceManifestEntry {
 }
 
 /**
- * Complete typed manifest of all 83 studio-mastered v1.8.0 expressive multi-clause
- * Microsoft Edge Neural TTS MP3 voice clips across 10 distinct character voices
- * (5 immune survivors + Aegis PA/Announcer + Dr. Voss + EVAC-09 Pilot + Dual Purge
+ * Complete typed manifest of all 93 studio-mastered expressive multi-clause
+ * Microsoft Edge Neural TTS MP3 voice clips across 11 distinct character voices
+ * (6 immune survivors + Aegis PA/Announcer + Dr. Voss + EVAC-09 Pilot + Dual Purge
  * Corps Troopers + Commander Vance "The Warden"), including 4 bespoke Halo-style
- * animated cutscene performances.
+ * animated cutscene performances & Sektor-9 Cold-Vault FP-01 radio beats.
  */
 export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
   // =========================================================================
@@ -160,13 +172,21 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
     neuralVoice: 'en-US-BrianMultilingualNeural',
     text: "The whole pad's blowing — don't stop running! I'm banking low, cargo ramp's open — Jump! Jump now — I got you!"
   },
+  cutscene_rescue_clara: {
+    url: 'assets/audio/vo/cutscene_rescue_clara.mp3',
+    filter: 'radio',
+    gain: 1.05,
+    actor: 'clara',
+    neuralVoice: 'en-CA-ClaraNeural',
+    text: "Thanks for cracking Car-Zero-Seven! Vance sealed the cure registry inside Sektor-Nine — I'll meet you at the foundry!"
+  },
 
   // =========================================================================
-  // 1. 15 Survivor Chapter Intro Monologues
+  // 1. 18 Survivor Chapter Intro Monologues
   // =========================================================================
   marcus_ch1: {
     url: 'assets/audio/vo/marcus_ch1.mp3',
-    filter: 'clean',
+    filter: 'room',
     gain: 1.02,
     actor: 'marcus',
     neuralVoice: 'en-US-EricNeural',
@@ -190,7 +210,7 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
   },
   elena_ch1: {
     url: 'assets/audio/vo/elena_ch1.mp3',
-    filter: 'clean',
+    filter: 'room',
     gain: 1.02,
     actor: 'elena',
     neuralVoice: 'en-GB-SoniaNeural',
@@ -214,7 +234,7 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
   },
   leo_ch1: {
     url: 'assets/audio/vo/leo_ch1.mp3',
-    filter: 'clean',
+    filter: 'room',
     gain: 1.0,
     actor: 'leo',
     neuralVoice: 'en-ZA-LukeNeural',
@@ -238,7 +258,7 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
   },
   talia_ch1: {
     url: 'assets/audio/vo/talia_ch1.mp3',
-    filter: 'clean',
+    filter: 'room',
     gain: 1.02,
     actor: 'talia',
     neuralVoice: 'en-US-AvaMultilingualNeural',
@@ -262,7 +282,7 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
   },
   jax_ch1: {
     url: 'assets/audio/vo/jax_ch1.mp3',
-    filter: 'clean',
+    filter: 'room',
     gain: 1.06,
     actor: 'jax',
     neuralVoice: 'en-NG-AbeoNeural',
@@ -284,9 +304,33 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
     neuralVoice: 'en-NG-AbeoNeural',
     text: "Fuel drums, steel catwalks, and Vance on the pad... Let's rip those jammers down loud!"
   },
+  clara_ch1: {
+    url: 'assets/audio/vo/clara_ch1.mp3',
+    filter: 'room',
+    gain: 1.02,
+    actor: 'clara',
+    neuralVoice: 'en-CA-ClaraNeural',
+    text: "These ward manifests are doctored — our antibodies aren't necrosis! Crack the Nurse Console, grab the truth — and burn straight out of Ward Five!"
+  },
+  clara_ch2: {
+    url: 'assets/audio/vo/clara_ch2.mp3',
+    filter: 'clean',
+    gain: 1.02,
+    actor: 'clara',
+    neuralVoice: 'en-CA-ClaraNeural',
+    text: "Armored railcars, locked towers, and Voss's encrypted drive in the depot... Fry their scanner relay — we're pulling that rail manifest alive!"
+  },
+  clara_ch3: {
+    url: 'assets/audio/vo/clara_ch3.mp3',
+    filter: 'clean',
+    gain: 1.02,
+    actor: 'clara',
+    neuralVoice: 'en-CA-ClaraNeural',
+    text: "Sektor-Nine's cold-vault holds Catalyst Formula Zero-One... Smash both catwalk jammers — and settle Directive Nine with Vance!"
+  },
 
   // =========================================================================
-  // 2. 5 Survivor Personal Stakes Mid-Mission Monologues
+  // 2. 6 Survivor Personal Stakes Mid-Mission Monologues
   // =========================================================================
   marcus_stake: {
     url: 'assets/audio/vo/marcus_stake.mp3',
@@ -328,9 +372,17 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
     neuralVoice: 'en-NG-AbeoNeural',
     text: 'Solo breach! Eyes on those Purge perches — toss a flare under their sandbags and watch the fireworks!'
   },
+  clara_stake: {
+    url: 'assets/audio/vo/clara_stake.mp3',
+    filter: 'clean',
+    gain: 1.02,
+    actor: 'clara',
+    neuralVoice: 'en-CA-ClaraNeural',
+    text: 'Vance incinerated the clinical registry to bury Formula Zero-One. Triage stims primed — crowbar up, keep breathing!'
+  },
 
   // =========================================================================
-  // 3. 20 Dynamic Survivor Combat Callouts (5 Survivors x 4 Callout Kinds)
+  // 3. 24 Dynamic Survivor Combat Callouts (6 Survivors x 4 Callout Kinds)
   // =========================================================================
   marcus_killstreak: {
     url: 'assets/audio/vo/marcus_killstreak.mp3',
@@ -497,8 +549,41 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
     text: "Blast gate's wide open — charge!"
   },
 
+  clara_killstreak: {
+    url: 'assets/audio/vo/clara_killstreak.mp3',
+    filter: 'clean',
+    gain: 1.02,
+    actor: 'clara',
+    neuralVoice: 'en-CA-ClaraNeural',
+    text: 'Five cleared! Stay surgical!'
+  },
+  clara_boss: {
+    url: 'assets/audio/vo/clara_boss.mp3',
+    filter: 'clean',
+    gain: 1.04,
+    actor: 'clara',
+    neuralVoice: 'en-CA-ClaraNeural',
+    text: 'Vance! Specimen-Zero — your false positive stops here!'
+  },
+  clara_lowhp: {
+    url: 'assets/audio/vo/clara_lowhp.mp3',
+    filter: 'clean',
+    gain: 1.02,
+    actor: 'clara',
+    neuralVoice: 'en-CA-ClaraNeural',
+    text: 'Vitals dropping — priming Catalyst triage!'
+  },
+  clara_breach: {
+    url: 'assets/audio/vo/clara_breach.mp3',
+    filter: 'clean',
+    gain: 1.02,
+    actor: 'clara',
+    neuralVoice: 'en-CA-ClaraNeural',
+    text: "Gate unlocked! Keep moving — don't drop the sample!"
+  },
+
   // =========================================================================
-  // 4. 6 UNIQUE Dr. Voss Whistleblower Logs + 3 Voss Story Radio Beats
+  // 4. 6 UNIQUE Dr. Voss Whistleblower Logs + 5 Voss Story Radio Beats
   // =========================================================================
   voss_log1: {
     url: 'assets/audio/vo/voss_log1.mp3',
@@ -571,6 +656,22 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
     actor: 'voss',
     neuralVoice: 'en-GB-RyanNeural',
     text: "Carrier wave locked! Hold that helipad thirty-five seconds — my ledger's flooding every open band!"
+  },
+  voss_vault_open: {
+    url: 'assets/audio/vo/voss_vault_open.mp3',
+    filter: 'radio',
+    gain: 1.02,
+    actor: 'voss',
+    neuralVoice: 'en-GB-RyanNeural',
+    text: 'Both jammers are slag — the Cold-Vault Safe in South Security is unlocked! Crack that vault and grab Catalyst Formula Zero-One before EVAC-09 drops!'
+  },
+  voss_fp01_secured: {
+    url: 'assets/audio/vo/voss_fp01_secured.mp3',
+    filter: 'radio',
+    gain: 1.02,
+    actor: 'voss',
+    neuralVoice: 'en-GB-RyanNeural',
+    text: "Formula Zero-One is in your hands — humanity's real cure! Sprint to the East Crane Helipad and light that extraction flare — now!"
   },
 
   // =========================================================================
@@ -905,7 +1006,7 @@ export function matchVoiceClipId(text: string, role?: string): VoiceClipId | nul
     }
   }
 
-  // 2. Dedicated v1.8.0 Cutscene Clip Matches
+  // 2. Dedicated Cutscene & Rescue Clip Matches
   if (norm.includes('morgue doors just blew') || norm.includes('stay low stay low')) {
     return 'cutscene_breach_voss';
   }
@@ -918,6 +1019,9 @@ export function matchVoiceClipId(text: string, role?: string): VoiceClipId | nul
   if (norm.includes('cargo ramp s open') || norm.includes('whole pad s blowing')) {
     return 'cutscene_skyhook_pilot';
   }
+  if (norm.includes('cracking car zero seven') || norm.includes('meet you at the foundry')) {
+    return 'cutscene_rescue_clara';
+  }
 
   // 3. Semantic match for dynamic story/radio/intercom/bark lines
   const r = (role ?? '').toLowerCase();
@@ -928,7 +1032,8 @@ export function matchVoiceClipId(text: string, role?: string): VoiceClipId | nul
     r === 'elena' ||
     r === 'leo' ||
     r === 'talia' ||
-    r === 'jax';
+    r === 'jax' ||
+    r === 'clara';
 
   // Direct survivor hint when role carries survivor id or callsign tag exists in text
   const survivorHint: SurvivorVoiceId | null =
@@ -942,7 +1047,9 @@ export function matchVoiceClipId(text: string, role?: string): VoiceClipId | nul
             ? 'talia'
             : r === 'jax' || rawUpper.includes('[RHINO]') || norm.includes('okafor') || norm.includes('rhino')
               ? 'jax'
-              : null;
+              : r === 'clara' || rawUpper.includes('[CATALYST]') || norm.includes('reyes') || norm.includes('clara')
+                ? 'clara'
+                : null;
 
   // Player survivor roles must NEVER fall back into an external radio actor's voice!
   if (isPlayerRole) {
@@ -971,7 +1078,9 @@ export function matchVoiceClipId(text: string, role?: string): VoiceClipId | nul
         norm.includes('bleeding') ||
         norm.includes('plates busted') ||
         norm.includes('plates shattered') ||
-        norm.includes('need cover')
+        norm.includes('need cover') ||
+        norm.includes('vitals dropping') ||
+        norm.includes('catalyst triage')
       ) {
         return `${survivorHint}_lowhp` as VoiceClipId;
       }
@@ -987,6 +1096,7 @@ export function matchVoiceClipId(text: string, role?: string): VoiceClipId | nul
     norm.includes('slipped aboard evac 09') ||
     norm.includes('cryo drive against her chest') ||
     norm.includes('scarred eod rig aboard') ||
+    norm.includes('escaped project false positive') ||
     norm.includes('climbing out of sektor 9') ||
     norm.includes('wheels up out of sektor 9') ||
     norm.includes('wheels up out of sektor nine') ||
@@ -1200,7 +1310,13 @@ export function matchVoiceClipId(text: string, role?: string): VoiceClipId | nul
     return 'aegis_scanner_alert';
   }
 
-  // Dr. Voss Radio Story Beats
+  // Dr. Voss Radio Story Beats (Cold-Vault FP-01 checked before generic ch1..3!)
+  if (norm.includes('formula zero one is in your hands') || norm.includes('fp 01') && norm.includes('real cure')) {
+    return 'voss_fp01_secured';
+  }
+  if (norm.includes('cold vault') || norm.includes('south security is unlocked')) {
+    return 'voss_vault_open';
+  }
   if (norm.includes('carrier wave locked') || norm.includes('35 seconds') || norm.includes('thirty five seconds')) {
     return 'voss_ch3';
   }

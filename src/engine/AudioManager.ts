@@ -35,6 +35,7 @@ export type VoiceRole =
   | 'leo'
   | 'talia'
   | 'jax'
+  | 'clara'
   | 'voss'
   | 'pilot'
   | 'purge'
@@ -66,6 +67,11 @@ export interface PlayVoiceClipOptions {
   volumeScale?: number;
   skipChirp?: boolean;
   /**
+   * Applies realistic tiled hospital corridor early reflections (`28ms / 54ms / 89ms`).
+   * Automatically engaged when `VOICE_MANIFEST[clipId].filter === 'room'`.
+   */
+  roomAcoustics?: boolean;
+  /**
    * Explicitly permits dramatic story antagonist voice lines (e.g. Commander Vance / The Warden
    * during scripted cutscenes like `cutscene_foundry_warden`). Default `false` so combat stays
    * strictly isolated to survivor/friendly comms & gunfire while enemy Purge barks stay muted.
@@ -78,8 +84,8 @@ export interface PlayVoiceClipOptions {
  * + Dynamic Adaptive Combat Music Engine + Procedural Cinematic Stingers.
  * - Unlocked via single start screen tap/click (`AudioContext.resume()`)
  * - Zero-allocation stereo panning (`StereoPannerNode`, clamped `[-0.85, 0.85]`) & inverse-distance attenuation (`1 / (1 + dist/refDist)`)
- * - 7 distinct multi-layered acoustic weapon signatures (incl. KRISS Vector .45 ACP), horror formant zombie vocals, & spatial Edge TTS squad comms
- * - On-demand cached Web Audio playback of 83 studio-mastered expressive Edge Neural TTS MP3 clips across 10 distinct character voices with Clean / PA Intercom / Realistic PTT+Squelch Radio DSP
+ * - 9 distinct multi-layered acoustic weapon signatures (incl. Barbed Crowbar & Tactical Pistol), horror formant zombie vocals, & spatial Edge TTS squad comms
+ * - On-demand cached Web Audio playback of 93 studio-mastered expressive Edge Neural TTS MP3 clips across 11 distinct character voices with Clean / PA Intercom / Realistic PTT+Squelch Radio DSP
  * - Zero-allocation 86 BPM procedural adaptive combat music engine with automatic voice ducking
  * - Seamless cosine-crossfaded ambient wind loop with clean pause ducking
  * - Ring-buffered `eventLog` (capped at 200 entries) & `MediaStreamAudioDestinationNode` capture hook (`getCaptureStream()` / `getAudioStream()`)
@@ -134,6 +140,8 @@ const WEAPON_SFX_URLS: Record<AudioWeaponId, string> = {
   vector_45: 'assets/audio/sfx/fire_vector_45.mp3',
   compound_bow: 'assets/audio/sfx/fire_compound_bow.mp3',
   glock17_sup: 'assets/audio/sfx/fire_glock17_sup.mp3',
+  tactical_pistol: 'assets/audio/sfx/fire_tactical_pistol.mp3',
+  barbed_crowbar: 'assets/audio/sfx/fire_barbed_crowbar.mp3',
   remington_700: 'assets/audio/sfx/fire_remington_700.mp3'
 };
 
@@ -144,6 +152,8 @@ const WEAPON_SFX_GAIN: Record<AudioWeaponId, number> = {
   vector_45: 0.86,
   compound_bow: 0.88,
   glock17_sup: 0.72,
+  tactical_pistol: 0.80,
+  barbed_crowbar: 0.90,
   remington_700: 1.08
 };
 
@@ -174,6 +184,8 @@ const ALL_WEAPON_SFX_IDS: readonly AudioWeaponId[] = [
   'vector_45',
   'compound_bow',
   'glock17_sup',
+  'tactical_pistol',
+  'barbed_crowbar',
   'remington_700'
 ];
 
@@ -582,9 +594,9 @@ export class AudioManager {
     this.logEvent({ kind: 'fire', weaponId, volume: volumeScale });
     if (!this.canPlayWorldAudio() || !this.ctx || !this.noiseBuffer) return;
     const refDist =
-      weaponId === 'compound_bow'
+      weaponId === 'compound_bow' || weaponId === 'barbed_crowbar'
         ? 9
-        : weaponId === 'glock17_sup'
+        : weaponId === 'glock17_sup' || weaponId === 'tactical_pistol'
         ? 11
         : weaponId === 'vector_45'
         ? 13
@@ -619,6 +631,39 @@ export class AudioManager {
 
     const jitter = 0.96 + Math.random() * 0.08;
     const noiseOff = Math.random() * 0.35;
+
+    if (weaponId === 'barbed_crowbar') {
+      // Heavy barbed iron crowbar swing whoosh + metallic ring transient
+      const whoosh = ctx.createBufferSource();
+      whoosh.buffer = this.noiseBuffer;
+      const wf = ctx.createBiquadFilter();
+      wf.type = 'bandpass';
+      wf.frequency.setValueAtTime(340 * jitter, now);
+      wf.frequency.exponentialRampToValueAtTime(1450 * jitter, now + 0.075);
+      wf.frequency.exponentialRampToValueAtTime(420, now + 0.19);
+      wf.Q.value = 1.8;
+      const wg = ctx.createGain();
+      wg.gain.setValueAtTime(0.002, now);
+      wg.gain.linearRampToValueAtTime(Math.max(0.002, 0.42 * vol), now + 0.055);
+      wg.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+      whoosh.connect(wf);
+      wf.connect(wg);
+      wg.connect(dest);
+      whoosh.start(now, noiseOff, 0.23);
+
+      const ring = ctx.createOscillator();
+      ring.type = 'triangle';
+      ring.frequency.setValueAtTime(645 * jitter, now + 0.06);
+      ring.frequency.exponentialRampToValueAtTime(590, now + 0.19);
+      const rg = ctx.createGain();
+      rg.gain.setValueAtTime(Math.max(0.002, 0.14 * vol), now + 0.06);
+      rg.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      ring.connect(rg);
+      rg.connect(dest);
+      ring.start(now + 0.06);
+      ring.stop(now + 0.21);
+      return;
+    }
 
     if (weaponId === 'compound_bow') {
       // 1. Elastic carbon bowstring twang (fundamental 175->92 Hz + damped saw harmonic)
@@ -685,7 +730,7 @@ export class AudioManager {
       return;
     }
 
-    if (weaponId === 'glock17_sup') {
+    if (weaponId === 'glock17_sup' || weaponId === 'tactical_pistol') {
       // SILENCED TACTICAL "PFFFT-CLACK!" — unmistakably suppressed!
       // 1. High-pass air-baffle hiss ("PFFFT")
       const hiss = ctx.createBufferSource();
@@ -1091,17 +1136,35 @@ export class AudioManager {
     this.logEvent({ kind: 'hit', flag: headshot });
     if (!this.canPlayWorldAudio() || !this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
+    const ctx = this.ctx;
+    // Crisp tactile ballistic impact thud (body) or helmet/skull crack (headshot)
+    if (this.noiseBuffer) {
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuffer;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.setValueAtTime(headshot ? 2350 : 620, now);
+      f.frequency.exponentialRampToValueAtTime(headshot ? 980 : 190, now + 0.048);
+      f.Q.value = headshot ? 2.1 : 1.1;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(headshot ? 0.26 : 0.19, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.052);
+      n.connect(f);
+      f.connect(ng);
+      ng.connect(this.masterGain);
+      n.start(now, Math.random() * 0.4, 0.058);
+    }
+    const osc = ctx.createOscillator();
     osc.type = headshot ? 'triangle' : 'sine';
-    osc.frequency.setValueAtTime(headshot ? 1480 : 780, now);
-    osc.frequency.exponentialRampToValueAtTime(headshot ? 2100 : 520, now + 0.055);
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(headshot ? 0.28 : 0.16, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+    osc.frequency.setValueAtTime(headshot ? 1480 : 240, now);
+    osc.frequency.exponentialRampToValueAtTime(headshot ? 2040 : 108, now + 0.05);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(headshot ? 0.24 : 0.17, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
     osc.connect(g);
     g.connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.07);
+    osc.stop(now + 0.065);
   }
 
   /**
@@ -1170,26 +1233,97 @@ export class AudioManager {
     }
   }
 
-  public playReload(): void {
+  /**
+   * 3-stage realistic mechanical reload foley (replaces square-wave beeps):
+   *  Stage 1 (0.00s): Metallic magazine catch click + polymer slide pull
+   *  Stage 2 (0.58s): Heavy seated mag-well thump + detent lock
+   *  Stage 3 (0.98s): Crisp steel bolt-release / charging-handle clack
+   */
+  public playReload(durationSec = 1.65): void {
     this.logEvent({ kind: 'reload' });
-    if (!this.canPlayWorldAudio() || !this.ctx || !this.masterGain) return;
-    const now = this.ctx.currentTime;
-    for (const [offset, freq] of [
-      [0, 420],
-      [0.22, 680],
-      [0.52, 540]
-    ]) {
-      const osc = this.ctx.createOscillator();
-      osc.type = 'square';
-      osc.frequency.setValueAtTime(freq, now + offset);
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.08, now + offset);
-      g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.05);
-      osc.connect(g);
-      g.connect(this.masterGain);
-      osc.start(now + offset);
-      osc.stop(now + offset + 0.06);
-    }
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    const ctx = this.ctx;
+    const dest = this.masterGain;
+    const now = ctx.currentTime;
+    const dur = Math.max(0.85, Math.min(2.8, durationSec));
+
+    const triggerMechHit = (
+      offset: number,
+      bpFreqStart: number,
+      bpFreqEnd: number,
+      q: number,
+      len: number,
+      gainPeak: number,
+      thumpHz = 0
+    ) => {
+      const t0 = now + offset;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.setValueAtTime(bpFreqStart, t0);
+      f.frequency.exponentialRampToValueAtTime(Math.max(80, bpFreqEnd), t0 + len);
+      f.Q.value = q;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(gainPeak, t0 + Math.min(0.008, len * 0.2));
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + len);
+      src.connect(f);
+      f.connect(g);
+      g.connect(dest);
+      src.start(t0, Math.random() * 0.5, len + 0.01);
+
+      if (thumpHz > 0) {
+        const o = ctx.createOscillator();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(thumpHz, t0);
+        o.frequency.exponentialRampToValueAtTime(thumpHz * 0.48, t0 + 0.055);
+        const og = ctx.createGain();
+        og.gain.setValueAtTime(gainPeak * 0.65, t0);
+        og.gain.exponentialRampToValueAtTime(0.001, t0 + 0.06);
+        o.connect(og);
+        og.connect(dest);
+        o.start(t0);
+        o.stop(t0 + 0.065);
+      }
+    };
+
+    // Stage 1: Mag release latch click + magazine sliding out of magwell
+    triggerMechHit(0.02, 2600, 1400, 3.2, 0.045, 0.16);
+    triggerMechHit(0.08, 950, 520, 1.3, 0.12, 0.11);
+    // Stage 2: Fresh magazine inserted + firm palm seat thump
+    const tInsert = dur * 0.48;
+    triggerMechHit(tInsert, 820, 1280, 1.8, 0.095, 0.15, 165);
+    triggerMechHit(tInsert + 0.065, 2250, 1550, 3.8, 0.04, 0.21, 130);
+    // Stage 3: Metallic bolt carrier / slide release rack
+    const tBolt = dur * 0.78;
+    triggerMechHit(tBolt, 3150, 1900, 3.6, 0.055, 0.22);
+    triggerMechHit(tBolt + 0.06, 2650, 1250, 2.8, 0.065, 0.24, 195);
+  }
+
+  /**
+   * Gritty boot-sole deceleration scuff when triggering a sprint RunStop_L/R brake or pivot turn.
+   */
+  public playBootScuff(intensity = 0.7): void {
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.masterGain || !this.noiseBuffer) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const gainPeak = Math.min(0.22, Math.max(0.05, intensity * 0.18));
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(920, now);
+    f.frequency.exponentialRampToValueAtTime(340, now + 0.14);
+    f.Q.value = 1.1;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(gainPeak, now + 0.018);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    src.connect(f);
+    f.connect(g);
+    g.connect(this.masterGain);
+    src.start(now, Math.random() * 0.5, 0.16);
   }
 
   /**
@@ -1949,6 +2083,101 @@ export class AudioManager {
     }
   }
 
+  /**
+   * Plays a crisp barbed-crowbar swing swoosh (heavy=true deepens pitch and boosts low-end air punch).
+   */
+  public playCrowbarSwing(heavy = false, sourcePos?: THREE.Vector3): void {
+    if (!this.combatAudioEnabled) return;
+    this.playWeaponFire('barbed_crowbar', heavy ? 1.2 : 0.92, sourcePos);
+  }
+
+  /**
+   * Plays visceral physical melee impact audio when a crowbar or combat knife strikes flesh, armor/metal, or wood.
+   */
+  public playMeleeImpact(
+    material: 'flesh' | 'metal' | 'wood' = 'flesh',
+    sourcePos?: THREE.Vector3
+  ): void {
+    if (!this.combatAudioEnabled) return;
+    this.logEvent({ kind: 'hit', flag: material === 'metal' });
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.noiseBuffer) return;
+    if (!this.computeSpatial(sourcePos, 14)) return;
+    const dest = this.getOutputDestination();
+    if (!dest) return;
+
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const vol = Math.max(0.002, this._spatialGain);
+
+    // 1. Heavy blunt kinetic thump
+    const thud = ctx.createOscillator();
+    thud.type = material === 'metal' ? 'triangle' : 'sine';
+    thud.frequency.setValueAtTime(material === 'metal' ? 280 : material === 'wood' ? 190 : 145, now);
+    thud.frequency.exponentialRampToValueAtTime(48, now + 0.085);
+    const tg = ctx.createGain();
+    tg.gain.setValueAtTime(Math.max(0.002, 0.36 * vol), now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+    thud.connect(tg);
+    tg.connect(dest);
+    thud.start(now);
+    thud.stop(now + 0.1);
+
+    // 2. Material crack / crunch noise burst
+    const n = ctx.createBufferSource();
+    n.buffer = this.noiseBuffer;
+    const nf = ctx.createBiquadFilter();
+    nf.type = 'bandpass';
+    nf.frequency.value = material === 'metal' ? 2350 : material === 'wood' ? 1450 : 980;
+    nf.Q.value = material === 'metal' ? 2.8 : 1.35;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(Math.max(0.002, 0.28 * vol), now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+    n.connect(nf);
+    nf.connect(ng);
+    ng.connect(dest);
+    n.start(now, Math.random() * 0.4, 0.095);
+  }
+
+  /**
+   * Clinical compressed-gas trauma auto-injector hiss + crisp stabilization tone.
+   */
+  public playHealInjector(): void {
+    this.logEvent({ kind: 'pickup' });
+    if (!this.canPlayWorldAudio() || !this.ctx || !this.masterGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    if (this.noiseBuffer) {
+      const hiss = ctx.createBufferSource();
+      hiss.buffer = this.noiseBuffer;
+      const hf = ctx.createBiquadFilter();
+      hf.type = 'bandpass';
+      hf.frequency.setValueAtTime(2800, now);
+      hf.frequency.exponentialRampToValueAtTime(4200, now + 0.16);
+      hf.Q.value = 1.6;
+      const hg = ctx.createGain();
+      hg.gain.setValueAtTime(0.002, now);
+      hg.gain.linearRampToValueAtTime(0.18, now + 0.02);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      hiss.connect(hf);
+      hf.connect(hg);
+      hg.connect(this.masterGain);
+      hiss.start(now, 0.1, 0.24);
+    }
+
+    const chime = ctx.createOscillator();
+    chime.type = 'sine';
+    chime.frequency.setValueAtTime(740, now + 0.12);
+    chime.frequency.setValueAtTime(987.77, now + 0.19);
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.14, now + 0.12);
+    cg.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    chime.connect(cg);
+    cg.connect(this.masterGain);
+    chime.start(now + 0.12);
+    chime.stop(now + 0.35);
+  }
+
   public playChopperPulse(sourcePos?: THREE.Vector3): void {
     this.logEvent({ kind: 'chopper' });
     if (!this.canPlayWorldAudio() || !this.ctx || !this.noiseBuffer) return;
@@ -2651,7 +2880,7 @@ export class AudioManager {
       return null;
     };
 
-    if (role === 'player_female' || role === 'elena' || role === 'talia') {
+    if (role === 'player_female' || role === 'elena' || role === 'talia' || role === 'clara') {
       return findMatch(femaleHints) ?? pool[0] ?? null;
     }
     if (
@@ -2938,15 +3167,24 @@ export class AudioManager {
     const src = ctx.createBufferSource();
     src.buffer = buffer;
 
+    const effectiveFilter: VoiceFilterStyle =
+      options?.roomAcoustics && entry.filter === 'clean' ? 'room' : entry.filter;
+
     const voiceGain = ctx.createGain();
     // Calibrated for -14 LUFS studio-mastered MP3s: punchy & authoritative over combat without clipping
     const baseBusBoost =
-      entry.filter === 'clean' ? 1.24 : entry.filter === 'intercom' ? 1.2 : 1.18;
+      effectiveFilter === 'clean'
+        ? 1.24
+        : effectiveFilter === 'room'
+          ? 1.22
+          : effectiveFilter === 'intercom'
+            ? 1.2
+            : 1.18;
     const finalGain = Math.max(0.01, Math.min(1.65, baseBusBoost * entry.gain * volumeScale * spatialGain));
     voiceGain.gain.value = finalGain;
     voiceGain.connect(dest);
 
-    if (entry.filter === 'intercom') {
+    if (effectiveFilter === 'intercom') {
       // Facility PA Intercom: 420-2800 Hz bandpass + presence peak + crisp 2-tap hall reverb echo
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
@@ -2996,7 +3234,47 @@ export class AudioManager {
       delay2.connect(echoLp2);
       echoLp2.connect(echoG2);
       echoG2.connect(voiceGain);
-    } else if (entry.filter === 'radio') {
+    } else if (effectiveFilter === 'room') {
+      // Clinical Hospital Ward Corridor: 110 Hz rumble cut + tile-wall presence + 3 early reflections (28ms / 54ms / 89ms)
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 110;
+      hp.Q.value = 0.72;
+
+      const tilePresence = ctx.createBiquadFilter();
+      tilePresence.type = 'peaking';
+      tilePresence.frequency.value = 2100;
+      tilePresence.Q.value = 1.0;
+      tilePresence.gain.value = 2.2;
+
+      const dampLp = ctx.createBiquadFilter();
+      dampLp.type = 'lowpass';
+      dampLp.frequency.value = 5200;
+      dampLp.Q.value = 0.7;
+
+      src.connect(hp);
+      hp.connect(tilePresence);
+      tilePresence.connect(dampLp);
+      dampLp.connect(voiceGain);
+
+      for (const [delaySec, lpHz, tapGain] of [
+        [0.028, 3600, 0.24],
+        [0.054, 2700, 0.14],
+        [0.089, 1900, 0.08]
+      ] as const) {
+        const dly = ctx.createDelay(0.2);
+        dly.delayTime.value = delaySec;
+        const rLp = ctx.createBiquadFilter();
+        rLp.type = 'lowpass';
+        rLp.frequency.value = lpHz;
+        const rG = ctx.createGain();
+        rG.gain.value = tapGain;
+        dampLp.connect(dly);
+        dly.connect(rLp);
+        rLp.connect(rG);
+        rG.connect(voiceGain);
+      }
+    } else if (effectiveFilter === 'radio') {
       // Tactical Walkie-Talkie Radio: 480-2550 Hz bandpass + warm soft-clip saturation + PTT click-in & squelch tail
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
@@ -3055,11 +3333,11 @@ export class AudioManager {
       } catch {
         // Safe cleanup
       }
-      if (entry.filter === 'radio' && wasActive && token === this.voicePlaybackToken) {
+      if (effectiveFilter === 'radio' && wasActive && token === this.voicePlaybackToken) {
         // Authentic radio squelch crackle + PTT release click on natural clip finish
         this.playRadioSquelchTail(hasSpatialPos, sx, sy, sz, tailGainScale);
       }
-      if (entry.filter === 'intercom') {
+      if (effectiveFilter === 'intercom' || effectiveFilter === 'room') {
         window.setTimeout(() => {
           try {
             voiceGain.disconnect();
@@ -3181,7 +3459,7 @@ export class AudioManager {
         if (voiceRole === 'player_male' || voiceRole === 'marcus' || voiceRole === 'leo' || voiceRole === 'jax') {
           utter.pitch = 0.88;
           utter.rate = 0.96;
-        } else if (voiceRole === 'player_female' || voiceRole === 'elena' || voiceRole === 'talia') {
+        } else if (voiceRole === 'player_female' || voiceRole === 'elena' || voiceRole === 'talia' || voiceRole === 'clara') {
           utter.pitch = 1.06;
           utter.rate = 0.98;
         } else if (voiceRole === 'aegis') {

@@ -1,3 +1,4 @@
+import { detectMobileDevice } from '../config/thermalPresets';
 import { TouchControls } from './TouchControls';
 
 export type InputDeviceKind = 'kbm' | 'touch' | 'xbox' | 'playstation' | 'switch' | 'gamepad';
@@ -22,6 +23,14 @@ export interface UnifiedInputState {
   crouch: boolean;
   /** Single-frame edge trigger when pressing Crouch while sprinting (triggers slide WITHOUT locking crouch!). */
   slideJustPressed: boolean;
+  /** Single-frame edge trigger for Evasive Dodge Roll (AltLeft / KeyX or double-tap KeyC / Gamepad B while moving). */
+  dodgeRollJustPressed: boolean;
+  /** Single-frame edge trigger for Prone Crawl toggle (KeyZ or holding KeyC / Gamepad B >= 0.38s). */
+  proneToggleJustPressed: boolean;
+  /** Single-frame edge trigger for Heavy Two-Handed Overhead Smash (holding KeyF/RB >= 0.24s or RMB/LT with melee weapon). */
+  heavyMeleeJustPressed: boolean;
+  /** Directional wall-lean peek signal (-1 left, 0 neutral, +1 right) via KeyQ/KeyE hold or corner peek assist. */
+  coverLeanDir: -1 | 0 | 1;
   reloadJustPressed: boolean;
   interactJustPressed: boolean;
   jumpJustPressed: boolean;
@@ -52,14 +61,16 @@ export interface UnifiedInputState {
  * Unified W3C Standard Gamepad + Mobile Multi-Touch + Desktop Keyboard & Mouse (Pointer Lock) Input Layer.
  * - Separate Hip-Fire Sensitivity (0.4x–2.2x) and ADS Sensitivity (0.25x–1.5x, default 0.55x).
  * - Exposes `firePressed` and `hipFirePressed` (instant hip-fire on left shoot button) for 1-Tap ADS Fire.
- * - Non-locking Tactical Slide (`slideJustPressed`) when pressing Crouch while sprinting on Touch, KB+M & Gamepad;
- *   Jump never cancels sprint or auto-sprint lock.
- * - Auto-hiding CODM/PUBG/Free Fire multi-touch controls with dynamic floating stick & auto-sprint lock.
- * - Fresh per-frame navigator.getGamepads() polling (Chromium static snapshot fix).
+ * - Non-locking Tactical Slide (`slideJustPressed`), Evasive Dodge Roll (`dodgeRollJustPressed`),
+ *   Prone Toggle (`proneToggleJustPressed`), Heavy Smash (`heavyMeleeJustPressed`), and Cover-Lean (`coverLeanDir`).
+ * - Auto-hiding CODM/PUBG/Free Fire multi-touch controls shown ONLY on mobile touchscreens when no Gamepad is connected.
+ * - Fresh per-frame navigator.getGamepads() polling (Chromium static snapshot fix, zero snapshot caching).
  * - Scaled radial deadzone (inner 0.14, outer 0.95) + exponential aim curve (exp 2.2).
  * - Desktop Pointer Lock ({ unadjustedMovement: true }), skipped on mobile Chrome.
  */
 export class UnifiedInput {
+  private static readonly EMPTY_PADS: readonly (Gamepad | null)[] = [];
+
   public activeDevice: InputDeviceKind = 'kbm';
   public gamepadConnected = false;
   public gamepadLabel = '';
@@ -78,6 +89,8 @@ export class UnifiedInput {
   public gamepadSensitivity = 2.65;
   public adsFrictionActive = false;
   public externalAdsActive = false;
+  /** Set by PlayerController when wielding an `isMelee` weapon (LMB -> Light Swing, RMB/LT -> Heavy Smash). */
+  public activeWeaponIsMelee = false;
 
   private readonly baseMouseSensitivity = 0.0022;
   private readonly baseTouchLookSensitivity = 0.0056;
@@ -101,6 +114,16 @@ export class UnifiedInput {
   private prevStickNav = { left: false, right: false, up: false, down: false };
   private crouchToggled = false;
   private padSprintLatched = false;
+  private crouchDoubleTapTimer = 0;
+  private crouchHoldTimer = 0;
+  private crouchHoldTriggeredProne = false;
+  private kbMeleeHoldTime = 0;
+  private kbMeleeHeavyFired = false;
+  private prevKbMeleeDown = false;
+  private padMeleeHoldTime = 0;
+  private padMeleeHeavyFired = false;
+  private prevPadMeleeDown = false;
+  private prevPadAdsDown = false;
   private onPointerUnlockCallback: (() => void) | null = null;
 
   public readonly state: UnifiedInputState = {
@@ -120,6 +143,10 @@ export class UnifiedInput {
     sprint: false,
     crouch: false,
     slideJustPressed: false,
+    dodgeRollJustPressed: false,
+    proneToggleJustPressed: false,
+    heavyMeleeJustPressed: false,
+    coverLeanDir: 0,
     reloadJustPressed: false,
     interactJustPressed: false,
     jumpJustPressed: false,
@@ -147,7 +174,7 @@ export class UnifiedInput {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.isMobileBrowser = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    this.isMobileBrowser = detectMobileDevice();
     this.touch = new TouchControls();
     this.touch.setHipSensitivity(this.sensitivityMultiplier);
     this.touch.setAdsSensitivity(this.adsSensitivityMultiplier);
@@ -184,6 +211,12 @@ export class UnifiedInput {
     this.pendingInteract = true;
   }
 
+  /** Sets crouch toggle state explicitly (e.g. rising from prone under a low ceiling). */
+  public setCrouch(crouching: boolean): void {
+    this.crouchToggled = Boolean(crouching);
+    this.state.crouch = this.crouchToggled;
+  }
+
   /** Clears crouch toggle cleanly (e.g. after slide or forced stand-up). */
   public clearCrouch(): void {
     this.crouchToggled = false;
@@ -201,6 +234,16 @@ export class UnifiedInput {
   public resetTransientStates(): void {
     this.crouchToggled = false;
     this.padSprintLatched = false;
+    this.crouchDoubleTapTimer = 0;
+    this.crouchHoldTimer = 0;
+    this.crouchHoldTriggeredProne = false;
+    this.kbMeleeHoldTime = 0;
+    this.kbMeleeHeavyFired = false;
+    this.prevKbMeleeDown = false;
+    this.padMeleeHoldTime = 0;
+    this.padMeleeHeavyFired = false;
+    this.prevPadMeleeDown = false;
+    this.prevPadAdsDown = false;
     this.wheelSwap = false;
     this.pendingInteract = false;
     this.mouseDeltaX = 0;
@@ -211,6 +254,10 @@ export class UnifiedInput {
     this.touch.resetAllTouches();
     this.state.crouch = false;
     this.state.slideJustPressed = false;
+    this.state.dodgeRollJustPressed = false;
+    this.state.proneToggleJustPressed = false;
+    this.state.heavyMeleeJustPressed = false;
+    this.state.coverLeanDir = 0;
     this.state.ads = false;
     this.state.firing = false;
     this.state.firePressed = false;
@@ -256,7 +303,7 @@ export class UnifiedInput {
 
   private bindEvents(): void {
     window.addEventListener('keydown', (e) => {
-      if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      if (['Space', 'Tab', 'AltLeft', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
         e.preventDefault();
       }
       if (!this.keys.has(e.code)) {
@@ -319,6 +366,7 @@ export class UnifiedInput {
     document.addEventListener('pointerlockchange', () => {
       const wasLocked = this.pointerLocked;
       this.pointerLocked = document.pointerLockElement === this.canvas;
+      this.touch.setPointerLocked(this.pointerLocked);
       if (wasLocked && !this.pointerLocked && this.onPointerUnlockCallback) {
         this.onPointerUnlockCallback();
       }
@@ -393,8 +441,21 @@ export class UnifiedInput {
     }
   }
 
+  private isPadButtonPressed(btns: readonly GamepadButton[], idx: number, threshold = 0.25): boolean {
+    const b = btns[idx];
+    return Boolean(b && (b.pressed || b.value > threshold));
+  }
+
+  private isPadButtonEdge(btns: readonly GamepadButton[], idx: number, threshold = 0.25): boolean {
+    const now = this.isPadButtonPressed(btns, idx, threshold);
+    const was = this.prevButtons[idx] ?? false;
+    this.prevButtons[idx] = now;
+    return now && !was;
+  }
+
   public poll(dt: number): UnifiedInputState {
     const s = this.state;
+    const safeDt = dt > 0 ? Math.min(0.1, dt) : 0;
 
     // Keyboard movement
     let kbX = 0;
@@ -410,6 +471,7 @@ export class UnifiedInput {
     }
 
     const kbCrouchEdge = this.keyJustPressed.has('KeyC') || this.keyJustPressed.has('ControlLeft');
+    const kbCrouchHeld = this.keys.has('KeyC') || this.keys.has('ControlLeft');
 
     let padMoveX = 0;
     let padMoveY = 0;
@@ -418,13 +480,16 @@ export class UnifiedInput {
     let padFire = false;
     let padFireEdge = false;
     let padAds = false;
+    let padAdsEdge = false;
     let padSprint = false;
     let padSprintEdge = false;
     let padReloadEdge = false;
     let padJumpEdge = false;
     let padCrouchEdge = false;
+    let padCrouchHeld = false;
     let padSwapEdge = false;
     let padFlareEdge = false;
+    let padMeleeHeld = false;
     let padMeleeEdge = false;
     let padCamEdge = false;
     let padLightEdge = false;
@@ -443,23 +508,31 @@ export class UnifiedInput {
     let menuStart = false;
 
     // Fresh per-frame Chrome Gamepad snapshot poll (never cached!)
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const pads = navigator.getGamepads ? navigator.getGamepads() : UnifiedInput.EMPTY_PADS;
     let pad: Gamepad | null = null;
-    if (this.activePadIndex >= 0 && pads[this.activePadIndex]) {
-      pad = pads[this.activePadIndex];
-    } else {
+    if (this.activePadIndex >= 0) {
+      const candidate = pads[this.activePadIndex];
+      if (candidate?.connected) {
+        pad = candidate;
+      }
+    }
+    if (!pad) {
       for (let i = 0; i < pads.length; i++) {
-        if (pads[i]?.connected) {
-          pad = pads[i];
+        const candidate = pads[i];
+        if (candidate?.connected) {
+          pad = candidate;
           this.activePadIndex = i;
           this.gamepadConnected = true;
-          this.gamepadLabel = pad!.id;
+          this.gamepadLabel = pad.id;
           break;
         }
       }
     }
 
     if (pad) {
+      this.gamepadConnected = true;
+      if (!this.gamepadLabel) this.gamepadLabel = pad.id;
+
       this.applyRadialStickCurve(pad.axes[0] ?? 0, pad.axes[1] ?? 0, 1.35);
       const lx = this._stickOut[0];
       const ly = this._stickOut[1];
@@ -484,37 +557,30 @@ export class UnifiedInput {
         this.activeDevice = this.detectGamepadVendor(pad.id);
       }
 
-      const pressed = (idx: number, threshold = 0.25): boolean => {
-        const b = btns[idx];
-        return Boolean(b && (b.pressed || b.value > threshold));
-      };
-      const edge = (idx: number, threshold = 0.25): boolean => {
-        const now = pressed(idx, threshold);
-        const was = this.prevButtons[idx] ?? false;
-        this.prevButtons[idx] = now;
-        return now && !was;
-      };
-
       // W3C Standard Gamepad Mapping
-      padJumpEdge = edge(0); // A / Cross
-      padCrouchEdge = edge(1); // B / Circle
-      padReloadEdge = edge(2); // X / Square
-      padSwapEdge = edge(3); // Y / Triangle
-      padFlareEdge = edge(4); // LB / L1
-      padMeleeEdge = edge(5); // RB / R1
-      padAds = pressed(6, 0.25); // LT / L2
+      padJumpEdge = this.isPadButtonEdge(btns, 0); // A / Cross
+      padCrouchHeld = this.isPadButtonPressed(btns, 1); // B / Circle
+      padCrouchEdge = this.isPadButtonEdge(btns, 1); // B / Circle
+      padReloadEdge = this.isPadButtonEdge(btns, 2); // X / Square
+      padSwapEdge = this.isPadButtonEdge(btns, 3); // Y / Triangle
+      padFlareEdge = this.isPadButtonEdge(btns, 4); // LB / L1
+      padMeleeHeld = this.isPadButtonPressed(btns, 5); // RB / R1
+      padMeleeEdge = this.isPadButtonEdge(btns, 5); // RB / R1
+      padAds = this.isPadButtonPressed(btns, 6, 0.25); // LT / L2
+      padAdsEdge = padAds && !this.prevPadAdsDown;
+      this.prevPadAdsDown = padAds;
       this.prevButtons[6] = padAds;
-      padFireEdge = edge(7, 0.25); // RT / R2
-      padFire = pressed(7, 0.25);
-      padMapEdge = edge(8); // View / Share
-      padPauseEdge = edge(9); // Menu / Options
-      padSprintEdge = edge(10); // L3 click
-      padSprint = pressed(10); // L3 hold
-      padCamEdge = edge(11); // R3
-      padLightEdge = edge(12); // D-Pad Up
-      padHealEdge = edge(13); // D-Pad Down
-      const padDpadLeftEdge = edge(14); // D-Pad Left
-      const padDpadRightEdge = edge(15); // D-Pad Right
+      padFireEdge = this.isPadButtonEdge(btns, 7, 0.25); // RT / R2
+      padFire = this.isPadButtonPressed(btns, 7, 0.25);
+      padMapEdge = this.isPadButtonEdge(btns, 8); // View / Share
+      padPauseEdge = this.isPadButtonEdge(btns, 9); // Menu / Options
+      padSprintEdge = this.isPadButtonEdge(btns, 10); // L3 click
+      padSprint = this.isPadButtonPressed(btns, 10); // L3 hold
+      padCamEdge = this.isPadButtonEdge(btns, 11); // R3
+      padLightEdge = this.isPadButtonEdge(btns, 12); // D-Pad Up
+      padHealEdge = this.isPadButtonEdge(btns, 13); // D-Pad Down
+      const padDpadLeftEdge = this.isPadButtonEdge(btns, 14); // D-Pad Left
+      const padDpadRightEdge = this.isPadButtonEdge(btns, 15); // D-Pad Right
       padPerkEdge = padDpadLeftEdge || padDpadRightEdge;
 
       // Latch L3 sprint while left stick stays pushed forward (never broken by Jump!)
@@ -544,6 +610,19 @@ export class UnifiedInput {
       menuNextTab = padMeleeEdge;
       menuStart = padPauseEdge || padJumpEdge;
     } else {
+      if (this.gamepadConnected) {
+        this.activePadIndex = -1;
+        this.gamepadConnected = false;
+        this.gamepadLabel = '';
+        this.prevButtons.fill(false);
+        this.prevPadAdsDown = false;
+        this.prevPadMeleeDown = false;
+        this.padMeleeHoldTime = 0;
+        this.padMeleeHeavyFired = false;
+        if (this.activeDevice !== 'kbm' && this.activeDevice !== 'touch') {
+          this.activeDevice = this.isMobileBrowser && this.touch.isTouchCapable ? 'touch' : 'kbm';
+        }
+      }
       this.padSprintLatched = false;
     }
 
@@ -560,42 +639,80 @@ export class UnifiedInput {
     s.moveX = mx;
     s.moveY = my;
 
-    // Resolve sprint, jump, and non-locking slide BEFORE scaling look deltas!
+    // Resolve sprint, jump, dodge roll, prone toggle, and non-locking slide BEFORE scaling look deltas!
     const kbSprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     const padSprintActive = padSprint || this.padSprintLatched;
     const rawSprint = kbSprinting || padSprintActive || t.sprint;
     const isMoving = Math.hypot(mx, my) > 0.25;
     const jumpEdge = this.keyJustPressed.has('Space') || padJumpEdge || t.jumpJustPressed;
 
-    let slideTriggered = t.slideJustPressed;
+    if (this.crouchDoubleTapTimer > 0) {
+      this.crouchDoubleTapTimer = Math.max(0, this.crouchDoubleTapTimer - safeDt);
+    }
 
-    // Keyboard C / Ctrl while moving & sprinting -> slideJustPressed WITHOUT locking crouchToggled!
+    let slideTriggered = t.slideJustPressed;
+    let dodgeRollTriggered =
+      this.keyJustPressed.has('AltLeft') ||
+      this.keyJustPressed.has('KeyX') ||
+      t.dodgeRollJustPressed;
+    let proneTriggered = this.keyJustPressed.has('KeyZ') || t.proneToggleJustPressed;
+
+    // Keyboard C / Ctrl: sprint+moving -> Slide; rapid double-tap while moving -> Dodge Roll; tap -> Crouch
     if (kbCrouchEdge) {
       const kbMoving = Math.hypot(kbX, kbY) > 0.25;
       if (kbMoving && kbSprinting) {
         slideTriggered = true;
+        this.crouchDoubleTapTimer = 0;
+      } else if (this.crouchDoubleTapTimer > 0 && kbMoving) {
+        dodgeRollTriggered = true;
+        this.crouchDoubleTapTimer = 0;
+        this.crouchToggled = false;
       } else {
+        this.crouchDoubleTapTimer = 0.3;
         this.crouchToggled = !this.crouchToggled;
       }
     }
 
-    // Gamepad B / Circle while moving & sprinting -> slideJustPressed WITHOUT locking crouchToggled!
+    // Gamepad B / Circle: sprint+moving -> Slide; rapid double-tap while moving -> Dodge Roll; tap -> Crouch
     if (padCrouchEdge) {
       const padMoving = Math.hypot(padMoveX, padMoveY) > 0.25;
       if (padMoving && padSprintActive) {
         slideTriggered = true;
+        this.crouchDoubleTapTimer = 0;
+      } else if (this.crouchDoubleTapTimer > 0 && padMoving) {
+        dodgeRollTriggered = true;
+        this.crouchDoubleTapTimer = 0;
+        this.crouchToggled = false;
       } else {
+        this.crouchDoubleTapTimer = 0.3;
         this.crouchToggled = !this.crouchToggled;
       }
     }
 
+    // Holding Crouch (KeyC / Ctrl / Gamepad B) >= 0.38s -> Prone Toggle
+    const anyCrouchHeld = kbCrouchHeld || padCrouchHeld;
+    if (anyCrouchHeld && !slideTriggered && !dodgeRollTriggered) {
+      if (!this.crouchHoldTriggeredProne) {
+        this.crouchHoldTimer += safeDt;
+        if (this.crouchHoldTimer >= 0.38) {
+          proneTriggered = true;
+          this.crouchHoldTriggeredProne = true;
+          this.crouchToggled = false;
+          this.crouchDoubleTapTimer = 0;
+        }
+      }
+    } else {
+      this.crouchHoldTimer = 0;
+      this.crouchHoldTriggeredProne = false;
+    }
+
     // Touch crouch tap (only emitted by TouchControls when NOT sprinting)
-    if (t.crouchJustPressed && !slideTriggered) {
+    if (t.crouchJustPressed && !slideTriggered && !dodgeRollTriggered) {
       this.crouchToggled = !this.crouchToggled;
     }
 
-    // Explicitly force crouchToggled off whenever a slide triggers (KB/Gamepad/Touch) so crouch never latches!
-    if (slideTriggered) {
+    // Explicitly force crouchToggled off whenever slide, dodge roll, or prone triggers so crouch never latches!
+    if (slideTriggered || dodgeRollTriggered || proneTriggered) {
       this.crouchToggled = false;
     }
 
@@ -618,14 +735,96 @@ export class UnifiedInput {
     s.sprint = rawSprint;
     s.crouch = this.crouchToggled;
     s.slideJustPressed = slideTriggered;
+    s.dodgeRollJustPressed = dodgeRollTriggered;
+    s.proneToggleJustPressed = proneTriggered;
 
     s.reloadJustPressed = this.keyJustPressed.has('KeyR') || padReloadEdge || t.reloadJustPressed;
     let touchAds = t.ads;
-    if (touchAds && (s.sprint || s.reloadJustPressed || slideTriggered)) {
+    if (touchAds && (s.sprint || s.reloadJustPressed || slideTriggered || dodgeRollTriggered)) {
       this.touch.cancelAds();
       touchAds = false;
     }
-    s.ads = this.mouseButtons.has(2) || padAds || touchAds;
+    const rawAds = this.mouseButtons.has(2) || padAds || touchAds;
+
+    // Resolve Light Melee Swing (tap KeyF / RB, or LMB with melee weapon) vs Heavy Overhead Smash (hold >= 0.24s or RMB/LT with melee weapon)
+    let lightMeleeTriggered = t.meleeJustPressed;
+    let heavyMeleeTriggered = t.heavyMeleeJustPressed;
+
+    const kbMeleeDown = this.keys.has('KeyF');
+    const kbMeleeEdge = this.keyJustPressed.has('KeyF');
+    if (kbMeleeEdge && !kbMeleeDown) {
+      // Pressed & released in same frame -> instant Light Melee Swing
+      lightMeleeTriggered = true;
+      this.kbMeleeHoldTime = 0;
+      this.kbMeleeHeavyFired = false;
+      this.prevKbMeleeDown = false;
+    } else if (kbMeleeDown) {
+      if (kbMeleeEdge) {
+        this.kbMeleeHoldTime = 0;
+        this.kbMeleeHeavyFired = false;
+      }
+      this.kbMeleeHoldTime += safeDt;
+      if (this.kbMeleeHoldTime >= 0.24 && !this.kbMeleeHeavyFired) {
+        heavyMeleeTriggered = true;
+        this.kbMeleeHeavyFired = true;
+      }
+      this.prevKbMeleeDown = true;
+    } else if (this.prevKbMeleeDown) {
+      if (!this.kbMeleeHeavyFired) {
+        lightMeleeTriggered = true;
+      }
+      this.kbMeleeHoldTime = 0;
+      this.kbMeleeHeavyFired = false;
+      this.prevKbMeleeDown = false;
+    }
+
+    if (padMeleeEdge && !padMeleeHeld) {
+      lightMeleeTriggered = true;
+      this.padMeleeHoldTime = 0;
+      this.padMeleeHeavyFired = false;
+      this.prevPadMeleeDown = false;
+    } else if (padMeleeHeld) {
+      if (padMeleeEdge) {
+        this.padMeleeHoldTime = 0;
+        this.padMeleeHeavyFired = false;
+      }
+      this.padMeleeHoldTime += safeDt;
+      if (this.padMeleeHoldTime >= 0.24 && !this.padMeleeHeavyFired) {
+        heavyMeleeTriggered = true;
+        this.padMeleeHeavyFired = true;
+      }
+      this.prevPadMeleeDown = true;
+    } else if (this.prevPadMeleeDown) {
+      if (!this.padMeleeHeavyFired) {
+        lightMeleeTriggered = true;
+      }
+      this.padMeleeHoldTime = 0;
+      this.padMeleeHeavyFired = false;
+      this.prevPadMeleeDown = false;
+    }
+
+    if (this.activeWeaponIsMelee) {
+      if (s.fireJustPressed) {
+        lightMeleeTriggered = true;
+      }
+      if (this.mouseJustPressed.has(2) || padAdsEdge) {
+        heavyMeleeTriggered = true;
+      }
+      if (touchAds) {
+        heavyMeleeTriggered = true;
+        this.touch.cancelAds();
+        touchAds = false;
+      }
+      s.ads = false;
+    } else {
+      s.ads = rawAds;
+    }
+
+    // Dedicated optional manual wall-lean peek via '[' / ']' (never collides with KeyQ Perk or KeyE Interact!)
+    const leanLeftHeld = this.keys.has('BracketLeft');
+    const leanRightHeld = this.keys.has('BracketRight');
+    s.coverLeanDir = leanLeftHeld && !leanRightHeld ? -1 : leanRightHeld && !leanLeftHeld ? 1 : 0;
+    this.touch.setPointerLocked(this.pointerLocked);
 
     // Separate Hip-Fire vs ADS Sensitivity scaling (smooth precision when scoped!)
     const adsScale = s.ads || this.externalAdsActive ? this.adsSensitivityMultiplier : 1.0;
@@ -652,7 +851,8 @@ export class UnifiedInput {
     s.selectSlot1JustPressed = this.keyJustPressed.has('Digit2');
     s.swapJustPressed = this.wheelSwap || padSwapEdge || t.swapJustPressed;
     s.flareJustPressed = this.keyJustPressed.has('KeyG') || padFlareEdge || t.flareJustPressed;
-    s.meleeJustPressed = this.keyJustPressed.has('KeyF') || padMeleeEdge || t.meleeJustPressed;
+    s.meleeJustPressed = lightMeleeTriggered;
+    s.heavyMeleeJustPressed = heavyMeleeTriggered;
     s.cameraCycleJustPressed = this.keyJustPressed.has('KeyV') || padCamEdge || t.cameraCycleJustPressed;
     s.flashlightJustPressed = this.keyJustPressed.has('KeyT') || padLightEdge || t.flashlightJustPressed;
     s.perkJustPressed = this.keyJustPressed.has('KeyQ') || padPerkEdge || t.perkJustPressed;

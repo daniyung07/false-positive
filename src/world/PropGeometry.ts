@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { detectMobileDevice } from '../config/thermalPresets';
+import type { AssetLoader } from '../engine/AssetLoader';
 import type { ArenaChopper } from './ArenaTypes';
 import { createVolumetricBeamMaterial } from './SkyDome';
 
@@ -1658,6 +1660,208 @@ export function buildRadioLogPickupGeometry(): THREE.BufferGeometry {
   return mergePropParts(parts, { vertexColors: true, ensureUv1: false });
 }
 
+/**
+ * 6. Ward 5 Medical Records Encrypted Intel Pack — Ruggedized medical/forensic hard-case data slate
+ * (`0.42m × 0.14m × 0.32m`), chamfered dark-titanium shell, corner rubber bumpers, dual steel
+ * snap latches, recessed medical registry emblem & muted amber telemetry strip (ZERO neon glow).
+ */
+export function buildEncryptedIntelPackGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+
+  const COL_SHELL = 0x262f38;
+  const COL_LID = 0x333f4a;
+  const COL_BUMPER = 0x171b20;
+  const COL_STEEL = 0x87929c;
+  const COL_PLATE = 0xd6dfe4;
+  const COL_CROSS = 0xb83028;
+  const COL_AMBER = 0xc98a22;
+  const COL_RING = 0x38bdf8;
+
+  // Chamfered ruggedized data-slate lower & upper clamshell housing + rubberized gasket
+  parts.push(
+    makeChamferedBox(0.42, 0.085, 0.31, 0.014, 2, 0, 0.12, 0, 0, 0, 0, COL_SHELL),
+    makeBox(0.43, 0.015, 0.32, 0, 0.165, 0, 0, 0, 0, COL_BUMPER),
+    makeChamferedBox(0.43, 0.048, 0.32, 0.012, 2, 0, 0.195, 0, 0, 0, 0, COL_LID)
+  );
+
+  // Corner bumper guards
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      parts.push(
+        makeChamferedBox(0.068, 0.125, 0.068, 0.01, 1, sx * 0.185, 0.15, sz * 0.132, 0, 0, 0, COL_BUMPER)
+      );
+    }
+  }
+
+  // Twin brushed titanium front snap latches + carry handle loop
+  for (const lx of [-0.11, 0.11]) {
+    parts.push(
+      makeBox(0.046, 0.072, 0.024, lx, 0.155, 0.162, 0, 0, 0, COL_STEEL),
+      makeBox(0.056, 0.02, 0.032, lx, 0.125, 0.166, 0, 0, 0, COL_BUMPER)
+    );
+  }
+  parts.push(
+    makeTube(
+      [
+        [-0.075, 0.14, 0.16],
+        [-0.065, 0.14, 0.21],
+        [0, 0.14, 0.218],
+        [0.065, 0.14, 0.21],
+        [0.075, 0.14, 0.16]
+      ],
+      0.011,
+      10,
+      8,
+      COL_STEEL
+    )
+  );
+
+  // Recessed hospital registry badge + cross + muted amber encrypted indicator strip
+  parts.push(
+    makeBox(0.24, 0.012, 0.16, 0, 0.222, -0.02, 0, 0, 0, COL_BUMPER),
+    makeBox(0.21, 0.014, 0.13, 0, 0.225, -0.02, 0, 0, 0, COL_PLATE),
+    makeBox(0.078, 0.016, 0.024, -0.04, 0.228, -0.02, 0, 0, 0, COL_CROSS),
+    makeBox(0.024, 0.016, 0.078, -0.04, 0.228, -0.02, 0, 0, 0, COL_CROSS),
+    makeBox(0.075, 0.016, 0.026, 0.05, 0.228, -0.02, 0, 0, 0, COL_AMBER)
+  );
+
+  // Subtle 32-seg perimeter ground locator ring
+  parts.push(...makeFlatHoloRing(0.42, 0.48, 0.03, COL_RING, 32));
+
+  return mergePropParts(parts, { vertexColors: true, ensureUv1: false });
+}
+
+/**
+ * 7. Subterranean Cryo Cold-Vault Safe (Sektor-9 South Security Blockhouse) — 1-DC merged
+ * heavy ballistic steel safe (`~2.2m × 2.3m × 1.35m` resting on `y = 0`), chamfered cryo door,
+ * 16-segment stainless locking handwheel + 4 spokes, heavy hinge barrels, and liquid-nitrogen
+ * manifold pipework + brass pressure dial (ZERO neon sci-fi glow).
+ */
+export function buildColdVaultSafeGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+
+  const COL_PLINTH = 0x3b4248;
+  const COL_BODY = 0x2b333b;
+  const COL_DOOR = 0x3c4752;
+  const COL_STEEL = 0x86929c;
+  const COL_PIPE = 0x62707c;
+  const COL_DARK = 0x1b2025;
+  const COL_BRASS = 0xb88b3a;
+
+  // Anchored concrete-and-steel vault plinth + main heavy insulated safe cabinet
+  parts.push(
+    makeChamferedBox(2.45, 0.18, 1.55, 0.03, 2, 0, 0.09, 0, 0, 0, 0, COL_PLINTH),
+    makeChamferedBox(2.22, 2.08, 1.24, 0.045, 2, 0, 1.22, 0.04, 0, 0, 0, COL_BODY),
+    // Recessed heavy armored door slab facing -Z (north into control blockhouse)
+    makeChamferedBox(1.74, 1.78, 0.18, 0.03, 2, 0, 1.22, -0.58, 0, 0, 0, COL_DOOR),
+    // Heavy outer perimeter bezel frame
+    makeBox(1.94, 0.12, 0.14, 0, 2.12, -0.57, 0, 0, 0, COL_DARK),
+    makeBox(1.94, 0.12, 0.14, 0, 0.32, -0.57, 0, 0, 0, COL_DARK),
+    makeBox(0.12, 1.92, 0.14, -0.91, 1.22, -0.57, 0, 0, 0, COL_DARK),
+    makeBox(0.12, 1.92, 0.14, 0.91, 1.22, -0.57, 0, 0, 0, COL_DARK)
+  );
+
+  // Heavy forged vault hinge barrels on left door edge (-X)
+  for (const hy of [0.58, 1.22, 1.86]) {
+    parts.push(makeCyl(0.065, 0.065, 0.24, 14, -0.88, hy, -0.66, 0, 0, 0, COL_STEEL));
+  }
+
+  // 16-segment stainless steel circular vault locking wheel + rim torus + 4 spokes + keypad box
+  const wheelZ = -0.71;
+  parts.push(
+    makeCyl(0.13, 0.14, 0.12, 16, 0.05, 1.22, wheelZ + 0.03, Math.PI / 2, 0, 0, COL_STEEL),
+    xformPart(new THREE.TorusGeometry(0.32, 0.028, 10, 24), 0.05, 1.22, wheelZ - 0.03, 0, 0, 0, COL_STEEL),
+    makeBox(0.64, 0.042, 0.042, 0.05, 1.22, wheelZ - 0.02, 0, 0, 0, COL_STEEL),
+    makeBox(0.042, 0.64, 0.042, 0.05, 1.22, wheelZ - 0.02, 0, 0, 0, COL_STEEL),
+    // Electronic biometric keypad & brass lock cylinder on right door jamb
+    makeChamferedBox(0.22, 0.34, 0.09, 0.015, 1, 0.62, 1.32, -0.68, 0, 0, 0, COL_DARK),
+    makeBox(0.15, 0.09, 0.02, 0.62, 1.40, -0.725, 0, 0, 0, 0x55606a)
+  );
+
+  // Top liquid-nitrogen cryo manifold pipes + brass pressure gauge dial
+  parts.push(
+    makeBox(2.26, 0.12, 1.28, 0, 2.31, 0.04, 0, 0, 0, COL_DARK),
+    makeCyl(0.075, 0.075, 1.75, 16, 0, 2.45, -0.18, 0, 0, Math.PI / 2, COL_PIPE),
+    makeCyl(0.075, 0.075, 1.75, 16, 0, 2.45, 0.22, 0, 0, Math.PI / 2, COL_PIPE),
+    makeCyl(0.11, 0.11, 0.22, 16, -0.78, 2.42, -0.18, 0, 0, 0, COL_STEEL),
+    makeCyl(0.11, 0.11, 0.22, 16, 0.78, 2.42, 0.22, 0, 0, 0, COL_STEEL),
+    makeCyl(0.095, 0.095, 0.06, 16, -0.45, 2.48, -0.42, Math.PI / 2, 0, 0, COL_BRASS)
+  );
+
+  return mergePropParts(parts, { vertexColors: true, ensureUv1: false });
+}
+
+/**
+ * 8. Catalyst FP-01 Vaccine Vial Cryo-Pickup — Grounded PBR frosted-titanium cryo-canister
+ * (`24-seg` Lathe alloy end caps, `4` dark titanium protective bars, borosilicate glass chamber
+ * enclosing an amber-gold `FP-01` antiserum ampoule, and slim subtle locator ring).
+ */
+export function buildVaccineVialCryoPickupGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+
+  const COL_TITANIUM = 0x5c6873;
+  const COL_CAP_DARK = 0x2a333c;
+  const COL_STRUT = 0x20272e;
+  const COL_GLASS = 0xaecad6;
+  const COL_SERUM = 0xd69324;
+  const COL_RING = 0x8a7248;
+
+  const basePts: THREE.Vector2[] = [
+    new THREE.Vector2(0.001, 0.06),
+    new THREE.Vector2(0.205, 0.06),
+    new THREE.Vector2(0.218, 0.09),
+    new THREE.Vector2(0.205, 0.155),
+    new THREE.Vector2(0.165, 0.185),
+    new THREE.Vector2(0.001, 0.185)
+  ];
+  const crownPts: THREE.Vector2[] = [
+    new THREE.Vector2(0.001, 0.56),
+    new THREE.Vector2(0.165, 0.56),
+    new THREE.Vector2(0.205, 0.59),
+    new THREE.Vector2(0.215, 0.64),
+    new THREE.Vector2(0.185, 0.68),
+    new THREE.Vector2(0.001, 0.68)
+  ];
+
+  parts.push(
+    xformPart(new THREE.LatheGeometry(basePts, 24), 0, 0, 0, 0, 0, 0, COL_TITANIUM),
+    xformPart(new THREE.LatheGeometry(crownPts, 24), 0, 0, 0, 0, 0, 0, COL_TITANIUM),
+    // Knurled seal rotary valve & upper glass neck collar
+    makeCyl(0.095, 0.105, 0.055, 20, 0, 0.705, 0, 0, 0, 0, COL_CAP_DARK),
+    makeCyl(0.118, 0.118, 0.024, 20, 0, 0.545, 0, 0, 0, 0, COL_GLASS),
+    makeCyl(0.118, 0.118, 0.024, 20, 0, 0.200, 0, 0, 0, 0, COL_GLASS),
+    // Directly visible golden-amber FP-01 antiserum ampoule + cryo plunger + dark crimp collar
+    makeCyl(0.088, 0.088, 0.315, 22, 0, 0.365, 0, 0, 0, 0, COL_SERUM),
+    makeCyl(0.098, 0.098, 0.036, 20, 0, 0.525, 0, 0, 0, 0, COL_CAP_DARK),
+    makeCyl(0.042, 0.042, 0.065, 16, 0, 0.565, 0, 0, 0, 0, COL_TITANIUM),
+    makeCyl(0.098, 0.098, 0.028, 20, 0, 0.210, 0, 0, 0, 0, COL_CAP_DARK)
+  );
+
+  // 4 protective brushed-steel cryo cage struts
+  for (let i = 0; i < 4; i++) {
+    const angle = (i * Math.PI) / 2 + Math.PI / 4;
+    const ca = Math.cos(angle);
+    const sa = Math.sin(angle);
+    parts.push(
+      makeTube(
+        [
+          [ca * 0.185, 0.145, sa * 0.185],
+          [ca * 0.205, 0.372, sa * 0.205],
+          [ca * 0.185, 0.595, sa * 0.185]
+        ],
+        0.015,
+        10,
+        8,
+        COL_STRUT
+      )
+    );
+  }
+
+  parts.push(...makeFlatHoloRing(0.30, 0.34, 0.025, COL_RING, 28));
+
+  return mergePropParts(parts, { vertexColors: true, ensureUv1: false });
+}
+
 // ============================================================================
 // 9. BONUS ENVIRONMENT DETAIL BUILDERS (0 Extra DC! Used by Ward 5 & Sektor-9)
 // ============================================================================
@@ -1914,6 +2118,213 @@ export function createOrganicPuddleTexture(variant: 'rain' | 'chemical'): THREE.
   return tex;
 }
 
+/**
+ * Generates a tileable 256×256 tangent-space micro-ripple normal map for dielectric wet puddles
+ * and bio-spills (breaks up flat mirror reflections with realistic wind & raindrop disturbance).
+ */
+export function createPuddleRippleNormalTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(S, S);
+  const data = img.data;
+  const height = new Float32Array(S * S);
+
+  // Concentric raindrop rings + soft wind capillary waves (seamless periodic domain)
+  const drops: Array<[number, number, number, number]> = [
+    [0.24, 0.32, 0.14, 1.0],
+    [0.72, 0.28, 0.11, 0.85],
+    [0.54, 0.68, 0.16, 0.95],
+    [0.18, 0.78, 0.09, 0.75],
+    [0.82, 0.74, 0.12, 0.8],
+    [0.45, 0.22, 0.08, 0.65]
+  ];
+
+  for (let py = 0; py < S; py++) {
+    const v = py / S;
+    for (let px = 0; px < S; px++) {
+      const u = px / S;
+      let h =
+        Math.sin((u * 3 + v * 1) * Math.PI * 2) * 0.14 +
+        Math.cos((u * 2 - v * 4) * Math.PI * 2) * 0.11 +
+        Math.sin((u * 7 + v * 5) * Math.PI * 2) * 0.05;
+      for (let d = 0; d < drops.length; d++) {
+        const [cx, cy, rad, amp] = drops[d];
+        let du = u - cx;
+        let dv = v - cy;
+        if (du > 0.5) du -= 1;
+        if (du < -0.5) du += 1;
+        if (dv > 0.5) dv -= 1;
+        if (dv < -0.5) dv += 1;
+        const dist = Math.hypot(du, dv);
+        if (dist < rad * 2.1) {
+          const env = Math.max(0, 1 - dist / (rad * 2.1));
+          h += Math.sin((dist / rad) * Math.PI * 4.5) * env * env * 0.32 * amp;
+        }
+      }
+      height[py * S + px] = h;
+    }
+  }
+
+  const strength = 2.4;
+  for (let py = 0; py < S; py++) {
+    const y0 = (py - 1 + S) % S;
+    const y1 = (py + 1) % S;
+    for (let px = 0; px < S; px++) {
+      const x0 = (px - 1 + S) % S;
+      const x1 = (px + 1) % S;
+      const dx = (height[py * S + x1] - height[py * S + x0]) * strength;
+      const dy = (height[y1 * S + px] - height[y0 * S + px]) * strength;
+      const invLen = 1 / Math.hypot(-dx, -dy, 1);
+      const o = (py * S + px) * 4;
+      data[o] = Math.round(((-dx * invLen) * 0.5 + 0.5) * 255);
+      data[o + 1] = Math.round(((-dy * invLen) * 0.5 + 0.5) * 255);
+      data[o + 2] = Math.round((invLen * 0.5 + 0.5) * 255);
+      data[o + 3] = 255;
+    }
+  }
+
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+/**
+ * Generates a tileable 256×256 weathered painted-armor / sheet-metal panel-seam + micro-dent normal map
+ * for wrecked military Humvees and triage ambulances (eliminates smooth untextured toy-plastic shading).
+ */
+export function createVehicleMetalNormalTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(S, S);
+  const data = img.data;
+  const h = new Float32Array(S * S);
+
+  for (let py = 0; py < S; py++) {
+    for (let px = 0; px < S; px++) {
+      // Subtle painted-metal orange-peel grain + stamped panel grooves & bolt rivets
+      const n =
+        Math.sin(px * 0.37 + py * 0.21) * 0.08 +
+        Math.cos(px * 0.91 - py * 0.73) * 0.06 +
+        Math.sin((px * 12.9898 + py * 78.233) * 0.13) * 0.05;
+      let val = n;
+      // Panel seam lines every 128 px
+      if (px % 128 < 2 || py % 128 < 2) val -= 0.48;
+      // Subtle rivet bumps near seams
+      if ((px % 32 === 6 || px % 32 === 7) && (py % 128 === 8 || py % 128 === 9)) val += 0.38;
+      h[py * S + px] = val;
+    }
+  }
+
+  const strength = 2.0;
+  for (let py = 0; py < S; py++) {
+    const y0 = (py - 1 + S) % S;
+    const y1 = (py + 1) % S;
+    for (let px = 0; px < S; px++) {
+      const x0 = (px - 1 + S) % S;
+      const x1 = (px + 1) % S;
+      const dx = (h[py * S + x1] - h[py * S + x0]) * strength;
+      const dy = (h[y1 * S + px] - h[y0 * S + px]) * strength;
+      const invLen = 1 / Math.hypot(-dx, -dy, 1);
+      const o = (py * S + px) * 4;
+      data[o] = Math.round(((-dx * invLen) * 0.5 + 0.5) * 255);
+      data[o + 1] = Math.round(((-dy * invLen) * 0.5 + 0.5) * 255);
+      data[o + 2] = Math.round((invLen * 0.5 + 0.5) * 255);
+      data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  return tex;
+}
+
+/**
+ * Generates a recessed dark clinical telemetry CRT readout texture for Ward 5 Nurse Station monitors
+ * (replaces flat solid-teal slabs with scanlines, ECG trace, and quarantine alert header).
+ */
+export function createClinicalCrtTexture(): THREE.CanvasTexture {
+  const W = 256;
+  const H = 128;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d')!;
+
+  ctx.fillStyle = '#071416';
+  ctx.fillRect(0, 0, W, H);
+
+  // Recessed CRT bezel vignette
+  const vig = ctx.createRadialGradient(W * 0.5, H * 0.5, 22, W * 0.5, H * 0.5, W * 0.65);
+  vig.addColorStop(0, 'rgba(20, 82, 86, 0.42)');
+  vig.addColorStop(1, 'rgba(2, 8, 10, 0.92)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+
+  // Alert header bar
+  ctx.fillStyle = 'rgba(210, 52, 42, 0.85)';
+  ctx.fillRect(10, 10, W - 20, 16);
+  ctx.fillStyle = '#f2f6f8';
+  ctx.font = 'bold 10px monospace';
+  ctx.fillText('WARD-5 CONTAINMENT // LOCKDOWN', 16, 21);
+
+  // Subtle grid lines
+  ctx.strokeStyle = 'rgba(46, 178, 168, 0.16)';
+  ctx.lineWidth = 1;
+  for (let x = 16; x < W - 12; x += 24) {
+    ctx.beginPath();
+    ctx.moveTo(x, 32);
+    ctx.lineTo(x, H - 12);
+    ctx.stroke();
+  }
+  for (let y = 36; y < H - 12; y += 20) {
+    ctx.beginPath();
+    ctx.moveTo(10, y);
+    ctx.lineTo(W - 10, y);
+    ctx.stroke();
+  }
+
+  // Green/teal ECG trace
+  ctx.strokeStyle = '#38e8c8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let x = 14; x < W - 14; x += 3) {
+    const t = (x - 14) % 54;
+    let dy = 0;
+    if (t > 18 && t < 24) dy = -18;
+    else if (t >= 24 && t < 29) dy = 10;
+    else if (t >= 34 && t < 42) dy = -5;
+    if (x === 14) ctx.moveTo(x, 72 + dy);
+    else ctx.lineTo(x, 72 + dy);
+  }
+  ctx.stroke();
+
+  // Telemetry text rows
+  ctx.fillStyle = 'rgba(96, 224, 210, 0.78)';
+  ctx.font = '9px monospace';
+  ctx.fillText('ISO-AIR: NEG  |  BIO-SEAL: BREACH', 14, 108);
+
+  // CRT scanlines
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+  for (let y = 0; y < H; y += 3) {
+    ctx.fillRect(0, y, W, 1);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // ============================================================================
 // 11. HIGH-DETAIL HOLLOW-BAY UH-60 BLACK HAWK HELICOPTER (Shared 5-DC Assembly!)
 // ============================================================================
@@ -1924,24 +2335,71 @@ export interface DetailedUH60Options {
   useNodeMaterials: boolean;
   trackGeom: <T extends THREE.BufferGeometry>(g: T) => T;
   trackMat: <T extends THREE.Material>(m: T) => T;
+  trackTex?: <T extends THREE.Texture>(t: T) => T;
+  /** Optional AssetLoader instance for mounting the real Blender-exported Meshopt+WebP `uh60_blackhawk.glb` */
+  assets?: AssetLoader;
   /** Optional unit-livery accent stripe hex (e.g. 0x36d6b8 Ward 5 medevac, 0xe85d38 Sektor-9, 0xd8a832 Sector 7) */
   accentColorHex?: number;
 }
 
 /**
- * Shared high-detail UH-60 Black Hawk extraction helicopter (`5 DC` when visible, `0 DC` when hidden):
- * - Forward axis: `+Z` (nose at `z ≈ +6.3`, tail rotor at `z = -10.0`), Up: `+Y` (tires rest on `y = 0`).
- * - **Genuinely hollow open troop/cargo bay**: clear open doors on BOTH port (`+X`) & starboard (`-X`)
- *   spanning `x ∈ [-1.22, +1.22]`, `z ∈ [-1.62, +0.92]`, `y ∈ [1.45, 2.74]` with interior floor deck at
- *   exact local **`y = 1.45`** (center `(0, 1.45, -0.4)`), warm amber interior ceiling & deck guide strips,
- *   open cockpit bulkhead pass-through, slid-back external armored doors, and ZERO solid blocking box!
- * - Contoured aerodynamic nose & smoked armored cockpit canopy with mullions, twin sculpted T700 turbine
- *   nacelles with recessed intakes & HIRSS exhausts, swept tail boom + canted vertical fin + horizontal
- *   stabilator, articulated landing gear + 20-seg beveled tires, and tapered 4-blade main/tail rotors.
+ * Generates a 512×512 procedural radial motion-blurred 4-blade main rotor disc alpha texture
+ * with raised-cosine blade blur lobes, subtle tip vortex streak rings, and yellow safety tip blur.
  */
+function createRotorBlurDiscTexture(): THREE.CanvasTexture {
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(S, S);
+  const data = img.data;
+  const half = S * 0.5;
+
+  for (let y = 0; y < S; y++) {
+    const dy = (y - half) / half;
+    for (let x = 0; x < S; x++) {
+      const dx = (x - half) / half;
+      const r = Math.hypot(dx, dy);
+      const o = (y * S + x) * 4;
+      if (r < 0.08 || r > 0.99) {
+        data[o] = 0;
+        data[o + 1] = 0;
+        data[o + 2] = 0;
+        data[o + 3] = 0;
+        continue;
+      }
+
+      const ang = Math.atan2(dy, dx);
+      // 4-blade azimuthal raised-cosine blur lobes + smooth outer feathering (no harsh orange ring)
+      const lobe = Math.pow(0.5 + 0.5 * Math.cos(ang * 4.0 + r * 0.55), 1.45);
+      const ring = 0.84 + 0.16 * Math.sin(r * 44.0);
+      const innerFade = THREE.MathUtils.smoothstep(r, 0.08, 0.22);
+      const outerFade = 1.0 - THREE.MathUtils.smoothstep(r, 0.72, 0.99);
+      const alpha = THREE.MathUtils.clamp((0.26 + 0.48 * lobe) * ring * innerFade * outerFade, 0, 0.82);
+
+      const isTipStripe = r > 0.82 && r < 0.89;
+      const tipMix = isTipStripe ? 0.22 * lobe : 0.0;
+      const cr = THREE.MathUtils.lerp(40, 184, tipMix);
+      const cg = THREE.MathUtils.lerp(45, 148, tipMix);
+      const cb = THREE.MathUtils.lerp(42, 54, tipMix);
+
+      data[o] = Math.round(cr);
+      data[o + 1] = Math.round(cg);
+      data[o + 2] = Math.round(cb);
+      data[o + 3] = Math.round(alpha * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 /**
- * Paints a crisp, 100% text-free matte military aluminum airframe skin onto the caller's existing
- * CanvasTexture canvas (zero extra textures/draw calls, zero mirrored triplanar text on doors or wheels!).
+ * Paints a weathered US Army CARC Olive-Drab (`#4b563c` / `rgb(75, 86, 60)`) riveted aluminum
+ * airframe skin onto the caller's existing CanvasTexture canvas (zero extra textures/draw calls!).
  */
 function paintCleanUH60HullTexture(canvas: HTMLCanvasElement): void {
   const w = canvas.width || 512;
@@ -1949,8 +2407,8 @@ function paintCleanUH60HullTexture(canvas: HTMLCanvasElement): void {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  // Base CARC matte olive-drab military airframe aluminum
-  ctx.fillStyle = '#566258';
+  // Base US Army CARC Olive-Drab (#4b563c / rgb(75, 86, 60))
+  ctx.fillStyle = '#4b563c';
   ctx.fillRect(0, 0, w, h);
 
   let seed = 4197;
@@ -1959,35 +2417,40 @@ function paintCleanUH60HullTexture(canvas: HTMLCanvasElement): void {
     return (seed - 1) / 2147483646;
   };
 
-  // Symmetrical aircraft sheet-metal panel grid with subtle tonal & brushed-grain variance
+  // Symmetrical aircraft sheet-metal panel grid with authentic weathered olive-drab variance
   const step = 64;
   for (let py = 0; py < h; py += step) {
     for (let px = 0; px < w; px += step) {
-      const jitter = Math.floor((rand() - 0.5) * 10);
-      ctx.fillStyle = `rgb(${84 + jitter}, ${96 + jitter}, ${87 + jitter})`;
+      const jitter = Math.floor((rand() - 0.5) * 12);
+      ctx.fillStyle = `rgb(${75 + jitter}, ${86 + jitter}, ${60 + Math.floor(jitter * 0.7)})`;
       ctx.fillRect(px + 1, py + 1, step - 2, step - 2);
 
-      // Subtle directional sheet-metal sheen across each panel
+      // Wet rain-slick directional sheen across each aluminum panel
       const grad = ctx.createLinearGradient(px, py, px, py + step);
-      grad.addColorStop(0, 'rgba(185, 200, 188, 0.08)');
+      grad.addColorStop(0, 'rgba(170, 184, 150, 0.10)');
       grad.addColorStop(0.5, 'rgba(0, 0, 0, 0)');
-      grad.addColorStop(1, 'rgba(16, 22, 18, 0.14)');
+      grad.addColorStop(1, 'rgba(14, 18, 12, 0.22)');
       ctx.fillStyle = grad;
       ctx.fillRect(px + 1, py + 1, step - 2, step - 2);
     }
   }
 
-  // Fine brushed anodized aluminum micro-grain streaks (non-directional / symmetrical)
-  for (let i = 0; i < 420; i++) {
+  // Fine brushed grain & turbine exhaust soot streaks along upper panel bands
+  for (let i = 0; i < 480; i++) {
     const gx = rand() * w;
     const gy = rand() * h;
-    const gw = 8 + rand() * 24;
-    ctx.fillStyle = rand() > 0.5 ? 'rgba(210, 222, 212, 0.04)' : 'rgba(18, 24, 20, 0.05)';
-    ctx.fillRect(gx, gy, gw, 1);
+    const gw = 10 + rand() * 26;
+    ctx.fillStyle = rand() > 0.42 ? 'rgba(16, 20, 14, 0.08)' : 'rgba(168, 180, 144, 0.04)';
+    ctx.fillRect(gx, gy, gw, 1.2);
   }
+  const sootGrad = ctx.createLinearGradient(0, 0, 0, 72);
+  sootGrad.addColorStop(0, 'rgba(14, 16, 13, 0.34)');
+  sootGrad.addColorStop(1, 'rgba(14, 16, 13, 0.0)');
+  ctx.fillStyle = sootGrad;
+  ctx.fillRect(0, 0, w, 72);
 
-  // Recessed dark panel seams + crisp upper-left micro-bevel highlights
-  ctx.strokeStyle = 'rgba(18, 24, 20, 0.52)';
+  // Recessed dark panel seams + subtle upper-left micro-bevel highlights
+  ctx.strokeStyle = 'rgba(14, 18, 12, 0.62)';
   ctx.lineWidth = 1.5;
   for (let x = 0; x <= w; x += step) {
     ctx.beginPath();
@@ -2002,7 +2465,7 @@ function paintCleanUH60HullTexture(canvas: HTMLCanvasElement): void {
     ctx.stroke();
   }
 
-  ctx.strokeStyle = 'rgba(175, 190, 178, 0.14)';
+  ctx.strokeStyle = 'rgba(176, 188, 156, 0.14)';
   ctx.lineWidth = 1;
   for (let x = 0; x < w; x += step) {
     ctx.beginPath();
@@ -2018,7 +2481,7 @@ function paintCleanUH60HullTexture(canvas: HTMLCanvasElement): void {
   }
 
   // Countersunk structural rivets running neatly along every aluminum skin seam
-  ctx.fillStyle = 'rgba(22, 28, 24, 0.42)';
+  ctx.fillStyle = 'rgba(18, 22, 16, 0.48)';
   for (let py = 0; py < h; py += step) {
     for (let px = 0; px < w; px += step) {
       for (let k = 8; k < step; k += 12) {
@@ -2032,10 +2495,10 @@ function paintCleanUH60HullTexture(canvas: HTMLCanvasElement): void {
 
   // Subtle symmetrical recessed louvered avionics inspection hatches on 2 panel bays (zero text!)
   for (const [hx, hy] of [[80, 80], [336, 144]]) {
-    ctx.strokeStyle = 'rgba(18, 24, 20, 0.56)';
+    ctx.strokeStyle = 'rgba(14, 18, 12, 0.62)';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(hx, hy, 32, 32);
-    ctx.fillStyle = 'rgba(20, 26, 22, 0.36)';
+    ctx.fillStyle = 'rgba(16, 20, 14, 0.42)';
     for (let ly = hy + 6; ly < hy + 28; ly += 6) {
       ctx.fillRect(hx + 5, ly, 22, 2.5);
     }
@@ -2043,16 +2506,73 @@ function paintCleanUH60HullTexture(canvas: HTMLCanvasElement): void {
 }
 
 export function buildDetailedUH60Helicopter(options: DetailedUH60Options): ArenaChopper {
-  const { name, bodyMat, useNodeMaterials, trackGeom, trackMat, accentColorHex = 0xd8a832 } = options;
+  const { name, bodyMat, useNodeMaterials, trackGeom, trackMat, trackTex, assets, accentColorHex = 0xd8a832 } = options;
 
-  // Replace any legacy text-bearing livery canvas in-place with clean symmetrical riveted aluminum (0 leaks, 0 extra DC!)
+  const glbChopper = assets?.instantiatePropFromCache('assets/models/uh60_blackhawk.glb', undefined, {
+    castShadow: true,
+    receiveShadow: true
+  });
+  if (glbChopper) {
+    const g = new THREE.Group();
+    g.name = name;
+    glbChopper.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (m.isMesh) {
+        if (obj.name.includes('BlurDisc') || obj.name.includes('Glass')) {
+          m.castShadow = false;
+        }
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        for (const mat of mats) {
+          const std = mat as THREE.MeshStandardMaterial;
+          if (!std) continue;
+          if (obj.name.includes('Glass')) {
+            std.opacity = 0.45;
+            std.roughness = 0.06;
+            std.envMapIntensity = 1.15;
+          } else if (obj.name.includes('Airframe')) {
+            std.envMapIntensity = 0.72;
+          }
+        }
+      }
+    });
+    g.add(glbChopper);
+
+    if (!detectMobileDevice()) {
+      const cabinLight = new THREE.PointLight(0xff9e3c, 16.0, 6.0, 1.4);
+      cabinLight.position.set(0.0, 1.85, -0.35);
+      cabinLight.castShadow = false;
+      g.add(cabinLight);
+    }
+
+    const mainRotor = glbChopper.getObjectByName('MainRotor') ?? new THREE.Group();
+    const tailRotor = glbChopper.getObjectByName('TailRotor') ?? new THREE.Group();
+    const strobeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 1.0 }));
+
+    const outerSpotGeom = new THREE.CylinderGeometry(0.16, 2.55, 8.5, 24, 1, true);
+    outerSpotGeom.translate(0, -4.25, 0);
+    const innerSpotGeom = new THREE.CylinderGeometry(0.08, 1.05, 7.6, 20, 1, true);
+    innerSpotGeom.translate(0, -3.8, 0);
+    const spotGeom = trackGeom(mergePropParts([outerSpotGeom, innerSpotGeom], { vertexColors: false, ensureUv1: false }));
+    const spotMat = trackMat(createVolumetricBeamMaterial(0xdcf0ff, 0.22, useNodeMaterials));
+    const spotlightCone = new THREE.Mesh(spotGeom, spotMat);
+    spotlightCone.position.set(0, 0.68, 4.92);
+    spotlightCone.rotation.x = -0.52;
+    g.add(spotlightCone);
+
+    return { group: g, mainRotor, tailRotor, spotlightCone, strobeMat };
+  }
+
+  // Replace any legacy grey/text livery canvas with weathered US Army CARC Olive-Drab + wet satin PBR
   const stdBodyMat = bodyMat as THREE.MeshStandardMaterial;
   if (stdBodyMat.map && stdBodyMat.map.image instanceof HTMLCanvasElement) {
     paintCleanUH60HullTexture(stdBodyMat.map.image);
     stdBodyMat.map.anisotropy = 4;
     stdBodyMat.map.needsUpdate = true;
     stdBodyMat.bumpMap = stdBodyMat.map;
-    stdBodyMat.bumpScale = 0.01;
+    stdBodyMat.bumpScale = 0.012;
+    stdBodyMat.roughness = 0.36;
+    stdBodyMat.metalness = 0.32;
+    stdBodyMat.envMapIntensity = 1.25;
     stdBodyMat.needsUpdate = true;
   }
 
@@ -2062,16 +2582,16 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
   const hullParts: THREE.BufferGeometry[] = [];
   const emissiveParts: THREE.BufferGeometry[] = [];
 
-  // Realistic UH-60 military surface vertex-tint palette (multiplies over clean riveted aluminum bodyMat!)
-  const COL_HULL = 0xffffff;       // Main CARC matte olive-drab airframe
-  const COL_HULL_SHADE = 0xcfd6d2; // Secondary structural panels, aft fairing, doors
-  const COL_DARK_METAL = 0x4c545a; // Turbine cowlings, struts, slide tracks, window frames
-  const COL_DECK = 0x3b4248;       // Armored non-slip interior cabin deck floor
-  const COL_BULKHEAD = 0x5d6460;   // Interior quilted soundproofing / cabin walls
-  const COL_COCKPIT = 0x162b34;    // Dark smoked reflective ballistic cockpit glass
-  const COL_INTAKE = 0x1e2226;     // Recessed engine intakes, exhaust interiors, chin FLIR lens
-  const COL_TIRE = 0x24282c;       // Matte off-road aircraft tires
-  const COL_HUB = 0x828c92;        // Aluminum landing gear hubs & oleo pistons
+  // Realistic UH-60 military surface vertex-tint palette (multiplies over weathered CARC Olive-Drab bodyMat!)
+  const COL_HULL = 0xffffff;       // Main CARC Olive-Drab airframe
+  const COL_HULL_SHADE = 0xd9dfd2; // Secondary structural panels, aft fairing, doors
+  const COL_DARK_METAL = 0x3b423c; // Turbine cowlings, struts, slide tracks, window frames
+  const COL_DECK = 0x262a26;       // Dark armored non-slip interior cabin deck floor
+  const COL_BULKHEAD = 0x212420;   // Dark quilted interior soundproofing / cabin walls
+  const COL_COCKPIT = 0x15252e;    // Dark smoked reflective ballistic cockpit glass
+  const COL_INTAKE = 0x181c1e;     // Recessed engine intakes, exhaust interiors, chin FLIR lens
+  const COL_TIRE = 0x1e2225;       // Matte off-road aircraft tires
+  const COL_HUB = 0x747e78;        // Anodized landing gear hubs & oleo pistons
 
   // --- Helper: side-profile extruded fuselage segment (Shape X -> +Z, Shape Y -> +Y, extruded symmetrically in X) ---
   const pushSideExtrude = (
@@ -2095,8 +2615,8 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
       bevelThickness: b,
       bevelSize: b,
       bevelOffset: 0,
-      bevelSegments: 1,
-      curveSegments: 2
+      bevelSegments: 2,
+      curveSegments: 10
     });
     eg.translate(0, 0, -depth * 0.5);
     eg.rotateY(-Math.PI / 2); // Shape X -> +Z, Shape Y -> +Y, Extrude Z -> +X
@@ -2193,6 +2713,35 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
     makeBox(0.16, 1.22, 0.08, 0.62, 2.1, -1.66, 0, 0, 0, COL_DARK_METAL)
   );
 
+  // Merged 3D Interior Crew Chief & Door Gunner Silhouettes + Olive Gear Crate (0 extra DC!)
+  const COL_CREW_SUIT = 0x4b563c;
+  const COL_CREW_GEAR = 0x2c3328;
+  const COL_HELMET = 0x232823;
+  const COL_CRATE_OD = 0x46513a;
+  hullParts.push(
+    // Olive tactical ordnance / medevac equipment crate strapped aft in open bay
+    makeChamferedBox(0.56, 0.40, 0.44, 0.02, 1, -0.46, 1.66, -1.12, 0, 0.14, 0, COL_CRATE_OD),
+    makeBox(0.58, 0.04, 0.06, -0.46, 1.86, -1.12, 0, 0.14, 0, COL_DARK_METAL),
+    // Crew Chief seated/crouched near port-center bay (-0.34, y=1.45, z=-0.62) looking outward
+    makeCyl(0.15, 0.18, 0.48, 10, -0.34, 1.94, -0.62, 0.08, 0, -0.1, COL_CREW_SUIT),
+    makeChamferedBox(0.32, 0.34, 0.22, 0.03, 1, -0.34, 1.96, -0.62, 0.08, 0, 0, COL_CREW_GEAR),
+    makeCyl(0.06, 0.055, 0.36, 8, -0.24, 1.62, -0.54, 0.55, 0, 0, COL_CREW_SUIT),
+    makeCyl(0.06, 0.055, 0.36, 8, -0.44, 1.62, -0.58, 0.55, 0, 0, COL_CREW_SUIT),
+    xformPart(new THREE.SphereGeometry(0.125, 12, 10), -0.32, 2.30, -0.60, 0, 0, 0, COL_HELMET),
+    makeBox(0.15, 0.09, 0.08, -0.22, 2.29, -0.60, 0, 0, 0, COL_INTAKE),
+    // Door Gunner crouched/leaning by starboard open bay (+0.72, y=1.45, z=+0.12) on M240 pintle bar
+    makeCyl(0.14, 0.17, 0.52, 10, 0.68, 2.02, 0.14, 0.12, 0, 0.14, COL_CREW_SUIT),
+    makeChamferedBox(0.31, 0.34, 0.22, 0.03, 1, 0.68, 2.04, 0.14, 0.12, 0, 0.12, COL_CREW_GEAR),
+    makeCyl(0.055, 0.05, 0.44, 8, 0.62, 1.66, 0.22, 0.15, 0, 0.05, COL_CREW_SUIT),
+    makeCyl(0.055, 0.05, 0.44, 8, 0.74, 1.66, 0.06, -0.15, 0, 0.05, COL_CREW_SUIT),
+    xformPart(new THREE.SphereGeometry(0.125, 12, 10), 0.72, 2.38, 0.16, 0, 0, 0, COL_HELMET),
+    makeBox(0.15, 0.09, 0.08, 0.82, 2.37, 0.16, 0, 0, 0, COL_INTAKE),
+    // Door gunner pintle mount & M240 barrel silhouette
+    makeCyl(0.028, 0.032, 0.56, 8, 1.06, 1.72, 0.28, 0, 0, 0, COL_DARK_METAL),
+    makeBox(0.46, 0.09, 0.09, 1.08, 2.02, 0.28, 0, -0.18, 0, COL_INTAKE),
+    makeCyl(0.018, 0.022, 0.52, 8, 1.38, 2.03, 0.24, 0, 0, Math.PI / 2, COL_DARK_METAL)
+  );
+
   // Slid-back external armored troop sliding doors parked AFT along fuselage flanks + tubular guide rails
   for (const sx of [-1, 1]) {
     hullParts.push(
@@ -2201,25 +2750,23 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
       // Recessed tinted troop-door window
       makeBox(0.05, 0.46, 0.72, sx * 1.44, 2.26, -2.62, 0, 0, 0, COL_COCKPIT),
       // Upper & lower external sliding door rail tracks spanning open bay + aft park zone
-      makeCyl(0.032, 0.032, 4.9, 8, sx * 1.38, 2.74, -1.4, Math.PI / 2, 0, 0, COL_DARK_METAL),
-      makeCyl(0.032, 0.032, 4.9, 8, sx * 1.38, 1.44, -1.4, Math.PI / 2, 0, 0, COL_DARK_METAL),
+      makeCyl(0.032, 0.032, 4.9, 12, sx * 1.38, 2.74, -1.4, Math.PI / 2, 0, 0, COL_DARK_METAL),
+      makeCyl(0.032, 0.032, 4.9, 12, sx * 1.38, 1.44, -1.4, Math.PI / 2, 0, 0, COL_DARK_METAL),
       // Livery unit accent stripe along lower fuselage side sill
       makeBox(0.05, 0.14, 2.75, sx * 1.34, 1.24, -0.35, 0, 0, 0, accentColorHex)
     );
   }
 
-  // Warm amber interior cabin ceiling light bars + floor doorway threshold light strips (emissive!)
+  // Localized subtle warm amber interior cabin dome fixture + cockpit MFD + strobe/nav lenses (ZERO flat orange bars!)
   emissiveParts.push(
-    makeBox(0.11, 0.045, 2.15, -0.62, 2.725, -0.35, 0, 0, 0, 0xffb858),
-    makeBox(0.11, 0.045, 2.15, 0.62, 2.725, -0.35, 0, 0, 0, 0xffb858),
-    makeBox(0.07, 0.025, 2.32, -1.21, 1.462, -0.35, 0, 0, 0, 0xff9230),
-    makeBox(0.07, 0.025, 2.32, 1.21, 1.462, -0.35, 0, 0, 0, 0xff9230),
+    xformPart(new THREE.SphereGeometry(0.12, 12, 8), 0.15, 2.71, -0.35, 0, 0, 0, 0xd9862c),
+    makeBox(0.24, 0.04, 0.36, -0.58, 2.48, -1.62, 0, 0, 0, 0xc97b28),
     // Glowing cyan cockpit avionics MFD instrument console strip visible from front & cabin!
-    makeBox(1.15, 0.14, 0.16, 0, 1.88, 3.42, -0.32, 0, 0, 0x38e8ff),
+    makeBox(1.15, 0.12, 0.14, 0, 1.88, 3.42, -0.32, 0, 0, 0x38e8ff),
     // Strobe & wingtip nav emitter lenses (matched to map glowFlameInst coordinates!)
-    xformPart(new THREE.SphereGeometry(0.12, 10, 8), 0, 4.18, -10.2, 0, 0, 0, 0xff3828),
-    xformPart(new THREE.SphereGeometry(0.09, 10, 8), -2.45, 1.78, 1.0, 0, 0, 0, 0xff261c),
-    xformPart(new THREE.SphereGeometry(0.09, 10, 8), 2.45, 1.78, 1.0, 0, 0, 0, 0x22ff6a)
+    xformPart(new THREE.SphereGeometry(0.10, 10, 8), 0, 4.18, -10.2, 0, 0, 0, 0xff3828),
+    xformPart(new THREE.SphereGeometry(0.055, 10, 8), -2.45, 1.78, 1.0, 0, 0, 0, 0xff261c),
+    xformPart(new THREE.SphereGeometry(0.055, 10, 8), 2.45, 1.78, 1.0, 0, 0, 0, 0x22ff6a)
   );
 
   // =========================================================================
@@ -2238,7 +2785,7 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
       [1.06, 1.76]
     ],
     2.36,
-    0.14,
+    0.16,
     COL_HULL
   );
   // Narrower pointed radar radome tip fairing at very front (z = +5.1..+6.44)
@@ -2251,7 +2798,7 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
       [5.1, 1.68]
     ],
     1.52,
-    0.16,
+    0.18,
     COL_HULL_SHADE
   );
 
@@ -2267,7 +2814,7 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
         [1.08, 2.9]
       ],
       0.24,
-      0.025,
+      0.03,
       COL_HULL,
       sx * 1.06
     );
@@ -2312,12 +2859,12 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
     makeBox(0.66, 0.24, 0.08, -0.52, 1.26, 4.92, -0.55, 0.14, 0, COL_COCKPIT),
     makeBox(0.66, 0.24, 0.08, 0.52, 1.26, 4.92, -0.55, -0.14, 0, COL_COCKPIT),
     // Under-chin FLIR / searchlight gimbal turret + twin nose pitot tubes & compact wire-strike cutters
-    makeCyl(0.24, 0.26, 0.26, 14, 0, 0.86, 4.85, 0, 0, 0, COL_DARK_METAL),
-    xformPart(new THREE.SphereGeometry(0.23, 14, 10), 0, 0.72, 4.85, 0, 0, 0, COL_INTAKE),
+    makeCyl(0.24, 0.26, 0.26, 18, 0, 0.86, 4.85, 0, 0, 0, COL_DARK_METAL),
+    xformPart(new THREE.SphereGeometry(0.23, 18, 12), 0, 0.72, 4.85, 0, 0, 0, COL_INTAKE),
     makeBox(0.05, 0.28, 0.16, 0, 2.98, 2.66, -0.36, 0, 0, COL_DARK_METAL), // Upper wire-strike cutter
     makeBox(0.05, 0.28, 0.16, 0, 0.84, 4.1, 0.36, 0, 0, COL_DARK_METAL),   // Lower wire-strike cutter
-    makeCyl(0.025, 0.032, 0.65, 8, -0.78, 1.62, 5.55, Math.PI / 2, 0, 0, COL_DARK_METAL),
-    makeCyl(0.025, 0.032, 0.65, 8, 0.78, 1.62, 5.55, Math.PI / 2, 0, 0, COL_DARK_METAL)
+    makeCyl(0.025, 0.032, 0.65, 10, -0.78, 1.62, 5.55, Math.PI / 2, 0, 0, COL_DARK_METAL),
+    makeCyl(0.025, 0.032, 0.65, 10, 0.78, 1.62, 5.55, Math.PI / 2, 0, 0, COL_DARK_METAL)
   );
 
   // =========================================================================
@@ -2334,11 +2881,11 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
       [-2.1, 3.02]
     ],
     1.16,
-    0.08,
+    0.09,
     COL_HULL_SHADE
   );
 
-  // Sculpted 16-segment twin turbine engine pods with recessed intakes & canted HIRSS exhaust nozzles
+  // Sculpted 24-segment twin turbine engine pods with recessed intakes & canted HIRSS exhaust nozzles
   const nacelleProfile: THREE.Vector2[] = [
     new THREE.Vector2(0.01, -1.95),
     new THREE.Vector2(0.28, -1.95),
@@ -2352,15 +2899,15 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
     new THREE.Vector2(0.01, 1.72)
   ];
   for (const sx of [-1, 1]) {
-    const pod = new THREE.LatheGeometry(nacelleProfile, 16);
+    const pod = new THREE.LatheGeometry(nacelleProfile, 24);
     applyTriplanarUVs(pod, 0.3, 0.3);
     hullParts.push(
       xformPart(pod, sx * 0.92, 2.98, 0.05, Math.PI / 2, 0, 0, COL_HULL_SHADE),
       // Dark recessed circular air intake mouth
-      makeCyl(0.27, 0.27, 0.14, 14, sx * 0.92, 2.98, 1.92, Math.PI / 2, 0, 0, COL_INTAKE),
+      makeCyl(0.27, 0.27, 0.14, 20, sx * 0.92, 2.98, 1.92, Math.PI / 2, 0, 0, COL_INTAKE),
       // Angled outboard HIRSS infrared-suppressor exhaust duct + dark exhaust nozzle
       makeChamferedBox(0.52, 0.42, 0.95, 0.05, 1, sx * 1.18, 2.94, -1.78, 0, sx * 0.34, 0, COL_DARK_METAL),
-      makeCyl(0.18, 0.21, 0.38, 12, sx * 1.38, 2.92, -2.14, Math.PI / 2, sx * 0.42, 0, COL_INTAKE)
+      makeCyl(0.18, 0.21, 0.38, 18, sx * 1.38, 2.92, -2.14, Math.PI / 2, sx * 0.42, 0, COL_INTAKE)
     );
   }
 
@@ -2391,20 +2938,20 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
       [-4.45, 2.46]
     ],
     2.12,
-    0.16,
+    0.18,
     COL_HULL
   );
-  // Multi-stage tapered octagonal tail boom angling cleanly up toward tail rotor (z ∈ [-9.7..-4.1])
+  // Multi-stage smooth 20-segment cylindrical tail boom angling cleanly up toward tail rotor (z ∈ [-9.7..-4.1])
   hullParts.push(
-    makeCyl(0.56, 0.78, 3.1, 8, 0, 2.02, -5.5, Math.PI / 2 - 0.04, 0, Math.PI / 8, COL_HULL),
-    makeCyl(0.38, 0.56, 3.1, 8, 0, 2.16, -8.25, Math.PI / 2 - 0.04, 0, Math.PI / 8, COL_HULL),
+    makeCyl(0.56, 0.78, 3.1, 20, 0, 2.02, -5.5, Math.PI / 2 - 0.04, 0, 0, COL_HULL),
+    makeCyl(0.38, 0.56, 3.1, 20, 0, 2.16, -8.25, Math.PI / 2 - 0.04, 0, 0, COL_HULL),
     // Upper tail-rotor drive-shaft spine fairing & dorsal VHF antenna
-    makeChamferedBox(0.32, 0.26, 5.4, 0.04, 1, 0, 2.58, -6.7, -0.04, 0, 0, COL_HULL_SHADE),
+    makeChamferedBox(0.32, 0.26, 5.4, 0.04, 2, 0, 2.58, -6.7, -0.04, 0, 0, COL_HULL_SHADE),
     makeBox(0.06, 0.32, 0.14, 0, 2.82, -6.1, 0, 0, 0, COL_DARK_METAL),
     makeBox(0.06, 0.32, 0.14, 0, 2.84, -7.6, 0, 0, 0, COL_DARK_METAL),
-    makeCyl(0.025, 0.025, 1.65, 8, 0, 2.94, -6.85, Math.PI / 2, 0, 0, COL_DARK_METAL),
+    makeCyl(0.025, 0.025, 1.65, 10, 0, 2.94, -6.85, Math.PI / 2, 0, 0, COL_DARK_METAL),
     // Livery tail-boom identification band
-    makeCyl(0.52, 0.54, 0.42, 8, 0, 2.1, -6.8, Math.PI / 2 - 0.04, 0, Math.PI / 8, accentColorHex)
+    makeCyl(0.52, 0.54, 0.42, 20, 0, 2.1, -6.8, Math.PI / 2 - 0.04, 0, 0, accentColorHex)
   );
 
   // Iconic swept-back Black Hawk vertical tail fin pylon (reaches y = 4.16 at z = -10.2)
@@ -2423,7 +2970,7 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
   );
   // Canted tail-rotor gearbox fairing pod on starboard/port fin flank
   hullParts.push(
-    makeCyl(0.24, 0.3, 0.42, 12, 0.24, 3.32, -10.0, 0, 0, Math.PI / 2 - 0.22, COL_DARK_METAL)
+    makeCyl(0.24, 0.3, 0.42, 16, 0.24, 3.32, -10.0, 0, 0, Math.PI / 2 - 0.22, COL_DARK_METAL)
   );
 
   // Low-mounted wide horizontal stabilator (swept airfoil stabilizer at y = 1.88, z = -9.7)
@@ -2440,20 +2987,20 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
     hullParts.push(
       // Upper heavy sponson strut arm + exact point-to-point oleo shock & aft drag brace (ZERO dangling ends!)
       makeChamferedBox(0.22, 0.22, 0.72, 0.03, 1, sx * 1.24, 1.12, 1.38, 0, 0, sx * -0.45, COL_HULL_SHADE),
-      makeStrut(sx * 1.24, 1.12, 1.38, sx * 1.56, 0.56, 1.38, 0.085, 0.075, 12, COL_DARK_METAL),
-      makeStrut(sx * 1.52, 0.64, 1.38, sx * 1.66, 0.44, 1.38, 0.055, 0.055, 10, COL_HUB),
-      makeStrut(sx * 1.18, 1.06, 0.9, sx * 1.58, 0.48, 1.36, 0.045, 0.045, 8, COL_DARK_METAL),
-      // Smooth 20-segment beveled aircraft tire (r = 0.44 at y = 0.44 -> bottom flush at y = 0.0!) + rim hub
-      makeCyl(0.44, 0.44, 0.32, 20, sx * 1.68, 0.44, 1.38, 0, 0, Math.PI / 2, COL_TIRE),
-      makeCyl(0.40, 0.40, 0.38, 20, sx * 1.68, 0.44, 1.38, 0, 0, Math.PI / 2, COL_TIRE),
-      makeCyl(0.22, 0.22, 0.4, 16, sx * 1.68, 0.44, 1.38, 0, 0, Math.PI / 2, COL_HUB)
+      makeStrut(sx * 1.24, 1.12, 1.38, sx * 1.56, 0.56, 1.38, 0.085, 0.075, 14, COL_DARK_METAL),
+      makeStrut(sx * 1.52, 0.64, 1.38, sx * 1.66, 0.44, 1.38, 0.055, 0.055, 12, COL_HUB),
+      makeStrut(sx * 1.18, 1.06, 0.9, sx * 1.58, 0.48, 1.36, 0.045, 0.045, 10, COL_DARK_METAL),
+      // Smooth 24-segment beveled aircraft tire (r = 0.44 at y = 0.44 -> bottom flush at y = 0.0!) + rim hub
+      makeCyl(0.44, 0.44, 0.32, 24, sx * 1.68, 0.44, 1.38, 0, 0, Math.PI / 2, COL_TIRE),
+      makeCyl(0.40, 0.40, 0.38, 24, sx * 1.68, 0.44, 1.38, 0, 0, Math.PI / 2, COL_TIRE),
+      makeCyl(0.22, 0.22, 0.4, 20, sx * 1.68, 0.44, 1.38, 0, 0, Math.PI / 2, COL_HUB)
     );
   }
-  // Aft tailwheel strut & 16-segment rubber tailwheel (bottom at y = 0.03)
+  // Aft tailwheel strut & 20-segment rubber tailwheel (bottom at y = 0.03)
   hullParts.push(
-    makeStrut(0, 1.82, -8.32, 0, 0.28, -8.68, 0.065, 0.055, 10, COL_DARK_METAL),
-    makeCyl(0.23, 0.23, 0.18, 16, 0, 0.26, -8.68, 0, 0, Math.PI / 2, COL_TIRE),
-    makeCyl(0.11, 0.11, 0.21, 12, 0, 0.26, -8.68, 0, 0, Math.PI / 2, COL_HUB)
+    makeStrut(0, 1.82, -8.32, 0, 0.28, -8.68, 0.065, 0.055, 12, COL_DARK_METAL),
+    makeCyl(0.23, 0.23, 0.18, 20, 0, 0.26, -8.68, 0, 0, Math.PI / 2, COL_TIRE),
+    makeCyl(0.11, 0.11, 0.21, 16, 0, 0.26, -8.68, 0, 0, Math.PI / 2, COL_HUB)
   );
 
   // Merge complete hollow UH-60 hull into 1 draw call (DC #1)
@@ -2463,10 +3010,12 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
   hull.receiveShadow = true;
   g.add(hull);
 
-  // Merge interior cabin warm amber strips + cockpit MFD glow + strobe/nav lenses (DC #2)
+  // Merge localized warm amber dome glow + cockpit MFD + strobe/nav lenses (DC #2)
   const emissiveMat = trackMat(
     new THREE.MeshBasicMaterial({
       vertexColors: true,
+      transparent: true,
+      opacity: 0.84,
       toneMapped: false
     })
   );
@@ -2480,14 +3029,14 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
   const strobeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 1.0 }));
 
   // =========================================================================
-  // 7. SCULPTED 4-BLADE MAIN ROTOR (DC #3) & CANTED 4-BLADE TAIL ROTOR (DC #4)
+  // 7. SCULPTED 4-BLADE MAIN ROTOR + MOTION-BLUR DISC (DC #3-4) & TAIL ROTOR (DC #5)
   // =========================================================================
   const bladeMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
-      roughness: 0.62,
-      metalness: 0.42
+      roughness: 0.42,
+      metalness: 0.38
     })
   );
 
@@ -2507,13 +3056,12 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
     const ang = (b * Math.PI) / 2;
     const ca = Math.cos(ang);
     const sa = Math.sin(ang);
-    // Blade root cuff grip + long tapered composite airfoil blade + swept yellow warning tip!
+    // Slimmer composite airfoil blade so the wide motion-blur disc dominates during flight
     mainRotorParts.push(
-      makeChamferedBox(0.95, 0.11, 0.26, 0.02, 1, ca * 0.72, 0.04, sa * 0.72, 0, -ang, 0, COL_ROTOR_HUB),
-      makeChamferedBox(5.15, 0.065, 0.42, 0.015, 1, ca * 3.72, 0.04, sa * 3.72, 0.08, -ang, 0, COL_ROTOR_DARK),
-      // High-visibility yellow safety band near blade tip + swept composite tip cap
-      makeChamferedBox(0.48, 0.066, 0.38, 0.012, 1, ca * 6.5, 0.04, sa * 6.5, 0.08, -ang, 0, COL_TIP_WARN),
-      makeChamferedBox(0.44, 0.058, 0.32, 0.012, 1, ca * 6.9, 0.04, sa * 6.9, 0.08, -ang - 0.16, 0, COL_ROTOR_DARK)
+      makeChamferedBox(0.92, 0.10, 0.22, 0.02, 1, ca * 0.72, 0.04, sa * 0.72, 0, -ang, 0, COL_ROTOR_HUB),
+      makeChamferedBox(5.15, 0.055, 0.28, 0.014, 1, ca * 3.72, 0.04, sa * 3.72, 0.08, -ang, 0, COL_ROTOR_DARK),
+      makeChamferedBox(0.46, 0.058, 0.26, 0.012, 1, ca * 6.5, 0.04, sa * 6.5, 0.08, -ang, 0, COL_TIP_WARN),
+      makeChamferedBox(0.42, 0.052, 0.22, 0.012, 1, ca * 6.9, 0.04, sa * 6.9, 0.08, -ang - 0.16, 0, COL_ROTOR_DARK)
     );
   }
   const mainRotor = new THREE.Mesh(
@@ -2521,6 +3069,27 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
     bladeMat
   );
   mainRotor.position.set(0, 3.42, 0.4);
+
+  // Wide translucent radial motion-blurred main rotor disc spinning cleanly with mainRotor (+1 DC when visible)
+  const blurTexRaw = createRotorBlurDiscTexture();
+  const blurTex = trackTex ? trackTex(blurTexRaw) : blurTexRaw;
+  const blurDiscGeom = trackGeom(new THREE.CircleGeometry(7.2, 48));
+  blurDiscGeom.rotateX(-Math.PI / 2);
+  const blurDiscMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: blurTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.86,
+      depthWrite: false,
+      roughness: 0.26,
+      metalness: 0.12,
+      side: THREE.DoubleSide
+    })
+  );
+  const rotorBlurDisc = new THREE.Mesh(blurDiscGeom, blurDiscMat);
+  rotorBlurDisc.position.y = 0.045;
+  mainRotor.add(rotorBlurDisc);
   g.add(mainRotor);
 
   const tailRotorParts: THREE.BufferGeometry[] = [
@@ -2543,13 +3112,17 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
   g.add(tailRotor);
 
   // =========================================================================
-  // 8. SOFT-FRESNEL VOLUMETRIC SEARCHLIGHT CONE (DC #5)
+  // 8. DUAL-LAYER SOFT-FRESNEL VOLUMETRIC XENON SEARCHLIGHT CONE (DC #6)
   // =========================================================================
-  const spotGeom = trackGeom(new THREE.CylinderGeometry(0.42, 6.2, 24, 20, 1, true));
-  spotGeom.translate(0, -12, 0);
-  const spotMat = trackMat(createVolumetricBeamMaterial(0xd8f0ff, 0.28, useNodeMaterials));
+  const outerSpotGeom = new THREE.CylinderGeometry(0.16, 2.55, 8.5, 24, 1, true);
+  outerSpotGeom.translate(0, -4.25, 0);
+  const innerSpotGeom = new THREE.CylinderGeometry(0.08, 1.05, 7.6, 20, 1, true);
+  innerSpotGeom.translate(0, -3.8, 0);
+  const spotGeom = trackGeom(mergePropParts([outerSpotGeom, innerSpotGeom], { vertexColors: false, ensureUv1: false }));
+  const spotMat = trackMat(createVolumetricBeamMaterial(0xdcf0ff, 0.21, useNodeMaterials));
   const spotlightCone = new THREE.Mesh(spotGeom, spotMat);
-  spotlightCone.position.set(0, 0.62, 4.85);
+  spotlightCone.position.set(0, 0.64, 4.88);
+  spotlightCone.rotation.x = -0.36;
   g.add(spotlightCone);
 
   return { group: g, mainRotor, tailRotor, spotlightCone, strobeMat };

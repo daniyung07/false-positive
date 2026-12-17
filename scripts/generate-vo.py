@@ -78,13 +78,14 @@ MASTER_CHAINS: dict[str, str] = {
     ),
 }
 
-# 10-Actor Verified Voice Cast
+# 11-Actor Verified Voice Cast (6 playable survivors + Voss, Pilot, Warden, Aegis, Dual Purge)
 ACTORS: dict[str, tuple[str, str]] = {
     "marcus": ("en-US-EricNeural", "hero_grit"),
     "elena": ("en-GB-SoniaNeural", "hero_grit"),
     "leo": ("en-ZA-LukeNeural", "stealth_cold"),
     "talia": ("en-US-AvaMultilingualNeural", "hero_grit"),
     "jax": ("en-NG-AbeoNeural", "warden_armor"),
+    "clara": ("en-CA-ClaraNeural", "hero_grit"),
     "voss": ("en-GB-RyanNeural", "radio_urgent"),
     "pilot": ("en-US-BrianMultilingualNeural", "radio_urgent"),
     "warden": ("en-US-ChristopherNeural", "warden_armor"),
@@ -127,6 +128,11 @@ CLIP_SPECS: dict[str, tuple[str, list[dict[str, Any]]]] = {
         b("The whole pad's blowing—don't stop running!", "+22%", "+6Hz", "+18%", 0.10),
         b("I'm banking low, cargo ramp's open—", "+18%", "+3Hz", "+16%", 0.08),
         b("Jump! Jump now—I got you!", "+22%", "+10Hz", "+28%"),
+    ]),
+    "cutscene_rescue_clara": ("clara", [
+        b("Thanks for cracking Car-Zero-Seven!", "+16%", "+4Hz", "+20%", 0.10),
+        b("Vance sealed the cure registry inside Sektor-Nine—", "+14%", "+2Hz", "+18%", 0.10),
+        b("I'll meet you at the foundry!", "+18%", "+6Hz", "+24%"),
     ]),
 
     # =========================================================================
@@ -203,9 +209,24 @@ CLIP_SPECS: dict[str, tuple[str, list[dict[str, Any]]]] = {
         b("Fuel drums, steel catwalks, and Vance on the pad...", "+4%", "-4Hz", "+12%", 0.14),
         b("Let's rip those jammers down loud!", "+18%", "+4Hz", "+26%"),
     ]),
+    "clara_ch1": ("clara", [
+        b("These ward manifests are doctored—our antibodies aren't necrosis!", "+6%", "+2Hz", "+10%", 0.14),
+        b("Crack the Nurse Console, grab the truth—", "+14%", "+6Hz", "+18%", 0.10),
+        b("and burn straight out of Ward Five!", "+18%", "+8Hz", "+24%"),
+    ]),
+    "clara_ch2": ("clara", [
+        b("Armored railcars, locked towers, and Voss's encrypted drive in the depot...", "+4%", "+0Hz", "+10%", 0.14),
+        b("Fry their scanner relay—", "+14%", "+6Hz", "+18%", 0.10),
+        b("we're pulling that rail manifest alive!", "+18%", "+8Hz", "+24%"),
+    ]),
+    "clara_ch3": ("clara", [
+        b("Sektor-Nine's cold-vault holds Catalyst Formula Zero-One...", "+2%", "+0Hz", "+10%", 0.14),
+        b("Smash both catwalk jammers—", "+14%", "+6Hz", "+18%", 0.10),
+        b("and settle Directive Nine with Vance!", "+18%", "+8Hz", "+26%"),
+    ]),
 
     # =========================================================================
-    # 2. 5 Survivor Personal Stakes Mid-Mission Monologues
+    # 2. 6 Survivor Personal Stakes Mid-Mission Monologues
     # =========================================================================
     "marcus_stake": ("marcus", [
         b("My own Aegis squad's got kill orders on my tag.", "-4%", "-8Hz", "+4%", 0.16),
@@ -227,9 +248,13 @@ CLIP_SPECS: dict[str, tuple[str, list[dict[str, Any]]]] = {
         b("Solo breach! Eyes on those Purge perches—", "+12%", "+0Hz", "+16%", 0.12),
         b("toss a flare under their sandbags and watch the fireworks!", "+18%", "+4Hz", "+24%"),
     ]),
+    "clara_stake": ("clara", [
+        b("Vance incinerated the clinical registry to bury Formula Zero-One.", "-4%", "-2Hz", "+8%", 0.14),
+        b("Triage stims primed—crowbar up, keep breathing!", "+16%", "+6Hz", "+22%"),
+    ]),
 
     # =========================================================================
-    # 3. 20 Dynamic Survivor Combat Callouts (Punchy 1.2-2.2s L4D/CoD energy)
+    # 3. 24 Dynamic Survivor Combat Callouts (Punchy 1.2-2.2s L4D/CoD energy)
     # =========================================================================
     "marcus_killstreak": ("marcus", [
         b("Five down!", "+18%", "+2Hz", "+24%", 0.08),
@@ -316,8 +341,25 @@ CLIP_SPECS: dict[str, tuple[str, list[dict[str, Any]]]] = {
         b("charge!", "+20%", "+4Hz", "+28%"),
     ]),
 
+    "clara_killstreak": ("clara", [
+        b("Five cleared!", "+16%", "+4Hz", "+22%", 0.08),
+        b("Stay surgical!", "+18%", "+8Hz", "+24%"),
+    ]),
+    "clara_boss": ("clara", [
+        b("Vance! Specimen-Zero—", "+14%", "+2Hz", "+22%", 0.09),
+        b("your false positive stops here!", "+18%", "+8Hz", "+26%"),
+    ]),
+    "clara_lowhp": ("clara", [
+        b("Vitals dropping—", "+18%", "+4Hz", "+22%", 0.08),
+        b("priming Catalyst triage!", "+20%", "+8Hz", "+24%"),
+    ]),
+    "clara_breach": ("clara", [
+        b("Gate unlocked!", "+16%", "+4Hz", "+22%", 0.08),
+        b("Keep moving—don't drop the sample!", "+20%", "+8Hz", "+24%"),
+    ]),
+
     # =========================================================================
-    # 4. 6 Dr. Voss Whistleblower Logs + 3 Voss Story Radio Beats
+    # 4. 6 Dr. Voss Whistleblower Logs + 5 Voss Story Radio Beats
     # =========================================================================
     "voss_log1": ("voss", [
         b("Log one—Kestrel Command knows immunity is real!", "+16%", "+6Hz", "+16%", 0.12),
@@ -355,6 +397,14 @@ CLIP_SPECS: dict[str, tuple[str, list[dict[str, Any]]]] = {
     "voss_ch3": ("voss", [
         b("Carrier wave locked!", "+18%", "+8Hz", "+20%", 0.10),
         b("Hold that helipad thirty-five seconds—my ledger's flooding every open band!", "+20%", "+10Hz", "+26%"),
+    ]),
+    "voss_vault_open": ("voss", [
+        b("Both jammers are slag—the Cold-Vault Safe in South Security is unlocked!", "+18%", "+6Hz", "+18%", 0.12),
+        b("Crack that vault and grab Catalyst Formula Zero-One before Evac-Zero-Nine drops!", "+22%", "+10Hz", "+24%"),
+    ]),
+    "voss_fp01_secured": ("voss", [
+        b("Formula Zero-One is in your hands—humanity's real cure!", "+18%", "+6Hz", "+20%", 0.12),
+        b("Sprint to the East Crane Helipad and light that extraction flare—now!", "+22%", "+10Hz", "+26%"),
     ]),
 
     # =========================================================================
@@ -773,6 +823,9 @@ def main() -> None:
         "leo_ch1",
         "talia_ch1",
         "jax_ch1",
+        "clara_ch1",
+        "voss_vault_open",
+        "voss_fp01_secured",
         "pilot_inbound",
         "warden_hijack_w5",
         "aegis_ch1",

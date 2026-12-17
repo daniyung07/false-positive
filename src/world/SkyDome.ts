@@ -697,16 +697,16 @@ export class QuarantineAtmosphere {
       this.rainPositions[idx] = rx;
       this.rainPositions[idx + 1] = ry;
       this.rainPositions[idx + 2] = rz;
-      this.rainPositions[idx + 3] = rx - 0.14;
-      this.rainPositions[idx + 4] = ry - 0.95;
-      this.rainPositions[idx + 5] = rz - 0.08;
+      this.rainPositions[idx + 3] = rx - 0.032;
+      this.rainPositions[idx + 4] = ry - 0.21;
+      this.rainPositions[idx + 5] = rz - 0.016;
     }
     const rainGeom = new THREE.BufferGeometry();
     rainGeom.setAttribute('position', new THREE.BufferAttribute(this.rainPositions, 3));
     this.rainMat = new THREE.LineBasicMaterial({
       color: 0x9ec0de,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.24,
       depthWrite: false
     });
     this.rainLines = new THREE.LineSegments(rainGeom, this.rainMat);
@@ -738,7 +738,7 @@ export class QuarantineAtmosphere {
 
   public setRainEnabled(enabled: boolean): void {
     this.rainEnabled = enabled;
-    this.rainLines.visible = this.nightMode && this.rainEnabled;
+    this.rainLines.visible = this.rainEnabled;
   }
 
   public setNightMode(night: boolean, baseSunIntensity?: number): void {
@@ -753,7 +753,8 @@ export class QuarantineAtmosphere {
     this.uSkyLightning.value = 0.0;
 
     this.skylineMat.color.setHex(night ? 0x647892 : 0xa0acb6);
-    this.rainLines.visible = night && this.rainEnabled;
+    this.rainMat.opacity = night ? 0.28 : 0.16;
+    this.rainLines.visible = this.rainEnabled;
     this.lightningFlash = 0;
   }
 
@@ -775,7 +776,7 @@ export class QuarantineAtmosphere {
     const strobe = Math.sin(timeSec * 3.4) > 0.55 ? 1.0 : 0.25;
     this.beaconMat.color.setRGB(strobe, 0.08 * strobe, 0.06 * strobe);
 
-    // Night storm rain & occasional dramatic distant thundercloud lightning
+    // Night storm lightning flash modulation
     if (this.nightMode) {
       this.nextLightningTimer -= dt;
       if (this.nextLightningTimer <= 0) {
@@ -796,40 +797,40 @@ export class QuarantineAtmosphere {
         // Add lightning flash delta on top of configured base night sun intensity (never clobbers RendererManager!)
         sunLight.intensity = this.baseSunIntensity + this.lightningFlash * 2.4;
       }
-
-      // Advance rain streaks wrapped around the player/camera box
-      if (this.rainLines.visible) {
-        const fall = dt * 23.0;
-        const windX = -dt * 3.4;
-        const windZ = -dt * 1.8;
-        const cx = cameraPos.x;
-        const cz = cameraPos.z;
-        const pos = this.rainPositions;
-        for (let i = 0; i < this.rainCount; i++) {
-          const idx = i * 6;
-          let x = pos[idx] + windX;
-          let y = pos[idx + 1] - fall;
-          let z = pos[idx + 2] + windZ;
-          if (y < 0.2) {
-            y += 19.5;
-            x = cx + (Math.random() - 0.5) * 42;
-            z = cz + (Math.random() - 0.5) * 42;
-          }
-          if (Math.abs(x - cx) > 24) x = cx + (Math.random() - 0.5) * 42;
-          if (Math.abs(z - cz) > 24) z = cz + (Math.random() - 0.5) * 42;
-
-          pos[idx] = x;
-          pos[idx + 1] = y;
-          pos[idx + 2] = z;
-          pos[idx + 3] = x - 0.14;
-          pos[idx + 4] = y - 0.92;
-          pos[idx + 5] = z - 0.07;
-        }
-        (this.rainLines.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-      }
     } else {
       this.glSkyUniforms.uLightningFlash.value = 0.0;
       this.uSkyLightning.value = 0.0;
+    }
+
+    // Advance rain streaks wrapped around the player/camera box whenever enabled (day overcast or night storm)
+    if (this.rainLines.visible) {
+      const fall = dt * 23.0;
+      const windX = -dt * 3.4;
+      const windZ = -dt * 1.8;
+      const cx = cameraPos.x;
+      const cz = cameraPos.z;
+      const pos = this.rainPositions;
+      for (let i = 0; i < this.rainCount; i++) {
+        const idx = i * 6;
+        let x = pos[idx] + windX;
+        let y = pos[idx + 1] - fall;
+        let z = pos[idx + 2] + windZ;
+        if (y < 0.2) {
+          y += 19.5;
+          x = cx + (Math.random() - 0.5) * 42;
+          z = cz + (Math.random() - 0.5) * 42;
+        }
+        if (Math.abs(x - cx) > 24) x = cx + (Math.random() - 0.5) * 42;
+        if (Math.abs(z - cz) > 24) z = cz + (Math.random() - 0.5) * 42;
+
+        pos[idx] = x;
+        pos[idx + 1] = y;
+        pos[idx + 2] = z;
+        pos[idx + 3] = x - 0.032;
+        pos[idx + 4] = y - 0.21;
+        pos[idx + 5] = z - 0.016;
+      }
+      (this.rainLines.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     }
   }
 

@@ -158,46 +158,100 @@ function createAcidPoolTexture(): THREE.CanvasTexture {
 
 function createScorchDecalTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 64;
+  c.width = 128;
+  c.height = 128;
   const ctx = c.getContext('2d')!;
-  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 28);
-  g.addColorStop(0.0, 'rgba(8, 8, 8, 0.96)');
-  g.addColorStop(0.35, 'rgba(20, 18, 16, 0.82)');
-  g.addColorStop(0.7, 'rgba(42, 38, 34, 0.35)');
-  g.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
+  // Outer soot halo
+  const soot = ctx.createRadialGradient(64, 64, 14, 64, 64, 58);
+  soot.addColorStop(0.0, 'rgba(18, 16, 15, 0.78)');
+  soot.addColorStop(0.45, 'rgba(34, 31, 28, 0.42)');
+  soot.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+  ctx.fillStyle = soot;
+  ctx.fillRect(0, 0, 128, 128);
+
+  // Pale chipped concrete / plaster spall rim around crater
+  ctx.strokeStyle = 'rgba(155, 148, 138, 0.62)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let i = 0; i <= 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const r = 18 + Math.sin(i * 3.7) * 5 + Math.cos(i * 5.3) * 3;
+    const x = 64 + Math.cos(a) * r;
+    const y = 64 + Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+
+  // Radial fracture cracks
+  ctx.strokeStyle = 'rgba(12, 11, 10, 0.72)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.25;
+    ctx.beginPath();
+    ctx.moveTo(64 + Math.cos(a) * 10, 64 + Math.sin(a) * 10);
+    ctx.lineTo(64 + Math.cos(a + 0.08) * 34, 64 + Math.sin(a + 0.08) * 34);
+    ctx.stroke();
+  }
+
+  // Deep bullet entry core
+  const core = ctx.createRadialGradient(64, 64, 1, 64, 64, 17);
+  core.addColorStop(0.0, 'rgba(5, 5, 5, 0.98)');
+  core.addColorStop(0.55, 'rgba(14, 12, 11, 0.94)');
+  core.addColorStop(1.0, 'rgba(28, 25, 22, 0.0)');
+  ctx.fillStyle = core;
+  ctx.beginPath();
+  ctx.arc(64, 64, 18, 0, Math.PI * 2);
+  ctx.fill();
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
+/**
+ * Feathered organic multi-lobe volumetric muzzle-blast gas plume (replaces flat 2D starburst cutout!).
+ * Designed to map cleanly onto a 3-plane crossed volumetric flash geometry.
+ */
 function createWorldMuzzleTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 96;
-  c.height = 96;
+  c.width = 128;
+  c.height = 128;
   const ctx = c.getContext('2d')!;
-  const g = ctx.createRadialGradient(48, 48, 2, 48, 48, 44);
-  g.addColorStop(0.0, 'rgba(255,255,240,1)');
-  g.addColorStop(0.28, 'rgba(255,205,95,0.9)');
-  g.addColorStop(0.65, 'rgba(255,105,25,0.38)');
-  g.addColorStop(1.0, 'rgba(255,50,10,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 96, 96);
-  ctx.save();
-  ctx.translate(48, 48);
-  for (let i = 0; i < 6; i++) {
-    ctx.rotate(Math.PI / 3);
-    ctx.fillStyle = 'rgba(255,235,165,0.8)';
+  ctx.clearRect(0, 0, 128, 128);
+
+  // Soft outer orange-amber thermal gas halo
+  const halo = ctx.createRadialGradient(64, 64, 4, 64, 64, 60);
+  halo.addColorStop(0.0, 'rgba(255, 250, 225, 0.95)');
+  halo.addColorStop(0.24, 'rgba(255, 198, 92, 0.82)');
+  halo.addColorStop(0.55, 'rgba(235, 108, 26, 0.34)');
+  halo.addColorStop(1.0, 'rgba(180, 42, 8, 0.0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, 128, 128);
+
+  // Organic asymmetric burning-gas cloud lobes (feathered gradients — zero cartoon triangle spikes!)
+  const lobes: Array<[number, number, number, number]> = [
+    [64, 64, 24, 1.0],
+    [82, 60, 22, 0.76],
+    [46, 66, 20, 0.72],
+    [66, 44, 18, 0.68],
+    [62, 84, 17, 0.64],
+    [76, 48, 14, 0.52],
+    [52, 80, 14, 0.48]
+  ];
+  for (let i = 0; i < lobes.length; i++) {
+    const [lx, ly, lr, alpha] = lobes[i];
+    const lg = ctx.createRadialGradient(lx, ly, 1, lx, ly, lr);
+    lg.addColorStop(0.0, `rgba(255, 252, 232, ${(0.92 * alpha).toFixed(2)})`);
+    lg.addColorStop(0.42, `rgba(255, 192, 82, ${(0.58 * alpha).toFixed(2)})`);
+    lg.addColorStop(1.0, 'rgba(230, 88, 18, 0.0)');
+    ctx.fillStyle = lg;
     ctx.beginPath();
-    ctx.moveTo(-5, 0);
-    ctx.lineTo(0, -44);
-    ctx.lineTo(5, 0);
-    ctx.closePath();
+    ctx.arc(lx, ly, lr, 0, Math.PI * 2);
     ctx.fill();
   }
-  ctx.restore();
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -304,6 +358,25 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   ctx.arc(32, 32, 30, 0, Math.PI * 2);
   ctx.fill();
 
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createDustMoteTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 32;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, 32, 32);
+  const g = ctx.createRadialGradient(16, 16, 1, 16, 16, 14);
+  g.addColorStop(0.0, 'rgba(215, 224, 232, 0.85)');
+  g.addColorStop(0.45, 'rgba(195, 206, 218, 0.35)');
+  g.addColorStop(1.0, 'rgba(180, 192, 205, 0.0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(16, 16, 14, 0, Math.PI * 2);
+  ctx.fill();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -469,14 +542,43 @@ export class VFXPool {
       this.shellsMesh.setMatrixAt(i, this._zeroMatrix);
     }
 
-    // 4. World-Space Star Muzzle Flashes for TPP & Purge Corps rifles (16 instances)
-    const flashGeom = new THREE.PlaneGeometry(0.55, 0.55);
+    // 4. World-Space 3-Plane Crossed Volumetric Muzzle Flashes for TPP & Purge Corps rifles (16 instances, 1 DC!)
+    const flashPlaneA = new THREE.PlaneGeometry(0.56, 0.56);
+    const flashPlaneB = new THREE.PlaneGeometry(0.52, 0.64);
+    flashPlaneB.rotateY(Math.PI * 0.34);
+    const flashPlaneC = new THREE.PlaneGeometry(0.52, 0.64);
+    flashPlaneC.rotateY(-Math.PI * 0.34);
+    flashPlaneC.rotateX(Math.PI * 0.28);
+    const flashGeom = new THREE.BufferGeometry();
+    const parts = [flashPlaneA, flashPlaneB, flashPlaneC];
+    const posArr: number[] = [];
+    const uvArr: number[] = [];
+    const idxArr: number[] = [];
+    let vertBase = 0;
+    for (let p = 0; p < parts.length; p++) {
+      const g = parts[p];
+      const pa = g.attributes.position;
+      const ua = g.attributes.uv;
+      for (let v = 0; v < pa.count; v++) {
+        posArr.push(pa.getX(v), pa.getY(v), pa.getZ(v));
+        uvArr.push(ua.getX(v), ua.getY(v));
+      }
+      const gi = g.index;
+      if (gi) {
+        for (let k = 0; k < gi.count; k++) idxArr.push(gi.getX(k) + vertBase);
+      }
+      vertBase += pa.count;
+      g.dispose();
+    }
+    flashGeom.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+    flashGeom.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
+    flashGeom.setIndex(idxArr);
     const flashTex = createWorldMuzzleTexture();
     this.ownedTextures.push(flashTex);
     const flashMat = new THREE.MeshBasicMaterial({
       map: flashTex,
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.92,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide
@@ -635,11 +737,14 @@ export class VFXPool {
     }
 
     // 11. Subtle Thermal-Gated Atmospheric Dust / Ash Motes (48 instances; disabled in Cool Laptop Mode!)
-    const dustGeom = new THREE.PlaneGeometry(0.055, 0.055);
+    const dustGeom = new THREE.PlaneGeometry(0.045, 0.045);
+    const dustTex = createDustMoteTexture();
+    this.ownedTextures.push(dustTex);
     const dustMat = new THREE.MeshBasicMaterial({
-      color: 0xcbd5e1,
+      map: dustTex,
+      color: 0xaab4c0,
       transparent: true,
-      opacity: 0.28,
+      opacity: 0.16,
       depthWrite: false,
       side: THREE.DoubleSide
     });
@@ -760,18 +865,20 @@ export class VFXPool {
   public updateContactShadows(
     player: ContactShadowActorLike | null,
     zombies: readonly ContactShadowActorLike[] | null,
-    humans: readonly ContactShadowActorLike[] | null
+    humans: readonly ContactShadowActorLike[] | null,
+    nonShadowCastersOnly = false
   ): void {
     if (this.disposed) return;
     this.contactShadowCursor = 0;
 
-    if (player && player.alive && player.rigged && player.rigged.root.visible) {
+    if (!nonShadowCastersOnly && player && player.alive && player.rigged && player.rigged.root.visible) {
       this.pushContactShadow(player.position.x, player.position.y, player.position.z, 0.72);
     }
     if (zombies) {
       for (let i = 0; i < zombies.length; i++) {
         const z = zombies[i];
         if (!z.alive || !z.rigged || !z.rigged.root.visible) continue;
+        if (nonShadowCastersOnly && z.spec?.isBoss) continue;
         const rad = z.spec?.isBoss ? 1.18 : z.spec?.id === 'brute' ? 0.94 : 0.66;
         this.pushContactShadow(z.position.x, z.position.y, z.position.z, rad);
       }
@@ -780,6 +887,7 @@ export class VFXPool {
       for (let i = 0; i < humans.length; i++) {
         const h = humans[i];
         if (!h.alive || !h.rigged || !h.rigged.root.visible) continue;
+        if (nonShadowCastersOnly && h.spec?.isBoss) continue;
         const rad = h.spec?.isBoss ? 0.96 : 0.68;
         this.pushContactShadow(h.position.x, h.position.y, h.position.z, rad);
       }
@@ -906,7 +1014,41 @@ export class VFXPool {
     if (showFlash) {
       this.triggerMuzzleLight(from, 0xffb855, 9.5, 0.05);
       this.spawnWorldMuzzleFlash(from, this.isMobile ? 1.24 : 0.95);
+      if (!this.isMobile) {
+        this.spawnMuzzleSmokePuff(from);
+      }
     }
+  }
+
+  /**
+   * Emits a subtle, fast-dissipating wispy grey gunsmoke puff using the existing chemCloudMesh pool (0 extra DC!).
+   * Uses radius 0.36m (< 0.8m) so `isPositionInChemCloud` never confuses gunsmoke with tactical Bio-Chem shrouds.
+   */
+  public spawnMuzzleSmokePuff(pos: THREE.Vector3): void {
+    // Only reuse an inactive slot so gunsmoke never evicts an active Talia/Vance tactical smoke shroud
+    let idx = -1;
+    for (let i = 0; i < this.chemClouds.length; i++) {
+      if (!this.chemClouds[i].active) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx === -1) return;
+    const cloud = this.chemClouds[idx];
+    cloud.active = true;
+    cloud.life = 0.42;
+    cloud.maxLife = 0.42;
+    cloud.pos.copy(pos);
+    cloud.radius = 0.36;
+    cloud.color.setHex(0xb8c2cc);
+    const baseInstance = idx * CHEM_PUFFS_PER_CLOUD;
+    for (let p = 0; p < CHEM_PUFFS_PER_CLOUD; p++) {
+      const shade = 0.62 + (p % 3) * 0.1;
+      this._tmpColor.copy(cloud.color).multiplyScalar(shade);
+      this.chemCloudMesh.setColorAt(baseInstance + p, this._tmpColor);
+    }
+    if (this.chemCloudMesh.instanceColor) this.chemCloudMesh.instanceColor.needsUpdate = true;
+    this.chemCloudMesh.visible = true;
   }
 
   public spawnWorldMuzzleFlash(pos: THREE.Vector3, scale = 1.0): void {
@@ -939,24 +1081,28 @@ export class VFXPool {
     this.shellsMesh.visible = true;
   }
 
-  public spawnImpactDecal(pos: THREE.Vector3, shotDir: THREE.Vector3): void {
+  public spawnImpactDecal(pos: THREE.Vector3, shotDir: THREE.Vector3, surfaceNormal?: THREE.Vector3): void {
     const limit = this.maxActiveDecals;
     const idx = this.decalCursor % limit;
     this.decalCursor = (idx + 1) % limit;
     this.decals[idx].active = true;
     this.decals[idx].life = 14.0;
 
-    // Face back along shot direction slightly off wall/floor surface
-    this._dir.copy(shotDir).multiplyScalar(-1).normalize();
-    this._dummy.position.copy(pos).addScaledVector(this._dir, 0.025);
-    const groundFloor = this.getGroundY(this._dummy.position.x, this._dummy.position.z) + 0.02;
+    // Orient flush to actual BVH surface normal when available (prevents angled hits tilting off walls!)
+    if (surfaceNormal && surfaceNormal.lengthSq() > 0.01) {
+      this._dir.copy(surfaceNormal).normalize();
+    } else {
+      this._dir.copy(shotDir).multiplyScalar(-1).normalize();
+    }
+    this._dummy.position.copy(pos).addScaledVector(this._dir, 0.018);
+    const groundFloor = this.getGroundY(this._dummy.position.x, this._dummy.position.z) + 0.016;
     if (this._dummy.position.y < groundFloor) {
       this._dummy.position.y = groundFloor;
     }
     this._quat.setFromUnitVectors(this._zAxis, this._dir);
     this._dummy.quaternion.copy(this._quat);
     this._dummy.rotateZ(Math.random() * Math.PI * 2);
-    const s = 0.75 + Math.random() * 0.55;
+    const s = 0.72 + Math.random() * 0.48;
     this._dummy.scale.set(s, s, 1);
     this._dummy.updateMatrix();
     this.decalMesh.setMatrixAt(idx, this._dummy.matrix);
@@ -1196,7 +1342,7 @@ export class VFXPool {
   public isPositionInChemCloud(x: number, z: number): boolean {
     for (let i = 0; i < this.chemClouds.length; i++) {
       const c = this.chemClouds[i];
-      if (!c.active) continue;
+      if (!c.active || c.radius < 0.8) continue;
       const dx = x - c.pos.x;
       const dz = z - c.pos.z;
       if (dx * dx + dz * dz <= c.radius * c.radius) {
@@ -1748,6 +1894,13 @@ export class VFXPool {
         wx = cx + ((((wx - cx + half) % box) + box) % box) - half;
         wz = cz + ((((wz - cz + half) % box) + box) % box) - half;
         const wy = this.getGroundY(wx, wz) + m.oy + Math.sin(this.simTime * m.speed + m.phase) * 0.45;
+        const dx = wx - cx;
+        const dy = wy - cameraPos.y;
+        const dz = wz - cz;
+        if (dx * dx + dy * dy + dz * dz < 6.76) {
+          this.dustMesh.setMatrixAt(i, this._zeroMatrix);
+          continue;
+        }
 
         this._dummy.position.set(wx, wy, wz);
         this._dummy.lookAt(cameraPos);

@@ -117,6 +117,7 @@ export class ZombieManager {
   private readonly _flankPos = new THREE.Vector3();
   private readonly _knockDir = new THREE.Vector3();
   private readonly _prevPos = new THREE.Vector3();
+  private readonly _spawnTmp = new THREE.Vector3();
 
   // Player active flashlight cone state (for Night Stalker duck-and-flank counterplay!)
   private _flashlightOn = false;
@@ -546,12 +547,12 @@ export class ZombieManager {
         } else {
           for (let s = 0; s < 4; s++) {
             const ang = (s / 4) * Math.PI * 2;
-            const spawnPt = new THREE.Vector3(
+            this._spawnTmp.set(
               agent.position.x + Math.cos(ang) * 4.5,
               agent.position.y,
               agent.position.z + Math.sin(ang) * 4.5
             );
-            void this.spawn('sprinter', spawnPt, true);
+            void this.spawn('sprinter', this._spawnTmp, true);
           }
         }
       }
@@ -869,7 +870,13 @@ export class ZombieManager {
         if (a.pounceWindupTimer <= 0) {
           a.pounceActiveTimer = 0.36;
           a.pounceHitApplied = false;
-          a.rigged.playAction(a.rigged.actions.sprint ? 'sprint' : 'run', 0.06, false, true);
+          a.rigged.playAction(
+            a.rigged.actions.sprint ? 'sprint' : 'run',
+            0.06,
+            false,
+            true,
+            (a.seedPhase / (Math.PI * 2)) % 1
+          );
           this.vfx.spawnBurst(a.position, 0x9c8b75, 6, 3.8, 0.75);
         }
         desiredMovePos = null;
@@ -981,7 +988,13 @@ export class ZombieManager {
           a.chargeActiveTimer = a.spec.id === 'specimen0' ? 1.5 : 1.4;
           a.chargeHitApplied = false;
           a.roarTimer = 0;
-          a.rigged.playAction(a.rigged.actions.sprint ? 'sprint' : 'run', 0.08, false, true);
+          a.rigged.playAction(
+            a.rigged.actions.sprint ? 'sprint' : 'run',
+            0.08,
+            false,
+            true,
+            (a.seedPhase / (Math.PI * 2)) % 1
+          );
           this.vfx.spawnBurst(a.position, 0xd48b44, 10, 5.2, 1.0);
         }
         desiredMovePos = null;
@@ -1417,7 +1430,10 @@ export class ZombieManager {
         const parabolicLift = Math.sin(progress * Math.PI) * 1.15;
         a.position.y = groundY + parabolicLift;
       } else {
-        a.position.y = groundY;
+        a.position.y =
+          Math.abs(groundY - a.position.y) > 1.25
+            ? groundY
+            : THREE.MathUtils.lerp(a.position.y, groundY, Math.min(1, dt * 16));
       }
 
       // Sync rigged visual transform & snappy animation crossfade (full 0.58s claw swings never chopped mid-air!)
@@ -1440,7 +1456,8 @@ export class ZombieManager {
       const busyOneShot = a.lungeTimer > 0 || a.roarTimer > 0 || a.pounceWindupTimer > 0 || a.pounceActiveTimer > 0;
       const forceInterrupt = roarJustEnded || (moved && !busyOneShot);
       if (a.roarTimer <= 0 && a.lungeTimer <= 0) {
-        a.rigged.playAction(nextAnim, 0.08, false, forceInterrupt);
+        const phaseOffset = nextAnim === 'idle' ? undefined : (a.seedPhase / (Math.PI * 2)) % 1;
+        a.rigged.playAction(nextAnim, 0.08, false, forceInterrupt, phaseOffset);
         a.currentAnim = a.rigged.currentActionName;
       } else {
         a.currentAnim = a.rigged.currentActionName;

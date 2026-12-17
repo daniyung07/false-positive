@@ -7,7 +7,7 @@ import {
   type GearBuffId,
   type GearBuffSelection
 } from '../config/buffs';
-import { SURVIVORS, type SurvivorId } from '../config/characters';
+import { isSurvivorUnlocked, SURVIVORS, type SurvivorId } from '../config/characters';
 import {
   getDefaultThermalPresetId,
   THERMAL_PRESETS,
@@ -178,6 +178,7 @@ export interface HUDCallbacks {
   onSkipCinematic?: () => void;
   onInteractClick?: () => void;
   onOpenHudEditor?: (open: boolean) => void;
+  onSetFpsCap?: (fps: 45 | 60) => void;
 }
 
 type DeployNavSection = 'survivor' | 'arena' | 'mode' | 'buffs' | 'modules';
@@ -214,6 +215,11 @@ interface ExtendedPlayerHUDFields {
   bowCharge?: number;
   elenaNvgActive?: boolean;
   isLowAmmo?: boolean;
+  isProne?: boolean;
+  isDodgeRolling?: boolean;
+  isInCover?: boolean;
+  isCrouching?: boolean;
+  catalystTriageTimer?: number;
 }
 
 interface ExtendedDirectorViewHUDFields {
@@ -300,6 +306,7 @@ export class GameHUD {
   private readonly viewportEl: HTMLElement | null;
   private readonly cinematicFlashEl: HTMLElement | null;
   private readonly cinematicFadeEl: HTMLElement | null;
+  private readonly cineOpeningVideoEl: HTMLVideoElement | null;
   private readonly cinematicOverlayEl: HTMLElement | null;
   private readonly cineBarTagEl: HTMLElement | null;
   private readonly cineTitleStackEl: HTMLElement | null;
@@ -357,6 +364,8 @@ export class GameHUD {
   private readonly btnPresetLite: HTMLElement | null;
   private readonly btnPresetCool: HTMLElement | null;
   private readonly btnPresetBalanced: HTMLElement | null;
+  private readonly btnFps45: HTMLElement | null;
+  private readonly btnFps60: HTMLElement | null;
   private readonly btnTouchAuto: HTMLElement | null;
   private readonly btnTouchOn: HTMLElement | null;
   private readonly btnTouchOff: HTMLElement | null;
@@ -406,6 +415,7 @@ export class GameHUD {
   private readonly hudScannerBanner: HTMLElement;
   private readonly hudCallsign: HTMLElement;
   private readonly hudCamBadge: HTMLElement;
+  private readonly hudStanceBadge: HTMLElement | null;
   private readonly barHp: HTMLElement;
   private readonly numHp: HTMLElement;
   private readonly barArmor: HTMLElement;
@@ -424,6 +434,7 @@ export class GameHUD {
   private readonly hudFlares: HTMLElement;
   private readonly hudMedkits: HTMLElement;
   private readonly hudPerk: HTMLElement;
+  private readonly btnDeploy: HTMLButtonElement | null;
 
   // Cached center HUD & Halo 360° damage radar wedges
   private readonly reticleEl: HTMLElement;
@@ -448,6 +459,7 @@ export class GameHUD {
 
   // Dynamic state (STORY CAMPAIGN is the default mode on boot!)
   private currentScreen: 'start' | 'deploy' | 'playing' | 'paused' = 'start';
+  private currentCameraMode: CameraModeId = 'elevated';
   private selectedSurvivor: SurvivorId = 'marcus';
   private selectedArena: ArenaId = 'sector7';
   private selectedMode: GameModeId = 'story_campaign';
@@ -455,7 +467,7 @@ export class GameHUD {
   private nightLighting = false;
   private currentPreset: ThermalPresetId = getDefaultThermalPresetId();
   private storyOptionsExpanded = false;
-  private radioSubtitlesEnabled = true;
+  private radioSubtitlesEnabled = false;
   private voiceEnabled = true;
   private oneTapAdsEnabled = true;
   private aimAssistLevel: AimAssistLevel = 'standard';
@@ -470,7 +482,10 @@ export class GameHUD {
   private lastInputRef: UnifiedInput | null = null;
   private lastInteractTouchMs = 0;
 
-  // Cinematic dirty caches
+  // Opening 1080p pre-rendered video & cinematic dirty caches
+  private openingVideoActive = false;
+  private openingVideoCompleteCb: ((didPlayVideo: boolean) => void) | null = null;
+  private openingVideoFallbackTimeout: number | null = null;
   private cinematicActive = false;
   private cinematicSkippable = true;
   private lastCineFadeAlpha = '';
@@ -546,6 +561,8 @@ export class GameHUD {
   private lastControlsDevice = '';
   private lastCallsign = '';
   private lastCamShort = '';
+  private lastStanceLabel = '';
+  private lastStanceClass = '';
   private lastHpPct = -1;
   private lastHpNumStr = '';
   private lastArmorPct = -1;
@@ -563,6 +580,7 @@ export class GameHUD {
   private lastMagStr = '';
   private lastLowAmmo = false;
   private lastPlayerLowAmmo = false;
+  private lastTrackedProfileId = '';
   private lastTrackedWeaponId = '';
   private lastTrackedAmmoTotal = -1;
   private lastReserveStr = '';
@@ -571,7 +589,7 @@ export class GameHUD {
   private lastMedkitsStr = '';
   private lastPerkStr = '';
   private lastPerkReady: boolean | null = null;
-  private lastSpreadStr = '';
+  private lastSpreadTenths = -1;
   private lastHitOpacity = '';
   private lastHitKindClass = '';
   private lastBowVisible = false;
@@ -624,6 +642,7 @@ export class GameHUD {
     }
     this.cinematicFlashEl = flashEl;
     this.cinematicOverlayEl = document.getElementById('cinematic-overlay');
+    this.cineOpeningVideoEl = document.getElementById('cine-opening-video') as HTMLVideoElement | null;
     this.cineBarTagEl = this.cinematicOverlayEl?.querySelector<HTMLElement>('.cine-bar-tag') ?? null;
     this.cineTitleStackEl = this.cinematicOverlayEl?.querySelector<HTMLElement>('.cine-title-stack') ?? null;
     this.cineEyebrowEl = document.getElementById('cine-eyebrow');
@@ -677,6 +696,8 @@ export class GameHUD {
     this.btnPresetLite = document.getElementById('btn-preset-lite');
     this.btnPresetCool = document.getElementById('btn-preset-cool');
     this.btnPresetBalanced = document.getElementById('btn-preset-balanced');
+    this.btnFps45 = document.getElementById('btn-fps-45');
+    this.btnFps60 = document.getElementById('btn-fps-60');
     this.btnTouchAuto = document.getElementById('btn-touch-auto');
     this.btnTouchOn = document.getElementById('btn-touch-on');
     this.btnTouchOff = document.getElementById('btn-touch-off');
@@ -724,6 +745,7 @@ export class GameHUD {
     this.hudScannerBanner = document.getElementById('hud-scanner-banner')!;
     this.hudCallsign = document.getElementById('hud-callsign')!;
     this.hudCamBadge = document.getElementById('hud-cam-badge')!;
+    this.hudStanceBadge = document.getElementById('hud-stance-badge');
     this.barHp = document.getElementById('bar-hp')!;
     this.numHp = document.getElementById('num-hp')!;
     this.barArmor = document.getElementById('bar-armor')!;
@@ -742,6 +764,7 @@ export class GameHUD {
     this.hudFlares = document.getElementById('hud-flares')!;
     this.hudMedkits = document.getElementById('hud-medkits')!;
     this.hudPerk = document.getElementById('hud-perk')!;
+    this.btnDeploy = document.getElementById('btn-deploy') as HTMLButtonElement | null;
 
     this.reticleEl = document.getElementById('reticle')!;
     this.reticleRing = document.getElementById('reticle-ring')!;
@@ -817,8 +840,10 @@ export class GameHUD {
     this.setOneTapAdsUI(isTouchCapable);
     this.setAimAssistUI('standard');
     this.setAdsSensitivityUI(0.55);
+    this.setRadioSubtitlesEnabled(false);
     this.setVoiceEnabledUI(true);
     this.setPresetUI(this.currentPreset);
+    this.setCameraModeUI(this.currentCameraMode);
 
     this.buildSurvivorCards();
     this.buildArenaCards();
@@ -829,7 +854,20 @@ export class GameHUD {
     this.setStoryOptionsExpanded(false);
     this.bindStaticButtons();
     this.renderDossier('marcus');
+    this.updateDeployLockUI();
     this.updateDeployNavHighlight();
+  }
+
+  public setCameraModeUI(mode: CameraModeId): void {
+    this.currentCameraMode = mode;
+    const camTag = CAM_SHORT[mode];
+    this.lastCamShort = camTag;
+    this.hudCamBadge.textContent = camTag;
+    if (this.tcCamLabel) this.tcCamLabel.textContent = camTag;
+    this.btnCamTps?.classList.toggle('active', mode === 'tps');
+    this.btnCamFps?.classList.toggle('active', mode === 'fps');
+    this.btnCamElevated?.classList.toggle('active', mode === 'elevated');
+    this.btnCamOrtho?.classList.toggle('active', mode === 'ortho');
   }
 
   public openHudEditor(): void {
@@ -861,7 +899,10 @@ export class GameHUD {
     });
     this.startGate.addEventListener('click', unlock);
 
-    document.getElementById('btn-deploy')?.addEventListener('click', () => this.cb.onDeploy());
+    this.btnDeploy?.addEventListener('click', () => {
+      if (!isSurvivorUnlocked(this.selectedSurvivor)) return;
+      this.cb.onDeploy();
+    });
     document.getElementById('btn-resume')?.addEventListener('click', () => this.cb.onResume());
     document.getElementById('btn-to-menu')?.addEventListener('click', () => this.cb.onReturnToMenu());
     document.getElementById('btn-debrief-menu')?.addEventListener('click', () => this.cb.onReturnToMenu());
@@ -878,23 +919,31 @@ export class GameHUD {
       this.updateDeployNavHighlight();
     });
 
-    // Cinematic Skip Button + Keyboard Space/Enter Skip
+    // Cinematic Skip Button + Keyboard Space/Enter Skip (handles both 1080p Opening Video & 3D Cutscenes)
     const triggerSkip = (e: Event) => {
-      if (!this.cinematicActive || !this.cinematicSkippable) return;
+      if ((!this.cinematicActive && !this.openingVideoActive) || !this.cinematicSkippable) return;
       e.preventDefault();
       e.stopPropagation();
-      this.cb.onSkipCinematic?.();
+      if (this.openingVideoActive) {
+        this.stopOpeningVideo(true);
+      } else {
+        this.cb.onSkipCinematic?.();
+      }
     };
     this.btnCineSkip?.addEventListener('click', triggerSkip);
     this.btnCineSkip?.addEventListener('touchstart', triggerSkip, { passive: false });
     window.addEventListener('keydown', (e) => {
       if (
-        this.cinematicActive &&
+        (this.cinematicActive || this.openingVideoActive) &&
         this.cinematicSkippable &&
         (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')
       ) {
         e.preventDefault();
-        this.cb.onSkipCinematic?.();
+        if (this.openingVideoActive) {
+          this.stopOpeningVideo(true);
+        } else {
+          this.cb.onSkipCinematic?.();
+        }
       }
     });
 
@@ -933,6 +982,14 @@ export class GameHUD {
     this.btnPresetLite?.addEventListener('click', () => this.cb.onSetThermalPreset('lite'));
     this.btnPresetCool?.addEventListener('click', () => this.cb.onSetThermalPreset('cool'));
     this.btnPresetBalanced?.addEventListener('click', () => this.cb.onSetThermalPreset('balanced'));
+    this.btnFps45?.addEventListener('click', () => {
+      this.setFpsCapUI(45);
+      this.cb.onSetFpsCap?.(45);
+    });
+    this.btnFps60?.addEventListener('click', () => {
+      this.setFpsCapUI(60);
+      this.cb.onSetFpsCap?.(60);
+    });
 
     this.btnTouchAuto?.addEventListener('click', () => this.cb.onSetTouchMode('auto'));
     this.btnTouchOn?.addEventListener('click', () => this.cb.onSetTouchMode('on'));
@@ -966,16 +1023,31 @@ export class GameHUD {
       this.cb.onAimAssistChange?.('strong');
     });
 
-    this.btnCamTps?.addEventListener('click', () => this.cb.onSetCameraMode('tps'));
-    this.btnCamFps?.addEventListener('click', () => this.cb.onSetCameraMode('fps'));
-    this.btnCamElevated?.addEventListener('click', () => this.cb.onSetCameraMode('elevated'));
-    this.btnCamOrtho?.addEventListener('click', () => this.cb.onSetCameraMode('ortho'));
+    this.btnCamTps?.addEventListener('click', () => {
+      this.setCameraModeUI('tps');
+      this.cb.onSetCameraMode('tps');
+    });
+    this.btnCamFps?.addEventListener('click', () => {
+      this.setCameraModeUI('fps');
+      this.cb.onSetCameraMode('fps');
+    });
+    this.btnCamElevated?.addEventListener('click', () => {
+      this.setCameraModeUI('elevated');
+      this.cb.onSetCameraMode('elevated');
+    });
+    this.btnCamOrtho?.addEventListener('click', () => {
+      this.setCameraModeUI('ortho');
+      this.cb.onSetCameraMode('ortho');
+    });
 
-    // Top-right competitive nav pills
+    // Top-right competitive nav pills (4-mode cycle matching V / R3: elevated -> tps -> fps -> ortho -> elevated)
     document.getElementById('tc-cam')?.addEventListener('click', () => {
       if (this.hudEditor.isOpen) return;
-      const cur = this.tcCamLabel?.textContent;
-      this.cb.onSetCameraMode(cur === 'TPP' ? 'fps' : 'tps');
+      const order: readonly CameraModeId[] = ['elevated', 'tps', 'fps', 'ortho'];
+      const idx = order.indexOf(this.currentCameraMode);
+      const next = order[(idx + 1) % order.length];
+      this.setCameraModeUI(next);
+      this.cb.onSetCameraMode(next);
     });
     document.getElementById('tc-fullscreen')?.addEventListener('click', () => {
       if (this.hudEditor.isOpen) return;
@@ -1055,12 +1127,16 @@ export class GameHUD {
   private buildSurvivorCards(): void {
     this.survivorListEl.innerHTML = '';
     for (const s of SURVIVORS) {
+      const unlocked = isSurvivorUnlocked(s.id);
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `select-card${s.id === this.selectedSurvivor ? ' active' : ''}`;
+      btn.className = `select-card${s.id === this.selectedSurvivor ? ' active' : ''}${unlocked ? '' : ' locked'}`;
       btn.dataset.survivorId = s.id;
       btn.innerHTML = `
-        <div class="select-card-title">${escapeHtml(s.name)}</div>
+        <div class="select-card-head">
+          <span class="select-card-title">${escapeHtml(s.name)}</span>
+          ${unlocked ? '' : '<span class="survivor-lock-badge">LOCKED</span>'}
+        </div>
         <div class="select-card-sub">${escapeHtml(s.role)}</div>
       `;
       btn.addEventListener('click', () => {
@@ -1073,23 +1149,61 @@ export class GameHUD {
     }
   }
 
+  public refreshSurvivorUnlockUI(): void {
+    this.survivorListEl.querySelectorAll<HTMLButtonElement>('.select-card').forEach((b) => {
+      const id = b.dataset.survivorId as SurvivorId | undefined;
+      if (!id) return;
+      const unlocked = isSurvivorUnlocked(id);
+      b.classList.toggle('locked', !unlocked);
+      const existingBadge = b.querySelector('.survivor-lock-badge');
+      if (!unlocked && !existingBadge) {
+        const head = b.querySelector('.select-card-head');
+        if (head) {
+          const span = document.createElement('span');
+          span.className = 'survivor-lock-badge';
+          span.textContent = 'LOCKED';
+          head.appendChild(span);
+        }
+      } else if (unlocked && existingBadge) {
+        existingBadge.remove();
+      }
+    });
+    this.renderDossier(this.selectedSurvivor);
+    this.updateDeployLockUI();
+  }
+
+  private updateDeployLockUI(): void {
+    if (!this.btnDeploy) return;
+    const unlocked = isSurvivorUnlocked(this.selectedSurvivor);
+    this.btnDeploy.disabled = !unlocked;
+    this.btnDeploy.classList.toggle('locked', !unlocked);
+    this.btnDeploy.textContent = unlocked ? 'DEPLOY ▶' : 'LOCKED · ACT II CAR-07';
+  }
+
   public setSelectedSurvivor(id: SurvivorId): void {
     this.selectedSurvivor = id;
     this.survivorListEl.querySelectorAll<HTMLButtonElement>('.select-card').forEach((b) => {
       b.classList.toggle('active', b.dataset.survivorId === id);
     });
     this.renderDossier(id);
+    this.updateDeployLockUI();
   }
 
   private renderDossier(id: SurvivorId): void {
     const s = SURVIVORS.find((x) => x.id === id) ?? SURVIVORS[0];
+    const unlocked = isSurvivorUnlocked(s.id);
     const primaryName = WEAPONS[s.primaryWeapon]?.shortName ?? s.primaryWeapon.toUpperCase();
     const secondaryName = WEAPONS[s.secondaryWeapon]?.shortName ?? s.secondaryWeapon.toUpperCase();
     const hpPct = Math.min(100, Math.round((s.maxHp / 150) * 100));
     const armorPct = Math.min(100, Math.round((s.maxArmor / 80) * 100));
     const mobScore = Math.max(15, Math.min(100, Math.round(((s.moveSpeed - 4.3) / 1.8) * 100)));
+    const lockHtml =
+      !unlocked && s.unlockHint
+        ? `<div class="dossier-lock-note">LOCKED · ${escapeHtml(s.unlockHint)}</div>`
+        : '';
 
     this.dossierEl.innerHTML = `
+      ${lockHtml}
       <div class="dossier-weapons">${escapeHtml(primaryName)} · ${escapeHtml(secondaryName)}</div>
       <div class="dossier-stats">
         <div class="dossier-stat">
@@ -1416,26 +1530,181 @@ export class GameHUD {
   }
 
   /**
-   * Gamepad / Keyboard Skip handling while a 3D Story Cutscene is playing.
+   * Gamepad / Keyboard Skip handling while a 3D Story Cutscene or Opening Video is playing.
    */
   public handleCinematicInput(st: UnifiedInputState): boolean {
-    if (!this.cinematicActive) return false;
+    if (!this.cinematicActive && !this.openingVideoActive) return false;
     if (this.cinematicSkippable && (st.menuConfirm || st.menuStart || st.jumpJustPressed)) {
-      this.cb.onSkipCinematic?.();
+      if (this.openingVideoActive) {
+        this.stopOpeningVideo(true);
+      } else {
+        this.cb.onSkipCinematic?.();
+      }
       return true;
     }
     return false;
   }
 
   public isCinematicActive(): boolean {
-    return this.cinematicActive;
+    return this.cinematicActive || this.openingVideoActive;
+  }
+
+  public isOpeningVideoActive(): boolean {
+    return this.openingVideoActive;
+  }
+
+  public stopOpeningVideo(didPlay = true, invokeCb = true): void {
+    if (this.openingVideoFallbackTimeout !== null) {
+      window.clearTimeout(this.openingVideoFallbackTimeout);
+      this.openingVideoFallbackTimeout = null;
+    }
+    const vid = this.cineOpeningVideoEl;
+    if (vid) {
+      vid.onplaying = null;
+      vid.ontimeupdate = null;
+      vid.onended = null;
+      vid.onerror = null;
+      try {
+        vid.pause();
+      } catch {
+        // Safe cleanup
+      }
+      vid.classList.remove('active');
+      vid.removeAttribute('src');
+      try {
+        vid.load();
+      } catch {
+        // Safe cleanup
+      }
+    }
+    const wasActive = this.openingVideoActive;
+    const cb = this.openingVideoCompleteCb;
+    this.openingVideoActive = false;
+    this.openingVideoCompleteCb = null;
+    if (wasActive) {
+      this.updateCinematic(null);
+      if (invokeCb) {
+        cb?.(didPlay);
+      }
+    }
   }
 
   /**
-   * Updates the 3D Story Cutscene letterbox overlay, chapter title, character dialogue box,
+   * Attempts to play the pre-rendered 1080p opening video (`assets/video/opening_60s.mp4`) inside
+   * `#cinematic-overlay`. If the file is missing, invalid, or stalls before first frame (`750ms`),
+   * cleans up immediately and invokes `onComplete(false)` so the 3D Ward 5 Breach intro runs with zero delay.
+   */
+  public tryPlayOpeningVideo(
+    url: string,
+    unmuted: boolean,
+    onComplete: (didPlayVideo: boolean) => void
+  ): void {
+    this.stopOpeningVideo(false, false);
+    const vid = this.cineOpeningVideoEl;
+    if (!vid) {
+      onComplete(false);
+      return;
+    }
+
+    let started = false;
+    let settled = false;
+    this.openingVideoActive = true;
+    this.openingVideoCompleteCb = onComplete;
+    this.cinematicSkippable = true;
+
+    const failToFallback = () => {
+      if (settled) return;
+      settled = true;
+      this.stopOpeningVideo(false, true);
+    };
+
+    const finishPlayed = () => {
+      if (settled) return;
+      settled = true;
+      this.stopOpeningVideo(true, true);
+    };
+
+    vid.muted = !unmuted;
+    vid.loop = false;
+    vid.playsInline = true;
+
+    vid.onplaying = () => {
+      if (settled) return;
+      started = true;
+      if (this.openingVideoFallbackTimeout !== null) {
+        window.clearTimeout(this.openingVideoFallbackTimeout);
+        this.openingVideoFallbackTimeout = null;
+      }
+      vid.classList.add('active');
+    };
+
+    vid.ontimeupdate = () => {
+      if (!this.openingVideoActive || !this.cineProgressFillEl) return;
+      if (Number.isFinite(vid.duration) && vid.duration > 0) {
+        const pct = Math.max(0, Math.min(100, Math.round((vid.currentTime / vid.duration) * 100)));
+        if (pct !== this.lastCineProgressPct) {
+          this.lastCineProgressPct = pct;
+          this.cineProgressFillEl.style.width = `${pct}%`;
+        }
+      }
+      if (vid.currentTime > 3.2 && this.cineTitleStackEl && this.lastCineTitleAlpha !== '0.00') {
+        this.lastCineTitleAlpha = '0.00';
+        this.cineTitleStackEl.style.opacity = '0.00';
+        this.cineTitleStackEl.classList.add('cine-title-hidden');
+      }
+    };
+
+    vid.onended = finishPlayed;
+    vid.onerror = failToFallback;
+
+    if (this.cinematicOverlayEl) {
+      this.cinematicOverlayEl.classList.remove('hidden');
+      this.cinematicOverlayEl.style.opacity = '';
+      this.cinematicOverlayEl.classList.add('visible');
+    }
+    document.body.classList.add('cinematic-active');
+    this.cinematicActive = true;
+    if (this.cineBarTagEl) {
+      this.cineBarTagEl.textContent = 'CAM 00 // DIRECTIVE 9 ARCHIVE';
+      this.cineBarTagEl.classList.add('has-shot-label');
+    }
+    if (this.cineEyebrowEl) this.cineEyebrowEl.textContent = 'CHAPTER I · WARD 5 HOSPITAL';
+    if (this.cineTitleEl) this.cineTitleEl.textContent = 'FALSE POSITIVE';
+    if (this.cineSubtitleEl) {
+      this.cineSubtitleEl.textContent = 'Quarantine Containment Breach';
+      this.cineSubtitleEl.style.display = 'block';
+    }
+    if (this.cineTitleStackEl) {
+      this.cineTitleStackEl.style.opacity = '1.00';
+      this.cineTitleStackEl.classList.remove('cine-title-hidden');
+      this.lastCineTitleAlpha = '1.00';
+    }
+    if (this.btnCineSkip) this.btnCineSkip.style.display = 'inline-flex';
+    this.cineDialogueBoxEl?.classList.remove('visible');
+
+    this.openingVideoFallbackTimeout = window.setTimeout(() => {
+      if (!started && vid.readyState < 2) {
+        failToFallback();
+      }
+    }, 750);
+
+    vid.src = url;
+    try {
+      const p = vid.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          if (!started) failToFallback();
+        });
+      }
+    } catch {
+      failToFallback();
+    }
+  }
+
+  /**
+   * Updates the 3D Story Cutscene letterbox overlay, brief non-blocking corner location stamp,
    * transition fade layer, and Skip button (dirty-checked for zero DOM thrash in rAF).
-   * Calling with `null` or `{ active: false }` IMMEDIATELY forces `hidden` + `opacity: 0`
-   * and clears all title/dialogue text so faded cutscene overlays can NEVER linger over gameplay.
+   * Screen-blocking center captions are permanently suppressed so 3D action stays 100% clear.
    */
   public updateCinematic(state: CinematicOverlayState | null): void {
     const active = Boolean(state && state.active);
@@ -1473,6 +1742,7 @@ export class GameHUD {
     }
 
     if (!active || !state) {
+      if (this.openingVideoActive) return;
       const needsReset =
         this.cinematicActive ||
         this.lastCineTitle !== '' ||
@@ -1575,19 +1845,13 @@ export class GameHUD {
       this.cineSubtitleEl.style.display = subtitle ? 'block' : 'none';
     }
 
-    const speaker = (state.dialogueSpeaker ?? '').trim();
-    const line = (state.dialogueLine ?? '').trim();
-    if (speaker !== this.lastCineSpeaker || line !== this.lastCineLine) {
-      this.lastCineSpeaker = speaker;
-      this.lastCineLine = line;
-      const hasDialogue = line.length > 0;
-      this.cineDialogueBoxEl?.classList.toggle('visible', hasDialogue);
-      if (this.cineSpeakerEl) {
-        this.cineSpeakerEl.textContent = speaker ? `[${speaker.replace(/^\[|\]$/g, '')}]` : '';
-      }
-      if (this.cineLineEl) {
-        this.cineLineEl.textContent = line;
-      }
+    // Zero screen-blocking captions: keep dialogue box permanently hidden during cutscenes
+    if (this.lastCineSpeaker !== '' || this.lastCineLine !== '') {
+      this.lastCineSpeaker = '';
+      this.lastCineLine = '';
+      this.cineDialogueBoxEl?.classList.remove('visible');
+      if (this.cineSpeakerEl) this.cineSpeakerEl.textContent = '';
+      if (this.cineLineEl) this.cineLineEl.textContent = '';
     }
 
     const progPct = Math.round(Math.max(0, Math.min(1, state.progress ?? 0)) * 100);
@@ -1964,11 +2228,19 @@ export class GameHUD {
           return true;
         }
       }
+      if (!isSurvivorUnlocked(this.selectedSurvivor)) {
+        this.refreshSurvivorUnlockUI();
+        return true;
+      }
       this.cb.onDeploy();
       return true;
     }
 
     if (st.pauseJustPressed) {
+      if (!isSurvivorUnlocked(this.selectedSurvivor)) {
+        this.refreshSurvivorUnlockUI();
+        return true;
+      }
       this.cb.onDeploy();
       return true;
     }
@@ -1985,6 +2257,9 @@ export class GameHUD {
     this.deployMenu.classList.toggle('visible', screen === 'deploy');
     this.hudEl.classList.toggle('visible', screen === 'playing' || screen === 'paused');
     this.pauseModal.classList.toggle('visible', screen === 'paused');
+    if (screen === 'deploy') {
+      this.refreshSurvivorUnlockUI();
+    }
     if (screen !== 'playing') {
       this.setInteractPrompt(null);
       this.updateWorldWaypoint(null);
@@ -2034,6 +2309,14 @@ export class GameHUD {
     const presetStr = `${presetTag} ${dprHint.toFixed(2)}×`;
     this.lastPresetStr = presetStr;
     this.statPreset.textContent = presetStr;
+    const presetFps = THERMAL_PRESETS[preset]?.fpsCap ?? 60;
+    this.setFpsCapUI(presetFps);
+  }
+
+  public setFpsCapUI(fps: number): void {
+    const is45 = fps <= 48;
+    this.btnFps45?.classList.toggle('active', is45);
+    this.btnFps60?.classList.toggle('active', !is45);
   }
 
   public setTouchModeUI(mode: TouchVisibilityMode): void {
@@ -2318,6 +2601,9 @@ export class GameHUD {
       upper.includes('DOC') ||
       upper.includes('JAX') ||
       upper.includes('RHINO') ||
+      upper.includes('CLARA') ||
+      upper.includes('CATALYST') ||
+      upper.includes('REYES') ||
       upper.includes('SURVIVOR')
     ) {
       return 'survivor';
@@ -2815,21 +3101,27 @@ export class GameHUD {
     if (input.activeDevice !== this.lastControlsDevice) {
       this.lastControlsDevice = input.activeDevice;
       const p = input.getPromptLabels();
+      const extraStance =
+        input.activeDevice === 'kbm'
+          ? '<span><kbd>Z</kbd> Prone</span><span><kbd>Alt/X</kbd> Roll</span><span><kbd>Hold F</kbd> Smash</span>'
+          : '<span><kbd>Hold B</kbd> Prone</span><span><kbd>2×B</kbd> Roll</span><span><kbd>Hold RB</kbd> Smash</span>';
       this.hudControlsBar.innerHTML =
         `<span><kbd>${p.fire}</kbd> Fire</span>` +
         `<span><kbd>${p.ads}</kbd> Scope</span>` +
         `<span><kbd>${p.interact}</kbd> Interact</span>` +
         `<span><kbd>${p.reload}</kbd> Reload</span>` +
         `<span><kbd>${p.melee}</kbd> Melee</span>` +
+        extraStance +
         `<span><kbd>${p.flare}</kbd> Flare</span>` +
         `<span><kbd>${p.perk}</kbd> Perk</span>` +
         `<span><kbd>${p.heal}</kbd> Heal</span>` +
         `<span><kbd>${p.light}</kbd> Light</span>` +
-        `<span><kbd>${p.cam}</kbd> TPP/FPP</span>` +
+        `<span><kbd>${p.cam}</kbd> Cam</span>` +
         `<span><kbd>${p.pause}</kbd> Pause</span>`;
     }
 
-    // 7. Callsign & Camera Mode Badges
+    // 7. Callsign, Camera Mode & Stance Badges
+    this.currentCameraMode = cameraMode;
     if (player.profile.callsign !== this.lastCallsign) {
       this.lastCallsign = player.profile.callsign;
       this.hudCallsign.textContent = player.profile.callsign;
@@ -2843,6 +3135,35 @@ export class GameHUD {
       this.btnCamFps?.classList.toggle('active', cameraMode === 'fps');
       this.btnCamElevated?.classList.toggle('active', cameraMode === 'elevated');
       this.btnCamOrtho?.classList.toggle('active', cameraMode === 'ortho');
+    }
+
+    if (this.hudStanceBadge) {
+      let stanceText = 'STAND';
+      let stanceClass = 'stance-mini';
+      if (player.isSliding) {
+        stanceText = 'SLIDE';
+        stanceClass = 'stance-mini stance-slide';
+      } else if (pExt.isDodgeRolling) {
+        stanceText = 'ROLL';
+        stanceClass = 'stance-mini stance-roll';
+      } else if (pExt.isProne) {
+        stanceText = 'PRONE';
+        stanceClass = 'stance-mini stance-prone';
+      } else if (pExt.isInCover) {
+        stanceText = 'COVER';
+        stanceClass = 'stance-mini stance-cover';
+      } else if (pExt.isCrouching || input.state.crouch) {
+        stanceText = 'CROUCH';
+        stanceClass = 'stance-mini stance-crouch';
+      }
+      if (stanceText !== this.lastStanceLabel) {
+        this.lastStanceLabel = stanceText;
+        this.hudStanceBadge.textContent = stanceText;
+      }
+      if (stanceClass !== this.lastStanceClass) {
+        this.lastStanceClass = stanceClass;
+        this.hudStanceBadge.className = stanceClass;
+      }
     }
 
     // 8. Vitals: HP, Armor, Antigen, Stamina & Active Buff Badges
@@ -2906,6 +3227,7 @@ export class GameHUD {
       const breathOn = player.steadyBreathTimer > 0;
       const biochemOn = player.biochemSurgeTimer > 0;
       const pulseOn = player.tacticalPulseTimer > 0;
+      const catalystOn = (pExt.catalystTriageTimer ?? 0) > 0;
       const nvgOn = Boolean(player.nvgActive || pExt.elenaNvgActive);
       const extMagOn = Boolean(player.gearBuffs?.ext_mag);
       const scopeOn = Boolean(player.gearBuffs?.tac_scope);
@@ -2942,7 +3264,8 @@ export class GameHUD {
         (scopeOn ? 64 : 0) |
         (armorStockOn ? 128 : 0) |
         (tacGripOn ? 256 : 0) |
-        ((ocLevel & 3) << 9);
+        ((ocLevel & 3) << 9) |
+        (catalystOn ? 2048 : 0);
 
       if (
         mask !== this.lastBuffMask ||
@@ -2965,6 +3288,7 @@ export class GameHUD {
         if (surgeOn) html += '<span class="buff-pill buff-surge">SYMBIOSIS SURGE</span>';
         if (breathOn) html += '<span class="buff-pill buff-breath">STEADY BREATH</span>';
         if (biochemOn) html += '<span class="buff-pill buff-biochem">BIO-CHEM SURGE</span>';
+        if (catalystOn) html += '<span class="buff-pill buff-catalyst">CATALYST TRIAGE</span>';
         if (pulseOn) html += '<span class="buff-pill buff-pulse">TACTICAL PULSE</span>';
         if (nvgOn) html += '<span class="buff-pill buff-nvg">NVG VISOR</span>';
         if (extMagOn) html += '<span class="buff-pill buff-gear buff-gear-mag">EXT MAG</span>';
@@ -2978,11 +3302,12 @@ export class GameHUD {
     // 9. Weapon Tray, Low-Ammo Guidance Pill, Concise +AMMO Pickup Toast & Equipment Counters
     const wState = player.currentWeaponState;
     const wSpec = player.currentWeaponSpec;
+    const isMeleeWeapon = Boolean(wSpec.isMelee || wSpec.category === 'melee');
     if (wSpec.shortName !== this.lastWeaponName) {
       this.lastWeaponName = wSpec.shortName;
       this.hudWeaponName.textContent = wSpec.shortName;
     }
-    const magStr = String(wState.mag);
+    const magStr = isMeleeWeapon ? 'MELEE' : String(wState.mag);
     if (magStr !== this.lastMagStr) {
       this.lastMagStr = magStr;
       this.hudMag.textContent = magStr;
@@ -2990,12 +3315,13 @@ export class GameHUD {
     const effMagSize = player.getEffectiveMagSize(wSpec);
     const effMaxReserve = player.getEffectiveMaxReserve(wSpec);
     const isLowMag =
-      wState.mag === 0 || (effMagSize > 1 && wState.mag <= Math.max(2, Math.ceil(effMagSize * 0.25)));
+      !isMeleeWeapon &&
+      (wState.mag === 0 || (effMagSize > 1 && wState.mag <= Math.max(2, Math.ceil(effMagSize * 0.25))));
     if (isLowMag !== this.lastLowAmmo) {
       this.lastLowAmmo = isLowMag;
       this.hudMag.classList.toggle('low-ammo', isLowMag);
     }
-    const reserveStr = String(wState.reserve);
+    const reserveStr = isMeleeWeapon ? '∞' : String(wState.reserve);
     if (reserveStr !== this.lastReserveStr) {
       this.lastReserveStr = reserveStr;
       this.hudReserve.textContent = reserveStr;
@@ -3004,6 +3330,7 @@ export class GameHUD {
     const totalAmmoNow = wState.mag + wState.reserve;
     const maxAmmoCapacity = Math.max(1, effMagSize + effMaxReserve);
     const isPlayerLowAmmo =
+      !isMeleeWeapon &&
       this.currentScreen === 'playing' &&
       !this.cinematicActive &&
       player.alive &&
@@ -3012,16 +3339,20 @@ export class GameHUD {
         : totalAmmoNow / maxAmmoCapacity < 0.25);
     this.setLowAmmoHintVisible(isPlayerLowAmmo);
 
-    if (this.currentScreen === 'playing' && !this.cinematicActive && player.alive) {
-      const weaponKey = `${player.profile.id}:${wSpec.id}`;
-      if (weaponKey === this.lastTrackedWeaponId && this.lastTrackedAmmoTotal >= 0) {
+    if (this.currentScreen === 'playing' && !this.cinematicActive && player.alive && !isMeleeWeapon) {
+      if (
+        player.profile.id === this.lastTrackedProfileId &&
+        wSpec.id === this.lastTrackedWeaponId &&
+        this.lastTrackedAmmoTotal >= 0
+      ) {
         const gained = totalAmmoNow - this.lastTrackedAmmoTotal;
         if (gained > 0 && this.pickupToastTimer < 1.5) {
           const unit = wSpec.id === 'compound_bow' ? (gained === 1 ? 'ARROW' : 'ARROWS') : 'AMMO';
           this.showPickupToast(`+${gained} ${unit}`, 'ammo', 1.9);
         }
       }
-      this.lastTrackedWeaponId = weaponKey;
+      this.lastTrackedProfileId = player.profile.id;
+      this.lastTrackedWeaponId = wSpec.id;
       this.lastTrackedAmmoTotal = totalAmmoNow;
     }
 
@@ -3069,10 +3400,10 @@ export class GameHUD {
       this.lastReticleTargetLock = player.aimingAtEnemy;
       this.reticleRing.classList.toggle('target-lock', player.aimingAtEnemy);
     }
-    const spreadStr = `${(player.crosshairSpread * 11).toFixed(1)}px`;
-    if (spreadStr !== this.lastSpreadStr) {
-      this.lastSpreadStr = spreadStr;
-      this.reticleRing.style.setProperty('--spread', spreadStr);
+    const spreadTenths = Math.round(player.crosshairSpread * 110);
+    if (spreadTenths !== this.lastSpreadTenths) {
+      this.lastSpreadTenths = spreadTenths;
+      this.reticleRing.style.setProperty('--spread', `${(spreadTenths * 0.1).toFixed(1)}px`);
     }
 
     const hitOp = player.hitMarkerTimer > 0 ? '1' : '0';

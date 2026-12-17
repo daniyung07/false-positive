@@ -25,13 +25,15 @@ export interface FpsWeaponRig {
   /** When true (Leo's Steady Breath), reduces weapon sway to 0.1x */
   steadyBreathActive: boolean;
   /** Updates FPS sleeves & tactical gloves in-place with zero extra draw calls */
-  setAppearance: (sleeveColorHex: number, gloveColorHex?: number) => void;
+  setAppearance: (sleeveColorHex: number, gloveColorHex?: number, cuffColorHex?: number) => void;
   /** Sets Compound Bow draw/charge progress (0..1) pulling string & nocked arrow smoothly back */
   setBowCharge: (charge: number) => void;
   /** Scales firearm magazine vertically for Extended Mag buff with zero extra draw calls */
   setExtendedMagVisual?: (enabled: boolean) => void;
-  /** Plays an animated diagonal FPS tactical combat knife slash across the viewport */
-  triggerMeleeSlash: () => void;
+  /** Plays an animated diagonal FPS melee slash (or heavy two-handed overhead smash when `heavy` is true) */
+  triggerMeleeSlash: (heavy?: boolean) => void;
+  /** Drives animated FPP trauma auto-injector heal (progress in 0..1; <= 0 or >= 1 hides cleanly, zero heap allocations) */
+  triggerHealInjector?: (progress: number) => void;
   triggerFlash: (intensity?: number) => void;
   update: (
     dt: number,
@@ -42,7 +44,12 @@ export interface FpsWeaponRig {
     timeSec: number,
     steadyBreathActive?: boolean,
     isSprinting?: boolean,
-    syncedAdsLerp?: number
+    syncedAdsLerp?: number,
+    lookYawVel?: number,
+    lookPitchVel?: number,
+    strideBobVert?: number,
+    strideBobLat?: number,
+    landingDipY?: number
   ) => void;
 }
 
@@ -56,7 +63,9 @@ const SURVIVOR_APPEARANCE_PRESETS: Record<string, SurvivorFpsAppearance> = {
   // Leo "Ghost" Volkov: Stealth matte black sleeves + stealth carbon-grey gloves
   leo: { sleeveHex: 0x1a1e24, gloveHex: 0x2c3138, cuffHex: 0x415262 },
   // Jax "Rhino" Okafor: Urban-camo graphite EOD sleeves + heavy Kevlar gloves w/ safety-orange cuff
-  jax: { sleeveHex: 0x4b525c, gloveHex: 0x35312c, cuffHex: 0xd96b27 }
+  jax: { sleeveHex: 0x4b525c, gloveHex: 0x35312c, cuffHex: 0xd96b27 },
+  // Dr. Clara "Catalyst" Reyes: Weathered off-white lab coat sleeves + wrapped olive-tan tactical gloves + forearm bandage cuff
+  clara: { sleeveHex: 0xd8d5ce, gloveHex: 0x6b6352, cuffHex: 0x9e9585 }
 };
 
 export function getSurvivorFpsAppearance(
@@ -481,28 +490,50 @@ function createStarFlashTexture(): THREE.CanvasTexture {
   const ctx = c.getContext('2d')!;
   ctx.clearRect(0, 0, 128, 128);
 
-  const rad = ctx.createRadialGradient(64, 64, 2, 64, 64, 58);
-  rad.addColorStop(0.0, 'rgba(255,255,245,1.0)');
-  rad.addColorStop(0.22, 'rgba(255,220,115,0.92)');
-  rad.addColorStop(0.55, 'rgba(255,120,30,0.42)');
-  rad.addColorStop(1.0, 'rgba(255,60,10,0.0)');
-  ctx.fillStyle = rad;
+  // Soft incandescent core & turbulent muzzle gas halo (kills flat cartoon 6-point star!)
+  const halo = ctx.createRadialGradient(64, 64, 1, 64, 64, 58);
+  halo.addColorStop(0.0, 'rgba(255,255,248,1.0)');
+  halo.addColorStop(0.16, 'rgba(255,235,160,0.96)');
+  halo.addColorStop(0.4, 'rgba(255,148,48,0.52)');
+  halo.addColorStop(0.74, 'rgba(220,72,18,0.16)');
+  halo.addColorStop(1.0, 'rgba(180,35,8,0.0)');
+  ctx.fillStyle = halo;
   ctx.fillRect(0, 0, 128, 128);
 
+  // Asymmetric organic brake-vent flame lobes with soft feathered edges
+  const lobes = [
+    { a: 0.14, len: 54, w: 13, alpha: 0.88 },
+    { a: 1.24, len: 42, w: 11, alpha: 0.72 },
+    { a: 2.08, len: 48, w: 12, alpha: 0.8 },
+    { a: 3.22, len: 52, w: 13, alpha: 0.86 },
+    { a: 4.35, len: 44, w: 11, alpha: 0.76 },
+    { a: 5.38, len: 46, w: 12, alpha: 0.78 }
+  ];
   ctx.save();
   ctx.translate(64, 64);
-  for (let i = 0; i < 6; i++) {
-    ctx.rotate(Math.PI / 3);
-    const g = ctx.createLinearGradient(0, -6, 0, -60);
-    g.addColorStop(0, 'rgba(255,248,210,0.95)');
-    g.addColorStop(0.45, 'rgba(255,175,55,0.65)');
-    g.addColorStop(1, 'rgba(255,90,15,0)');
+  for (const lobe of lobes) {
+    ctx.save();
+    ctx.rotate(lobe.a);
+    const g = ctx.createRadialGradient(0, -lobe.len * 0.35, 2, 0, -lobe.len * 0.45, lobe.len * 0.58);
+    g.addColorStop(0.0, `rgba(255,248,212,${lobe.alpha})`);
+    g.addColorStop(0.45, `rgba(255,168,54,${lobe.alpha * 0.62})`);
+    g.addColorStop(1.0, 'rgba(255,80,15,0)');
     ctx.fillStyle = g;
+    ctx.scale(lobe.w / (lobe.len * 0.55), 1.0);
     ctx.beginPath();
-    ctx.moveTo(-7, 0);
-    ctx.lineTo(0, -60);
-    ctx.lineTo(7, 0);
-    ctx.closePath();
+    ctx.arc(0, -lobe.len * 0.45, lobe.len * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  // Fine hot powder sparks bursting outward
+  for (let i = 0; i < 14; i++) {
+    const a = i * 2.39996;
+    const r = 24 + ((i * 19) % 30);
+    const sx = Math.cos(a) * r;
+    const sy = Math.sin(a) * r;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255,250,210,0.88)' : 'rgba(255,180,68,0.65)';
+    ctx.beginPath();
+    ctx.arc(sx, sy, i % 3 === 0 ? 1.8 : 1.2, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
@@ -914,7 +945,8 @@ let cachedFabricMaps: {
 export function buildDetailedFpsViewmodel(
   weaponId: WeaponId,
   sleeveColorHex = 0x2d332d,
-  gloveColorHex = 0x2a2f36
+  gloveColorHex = 0x2a2f36,
+  cuffColorHex?: number
 ): FpsWeaponRig {
   if (!cachedFlashTex) cachedFlashTex = createStarFlashTexture();
   if (!cachedHoloTex) cachedHoloTex = createHoloReticleTexture();
@@ -931,19 +963,19 @@ export function buildDetailedFpsViewmodel(
   weaponGroup.name = 'weapon_body';
   root.add(weaponGroup);
 
-  // Vertex-colored realistic tactical PBR palette (multiplied over bright neutral micro-grain textures)
-  const STEEL = 0x5c6672;
-  const DARK_STEEL = 0x2c323a;
-  const MATTE_BLACK = 0x21252b;
-  const POLYMER = 0x32373f;
-  const FDE = weaponId === 'benelli_m4' ? 0x5b626b : weaponId === 'mp5a3' ? 0x474f58 : 0x9c8666;
-  const OD_CHASSIS = 0x4f5a46;
+  // Vertex-colored realistic matte-black parkerized/anodized tactical PBR palette
+  const STEEL = 0x343b44;
+  const DARK_STEEL = 0x1b2027;
+  const MATTE_BLACK = 0x12151a;
+  const POLYMER = 0x1e2329;
+  const FDE = weaponId === 'benelli_m4' ? 0x3a4048 : weaponId === 'mp5a3' ? 0x2f353d : 0x7c6a50;
+  const OD_CHASSIS = 0x3b4434;
   const SHELL_RED = 0x9e2520;
   const BRASS = 0xc9a04c;
   const PEQ_LED = 0x42ff82;
-  const KNIFE_BLADE = 0x3b424c;
+  const KNIFE_BLADE = 0x2a3038;
   const KNIFE_EDGE = 0xdce6f0;
-  const CARBON = 0x262a31;
+  const CARBON = 0x191d23;
   const FLETCH_CYAN = 0x38d8ff;
   const LENS_TINT = 0x2b6e90;
 
@@ -951,12 +983,12 @@ export function buildDetailedFpsViewmodel(
   const weaponMat = new THREE.MeshStandardMaterial({
     map: cachedGunmetalMaps.map,
     normalMap: cachedGunmetalMaps.normalMap,
-    normalScale: new THREE.Vector2(0.42, 0.42),
+    normalScale: new THREE.Vector2(0.45, 0.45),
     roughnessMap: cachedGunmetalMaps.roughnessMap,
     color: 0xffffff,
     vertexColors: true,
     roughness: 1.0,
-    metalness: 0.54
+    metalness: 0.58
   });
   const handsMat = new THREE.MeshStandardMaterial({
     map: cachedFabricMaps.map,
@@ -970,6 +1002,9 @@ export function buildDetailedFpsViewmodel(
 
   const staticWeaponParts: THREE.BufferGeometry[] = [];
   const staticHandsParts: TaggedHandPart[] = [];
+  const leftSupportHandParts: TaggedHandPart[] = [];
+  let activeHandTarget: TaggedHandPart[] = staticHandsParts;
+  const isArticulatedFirearm = weaponId !== 'compound_bow' && weaponId !== 'barbed_crowbar';
 
   const pushHand = (
     geom: THREE.BufferGeometry,
@@ -985,7 +1020,7 @@ export function buildDetailedFpsViewmodel(
     sz = 1,
     shade = 1.0
   ) => {
-    staticHandsParts.push({
+    activeHandTarget.push({
       geom: xf(geom, px, py, pz, rx, ry, rz, 0xffffff, sx, sy, sz),
       role,
       shade
@@ -1011,8 +1046,10 @@ export function buildDetailedFpsViewmodel(
     sleeveR0 = 0.0295,
     sleeveR1 = 0.041,
     sleeveLen = 0.39,
-    targetList: TaggedHandPart[] = staticHandsParts
+    targetList?: TaggedHandPart[]
   ) => {
+    const destList =
+      targetList ?? (isArticulatedFirearm && elbowX > 0.05 ? leftSupportHandParts : staticHandsParts);
     _armStart.set(wristX, wristY, wristZ);
     _armEnd.set(elbowX, elbowY, elbowZ);
     _armDir.subVectors(_armStart, _armEnd);
@@ -1029,7 +1066,7 @@ export function buildDetailedFpsViewmodel(
     const wristRBot = cuffR0 * 0.94;
     const wristGeom = new THREE.CylinderGeometry(wristRTop, wristRBot, wristLen, 18);
     _armPos.copy(_armStart).addScaledVector(_armDir, -0.015);
-    targetList.push({
+    destList.push({
       geom: xfQuat(wristGeom, _armPos, _xfQuat, 0xffffff),
       role: 0,
       shade: 0.92
@@ -1052,7 +1089,7 @@ export function buildDetailedFpsViewmodel(
     );
     const cuffOffset = 0.048;
     _armPos.copy(_armStart).addScaledVector(_armDir, -cuffOffset);
-    targetList.push({
+    destList.push({
       geom: xfQuat(cuffGeom, _armPos, _xfQuat, 0xffffff),
       role: 1,
       shade: 0.94
@@ -1077,7 +1114,7 @@ export function buildDetailedFpsViewmodel(
     );
     const sleeveCenterOffset = cuffOffset + ch - 0.022 + sh;
     _armPos.copy(_armStart).addScaledVector(_armDir, -sleeveCenterOffset);
-    targetList.push({
+    destList.push({
       geom: xfQuat(sleeveGeom, _armPos, _xfQuat, 0xffffff),
       role: 2,
       shade: 1.0
@@ -1124,6 +1161,10 @@ export function buildDetailedFpsViewmodel(
     thumbY: number,
     thumbZ: number
   ) => {
+    const prevTarget = activeHandTarget;
+    if (isArticulatedFirearm) {
+      activeHandTarget = leftSupportHandParts;
+    }
     // Contoured palm cradling left/bottom of handguard
     pushHand(makeRoundedBox(0.046, 0.044, 0.066, 0.012, 4), px, py, pz, rx, ry, 0, 0, 1, 1, 1, 0.98);
     // Molded outer knuckle protector on left side of hand
@@ -1150,6 +1191,7 @@ export function buildDetailedFpsViewmodel(
     // 2-segment articulated C-clamp thumb resting naturally along left rail edge (zero optic occlusion!)
     pushHand(new THREE.CapsuleGeometry(0.0085, 0.024, 6, 14), thumbX + 0.002, thumbY - 0.012, thumbZ - 0.016, Math.PI * 0.36, 0, -0.24, 0, 1, 1, 1, 0.94);
     pushHand(new THREE.CapsuleGeometry(0.0074, 0.026, 6, 14), thumbX, thumbY, thumbZ + 0.008, Math.PI * 0.48, 0, -0.18, 0, 1, 1, 1, 0.9);
+    activeHandTarget = prevTarget;
   };
 
   let muzzleZ = 0.62;
@@ -1175,6 +1217,11 @@ export function buildDetailedFpsViewmodel(
   let slideKickDir = -1;
   let magDropDirY = -0.22;
   let magDropDirZ = -0.02;
+
+  // Barbed-Wire Crowbar two-handed Heavy Smash left support arm (0 DC unless smashing!)
+  let crowbarHeavyLeftArmMesh: THREE.Mesh | null = null;
+  let crowbarHeavyLeftRoles: Uint8Array | null = null;
+  let crowbarHeavyLeftShades: Float32Array | null = null;
 
   // Compound Bow animated draw references
   let bowStringLine: THREE.Line | null = null;
@@ -2072,6 +2119,7 @@ export function buildDetailedFpsViewmodel(
     pushHand(new THREE.CapsuleGeometry(0.0058, 0.034, 6, 14), -0.0155, -0.022, 0.018, Math.PI * 0.48, 0, 0.06, 0, 1, 1, 1, 0.94);
     pushHand(new THREE.CapsuleGeometry(0.0066, 0.022, 6, 14), 0.014, -0.036, -0.022, Math.PI * 0.44, 0, -0.14, 0, 1, 1, 1, 0.82);
     // Left support hand (contoured palm heel, knuckle pad + 4 rounded wrapped fingers under trigger guard)
+    activeHandTarget = leftSupportHandParts;
     pushHand(new THREE.CapsuleGeometry(0.017, 0.042, 8, 18), 0.0165, -0.066, -0.024, -0.22, 0, -0.1, 0, 0.76, 1, 1.12, 0.98);
     pushHand(makeChamferedBox(0.009, 0.04, 0.02, 0.003), 0.028, -0.062, -0.014, -0.22, 0, -0.1, 0, 1, 1, 1, 0.74);
     pushHand(new THREE.CapsuleGeometry(0.0066, 0.026, 6, 14), 0.001, -0.044, 0.001, 0.1, 0.08, Math.PI * 0.5, 0, 1, 1, 1, 0.86);
@@ -2081,6 +2129,7 @@ export function buildDetailedFpsViewmodel(
     // Left support thumb tucked cleanly LOW & FLUSH along lower polymer frame rail
     pushHand(new THREE.CapsuleGeometry(0.0068, 0.024, 6, 16), 0.0175, -0.032, -0.004, Math.PI * 0.34, 0, -0.08, 0, 1, 1, 1, 0.92);
     pushHand(new THREE.CapsuleGeometry(0.0058, 0.022, 6, 16), 0.0162, -0.0195, 0.024, Math.PI * 0.52, 0, 0.05, 0, 1, 1, 1, 0.88);
+    activeHandTarget = staticHandsParts;
     // Analytically aligned wrist->cuff->sleeve chains (zero floating cuffs!)
     pushAlignedArmChain(-0.016, -0.078, -0.048, -0.165, -0.295, -0.31, 0.026, 0.029, 0.044, 0.028, 0.039, 0.38);
     pushAlignedArmChain(0.018, -0.078, -0.042, 0.165, -0.295, -0.305, 0.026, 0.029, 0.044, 0.028, 0.039, 0.38);
@@ -2229,6 +2278,390 @@ export function buildDetailedFpsViewmodel(
     pushSculptedSupportHand(0.012, -0.036, 0.26, 0.1, -0.2, 0.028, 0.002, 0.25);
     pushAlignedArmChain(-0.016, -0.092, -0.116, -0.155, -0.32, -0.355, 0.028, 0.03, 0.046, 0.029, 0.04, 0.39);
     pushAlignedArmChain(0.026, -0.048, 0.238, 0.24, -0.33, -0.075, 0.029, 0.031, 0.048, 0.03, 0.041, 0.41);
+  } else if (weaponId === 'tactical_pistol') {
+    // =========================================================================
+    // 9MM TACTICAL SERVICE PISTOL — Two-Tone CNC Brushed Steel Slide,
+    // Crowned Exposed Barrel, Undercut Polymer Frame w/ Rail, 3-Dot Tritium!
+    // =========================================================================
+    opticY = 0.0365;
+    opticZ = -0.03;
+    sightLocalX = 0;
+    sightLocalY = opticY;
+    sightLocalZ = 0.13; // Front tritium dot at rest: slideBaseZ (0.048) + 0.082
+    adsZ = -0.265;
+    hipX = 0.19;
+    hipY = -0.18;
+    hipZ = -0.38;
+    muzzleZ = 0.175;
+    muzzleY = 0.016;
+
+    const SLIDE_STEEL = 0x6b7582;
+
+    staticWeaponParts.push(
+      // Exposed precision-crowned 22-seg steel barrel + stainless chamber locking hood inside ejection port
+      xf(
+        makeLathePart(
+          [
+            [0.0085, -0.06],
+            [0.0085, 0.048],
+            [0.0082, 0.062],
+            [0.0062, 0.064],
+            [0.0046, 0.064],
+            [0.0044, 0.045]
+          ],
+          22
+        ),
+        0,
+        0.016,
+        0.108,
+        Math.PI / 2,
+        0,
+        0,
+        STEEL
+      ),
+      xf(makeChamferedBox(0.02, 0.018, 0.095, 0.0025), 0, 0.016, 0.056, 0, 0, 0, 0x86909c),
+      // Contoured matte polymeric tactical frame + extended beavertail tang + recoil guide rod cap
+      xf(makeChamferedBox(0.0275, 0.02, 0.184, 0.004), 0, -0.0055, 0.046, 0, 0, 0, POLYMER),
+      xf(makeRoundedBox(0.025, 0.011, 0.034, 0.004, 3), 0, -0.0045, -0.046, 0, 0, 0, POLYMER),
+      xf(new THREE.CylinderGeometry(0.0052, 0.0052, 0.012, 16), 0, 0.001, 0.141, Math.PI / 2, 0, 0, DARK_STEEL),
+      // Ergonomic textured service grip + backstrap + flared magwell funnel
+      xf(makeRoundedBox(0.0285, 0.114, 0.046, 0.0075, 4), 0, -0.064, -0.028, -0.24, 0, 0, POLYMER),
+      xf(makeRoundedBox(0.025, 0.088, 0.014, 0.004, 3), 0, -0.062, -0.049, -0.24, 0, 0, MATTE_BLACK),
+      xf(makeChamferedBox(0.033, 0.012, 0.051, 0.003), 0, -0.118, -0.041, -0.24, 0, 0, MATTE_BLACK),
+      // Undercut trigger guard + curved DA/SA tactical trigger + slide stop / decocker / skeletonized hammer
+      xf(makeChamferedBox(0.012, 0.0055, 0.05, 0.0015), 0, -0.033, 0.022, 0, 0, 0, POLYMER),
+      xf(makeChamferedBox(0.012, 0.022, 0.0058, 0.0015), 0, -0.022, 0.045, 0, 0, 0, POLYMER),
+      xf(makeChamferedBox(0.0046, 0.018, 0.005, 0.001), 0, -0.021, 0.018, 0.28, 0, 0, STEEL),
+      xf(makeChamferedBox(0.0295, 0.005, 0.018, 0.0012), 0, 0.002, 0.01, 0, 0, 0, DARK_STEEL),
+      xf(makeChamferedBox(0.005, 0.015, 0.014, 0.0015), 0, 0.012, -0.052, -0.42, 0, 0, DARK_STEEL),
+      xf(new THREE.CylinderGeometry(0.0045, 0.0045, 0.0055, 14), 0, 0.016, -0.057, 0, 0, Math.PI / 2, STEEL),
+      // Low-profile Picatinny dustcover accessory rail + compact under-rail laser/light index block
+      xf(makeChamferedBox(0.024, 0.011, 0.062, 0.0025), 0, -0.02, 0.104, 0, 0, 0, DARK_STEEL),
+      xf(new THREE.CylinderGeometry(0.0055, 0.0055, 0.005, 14), 0, -0.02, 0.136, Math.PI / 2, 0, 0, LENS_TINT)
+    );
+    for (const pz of [0.068, 0.084, 0.1, 0.116]) {
+      staticWeaponParts.push(
+        xf(makeChamferedBox(0.022, 0.0038, 0.006, 0.0008), 0, -0.016, pz, 0, 0, 0, MATTE_BLACK)
+      );
+    }
+
+    // Reciprocating CNC-Machined Two-Tone Steel Slide + Front/Rear Serrations + 3-Dot Iron Sights
+    slideBaseZ = 0.048;
+    const slideParts: THREE.BufferGeometry[] = [
+      xf(makeChamferedBox(0.0276, 0.0245, 0.186, 0.0045), 0, 0.0, 0, 0, 0, 0, SLIDE_STEEL),
+      xf(makeChamferedBox(0.0165, 0.0026, 0.18, 0.0008), 0, 0.0125, 0, 0, 0, 0, DARK_STEEL),
+      xf(makeChamferedBox(0.017, 0.0155, 0.0028, 0.0008), 0, -0.001, -0.0928, 0, 0, 0, MATTE_BLACK),
+      xf(makeChamferedBox(0.0028, 0.0095, 0.038, 0.0008), -0.0132, 0.004, 0.014, 0, 0, 0, DARK_STEEL),
+      // High-visibility Rear Combat U-Notch Iron Sight ears (10mm center notch!) + Slim Front Blade Post
+      xf(makeChamferedBox(0.0046, 0.012, 0.012, 0.001), 0.0074, 0.0185, -0.082, 0, 0, 0, MATTE_BLACK),
+      xf(makeChamferedBox(0.0046, 0.012, 0.012, 0.001), -0.0074, 0.0185, -0.082, 0, 0, 0, MATTE_BLACK),
+      xf(makeChamferedBox(0.02, 0.004, 0.012, 0.001), 0, 0.0142, -0.082, 0, 0, 0, MATTE_BLACK),
+      xf(makeChamferedBox(0.0034, 0.012, 0.012, 0.0008), 0, 0.0185, 0.082, 0, 0, 0, MATTE_BLACK)
+    ];
+    for (const sz of [-0.074, -0.067, -0.06, -0.053, -0.046, 0.048, 0.055, 0.062, 0.069]) {
+      slideParts.push(
+        xf(makeChamferedBox(0.0286, 0.014, 0.0024, 0.0006), 0, -0.002, sz, 0, 0, 0, DARK_STEEL)
+      );
+    }
+    slideOrBolt = new THREE.Mesh(mergeAndDispose(slideParts), weaponMat);
+    slideOrBolt.position.set(0, 0.016, slideBaseZ);
+    slideOrBolt.castShadow = false;
+    slideOrBolt.receiveShadow = false;
+    weaponGroup.add(slideOrBolt);
+
+    // Exact front sight tritium dot anchor on slide: world Y = 0.016 + 0.0205 = 0.0365 (opticY), Z = 0.048 + 0.082 = 0.130
+    sightAnchorParent = slideOrBolt;
+    sightAnchorLocalX = 0.0;
+    sightAnchorLocalY = 0.0205;
+    sightAnchorLocalZ = 0.082;
+
+    // 3-Dot High-Visibility Tritium Iron Sights (1 DC child of slide, aligned dead-center at y=0.0365)
+    const tacTritiumGeom = mergeAndDispose([
+      xf(new THREE.SphereGeometry(0.00145, 14, 10), 0.0074, 0.0205, -0.0865, 0, 0, 0, 0x3ea86c),
+      xf(new THREE.SphereGeometry(0.00145, 14, 10), -0.0074, 0.0205, -0.0865, 0, 0, 0, 0x3ea86c),
+      xf(new THREE.SphereGeometry(0.00175, 14, 10), 0.0, 0.0205, 0.082, 0, 0, 0, 0x6ad68f)
+    ]);
+    const tacTritiumMesh = new THREE.Mesh(tacTritiumGeom, new THREE.MeshBasicMaterial({ vertexColors: true }));
+    tacTritiumMesh.castShadow = false;
+    tacTritiumMesh.receiveShadow = false;
+    slideOrBolt.add(tacTritiumMesh);
+
+    const tacMagGeom = mergeAndDispose([
+      xf(makeChamferedBox(0.02, 0.122, 0.032, 0.003), 0, -0.068, -0.028, -0.24, 0, 0, DARK_STEEL),
+      xf(makeChamferedBox(0.027, 0.016, 0.043, 0.0035), 0, -0.128, -0.044, -0.24, 0, 0, MATTE_BLACK),
+      xf(new THREE.CylinderGeometry(0.0045, 0.0045, 0.024, 16), 0, -0.01, -0.015, Math.PI / 2, 0, 0, BRASS)
+    ]);
+    magazine = new THREE.Mesh(tacMagGeom, weaponMat);
+    magazine.castShadow = false;
+    magazine.receiveShadow = false;
+    magDropDirY = -0.092;
+    magDropDirZ = -0.022;
+    weaponGroup.add(magazine);
+
+    // Sculpted Two-Handed Thumbs-Forward Tactical Pistol Grip + 20-seg aligned wrist->cuff->sleeve chains
+    pushHand(new THREE.CapsuleGeometry(0.0175, 0.038, 8, 18), -0.011, -0.064, -0.034, -0.24, 0, 0.08, 0, 0.84, 1, 1.12, 0.96);
+    pushHand(makeChamferedBox(0.009, 0.038, 0.018, 0.003), -0.024, -0.058, -0.022, -0.24, 0, 0.08, 0, 1, 1, 1, 0.72);
+    pushHand(new THREE.CapsuleGeometry(0.0125, 0.022, 8, 18), -0.004, -0.028, -0.041, 0.35, 0, Math.PI * 0.5, 0, 1, 1, 0.85, 0.9);
+    pushHand(new THREE.CapsuleGeometry(0.0058, 0.034, 6, 14), -0.0155, -0.022, 0.018, Math.PI * 0.48, 0, 0.06, 0, 1, 1, 1, 0.94);
+    pushHand(new THREE.CapsuleGeometry(0.0066, 0.022, 6, 14), 0.014, -0.036, -0.022, Math.PI * 0.44, 0, -0.14, 0, 1, 1, 1, 0.82);
+    activeHandTarget = leftSupportHandParts;
+    pushHand(new THREE.CapsuleGeometry(0.017, 0.042, 8, 18), 0.0165, -0.066, -0.024, -0.22, 0, -0.1, 0, 0.76, 1, 1.12, 0.98);
+    pushHand(makeChamferedBox(0.009, 0.04, 0.02, 0.003), 0.028, -0.062, -0.014, -0.22, 0, -0.1, 0, 1, 1, 1, 0.74);
+    pushHand(new THREE.CapsuleGeometry(0.0066, 0.026, 6, 14), 0.001, -0.044, 0.001, 0.1, 0.08, Math.PI * 0.5, 0, 1, 1, 1, 0.86);
+    pushHand(new THREE.CapsuleGeometry(0.0068, 0.027, 6, 14), 0.0, -0.059, -0.003, 0.1, 0.06, Math.PI * 0.5, 0, 1, 1, 1, 0.82);
+    pushHand(new THREE.CapsuleGeometry(0.0064, 0.025, 6, 14), 0.0, -0.074, -0.008, 0.1, 0.04, Math.PI * 0.5, 0, 1, 1, 1, 0.78);
+    pushHand(new THREE.CapsuleGeometry(0.0058, 0.022, 6, 14), -0.001, -0.087, -0.013, 0.1, 0.02, Math.PI * 0.5, 0, 1, 1, 1, 0.76);
+    pushHand(new THREE.CapsuleGeometry(0.0068, 0.024, 6, 16), 0.0175, -0.032, -0.004, Math.PI * 0.34, 0, -0.08, 0, 1, 1, 1, 0.92);
+    pushHand(new THREE.CapsuleGeometry(0.0058, 0.022, 6, 16), 0.0162, -0.0195, 0.024, Math.PI * 0.52, 0, 0.05, 0, 1, 1, 1, 0.88);
+    activeHandTarget = staticHandsParts;
+    pushAlignedArmChain(-0.016, -0.078, -0.048, -0.165, -0.295, -0.31, 0.026, 0.029, 0.044, 0.028, 0.039, 0.38);
+    pushAlignedArmChain(0.018, -0.078, -0.042, 0.165, -0.295, -0.305, 0.026, 0.029, 0.044, 0.028, 0.039, 0.38);
+  } else if (weaponId === 'barbed_crowbar') {
+    // =========================================================================
+    // BARBED-WIRE CROWBAR — Forged Hex Steel Pry-Bar, Curved Gooseneck Claw
+    // & Flared Chisel Butt, Taped Cloth Grip, Coiled 3D Barbed Wire & Barbs!
+    // =========================================================================
+    opticY = 0.08;
+    opticZ = 0.12;
+    sightLocalX = 0;
+    sightLocalY = opticY;
+    sightLocalZ = opticZ;
+    sightAnchorParent = weaponGroup;
+    sightAnchorLocalX = sightLocalX;
+    sightAnchorLocalY = sightLocalY;
+    sightAnchorLocalZ = sightLocalZ;
+    hipX = 0.25;
+    hipY = -0.25;
+    hipZ = -0.39;
+    adsZ = -0.34;
+    muzzleZ = 0.32;
+    muzzleY = 0.14;
+
+    const cbQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.62, 0.18, -0.12, 'YXZ'));
+    const cbZeroPos = new THREE.Vector3(0, 0, 0);
+    const cbPart = (
+      geom: THREE.BufferGeometry,
+      lx: number,
+      ly: number,
+      lz: number,
+      rx: number,
+      ry: number,
+      rz: number,
+      colorHex: number
+    ): THREE.BufferGeometry => {
+      const g1 = xf(geom, lx, ly, lz, rx, ry, rz, colorHex);
+      return xfQuat(g1, cbZeroPos, cbQuat);
+    };
+    const cbHand = (
+      geom: THREE.BufferGeometry,
+      lx: number,
+      ly: number,
+      lz: number,
+      rx: number,
+      ry: number,
+      rz: number,
+      role: HandPartRole,
+      sx = 1,
+      sy = 1,
+      sz = 1,
+      shade = 1.0,
+      targetList: TaggedHandPart[] = staticHandsParts
+    ) => {
+      const g1 = xf(geom, lx, ly, lz, rx, ry, rz, 0xffffff, sx, sy, sz);
+      targetList.push({
+        geom: xfQuat(g1, cbZeroPos, cbQuat),
+        role,
+        shade
+      });
+    };
+
+    const BAR_STEEL = 0x515b67;
+    const BAR_DARK = 0x343a42;
+    const BAR_WORN = 0xa2acb8;
+    const TAPE_LIGHT = 0x918672;
+    const TAPE_DARK = 0x766c5a;
+    const WIRE_DARK = 0x353a41;
+    const WIRE_BRIGHT = 0x828b96;
+
+    staticWeaponParts.push(
+      // Forged hexagonal crowbar shaft (lower handle core + upper working steel shank)
+      cbPart(new THREE.CylinderGeometry(0.0114, 0.0118, 0.29, 6), 0, -0.065, 0, 0, 0, 0, BAR_DARK),
+      cbPart(new THREE.CylinderGeometry(0.0116, 0.0114, 0.26, 6), 0, 0.205, 0, 0, 0, 0, BAR_STEEL),
+      // Forged lower flared wedge chisel tip + split nail-notch fork
+      cbPart(makeChamferedBox(0.022, 0.056, 0.014, 0.0028), 0, -0.228, -0.006, -0.22, 0, 0, BAR_STEEL),
+      cbPart(makeChamferedBox(0.033, 0.048, 0.0075, 0.0018), 0, -0.268, -0.02, -0.42, 0, 0, 0x78828e),
+      cbPart(makeChamferedBox(0.0115, 0.024, 0.0055, 0.0012), -0.01, -0.294, -0.032, -0.45, 0, 0, BAR_WORN),
+      cbPart(makeChamferedBox(0.0115, 0.024, 0.0055, 0.0012), 0.01, -0.294, -0.032, -0.45, 0, 0, BAR_WORN),
+      // Smooth multi-segment curved forged gooseneck pry-bar hook & split claw tines (+Z forward)
+      cbPart(makeChamferedBox(0.022, 0.054, 0.018, 0.0035), 0, 0.345, 0.013, 0.48, 0, 0, BAR_STEEL),
+      cbPart(makeChamferedBox(0.024, 0.054, 0.016, 0.0035), 0, 0.384, 0.046, 1.08, 0, 0, BAR_STEEL),
+      cbPart(makeChamferedBox(0.027, 0.052, 0.013, 0.003), 0, 0.39, 0.088, 1.68, 0, 0, 0x79838f),
+      cbPart(makeChamferedBox(0.01, 0.04, 0.007, 0.0015), -0.0088, 0.36, 0.124, 2.16, 0, 0, BAR_WORN),
+      cbPart(makeChamferedBox(0.01, 0.04, 0.007, 0.0015), 0.0088, 0.36, 0.124, 2.16, 0, 0, BAR_WORN),
+      // Overlapping weathered cloth/gauze taped handle bolsters & spiral grip bands
+      cbPart(new THREE.CylinderGeometry(0.0156, 0.0148, 0.016, 16), 0, -0.175, 0, 0, 0, 0, 0x4b3b2d),
+      cbPart(new THREE.CylinderGeometry(0.0156, 0.0148, 0.016, 16), 0, 0.048, 0, 0, 0, 0, 0x4b3b2d)
+    );
+
+    // 9 staggered cloth tape wrap collars along handle (-0.16 .. +0.04)
+    for (let ti = 0; ti < 9; ti++) {
+      const ty = -0.155 + ti * 0.0235;
+      const tiltSign = ti % 2 === 0 ? 1 : -1;
+      staticWeaponParts.push(
+        cbPart(
+          new THREE.CylinderGeometry(0.0146, 0.0152, 0.026, 14),
+          0,
+          ty,
+          0,
+          0.07 * tiltSign,
+          0,
+          0.06 * tiltSign,
+          ti % 2 === 0 ? TAPE_LIGHT : TAPE_DARK
+        )
+      );
+    }
+
+    // 11 coiled 3D barbed-wire rings + 14 crossed double-needle steel barb clusters (ly = +0.07 .. +0.30)
+    for (let wi = 0; wi < 11; wi++) {
+      const wy = 0.072 + wi * 0.0215;
+      const dir = wi % 2 === 0 ? 1 : -1;
+      staticWeaponParts.push(
+        cbPart(
+          new THREE.TorusGeometry(0.0156, 0.0021, 6, 16),
+          0,
+          wy,
+          0,
+          Math.PI * 0.5 + 0.32 * dir,
+          0,
+          0.18 * dir,
+          wi % 2 === 0 ? WIRE_BRIGHT : WIRE_DARK
+        )
+      );
+    }
+    for (let bi = 0; bi < 14; bi++) {
+      const by = 0.078 + bi * 0.0162;
+      const ang = bi * 2.15;
+      const bx = Math.cos(ang) * 0.0165;
+      const bz = Math.sin(ang) * 0.0165;
+      staticWeaponParts.push(
+        cbPart(new THREE.SphereGeometry(0.003, 6, 5), bx, by, bz, 0, 0, 0, WIRE_DARK),
+        cbPart(new THREE.ConeGeometry(0.0021, 0.019, 4), bx * 1.18, by + 0.003, bz * 1.18, 0.68, -ang, 0.45, BAR_WORN),
+        cbPart(new THREE.ConeGeometry(0.0021, 0.019, 4), bx * 1.18, by - 0.003, bz * 1.18, -0.68, -ang, -0.45, WIRE_BRIGHT)
+      );
+    }
+
+    // Right sculpted gloved hand gripping upper taped handle (ly = -0.01) + aligned forearm chain
+    cbHand(makeRoundedBox(0.044, 0.064, 0.056, 0.012, 4), -0.008, -0.01, -0.008, 0, 0, 0.06, 0, 1, 1, 1, 0.96);
+    cbHand(makeChamferedBox(0.012, 0.042, 0.022, 0.004), -0.024, -0.008, 0.012, 0, 0, 0.06, 0, 1, 1, 1, 0.72);
+    for (let fi = 0; fi < 4; fi++) {
+      cbHand(
+        new THREE.CapsuleGeometry(fi === 3 ? 0.0062 : 0.007, 0.032, 5, 12),
+        0.006,
+        0.014 - fi * 0.0155,
+        0.014,
+        0,
+        0,
+        Math.PI * 0.48,
+        0,
+        1,
+        1,
+        1,
+        0.86 - fi * 0.03
+      );
+    }
+    cbHand(new THREE.CapsuleGeometry(0.0082, 0.026, 6, 14), 0.016, 0.024, 0.002, Math.PI * 0.36, 0, -0.22, 0, 1, 1, 1, 0.92);
+
+    _armStart.set(-0.016, -0.042, -0.018).applyQuaternion(cbQuat);
+    pushAlignedArmChain(_armStart.x, _armStart.y, _armStart.z, -0.17, -0.3, -0.34, 0.027, 0.03, 0.046, 0.029, 0.041, 0.39);
+
+    // Optional Two-Handed Heavy Smash Left Support Arm (visible ONLY during Heavy Smash!)
+    const crowbarHeavyLeftParts: TaggedHandPart[] = [];
+    cbHand(
+      makeRoundedBox(0.044, 0.06, 0.054, 0.012, 4),
+      0.008,
+      -0.115,
+      -0.006,
+      0,
+      0,
+      -0.06,
+      0,
+      1,
+      1,
+      1,
+      0.96,
+      crowbarHeavyLeftParts
+    );
+    cbHand(
+      makeChamferedBox(0.012, 0.04, 0.022, 0.004),
+      0.024,
+      -0.113,
+      0.012,
+      0,
+      0,
+      -0.06,
+      0,
+      1,
+      1,
+      1,
+      0.74,
+      crowbarHeavyLeftParts
+    );
+    for (let fi = 0; fi < 4; fi++) {
+      cbHand(
+        new THREE.CapsuleGeometry(fi === 3 ? 0.006 : 0.0068, 0.03, 5, 12),
+        -0.006,
+        -0.092 - fi * 0.0145,
+        0.014,
+        0,
+        0,
+        -Math.PI * 0.48,
+        0,
+        1,
+        1,
+        1,
+        0.86 - fi * 0.03,
+        crowbarHeavyLeftParts
+      );
+    }
+    cbHand(
+      new THREE.CapsuleGeometry(0.008, 0.024, 6, 14),
+      -0.015,
+      -0.082,
+      0.002,
+      Math.PI * 0.36,
+      0,
+      0.22,
+      0,
+      1,
+      1,
+      1,
+      0.92,
+      crowbarHeavyLeftParts
+    );
+    _armStart.set(0.016, -0.142, -0.018).applyQuaternion(cbQuat);
+    pushAlignedArmChain(
+      _armStart.x,
+      _armStart.y,
+      _armStart.z,
+      0.21,
+      -0.31,
+      -0.29,
+      0.027,
+      0.03,
+      0.046,
+      0.029,
+      0.041,
+      0.4,
+      crowbarHeavyLeftParts
+    );
+    const mergedHeavyLeft = mergeTaggedHands(crowbarHeavyLeftParts);
+    crowbarHeavyLeftRoles = mergedHeavyLeft.roles;
+    crowbarHeavyLeftShades = mergedHeavyLeft.shades;
+    crowbarHeavyLeftArmMesh = new THREE.Mesh(mergedHeavyLeft.geometry, handsMat);
+    crowbarHeavyLeftArmMesh.castShadow = false;
+    crowbarHeavyLeftArmMesh.receiveShadow = false;
+    crowbarHeavyLeftArmMesh.visible = false;
+    weaponGroup.add(crowbarHeavyLeftArmMesh);
   } else {
     // =========================================================================
     // TACTICAL COMPOUND BOW — CNC Cutout Truss Riser, Curved Split Carbon Limbs,
@@ -2504,6 +2937,20 @@ export function buildDetailedFpsViewmodel(
     weaponGroup.add(staticHandsMesh);
   }
 
+  let leftSupportHandMesh: THREE.Mesh | null = null;
+  let leftSupportHandRoles: Uint8Array | null = null;
+  let leftSupportHandShades: Float32Array | null = null;
+  if (leftSupportHandParts.length) {
+    const mergedLeftHand = mergeTaggedHands(leftSupportHandParts);
+    leftSupportHandRoles = mergedLeftHand.roles;
+    leftSupportHandShades = mergedLeftHand.shades;
+    leftSupportHandMesh = new THREE.Mesh(mergedLeftHand.geometry, handsMat);
+    leftSupportHandMesh.name = 'fps_left_support_hand';
+    leftSupportHandMesh.castShadow = false;
+    leftSupportHandMesh.receiveShadow = false;
+    weaponGroup.add(leftSupportHandMesh);
+  }
+
   // =========================================================================
   // CONNECTED TACTICAL COMBAT KNIFE SLASH (hidden except during 0.26s melee!)
   // Sculpted beveled tanto blade + blood fuller + jimping + contoured grip +
@@ -2563,24 +3010,125 @@ export function buildDetailedFpsViewmodel(
   knifeGroup.add(knifeArmMesh);
   root.add(knifeGroup);
 
-  // Apply initial survivor sleeve/glove appearance immediately
+  // =========================================================================
+  // FIELD FIRST-AID TRAUMA AUTO-INJECTOR HEAL (hidden unless healing!)
+  // =========================================================================
+  const healGroup = new THREE.Group();
+  healGroup.name = 'fps_field_heal';
+  healGroup.visible = false;
+
+  const healPropGeom = mergeAndDispose([
+    // Machined brushed-steel / titanium trauma auto-injector barrel + safety collar + clinical amber vial window
+    xf(
+      makeLathePart(
+        [
+          [0.004, -0.068],
+          [0.0052, -0.052],
+          [0.0082, -0.044],
+          [0.0082, -0.012],
+          [0.0112, -0.008],
+          [0.0112, 0.042],
+          [0.0124, 0.046],
+          [0.0124, 0.058],
+          [0.0092, 0.062],
+          [0.0004, 0.062]
+        ],
+        18
+      ),
+      0.025,
+      -0.01,
+      0.02,
+      0.22,
+      0,
+      0.34,
+      STEEL
+    ),
+    xf(new THREE.CylinderGeometry(0.0116, 0.0116, 0.014, 16), 0.014, 0.018, 0.026, 0.22, 0, 0.34, 0xb88628),
+    xf(new THREE.CylinderGeometry(0.0096, 0.0096, 0.024, 14), 0.022, -0.002, 0.022, 0.22, 0, 0.34, 0x9c7b3e),
+    xf(new THREE.CylinderGeometry(0.0072, 0.0072, 0.016, 14), 0.004, 0.044, 0.032, 0.22, 0, 0.34, 0x8e2c26),
+    xf(new THREE.CylinderGeometry(0.0022, 0.0036, 0.026, 12), 0.042, -0.058, 0.008, 0.22, 0, 0.34, KNIFE_EDGE)
+  ]);
+  const healPropMesh = new THREE.Mesh(healPropGeom, weaponMat);
+  healPropMesh.castShadow = false;
+  healPropMesh.receiveShadow = false;
+  healGroup.add(healPropMesh);
+
+  const healArmParts: TaggedHandPart[] = [
+    // Right gloved hand clutching trauma injector
+    { geom: xf(makeRoundedBox(0.046, 0.054, 0.062, 0.012, 4), 0.014, 0.002, 0.012, 0.22, 0, 0.34, 0xffffff), role: 0, shade: 0.96 },
+    { geom: xf(makeChamferedBox(0.012, 0.038, 0.046, 0.004), -0.008, 0.008, 0.014, 0.22, 0, 0.34, 0xffffff), role: 0, shade: 0.72 },
+    { geom: xf(new THREE.CapsuleGeometry(0.0068, 0.028, 5, 12), 0.028, 0.014, 0.028, 0.2, 0, Math.PI * 0.48, 0xffffff), role: 0, shade: 0.86 },
+    { geom: xf(new THREE.CapsuleGeometry(0.0068, 0.028, 5, 12), 0.03, -0.002, 0.022, 0.2, 0, Math.PI * 0.48, 0xffffff), role: 0, shade: 0.82 },
+    { geom: xf(new THREE.CapsuleGeometry(0.0064, 0.026, 5, 12), 0.032, -0.018, 0.016, 0.2, 0, Math.PI * 0.48, 0xffffff), role: 0, shade: 0.78 },
+    { geom: xf(new THREE.CapsuleGeometry(0.0084, 0.028, 6, 14), 0.008, 0.038, 0.028, 0.15, 0, 0.12, 0xffffff), role: 0, shade: 0.92 },
+    // Braced left forearm wrist/palm target across lower-left
+    { geom: xf(makeRoundedBox(0.046, 0.044, 0.068, 0.012, 4), 0.088, -0.088, 0.002, -0.08, -0.45, 0.16, 0xffffff), role: 0, shade: 0.96 }
+  ];
+  pushAlignedArmChain(-0.002, -0.008, -0.014, -0.15, -0.27, -0.34, 0.027, 0.03, 0.046, 0.029, 0.041, 0.4, healArmParts);
+  pushAlignedArmChain(0.068, -0.088, -0.012, 0.24, -0.26, -0.28, 0.028, 0.031, 0.048, 0.03, 0.042, 0.39, healArmParts);
+  const mergedHealArm = mergeTaggedHands(healArmParts);
+  const healArmMesh = new THREE.Mesh(mergedHealArm.geometry, handsMat);
+  healArmMesh.castShadow = false;
+  healArmMesh.receiveShadow = false;
+  healGroup.add(healArmMesh);
+  root.add(healGroup);
+
+  // Apply initial survivor sleeve/glove/cuff appearance immediately
   let curSleeveHex = sleeveColorHex;
   let curGloveHex = gloveColorHex;
-  let curCuffHex = DARK_STEEL;
+  let curCuffHex = cuffColorHex ?? DARK_STEEL;
 
-  const setAppearance = (nextSleeveHex: number, nextGloveHex?: number) => {
+  const resolvePresetCuffHex = (sHex: number, gHex: number): number | null => {
+    for (const key in SURVIVOR_APPEARANCE_PRESETS) {
+      const p = SURVIVOR_APPEARANCE_PRESETS[key];
+      if (p && p.sleeveHex === sHex && p.gloveHex === gHex) {
+        return p.cuffHex;
+      }
+    }
+    return null;
+  };
+
+  const setAppearance = (nextSleeveHex: number, nextGloveHex?: number, nextCuffHex?: number) => {
     curSleeveHex = nextSleeveHex;
     if (nextGloveHex !== undefined) {
       curGloveHex = nextGloveHex;
     }
-    // Derive subtle complementary dark cuff when not explicitly overridden
-    _tmpCuffColor.setHex(curSleeveHex).multiplyScalar(0.55);
-    curCuffHex = _tmpCuffColor.getHex();
+    if (nextCuffHex !== undefined) {
+      curCuffHex = nextCuffHex;
+    } else {
+      const presetCuff = resolvePresetCuffHex(curSleeveHex, curGloveHex);
+      if (presetCuff !== null) {
+        curCuffHex = presetCuff;
+      } else {
+        _tmpCuffColor.setHex(curSleeveHex).multiplyScalar(0.55);
+        curCuffHex = _tmpCuffColor.getHex();
+      }
+    }
     if (staticHandsMesh && staticHandsRoles && staticHandsShades) {
       paintHandRoles(
         staticHandsMesh.geometry,
         staticHandsRoles,
         staticHandsShades,
+        curSleeveHex,
+        curGloveHex,
+        curCuffHex
+      );
+    }
+    if (leftSupportHandMesh && leftSupportHandRoles && leftSupportHandShades) {
+      paintHandRoles(
+        leftSupportHandMesh.geometry,
+        leftSupportHandRoles,
+        leftSupportHandShades,
+        curSleeveHex,
+        curGloveHex,
+        curCuffHex
+      );
+    }
+    if (crowbarHeavyLeftArmMesh && crowbarHeavyLeftRoles && crowbarHeavyLeftShades) {
+      paintHandRoles(
+        crowbarHeavyLeftArmMesh.geometry,
+        crowbarHeavyLeftRoles,
+        crowbarHeavyLeftShades,
         curSleeveHex,
         curGloveHex,
         curCuffHex
@@ -2594,8 +3142,16 @@ export function buildDetailedFpsViewmodel(
       curGloveHex,
       curCuffHex
     );
+    paintHandRoles(
+      healArmMesh.geometry,
+      mergedHealArm.roles,
+      mergedHealArm.shades,
+      curSleeveHex,
+      curGloveHex,
+      curCuffHex
+    );
   };
-  setAppearance(sleeveColorHex, gloveColorHex);
+  setAppearance(sleeveColorHex, gloveColorHex, cuffColorHex);
 
   // Muzzle, ejection port & exact 3D red-dot / sight-center anchors
   const muzzle = new THREE.Object3D();
@@ -2641,12 +3197,17 @@ export function buildDetailedFpsViewmodel(
   let kickRotX = 0;
   let adsBlend = 0;
   let currentSprintCant = 0;
+  let swayLagX = 0;
+  let swayLagY = 0;
   let targetBowCharge = 0;
   let currentBowCharge = 0;
   let meleeSlashTimer = 0;
-  const MELEE_SLASH_DUR = 0.26;
+  let meleeSlashDuration = 0.26;
+  let isHeavyMelee = false;
+  let healActive = false;
+  let healProgress = 0;
 
-  // EXACT sight alignment offsets derived directly from weapon-local sight center (sightLocalX === 0 on all 7 weapons):
+  // EXACT sight alignment offsets derived directly from weapon-local sight center:
   // With fpsViewmodelAnchor rotation (0, Math.PI, 0) & adsRot = (0, 0, 0), sight center projects to EXACT NDC (0.000, 0.000)!
   const sightLocalPos = new THREE.Vector3(sightLocalX, sightLocalY, sightLocalZ);
   const adsOffset = new THREE.Vector3(-sightLocalX, -sightLocalY, adsZ);
@@ -2662,16 +3223,52 @@ export function buildDetailedFpsViewmodel(
   };
 
   const setExtendedMagVisual = (enabled: boolean) => {
-    if (magazine && weaponId !== 'compound_bow') {
+    if (magazine && weaponId !== 'compound_bow' && weaponId !== 'barbed_crowbar') {
       magazine.scale.set(1, enabled ? 1.24 : 1.0, 1);
     }
   };
 
-  const triggerMeleeSlash = () => {
-    meleeSlashTimer = MELEE_SLASH_DUR;
+  const triggerMeleeSlash = (heavy = false) => {
+    isHeavyMelee = Boolean(heavy);
+    meleeSlashDuration = weaponId === 'barbed_crowbar' ? (isHeavyMelee ? 0.52 : 0.3) : isHeavyMelee ? 0.4 : 0.26;
+    meleeSlashTimer = meleeSlashDuration;
+  };
+
+  const applyHealGroupPose = (p: number) => {
+    const baseX = THREE.MathUtils.lerp(hipOffset.x, adsOffset.x, adsBlend);
+    const baseY = THREE.MathUtils.lerp(hipOffset.y, adsOffset.y, adsBlend);
+    const baseZ = THREE.MathUtils.lerp(hipOffset.z, adsOffset.z, adsBlend);
+
+    const raise = p < 0.28 ? p / 0.28 : p > 0.72 ? (1 - p) / 0.28 : 1.0;
+    const ease = raise * raise * (3 - 2 * raise);
+    const plunge = p > 0.32 && p < 0.68 ? Math.sin(((p - 0.32) / 0.36) * Math.PI) : 0;
+
+    const camX = THREE.MathUtils.lerp(0.14, 0.03, ease) - plunge * 0.015;
+    const camY = THREE.MathUtils.lerp(-0.34, -0.13, ease) - plunge * 0.025;
+    const camZ = THREE.MathUtils.lerp(-0.32, -0.38, ease) - plunge * 0.02;
+
+    healGroup.position.set(baseX - camX, camY - baseY, baseZ - camZ);
+    healGroup.rotation.set(plunge * 0.14, 0.08 * ease, -0.06 * ease);
+    healPropMesh.position.set(0, -plunge * 0.018, 0);
+  };
+
+  const triggerHealInjector = (progress: number) => {
+    if (!Number.isFinite(progress) || progress <= 0.001 || progress >= 0.999) {
+      healActive = false;
+      healProgress = 0;
+      healGroup.visible = false;
+      return;
+    }
+    healActive = true;
+    healProgress = THREE.MathUtils.clamp(progress, 0, 1);
+    healGroup.visible = true;
+    applyHealGroupPose(healProgress);
   };
 
   const triggerFlash = (intensity = 1.0) => {
+    if (weaponId === 'barbed_crowbar') {
+      return;
+    }
     flashTimer = 0.082;
     const hasFlash = weaponId !== 'compound_bow';
     muzzleFlash.visible = hasFlash;
@@ -2680,6 +3277,8 @@ export function buildDetailedFpsViewmodel(
         ? 1.62
         : weaponId === 'glock17_sup'
         ? 0.42
+        : weaponId === 'tactical_pistol'
+        ? 0.94
         : weaponId === 'vector_45'
         ? 0.84
         : 1.24) *
@@ -2694,6 +3293,8 @@ export function buildDetailedFpsViewmodel(
           ? 0.068
           : weaponId === 'glock17_sup'
           ? 0.028
+          : weaponId === 'tactical_pistol'
+          ? 0.036
           : weaponId === 'vector_45'
           ? 0.02
           : 0.034)
@@ -2705,6 +3306,8 @@ export function buildDetailedFpsViewmodel(
           ? 0.13
           : weaponId === 'glock17_sup'
           ? 0.068
+          : weaponId === 'tactical_pistol'
+          ? 0.082
           : weaponId === 'vector_45'
           ? 0.03
           : 0.052)
@@ -2732,6 +3335,7 @@ export function buildDetailedFpsViewmodel(
     setBowCharge,
     setExtendedMagVisual,
     triggerMeleeSlash,
+    triggerHealInjector,
     triggerFlash,
     update: (
       dt: number,
@@ -2742,7 +3346,12 @@ export function buildDetailedFpsViewmodel(
       timeSec: number,
       steadyBreathOverride?: boolean,
       isSprinting = false,
-      syncedAdsLerp?: number
+      syncedAdsLerp?: number,
+      lookYawVel = 0,
+      lookPitchVel = 0,
+      strideBobVert = 0,
+      strideBobLat = 0,
+      landingDipY = 0
     ) => {
       if (flashTimer > 0) {
         flashTimer -= dt;
@@ -2770,14 +3379,29 @@ export function buildDetailedFpsViewmodel(
       if (Math.abs(kickZ) < 0.00004) kickZ = 0;
       if (Math.abs(kickRotX) < 0.00004) kickRotX = 0;
 
-      // Bolt / slide reciprocation on firing AND tactile bolt-rack at end of reload (reloadRatio 0.04..0.18)
+      // Angular-velocity weapon lag sway (heavily damped 85% in ADS so optics stay locked to target)
+      const lagDamp = 1 - adsBlend * 0.85;
+      const targetLagX = THREE.MathUtils.clamp(-lookYawVel * 0.0065, -0.028, 0.028) * lagDamp;
+      const targetLagY = THREE.MathUtils.clamp(-lookPitchVel * 0.0055, -0.022, 0.022) * lagDamp;
+      const lagAlpha = dt > 0 ? 1 - Math.exp(-14 * dt) : 1;
+      swayLagX += (targetLagX - swayLagX) * lagAlpha;
+      swayLagY += (targetLagY - swayLagY) * lagAlpha;
+      if (Math.abs(swayLagX) < 0.00003) swayLagX = 0;
+      if (Math.abs(swayLagY) < 0.00003) swayLagY = 0;
+
+      // Bolt / slide reciprocation on firing AND tactile bolt-rack at end of reload (reloadRatio 0.04..0.19)
+      let reloadRack = 0;
+      if (reloadRatio > 0.04 && reloadRatio < 0.19) {
+        reloadRack = Math.sin(((reloadRatio - 0.04) / 0.15) * Math.PI) * 0.048;
+      }
       if (slideOrBolt) {
-        let reloadRack = 0;
-        if (reloadRatio > 0.04 && reloadRatio < 0.19) {
-          reloadRack = Math.sin(((reloadRatio - 0.04) / 0.15) * Math.PI) * 0.048;
-        }
         const fireTravel =
-          kickZ * (weaponId === 'glock17_sup' ? 1.35 : weaponId === 'vector_45' ? 1.25 : 0.95);
+          kickZ *
+          (weaponId === 'glock17_sup' || weaponId === 'tactical_pistol'
+            ? 1.35
+            : weaponId === 'vector_45'
+            ? 1.25
+            : 0.95);
         slideOrBolt.position.z = slideBaseZ + slideKickDir * (fireTravel + reloadRack);
       }
 
@@ -2819,25 +3443,35 @@ export function buildDetailedFpsViewmodel(
         }
       }
 
-      // Smooth tactical figure-8 sway in hip-fire; damped <=0.04x in ADS so red dot stays dead-center (|NDC| < 0.001)!
+      // Stride-locked tactical figure-8 sway in hip-fire; damped <=0.04x in ADS so red dot stays dead-center (|NDC| < 0.001)!
       const isSteady = Boolean(steadyBreathOverride ?? rig.steadyBreathActive);
       const swayMult = isSteady ? 0.1 : 1.0;
+      const hasExternalStride = Math.abs(strideBobVert) > 1e-5 || Math.abs(strideBobLat) > 1e-5;
       const hipSwayAmt = 0.011 * (0.25 + moveRatio * 0.85) * swayMult;
-      const hipSwayX = Math.sin(timeSec * 6.5) * hipSwayAmt;
-      const hipSwayY =
-        Math.abs(Math.cos(timeSec * 6.5)) * hipSwayAmt * 0.65 + Math.sin(timeSec * 1.9) * 0.0024 * swayMult;
+      const hipSwayX = hasExternalStride
+        ? strideBobLat * 0.013 * swayMult
+        : Math.sin(timeSec * 6.5) * hipSwayAmt;
+      const hipSwayY = hasExternalStride
+        ? -strideBobVert * 0.011 * swayMult + Math.sin(timeSec * 1.9) * 0.0022 * swayMult
+        : Math.abs(Math.cos(timeSec * 6.5)) * hipSwayAmt * 0.65 + Math.sin(timeSec * 1.9) * 0.0024 * swayMult;
       const adsSwayAmt = (moveRatio > 0.05 ? 0.0001 : 0.00003) * swayMult;
       const adsSwayX = Math.sin(timeSec * 2.1) * adsSwayAmt;
       const adsSwayY = Math.sin(timeSec * 1.65) * adsSwayAmt;
-      const swayX = THREE.MathUtils.lerp(hipSwayX, adsSwayX, adsBlend);
-      const swayY = THREE.MathUtils.lerp(hipSwayY, adsSwayY, adsBlend);
+      const swayX = THREE.MathUtils.lerp(hipSwayX, adsSwayX, adsBlend) + swayLagX;
+      const swayY = THREE.MathUtils.lerp(hipSwayY, adsSwayY, adsBlend) - swayLagY;
 
-      // Expressive Reload Animation (tilt, drop, visible magazine eject/re-insert, bolt-tap / shell pulses)
+      // Expressive Reload Animation (tilt, drop, visible magazine eject/re-insert, bolt-tap / shell pulses + articulated left hand!)
       let reloadRotZ = 0;
       let reloadRotX = 0;
       let reloadDipY = 0;
       let reloadPushX = 0;
-      if (reloadRatio > 0) {
+      let lhOffX = 0;
+      let lhOffY = 0;
+      let lhOffZ = 0;
+      let lhRotX = 0;
+      let lhRotZ = 0;
+      const isPistol = weaponId === 'glock17_sup' || weaponId === 'tactical_pistol';
+      if (reloadRatio > 0 && weaponId !== 'barbed_crowbar') {
         const env = Math.sin(reloadRatio * Math.PI);
         if (weaponId === 'benelli_m4') {
           // Shotgun tube-feed cant exposing bottom port + 3 crisp shell-insertion pulses!
@@ -2848,12 +3482,25 @@ export function buildDetailedFpsViewmodel(
           reloadRotZ = 0.66 * env;
           reloadRotX = 0.18 * env + shellPulse * 3.0;
           reloadDipY = -0.055 * env + shellPulse;
+          // Left support hand sweeps back from forend to underside loading gate & feeds 3 shells!
+          const reachBack =
+            reloadRatio > 0.82
+              ? (1.0 - reloadRatio) / 0.18
+              : reloadRatio < 0.2
+              ? reloadRatio / 0.2
+              : 1.0;
+          const reachEase = reachBack * reachBack * (3 - 2 * reachBack);
+          lhOffX = -0.012 * reachEase;
+          lhOffY = -0.055 * reachEase + shellPulse * 1.9;
+          lhOffZ = -0.175 * reachEase;
+          lhRotX = 0.18 * reachEase - shellPulse * 2.5;
+          lhRotZ = -0.22 * reachEase;
         } else if (weaponId === 'compound_bow') {
           // Subtle wrist roll while reaching for fresh arrow from quiver
           reloadRotZ = -0.26 * env;
           reloadRotX = -0.2 * env;
           reloadDipY = -0.06 * env;
-        } else if (weaponId === 'glock17_sup') {
+        } else if (isPistol) {
           // Tactical pistol workspace reload: lift & cant pistol cleanly into chest view so full mag swap stays visible!
           const seatBump =
             reloadRatio > 0.18 && reloadRatio < 0.3
@@ -2863,16 +3510,55 @@ export function buildDetailedFpsViewmodel(
           reloadRotX = -0.22 * env + seatBump * 2.2;
           reloadDipY = 0.095 * env + seatBump;
           reloadPushX = 0.068 * env;
+          // Left hand drops to mag baseplate, retrieves fresh mag, seats it, then snaps up to rack slide!
+          if (reloadRatio > 0.22 && reloadRatio < 0.84) {
+            const mp = Math.sin(((reloadRatio - 0.22) / 0.62) * Math.PI);
+            lhOffX = 0.014 * mp;
+            lhOffY = mp * magDropDirY * 1.15 - 0.025 * mp;
+            lhOffZ = mp * magDropDirZ * 1.1;
+            lhRotZ = -0.18 * mp;
+          } else if (reloadRatio >= 0.03 && reloadRatio <= 0.22) {
+            const rackEnv = Math.sin(((reloadRatio - 0.03) / 0.19) * Math.PI);
+            lhOffX = 0.012 * rackEnv;
+            lhOffY = 0.072 * rackEnv;
+            lhOffZ = 0.01 * rackEnv + slideKickDir * reloadRack * 1.1;
+            lhRotX = -0.16 * rackEnv;
+          }
         } else {
           // Rifle / SMG / Sniper tactical mag-swap with crisp seat bump!
           const seatBump =
             reloadRatio > 0.18 && reloadRatio < 0.3
               ? Math.sin(((reloadRatio - 0.18) / 0.12) * Math.PI) * 0.02
               : 0;
-          reloadRotZ = 0.58 * env;
-          reloadRotX = -0.28 * env + seatBump * 2.5;
-          reloadDipY = -0.068 * env + seatBump;
-          reloadPushX = 0.03 * env;
+          reloadRotZ = 0.62 * env;
+          reloadRotX = -0.14 * env + seatBump * 2.5;
+          reloadDipY = 0.042 * env + seatBump;
+          reloadPushX = -0.042 * env;
+          // Left hand leaves handguard -> pulls empty mag -> inserts fresh mag -> slaps/racks charging handle -> returns!
+          const toMagZ = weaponId === 'vector_45' ? -0.09 : weaponId === 'mp5a3' ? -0.14 : -0.19;
+          if (reloadRatio > 0.82) {
+            const t = (1.0 - reloadRatio) / 0.18;
+            const e = t * t * (3 - 2 * t);
+            lhOffY = -0.036 * e;
+            lhOffZ = toMagZ * e;
+            lhRotZ = -0.18 * e;
+          } else if (reloadRatio > 0.22) {
+            const mp = Math.sin(((reloadRatio - 0.22) / 0.6) * Math.PI);
+            lhOffX = 0.012 * mp;
+            lhOffY = -0.036 + mp * magDropDirY * 0.92;
+            lhOffZ = toMagZ + mp * magDropDirZ;
+            lhRotX = 0.16 * mp;
+            lhRotZ = -0.22;
+          } else if (reloadRatio > 0.03) {
+            // Transition smoothly from magwell up to side charging handle / bolt release, then back to forend
+            const t = (reloadRatio - 0.03) / 0.19; // 1 -> 0
+            const rackEnv = Math.sin(t * Math.PI);
+            lhOffX = 0.016 * rackEnv;
+            lhOffY = THREE.MathUtils.lerp(0.0, 0.062, rackEnv);
+            lhOffZ = THREE.MathUtils.lerp(0.0, toMagZ * 0.88, rackEnv) + slideKickDir * reloadRack * 1.15;
+            lhRotX = -0.14 * rackEnv;
+            lhRotZ = -0.12 * rackEnv;
+          }
         }
 
         if (magazine) {
@@ -2880,9 +3566,9 @@ export function buildDetailedFpsViewmodel(
             const mp = Math.sin(((reloadRatio - 0.22) / 0.6) * Math.PI);
             magazine.position.set(0, mp * magDropDirY, mp * magDropDirZ);
             magazine.rotation.set(
-              -mp * (weaponId === 'glock17_sup' ? 0.14 : 0.22),
+              -mp * (isPistol ? 0.14 : 0.22),
               0,
-              mp * (weaponId === 'glock17_sup' ? 0.1 : 0.12)
+              mp * (isPistol ? 0.1 : 0.12)
             );
           } else {
             magazine.position.set(0, 0, 0);
@@ -2894,45 +3580,167 @@ export function buildDetailedFpsViewmodel(
         magazine.rotation.set(0, 0, 0);
       }
 
-      // Connected Animated FPS Tactical Combat Knife Slash (sweeps cleanly upper-right -> center -> lower-left!)
-      let meleeDipY = 0;
-      let meleeDipRotX = 0;
+      if (leftSupportHandMesh) {
+        leftSupportHandMesh.position.set(lhOffX, lhOffY, lhOffZ);
+        leftSupportHandMesh.rotation.set(lhRotX, 0, lhRotZ);
+      }
+
+      // Connected Animated FPS Melee:
+      // - Barbed-Wire Crowbar: Light Horizontal Sweep vs Two-Handed Heavy Overhead Smash on the actual 3D crowbar!
+      // - All firearms/bow: Weapon dips cleanly and connected tactical combat knife executes quick/heavy slash!
+      let meleeOffsetX = 0;
+      let meleeOffsetY = 0;
+      let meleeOffsetZ = 0;
+      let meleeRotX = 0;
+      let meleeRotY = 0;
+      let meleeRotZ = 0;
+
       if (meleeSlashTimer > 0) {
         meleeSlashTimer = Math.max(0, meleeSlashTimer - dt);
-        const p = 1 - meleeSlashTimer / MELEE_SLASH_DUR; // 0 -> 1
-        const dipEnv = Math.sin(p * Math.PI);
-        meleeDipY = -0.34 * dipEnv;
-        meleeDipRotX = -0.78 * dipEnv;
-
-        knifeGroup.visible = true;
-        // Compensate against hip/ADS anchor offset so slash sweeps identically across screen center!
+        const p = THREE.MathUtils.clamp(1 - meleeSlashTimer / Math.max(0.01, meleeSlashDuration), 0, 1);
         const baseX = THREE.MathUtils.lerp(hipOffset.x, adsOffset.x, adsBlend);
         const baseY = THREE.MathUtils.lerp(hipOffset.y, adsOffset.y, adsBlend);
         const baseZ = THREE.MathUtils.lerp(hipOffset.z, adsOffset.z, adsBlend);
 
-        const slashT = Math.min(1, p * 1.25);
-        const ease = 1 - Math.pow(1 - slashT, 2.2);
-        // Camera-space path: upper-right (+0.34, +0.08, -0.32) -> center (0, -0.04, -0.40) -> lower-left (-0.34, -0.22, -0.31)
-        const camX = THREE.MathUtils.lerp(0.34, -0.34, ease);
-        const camY = THREE.MathUtils.lerp(0.08, -0.22, ease) + Math.sin(ease * Math.PI) * 0.045;
-        const camZ = -0.32 - Math.sin(ease * Math.PI) * 0.095;
+        if (weaponId === 'barbed_crowbar') {
+          knifeGroup.visible = false;
+          if (crowbarHeavyLeftArmMesh) {
+            crowbarHeavyLeftArmMesh.visible = isHeavyMelee;
+          }
 
-        // Convert camera-space target back to anchor-local coords (anchor has rotation.y = Math.PI)
-        knifeGroup.position.set(baseX - camX, camY - baseY, baseZ - camZ);
-        knifeGroup.rotation.set(
-          THREE.MathUtils.lerp(-0.22, 0.36, ease),
-          THREE.MathUtils.lerp(0.72, -0.82, ease),
-          THREE.MathUtils.lerp(-0.92, 0.68, ease)
-        );
-      } else if (knifeGroup.visible) {
-        knifeGroup.visible = false;
+          let camX = baseX;
+          let camY = baseY;
+          let camZ = baseZ;
+
+          if (!isHeavyMelee) {
+            // Pose 09: Light Horizontal/Diagonal Crowbar Sweep across center reticle
+            if (p < 0.24) {
+              const w = p / 0.24;
+              const smoothW = w * w * (3 - 2 * w);
+              camX = THREE.MathUtils.lerp(baseX, 0.34, smoothW);
+              camY = THREE.MathUtils.lerp(baseY, -0.09, smoothW);
+              camZ = THREE.MathUtils.lerp(baseZ, -0.35, smoothW);
+              meleeRotX = THREE.MathUtils.lerp(0, 0.52, smoothW);
+              meleeRotY = THREE.MathUtils.lerp(0, -0.45, smoothW);
+              meleeRotZ = THREE.MathUtils.lerp(0, -0.96, smoothW);
+            } else if (p < 0.68) {
+              const s = (p - 0.24) / 0.44;
+              const ease = 1 - Math.pow(1 - s, 2.3);
+              camX = THREE.MathUtils.lerp(0.34, -0.34, ease);
+              camY = THREE.MathUtils.lerp(-0.09, -0.14, ease) + Math.sin(ease * Math.PI) * 0.04;
+              camZ = -0.35 - Math.sin(ease * Math.PI) * 0.13;
+              meleeRotX = THREE.MathUtils.lerp(0.52, 0.32, ease);
+              meleeRotY = THREE.MathUtils.lerp(-0.45, 1.15, ease);
+              meleeRotZ = THREE.MathUtils.lerp(-0.96, 0.85, ease);
+            } else {
+              const r = (p - 0.68) / 0.32;
+              const smoothR = r * r * (3 - 2 * r);
+              camX = THREE.MathUtils.lerp(-0.34, baseX, smoothR);
+              camY = THREE.MathUtils.lerp(-0.14, baseY, smoothR);
+              camZ = THREE.MathUtils.lerp(-0.35, baseZ, smoothR);
+              meleeRotX = THREE.MathUtils.lerp(0.32, 0, smoothR);
+              meleeRotY = THREE.MathUtils.lerp(1.15, 0, smoothR);
+              meleeRotZ = THREE.MathUtils.lerp(0.85, 0, smoothR);
+            }
+          } else {
+            // Pose 10: Two-Handed Heavy Overhead Smash
+            if (p < 0.38) {
+              const w = p / 0.38;
+              const smoothW = w * w * (3 - 2 * w);
+              camX = THREE.MathUtils.lerp(baseX, 0.02, smoothW);
+              camY = THREE.MathUtils.lerp(baseY, 0.22, smoothW);
+              camZ = THREE.MathUtils.lerp(baseZ, -0.35, smoothW);
+              meleeRotX = THREE.MathUtils.lerp(0, -0.82, smoothW);
+              meleeRotY = THREE.MathUtils.lerp(0, -0.08, smoothW);
+              meleeRotZ = THREE.MathUtils.lerp(0, -0.08, smoothW);
+            } else if (p < 0.66) {
+              const s = (p - 0.38) / 0.28;
+              const smash = s * s;
+              camX = THREE.MathUtils.lerp(0.02, -0.02, smash);
+              camY = THREE.MathUtils.lerp(0.22, -0.22, smash);
+              camZ = THREE.MathUtils.lerp(-0.35, -0.49, Math.sin(smash * Math.PI * 0.7));
+              meleeRotX = THREE.MathUtils.lerp(-0.82, 1.28, smash);
+              meleeRotY = THREE.MathUtils.lerp(-0.08, 0.06, smash);
+              meleeRotZ = THREE.MathUtils.lerp(-0.08, 0.14, smash);
+            } else if (p < 0.76) {
+              const b = Math.sin(((p - 0.66) / 0.1) * Math.PI) * 0.015;
+              camX = -0.02;
+              camY = -0.22 + b;
+              camZ = -0.46;
+              meleeRotX = 1.28 - b * 2.0;
+              meleeRotY = 0.06;
+              meleeRotZ = 0.14;
+            } else {
+              const r = (p - 0.76) / 0.24;
+              const smoothR = r * r * (3 - 2 * r);
+              camX = THREE.MathUtils.lerp(-0.02, baseX, smoothR);
+              camY = THREE.MathUtils.lerp(-0.22, baseY, smoothR);
+              camZ = THREE.MathUtils.lerp(-0.46, baseZ, smoothR);
+              meleeRotX = THREE.MathUtils.lerp(1.28, 0, smoothR);
+              meleeRotY = THREE.MathUtils.lerp(0.06, 0, smoothR);
+              meleeRotZ = THREE.MathUtils.lerp(0.14, 0, smoothR);
+            }
+          }
+
+          meleeOffsetX = baseX - camX;
+          meleeOffsetY = camY - baseY;
+          meleeOffsetZ = baseZ - camZ;
+        } else {
+          const dipEnv = Math.sin(p * Math.PI);
+          meleeOffsetY = -0.34 * dipEnv;
+          meleeRotX = -0.78 * dipEnv;
+
+          knifeGroup.visible = true;
+          const slashT = Math.min(1, p * 1.25);
+          const ease = 1 - Math.pow(1 - slashT, 2.2);
+          const camX = isHeavyMelee
+            ? THREE.MathUtils.lerp(0.12, -0.22, ease)
+            : THREE.MathUtils.lerp(0.34, -0.34, ease);
+          const camY = isHeavyMelee
+            ? THREE.MathUtils.lerp(0.2, -0.26, ease)
+            : THREE.MathUtils.lerp(0.08, -0.22, ease) + Math.sin(ease * Math.PI) * 0.045;
+          const camZ = -0.32 - Math.sin(ease * Math.PI) * (isHeavyMelee ? 0.12 : 0.095);
+
+          knifeGroup.position.set(baseX - camX, camY - baseY, baseZ - camZ);
+          knifeGroup.rotation.set(
+            THREE.MathUtils.lerp(isHeavyMelee ? -0.58 : -0.22, isHeavyMelee ? 0.65 : 0.36, ease),
+            THREE.MathUtils.lerp(isHeavyMelee ? 0.32 : 0.72, -0.82, ease),
+            THREE.MathUtils.lerp(isHeavyMelee ? -0.45 : -0.92, 0.68, ease)
+          );
+        }
+      } else {
+        if (knifeGroup.visible) {
+          knifeGroup.visible = false;
+        }
+        if (crowbarHeavyLeftArmMesh && crowbarHeavyLeftArmMesh.visible) {
+          crowbarHeavyLeftArmMesh.visible = false;
+        }
+      }
+
+      // Field First-Aid Auto-Injector Heal dip & prop animation
+      let healDipY = 0;
+      let healDipRotX = 0;
+      if (healActive) {
+        const healEnv = Math.sin(healProgress * Math.PI);
+        healDipY = -0.36 * healEnv;
+        healDipRotX = -0.68 * healEnv;
+        healGroup.visible = true;
+        applyHealGroupPose(healProgress);
+      } else if (healGroup.visible) {
+        healGroup.visible = false;
       }
 
       // Quadratic hipRotFactor damping prevents firing during 1-Tap ADS raise from bucking awkwardly while centering!
       const oneMinusAds = 1 - adsBlend;
       const hipRotFactor = oneMinusAds * oneMinusAds;
       const targetSprintCant =
-        !isAds && adsBlend < 0.08 && reloadRatio <= 0 && meleeSlashTimer <= 0 && isSprinting && moveRatio > 0.35
+        !isAds &&
+        adsBlend < 0.08 &&
+        reloadRatio <= 0 &&
+        meleeSlashTimer <= 0 &&
+        !healActive &&
+        isSprinting &&
+        moveRatio > 0.35
           ? 0.22
           : 0;
       const sprintCantAlpha = dt > 0 ? 1 - Math.exp(-14 * dt) : 1;
@@ -2941,11 +3749,19 @@ export function buildDetailedFpsViewmodel(
         currentSprintCant = targetSprintCant;
       }
 
-      weaponGroup.position.set(swayX + reloadPushX, -swayY + reloadDipY + meleeDipY, -kickZ);
+      const landDip = landingDipY * (0.28 * hipRotFactor + 0.05);
+      weaponGroup.position.set(
+        swayX + reloadPushX + meleeOffsetX,
+        -swayY + reloadDipY + meleeOffsetY + healDipY + landDip,
+        -kickZ + meleeOffsetZ
+      );
       weaponGroup.rotation.set(
-        (kickRotX + recoilPitch * 0.42) * hipRotFactor + reloadRotX + meleeDipRotX,
-        -currentSprintCant * 0.65 * hipRotFactor,
-        reloadRotZ - currentSprintCant * 0.35 * hipRotFactor
+        (kickRotX + recoilPitch * 0.42 + swayLagY * 1.15 - landDip * 0.9) * hipRotFactor +
+          reloadRotX +
+          meleeRotX +
+          healDipRotX,
+        (-currentSprintCant * 0.65 + swayLagX * 1.4) * hipRotFactor + meleeRotY,
+        reloadRotZ + (-currentSprintCant * 0.35 - swayLagX * 1.2) * hipRotFactor + meleeRotZ
       );
     }
   };

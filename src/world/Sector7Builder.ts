@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { detectMobileDevice } from '../config/thermalPresets';
 import type { AssetLoader } from '../engine/AssetLoader';
 import type { PhysicsWorld, StaticBoxCollider } from '../engine/PhysicsWorld';
 import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/TSLOcclusion';
@@ -10,7 +11,9 @@ import {
   buildFramedMilitaryCrateGeometry,
   buildJerseyBarrierGeometry,
   buildRibbedSteelDrumGeometry,
-  createOrganicPuddleTexture
+  createOrganicPuddleTexture,
+  createPuddleRippleNormalTexture,
+  createVehicleMetalNormalTexture
 } from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import {
@@ -481,6 +484,8 @@ export function buildSector7Arena(
   const corrugatedTex = assets.loadPBRSet('corrugated', 5, 2);
   const woodTex = assets.loadPBRSet('wood', 2, 2);
   const metalTex = assets.loadPBRSet('metal', 3, 2);
+  const steelPlateTex = assets.loadPBRSet('steel_plate', 3, 2);
+  const plasterStainedTex = assets.loadPBRSet('plaster_stained', 4, 2);
 
   // PBR Materials with single-fetch ARM (R=AO, G=Roughness, B=Metalness on WebGL2)
   const asphaltMat = trackMat(
@@ -491,7 +496,7 @@ export function buildSector7Arena(
       aoMapIntensity: 0.72,
       roughness: 0.82,
       metalness: 0.14,
-      color: 0x909aa4,
+      color: 0x86909a,
       useNodeMaterials
     })
   );
@@ -511,13 +516,13 @@ export function buildSector7Arena(
 
   const concreteMat = trackMat(
     createArenaPBRMaterial({
-      map: concreteTex.diff,
-      normalMap: concreteTex.nor,
+      map: plasterStainedTex.diff,
+      normalMap: plasterStainedTex.nor,
       armMap: concreteTex.arm,
-      aoMapIntensity: 0.72,
+      aoMapIntensity: 0.76,
       roughness: 0.86,
-      metalness: 0.12,
-      color: 0x9fa6ac,
+      metalness: 0.10,
+      color: 0x989ea4,
       useNodeMaterials
     })
   );
@@ -563,10 +568,10 @@ export function buildSector7Arena(
       normalMap: corrugatedTex.nor,
       normalScale: new THREE.Vector2(1.25, 1.25),
       armMap: corrugatedTex.arm,
-      aoMapIntensity: 0.6,
-      roughness: 0.76,
-      metalness: 0.42,
-      color: 0xffffff,
+      aoMapIntensity: 0.68,
+      roughness: 0.68,
+      metalness: 0.48,
+      color: 0xf4eee8,
       useNodeMaterials
     })
   );
@@ -586,13 +591,13 @@ export function buildSector7Arena(
 
   const darkSteelMat = trackMat(
     createArenaPBRMaterial({
-      map: metalTex.diff,
-      normalMap: metalTex.nor,
-      armMap: metalTex.arm,
-      aoMapIntensity: 0.75,
-      roughness: 0.56,
+      map: steelPlateTex.diff,
+      normalMap: steelPlateTex.nor,
+      armMap: steelPlateTex.arm,
+      aoMapIntensity: 0.78,
+      roughness: 0.48,
       metalness: 0.78,
-      color: 0x6f7c86,
+      color: 0x737f88,
       useNodeMaterials
     })
   );
@@ -623,16 +628,20 @@ export function buildSector7Arena(
   physics.registerBVHMesh(groundMesh);
   navMeshes.push(groundMesh);
 
-  // 1b. Organic Feathered Wet Reflective Rain Puddles on open asphalt (1 DC, polygonOffset, ZERO rail/helipad overlap!)
+  // 1b. Organic Feathered Dielectric Wet Reflective Rain Puddles on open asphalt (1 DC, polygonOffset!)
   const puddleTex = trackTex(createOrganicPuddleTexture('rain'));
+  const puddleRippleNor = trackTex(createPuddleRippleNormalTexture());
   const puddleMat = trackMat(
     new THREE.MeshStandardMaterial({
       map: puddleTex,
-      color: 0xb8cad8,
-      roughness: 0.08,
-      metalness: 0.72,
+      normalMap: puddleRippleNor,
+      normalScale: new THREE.Vector2(0.22, 0.22),
+      color: 0xa2b6c6,
+      roughness: 0.13,
+      metalness: 0.03,
+      envMapIntensity: 0.72,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.80,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -2,
@@ -1142,14 +1151,29 @@ export function buildSector7Arena(
   railcarInst.receiveShadow = true;
   railcarInst.name = 'Sector7_InstancedRailcars';
 
+  const glbCar07 = assets.instantiatePropFromCache(
+    'assets/models/sector7_car07.glb',
+    'Sector7_HeroBoxcar_CAR07',
+    { castShadow: true, receiveShadow: true }
+  );
+  if (glbCar07) {
+    glbCar07.position.set(-2, 0.06, 6);
+    glbCar07.rotation.y = 0.05;
+    group.add(glbCar07);
+  }
+
   const railcarProxyParts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < railcarSpecs.length; i++) {
     const c = railcarSpecs[i];
-    dummy.position.set(c.x, 0, c.z);
-    dummy.rotation.set(0, c.ry, 0);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    railcarInst.setMatrixAt(i, dummy.matrix);
+    if (i === 6 && glbCar07) {
+      railcarInst.setMatrixAt(i, _sZeroMat);
+    } else {
+      dummy.position.set(c.x, 0, c.z);
+      dummy.rotation.set(0, c.ry, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      railcarInst.setMatrixAt(i, dummy.matrix);
+    }
     railcarInst.setColorAt(i, _sColor.setHex(c.color));
 
     // Exact rotated OBB collider
@@ -1173,6 +1197,19 @@ export function buildSector7Arena(
       }
     );
   }
+  minimapFeatures.push({
+    type: 'rect',
+    x: -2,
+    z: 6,
+    w: 13.5,
+    h: 2.9,
+    angle: 0.05,
+    fill: 'rgba(52, 211, 153, 0.16)',
+    stroke: 'rgba(52, 211, 153, 0.72)',
+    lineWidth: 1.1,
+    label: 'CAR-07',
+    labelColor: '#a7f3d0'
+  });
   railcarInst.instanceMatrix.needsUpdate = true;
   if (railcarInst.instanceColor) railcarInst.instanceColor.needsUpdate = true;
   railcarInst.computeBoundingSphere();
@@ -1196,12 +1233,15 @@ export function buildSector7Arena(
     [22, 26, 2.82],
     [40, -14, -0.55]
   ];
+  const vehicleMetalNor = trackTex(createVehicleMetalNormalTexture());
   const humveeMat = trackMat(
     new THREE.MeshStandardMaterial({
       color: 0xffffff,
       vertexColors: true,
-      roughness: 0.56,
-      metalness: 0.42
+      normalMap: vehicleMetalNor,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughness: 0.66,
+      metalness: 0.22
     })
   );
   const humveeInst = new THREE.InstancedMesh(
@@ -1340,15 +1380,18 @@ export function buildSector7Arena(
     new THREE.MeshStandardMaterial({
       color: 0xff2e24,
       emissive: 0xff2218,
-      emissiveIntensity: 2.2,
-      roughness: 0.25
+      emissiveIntensity: 1.85,
+      roughness: 0.22
     })
   );
   const redBeaconParts: THREE.BufferGeometry[] = [];
   for (const [rx, rz] of [[-21, -25.4], [9, -25.4], [-32.4, -28]]) {
-    const sg = new THREE.SphereGeometry(0.24, 8, 8);
-    sg.translate(rx, 4.4, rz);
-    redBeaconParts.push(sg);
+    // Compact caged cylindrical lens + dark steel mounting collar (replaces bare 8-seg floating sphere!)
+    redBeaconParts.push(makePositionedCylinder(0.085, 0.105, 0.16, 12, rx, 4.35, rz));
+    steelParts.push(
+      makePositionedCylinder(0.12, 0.12, 0.055, 12, rx, 4.46, rz),
+      makePositionedCylinder(0.115, 0.125, 0.045, 12, rx, 4.25, rz)
+    );
   }
   const redBeaconsMesh = new THREE.Mesh(
     trackGeom(mergeAndDispose(redBeaconParts, { ensureUv1: false })),
@@ -1746,7 +1789,7 @@ export function buildSector7Arena(
       polygonOffsetUnits: -2
     })
   );
-  const interactiveIndicatorsInst = new THREE.InstancedMesh(indicatorBoxGeom, indicatorMat, 10);
+  const interactiveIndicatorsInst = new THREE.InstancedMesh(indicatorBoxGeom, indicatorMat, 12);
   interactiveIndicatorsInst.name = 'Sector7_InteractiveTerminalAndGateBeacons';
   interactiveIndicatorsInst.frustumCulled = false;
 
@@ -1798,7 +1841,7 @@ export function buildSector7Arena(
     // Armored steel relay cabinet + recessed display bezel shroud + keypad deck + comms antenna (0 extra DC!)
     steelParts.push(
       makePositionedBox(1.18, 0.14, 0.86, ts.x, baseY + 0.07, ts.z, ts.yaw),
-      makePositionedBox(1.1, 1.0, 0.74, ts.x, baseY + 0.5, ts.z, ts.yaw),
+      makePositionedBox(1.1, 1.0, 0.74, ts.x, baseY + 0.48, ts.z, ts.yaw),
       makePositionedBox(1.04, 0.12, 0.36, ts.x + sinY * 0.25, baseY + 1.02, ts.z + cosY * 0.25, ts.yaw),
       makePositionedBox(0.98, 0.76, 0.48, ts.x - sinY * 0.08, baseY + 1.38, ts.z - cosY * 0.08, ts.yaw),
       // Recessed monitor bezel hood framing the screen cleanly (zero naked flat box look!)
@@ -1859,6 +1902,131 @@ export function buildSector7Arena(
       }
     };
     terminals.push(term);
+  }
+
+  // Physical Freight Railcar CAR-07 Medical Override Terminal + Sealed Field Medical Cases at (-2.0, 0, 8.45)
+  const car07X = -2.0;
+  const car07Z = 8.45;
+  const glbCar07Terminal = assets.instantiatePropFromCache(
+    'assets/models/sector7_car07.glb',
+    'Sector7_CAR07_Terminal',
+    { castShadow: true, receiveShadow: true }
+  );
+  if (glbCar07Terminal) {
+    glbCar07Terminal.position.set(car07X, 0, car07Z);
+    group.add(glbCar07Terminal);
+  } else {
+    steelParts.push(
+      makePositionedBox(1.06, 0.12, 0.72, car07X, 0.06, car07Z),
+      makePositionedBox(0.92, 0.94, 0.56, car07X, 0.47, car07Z),
+      makePositionedBox(0.96, 0.10, 0.34, car07X, 0.99, car07Z + 0.18), // Slanted keyboard tray
+      makePositionedBox(0.88, 0.64, 0.40, car07X, 1.24, car07Z - 0.06),
+      // Recessed beveled armored monitor hood framing the CAR-07 screen cleanly
+      makePositionedBox(0.88, 0.08, 0.24, car07X, 1.54, car07Z + 0.14),
+      makePositionedBox(0.88, 0.07, 0.22, car07X, 0.98, car07Z + 0.14),
+      makePositionedBox(0.08, 0.54, 0.24, car07X - 0.40, 1.26, car07Z + 0.14),
+      makePositionedBox(0.08, 0.54, 0.24, car07X + 0.40, 1.26, car07Z + 0.14),
+      makePositionedBox(0.10, 1.85, 0.10, car07X + 0.42, 0.92, car07Z - 0.16),
+      // Heavy armored floor power conduit cables snaking from CAR-07 kiosk toward the railcar
+      makePositionedCylinder(0.025, 0.025, 1.35, 8, car07X - 0.58, 0.024, car07Z - 0.42, Math.PI / 2, 0.28),
+      makePositionedCylinder(0.022, 0.022, 1.25, 8, car07X - 0.66, 0.022, car07Z - 0.38, Math.PI / 2, 0.38)
+    );
+  }
+  registerStaticCollider({
+    cx: car07X,
+    cy: 0.85,
+    cz: car07Z,
+    hx: 0.54,
+    hy: 0.85,
+    hz: 0.38,
+    label: 's7_car07_console'
+  });
+
+  // Grounded 1-DC PBR Sealed Military Medical Pelican Cases & Trauma Field Pack beside CAR-07
+  const glbCar07Cases = assets.instantiatePropFromCache(
+    'assets/models/sector7_car07.glb',
+    'Sector7_CAR07_Cases',
+    { castShadow: true, receiveShadow: true }
+  );
+  if (glbCar07Cases) {
+    glbCar07Cases.name = 'Sector7_CAR07_ClaraStandIn';
+    glbCar07Cases.position.set(-1.05, 0, 8.35);
+    glbCar07Cases.rotation.y = 0.25;
+    group.add(glbCar07Cases);
+  } else {
+    const paintColor = (g: THREE.BufferGeometry, hex: number) => {
+      const ni = g.index ? g.toNonIndexed() : g;
+      if (ni !== g) g.dispose();
+      const cnt = ni.getAttribute('position').count;
+      const cols = new Float32Array(cnt * 3);
+      _sColor.setHex(hex);
+      for (let k = 0; k < cnt; k++) {
+        cols[k * 3] = _sColor.r;
+        cols[k * 3 + 1] = _sColor.g;
+        cols[k * 3 + 2] = _sColor.b;
+      }
+      ni.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      return ni;
+    };
+    const caseParts: THREE.BufferGeometry[] = [];
+    const addCasePart = (g: THREE.BufferGeometry, px: number, py: number, pz: number, hex: number, rx = 0, ry = 0, rz = 0) => {
+      g.rotateX(rx);
+      g.rotateY(ry);
+      g.rotateZ(rz);
+      g.translate(px, py, pz);
+      caseParts.push(paintColor(g, hex));
+    };
+    // Heavy olive-drab Pelican medical supply chest + molded lid ribs + twin titanium snap latches
+    addCasePart(new THREE.BoxGeometry(0.68, 0.26, 0.46), 0, 0.13, 0, 0x3b4435);
+    addCasePart(new THREE.BoxGeometry(0.70, 0.08, 0.48), 0, 0.29, 0, 0x2c3328);
+    addCasePart(new THREE.BoxGeometry(0.06, 0.10, 0.03), -0.18, 0.25, 0.245, 0x7a858d);
+    addCasePart(new THREE.BoxGeometry(0.06, 0.10, 0.03), 0.18, 0.25, 0.245, 0x7a858d);
+    addCasePart(new THREE.BoxGeometry(0.14, 0.015, 0.14), 0, 0.335, 0, 0xcfd4d8); // Recessed medical badge plate
+    addCasePart(new THREE.BoxGeometry(0.09, 0.02, 0.03), 0, 0.34, 0, 0x9b2c25);   // Muted cross H
+    addCasePart(new THREE.BoxGeometry(0.03, 0.02, 0.09), 0, 0.34, 0, 0x9b2c25);   // Muted cross V
+    // Stacked charcoal armored cryo sample Pelican case + olive canvas trauma field pack leaning beside it
+    addCasePart(new THREE.BoxGeometry(0.46, 0.16, 0.34), -0.04, 0.41, -0.02, 0x252b32, 0, 0.18, 0);
+    addCasePart(new THREE.BoxGeometry(0.32, 0.42, 0.22), 0.44, 0.21, 0.08, 0x4b533e, -0.18, -0.35, 0);
+    addCasePart(new THREE.BoxGeometry(0.34, 0.11, 0.23), 0.44, 0.36, 0.05, 0x383f30, -0.18, -0.35, 0);
+    const claraStandinGeom = trackGeom(mergeGeometries(caseParts, false)!);
+    for (const cp of caseParts) cp.dispose();
+    const claraStandinMat = trackMat(
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 0.62,
+        metalness: 0.24
+      })
+    );
+    const claraStandinMesh = new THREE.Mesh(claraStandinGeom, claraStandinMat);
+    claraStandinMesh.name = 'Sector7_CAR07_ClaraStandIn';
+    claraStandinMesh.position.set(-1.05, 0, 8.35);
+    claraStandinMesh.rotation.y = 0.25;
+    claraStandinMesh.castShadow = true;
+    claraStandinMesh.receiveShadow = true;
+    group.add(claraStandinMesh);
+  }
+
+  // CAR-07 recessed screen [10] & muted tactical amber/emerald status beacon [11] (zeroed when GLB terminal mounted!)
+  if (glbCar07Terminal) {
+    interactiveIndicatorsInst.setMatrixAt(10, _sZeroMat);
+    interactiveIndicatorsInst.setMatrixAt(11, _sZeroMat);
+  } else {
+    _sPos.set(car07X, 1.26, car07Z + 0.145);
+    _sEuler.set(-0.18, 0, 0, 'YXZ');
+    _sQuat.setFromEuler(_sEuler);
+    _sScale.set(0.62, 0.34, 0.04);
+    _sMat.compose(_sPos, _sQuat, _sScale);
+    interactiveIndicatorsInst.setMatrixAt(10, _sMat);
+    interactiveIndicatorsInst.setColorAt(10, _sColor.setHex(0x1b4d3e));
+
+    _sPos.set(car07X, 1.54, car07Z + 0.252);
+    _sEuler.set(0, 0, 0);
+    _sQuat.setFromEuler(_sEuler);
+    _sScale.set(0.22, 0.032, 0.04);
+    _sMat.compose(_sPos, _sQuat, _sScale);
+    interactiveIndicatorsInst.setMatrixAt(11, _sMat);
+    interactiveIndicatorsInst.setColorAt(11, _sColor.setHex(0x8c5a16));
   }
 
   // East Extraction Rail Spur Armored Blast Gate -> Sektor-9 Foundry (straddling z = -19 tracks, 0 extra DC!)
@@ -2095,6 +2263,20 @@ export function buildSector7Arena(
   steelMesh.name = 'Sector7_SteelInfrastructure';
   group.add(steelMesh);
 
+  // Localized non-shadow PointLight pools (desktop only; castShadow = false strictly!)
+  if (!detectMobileDevice()) {
+    const s7Lights: Array<[number, number, number, number, number, number]> = [
+      [-2.0, 2.7, 9.2, 0xffd9a0, 5.5, 13],  // CAR-07 terminal warm worklight bounce
+      [-6.0, 4.2, -32.0, 0xff4826, 4.8, 16] // Red Zone freight depot emergency pool
+    ];
+    for (const [lx, ly, lz, hex, intensity, dist] of s7Lights) {
+      const pl = new THREE.PointLight(hex, intensity, dist, 1.7);
+      pl.position.set(lx, ly, lz);
+      pl.castShadow = false;
+      group.add(pl);
+    }
+  }
+
   // =========================================================================
   // UH-60 BLACK HAWK EXTRACTION HELICOPTER (Shared High-Detail Hollow-Bay 5-DC Assembly!)
   // =========================================================================
@@ -2114,6 +2296,8 @@ export function buildSector7Arena(
     useNodeMaterials,
     trackGeom,
     trackMat,
+    trackTex,
+    assets,
     accentColorHex: 0xd8a832
   });
   chopper.group.position.set(helipadCenter.x, 38, helipadCenter.z);

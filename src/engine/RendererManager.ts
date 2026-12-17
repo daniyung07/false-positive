@@ -26,36 +26,36 @@ export interface RendererStats {
 
 const ATMOSPHERE_LIGHTING = {
   day: {
-    bgHex: 0x566068,
-    fogHex: 0x6c7378,
-    fogDensity: 0.0056,
-    sunColor: 0xfff0d4,
-    sunIntensity: 2.65,
-    sunIntensityFastRec: 2.7,
-    hemiSky: 0xd0e2f4,
-    hemiGround: 0x6a6156,
-    hemiIntensity: 1.18,
-    hemiIntensityFastRec: 1.54,
-    bounceColor: 0x8caed0,
-    bounceIntensity: 0.78,
-    exposure: 1.18,
-    envIntensity: 1.12
+    bgHex: 0x5f7184,
+    fogHex: 0x5c6e80,
+    fogDensity: 0.0052,
+    sunColor: 0xf2f6fb,
+    sunIntensity: 2.9,
+    sunIntensityFastRec: 2.9,
+    hemiSky: 0xb6cae0,
+    hemiGround: 0x424a54,
+    hemiIntensity: 0.76,
+    hemiIntensityFastRec: 0.96,
+    bounceColor: 0x8ea8c2,
+    bounceIntensity: 0.26,
+    exposure: 1.14,
+    envIntensity: 0.56
   },
   night: {
-    bgHex: 0x0b121c,
-    fogHex: 0x0e1622,
-    fogDensity: 0.0095,
-    sunColor: 0x8db2de,
-    sunIntensity: 1.35,
-    sunIntensityFastRec: 1.55,
-    hemiSky: 0x527298,
-    hemiGround: 0x262f3c,
-    hemiIntensity: 0.72,
-    hemiIntensityFastRec: 1.05,
-    bounceColor: 0x4f6d96,
-    bounceIntensity: 0.24,
-    exposure: 1.14,
-    envIntensity: 0.52
+    bgHex: 0x101824,
+    fogHex: 0x131d2b,
+    fogDensity: 0.0085,
+    sunColor: 0x90b6e4,
+    sunIntensity: 1.95,
+    sunIntensityFastRec: 1.95,
+    hemiSky: 0x56769c,
+    hemiGround: 0x242e3c,
+    hemiIntensity: 0.54,
+    hemiIntensityFastRec: 0.72,
+    bounceColor: 0x4e6c94,
+    bounceIntensity: 0.18,
+    exposure: 1.18,
+    envIntensity: 0.46
   },
   nvg: {
     fogHex: 0x0a2e14,
@@ -114,6 +114,19 @@ export class RendererManager {
   private readonly _lightRight = new THREE.Vector3();
   private readonly _lightUp = new THREE.Vector3();
   private readonly _worldUp = new THREE.Vector3(0, 1, 0);
+  private readonly _stats: RendererStats = {
+    fps: 60,
+    frameTimeMs: 16.6,
+    workTimeMs: 4.0,
+    drawCalls: 0,
+    triangles: 0,
+    backend: 'WebGPU',
+    effectiveDpr: 1,
+    presetId: 'balanced',
+    dynamicScale: 1,
+    shadowsEnabled: true,
+    isMobileDevice: false
+  };
 
   constructor(container: HTMLElement, initialPreset?: ThermalPresetId) {
     this.container = container;
@@ -711,22 +724,22 @@ export class RendererManager {
       this.dynScaleTimer = 0;
       const isLowCap = this.preset.fpsCap < 55;
       const highMs = isLowCap
-        ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH, (1000 / this.preset.fpsCap) * 1.28)
+        ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH, (1000 / this.preset.fpsCap) * 1.2)
         : HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_HIGH;
       const lowMs = isLowCap
-        ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW, (1000 / this.preset.fpsCap) * 1.02)
+        ? Math.max(HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW, (1000 / this.preset.fpsCap) * 0.96)
         : HARD_PERF_LIMITS.DYNAMIC_SCALE_FRAME_MS_LOW;
-      const fpsFloor = isLowCap ? this.preset.fpsCap - 8 : 46;
+      const fpsFloor = isLowCap ? this.preset.fpsCap - 6 : 52;
 
       if (
         this.rollingFrameMs > highMs &&
         this.currentFps < fpsFloor &&
         this.dynamicScale > this.preset.minDynamicScale
       ) {
-        this.dynamicScale = Math.max(this.preset.minDynamicScale, Number((this.dynamicScale - 0.1).toFixed(2)));
+        this.dynamicScale = Math.max(this.preset.minDynamicScale, Math.round((this.dynamicScale - 0.1) * 100) * 0.01);
         this.applyPixelRatio();
       } else if (this.rollingFrameMs < lowMs && this.dynamicScale < 1.0) {
-        this.dynamicScale = Math.min(1.0, Number((this.dynamicScale + 0.1).toFixed(2)));
+        this.dynamicScale = Math.min(1.0, Math.round((this.dynamicScale + 0.1) * 100) * 0.01);
         this.applyPixelRatio();
       }
     }
@@ -830,19 +843,19 @@ export class RendererManager {
   }
 
   public getStats(): RendererStats {
-    return {
-      fps: this.currentFps,
-      frameTimeMs: Number(this.rollingFrameMs.toFixed(1)),
-      workTimeMs: Number(this.rollingWorkMs.toFixed(1)),
-      drawCalls: this.lastDrawCalls,
-      triangles: this.lastTriangles,
-      backend: this.backendName,
-      effectiveDpr: Number(this.renderer.getPixelRatio().toFixed(2)),
-      presetId: this.preset.id,
-      dynamicScale: Number(this.dynamicScale.toFixed(2)),
-      shadowsEnabled: this.preset.shadowsEnabled,
-      isMobileDevice: this.isMobileDevice
-    };
+    const s = this._stats;
+    s.fps = this.currentFps;
+    s.frameTimeMs = Math.round(this.rollingFrameMs * 10) * 0.1;
+    s.workTimeMs = Math.round(this.rollingWorkMs * 10) * 0.1;
+    s.drawCalls = this.lastDrawCalls;
+    s.triangles = this.lastTriangles;
+    s.backend = this.backendName;
+    s.effectiveDpr = Math.round(this.renderer.getPixelRatio() * 100) * 0.01;
+    s.presetId = this.preset.id;
+    s.dynamicScale = Math.round(this.dynamicScale * 100) * 0.01;
+    s.shadowsEnabled = this.preset.shadowsEnabled;
+    s.isMobileDevice = this.isMobileDevice;
+    return s;
   }
 
   public dispose(): void {

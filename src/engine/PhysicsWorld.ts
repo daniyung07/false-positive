@@ -32,6 +32,19 @@ interface InternalStaticBox extends StaticBoxCollider {
   _broadHz: number;
 }
 
+export type PlayerStance = 'stand' | 'crouch' | 'prone';
+
+export interface CoverProbeResult {
+  inCover: boolean;
+  isWaistHigh: boolean;
+  isFullWall: boolean;
+  distance: number;
+  coverNormal: THREE.Vector3;
+  coverTangent: THREE.Vector3;
+  hitPoint: THREE.Vector3;
+  openCornerDir: -1 | 0 | 1;
+}
+
 export interface VaultCheckResult {
   vaulting: boolean;
   vaultHeight: number;
@@ -67,6 +80,8 @@ export class PhysicsWorld {
   private _groundCollider: RAPIER.Collider | null = null;
   private _rapierInitialized = false;
   private _rapierStepAccum = 0;
+  private _playerStance: PlayerStance = 'stand';
+  private _playerBodyOffsetY = 0.91;
 
   private readonly _bounds: ArenaBounds = {
     minX: DEFAULT_ARENA_BOUNDS.minX,
@@ -80,6 +95,30 @@ export class PhysicsWorld {
   private readonly _dir = new THREE.Vector3();
   private readonly _hits: THREE.Intersection[] = [];
   private readonly _normalMat = new THREE.Matrix3();
+  private readonly _upDir = new THREE.Vector3(0, 1, 0);
+  private readonly _probeOrigin = new THREE.Vector3();
+  private readonly _probeDir = new THREE.Vector3();
+  private readonly _probeHitLow: StaticRaycastHit = {
+    hit: false,
+    distance: 0,
+    point: new THREE.Vector3(),
+    normal: new THREE.Vector3(0, 0, 1),
+    mesh: null
+  };
+  private readonly _probeHitHigh: StaticRaycastHit = {
+    hit: false,
+    distance: 0,
+    point: new THREE.Vector3(),
+    normal: new THREE.Vector3(0, 0, 1),
+    mesh: null
+  };
+  private readonly _probeHitCorner: StaticRaycastHit = {
+    hit: false,
+    distance: 0,
+    point: new THREE.Vector3(),
+    normal: new THREE.Vector3(0, 0, 1),
+    mesh: null
+  };
 
   public async init(): Promise<void> {
     if (!this._rapierInitialized) {
@@ -139,10 +178,42 @@ export class PhysicsWorld {
     if (this.playerBody) {
       this.world.removeRigidBody(this.playerBody);
     }
+    this._playerStance = 'stand';
+    this._playerBodyOffsetY = 0.91;
     const bodyDesc = RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(x, y, z);
     this.playerBody = this.world.createRigidBody(bodyDesc);
     const colDesc = RAPIER.ColliderDesc.capsule(0.55, 0.36);
     this.playerCollider = this.world.createCollider(colDesc, this.playerBody);
+  }
+
+  /**
+   * Adjusts Rapier player capsule height & center offset cleanly per stance without reallocating:
+   * - `stand`: 1.82m total height (`halfHeight 0.55`, `radius 0.36`, `offsetY 0.91`)
+   * - `crouch`: 1.08m total height (`halfHeight 0.18`, `radius 0.36`, `offsetY 0.54`)
+   * - `prone`: 0.48m total height (`halfHeight 0.02`, `radius 0.22`, `offsetY 0.24`)
+   */
+  public setPlayerCapsuleStance(stance: PlayerStance): void {
+    if (stance === this._playerStance && this.playerCollider) return;
+    this._playerStance = stance;
+
+    let halfHeight = 0.55;
+    let radius = 0.36;
+    let offsetY = 0.91;
+    if (stance === 'crouch') {
+      halfHeight = 0.18;
+      radius = 0.36;
+      offsetY = 0.54;
+    } else if (stance === 'prone') {
+      halfHeight = 0.02;
+      radius = 0.22;
+      offsetY = 0.24;
+    }
+    this._playerBodyOffsetY = offsetY;
+
+    if (this.playerCollider) {
+      this.playerCollider.setHalfHeight(halfHeight);
+      this.playerCollider.setRadius(radius);
+    }
   }
 
   private _createRapierBoxCollider(box: StaticBoxCollider): RAPIER.Collider | null {
@@ -475,7 +546,11 @@ export class PhysicsWorld {
 
   public syncPlayerBody(pos: THREE.Vector3): void {
     if (this.playerBody) {
-      this.playerBody.setNextKinematicTranslation({ x: pos.x, y: pos.y + 0.91, z: pos.z });
+      this.playerBody.setNextKinematicTranslation({
+        x: pos.x,
+        y: pos.y + this._playerBodyOffsetY,
+        z: pos.z
+      });
     }
   }
 
@@ -626,6 +701,234 @@ export class PhysicsWorld {
     return false;
   }
 
+  /**
+   * Zero-allocation BVH + static collider ceiling clearance check before rising from prone or crouch.
+   */
+  public hasOverheadClearance(pos: THREE.Vector3, targetHeight: number): boolean {
+    const startY = pos.y + 0.2;
+    const neededDist = Math.max(0.1, targetHeight - 0.16);
+    this._probeOrigin.set(pos.x, startY, pos.z);
+    const hitDist = this.raycastStatic(this._probeOrigin, this._upDir, neededDist);
+    if (hitDist < neededDist - 0.02) {
+      return false;
+    }
+
+    const r = 0.26;
+    const rSq = r * r;
+    const minCeilY = pos.y + 0.26;
+    const maxCeilY = pos.y + targetHeight - 0.04;
+    const boxes = this._internalBoxes;
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      if (b.disabled) continue;
+      const boxBottom = b.cy - b.hy;
+      if (boxBottom <= minCeilY || boxBottom >= maxCeilY) continue;
+      if (b.cy + b.hy <= minCeilY) continue;
+
+      const relX = pos.x - b.cx;
+      const relZ = pos.z - b.cz;
+      if (Math.abs(relX) > b._broadHx + r || Math.abs(relZ) > b._broadHz + r) continue;
+
+      const lx = b._hasYaw ? relX * b._cosY - relZ * b._sinY : relX;
+      const lz = b._hasYaw ? relX * b._sinY + relZ * b._cosY : relZ;
+      const clx = lx < -b.hx ? -b.hx : lx > b.hx ? b.hx : lx;
+      const clz = lz < -b.hz ? -b.hz : lz > b.hz ? b.hz : lz;
+      const ox = lx - clx;
+      const oz = lz - clz;
+      if (ox * ox + oz * oz < rSq) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Zero-allocation check for a vaultable waist-high barrier right in front of the player.
+   */
+  public hasWaistHighBarrierAhead(
+    pos: THREE.Vector3,
+    dirX: number,
+    dirZ: number,
+    checkDist = 0.62,
+    radius = 0.42
+  ): boolean {
+    const len = Math.hypot(dirX, dirZ);
+    if (len < 1e-4) return false;
+    const ux = dirX / len;
+    const uz = dirZ / len;
+    const nx = pos.x + ux * checkDist;
+    const nz = pos.z + uz * checkDist;
+    const py = pos.y;
+    const rSq = radius * radius;
+    const boxes = this._internalBoxes;
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      if (b.disabled || !b.isWaistHigh) continue;
+      if (py > b.cy + b.hy + 0.1 || py + 1.4 < b.cy - b.hy) continue;
+      const relX = nx - b.cx;
+      const relZ = nz - b.cz;
+      if (Math.abs(relX) > b._broadHx + radius || Math.abs(relZ) > b._broadHz + radius) continue;
+      const lx = b._hasYaw ? relX * b._cosY - relZ * b._sinY : relX;
+      const lz = b._hasYaw ? relX * b._sinY + relZ * b._cosY : relZ;
+      const clx = lx < -b.hx ? -b.hx : lx > b.hx ? b.hx : lx;
+      const clz = lz < -b.hz ? -b.hz : lz > b.hz ? b.hz : lz;
+      const ox = lx - clx;
+      const oz = lz - clz;
+      if (ox * ox + oz * oz < rSq) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Zero-allocation cover & corner-peek probe using `raycastStaticDetailed` at 0.65m and 1.20m
+   * within 0.95m around the player. Populates `out` and returns `true` when cover is found.
+   */
+  public probeCoverState(
+    pos: THREE.Vector3,
+    forward: THREE.Vector3,
+    right: THREE.Vector3,
+    out: CoverProbeResult
+  ): boolean {
+    out.inCover = false;
+    out.isWaistHigh = false;
+    out.isFullWall = false;
+    out.distance = 99;
+    out.coverNormal.set(0, 0, 1);
+    out.coverTangent.set(1, 0, 0);
+    out.hitPoint.copy(pos);
+    out.openCornerDir = 0;
+
+    const fx = forward.x;
+    const fz = forward.z;
+    const fLen = Math.hypot(fx, fz);
+    if (fLen < 1e-4) return false;
+    const ufx = fx / fLen;
+    const ufz = fz / fLen;
+
+    const rx = right.x;
+    const rz = right.z;
+    const rLen = Math.hypot(rx, rz);
+    const urx = rLen > 1e-4 ? rx / rLen : -ufz;
+    const urz = rLen > 1e-4 ? rz / rLen : ufx;
+
+    const maxProbeDist = 0.95;
+    let bestScore = Infinity;
+    let bestLowValid = false;
+    let bestHighValid = false;
+    let bestDist = maxProbeDist;
+    let bestNx = 0;
+    let bestNz = 1;
+    let bestHitX = pos.x;
+    let bestHitY = pos.y + 0.65;
+    let bestHitZ = pos.z;
+
+    for (let dirIdx = 0; dirIdx < 4; dirIdx++) {
+      let dx = ufx;
+      let dz = ufz;
+      if (dirIdx === 1) {
+        dx = -urx;
+        dz = -urz;
+      } else if (dirIdx === 2) {
+        dx = urx;
+        dz = urz;
+      } else if (dirIdx === 3) {
+        dx = -ufx;
+        dz = -ufz;
+      }
+      this._probeDir.set(dx, 0, dz);
+
+      this._probeOrigin.set(pos.x, pos.y + 0.65, pos.z);
+      const lowHit = this.raycastStaticDetailed(this._probeOrigin, this._probeDir, maxProbeDist, this._probeHitLow);
+      const lowValid = lowHit && Math.abs(this._probeHitLow.normal.y) <= 0.65;
+
+      this._probeOrigin.set(pos.x, pos.y + 1.2, pos.z);
+      const highHit = this.raycastStaticDetailed(this._probeOrigin, this._probeDir, maxProbeDist, this._probeHitHigh);
+      const highValid = highHit && Math.abs(this._probeHitHigh.normal.y) <= 0.65;
+
+      if (!lowValid && !highValid) continue;
+
+      const useHigh =
+        highValid && (!lowValid || this._probeHitHigh.distance <= this._probeHitLow.distance + 0.08);
+      const chosen = useHigh ? this._probeHitHigh : this._probeHitLow;
+      // Favor forward-facing cover slightly over side/rear walls
+      const score = chosen.distance + (dirIdx === 0 ? 0 : dirIdx === 3 ? 0.14 : 0.08);
+      if (score < bestScore) {
+        bestScore = score;
+        bestLowValid = lowValid;
+        bestHighValid = highValid;
+        bestDist = chosen.distance;
+        bestHitX = chosen.point.x;
+        bestHitY = chosen.point.y;
+        bestHitZ = chosen.point.z;
+
+        let nx = chosen.normal.x;
+        let nz = chosen.normal.z;
+        const nLen = Math.hypot(nx, nz);
+        if (nLen > 1e-4) {
+          nx /= nLen;
+          nz /= nLen;
+        } else {
+          nx = -dx;
+          nz = -dz;
+        }
+        // Ensure normal points FROM cover surface TOWARD player
+        if (nx * dx + nz * dz > 0) {
+          nx = -nx;
+          nz = -nz;
+        }
+        bestNx = nx;
+        bestNz = nz;
+      }
+    }
+
+    if (bestScore === Infinity) {
+      return false;
+    }
+
+    out.inCover = true;
+    out.isFullWall = bestHighValid;
+    out.isWaistHigh = bestLowValid && !bestHighValid;
+    out.distance = bestDist;
+    out.coverNormal.set(bestNx, 0, bestNz);
+    out.hitPoint.set(bestHitX, bestHitY, bestHitZ);
+
+    // Orient tangent along the wall so -1 = screen-left and +1 = screen-right
+    let tx = -bestNz;
+    let tz = bestNx;
+    if (tx * urx + tz * urz < 0) {
+      tx = -tx;
+      tz = -tz;
+    }
+    out.coverTangent.set(tx, 0, tz);
+
+    // Probe left & right corner edges along wall tangent to enable corner-peek assist
+    const cornerY = pos.y + (bestHighValid ? 1.15 : 0.65);
+    const cornerStep = 0.62;
+    this._probeDir.set(-bestNx, 0, -bestNz);
+
+    this._probeOrigin.set(pos.x - tx * cornerStep, cornerY, pos.z - tz * cornerStep);
+    const leftBlocked =
+      this.raycastStaticDetailed(this._probeOrigin, this._probeDir, 0.98, this._probeHitCorner) &&
+      Math.abs(this._probeHitCorner.normal.y) <= 0.65;
+
+    this._probeOrigin.set(pos.x + tx * cornerStep, cornerY, pos.z + tz * cornerStep);
+    const rightBlocked =
+      this.raycastStaticDetailed(this._probeOrigin, this._probeDir, 0.98, this._probeHitCorner) &&
+      Math.abs(this._probeHitCorner.normal.y) <= 0.65;
+
+    if (!leftBlocked && rightBlocked) {
+      out.openCornerDir = -1;
+    } else if (!rightBlocked && leftBlocked) {
+      out.openCornerDir = 1;
+    } else {
+      out.openCornerDir = 0;
+    }
+
+    return true;
+  }
+
   public hasLineOfSight(from: THREE.Vector3, to: THREE.Vector3): boolean {
     this._dir.subVectors(to, from);
     const dist = this._dir.length();
@@ -648,6 +951,8 @@ export class PhysicsWorld {
     this._rapierColliders.length = 0;
     this._groundCollider = null;
     this._rapierStepAccum = 0;
+    this._playerStance = 'stand';
+    this._playerBodyOffsetY = 0.91;
     this.playerBody = undefined!;
     this.playerCollider = undefined!;
 

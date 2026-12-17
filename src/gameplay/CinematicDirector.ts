@@ -177,9 +177,11 @@ function sanitizeSpokenLine(raw: string): string {
     .trim();
 }
 
-function normalizeSurvivorClipPrefix(survivorId: string): 'marcus' | 'elena' | 'leo' | 'talia' | 'jax' {
+function normalizeSurvivorClipPrefix(
+  survivorId: string
+): 'marcus' | 'elena' | 'leo' | 'talia' | 'jax' | 'clara' {
   const lower = survivorId.toLowerCase();
-  if (lower === 'elena' || lower === 'leo' || lower === 'talia' || lower === 'jax') {
+  if (lower === 'elena' || lower === 'leo' || lower === 'talia' || lower === 'jax' || lower === 'clara') {
     return lower;
   }
   return 'marcus';
@@ -193,7 +195,9 @@ function resolveEndingClipId(endingTitle: string, endingId?: string): VoiceClipI
 }
 
 function resolveSurvivorVoiceRole(survivorId: string): StoryVoiceRole {
-  return survivorId === 'elena' || survivorId === 'talia' ? 'player_female' : 'player_male';
+  return survivorId === 'elena' || survivorId === 'talia' || survivorId === 'clara'
+    ? 'player_female'
+    : 'player_male';
 }
 
 function resolveBeatVoiceRole(speaker: string, survivorId?: string): StoryVoiceRole {
@@ -217,7 +221,15 @@ function resolveBeatVoiceRole(speaker: string, survivorId?: string): StoryVoiceR
   ) {
     return 'overwatch';
   }
-  if (upper.includes('ELENA') || upper.includes('SENTRY') || upper.includes('TALIA') || upper.includes('DOC')) {
+  if (
+    upper.includes('ELENA') ||
+    upper.includes('SENTRY') ||
+    upper.includes('TALIA') ||
+    upper.includes('DOC') ||
+    upper.includes('CLARA') ||
+    upper.includes('CATALYST') ||
+    upper.includes('REYES')
+  ) {
     return 'player_female';
   }
   if (
@@ -696,7 +708,7 @@ export class CinematicDirector {
         castShadow: false,
         archetype: 'human',
         shareMaterials: true,
-        preserveOriginalTextures: false,
+        preserveOriginalTextures: kind === 'warden',
         stripTinySubmeshes: kind !== 'warden',
         modelUrl: spec.modelUrl
       });
@@ -1072,8 +1084,8 @@ export class CinematicDirector {
     this.state.eyebrow = chapter?.eyebrow ?? `CHAPTER ${chClamped} · ${arena.name}`;
     this.state.title = chapter?.title ?? (this.variant === 'ward5_breach' ? 'BREACH & DROP' : arena.name);
     this.state.subtitle = chapter?.subtitle ?? 'FALSE POSITIVE · STORY CAMPAIGN';
-    this.state.dialogueSpeaker = this.beat1Speaker;
-    this.state.dialogueLine = sanitizeSpokenLine(this.beat1Line);
+    this.state.dialogueSpeaker = '';
+    this.state.dialogueLine = '';
     this.state.progress = 0;
     this.state.fadeAlpha = 0.85;
     this.state.flashAlpha = 0;
@@ -1192,8 +1204,8 @@ export class CinematicDirector {
 
     this.state.active = true;
     this.state.kind = 'gate_transit';
-    this.state.dialogueSpeaker = isSector7ToSektor9 ? '' : this.beat1Speaker;
-    this.state.dialogueLine = isSector7ToSektor9 ? '' : this.beat1Line;
+    this.state.dialogueSpeaker = '';
+    this.state.dialogueLine = '';
     this.state.progress = 0;
     this.state.fadeAlpha = 0;
     this.state.flashAlpha = 0;
@@ -1252,8 +1264,8 @@ export class CinematicDirector {
     this.state.eyebrow = 'EVAC-09 SKYHOOK · DIRECTIVE 9';
     this.state.title = endingTitle || 'SKYHOOK EXTRACTION';
     this.state.subtitle = `${arena.name} · MID-AIR EXTRACTION`;
-    this.state.dialogueSpeaker = this.beat1Speaker;
-    this.state.dialogueLine = this.beat1Line;
+    this.state.dialogueSpeaker = '';
+    this.state.dialogueLine = '';
     this.state.progress = 0;
     this.state.fadeAlpha = 0.65;
     this.state.flashAlpha = 0;
@@ -1655,8 +1667,8 @@ export class CinematicDirector {
       arena.chopper.group.visible = false;
 
       if (this.fireOnce(4)) {
-        this.state.dialogueSpeaker = this.beat2Speaker;
-        this.state.dialogueLine = sanitizeSpokenLine(this.beat2Line);
+        this.state.dialogueSpeaker = '';
+        this.state.dialogueLine = '';
         this.speakBeat(this.beat2Line, this.beat2VoiceRole, true, this.beat2ClipId);
         this.audio?.playReload();
       }
@@ -1745,8 +1757,8 @@ export class CinematicDirector {
       this.state.musicIntensity = 0.8;
       this.state.shotLabel = 'CAM 02 // DEPLOY STANCE';
       if (this.fireOnce(2)) {
-        this.state.dialogueSpeaker = this.beat2Speaker;
-        this.state.dialogueLine = sanitizeSpokenLine(this.beat2Line);
+        this.state.dialogueSpeaker = '';
+        this.state.dialogueLine = '';
         this.speakBeat(this.beat2Line, this.beat2VoiceRole, true, this.beat2ClipId);
       }
       this.updateHeroRig(scaledDt, sp.x, spY, sp.z, Math.PI * 0.5, 'idle', -0.04, false);
@@ -1949,8 +1961,8 @@ export class CinematicDirector {
 
       // Survivor Ch2 monologue kicks in right after Voss finishes `cutscene_convoy_voss` (~4.25s)
       if (t >= 4.25 && this.fireOnce(6)) {
-        this.state.dialogueSpeaker = this.beat2Speaker;
-        this.state.dialogueLine = sanitizeSpokenLine(this.beat2Line);
+        this.state.dialogueSpeaker = '';
+        this.state.dialogueLine = '';
         this.speakBeat(this.beat2Line, this.beat2VoiceRole, true, this.beat2ClipId);
       }
 
@@ -2135,8 +2147,8 @@ export class CinematicDirector {
       this.suppressLiveRadius = 15.0;
 
       if (this.fireOnce(3)) {
-        this.state.dialogueSpeaker = this.beat1Speaker;
-        this.state.dialogueLine = this.beat1Line;
+        this.state.dialogueSpeaker = '';
+        this.state.dialogueLine = '';
         this.playStinger('warden_reveal');
         // Explicitly allow story cutscene antagonist voice line!
         this.speakBeat(this.beat1Line, 'warden', true, this.beat1ClipId, true);
@@ -2641,8 +2653,8 @@ export class CinematicDirector {
       if (this.fireOnce(6)) {
         vfx?.spawnBurst(_bayWorldPos, 0xffdd66, 36, 7.2, 1.2);
         this.playStinger('hero_swell');
-        this.state.dialogueSpeaker = this.activeEndingSpeaker;
-        this.state.dialogueLine = this.activeEndingLine;
+        this.state.dialogueSpeaker = '';
+        this.state.dialogueLine = '';
         this.speakBeat(this.activeEndingLine, 'overwatch', true, this.activeEndingClipId);
       }
       this.state.flashColor = '#fff2cc';

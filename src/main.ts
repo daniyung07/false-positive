@@ -522,11 +522,14 @@ async function bootstrap(): Promise<void> {
       'cutscene_convoy_voss',
       'cutscene_foundry_warden',
       'cutscene_skyhook_pilot',
+      'cutscene_rescue_clara',
       `${survivorId}_ch2`,
       `${survivorId}_ch3`,
       `${survivorId}_stake`,
       'voss_ch2',
       'voss_ch3',
+      'voss_vault_open',
+      'voss_fp01_secured',
       'pilot_inbound',
       'pilot_touchdown',
       'aegis_gate_open',
@@ -554,10 +557,12 @@ async function bootstrap(): Promise<void> {
 
   const cameraCtrl = new CameraController(window.innerWidth / Math.max(1, window.innerHeight));
   rendererMgr.scene.add(cameraCtrl.perspCamera);
-  cameraCtrl.setMode('tps');
+  cameraCtrl.setMode('elevated');
 
-  // 3. Player Controller (5 Realistic Survivors), Pooled Zombies (<=18), Pooled Purge Corps (<=8)
+  // 3. Player Controller (6 Realistic Survivors), Pooled Zombies (<=18), Pooled Purge Corps (<=8)
   const player = new PlayerController(rendererMgr.scene, assets, audio, vfx, factions, cameraCtrl, 'marcus');
+  player.syncVisibilityForCamera('elevated');
+  input.touch.setCameraMode('elevated');
   const zombies = new ZombieManager(rendererMgr.scene, assets, audio, vfx, factions, nav);
   const humans = new HumanSquadManager(rendererMgr.scene, assets, audio, vfx, factions, nav);
 
@@ -769,6 +774,7 @@ async function bootstrap(): Promise<void> {
   let turntableAngleOverride: number | null = null;
   let deployTurntableTime = 0;
   let lastPlayerSpeed = 0;
+  let hitStopTimer = 0;
   let timeSec = 0;
   let cutsceneClockSec = 0;
 
@@ -869,12 +875,31 @@ async function bootstrap(): Promise<void> {
       player.setShowcaseMode(isShowcase);
       if (isShowcase && player.rigged) {
         assets.restorePreAimPose(player.rigged);
+      } else if (player.rigged) {
+        player.rigged.mixer.update(0.016);
+        assets.applyTacticalAimPose(player.rigged, cameraCtrl.pitch, 0, false, 0, {
+          isMeleeWeapon: Boolean(player.currentWeaponSpec.isMelee)
+        });
       }
       if (appState === 'deploy' && player.rigged) {
         player.rigged.root.position.copy(turntableOrigin);
         player.rigged.root.visible = true;
         const yaw = turntableAngleOverride !== null ? turntableAngleOverride : -0.18 + deployTurntableTime * 0.52;
         player.rigged.root.rotation.set(0, yaw, 0);
+      } else if (appState === 'playing' || appState === 'paused') {
+        hud?.updateCombatHUD(
+          0,
+          player,
+          cameraCtrl.mode,
+          player.isAdsActive,
+          factions,
+          zombies,
+          humans,
+          director,
+          rendererMgr.getStats(),
+          input,
+          hudOptions
+        );
       }
       rendererMgr.syncFastRecMaterials();
     });
@@ -889,10 +914,9 @@ async function bootstrap(): Promise<void> {
     scopeIntensity: 0
   };
 
-  function syncAtmosphereRain(isNight = nightStorm): void {
+  function syncAtmosphereRain(_isNight = nightStorm): void {
     const allowRain =
       activeArenaId !== 'ward5' &&
-      isNight &&
       rendererMgr.getActivePreset().enableFogParticles;
     rendererMgr.atmosphere.setRainEnabled(allowRain);
   }
@@ -981,6 +1005,7 @@ async function bootstrap(): Promise<void> {
       }
 
       activeArenaId = id;
+      await assets.preloadArenaSetpieces(id);
       activeArena = buildArena(id, assets, physics, rendererMgr.isUsingNodeMaterials(), rendererMgr.scene);
       cinematics.setArena(activeArena);
 
@@ -1129,6 +1154,7 @@ async function bootstrap(): Promise<void> {
   function cancelActiveCinematics(): void {
     cinematicSessionSeq++;
     transitInProgress = false;
+    hud?.stopOpeningVideo(false, false);
     audio.stopVoice();
     cinematics.cancel();
     cameraCtrl.setExternalCameraMode(false);
@@ -1159,6 +1185,10 @@ async function bootstrap(): Promise<void> {
   }
 
   function skipActiveCinematic(): void {
+    if (hud?.isOpeningVideoActive()) {
+      hud.stopOpeningVideo(true);
+      return;
+    }
     if (!cinematics.isActive()) return;
     audio.stopVoice();
     input.resetTransientStates();
@@ -1173,6 +1203,7 @@ async function bootstrap(): Promise<void> {
   function finishCutsceneAndResumeCombat(): void {
     cameraCtrl.setExternalCameraMode(false);
     player.syncVisibilityForCamera(cameraCtrl.mode);
+    hud?.setCameraModeUI(cameraCtrl.mode);
     hud?.updateCinematic(cinematics.isActive() ? cinematics.state : null);
     input.resetTransientStates();
     if (
@@ -1187,7 +1218,7 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  function startChapterIntroCinematic(chapterNum: 1 | 2 | 3): void {
+  function startChapterIntroCinematic(chapterNum: 1 | 2 | 3, skipOpeningVideo = false): void {
     const session = ++cinematicSessionSeq;
     input.exitPointerLock();
     input.resetTransientStates();
@@ -1197,12 +1228,29 @@ async function bootstrap(): Promise<void> {
     cameraCtrl.setExternalCameraMode(true);
     player.syncVisibilityForCamera(cameraCtrl.mode);
     audio.setPaused(false);
-    cinematics.playChapterIntro(activeArena, chapterNum, selectedSurvivor, () => {
+
+    const launch3DIntro = () => {
       if (session !== cinematicSessionSeq) return;
-      finishCutsceneAndResumeCombat();
-    });
-    cinematics.update(0, cameraCtrl.perspCamera);
-    hud?.updateCinematic(cinematics.state);
+      cinematics.playChapterIntro(activeArena, chapterNum, selectedSurvivor, () => {
+        if (session !== cinematicSessionSeq) return;
+        finishCutsceneAndResumeCombat();
+      });
+      cinematics.update(0, cameraCtrl.perspCamera);
+      hud?.updateCinematic(cinematics.state);
+    };
+
+    if (chapterNum === 1 && !skipOpeningVideo && hud) {
+      hud.tryPlayOpeningVideo('assets/video/opening_60s.mp4', audio.isUnlocked(), (didPlayVideo) => {
+        if (session !== cinematicSessionSeq) return;
+        if (didPlayVideo) {
+          finishCutsceneAndResumeCombat();
+        } else {
+          launch3DIntro();
+        }
+      });
+    } else {
+      launch3DIntro();
+    }
   }
 
   function handleChapterTransit(
@@ -1482,6 +1530,10 @@ async function bootstrap(): Promise<void> {
     onSetThermalPreset: (preset) => {
       applyThermalPreset(preset);
     },
+    onSetFpsCap: (fps) => {
+      rendererMgr.setFpsCap(fps);
+      hud?.setFpsCapUI(fps);
+    },
     onSetTouchMode: (mode: TouchVisibilityMode) => {
       input.touch.setVisibilityMode(mode);
       hud?.setTouchModeUI(mode);
@@ -1490,6 +1542,7 @@ async function bootstrap(): Promise<void> {
       cameraCtrl.setMode(mode);
       player.syncVisibilityForCamera(mode);
       input.touch.setCameraMode(mode);
+      hud?.setCameraModeUI(mode);
     },
     onToggleLighting: () => {
       void applyLightingMode(!nightStorm);
@@ -1623,6 +1676,7 @@ async function bootstrap(): Promise<void> {
   hud.setAimAssistUI(player.aimAssistLevel);
   hud.setMasterVolumeUI(audio.getMasterVolume());
   hud.setVoiceEnabledUI(audio.isVoiceEnabled());
+  hud.setFpsCapUI(rendererMgr.getActivePreset().fpsCap);
 
   // Wire Player, Named District Zones, Halo Milestone Banner, Contextual Interactables, Chapter Transit & Ending Cutscene hooks
   player.onStatusToast = (msg) => hud?.showRadioMessage(msg, 3.6);
@@ -1633,6 +1687,12 @@ async function bootstrap(): Promise<void> {
   player.onInteractPressed = (pos) => director.interactAt(pos);
   player.onCombatKill = (info) => {
     director?.recordPlayerKill?.(info);
+    if (info.isBoss) {
+      hitStopTimer = Math.max(hitStopTimer, 0.055);
+    }
+  };
+  player.onHitStop = (durationSec) => {
+    hitStopTimer = Math.max(hitStopTimer, durationSec);
   };
   player.onLowHpTrigger = () => {
     audio?.playSurvivorCallout?.(selectedSurvivor, 'lowhp');
@@ -1897,6 +1957,7 @@ async function bootstrap(): Promise<void> {
       cameraCtrl.setMode(mode);
       player.syncVisibilityForCamera(mode);
       input.touch.setCameraMode(mode);
+      hud?.setCameraModeUI(mode);
     },
     setNightMode: async (night: boolean) => {
       await applyLightingMode(night);
@@ -1954,7 +2015,7 @@ async function bootstrap(): Promise<void> {
         if (activeArenaId !== targetArena) {
           await mountArena(targetArena, { force: true });
         }
-        startChapterIntroCinematic(ch);
+        startChapterIntroCinematic(ch, true);
         return;
       }
       if (kind === 'gate_transit') {
@@ -2640,6 +2701,7 @@ async function bootstrap(): Promise<void> {
       cameraCtrl.setMode(m);
       player.syncVisibilityForCamera(m);
       input.touch.setCameraMode(m);
+      hud?.setCameraModeUI(m);
     },
     setThermalPreset: (p: ThermalPresetId) => {
       applyThermalPreset(p);
@@ -2654,7 +2716,8 @@ async function bootstrap(): Promise<void> {
           !hudEditorOpen &&
           !cinematics.isActive() &&
           !transitInProgress,
-        input.gamepadConnected
+        input.gamepadConnected,
+        input.isMobileBrowser
       );
     },
     setNightStorm: async (night: boolean) => {
@@ -2845,7 +2908,8 @@ async function bootstrap(): Promise<void> {
     const simStartMs = performance.now();
     const frameDeltaMs = dt * 1000;
     const nowEndedBeforeStep = matchEnded || director.view.victory || !player.alive;
-    const cinematicPlaying = cinematics.isActive() || transitInProgress;
+    const openingVideoPlaying = Boolean(hud?.isOpeningVideoActive());
+    const cinematicPlaying = cinematics.isActive() || transitInProgress || openingVideoPlaying;
     const combatPaused =
       appState !== 'playing' ||
       deployInProgress ||
@@ -2874,7 +2938,8 @@ async function bootstrap(): Promise<void> {
         !nowEndedBeforeStep &&
         !hudEditorOpen &&
         !cinematicPlaying,
-      input.gamepadConnected
+      input.gamepadConnected,
+      input.isMobileBrowser
     );
 
     const st = input.poll(dt);
@@ -3059,17 +3124,24 @@ async function bootstrap(): Promise<void> {
       return;
     }
 
-    // Playing state — 3D Story Cutscenes / Chapter Gate Transit / Ending Flyout (combat & damage paused!)
-    if (cinematics.isActive() || transitInProgress) {
+    // Playing state — 3D Story Cutscenes / 1080p Opening Video / Chapter Gate Transit / Ending Flyout (combat & damage paused!)
+    if (cinematics.isActive() || transitInProgress || openingVideoPlaying) {
       lastPlayerSpeed = 0;
       hud?.updateWorldWaypoint(null);
       hud?.setScopeVignette(0);
 
-      if (cinematics.isActive() && hud?.handleCinematicInput(st)) {
+      if ((cinematics.isActive() || openingVideoPlaying) && hud?.handleCinematicInput(st)) {
         st.jumpJustPressed = false;
         st.pauseJustPressed = false;
         st.menuConfirm = false;
         st.menuStart = false;
+      }
+
+      if (openingVideoPlaying && !cinematics.isActive()) {
+        hud?.setInteractPrompt(null);
+        audio.setMusicIntensity(0);
+        audio.updateMusic(dt);
+        return;
       }
 
       if (cinematics.isActive()) {
@@ -3128,11 +3200,8 @@ async function bootstrap(): Promise<void> {
 
         if (!skipRender) {
           applyActorFrustumCulling(cameraCtrl.perspCamera, kindBeforeUpdate === 'ending_flyout');
-          if (rendererMgr.isMobileDevice || !rendererMgr.getActivePreset().shadowsEnabled) {
-            vfx.updateContactShadows(player, zombies.agents, humans.agents);
-          } else {
-            vfx.clearContactShadows();
-          }
+          const shadowsOn = !rendererMgr.isMobileDevice && rendererMgr.getActivePreset().shadowsEnabled;
+          vfx.updateContactShadows(player, zombies.agents, humans.agents, shadowsOn);
           rendererMgr.updateSunTarget(
             kindBeforeUpdate === 'ending_flyout'
               ? activeArena.helipadCenter
@@ -3191,6 +3260,14 @@ async function bootstrap(): Promise<void> {
       const playerSymbiosisRangeMult = symbiosisSurging ? 1.8 : 1.0;
       const bioScannerThroughCover = symbiosisSurging;
 
+      // Selective AAA impact hit-stop (35ms headshot/shotgun/heavy-melee kills, 55ms boss kills)
+      // Throttles world & enemy simDt to 0.15x while keeping camera look & UI buttery responsive!
+      let simDt = dt;
+      if (hitStopTimer > 0) {
+        hitStopTimer = Math.max(0, hitStopTimer - dt);
+        simDt = dt * 0.15;
+      }
+
       const preX = player.position.x;
       const preZ = player.position.z;
       player.update(dt, input, physics, symbiosisOn, timeSec, activeArena, false);
@@ -3201,8 +3278,8 @@ async function bootstrap(): Promise<void> {
         hud?.setOneTapAdsUI(player.oneTapAdsFire);
       }
 
-      physics.step(dt);
-      factions.update(dt);
+      physics.step(simDt);
+      factions.update(simDt);
 
       const postCam = cameraCtrl.activeCamera;
       postCam.getWorldDirection(_camForward);
@@ -3211,10 +3288,10 @@ async function bootstrap(): Promise<void> {
       const flOn = player.getFlashlightPose(_flashPos, _flashDir);
       zombies.setFlashlightState(flOn, _flashPos, _flashDir);
 
-      vfx.update(dt, onFlareEmitSound, onLureMineDetonate, postCam.position);
-      zombies.update(dt, physics);
+      vfx.update(simDt, onFlareEmitSound, onLureMineDetonate, postCam.position);
+      zombies.update(simDt, physics);
       humans.update(
-        dt,
+        simDt,
         physics,
         timeSec,
         playerSymbiosisRangeMult,
@@ -3222,11 +3299,11 @@ async function bootstrap(): Promise<void> {
         player.scannerLockDelayMult
       );
 
-      activeArena.update(dt, timeSec, rendererMgr.isNightMode());
-      director.update(dt, player, timeSec);
+      activeArena.update(simDt, timeSec, rendererMgr.isNightMode());
+      director.update(simDt, player, timeSec);
       audio.setMusicIntensity(director.view.musicIntensity ?? 0.25);
       audio.updateMusic(dt);
-      rendererMgr.atmosphere.update(dt, timeSec, postCam.position, rendererMgr.sunLight);
+      rendererMgr.atmosphere.update(simDt, timeSec, postCam.position, rendererMgr.sunLight);
 
       hud?.setInteractPrompt(
         cinematics.isActive() || transitInProgress ? null : director.getNearbyInteractable(player.position)
@@ -3234,6 +3311,7 @@ async function bootstrap(): Promise<void> {
 
       syncMatchAndEndingModals();
     } else {
+      hitStopTimer = 0;
       lastPlayerSpeed = 0;
       if (!player.alive && player.rigged && !hudEditorOpen && appState === 'playing') {
         player.rigged.mixer.update(dt);
@@ -3246,11 +3324,8 @@ async function bootstrap(): Promise<void> {
     const renderCam = cameraCtrl.activeCamera;
     if (!skipRender) {
       applyActorFrustumCulling(renderCam);
-      if (rendererMgr.isMobileDevice || !rendererMgr.getActivePreset().shadowsEnabled) {
-        vfx.updateContactShadows(player, zombies.agents, humans.agents);
-      } else {
-        vfx.clearContactShadows();
-      }
+      const shadowsOn = !rendererMgr.isMobileDevice && rendererMgr.getActivePreset().shadowsEnabled;
+      vfx.updateContactShadows(player, zombies.agents, humans.agents, shadowsOn);
 
       rendererMgr.updateSunTarget(player.position);
       rendererMgr.render(renderCam, frameDeltaMs, performance.now() - simStartMs);
@@ -3320,7 +3395,7 @@ async function bootstrap(): Promise<void> {
 
   const tick = (nowMs: number) => {
     requestAnimationFrame(tick);
-    if (captureMode || fixedStepMode) return;
+    if (captureMode || fixedStepMode || arenaSwitchInProgress) return;
     if (!rendererMgr.shouldRenderFrame(nowMs)) return;
 
     const frameDeltaMs = Math.min(60, Math.max(1, nowMs - lastPerfMs));
