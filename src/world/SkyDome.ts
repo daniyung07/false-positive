@@ -827,12 +827,41 @@ export class QuarantineAtmosphere {
         im.setMatrixAt(i, dummy.matrix);
       }
       im.instanceMatrix.needsUpdate = true;
+      im.userData.isSkyline = true;
+      im.userData.skylineHidden = false;
       this.group.add(im);
       this.importedSkylineMeshes.push(im);
     }
 
     // Hide legacy procedural box skyline once real ruined buildings are mounted!
     this.skylineMesh.visible = false;
+  }
+
+  /** Returns the mounted 360-degree instanced skyline meshes for per-instance camera frustum culling. */
+  public getImportedSkylineMeshes(): THREE.InstancedMesh[] {
+    return this.importedSkylineMeshes;
+  }
+
+  /**
+   * Toggles distant skyline visibility cleanly (used indoors in solid-walled Ward 5 to draw 0 skyline tris
+   * while automatically re-showing outdoors, near East Helipad, or during cutscenes).
+   */
+  public setSkylineVisible(visible: boolean): void {
+    const hidden = !visible;
+    if (this.importedSkylineMeshes.length > 0) {
+      for (let i = 0; i < this.importedSkylineMeshes.length; i++) {
+        const im = this.importedSkylineMeshes[i];
+        im.userData.skylineHidden = hidden;
+        if (hidden) {
+          im.visible = false;
+        } else if (im.count > 0) {
+          im.visible = true;
+        }
+      }
+      this.skylineMesh.visible = false;
+    } else {
+      this.skylineMesh.visible = visible;
+    }
   }
 
   public setNightMode(night: boolean, baseSunIntensity?: number): void {

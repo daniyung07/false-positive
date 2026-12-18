@@ -565,7 +565,12 @@ export class CinematicDirector {
       rig.isDeadAnim = false;
       rig.mixer.stopAllAction();
       rig.activeAction = null;
-      rig.playAction('idle', 0.05, false, true);
+      if (rig.layeredAnim) {
+        rig.layeredAnim.resumeAll();
+        rig.layeredAnim.update(0.016, 0, false, false, false, false, 0, 0, false);
+      } else {
+        rig.playAction('idle', 0.05, false, true);
+      }
       rig.mixer.update(0.016);
       this.heroSnapshotValid = false;
     }

@@ -230,10 +230,10 @@
         </div>
       </div>
 
-      <!-- Top-Right: Competitive Quick Nav (4-Mode Camera Cycle, Fullscreen, Settings/Pause) -->
+      <!-- Top-Right: Competitive Quick Nav (2-Mode TPP/FPP Camera Toggle, Fullscreen, Settings/Pause) -->
       <div class="hud-top-right">
-        <button id="tc-cam" class="nav-pill nav-cam-pill" type="button" aria-label="Cycle Camera Perspective">
-          <span id="tc-cam-label">TOP</span>
+        <button id="tc-cam" class="nav-pill nav-cam-pill" type="button" aria-label="Toggle Camera Perspective">
+          <span id="tc-cam-label">TPP</span>
         </button>
         <button id="tc-fullscreen" class="nav-pill" type="button" aria-label="Fullscreen">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -334,7 +334,7 @@
           <div class="vitals-top">
             <span id="hud-callsign" class="callsign-mini">ZERO</span>
             <span id="hud-scanner-banner" class="scanner-dot">● STAGE 2</span>
-            <span id="hud-cam-badge" class="cam-mini">TOP</span>
+            <span id="hud-cam-badge" class="cam-mini">TPP</span>
             <span id="hud-stance-badge" class="stance-mini">STAND</span>
             <span id="num-hp" class="vital-num">110</span>
           </div>
@@ -606,10 +606,8 @@
             <div class="settings-col">
               <div class="section-label">CAMERA PERSPECTIVE</div>
               <div class="cam-mode-row">
-                <button id="btn-cam-tps" class="btn-secondary" type="button">TPP</button>
+                <button id="btn-cam-tps" class="btn-secondary active" type="button">TPP</button>
                 <button id="btn-cam-fps" class="btn-secondary" type="button">FPP</button>
-                <button id="btn-cam-elevated" class="btn-secondary active" type="button">TOP</button>
-                <button id="btn-cam-ortho" class="btn-secondary" type="button">ISO</button>
               </div>
 
               <div class="section-label">PERFORMANCE / THERMAL</div>

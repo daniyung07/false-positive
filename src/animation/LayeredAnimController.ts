@@ -155,6 +155,25 @@ export class LayeredAnimController {
     'death'
   ];
 
+  private readonly continuousLowerSlots: readonly LowerLocoSlot[] = [
+    'idle',
+    'walk',
+    'run',
+    'sprint',
+    'crouch_idle',
+    'crouch_walk'
+  ];
+
+  private readonly loopingUpperSlots: readonly Exclude<UpperActionSlot, 'none'>[] = ['bow', 'ads'];
+
+  private readonly upperKeys: readonly Exclude<UpperActionSlot, 'none'>[] = [
+    'reload',
+    'bow',
+    'ads',
+    'fire_recoil',
+    'hit_react'
+  ];
+
   private readonly legacyActions: THREE.AnimationAction[] = [];
 
   constructor(
@@ -281,16 +300,58 @@ export class LayeredAnimController {
     if (uAct) uAct.reset().play();
   }
 
+  public resumeAll(): void {
+    // Silence any legacy actor.actions started externally (e.g. cutscenes)
+    for (let i = 0; i < this.legacyActions.length; i++) {
+      const leg = this.legacyActions[i];
+      leg.stop();
+      leg.setEffectiveWeight(0);
+    }
+    this.oneShotLowerSlot = null;
+    this.oneShotRemaining = 0;
+
+    for (let i = 0; i < this.continuousLowerSlots.length; i++) {
+      const slot = this.continuousLowerSlots[i];
+      const act = this.lowerActions[slot];
+      if (act) {
+        act.enabled = true;
+        if (!act.isRunning()) act.play();
+      }
+      const uAct = this.locoUpperActions[slot];
+      if (uAct) {
+        uAct.enabled = true;
+        if (!uAct.isRunning()) uAct.play();
+      }
+    }
+
+    for (let i = 0; i < this.loopingUpperSlots.length; i++) {
+      const slot = this.loopingUpperSlots[i];
+      const uAct = this.upperActions[slot];
+      if (uAct) {
+        uAct.enabled = true;
+        if (!uAct.isRunning()) uAct.play();
+      }
+    }
+  }
+
   public revive(): void {
     this.isDead = false;
     this.oneShotLowerSlot = null;
     this.oneShotRemaining = 0;
     this.activeUpperSlot = 'none';
     this.upperBlendWeight = 0;
+    this.lowerWeights.death = 0;
     const d = this.lowerActions.death;
-    if (d) d.setEffectiveWeight(0);
+    if (d) {
+      d.stop();
+      d.setEffectiveWeight(0);
+    }
     const du = this.locoUpperActions.death;
-    if (du) du.setEffectiveWeight(0);
+    if (du) {
+      du.stop();
+      du.setEffectiveWeight(0);
+    }
+    this.resumeAll();
   }
 
   public triggerRunStop(foot: 'L' | 'R'): boolean {
@@ -528,11 +589,20 @@ export class LayeredAnimController {
       this.lowerWeights[slot] = cleaned;
       const act = this.lowerActions[slot];
       if (act) {
+        if (cleaned > 0 && !act.isRunning()) {
+          act.enabled = true;
+          act.play();
+        }
         act.setEffectiveWeight(cleaned);
       }
       const uAct = this.locoUpperActions[slot];
       if (uAct) {
-        uAct.setEffectiveWeight(cleaned * locoUpperMask);
+        const uWeight = cleaned * locoUpperMask;
+        if (uWeight > 0 && !uAct.isRunning()) {
+          uAct.enabled = true;
+          uAct.play();
+        }
+        uAct.setEffectiveWeight(uWeight);
         if (act) uAct.time = act.time;
       }
     }
@@ -571,18 +641,16 @@ export class LayeredAnimController {
     }
 
     // Apply upper-body overlay weights cleanly (100% authority since locoUpperMask = 1 - upperBlendWeight!)
-    const upperKeys: readonly Exclude<UpperActionSlot, 'none'>[] = [
-      'reload',
-      'bow',
-      'ads',
-      'fire_recoil',
-      'hit_react'
-    ];
-    for (let i = 0; i < upperKeys.length; i++) {
-      const k = upperKeys[i];
+    for (let i = 0; i < this.upperKeys.length; i++) {
+      const k = this.upperKeys[i];
       const act = this.upperActions[k];
       if (!act) continue;
-      act.setEffectiveWeight(k === desiredUpper ? this.upperBlendWeight : 0);
+      const w = k === desiredUpper ? this.upperBlendWeight : 0;
+      if (w > 0 && !act.isRunning()) {
+        act.enabled = true;
+        act.play();
+      }
+      act.setEffectiveWeight(w);
     }
   }
 }

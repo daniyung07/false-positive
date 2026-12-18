@@ -2056,7 +2056,7 @@ export class PlayerController {
     input.externalAdsActive = effectiveAds;
 
     // 5. Aiming, Optical FOV-Proportional Sensitivity, Balanced Aim Assist & Smooth Recoil Recovery
-    if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
+    {
       const isAssistDevice = this.isMobileDevice || input.activeDevice !== 'kbm';
       const assistEnabled = isAssistDevice && this.aimAssistLevel !== 'off';
 
@@ -2112,33 +2112,6 @@ export class PlayerController {
 
       this.cameraCtrl.stepLookSmoothing(dt);
       this.yaw = this.cameraCtrl.yaw;
-    } else {
-      // 3D Elevated Telephoto & True Orthographic Isometric
-      this.resetAimAssistDiag();
-      this.pendingRecoilPitch = 0;
-      if (Math.hypot(st.aimStickX, st.aimStickY) > 0.12) {
-        this.cameraCtrl.getMovementBasis(this._moveFwd, this._moveRight);
-        const ax = this._moveRight.x * st.aimStickX - this._moveFwd.x * st.aimStickY;
-        const az = this._moveRight.z * st.aimStickX - this._moveFwd.z * st.aimStickY;
-        this.yaw = Math.atan2(ax, az);
-        this.cameraCtrl.yaw = this.yaw;
-      } else if (!input.pointerLocked && input.activeDevice === 'kbm') {
-        this._groundPlane.constant = -(this.position.y + 1.15);
-        this._mouseNdc.set(st.mouseNdcX, st.mouseNdcY);
-        this._mouseRaycaster.setFromCamera(this._mouseNdc, this.cameraCtrl.activeCamera);
-        if (this._mouseRaycaster.ray.intersectPlane(this._groundPlane, this._mousePlaneHit)) {
-          const dx = this._mousePlaneHit.x - this.position.x;
-          const dz = this._mousePlaneHit.z - this.position.z;
-          if (dx * dx + dz * dz > 0.1) {
-            this.yaw = Math.atan2(dx, dz);
-            this.cameraCtrl.yaw = this.yaw;
-          }
-        }
-      } else if (Math.abs(st.aimDeltaX) > 0.0001 && input.activeDevice === 'kbm') {
-        this.yaw -= st.aimDeltaX;
-        this.cameraCtrl.yaw = this.yaw;
-      }
-      this.cameraCtrl.pitch = -0.04;
     }
 
     // 6. Locomotion across all 12 Canonical Poses
@@ -2149,23 +2122,6 @@ export class PlayerController {
     const moveMag = Math.min(1, this._moveDir.length());
     this._lastMoveMag = moveMag;
     if (moveMag > 0.001) this._moveDir.divideScalar(moveMag);
-
-    // On touch twin-stick (Elevated/Iso), gently face movement direction when walking without right-thumb aim
-    if (
-      (this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho') &&
-      input.activeDevice === 'touch' &&
-      Math.hypot(st.aimStickX, st.aimStickY) <= 0.12 &&
-      !rawFiring &&
-      !effectiveAds &&
-      moveMag > 0.16
-    ) {
-      const desiredYaw = Math.atan2(this._moveDir.x, this._moveDir.z);
-      let diff = desiredYaw - this.yaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      this.yaw += diff * (dt > 0 ? 1 - Math.exp(-10 * dt) : 1);
-      this.cameraCtrl.yaw = this.yaw;
-    }
 
     this.forward.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).normalize();
     this._camRightBasis.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
@@ -2810,10 +2766,6 @@ export class PlayerController {
       this.audio.playReload(wSpec.reloadTime / Math.max(0.5, reloadRate));
     }
 
-    // 9. Center-Crosshair Target Detection (elevated/ortho top-down modes)
-    if (this.cameraCtrl.mode !== 'fps' && this.cameraCtrl.mode !== 'tps') {
-      this.aimingAtEnemy = this.checkAimOverEnemy(physics);
-    }
     input.adsFrictionActive = false;
 
     // 10. Firing Weapon & Compound Bow Draw-Charge (blocked while holstered >= 0.25 or throwing grenade)
@@ -3215,13 +3167,7 @@ export class PlayerController {
    */
   private computeGrenadeLaunch(kind: 'frag' | 'smoke', outOrigin: THREE.Vector3, outVel: THREE.Vector3): void {
     const eyeH = this.proneActive ? 0.56 : this.prevCrouch || this.slideTimer > 0 ? 1.06 : 1.54;
-    if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
-      this.cameraCtrl.perspCamera.getWorldDirection(this._grenadeDir);
-    } else {
-      this._grenadeDir.copy(this.forward);
-      this._grenadeDir.y = 0.14;
-      this._grenadeDir.normalize();
-    }
+    this.cameraCtrl.perspCamera.getWorldDirection(this._grenadeDir);
     const rightX = -Math.cos(this.yaw);
     const rightZ = Math.sin(this.yaw);
     outOrigin.set(
@@ -3478,21 +3424,16 @@ export class PlayerController {
    * In TPS, projects full 3D `(X, Y, Z)` camera-to-player-shoulder distance so elevated/depressed targets converge dead-on!
    */
   private computeCenterAimRay(outOrigin: THREE.Vector3, outDir: THREE.Vector3): void {
-    if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
-      this.cameraCtrl.perspCamera.getWorldPosition(outOrigin);
-      this.cameraCtrl.perspCamera.getWorldDirection(outDir);
-      if (this.cameraCtrl.mode === 'tps') {
-        const eyeH = this.proneActive ? 0.56 : this.prevCrouch || this.slideTimer > 0 ? 1.08 : 1.54;
-        const toPlayer3D =
-          (this.position.x - outOrigin.x) * outDir.x +
-          (this.position.y + eyeH - outOrigin.y) * outDir.y +
-          (this.position.z - outOrigin.z) * outDir.z;
-        const advance = Math.max(0, toPlayer3D - 0.15);
-        outOrigin.addScaledVector(outDir, advance);
-      }
-    } else {
-      outOrigin.set(this.position.x, this.position.y + 1.38, this.position.z);
-      outDir.copy(this.forward);
+    this.cameraCtrl.perspCamera.getWorldPosition(outOrigin);
+    this.cameraCtrl.perspCamera.getWorldDirection(outDir);
+    if (this.cameraCtrl.mode === 'tps') {
+      const eyeH = this.proneActive ? 0.56 : this.prevCrouch || this.slideTimer > 0 ? 1.08 : 1.54;
+      const toPlayer3D =
+        (this.position.x - outOrigin.x) * outDir.x +
+        (this.position.y + eyeH - outOrigin.y) * outDir.y +
+        (this.position.z - outOrigin.z) * outDir.z;
+      const advance = Math.max(0, toPlayer3D - 0.15);
+      outOrigin.addScaledVector(outDir, advance);
     }
   }
 
@@ -3700,13 +3641,12 @@ export class PlayerController {
     const maxRange = this.currentWeaponSpec.range;
     const wallDist = physics.raycastStatic(this._aimOrigin, this._aimDir, maxRange);
     this._lastAimWallDist = wallDist;
-    const isTopDown = this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho';
     return this.intersectActorsHonest(
       this._aimOrigin,
       this._aimDir,
       0.0,
       wallDist,
-      isTopDown,
+      false,
       this.isAdsActive
     );
   }
@@ -4044,7 +3984,7 @@ export class PlayerController {
     if (wSpec.id !== 'compound_bow') {
       this.rigged?.layeredAnim?.triggerUpperOneShot('fire_recoil', 1.3);
     }
-    if (this.cameraCtrl.mode === 'fps' || this.cameraCtrl.mode === 'tps') {
+    {
       const pitchKick = kickAmt * (isAds ? wSpec.adsRecoilMult : 0.72);
       const prevPitch = this.cameraCtrl.targetPitch;
       this.cameraCtrl.addLookInput(0, pitchKick, -1.08, 1.08);
@@ -4122,14 +4062,11 @@ export class PlayerController {
     let anyShieldBlock = false;
     let anyPropHit = false;
 
-    const isTopDown = this.cameraCtrl.mode === 'elevated' || this.cameraCtrl.mode === 'ortho';
-
     for (let p = 0; p < wSpec.pellets; p++) {
       // Zero-allocation scratch pellet ray direction!
       this._pelletDir.copy(this._aimDir);
       this._pelletDir.x += (Math.random() - 0.5) * baseSpread * 2;
-      this._pelletDir.y +=
-        (Math.random() - 0.5) * baseSpread * (isTopDown ? 0.35 : 2.0);
+      this._pelletDir.y += (Math.random() - 0.5) * baseSpread * 2.0;
       this._pelletDir.z += (Math.random() - 0.5) * baseSpread * 2;
       this._pelletDir.normalize();
 
@@ -4151,7 +4088,7 @@ export class PlayerController {
         this._pelletDir,
         0.0,
         wallDist,
-        isTopDown,
+        false,
         isAds
       );
       const bestDist = actorHit ? this._rayHitScratch.dist : wallDist;

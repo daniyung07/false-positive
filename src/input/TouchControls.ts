@@ -208,7 +208,7 @@ export class TouchControls {
   private externalSprinting = false;
   private externalAdsActive = false;
   private adsBlend = 0;
-  private activeCameraMode: 'tps' | 'fps' | 'elevated' | 'ortho' = 'elevated';
+  private activeCameraMode: 'tps' | 'fps' = 'tps';
 
   public readonly snapshot: TouchInputSnapshot = {
     active: false,
@@ -382,9 +382,10 @@ export class TouchControls {
     return !this.isVisible || this.isEditing || document.body.classList.contains('hud-editing');
   }
 
-  public setCameraMode(mode: 'tps' | 'fps' | 'elevated' | 'ortho'): void {
-    this.activeCameraMode = mode;
-    const label = mode === 'fps' ? 'FPP' : mode === 'tps' ? 'TPP' : mode === 'ortho' ? 'ISO' : 'TOP';
+  public setCameraMode(mode: 'tps' | 'fps'): void {
+    const resolved: 'tps' | 'fps' = (mode as string) === 'fps' ? 'fps' : 'tps';
+    this.activeCameraMode = resolved;
+    const label = resolved === 'fps' ? 'FPP' : 'TPP';
     if (this.camModeLabelEl && label !== this.lastCamLabel) {
       this.lastCamLabel = label;
       this.camModeLabelEl.textContent = label;
@@ -1053,9 +1054,6 @@ export class TouchControls {
           this.aimLastX = t.clientX;
           this.aimLastY = t.clientY;
           this.anyActivityThisFrame = true;
-          if (this.activeCameraMode === 'elevated' || this.activeCameraMode === 'ortho') {
-            this.positionStick(this.aimBaseEl, this.aimKnobEl, t.clientX, t.clientY, 0, 0, true);
-          }
         },
         { passive: false }
       );
@@ -1077,29 +1075,6 @@ export class TouchControls {
             this.aimDeltaX += this.accelOutX;
             this.aimDeltaY += this.accelOutY;
             this.anyActivityThisFrame = true;
-
-            if (this.activeCameraMode === 'elevated' || this.activeCameraMode === 'ortho') {
-              const dx = t.clientX - this.aimOriginX;
-              const dy = t.clientY - this.aimOriginY;
-              const dist = Math.hypot(dx, dy);
-              const clamped = Math.min(dist, this.aimMaxRadius);
-              const nx = dist > 0.001 ? dx / dist : 0;
-              const ny = dist > 0.001 ? dy / dist : 0;
-              const norm = clamped / this.aimMaxRadius;
-              if (norm > 0.14) {
-                this.aimStickX = nx * norm;
-                this.aimStickY = ny * norm;
-              }
-              this.positionStick(
-                this.aimBaseEl,
-                this.aimKnobEl,
-                this.aimOriginX,
-                this.aimOriginY,
-                nx * clamped,
-                ny * clamped,
-                true
-              );
-            }
           }
         },
         { passive: false }
@@ -1168,17 +1143,6 @@ export class TouchControls {
             this.aimDeltaX += this.accelOutX;
             this.aimDeltaY += this.accelOutY;
             this.anyActivityThisFrame = true;
-
-            if (this.aimTouchId === null && (this.activeCameraMode === 'elevated' || this.activeCameraMode === 'ortho')) {
-              const dx = t.clientX - this.fireOriginX;
-              const dy = t.clientY - this.fireOriginY;
-              const dist = Math.hypot(dx, dy);
-              if (dist > 10) {
-                const clamped = Math.min(dist, this.aimMaxRadius);
-                this.aimStickX = (dx / dist) * (clamped / this.aimMaxRadius);
-                this.aimStickY = (dy / dist) * (clamped / this.aimMaxRadius);
-              }
-            }
           }
         },
         { passive: false }

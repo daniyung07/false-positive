@@ -83,6 +83,8 @@ interface WeaponGripSpec {
   mainGripLocal: readonly [number, number, number];
   /** Buttpad local Z for shoulder-fired weapons (meters). */
   buttpadLocalZ: number;
+  /** Buttpad local Y for shoulder-fired weapons (meters). */
+  buttpadLocalY: number;
   /** Auxiliary support hand palm surface target in weapon local space (meters). */
   auxGripLocal: readonly [number, number, number];
   /** Actor-space upper-torso blade yaw (rad, negative rotates LeftShoulder forward & RightShoulder back). */
@@ -133,7 +135,7 @@ const FINGER_PRESETS: Record<FingerPresetId, FingerAnglesDeg> = {
     thumb2X: 8,
     thumb3X: 4
   },
-  // Marcus (M4A1 angled foregrip) & Vector: curled around angled foregrip + high forward C-clamp thumb on left rail
+  // MP5A3 front vertical foregrip wrap + high forward thumb
   foregrip_cclamp_left: {
     index: [56, 70, 46],
     middle: [62, 76, 50],
@@ -143,7 +145,7 @@ const FINGER_PRESETS: Record<FingerPresetId, FingerAnglesDeg> = {
     thumb2X: 12,
     thumb3X: 6
   },
-  // Elena/Jax (Benelli M4 ribbed forend) & Talia (MP5A3 tropical forend): flat palm cup underneath, 4 fingers curling vertically up right flank
+  // Marcus (M4A1 ribbed handguard), Elena/Jax (Benelli M4 ribbed forend), Vector/Remington: flat palm cup underneath, 4 fingers curling vertically up right flank
   forend_cup_left: {
     index: [48, 60, 40],
     middle: [52, 64, 42],
@@ -218,16 +220,17 @@ const FINGER_PRESETS: Record<FingerPresetId, FingerAnglesDeg> = {
 const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
   weapon_m4a1: {
     mode: 'rifle_2h',
-    mainGripLocal: [0.0, -0.076, -0.070],
-    buttpadLocalZ: -0.355,
-    auxGripLocal: [0.0, -0.050, 0.258],
+    mainGripLocal: [0.0, -0.052, -0.068],
+    buttpadLocalZ: -0.352,
+    buttpadLocalY: 0.018,
+    auxGripLocal: [0.0, 0.024, 0.255],
     torsoBladeYaw: -0.44,
     torsoForwardPitch: 0.08,
     headCheekPitch: 0.05,
     pocketSide: -0.088,
-    pocketUp: -0.048,
-    pocketFwd: 0.028,
-    adsRaiseY: 0.044,
+    pocketUp: -0.042,
+    pocketFwd: 0.032,
+    adsRaiseY: 0.038,
     adsCenterShift: 0.022,
     mainHand: {
       palmFwd: [0.0, -0.24, 0.971],
@@ -236,26 +239,28 @@ const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
       palmThickness: 0.021
     },
     auxHand: {
-      palmFwd: [-0.52, -0.50, 0.692],
-      palmOut: [-0.74, 0.67, 0.05],
+      // Palm flat UP flush underneath ribbed M4A1 handguard (0.0 mm contact, zero floating below barrel)
+      palmFwd: [-0.88, -0.18, 0.44],
+      palmOut: [-0.20, 0.98, 0.0],
       palmFwdRatio: 0.54,
-      palmThickness: 0.024
+      palmThickness: 0.020
     },
     mainFingers: 'rifle_main_right',
-    auxFingers: 'foregrip_cclamp_left'
+    auxFingers: 'forend_cup_left'
   },
   weapon_benelli_m4: {
     mode: 'rifle_2h',
-    mainGripLocal: [0.0, -0.065, -0.098],
+    mainGripLocal: [0.0, -0.048, -0.082],
     buttpadLocalZ: -0.388,
-    auxGripLocal: [0.0, -0.035, 0.268],
+    buttpadLocalY: -0.025,
+    auxGripLocal: [0.0, 0.006, 0.260],
     torsoBladeYaw: -0.46,
     torsoForwardPitch: 0.09,
     headCheekPitch: 0.04,
     pocketSide: -0.092,
-    pocketUp: -0.046,
-    pocketFwd: 0.026,
-    adsRaiseY: 0.042,
+    pocketUp: -0.042,
+    pocketFwd: 0.030,
+    adsRaiseY: 0.036,
     adsCenterShift: 0.020,
     mainHand: {
       palmFwd: [0.0, -0.28, 0.960],
@@ -268,23 +273,24 @@ const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
       palmFwd: [-0.88, -0.18, 0.44],
       palmOut: [-0.20, 0.98, 0.0],
       palmFwdRatio: 0.54,
-      palmThickness: 0.022
+      palmThickness: 0.020
     },
     mainFingers: 'rifle_main_right',
     auxFingers: 'forend_cup_left'
   },
   weapon_mp5a3: {
     mode: 'rifle_2h',
-    mainGripLocal: [0.0, -0.069, -0.066],
-    buttpadLocalZ: -0.320,
-    auxGripLocal: [0.0, -0.025, 0.236],
+    mainGripLocal: [0.0, -0.042, -0.112],
+    buttpadLocalZ: -0.230,
+    buttpadLocalY: 0.072,
+    auxGripLocal: [0.0, -0.038, 0.054],
     torsoBladeYaw: -0.40,
     torsoForwardPitch: 0.07,
     headCheekPitch: 0.04,
     pocketSide: -0.080,
-    pocketUp: -0.044,
-    pocketFwd: 0.032,
-    adsRaiseY: 0.040,
+    pocketUp: -0.038,
+    pocketFwd: 0.085,
+    adsRaiseY: 0.036,
     adsCenterShift: 0.018,
     mainHand: {
       palmFwd: [0.0, -0.24, 0.971],
@@ -293,54 +299,57 @@ const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
       palmThickness: 0.020
     },
     auxHand: {
-      // Teal gloved palm cupped flat underneath sloped tropical forend cleanly ahead of curved banana magazine!
-      palmFwd: [-0.88, -0.18, 0.44],
-      palmOut: [-0.20, 0.98, 0.0],
+      // Left palm wraps cleanly around the MP5A3 front vertical foregrip (0.72x scaled GLB)
+      palmFwd: [-0.52, -0.18, 0.835],
+      palmOut: [-0.84, 0.16, -0.518],
       palmFwdRatio: 0.54,
-      palmThickness: 0.021
-    },
-    mainFingers: 'rifle_main_right',
-    auxFingers: 'forend_cup_left'
-  },
-  weapon_vector_45: {
-    mode: 'rifle_2h',
-    mainGripLocal: [0.0, -0.066, -0.066],
-    buttpadLocalZ: -0.305,
-    auxGripLocal: [0.0, -0.058, 0.228],
-    torsoBladeYaw: -0.40,
-    torsoForwardPitch: 0.07,
-    headCheekPitch: 0.04,
-    pocketSide: -0.082,
-    pocketUp: -0.044,
-    pocketFwd: 0.032,
-    adsRaiseY: 0.040,
-    adsCenterShift: 0.018,
-    mainHand: {
-      palmFwd: [0.0, -0.24, 0.971],
-      palmOut: [1.0, 0.0, 0.0],
-      palmFwdRatio: 0.56,
       palmThickness: 0.020
-    },
-    auxHand: {
-      palmFwd: [-0.52, -0.50, 0.692],
-      palmOut: [-0.74, 0.67, 0.05],
-      palmFwdRatio: 0.54,
-      palmThickness: 0.022
     },
     mainFingers: 'rifle_main_right',
     auxFingers: 'foregrip_cclamp_left'
   },
+  weapon_vector_45: {
+    mode: 'rifle_2h',
+    mainGripLocal: [0.0, -0.050, -0.078],
+    buttpadLocalZ: -0.305,
+    buttpadLocalY: 0.012,
+    auxGripLocal: [0.0, 0.020, 0.185],
+    torsoBladeYaw: -0.40,
+    torsoForwardPitch: 0.07,
+    headCheekPitch: 0.04,
+    pocketSide: -0.082,
+    pocketUp: -0.040,
+    pocketFwd: 0.032,
+    adsRaiseY: 0.040,
+    adsCenterShift: 0.018,
+    mainHand: {
+      palmFwd: [0.0, -0.24, 0.971],
+      palmOut: [1.0, 0.0, 0.0],
+      palmFwdRatio: 0.56,
+      palmThickness: 0.020
+    },
+    auxHand: {
+      // Left palm cupped flush underneath Vector .45 handguard
+      palmFwd: [-0.88, -0.18, 0.44],
+      palmOut: [-0.20, 0.98, 0.0],
+      palmFwdRatio: 0.54,
+      palmThickness: 0.020
+    },
+    mainFingers: 'rifle_main_right',
+    auxFingers: 'forend_cup_left'
+  },
   weapon_remington_700: {
     mode: 'rifle_2h',
-    mainGripLocal: [0.0, -0.078, -0.078],
+    mainGripLocal: [0.0, -0.022, -0.080],
     buttpadLocalZ: -0.375,
-    auxGripLocal: [0.0, -0.042, 0.252],
+    buttpadLocalY: -0.048,
+    auxGripLocal: [0.0, 0.006, 0.245],
     torsoBladeYaw: -0.46,
     torsoForwardPitch: 0.08,
     headCheekPitch: 0.05,
     pocketSide: -0.088,
-    pocketUp: -0.046,
-    pocketFwd: 0.022,
+    pocketUp: -0.042,
+    pocketFwd: 0.026,
     adsRaiseY: 0.048,
     adsCenterShift: 0.020,
     mainHand: {
@@ -353,16 +362,17 @@ const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
       palmFwd: [-0.88, -0.18, 0.44],
       palmOut: [-0.20, 0.98, 0.0],
       palmFwdRatio: 0.54,
-      palmThickness: 0.022
+      palmThickness: 0.020
     },
     mainFingers: 'rifle_main_right',
     auxFingers: 'forend_cup_left'
   },
   weapon_tactical_pistol: {
     mode: 'pistol_2h',
-    mainGripLocal: [0.0, -0.048, -0.018],
-    buttpadLocalZ: -0.04,
-    auxGripLocal: [0.014, -0.052, -0.004],
+    mainGripLocal: [0.0, -0.024, -0.018],
+    buttpadLocalZ: -0.055,
+    buttpadLocalY: 0.0,
+    auxGripLocal: [0.014, -0.028, -0.006],
     torsoBladeYaw: -0.04,
     torsoForwardPitch: 0.06,
     headCheekPitch: 0.03,
@@ -389,9 +399,10 @@ const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
   },
   weapon_glock17_sup: {
     mode: 'pistol_2h',
-    mainGripLocal: [0.0, -0.050, -0.026],
-    buttpadLocalZ: -0.04,
-    auxGripLocal: [0.014, -0.054, -0.010],
+    mainGripLocal: [0.0, -0.058, -0.012],
+    buttpadLocalZ: -0.055,
+    buttpadLocalY: 0.0,
+    auxGripLocal: [0.014, -0.062, 0.002],
     torsoBladeYaw: -0.04,
     torsoForwardPitch: 0.06,
     headCheekPitch: 0.03,
@@ -417,9 +428,10 @@ const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
   },
   weapon_compound_bow: {
     mode: 'bow_2h',
-    mainGripLocal: [0.0, 0.0, 0.008],
+    mainGripLocal: [0.0, -0.020, 0.032],
     buttpadLocalZ: 0.0,
-    auxGripLocal: [-0.020, 0.042, -0.194],
+    buttpadLocalY: 0.0,
+    auxGripLocal: [-0.015, 0.032, -0.115],
     torsoBladeYaw: -1.00,
     torsoForwardPitch: 0.03,
     headCheekPitch: 0.02,
@@ -447,8 +459,9 @@ const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
   },
   weapon_barbed_crowbar: {
     mode: 'melee_1h',
-    mainGripLocal: [0.0, 0.0, 0.030],
+    mainGripLocal: [0.0, 0.038, 0.160],
     buttpadLocalZ: 0.0,
+    buttpadLocalY: 0.0,
     auxGripLocal: [0.0, 0.0, 0.0],
     torsoBladeYaw: -0.18,
     torsoForwardPitch: 0.05,
@@ -541,8 +554,8 @@ const _vTmpD = new THREE.Vector3();
 const _vStrDir = new THREE.Vector3();
 const _vStrRight = new THREE.Vector3();
 const _vStrFwd = new THREE.Vector3();
-const _vCamTop = new THREE.Vector3(0, 0.472, -0.150);
-const _vCamBot = new THREE.Vector3(0, -0.472, -0.150);
+const _vCamTop = new THREE.Vector3(0, 0.415, -0.088);
+const _vCamBot = new THREE.Vector3(0, -0.415, -0.088);
 const _vNockPos = new THREE.Vector3();
 
 // ============================================================================
@@ -1125,7 +1138,8 @@ export function solveFullWeaponPoseAndGrips(
   const sprintBlend = loco?.sprintLeanBlend ? THREE.MathUtils.clamp(loco.sprintLeanBlend, 0, 1) : 0;
   const holsterBlend = loco?.holsterBlend ? THREE.MathUtils.clamp(loco.holsterBlend, 0, 1) : 0;
   const grenadeThrow = loco?.grenadeThrowProgress ? THREE.MathUtils.clamp(loco.grenadeThrowProgress, 0, 1) : 0;
-  const aimFactor = isAiming ? 1.0 : Math.max(0, 1.0 - sprintBlend * 0.85);
+  const readyFactor = isAiming ? 1.0 : Math.max(0, 1.0 - sprintBlend * 0.85);
+  const adsFactor = isAiming ? 1.0 : 0.0;
   const sprintCarry = isAiming ? 0.0 : sprintBlend;
   const extraYaw = THREE.MathUtils.clamp((loco?.turnInPlaceYaw ?? 0) + (loco?.hitFlinchYaw ?? 0), -0.65, 0.65);
   const extraPitch = THREE.MathUtils.clamp(loco?.hitFlinchPitch ?? 0, -0.35, 0.35);
@@ -1362,10 +1376,10 @@ export function solveFullWeaponPoseAndGrips(
     _bowInvM.copy(activeWeaponObj.matrixWorld).invert();
     _nockLocalV.copy(_jawAnchorW).applyMatrix4(_bowInvM);
 
-    const restNockX = -0.020;
-    const restNockY = 0.042;
-    const restNockZ = -0.194;
-    // Clamp realistic physical draw pull between brace height (-0.194m) and full 28" cheek draw (-0.56m)
+    const restNockX = -0.015;
+    const restNockY = 0.032;
+    const restNockZ = -0.115;
+    // Clamp realistic physical draw pull between brace height (-0.115m) and full 28" cheek draw (-0.56m)
     const pulledZ = THREE.MathUtils.clamp(_nockLocalV.z, -0.56, restNockZ);
     const liveNockX = THREE.MathUtils.lerp(restNockX, THREE.MathUtils.clamp(_nockLocalV.x, -0.06, 0.02), drawBlend);
     const liveNockY = THREE.MathUtils.lerp(restNockY, THREE.MathUtils.clamp(_nockLocalV.y, 0.01, 0.075), drawBlend);
@@ -1426,12 +1440,12 @@ export function solveFullWeaponPoseAndGrips(
   // 3a. Closed-Loop Head-to-Pelvis Full Spine Chain: preserve turnInPlaceYaw & hitFlinch!
   const bladeScale = 1.0 - sprintCarry * 0.35;
   const targetChestYaw = spec.torsoBladeYaw * bladeScale + extraYaw * 0.65;
-  const leanPitch = spec.torsoForwardPitch * aimFactor + extraPitch;
-  alignSpineAndHeadYaw(actor, targetChestYaw, extraYaw * 0.25, leanPitch, spec.headCheekPitch * aimFactor);
+  const leanPitch = spec.torsoForwardPitch * readyFactor + extraPitch;
+  alignSpineAndHeadYaw(actor, targetChestYaw, extraYaw * 0.25, leanPitch, spec.headCheekPitch * adsFactor);
 
   // Subtle anatomical LeftShoulder clavicle protraction on long guns (brings left arm smoothly forward to foregrip/forend!)
   if (spec.mode === 'rifle_2h') {
-    applyActorDeltaRot(actor.root, actor.leftShoulderBone, 0, -0.18 * aimFactor, 0);
+    applyActorDeltaRot(actor.root, actor.leftShoulderBone, 0, -0.18 * readyFactor, 0);
   }
 
   actor.root.updateMatrixWorld(true);
@@ -1466,35 +1480,37 @@ export function solveFullWeaponPoseAndGrips(
   const recoilBack = -Math.abs(wKickZ);
 
   if (spec.mode === 'pistol_2h') {
-    // Two-Hand Isosceles Combat Pistol (Clara): centered on torso midline, extended forward ~88% arm reach!
-    const armExt = Math.min(leftArmLen, rightArmLen) * THREE.MathUtils.lerp(0.84, 0.90, aimFactor);
-    const pistolY = THREE.MathUtils.lerp(_midShoulderW.y - 0.08, _headW.y - 0.105, aimFactor) - sprintCarry * 0.14;
+    // Two-Hand Isosceles Combat Pistol (Clara): centered on torso midline, ready at upper chest & raising to eye-line on ADS!
+    const minArmLen = Math.min(leftArmLen, rightArmLen);
+    const armExt = minArmLen * (THREE.MathUtils.lerp(0.80, 0.86, readyFactor) + 0.04 * adsFactor);
+    const pistolReadyY = _midShoulderW.y + spec.pocketUp;
+    const pistolAdsY = Math.min(pistolReadyY + spec.adsRaiseY, _headW.y - 0.105);
+    const pistolY = THREE.MathUtils.lerp(pistolReadyY, pistolAdsY, adsFactor) - sprintCarry * 0.14;
     _wpnOriginW
       .copy(_midShoulderW)
       .addScaledVector(_fwdW, armExt + armorFwdClear + recoilBack)
-      .addScaledVector(_leftW, spec.pocketSide + spec.adsCenterShift * aimFactor);
+      .addScaledVector(_leftW, spec.pocketSide + spec.adsCenterShift * adsFactor);
     _wpnOriginW.y = pistolY;
   } else {
     // Shoulder-Fired Rifle / Shotgun / SMG (Marcus, Elena, Talia, Jax):
-    // Buttpad seated cleanly inside right pectoral/clavicle pocket, scaled to actor's measured shoulder height!
-    const shoulderRatio = THREE.MathUtils.clamp(rig.shoulderHalfWidthUnscaled / 0.18, 0.82, 1.20);
-    const buttSide = (spec.pocketSide * shoulderRatio + spec.adsCenterShift * aimFactor) + armorSideClear;
-    const buttY =
-      THREE.MathUtils.lerp(_rShoulderW.y + spec.pocketUp, _headW.y - 0.142, aimFactor) -
-      sprintCarry * 0.10;
-    const buttFwd = spec.pocketFwd + armorFwdClear + recoilBack + sprintCarry * 0.04;
-
-    // Buttpad world target relative to chest midline (x) & right shoulder (z, y)
+    // Anchor buttpad directly from LIVE right shoulder pocket (tracks torso blading depth accurately!)
     _vTmpA
-      .copy(_midShoulderW)
-      .addScaledVector(_leftW, buttSide)
-      .addScaledVector(_fwdW, buttFwd);
-    _vTmpA.y = buttY;
+      .lerpVectors(_rShoulderW, _midShoulderW, 0.22 + 0.14 * adsFactor)
+      .addScaledVector(_leftW, armorSideClear + spec.adsCenterShift * adsFactor)
+      .addScaledVector(_fwdW, spec.pocketFwd + armorFwdClear + recoilBack + sprintCarry * 0.04);
+    _vTmpA.y =
+      THREE.MathUtils.lerp(
+        _rShoulderW.y + spec.pocketUp,
+        Math.min(_rShoulderW.y + spec.pocketUp + spec.adsRaiseY, _headW.y - 0.16),
+        adsFactor
+      ) -
+      sprintCarry * 0.09;
 
-    // Shift forward from buttpadLocalZ (-0.32..-0.388) along barrel forward axis to get weapon origin!
+    // Subtract BOTH buttpadLocalZ along barrel axis AND buttpadLocalY along weapon up axis to get exact weapon origin!
     _wpnOriginW
       .copy(_vTmpA)
-      .addScaledVector(_wpnFwdW, -spec.buttpadLocalZ);
+      .addScaledVector(_wpnFwdW, -spec.buttpadLocalZ)
+      .addScaledVector(_wpnUpW, -spec.buttpadLocalY);
   }
 
   // Ensure the auxiliary hand can comfortably reach auxGripLocal without over-stretching short arms!

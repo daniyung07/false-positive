@@ -3237,66 +3237,57 @@ export class AssetLoader {
 
     const muzzle = new THREE.Object3D();
     muzzle.name = 'muzzle';
-    const muzzleZ =
-      weaponId === 'glock17_sup'
-        ? 0.38
-        : weaponId === 'tactical_pistol'
-        ? 0.18
-        : weaponId === 'barbed_crowbar'
-        ? 0.48
-        : weaponId === 'trauma_injector'
-        ? 0.1
-        : weaponId === 'vector_45'
-        ? 0.44
-        : weaponId === 'mp5a3'
-        ? 0.45
-        : weaponId === 'compound_bow'
-        ? 0.56
-        : weaponId === 'benelli_m4'
-        ? 0.76
-        : weaponId === 'remington_700'
-        ? 0.96
-        : 0.72;
-    muzzle.position.set(
-      weaponId === 'compound_bow' ? -0.02 : 0,
-      weaponId === 'compound_bow'
-        ? 0.042
-        : weaponId === 'barbed_crowbar'
-        ? 0.055
-        : weaponId === 'tactical_pistol'
-        ? 0.024
-        : weaponId === 'trauma_injector'
-        ? 0.0
-        : weaponId === 'remington_700'
-        ? 0.026
-        : weaponId === 'vector_45'
-        ? -0.016
-        : 0.016,
-      muzzleZ
-    );
+    if (weaponId === 'm4a1') {
+      muzzle.position.set(0, 0.068, 0.585);
+    } else if (weaponId === 'benelli_m4') {
+      muzzle.position.set(0, 0.055, 0.632);
+    } else if (weaponId === 'mp5a3') {
+      muzzle.position.set(0, 0.072, 0.288);
+    } else if (weaponId === 'vector_45') {
+      muzzle.position.set(0, 0.052, 0.435);
+    } else if (weaponId === 'remington_700') {
+      muzzle.position.set(0, 0.048, 0.805);
+    } else if (weaponId === 'tactical_pistol') {
+      muzzle.position.set(0, 0.042, 0.175);
+    } else if (weaponId === 'glock17_sup') {
+      muzzle.position.set(0, 0.020, 0.345);
+    } else if (weaponId === 'compound_bow') {
+      muzzle.position.set(-0.015, 0.032, 0.56);
+    } else if (weaponId === 'barbed_crowbar') {
+      muzzle.position.set(0, 0.055, 0.48);
+    } else {
+      // trauma_injector
+      muzzle.position.set(0, 0.0, 0.1);
+    }
     g.add(muzzle);
 
     // Receiver ejection port marker (0 DC) so 3rd-person spent casings eject from the receiver, never the barrel tip!
     const ejectionPort = new THREE.Object3D();
     ejectionPort.name = 'ejectionPort';
-    ejectionPort.position.set(
-      -0.028,
-      weaponId === 'vector_45' ? -0.01 : 0.022,
-      weaponId === 'benelli_m4'
-        ? 0.04
-        : weaponId === 'remington_700'
-        ? 0.06
-        : weaponId === 'glock17_sup' || weaponId === 'tactical_pistol'
-        ? 0.05
-        : 0.02
-    );
+    if (weaponId === 'm4a1') {
+      ejectionPort.position.set(-0.028, 0.072, 0.065);
+    } else if (weaponId === 'benelli_m4') {
+      ejectionPort.position.set(-0.028, 0.055, 0.04);
+    } else if (weaponId === 'mp5a3') {
+      ejectionPort.position.set(-0.028, 0.072, 0.02);
+    } else if (weaponId === 'vector_45') {
+      ejectionPort.position.set(-0.028, 0.052, 0.02);
+    } else if (weaponId === 'remington_700') {
+      ejectionPort.position.set(-0.028, 0.048, 0.06);
+    } else if (weaponId === 'tactical_pistol') {
+      ejectionPort.position.set(-0.024, 0.042, 0.05);
+    } else if (weaponId === 'glock17_sup') {
+      ejectionPort.position.set(-0.024, 0.020, 0.05);
+    } else {
+      ejectionPort.position.set(-0.028, 0.022, 0.02);
+    }
     g.add(ejectionPort);
 
     // Off-hand TwoBoneIK target markers + live dynamic Compound Bow string & sliding carbon arrow
     if (weaponId === 'compound_bow') {
       const bowNock = new THREE.Object3D();
       bowNock.name = 'bowNock';
-      bowNock.position.set(-0.020, 0.042, -0.194);
+      bowNock.position.set(-0.015, 0.032, -0.115);
       g.add(bowNock);
 
       // Sliding carbon hunting arrow (nock at local z = 0, broadhead tip at z = +0.74 -> slides cleanly with pulled string!)
@@ -3312,7 +3303,7 @@ export class AssetLoader {
       arrowMesh.name = 'bowArrow';
       arrowMesh.castShadow = false;
       arrowMesh.receiveShadow = false;
-      arrowMesh.position.set(-0.020, 0.042, -0.194);
+      arrowMesh.position.set(-0.015, 0.032, -0.115);
       g.add(arrowMesh);
 
       // Dynamic 2-segment watertight 4-sided silver bowstring (48 vertices updated in-place zero-alloc on draw!)
@@ -3337,25 +3328,25 @@ export class AssetLoader {
       strMesh.receiveShadow = false;
       strMesh.frustumCulled = false;
       g.add(strMesh);
-      updateDynamicCompoundBowMesh(g, -0.020, 0.042, -0.194);
+      updateDynamicCompoundBowMesh(g, -0.015, 0.032, -0.115);
     } else if (weaponId !== 'barbed_crowbar' && weaponId !== 'trauma_injector') {
       const foregrip = new THREE.Object3D();
       foregrip.name = 'foregrip';
       if (weaponId === 'glock17_sup') {
-        foregrip.position.set(0.014, -0.068, -0.018);
+        foregrip.position.set(0.014, -0.062, 0.002);
       } else if (weaponId === 'tactical_pistol') {
-        foregrip.position.set(0.014, -0.066, -0.012);
+        foregrip.position.set(0.014, -0.028, -0.006);
       } else if (weaponId === 'benelli_m4') {
-        foregrip.position.set(0.0, -0.036, 0.268);
+        foregrip.position.set(0.0, 0.006, 0.260);
       } else if (weaponId === 'mp5a3') {
-        foregrip.position.set(0.0, -0.026, 0.236);
+        foregrip.position.set(0.0, -0.038, 0.054);
       } else if (weaponId === 'vector_45') {
-        foregrip.position.set(0.0, -0.060, 0.228);
+        foregrip.position.set(0.0, 0.020, 0.185);
       } else if (weaponId === 'remington_700') {
-        foregrip.position.set(0.0, -0.042, 0.252);
+        foregrip.position.set(0.0, 0.006, 0.245);
       } else {
-        // M4A1 angled tactical foregrip
-        foregrip.position.set(0.0, -0.052, 0.258);
+        // M4A1 ribbed handguard underside
+        foregrip.position.set(0.0, 0.024, 0.255);
       }
       g.add(foregrip);
     }

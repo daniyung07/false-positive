@@ -3133,6 +3133,14 @@ export function buildWard5HospitalArena(
     group.clear();
   };
 
+  // Mark destructible & animated InstancedMeshes so CameraFrustumCuller never overwrites mutable slots
+  canistersInst.userData.dynamicInstances = true;
+  cratesInst.userData.dynamicInstances = true;
+  lampHeadInst.userData.dynamicInstances = true;
+  glowFlameInst.userData.dynamicInstances = true;
+  interactiveIndicatorsInst.userData.dynamicInstances = true;
+  steamMistInst.userData.dynamicInstances = true;
+
   return {
     id: 'ward5',
     name: 'WARD 5: QUARANTINE HOSPITAL',

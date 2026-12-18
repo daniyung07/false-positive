@@ -2827,6 +2827,14 @@ export function buildSector7Arena(
     group.clear();
   };
 
+  // Mark destructible & animated InstancedMeshes so CameraFrustumCuller never overwrites mutable slots
+  barrelInst.userData.dynamicInstances = true;
+  crateInst.userData.dynamicInstances = true;
+  lampHeadInst.userData.dynamicInstances = true;
+  glowFlameInst.userData.dynamicInstances = true;
+  interactiveIndicatorsInst.userData.dynamicInstances = true;
+  smokeInst.userData.dynamicInstances = true;
+
   return {
     id: 'sector7',
     name: 'SECTOR 7: URBAN TRANSIT YARD',

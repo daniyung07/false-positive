@@ -56,21 +56,22 @@ const ANALYTICAL_MATTE_IBL_CHUNK = `#if defined( RE_IndirectDiffuse )
 	radiance += mix( vec3( 0.14, 0.16, 0.18 ), vec3( 0.28, 0.32, 0.38 ), fpSpecUp ) * envMapIntensity;
 #endif`;
 
-const WET_PUDDLE_HELPERS_GLSL = `
-uniform float uFpWetTime;
+const WET_PUDDLE_HELPERS_DESKTOP_GLSL = `
+uniform highp float uFpWetTime;
 uniform float uFpWetStrength;
 uniform float uFpRainActive;
 uniform float uFpMatWetScale;
-varying vec3 vFpWetWorldPos;
+varying highp vec3 vFpWetWorldPos;
+varying vec3 vFpFlatUpV;
 
-float fpHash21(vec2 p) {
+float fpHash21(highp vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
   return fract(p.x * p.y);
 }
 
-float fpValueNoise(vec2 p) {
-  vec2 i = floor(p);
+float fpValueNoise(highp vec2 p) {
+  highp vec2 i = floor(p);
   vec2 f = fract(p);
   vec2 u = f * f * (3.0 - 2.0 * f);
   float a = fpHash21(i);
@@ -80,7 +81,7 @@ float fpValueNoise(vec2 p) {
   return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
 }
 
-float fpPuddleMask(vec2 xz) {
+float fpPuddleMask(highp vec2 xz) {
   float n1 = fpValueNoise(xz * 0.11 + vec2(3.1, 7.4));
   float n2 = fpValueNoise(xz * 0.29 - vec2(11.3, 4.7));
   float n3 = fpValueNoise(xz * 0.72 + vec2(1.9, 5.2));
@@ -88,9 +89,57 @@ float fpPuddleMask(vec2 xz) {
   return smoothstep(0.50, 0.67, fbm) * clamp(uFpWetStrength * uFpMatWetScale, 0.0, 1.0);
 }
 
-vec2 fpRainRippleSlope(vec2 xz, float t) {
-  vec2 cell = floor(xz * 1.35);
-  vec2 gv = fract(xz * 1.35) - 0.5;
+vec2 fpRainRippleSlope(highp vec2 xz, highp float t) {
+  highp vec2 scaled = xz * 1.35;
+  highp vec2 cell = floor(scaled);
+  vec2 gv = fract(scaled) - 0.5;
+  float h = fpHash21(cell);
+  float phase = fract(t * 1.15 + h);
+  vec2 center = (vec2(fpHash21(cell + 19.1), fpHash21(cell + 73.7)) - 0.5) * 0.45;
+  vec2 d = gv - center;
+  float dist = length(d);
+  float ring = sin((dist * 26.0 - phase * 14.0)) * exp(-dist * 7.5) * (1.0 - phase) * smoothstep(0.02, 0.10, phase);
+  vec2 dir = dist > 0.001 ? d / dist : vec2(0.0);
+  return dir * ring * 0.18 * uFpRainActive;
+}
+`;
+
+const WET_PUDDLE_HELPERS_MOBILE_GLSL = `
+uniform highp float uFpWetTime;
+uniform float uFpWetStrength;
+uniform float uFpRainActive;
+uniform float uFpMatWetScale;
+varying highp vec3 vFpWetWorldPos;
+varying vec3 vFpFlatUpV;
+
+float fpHash21(highp vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float fpValueNoise(highp vec2 p) {
+  highp vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = fpHash21(i);
+  float b = fpHash21(i + vec2(1.0, 0.0));
+  float c = fpHash21(i + vec2(0.0, 1.0));
+  float d = fpHash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float fpPuddleMask(highp vec2 xz) {
+  float n1 = fpValueNoise(xz * 0.11 + vec2(3.1, 7.4));
+  float n2 = fpValueNoise(xz * 0.29 - vec2(11.3, 4.7));
+  float fbm = n1 * 0.65 + n2 * 0.35;
+  return smoothstep(0.50, 0.67, fbm) * clamp(uFpWetStrength * uFpMatWetScale, 0.0, 1.0);
+}
+
+vec2 fpRainRippleSlope(highp vec2 xz, highp float t) {
+  highp vec2 scaled = xz * 1.35;
+  highp vec2 cell = floor(scaled);
+  vec2 gv = fract(scaled) - 0.5;
   float h = fpHash21(cell);
   float phase = fract(t * 1.15 + h);
   vec2 center = (vec2(fpHash21(cell + 19.1), fpHash21(cell + 73.7)) - 0.5) * 0.45;
@@ -126,6 +175,7 @@ export function createArenaPBRMaterial(params: ArenaPBRMaterialParams): THREE.Me
 
   // WebGL2 single-fetch ARM path: bind `roughnessMap` ONLY so Three.js allocates a single
   // sampler2D + single UV varying instead of three redundant fetches against the same ARM map.
+  const isMobile = detectMobileDevice();
   const aoIntensity = rest.aoMapIntensity ?? 1.0;
   const roughVal = rest.roughness ?? 0.85;
   const metalVal = rest.metalness ?? 0.0;
@@ -133,7 +183,7 @@ export function createArenaPBRMaterial(params: ArenaPBRMaterialParams): THREE.Me
   const useMetal = hasArm && metalVal > 0.05;
   const useAo = hasArm && aoIntensity > 0.001;
   // Never strip PMREM off wet reflective puddles — they NEED real sky/env specular reflections!
-  const useAnalyticalMatteIbl = !wetPuddles && detectMobileDevice() && roughVal >= 0.78 && metalVal <= 0.18;
+  const useAnalyticalMatteIbl = !wetPuddles && isMobile && roughVal >= 0.78 && metalVal <= 0.18;
 
   const glParams: THREE.MeshStandardMaterialParameters = {
     ...rest,
@@ -144,7 +194,7 @@ export function createArenaPBRMaterial(params: ArenaPBRMaterialParams): THREE.Me
   mat.userData.singleFetchArm = hasArm;
   mat.userData.wetPuddles = wetPuddles;
 
-  const cacheKey = `fp_single_arm_v3_${hasArm ? 1 : 0}_${useMetal ? 1 : 0}_${useAo ? 1 : 0}_${useAnalyticalMatteIbl ? 1 : 0}_${wetPuddles ? 1 : 0}`;
+  const cacheKey = `fp_single_arm_v4_${hasArm ? 1 : 0}_${useMetal ? 1 : 0}_${useAo ? 1 : 0}_${useAnalyticalMatteIbl ? 1 : 0}_${wetPuddles ? 1 : 0}_${isMobile ? 1 : 0}`;
   mat.customProgramCacheKey = () => cacheKey;
 
   mat.onBeforeCompile = (shader) => {
@@ -167,21 +217,24 @@ uniform float fpAoIntensity;`
         .replace(
           '#include <common>',
           `#include <common>
-varying vec3 vFpWetWorldPos;`
+varying highp vec3 vFpWetWorldPos;
+varying vec3 vFpFlatUpV;`
         )
         .replace(
           '#include <worldpos_vertex>',
           `#include <worldpos_vertex>
-vec4 fpWetWp = vec4( transformed, 1.0 );
+highp vec4 fpWetWp = vec4( transformed, 1.0 );
 #ifdef USE_INSTANCING
   fpWetWp = instanceMatrix * fpWetWp;
 #endif
 fpWetWp = modelMatrix * fpWetWp;
-vFpWetWorldPos = fpWetWp.xyz;`
+vFpWetWorldPos = fpWetWp.xyz;
+vFpFlatUpV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);`
         );
 
+      const puddleHelpers = isMobile ? WET_PUDDLE_HELPERS_MOBILE_GLSL : WET_PUDDLE_HELPERS_DESKTOP_GLSL;
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${WET_PUDDLE_HELPERS_GLSL}`)
+        .replace('#include <common>', `#include <common>\n${puddleHelpers}`)
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
@@ -216,16 +269,20 @@ roughnessFactor = mix(roughnessFactor * mix(1.0, 0.80, fpDamp), 0.14, fpWetPuddl
     }
 
     if (wetPuddles) {
-      // Flatten surface micro-bump inside pooled water and add live raindrop ripple perturbation
+      // Flatten surface micro-bump inside pooled water using vertex-precomputed vFpFlatUpV,
+      // and gate raindrop ripple math strictly on active outdoor rain (0 trig/exp ALU indoors!).
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
 if (fpWetPuddle > 0.02) {
-  vec3 flatUpV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-  vec2 rip = fpRainRippleSlope(vFpWetWorldPos.xz, uFpWetTime);
-  vec3 ripWorld = normalize(vec3(rip.x, 1.0, rip.y));
-  vec3 ripView = normalize((viewMatrix * vec4(ripWorld, 0.0)).xyz);
-  normal = normalize(mix(normal, mix(flatUpV, ripView, 0.9), fpWetPuddle * 0.92));
+  vec3 fpPuddleN = vFpFlatUpV;
+  if (fpWetPuddle > 0.04 && uFpRainActive > 0.05) {
+    vec2 rip = fpRainRippleSlope(vFpWetWorldPos.xz, uFpWetTime);
+    vec3 ripWorld = normalize(vec3(rip.x, 1.0, rip.y));
+    vec3 ripView = normalize((viewMatrix * vec4(ripWorld, 0.0)).xyz);
+    fpPuddleN = mix(vFpFlatUpV, ripView, 0.9);
+  }
+  normal = normalize(mix(normal, fpPuddleN, fpWetPuddle * 0.92));
 }`
       );
     }

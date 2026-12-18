@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ZOMBIE_SPECS, type FactionId, type ZombieCategoryId, type ZombieSpec } from '../config/enemies';
-import { HARD_PERF_LIMITS } from '../config/thermalPresets';
+import { detectMobileDevice, HARD_PERF_LIMITS } from '../config/thermalPresets';
 import type { AssetLoader, RiggedActorInstance } from '../engine/AssetLoader';
 import type { AudioManager, ZombieVocalKind } from '../engine/AudioManager';
 import type { NavMeshManager } from '../engine/NavMeshManager';
@@ -89,6 +89,7 @@ export interface ZombieAgent {
   needsInitialRoam: boolean;
   animSkipAccum: number;
   animLodFlip: boolean;
+  animLodPhase: number;
   deathReported: boolean;
   verticalVel: number;
   isFalling: boolean;
@@ -113,6 +114,8 @@ export class ZombieManager {
   private vfx: VFXPool;
   private factions: FactionMatrix;
   private nav: NavMeshManager;
+  private readonly isMobileDevice = detectMobileDevice();
+  private animLodFrame = 0;
   private _physics: PhysicsWorld | null = null;
   private idCounter = 0;
   private elapsedSec = 0;
@@ -353,6 +356,7 @@ export class ZombieManager {
       needsInitialRoam: true,
       animSkipAccum: 0,
       animLodFlip: false,
+      animLodPhase: this.idCounter % 6,
       deathReported: false,
       verticalVel: 0,
       isFalling: false,
@@ -637,9 +641,24 @@ export class ZombieManager {
   public update(dt: number, physics: PhysicsWorld): void {
     this._physics = physics;
     this.elapsedSec += dt;
+    this.animLodFrame = (this.animLodFrame + 1) % 60000;
 
     // Build O(N) zero-allocation spatial hash grid for non-stacking horde crowd separation
     this.rebuildSpatialGrid();
+
+    // Hoist player position lookup ONCE per frame instead of scanning factions.actors inside every agent iteration
+    let hasPlayerPos = false;
+    let playerPosX = 0;
+    let playerPosZ = 0;
+    for (let pi = 0; pi < this.factions.actors.length; pi++) {
+      const pa = this.factions.actors[pi];
+      if (pa.faction === 'PLAYER_IMMUNE') {
+        playerPosX = pa.position.x;
+        playerPosZ = pa.position.z;
+        hasPlayerPos = true;
+        break;
+      }
+    }
 
     for (let i = this.agents.length - 1; i >= 0; i--) {
       const a = this.agents[i];
@@ -660,11 +679,13 @@ export class ZombieManager {
           a.rigged.root.position.y = THREE.MathUtils.lerp(a.rigged.root.position.y, groundY, Math.min(1, dt * 10));
           a.position.y = a.rigged.root.position.y;
         }
-        if (a.rigged.isDeadAnim) {
-          a.rigged.mixer.update(dt);
-        } else {
-          // Graceful fallback if death clip ever failed to load
-          a.rigged.root.rotation.x = THREE.MathUtils.lerp(a.rigged.root.rotation.x, -Math.PI * 0.48, Math.min(1, dt * 6));
+        if (a.rigged.root.visible) {
+          if (a.rigged.isDeadAnim) {
+            a.rigged.mixer.update(dt);
+          } else {
+            // Graceful fallback if death clip ever failed to load
+            a.rigged.root.rotation.x = THREE.MathUtils.lerp(a.rigged.root.rotation.x, -Math.PI * 0.48, Math.min(1, dt * 6));
+          }
         }
         if (a.deathTimer <= 0) {
           this.removeAgentAt(i);
@@ -811,19 +832,21 @@ export class ZombieManager {
         this.stepVerticalGrounding(a, dt, physics, true);
         a.rigged.root.position.copy(a.position);
         a.rigged.root.rotation.y = a.yaw;
-        a.rigged.mixer.update(dt * 0.42);
-        const staggerPulse = THREE.MathUtils.clamp(a.staggerTimer * 2.2, 0.35, 1.0);
-        this.assets.applyZombieHunchPose(
-          a.rigged,
-          a.spec.id,
-          this.elapsedSec,
-          a.seedPhase,
-          -0.45,
-          a.stalkerDuckBlend,
-          staggerPulse,
-          a.hitFlinchSign,
-          0
-        );
+        if (a.rigged.root.visible) {
+          a.rigged.mixer.update(dt * 0.42);
+          const staggerPulse = THREE.MathUtils.clamp(a.staggerTimer * 2.2, 0.35, 1.0);
+          this.assets.applyZombieHunchPose(
+            a.rigged,
+            a.spec.id,
+            this.elapsedSec,
+            a.seedPhase,
+            -0.45,
+            a.stalkerDuckBlend,
+            staggerPulse,
+            a.hitFlinchSign,
+            0
+          );
+        }
         continue;
       }
 
@@ -1627,22 +1650,29 @@ export class ZombieManager {
         continue;
       }
       const stepAnimDt = dt * animSpeed + a.animSkipAccum;
-      let farFromPlayer = false;
-      for (let pi = 0; pi < this.factions.actors.length; pi++) {
-        const pa = this.factions.actors[pi];
-        if (pa.faction === 'PLAYER_IMMUNE') {
-          const dpx = a.position.x - pa.position.x;
-          const dpz = a.position.z - pa.position.z;
-          farFromPlayer = dpx * dpx + dpz * dpz > 1444; // > 38m (smooth mid-range animation!)
-          break;
-        }
+      let distSqToPlayer = 0;
+      if (hasPlayerPos) {
+        const dpx = a.position.x - playerPosX;
+        const dpz = a.position.z - playerPosZ;
+        distSqToPlayer = dpx * dpx + dpz * dpz;
       }
-      if (farFromPlayer && a.lungeTimer <= 0 && a.roarTimer <= 0 && a.pounceActiveTimer <= 0 && a.hitFlinchTimer <= 0) {
-        a.animLodFlip = !a.animLodFlip;
-        if (a.animLodFlip) {
-          a.animSkipAccum = Math.min(0.15, stepAnimDt);
-          continue;
+
+      // Smart multi-tier staggered animation LOD (Mobile: <16m 60Hz, 16..30m 30Hz, >30m 20Hz; Desktop: <=28m 60Hz, >28m 30Hz)
+      let animStride = 1;
+      if (this.isMobileDevice) {
+        if (distSqToPlayer > 900) {
+          animStride = a.spec.isBoss ? 2 : 3;
+        } else if (distSqToPlayer > 256) {
+          animStride = a.spec.isBoss ? 1 : 2;
         }
+      } else if (distSqToPlayer > 784) {
+        animStride = a.spec.isBoss ? 1 : 2;
+      }
+
+      const urgentAction = a.lungeTimer > 0 || a.roarTimer > 0 || a.pounceActiveTimer > 0 || a.hitFlinchTimer > 0;
+      if (animStride > 1 && !urgentAction && ((this.animLodFrame + a.animLodPhase) % animStride) !== 0) {
+        a.animSkipAccum = Math.min(0.2, stepAnimDt);
+        continue;
       }
       a.animSkipAccum = 0;
       a.rigged.mixer.update(Math.min(0.16, stepAnimDt));

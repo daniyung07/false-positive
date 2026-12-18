@@ -257,9 +257,7 @@ interface ExtendedDirectorHUDFields {
 
 const CAM_SHORT: Record<CameraModeId, string> = {
   tps: 'TPP',
-  fps: 'FPP',
-  elevated: 'TOP',
-  ortho: 'ISO'
+  fps: 'FPP'
 };
 
 const ARENA_SHORT_TITLES: Record<
@@ -388,8 +386,6 @@ export class GameHUD {
   private readonly btnAaHigh: HTMLElement | null;
   private readonly btnCamTps: HTMLElement | null;
   private readonly btnCamFps: HTMLElement | null;
-  private readonly btnCamElevated: HTMLElement | null;
-  private readonly btnCamOrtho: HTMLElement | null;
   private readonly tcCamLabel: HTMLElement | null;
 
   // Cached pause telemetry, sliders & comms log
@@ -484,7 +480,7 @@ export class GameHUD {
 
   // Dynamic state (STORY CAMPAIGN is the default mode on boot!)
   private currentScreen: 'start' | 'deploy' | 'playing' | 'paused' = 'start';
-  private currentCameraMode: CameraModeId = 'elevated';
+  private currentCameraMode: CameraModeId = 'tps';
   private selectedSurvivor: SurvivorId = 'marcus';
   private selectedArena: ArenaId = 'sector7';
   private selectedMode: GameModeId = 'story_campaign';
@@ -752,8 +748,6 @@ export class GameHUD {
     this.btnAaHigh = document.getElementById('btn-aa-high');
     this.btnCamTps = document.getElementById('btn-cam-tps');
     this.btnCamFps = document.getElementById('btn-cam-fps');
-    this.btnCamElevated = document.getElementById('btn-cam-elevated');
-    this.btnCamOrtho = document.getElementById('btn-cam-ortho');
     this.tcCamLabel = document.getElementById('tc-cam-label');
 
     this.cntZombies = document.getElementById('cnt-zombies')!;
@@ -916,15 +910,14 @@ export class GameHUD {
   }
 
   public setCameraModeUI(mode: CameraModeId): void {
-    this.currentCameraMode = mode;
-    const camTag = CAM_SHORT[mode];
+    const resolved: CameraModeId = (mode as string) === 'fps' ? 'fps' : 'tps';
+    this.currentCameraMode = resolved;
+    const camTag = CAM_SHORT[resolved];
     this.lastCamShort = camTag;
     this.hudCamBadge.textContent = camTag;
     if (this.tcCamLabel) this.tcCamLabel.textContent = camTag;
-    this.btnCamTps?.classList.toggle('active', mode === 'tps');
-    this.btnCamFps?.classList.toggle('active', mode === 'fps');
-    this.btnCamElevated?.classList.toggle('active', mode === 'elevated');
-    this.btnCamOrtho?.classList.toggle('active', mode === 'ortho');
+    this.btnCamTps?.classList.toggle('active', resolved === 'tps');
+    this.btnCamFps?.classList.toggle('active', resolved === 'fps');
   }
 
   public openHudEditor(): void {
@@ -1096,19 +1089,11 @@ export class GameHUD {
       this.setCameraModeUI('fps');
       this.cb.onSetCameraMode('fps');
     });
-    this.btnCamElevated?.addEventListener('click', () => {
-      this.setCameraModeUI('elevated');
-      this.cb.onSetCameraMode('elevated');
-    });
-    this.btnCamOrtho?.addEventListener('click', () => {
-      this.setCameraModeUI('ortho');
-      this.cb.onSetCameraMode('ortho');
-    });
 
-    // Top-right competitive nav pills (4-mode cycle matching V / R3: elevated -> tps -> fps -> ortho -> elevated)
+    // Top-right competitive nav pills (2-mode TPP <-> FPP toggle matching V / R3)
     document.getElementById('tc-cam')?.addEventListener('click', () => {
       if (this.hudEditor.isOpen) return;
-      const order: readonly CameraModeId[] = ['elevated', 'tps', 'fps', 'ortho'];
+      const order: readonly CameraModeId[] = ['tps', 'fps'];
       const idx = order.indexOf(this.currentCameraMode);
       const next = order[(idx + 1) % order.length];
       this.setCameraModeUI(next);
@@ -3293,20 +3278,19 @@ export class GameHUD {
     }
 
     // 7. Callsign, Camera Mode & Stance Badges
-    this.currentCameraMode = cameraMode;
+    const resolvedCam: CameraModeId = (cameraMode as string) === 'fps' ? 'fps' : 'tps';
+    this.currentCameraMode = resolvedCam;
     if (player.profile.callsign !== this.lastCallsign) {
       this.lastCallsign = player.profile.callsign;
       this.hudCallsign.textContent = player.profile.callsign;
     }
-    const camTag = CAM_SHORT[cameraMode];
+    const camTag = CAM_SHORT[resolvedCam];
     if (camTag !== this.lastCamShort) {
       this.lastCamShort = camTag;
       this.hudCamBadge.textContent = camTag;
       if (this.tcCamLabel) this.tcCamLabel.textContent = camTag;
-      this.btnCamTps?.classList.toggle('active', cameraMode === 'tps');
-      this.btnCamFps?.classList.toggle('active', cameraMode === 'fps');
-      this.btnCamElevated?.classList.toggle('active', cameraMode === 'elevated');
-      this.btnCamOrtho?.classList.toggle('active', cameraMode === 'ortho');
+      this.btnCamTps?.classList.toggle('active', resolvedCam === 'tps');
+      this.btnCamFps?.classList.toggle('active', resolvedCam === 'fps');
     }
 
     if (this.hudStanceBadge) {

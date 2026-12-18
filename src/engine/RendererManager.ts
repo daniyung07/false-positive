@@ -198,7 +198,7 @@ export class RendererManager {
   }
 
   private resolveShadowDistance(preset: ThermalPreset): number {
-    return this.isMobileDevice ? Math.min(30, preset.shadowDistance) : preset.shadowDistance;
+    return this.isMobileDevice ? Math.min(32, preset.shadowDistance) : preset.shadowDistance;
   }
 
   public async init(): Promise<void> {
@@ -262,7 +262,7 @@ export class RendererManager {
         alpha: false,
         depth: true,
         stencil: false,
-        precision: 'highp',
+        precision: this.isMobileDevice ? 'mediump' : 'highp',
         powerPreference: this.preset.powerPreference
       });
       glRenderer.setOpaqueSort((a, b) => {
@@ -504,6 +504,21 @@ export class RendererManager {
     }
   }
 
+  /**
+   * Returns true if the next `render()` call will execute a shadow map pass
+   * (always true on desktop when shadows enabled; true on mobile WebGL2 ONLY on static shadow rebake frames).
+   */
+  public isShadowUpdatePending(): boolean {
+    if (!this.renderer || !this.preset.shadowsEnabled || !this.sunLight.castShadow) {
+      return false;
+    }
+    if (this.isWebGPURenderer) {
+      return true;
+    }
+    const sm = this.renderer.shadowMap as { enabled?: boolean; autoUpdate?: boolean; needsUpdate?: boolean };
+    return Boolean(sm.enabled && (sm.autoUpdate || sm.needsUpdate));
+  }
+
   public setFpsCap(fps: number): void {
     this.preset = { ...this.preset, fpsCap: fps, targetFps: fps };
     this.frameCreditMs = 0;
@@ -565,12 +580,12 @@ export class RendererManager {
     const pz = playerPos.z;
 
     // On mobile WebGL2, architectural shadows are static-cached: only shift & rebake the shadow frustum
-    // on initial mount / markShadowDirty() or once the player travels > 4.5m from the last baked center!
+    // on initial mount / markShadowDirty() or once the player travels > 6.5m from the last baked center!
     const mobileStaticShadows = this.isMobileDevice && !this.isWebGPURenderer && Boolean(this.renderer);
     if (mobileStaticShadows) {
       const dx = px - this.lastShadowTargetX;
       const dz = pz - this.lastShadowTargetZ;
-      if (Number.isFinite(dx) && dx * dx + dz * dz <= 20.25) {
+      if (Number.isFinite(dx) && dx * dx + dz * dz <= 42.25) {
         return;
       }
       this.lastShadowTargetX = px;
@@ -726,7 +741,7 @@ export class RendererManager {
     if (!this.renderer) return;
     const presetDprCap =
       this.isMobileDevice && this.preset.id === 'balanced'
-        ? Math.min(1.35, this.preset.maxDpr)
+        ? Math.min(1.25, this.preset.maxDpr)
         : this.preset.maxDpr;
     const base = Math.min(window.devicePixelRatio || 1, presetDprCap);
     const minEffectiveDpr = Math.max(0.5, base * this.preset.minDynamicScale);

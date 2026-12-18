@@ -3156,6 +3156,14 @@ export function buildSektor9FactoryArena(
     group.clear();
   };
 
+  // Mark destructible & animated InstancedMeshes so CameraFrustumCuller never overwrites mutable slots
+  drumsInst.userData.dynamicInstances = true;
+  cratesInst.userData.dynamicInstances = true;
+  lampHeadInst.userData.dynamicInstances = true;
+  glowFlameInst.userData.dynamicInstances = true;
+  interactiveIndicatorsInst.userData.dynamicInstances = true;
+  steamSmokeInst.userData.dynamicInstances = true;
+
   return {
     id: 'sektor9',
     name: 'SEKTOR-9: INDUSTRIAL FACTORY',

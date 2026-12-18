@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { HUMAN_SPECS, type FactionId, type HumanClassId, type HumanSpec } from '../config/enemies';
-import { HARD_PERF_LIMITS } from '../config/thermalPresets';
+import { detectMobileDevice, HARD_PERF_LIMITS } from '../config/thermalPresets';
 import type { AssetLoader, RiggedActorInstance, TacticalLocomotionPose } from '../engine/AssetLoader';
 import type { AudioManager } from '../engine/AudioManager';
 import type { NavMeshManager } from '../engine/NavMeshManager';
@@ -107,6 +107,7 @@ export interface HumanAgent {
   lastAlertUpdateSec: number;
   animSkipAccum: number;
   animLodFlip: boolean;
+  animLodPhase: number;
   hitFlinchPitch: number;
   hitFlinchYaw: number;
   recoilKick: number;
@@ -135,6 +136,8 @@ export class HumanSquadManager {
   private vfx: VFXPool;
   private factions: FactionMatrix;
   private nav: NavMeshManager;
+  private readonly isMobileDevice = detectMobileDevice();
+  private animLodFrame = 0;
   private _physics: PhysicsWorld | null = null;
   private _lastTimeSec = 0;
   private idCounter = 0;
@@ -354,6 +357,7 @@ export class HumanSquadManager {
       lastAlertUpdateSec: -1,
       animSkipAccum: 0,
       animLodFlip: false,
+      animLodPhase: this.idCounter % 6,
       hitFlinchPitch: 0,
       hitFlinchYaw: 0,
       recoilKick: 0,
@@ -702,12 +706,27 @@ export class HumanSquadManager {
   ): void {
     this._physics = physics;
     this._lastTimeSec = timeSec;
+    this.animLodFrame = (this.animLodFrame + 1) % 60000;
 
     // 1. Update Fire-and-Maneuver Squad Coordinator, Shield Phalanx & Player Camp Flush-Out Grenades
     this.updateSquadCoordinator(dt, physics);
 
     // 2. Build O(N) zero-allocation spatial hash grid for non-stacking crowd separation
     this.rebuildSpatialGrid();
+
+    // Hoist player position lookup ONCE per frame instead of scanning factions.actors inside every agent iteration
+    let hasPlayerPos = false;
+    let playerPosX = 0;
+    let playerPosZ = 0;
+    for (let pi = 0; pi < this.factions.actors.length; pi++) {
+      const pa = this.factions.actors[pi];
+      if (pa.faction === 'PLAYER_IMMUNE') {
+        playerPosX = pa.position.x;
+        playerPosZ = pa.position.z;
+        hasPlayerPos = true;
+        break;
+      }
+    }
 
     for (let i = this.agents.length - 1; i >= 0; i--) {
       const a = this.agents[i];
@@ -729,10 +748,12 @@ export class HumanSquadManager {
           a.rigged.root.position.y = THREE.MathUtils.lerp(a.rigged.root.position.y, groundY, Math.min(1, dt * 10));
           a.position.y = a.rigged.root.position.y;
         }
-        if (a.rigged.isDeadAnim) {
-          a.rigged.mixer.update(dt);
-        } else {
-          a.rigged.root.rotation.x = THREE.MathUtils.lerp(a.rigged.root.rotation.x, Math.PI * 0.47, Math.min(1, dt * 6));
+        if (a.rigged.root.visible) {
+          if (a.rigged.isDeadAnim) {
+            a.rigged.mixer.update(dt);
+          } else {
+            a.rigged.root.rotation.x = THREE.MathUtils.lerp(a.rigged.root.rotation.x, Math.PI * 0.47, Math.min(1, dt * 6));
+          }
         }
         if (a.laserLine) a.laserLine.visible = false;
         if (a.deathTimer <= 0) {
@@ -933,21 +954,23 @@ export class HumanSquadManager {
         const flinchDecay = Math.max(0, 1 - dt * 8.5);
         a.hitFlinchPitch *= flinchDecay;
         a.hitFlinchYaw *= flinchDecay;
-        a.rigged.mixer.update(dt * 0.35);
-        // Keep aim pose + directional hit-flinch active during stagger so weapons & shields NEVER violently snap!
-        this._aiLocoPose.strafeHipYaw = a.strafeHipYaw;
-        this._aiLocoPose.isAiming = false;
-        this._aiLocoPose.coverBlend = 0;
-        this._aiLocoPose.coverPeekDir = 0;
-        this._aiLocoPose.grenadeThrowProgress = 0;
-        this._aiLocoPose.airborneBlend = a.isFalling ? 0.65 : 0;
-        this._aiLocoPose.verticalVel = a.verticalVel;
-        this._aiLocoPose.hitFlinchPitch = a.hitFlinchPitch - 0.14 * Math.min(1, a.staggerTimer * 2.5);
-        this._aiLocoPose.hitFlinchYaw = a.hitFlinchYaw;
-        this._aiLocoPose.weaponKickZ = 0;
-        this._aiLocoPose.weaponKickPitch = 0;
-        this._aiLocoPose.offHandIKWeight = a.spec.hasShield ? 0 : 0.75;
-        this.assets.applyTacticalAimPose(a.rigged, 0, 0, a.isCrouching && !a.isPerchedSniper, 0, this._aiLocoPose);
+        if (a.rigged.root.visible) {
+          a.rigged.mixer.update(dt * 0.35);
+          // Keep aim pose + directional hit-flinch active during stagger so weapons & shields NEVER violently snap!
+          this._aiLocoPose.strafeHipYaw = a.strafeHipYaw;
+          this._aiLocoPose.isAiming = false;
+          this._aiLocoPose.coverBlend = 0;
+          this._aiLocoPose.coverPeekDir = 0;
+          this._aiLocoPose.grenadeThrowProgress = 0;
+          this._aiLocoPose.airborneBlend = a.isFalling ? 0.65 : 0;
+          this._aiLocoPose.verticalVel = a.verticalVel;
+          this._aiLocoPose.hitFlinchPitch = a.hitFlinchPitch - 0.14 * Math.min(1, a.staggerTimer * 2.5);
+          this._aiLocoPose.hitFlinchYaw = a.hitFlinchYaw;
+          this._aiLocoPose.weaponKickZ = 0;
+          this._aiLocoPose.weaponKickPitch = 0;
+          this._aiLocoPose.offHandIKWeight = a.spec.hasShield ? 0 : 0.75;
+          this.assets.applyTacticalAimPose(a.rigged, 0, 0, a.isCrouching && !a.isPerchedSniper, 0, this._aiLocoPose);
+        }
         this.updateWatchmanLaser(a, null, physics, timeSec);
         continue;
       }
@@ -1738,22 +1761,39 @@ export class HumanSquadManager {
         continue;
       }
       const stepAnimDt = dt * animScale + a.animSkipAccum;
-      let farFromPlayer = false;
-      for (let pi = 0; pi < this.factions.actors.length; pi++) {
-        const pa = this.factions.actors[pi];
-        if (pa.faction === 'PLAYER_IMMUNE') {
-          const dpx = a.position.x - pa.position.x;
-          const dpz = a.position.z - pa.position.z;
-          farFromPlayer = dpx * dpx + dpz * dpz > 1444; // > 38m (smooth mid-range animation!)
-          break;
+      let distSqToPlayer = 0;
+      if (hasPlayerPos) {
+        const dpx = a.position.x - playerPosX;
+        const dpz = a.position.z - playerPosZ;
+        distSqToPlayer = dpx * dpx + dpz * dpz;
+      }
+
+      // Smart multi-tier animation & IK LOD (staggered per agent to prevent frame-spike synchronization):
+      // Mobile:  <16m = 60Hz + Foot IK | 16..30m = 30Hz (skip Foot IK >18m) | >30m = 20Hz (boss/sniper 30Hz)
+      // Desktop: <=28m = 60Hz (skip Foot IK >24m) | >28m = 30Hz
+      let animStride = 1;
+      let allowFootIK = true;
+      if (this.isMobileDevice) {
+        if (distSqToPlayer > 900) {
+          animStride = a.spec.isBoss || a.isPerchedSniper ? 2 : 3;
+          allowFootIK = false;
+        } else if (distSqToPlayer > 256) {
+          animStride = a.spec.isBoss || a.isPerchedSniper ? 1 : 2;
+          allowFootIK = distSqToPlayer <= 324; // <= 18m
+        }
+      } else {
+        if (distSqToPlayer > 784) {
+          animStride = a.spec.isBoss || a.isPerchedSniper ? 1 : 2;
+          allowFootIK = false;
+        } else if (distSqToPlayer > 576) {
+          allowFootIK = false; // > 24m
         }
       }
-      if (farFromPlayer && !a.isPerchedSniper && !a.spec.isBoss) {
-        a.animLodFlip = !a.animLodFlip;
-        if (a.animLodFlip) {
-          a.animSkipAccum = Math.min(0.15, stepAnimDt);
-          continue;
-        }
+
+      if (animStride > 1 && ((this.animLodFrame + a.animLodPhase) % animStride) !== 0) {
+        a.animSkipAccum = Math.min(0.2, stepAnimDt);
+        this.updateWatchmanLaser(a, target && liveHasLos ? target : null, physics, timeSec);
+        continue;
       }
       a.animSkipAccum = 0;
       a.rigged.mixer.update(Math.min(0.16, stepAnimDt));
@@ -1788,8 +1828,8 @@ export class HumanSquadManager {
         this._aiLocoPose
       );
 
-      // Zero-allocation Ground-Contact & Ramp Slope Foot IK for grounded near/mid Purge troopers
-      if (!a.isPerchedSniper && !a.isFalling && !farFromPlayer) {
+      // Zero-allocation Ground-Contact & Ramp Slope Foot IK for grounded near Purge troopers
+      if (!a.isPerchedSniper && !a.isFalling && allowFootIK) {
         if (this._boundGroundHeightPhysics !== physics) {
           this._boundGroundHeightPhysics = physics;
           this._boundGroundHeightFn = (x: number, z: number) => physics.getGroundHeight(x, z);

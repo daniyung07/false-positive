@@ -17,6 +17,7 @@ import {
   type VoiceRole
 } from './engine/AudioManager';
 import { NavMeshManager } from './engine/NavMeshManager';
+import { CameraFrustumCuller } from './engine/CameraFrustumCuller';
 import { VFXPool, type WallRaycastHit } from './engine/ObjectPool';
 import { PhysicsWorld, type StaticRaycastHit } from './engine/PhysicsWorld';
 import { RendererManager } from './engine/RendererManager';
@@ -572,12 +573,12 @@ async function bootstrap(): Promise<void> {
 
   const cameraCtrl = new CameraController(window.innerWidth / Math.max(1, window.innerHeight));
   rendererMgr.scene.add(cameraCtrl.perspCamera);
-  cameraCtrl.setMode('elevated');
+  cameraCtrl.setMode('tps');
 
   // 3. Player Controller (6 Realistic Survivors), Pooled Zombies (<=18), Pooled Purge Corps (<=8)
   const player = new PlayerController(rendererMgr.scene, assets, audio, vfx, factions, cameraCtrl, 'marcus');
-  player.syncVisibilityForCamera('elevated');
-  input.touch.setCameraMode('elevated');
+  player.syncVisibilityForCamera('tps');
+  input.touch.setCameraMode('tps');
   const zombies = new ZombieManager(rendererMgr.scene, assets, audio, vfx, factions, nav);
   const humans = new HumanSquadManager(rendererMgr.scene, assets, audio, vfx, factions, nav);
 
@@ -984,6 +985,8 @@ async function bootstrap(): Promise<void> {
   }
 
   let skylineModelsMounted = false;
+  const instanceCuller = new CameraFrustumCuller();
+  let lastSkylineVisible = true;
   const overheadCeilingMeshes: THREE.Object3D[] = [];
   let lastOverheadCeilingHidden = false;
   function syncOverheadCeilings(hide: boolean): void {
@@ -1040,6 +1043,8 @@ async function bootstrap(): Promise<void> {
         }
         factions.reset();
 
+        // Clear static arena entries from CameraFrustumCuller BEFORE disposing old arena meshes
+        instanceCuller.clear(true);
         if (activeArena) {
           rendererMgr.scene.remove(activeArena.group);
           activeArena.dispose();
@@ -1058,10 +1063,20 @@ async function bootstrap(): Promise<void> {
         if (b2?.scene) skyTemplates.push(b2.scene);
         if (skyTemplates.length > 0) {
           rendererMgr.atmosphere.mountSkylineModels(skyTemplates);
+          instanceCuller.registerSkylineMeshes(rendererMgr.atmosphere.getImportedSkylineMeshes());
           skylineModelsMounted = true;
         }
       }
       activeArena = buildArena(id, assets, physics, rendererMgr.isUsingNodeMaterials(), rendererMgr.scene);
+      const destructibleMeshSet = new Set<THREE.InstancedMesh>();
+      for (let di = 0; di < activeArena.destructibles.length; di++) {
+        const dm = activeArena.destructibles[di].mesh;
+        if (dm) destructibleMeshSet.add(dm);
+      }
+      instanceCuller.registerArenaRoot(activeArena.group, destructibleMeshSet);
+      lastSkylineVisible = true;
+      rendererMgr.atmosphere.setSkylineVisible(true);
+      instanceCuller.markDirty();
       overheadCeilingMeshes.length = 0;
       lastOverheadCeilingHidden = false;
       activeArena.group.traverse((obj) => {
@@ -1650,10 +1665,11 @@ async function bootstrap(): Promise<void> {
       hud?.setTouchModeUI(mode);
     },
     onSetCameraMode: (mode: CameraModeId) => {
-      cameraCtrl.setMode(mode);
-      player.syncVisibilityForCamera(mode);
-      input.touch.setCameraMode(mode);
-      hud?.setCameraModeUI(mode);
+      const resolved: CameraModeId = (mode as string) === 'fps' ? 'fps' : 'tps';
+      cameraCtrl.setMode(resolved);
+      player.syncVisibilityForCamera(resolved);
+      input.touch.setCameraMode(resolved);
+      hud?.setCameraModeUI(resolved);
     },
     onToggleLighting: () => {
       void applyLightingMode(!nightStorm);
@@ -2067,10 +2083,11 @@ async function bootstrap(): Promise<void> {
       await deployMatch();
     },
     setCameraMode: (mode: CameraModeId) => {
-      cameraCtrl.setMode(mode);
-      player.syncVisibilityForCamera(mode);
-      input.touch.setCameraMode(mode);
-      hud?.setCameraModeUI(mode);
+      const resolved: CameraModeId = (mode as string) === 'fps' ? 'fps' : 'tps';
+      cameraCtrl.setMode(resolved);
+      player.syncVisibilityForCamera(resolved);
+      input.touch.setCameraMode(resolved);
+      hud?.setCameraModeUI(resolved);
     },
     setNightMode: async (night: boolean) => {
       await applyLightingMode(night);
@@ -2834,10 +2851,11 @@ async function bootstrap(): Promise<void> {
       await deployMatch();
     },
     setCameraMode: (m: CameraModeId) => {
-      cameraCtrl.setMode(m);
-      player.syncVisibilityForCamera(m);
-      input.touch.setCameraMode(m);
-      hud?.setCameraModeUI(m);
+      const resolved: CameraModeId = (m as string) === 'fps' ? 'fps' : 'tps';
+      cameraCtrl.setMode(resolved);
+      player.syncVisibilityForCamera(resolved);
+      input.touch.setCameraMode(resolved);
+      hud?.setCameraModeUI(resolved);
     },
     setThermalPreset: (p: ThermalPresetId) => {
       applyThermalPreset(p);
@@ -2903,15 +2921,62 @@ async function bootstrap(): Promise<void> {
   });
   window.__FALSE_POSITIVE__ = legacyApi;
 
-  // Zero-allocation actor frustum + corridor distance culling helper (shared by combat and 3D cutscene rendering)
+  // Zero-allocation actor frustum + corridor distance + staggered 3-ray BVH wall-occlusion culling
   const ENDING_FLYOUT_MAX_Z_MINIONS = 5;
   const ENDING_FLYOUT_MAX_H_MINIONS = 3;
+  const _occRayDir = new THREE.Vector3();
+  const actorOccludedCache = new WeakMap<object, boolean>();
+  let actorCullFrameCounter = 0;
+
+  function isActorWallOccluded(
+    camPos: THREE.Vector3,
+    ax: number,
+    ay: number,
+    az: number,
+    isBoss: boolean
+  ): boolean {
+    const dx = ax - camPos.x;
+    const dz = az - camPos.z;
+    const hLen = Math.hypot(dx, dz);
+    const rx = hLen > 0.001 ? -dz / hLen : 1;
+    const rz = hLen > 0.001 ? dx / hLen : 0;
+    const sideW = isBoss ? 0.72 : 0.55;
+    const chestH = isBoss ? 1.45 : 1.15;
+    const topH = isBoss ? 2.15 : 1.65;
+
+    // Ray 1: Center chest (short-circuits immediately for visible enemies — only 1 ray needed!)
+    _occRayDir.set(dx, ay + chestH - camPos.y, dz);
+    let dist = _occRayDir.length();
+    if (dist <= 1.5) return false;
+    _occRayDir.divideScalar(dist);
+    if (physics.raycastStatic(camPos, _occRayDir, dist) >= dist - 1.25) return false;
+
+    // Ray 2: Left-top shoulder/head
+    _occRayDir.set(ax + rx * sideW - camPos.x, ay + topH - camPos.y, az + rz * sideW - camPos.z);
+    dist = _occRayDir.length();
+    if (dist <= 1.5) return false;
+    _occRayDir.divideScalar(dist);
+    if (physics.raycastStatic(camPos, _occRayDir, dist) >= dist - 1.25) return false;
+
+    // Ray 3: Right-top shoulder/head
+    _occRayDir.set(ax - rx * sideW - camPos.x, ay + topH - camPos.y, az - rz * sideW - camPos.z);
+    dist = _occRayDir.length();
+    if (dist <= 1.5) return false;
+    _occRayDir.divideScalar(dist);
+    if (physics.raycastStatic(camPos, _occRayDir, dist) >= dist - 1.25) return false;
+
+    // All 3 sightline rays hit solid static architecture >= 1.25m in front of the enemy
+    return true;
+  }
 
   function applyActorFrustumCulling(renderCam: THREE.Camera, endingFlyoutActive = false): void {
     renderCam.updateMatrixWorld();
     _cullProjMatrix.multiplyMatrices(renderCam.projectionMatrix, renderCam.matrixWorldInverse);
     _cullFrustum.setFromProjectionMatrix(_cullProjMatrix);
+    actorCullFrameCounter = (actorCullFrameCounter + 1) % 60000;
     const isFlyout = endingFlyoutActive;
+    const allowWallOcclusion = !isFlyout && !cinematics.isActive();
+    const camPos = renderCam.position;
     const isLite = rendererMgr.getActivePreset().id === 'lite';
     const isMob = rendererMgr.isMobileDevice;
     const maxDistSq = isFlyout
@@ -2974,7 +3039,26 @@ async function bootstrap(): Promise<void> {
       }
       _cullSphere.center.set(z.position.x, z.position.y + 1.05, z.position.z);
       _cullSphere.radius = 2.2;
-      const inView = _cullFrustum.intersectsSphere(_cullSphere);
+      let inView = _cullFrustum.intersectsSphere(_cullSphere);
+      if (inView && allowWallOcclusion) {
+        const cdx = z.position.x - camPos.x;
+        const cdy = z.position.y - camPos.y;
+        const cdz = z.position.z - camPos.z;
+        const camDistSq = cdx * cdx + cdy * cdy + cdz * cdz;
+        if (camDistSq <= 110.25) {
+          // <= 10.5m: always visible for zero corner-peek pop-in
+          actorOccludedCache.set(z, false);
+        } else {
+          const cached = actorOccludedCache.get(z);
+          const stride = cached === true && camDistSq <= 256 ? 2 : 4;
+          let occluded = cached ?? false;
+          if (cached === undefined || (actorCullFrameCounter + i) % stride === 0) {
+            occluded = isActorWallOccluded(camPos, z.position.x, z.position.y, z.position.z, Boolean(z.spec.isBoss));
+            actorOccludedCache.set(z, occluded);
+          }
+          if (occluded) inView = false;
+        }
+      }
       z.rigged.root.visible = inView;
       if (isFlyout && !z.spec.isBoss && inView) {
         visibleFlyoutZ++;
@@ -3013,15 +3097,66 @@ async function bootstrap(): Promise<void> {
       }
       _cullSphere.center.set(h.position.x, h.position.y + 1.05, h.position.z);
       _cullSphere.radius = 2.2;
-      const inView = _cullFrustum.intersectsSphere(_cullSphere);
+      let inView = _cullFrustum.intersectsSphere(_cullSphere);
+      if (inView && allowWallOcclusion) {
+        const cdx = h.position.x - camPos.x;
+        const cdy = h.position.y - camPos.y;
+        const cdz = h.position.z - camPos.z;
+        const camDistSq = cdx * cdx + cdy * cdy + cdz * cdz;
+        if (camDistSq <= 110.25) {
+          actorOccludedCache.set(h, false);
+        } else {
+          const cached = actorOccludedCache.get(h);
+          const stride = cached === true && camDistSq <= 256 ? 2 : 4;
+          let occluded = cached ?? false;
+          if (cached === undefined || (actorCullFrameCounter + i + 2) % stride === 0) {
+            occluded = isActorWallOccluded(camPos, h.position.x, h.position.y, h.position.z, Boolean(h.spec.isBoss));
+            actorOccludedCache.set(h, occluded);
+          }
+          if (occluded) inView = false;
+        }
+      }
       h.rigged.root.visible = inView;
-      if (isFlyout && !inView && h.laserLine) {
+      if (!inView && h.laserLine) {
         h.laserLine.visible = false;
       }
       if (isFlyout && !h.spec.isBoss && inView) {
         visibleFlyoutH++;
       }
     }
+  }
+
+  /**
+   * Per-instance camera frustum + distance culler for static props & 360° skyline + indoor Ward 5 skyline occlusion.
+   * Must run AFTER `rendererMgr.updateSunTarget(...)` so `isShadowUpdatePending()` accurately reflects shadow-rebake frames.
+   */
+  function applySceneInstanceAndSkylineCulling(
+    renderCam: THREE.Camera,
+    cutsceneActive = false,
+    frustumReady = false
+  ): void {
+    if (!frustumReady) {
+      renderCam.updateMatrixWorld();
+      _cullProjMatrix.multiplyMatrices(renderCam.projectionMatrix, renderCam.matrixWorldInverse);
+      _cullFrustum.setFromProjectionMatrix(_cullProjMatrix);
+    }
+
+    // Inside solid-walled Ward 5 hospital (x < 34), exterior 360° skyline is 100% occluded -> 0 skyline tris!
+    const wantSkyline = !(activeArenaId === 'ward5' && renderCam.position.x < 34 && !cutsceneActive);
+    if (wantSkyline !== lastSkylineVisible) {
+      lastSkylineVisible = wantSkyline;
+      rendererMgr.atmosphere.setSkylineVisible(wantSkyline);
+      instanceCuller.markDirty();
+    }
+
+    const maxPropDist = cutsceneActive
+      ? Number.POSITIVE_INFINITY
+      : activeArenaId === 'ward5'
+        ? 68
+        : activeArenaId === 'sektor9'
+          ? 98
+          : 125;
+    instanceCuller.update(renderCam, _cullFrustum, maxPropDist, rendererMgr.isShadowUpdatePending());
   }
 
   // =========================================================================
@@ -3171,12 +3306,15 @@ async function bootstrap(): Promise<void> {
       rendererMgr.atmosphere.update(dt, timeSec, cameraCtrl.perspCamera.position, rendererMgr.sunLight);
       updateArenaWetnessUniforms(
         timeSec,
-        rendererMgr.atmosphere.isRainActive() ? 1.0 : 0.0,
+        activeArenaId === 'sector7' && rendererMgr.atmosphere.isRainActive() ? 1.0 : 0.0,
         rendererMgr.isNightMode() ? 1.0 : 0.72
       );
       vfx.clearContactShadows();
       rendererMgr.updateSunTarget(_arenaCenter);
-      if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
+      if (!skipRender) {
+        applySceneInstanceAndSkylineCulling(cameraCtrl.perspCamera, true, false);
+        rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
+      }
       return;
     }
 
@@ -3225,7 +3363,7 @@ async function bootstrap(): Promise<void> {
       );
       updateArenaWetnessUniforms(
         timeSec,
-        rendererMgr.atmosphere.isRainActive() ? 1.0 : 0.0,
+        activeArenaId === 'sector7' && rendererMgr.atmosphere.isRainActive() ? 1.0 : 0.0,
         rendererMgr.isNightMode() ? 1.0 : 0.72
       );
       if (rendererMgr.isMobileDevice || !rendererMgr.getActivePreset().shadowsEnabled) {
@@ -3234,7 +3372,10 @@ async function bootstrap(): Promise<void> {
         vfx.clearContactShadows();
       }
       rendererMgr.updateSunTarget(turntableOrigin);
-      if (!skipRender) rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
+      if (!skipRender) {
+        applySceneInstanceAndSkylineCulling(cameraCtrl.perspCamera, false, false);
+        rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
+      }
       return;
     }
 
@@ -3358,7 +3499,7 @@ async function bootstrap(): Promise<void> {
         rendererMgr.atmosphere.update(scaledDt, cutsceneClockSec, cameraCtrl.perspCamera.position, rendererMgr.sunLight);
         updateArenaWetnessUniforms(
           cutsceneClockSec,
-          rendererMgr.atmosphere.isRainActive() ? 1.0 : 0.0,
+          activeArenaId === 'sector7' && rendererMgr.atmosphere.isRainActive() ? 1.0 : 0.0,
           rendererMgr.isNightMode() ? 1.0 : 0.72
         );
 
@@ -3374,6 +3515,7 @@ async function bootstrap(): Promise<void> {
               ? player.rigged.root.position
               : player.position
           );
+          applySceneInstanceAndSkylineCulling(cameraCtrl.perspCamera, true, true);
           rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
         }
         return;
@@ -3476,7 +3618,7 @@ async function bootstrap(): Promise<void> {
       rendererMgr.atmosphere.update(simDt, timeSec, postCam.position, rendererMgr.sunLight);
       updateArenaWetnessUniforms(
         timeSec,
-        rendererMgr.atmosphere.isRainActive() ? 1.0 : 0.0,
+        activeArenaId === 'sector7' && rendererMgr.atmosphere.isRainActive() ? 1.0 : 0.0,
         rendererMgr.isNightMode() ? 1.0 : 0.72
       );
 
@@ -3500,12 +3642,13 @@ async function bootstrap(): Promise<void> {
 
     const renderCam = cameraCtrl.activeCamera;
     if (!skipRender) {
-      syncOverheadCeilings(cameraCtrl.mode === 'elevated' || cameraCtrl.mode === 'ortho');
+      syncOverheadCeilings(false);
       applyActorFrustumCulling(renderCam);
       const shadowsOn = !rendererMgr.isMobileDevice && rendererMgr.getActivePreset().shadowsEnabled;
       vfx.updateContactShadows(player, zombies.agents, humans.agents, shadowsOn);
 
       rendererMgr.updateSunTarget(player.position);
+      applySceneInstanceAndSkylineCulling(renderCam, false, true);
       rendererMgr.render(renderCam, frameDeltaMs, performance.now() - simStartMs);
 
       const liveCombatHud =
@@ -3598,6 +3741,7 @@ async function bootstrap(): Promise<void> {
     vfx.dispose();
     player.dispose();
     director?.dispose();
+    instanceCuller.clear(false);
     activeArena?.dispose();
     nav.dispose();
     physics.dispose();
