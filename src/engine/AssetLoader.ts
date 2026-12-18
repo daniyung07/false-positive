@@ -11,8 +11,10 @@ import { detectMobileDevice } from '../config/thermalPresets';
 import { solveGroundFootIK, solveTwoBoneIK, type FootIKOutput } from '../animation/TwoBoneIK';
 import { LayeredAnimController, type LowerLocoSlot, type UpperActionSlot } from '../animation/LayeredAnimController';
 import {
+  applyTriggerDisciplineIndex,
   buildActorWeaponRig,
   restorePreAimFingers,
+  setWeaponSocketManifest,
   snapshotPreAimFingers,
   solveFullWeaponPoseAndGrips,
   updateDynamicCompoundBowMesh,
@@ -42,6 +44,14 @@ export const WEAPON_SOCKETS_URL = 'assets/models/weapon_sockets.json';
 
 export interface WeaponSocketManifest {
   version?: number;
+  clipRefHipsY?: number;
+  fps?: number;
+  reloadCheckpoints?: {
+    mag_out?: number;
+    mag_in?: number;
+    bolt_rack?: number;
+    [key: string]: number | undefined;
+  };
   families?: Record<
     string,
     {
@@ -167,6 +177,10 @@ export interface TacticalLocomotionPose {
   holsterBlend?: number;
   /** 0..1 overhand Frag/Smoke grenade throw animation progress */
   grenadeThrowProgress?: number;
+  /** True while reloading a firearm/bow (drives right Index1-3 trigger discipline) */
+  isReloading?: boolean;
+  /** True while firing / squeezing trigger (drives right Index1-3 live trigger curl) */
+  isFiring?: boolean;
 }
 
 export interface PreAimQuatCache {
@@ -1070,6 +1084,7 @@ export class AssetLoader {
         const resp = await fetch(this.resolveUrl(WEAPON_SOCKETS_URL));
         if (resp.ok) {
           this.weaponSocketManifest = (await resp.json()) as WeaponSocketManifest;
+          setWeaponSocketManifest(this.weaponSocketManifest);
         }
       } catch {
         // Fallback to calibrated built-in socket constants
@@ -1616,43 +1631,6 @@ export class AssetLoader {
     tex.anisotropy = 4;
     tex.needsUpdate = true;
     this.tacticalTexCache.set(palette.id, tex);
-    return tex;
-  }
-
-  private getOrCreateCatalystArmbandTexture(): THREE.CanvasTexture | null {
-    const cacheKey = 'clara_catalyst_armband_v1';
-    const existing = this.tacticalTexCache.get(cacheKey);
-    if (existing) return existing;
-    if (typeof document === 'undefined') return null;
-
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 64;
-    const ctx = c.getContext('2d');
-    if (!ctx) return null;
-
-    // Weathered mustard-yellow cloth base
-    ctx.fillStyle = '#c8a32b';
-    ctx.fillRect(0, 0, c.width, c.height);
-    // Subtle stitched edge trim
-    ctx.fillStyle = '#8b6f17';
-    ctx.fillRect(0, 0, c.width, 6);
-    ctx.fillRect(0, c.height - 6, c.width, 6);
-    // Stenciled FALSE POSITIVE text repeated around armband
-    ctx.fillStyle = '#181c20';
-    ctx.font = 'bold 17px monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('FALSE POSITIVE', 72, 33);
-    ctx.fillText('FALSE POSITIVE', 200, 33);
-
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
-    tex.needsUpdate = true;
-    this.tacticalTexCache.set(cacheKey, tex);
     return tex;
   }
 
@@ -3418,148 +3396,6 @@ export class AssetLoader {
       actor.baseMaterials[i] = pbrMat;
       actor.materialKeys[i] = matKey;
     }
-
-    const spineBone = actor.spine2Bone;
-    const leftForearm = actor.leftForeArmBone;
-    // Elena's unscaled mesh is ~0.78x Marcus's before her 1.24x modelScale -> scale local attachment dims cleanly!
-    const localUnit = profile.id === 'elena' ? 0.80 : 1.0;
-    const isCatalyst = profile.visual.kitStyle === 'catalyst';
-
-    // 1. Snug Muted Dirty-Gauze Bite Bandage / Forearm Bandage Wrap on Left Forearm (1 merged mesh = 0 extra DCs)
-    if (leftForearm) {
-      const invS = 1 / Math.max(0.1, s);
-      const wristLen = actor.leftHandBone ? actor.leftHandBone.position.y : 0.25 * localUnit;
-      const wristY = Math.max(0.06, wristLen - 0.042 * invS);
-      const bandageKey = `survivor_bandage_wrist_v3_${profile.id}`;
-      const bandageGeom = this.getOrCreateAttachmentGeometry(bandageKey, () => {
-        if (isCatalyst) {
-          // Clara: multi-band rolled forearm gauze wrap covering wrist & lower forearm
-          return mergeAndDispose([
-            xformGeom(new THREE.CylinderGeometry(0.036 * invS, 0.034 * invS, 0.095 * invS, 10), 0, Math.max(0.055, wristY - 0.02 * invS), 0),
-            xformGeom(new THREE.TorusGeometry(0.036 * invS, 0.0045 * invS, 6, 12), 0, Math.max(0.06, wristY - 0.055 * invS), 0, Math.PI / 2, 0, 0),
-            xformGeom(new THREE.TorusGeometry(0.0355 * invS, 0.004 * invS, 6, 12), 0, wristY + 0.02 * invS, 0, Math.PI / 2, 0, 0)
-          ]);
-        }
-        return xformGeom(
-          new THREE.CylinderGeometry(0.036 * invS, 0.035 * invS, 0.065 * invS, 10),
-          0,
-          wristY,
-          0
-        );
-      });
-      const bandageMat = this.getOrCreateAttachmentMaterial('survivor_bandage_gauze_v2', {
-        color: 0x9e9082,
-        emissive: 0x5c0d0d,
-        emissiveIntensity: 0.08,
-        roughness: 0.92,
-        metalness: 0.0
-      });
-      const bandage = new THREE.Mesh(bandageGeom, bandageMat);
-      bandage.name = 'bite_bandage';
-      bandage.castShadow = false;
-      bandage.receiveShadow = false;
-      leftForearm.add(bandage);
-    }
-
-    // 1b. Clara ("Catalyst"): Yellow FALSE POSITIVE right-bicep armband on RightArm bone
-    if (isCatalyst && actor.rightArmBone) {
-      const invS = 1 / Math.max(0.1, s);
-      const armLen = actor.rightForeArmBone ? actor.rightForeArmBone.position.y : 0.24;
-      const bandY = Math.max(0.06, armLen * 0.48);
-      const armbandKey = `catalyst_armband_${profile.id}`;
-      const armbandGeom = this.getOrCreateAttachmentGeometry(armbandKey, () =>
-        xformGeom(
-          new THREE.CylinderGeometry(0.068 * invS, 0.065 * invS, 0.068 * invS, 14),
-          0,
-          bandY,
-          0,
-          0,
-          Math.PI * 0.5,
-          0
-        )
-      );
-      let armbandMat = this.attachmentMatCache.get('catalyst_armband_m');
-      if (!armbandMat) {
-        const tex = this.getOrCreateCatalystArmbandTexture();
-        armbandMat = new THREE.MeshStandardMaterial({
-          color: tex ? 0xffffff : 0xc8a32b,
-          map: tex ?? null,
-          roughness: 0.88,
-          metalness: 0.0,
-          emissive: new THREE.Color(0x000000),
-          emissiveIntensity: 0.0
-        });
-        armbandMat.userData.sharedMaterial = true;
-        this.attachmentMatCache.set('catalyst_armband_m', armbandMat);
-      }
-      const armbandMesh = new THREE.Mesh(armbandGeom, armbandMat);
-      armbandMesh.name = 'catalyst_armband';
-      armbandMesh.castShadow = false;
-      armbandMesh.receiveShadow = false;
-      actor.rightArmBone.add(armbandMesh);
-    }
-
-    // 2. Role-Distinct Meter-Scale Survivor Kit on Spine2 (1 merged vertex-colored mesh = 0 extra draw calls!)
-    // Audited v2 GLBs for Marcus ('recon'), Elena ('cbrn'), Leo ('stealth'), and Talia ('medic') already carry
-    // full sculpted backpacks, twin CBRN tanks, arrow quiver, and olive vest baked into the GLB — skip duplicate boxes!
-    const kitStyle = profile.visual.kitStyle;
-    const needsProceduralKit = kitStyle === 'heavy' || kitStyle === 'catalyst';
-    if (spineBone && needsProceduralKit) {
-      const geomKey = `survivor_kit_m_v5_${profile.id}`;
-      const kitGeom = this.getOrCreateAttachmentGeometry(geomKey, () => {
-        const parts: THREE.BufferGeometry[] = [];
-        if (kitStyle === 'catalyst') {
-          // Dr. Clara "Catalyst" Reyes: Olive-drab medical backpack w/ hanging IV saline bag, top red-capped sample vials,
-          // side water bottle & coiled triage rope — merged into 1 single mesh (0 extra draw calls!)
-          parts.push(
-            // Main olive-drab medical rucksack + top storm flap + rear trauma pocket
-            xformGeom(new THREE.BoxGeometry(0.22, 0.27, 0.095), 0, 0.042, -0.145, 0, 0, 0, 0x4c5743),
-            xformGeom(new THREE.BoxGeometry(0.23, 0.068, 0.102), 0, 0.155, -0.142, 0.08, 0, 0, 0x3b4434),
-            xformGeom(new THREE.BoxGeometry(0.165, 0.11, 0.038), 0, -0.025, -0.198, 0, 0, 0, 0x3d4636),
-            // Twin compression straps + muted crimson trauma emblem
-            xformGeom(new THREE.BoxGeometry(0.022, 0.23, 0.012), -0.055, 0.042, -0.196, 0, 0, 0, 0x262b22),
-            xformGeom(new THREE.BoxGeometry(0.022, 0.23, 0.012), 0.055, 0.042, -0.196, 0, 0, 0, 0x262b22),
-            xformGeom(new THREE.BoxGeometry(0.048, 0.014, 0.008), 0, 0.02, -0.218, 0, 0, 0, 0x9c2c26),
-            xformGeom(new THREE.BoxGeometry(0.014, 0.048, 0.008), 0, 0.02, -0.218, 0, 0, 0, 0x9c2c26),
-            // Two top red-capped sample tubes/vials protruding cleanly from top utility collar
-            xformGeom(new THREE.CylinderGeometry(0.013, 0.013, 0.085, 8), -0.045, 0.215, -0.135, 0, 0, 0.08, 0x2d646b),
-            xformGeom(new THREE.CylinderGeometry(0.015, 0.015, 0.018, 8), -0.048, 0.258, -0.135, 0, 0, 0.08, 0xa82e26),
-            xformGeom(new THREE.CylinderGeometry(0.013, 0.013, 0.085, 8), 0.015, 0.215, -0.145, 0, 0, -0.05, 0x2d646b),
-            xformGeom(new THREE.CylinderGeometry(0.015, 0.015, 0.018, 8), 0.017, 0.258, -0.145, 0, 0, -0.05, 0xa82e26),
-            // Side hanging translucent IV saline pouch on left (+X) side of backpack
-            xformGeom(new THREE.BoxGeometry(0.036, 0.115, 0.068), 0.132, 0.045, -0.145, 0, 0, -0.08, 0xc3d0d4),
-            xformGeom(new THREE.BoxGeometry(0.038, 0.022, 0.070), 0.132, 0.105, -0.145, 0, 0, -0.08, 0x5c7c85),
-            xformGeom(new THREE.CylinderGeometry(0.0035, 0.0035, 0.065, 6), 0.132, -0.04, -0.145, 0, 0, 0, 0x9eb2b8),
-            // Side hydration water bottle tucked in right (-X) mesh sleeve
-            xformGeom(new THREE.CylinderGeometry(0.028, 0.028, 0.145, 10), -0.135, 0.035, -0.142, 0, 0, 0, 0x53707f),
-            xformGeom(new THREE.CylinderGeometry(0.018, 0.022, 0.022, 10), -0.135, 0.114, -0.142, 0, 0, 0, 0x23282e),
-            // Coiled triage/climbing rope loop clipped under bottom-right pack base
-            xformGeom(new THREE.TorusGeometry(0.048, 0.012, 7, 14), -0.068, -0.105, -0.165, 0.35, 0.2, 0, 0x8b7b5f)
-          );
-        } else {
-          // Jax: Heavy safety-orange trimmed EOD ballistic blast collar neatly resting on upper shoulders + EOD pack
-          parts.push(
-            xformGeom(new THREE.TorusGeometry(0.155, 0.028, 8, 16), 0, 0.135, -0.015, Math.PI / 2 + 0.18, 0, 0, 0x34312d),
-            xformGeom(new THREE.TorusGeometry(0.160, 0.0085, 6, 16), 0, 0.134, -0.015, Math.PI / 2 + 0.18, 0, 0, 0xe67e22),
-            xformGeom(new THREE.BoxGeometry(0.21, 0.24, 0.082), 0, 0.05, -0.155, 0, 0, 0, 0x383532),
-            xformGeom(new THREE.BoxGeometry(0.17, 0.026, 0.014), 0, 0.11, -0.20, 0, 0, 0, 0xe67e22)
-          );
-        }
-        return mergeAndDispose(parts);
-      });
-
-      const kitMat = this.getOrCreateAttachmentMaterial('survivor_kit_shared_m', {
-        color: 0xffffff,
-        vertexColors: true,
-        roughness: 0.80,
-        metalness: 0.12
-      });
-      const kitMesh = new THREE.Mesh(kitGeom, kitMat);
-      kitMesh.name = `kit_${profile.id}`;
-      kitMesh.castShadow = false;
-      kitMesh.receiveShadow = false;
-      spineBone.add(kitMesh);
-    }
   }
 
   /**
@@ -4043,7 +3879,9 @@ export class AssetLoader {
 
     const invScale = 1 / Math.max(0.1, actor.baseScale || 1.0);
     const isReloading =
-      actor.currentActionName === 'reload' || actor.layeredAnim?.getActiveUpperSlot() === 'reload';
+      Boolean(loco?.isReloading) ||
+      actor.currentActionName === 'reload' ||
+      actor.layeredAnim?.getActiveUpperSlot() === 'reload';
     let activeWeaponObj: THREE.Object3D | undefined;
     if (actor.weaponSocket) {
       const ch = actor.weaponSocket.children;
@@ -4581,6 +4419,9 @@ export class AssetLoader {
             _ikRecoilEuler.set(-wKickPitch, 0, 0, 'XYZ');
             _ikRecoilQ.setFromEuler(_ikRecoilEuler);
             actor.weaponSocket.quaternion.multiply(_ikRecoilQ);
+          }
+          if (isReloading && !isMeleeWeapon && !isInjector && !actor.hasShield) {
+            applyTriggerDisciplineIndex(actor.weaponRig);
           }
         }
 

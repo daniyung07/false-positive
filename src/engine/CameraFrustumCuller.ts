@@ -43,6 +43,8 @@ export class CameraFrustumCuller {
   private lastFwdZ = Number.NaN;
   private lastMaxPropDist = Number.NaN;
   private lastForceFullForShadow = false;
+  private lastProjM00 = Number.NaN;
+  private lastProjM11 = Number.NaN;
   private dirty = true;
 
   // Pre-allocated scratch objects (zero per-frame heap allocations!)
@@ -217,7 +219,18 @@ export class CameraFrustumCuller {
     const fy = this._camFwd.y;
     const fz = this._camFwd.z;
 
-    if (!forceDirty && !this.dirty && forceFullForShadow === this.lastForceFullForShadow && maxPropDist === this.lastMaxPropDist) {
+    const projEl = camera.projectionMatrix.elements;
+    const p00 = projEl[0];
+    const p11 = projEl[5];
+
+    if (
+      !forceDirty &&
+      !this.dirty &&
+      forceFullForShadow === this.lastForceFullForShadow &&
+      maxPropDist === this.lastMaxPropDist &&
+      Math.abs(p00 - this.lastProjM00) < 1e-4 &&
+      Math.abs(p11 - this.lastProjM11) < 1e-4
+    ) {
       const dx = camPos.x - this.lastCamX;
       const dy = camPos.y - this.lastCamY;
       const dz = camPos.z - this.lastCamZ;
@@ -236,6 +249,8 @@ export class CameraFrustumCuller {
     this.lastFwdZ = fz;
     this.lastMaxPropDist = maxPropDist;
     this.lastForceFullForShadow = forceFullForShadow;
+    this.lastProjM00 = p00;
+    this.lastProjM11 = p11;
     this.dirty = false;
 
     const cx = camPos.x;
@@ -368,6 +383,8 @@ export class CameraFrustumCuller {
     }
     this.lastCamX = Number.NaN;
     this.lastForceFullForShadow = false;
+    this.lastProjM00 = Number.NaN;
+    this.lastProjM11 = Number.NaN;
     this.dirty = true;
   }
 

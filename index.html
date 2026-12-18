@@ -55,8 +55,26 @@
       </div>
     </section>
 
-    <!-- Minimalist Single-Tap Audio Unlock Start Screen -->
+    <!-- Minimalist Single-Tap Audio Unlock Start Screen (2.5D Film-Matte Parallax Backdrop) -->
     <section id="start-gate" class="overlay-screen visible" role="dialog" aria-label="Start Game">
+      <div id="start-backdrop" class="start-backdrop" aria-hidden="true">
+        <img
+          class="sg-layer sg-layer-far"
+          src="assets/textures/ui/start_gate_bg.webp"
+          data-src="assets/textures/ui/start_gate_bg.webp"
+          alt=""
+          decoding="async"
+          fetchpriority="high"
+        />
+        <img
+          class="sg-layer sg-layer-mid"
+          src="assets/textures/ui/start_gate_atmos.webp"
+          data-src="assets/textures/ui/start_gate_atmos.webp"
+          alt=""
+          decoding="async"
+        />
+        <div class="sg-layer-scrim"></div>
+      </div>
       <div class="start-center">
         <div id="start-badge" class="title-badge">SECTOR 7 · DIRECTIVE 9</div>
         <h1 class="hero-title">FALSE POSITIVE</h1>
@@ -77,7 +95,7 @@
         <div class="menu-header-actions">
           <button id="btn-deploy-hud" class="btn-secondary btn-hud-custom" type="button">CUSTOMIZE HUD</button>
           <button id="btn-lighting-toggle" class="btn-secondary" type="button">DAY</button>
-          <button id="btn-thermal-quick" class="btn-secondary" type="button" title="Cycle Performance Tier: High → Mobile/Cool → Ultra-Lite">HIGH</button>
+          <button id="btn-thermal-quick" class="btn-secondary" type="button" title="UHD Graphics always enabled — toggle 60 / 45 FPS frame limiter">UHD · 60 FPS</button>
         </div>
       </header>
 
@@ -585,7 +603,7 @@
       </div>
     </div>
 
-    <!-- Pause, Camera, Thermal Control, Aiming, Custom HUD & Comms Archive Modal -->
+    <!-- Pause, Camera, UHD Graphics, Aiming, Custom HUD & Comms Archive Modal -->
     <div id="pause-modal" role="dialog" aria-label="Pause and Settings">
       <div class="modal-card modal-settings-card">
         <div class="modal-head">
@@ -598,7 +616,7 @@
             <span><strong id="stat-fps">60</strong> FPS</span>
             <span>DC <strong id="stat-dc" class="ok">0</strong>/100</span>
             <span id="stat-backend">WebGPU</span>
-            <span id="stat-preset">HIGH 1.50×</span>
+            <span id="stat-preset">UHD 1.50×</span>
             <span>INF <strong id="cnt-zombies">0</strong> · PRG <strong id="cnt-humans">0</strong> · 3W <strong id="cnt-crossfire">0</strong></span>
           </div>
 
@@ -610,24 +628,14 @@
                 <button id="btn-cam-fps" class="btn-secondary" type="button">FPP</button>
               </div>
 
-              <div class="section-label">PERFORMANCE / THERMAL</div>
-              <div class="preset-row preset-row-3">
-                <button id="btn-preset-lite" class="select-card preset-card" type="button">
-                  <div class="select-card-title">ULTRA-LITE</div>
-                  <div class="select-card-sub">No Shadows · 45 FPS</div>
-                </button>
-                <button id="btn-preset-cool" class="select-card preset-card" type="button">
-                  <div class="select-card-title">MOBILE / COOL</div>
-                  <div class="select-card-sub">1.0× · 1024 · 60 FPS</div>
-                </button>
-                <button id="btn-preset-balanced" class="select-card preset-card active" type="button">
-                  <div class="select-card-title">HIGH</div>
-                  <div class="select-card-sub">1.5× · 2048 · 60 FPS</div>
-                </button>
+              <div class="section-label">UHD GRAPHICS</div>
+              <div class="select-card preset-card active" role="status" aria-label="Always-on UHD Graphics Pipeline" style="cursor: default;">
+                <div class="select-card-title">UHD PBR · ALWAYS ON</div>
+                <div id="uhd-graphics-sub" class="select-card-sub">Full PBR · Crisp Shadows · IBL &amp; Atmosphere</div>
               </div>
-              <div class="touch-hud-row" style="margin-top: 8px;" role="group" aria-label="FPS Frame Limiter">
-                <button id="btn-fps-45" class="btn-secondary" type="button" title="Thermal-friendly 45 FPS frame limiter">45 FPS CAP</button>
-                <button id="btn-fps-60" class="btn-secondary active" type="button" title="Smooth 60 FPS frame limiter">60 FPS CAP</button>
+              <div class="cam-mode-row" style="margin-top: 8px;" role="group" aria-label="FPS Frame Limiter">
+                <button id="btn-fps-60" class="btn-secondary active" type="button" title="Smooth 60 FPS frame limiter (full UHD quality)">60 FPS</button>
+                <button id="btn-fps-45" class="btn-secondary" type="button" title="45 FPS frame limiter (keeps full UHD PBR &amp; shadows)">45 FPS</button>
               </div>
 
               <div class="section-label">TOUCH CONTROLS &amp; HUD</div>

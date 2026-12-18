@@ -291,7 +291,7 @@ export interface FPDebugAPI {
   aimAtNearestEnemy: (leadY?: number) => boolean;
   getSimAudioEvents: () => FPDebugAudioEvent[];
   clearSimAudioEvents: () => void;
-  setThermalPreset: (id: ThermalPresetId) => void;
+  setThermalPreset: (id: ThermalPresetId | string) => void;
   getAmmoState: () => FPDebugAmmoState;
   setGearBuffs: (next: Partial<GearBuffSelection>, preserveVitals?: boolean) => GearBuffSelection;
   getGearBuffs: () => GearBuffSelection;
@@ -317,7 +317,22 @@ declare global {
 async function bootstrap(): Promise<void> {
   const viewport = document.getElementById('viewport')!;
 
-  // 1. Core Thermal WebGPU / WebGL2 Renderer + Atmosphere (auto-selects 'cool' on mobile, 'balanced' on desktop)
+  // Migrate any legacy saved thermal preset in localStorage to always-on UHD
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      const legacyPresetKeys = ['fp_thermal_preset', 'fp_thermal_preset_v1', 'thermalPreset'];
+      for (let i = 0; i < legacyPresetKeys.length; i++) {
+        const stored = window.localStorage.getItem(legacyPresetKeys[i]);
+        if (stored !== null && stored !== 'uhd') {
+          window.localStorage.setItem(legacyPresetKeys[i], 'uhd');
+        }
+      }
+    }
+  } catch {
+    // Ignore storage access errors in private/restricted contexts
+  }
+
+  // 1. Core Always-On UHD WebGPU / WebGL2 Renderer + Atmosphere
   const rendererMgr = new RendererManager(viewport);
   await rendererMgr.init();
 
@@ -591,7 +606,7 @@ async function bootstrap(): Promise<void> {
     getArena: () => activeArena
   });
 
-  // Enforce 3-tier thermal preset actor caps cleanly (lite: 10Z/5H, cool: 12Z/6H, balanced: 18Z/8H)
+  // Enforce UHD actor caps cleanly (desktop: 18Z/8H, mobile: 12Z/6H)
   let desiredSandboxZombies = 12;
   let desiredSandboxHumans = 6;
   let pendingZombieSpawns = 0;
@@ -828,7 +843,7 @@ async function bootstrap(): Promise<void> {
     vfx.applyThermalPreset(preset.maxDecals, preset.enableFogParticles);
     syncAtmosphereRain();
 
-    // Keep mobile GPUs well below skinned-triangle saturation while preserving full HIGH 1.5x sharpness
+    // Keep mobile GPUs well below skinned-triangle saturation while preserving full UHD sharpness
     const maxZ = rendererMgr.isMobileDevice ? Math.min(preset.maxZombies, 12) : preset.maxZombies;
     const maxH = rendererMgr.isMobileDevice ? Math.min(preset.maxHumans, 6) : preset.maxHumans;
     const cappedZ = Math.min(desiredSandboxZombies, maxZ);
@@ -858,11 +873,11 @@ async function bootstrap(): Promise<void> {
     hud?.setPresetUI(preset.id);
   }
 
-  function applyThermalPreset(id: ThermalPresetId): void {
+  function applyThermalPreset(id?: ThermalPresetId | string): void {
     rendererMgr.setPreset(id);
   }
 
-  // Wire Thermal Preset budgets & Night Storm lightning thunderclaps
+  // Wire UHD budgets & Night Storm lightning thunderclaps
   const initialThermal = rendererMgr.getActivePreset();
   vfx.applyThermalPreset(initialThermal.maxDecals, initialThermal.enableFogParticles);
   rendererMgr.onPresetChange = (preset) => {
@@ -882,6 +897,9 @@ async function bootstrap(): Promise<void> {
     player.setShowcaseMode(isShowcase);
     if (isShowcase && player.rigged) {
       assets.restorePreAimPose(player.rigged);
+      if (next === 'deploy') {
+        player.rigged.layeredAnim?.revive();
+      }
     }
     if (next !== 'playing') {
       lastPlayerSpeed = 0;
@@ -904,7 +922,20 @@ async function bootstrap(): Promise<void> {
       await player.loadSurvivor(id, posSnap);
       const isShowcase = appState === 'start' || appState === 'deploy';
       player.setShowcaseMode(isShowcase);
-      if (isShowcase && player.rigged) {
+      if (appState === 'deploy' && player.rigged) {
+        player.rigged.root.position.copy(turntableOrigin);
+        player.rigged.root.visible = true;
+        const yaw =
+          turntableAngleOverride !== null
+            ? turntableAngleOverride
+            : -0.22 + Math.sin(deployTurntableTime * 0.55) * 0.34;
+        player.rigged.root.rotation.set(0, yaw, 0);
+        assets.restorePreAimPose(player.rigged);
+        player.rigged.layeredAnim?.revive();
+        player.rigged.layeredAnim?.update(0.016, 0, false, false, false, false, 0, 0, false);
+        player.rigged.mixer.update(0.016);
+        assets.applyTacticalAimPose(player.rigged, -0.04, 0, false);
+      } else if (isShowcase && player.rigged) {
         assets.restorePreAimPose(player.rigged);
       } else if (player.rigged) {
         player.rigged.mixer.update(0.016);
@@ -912,12 +943,7 @@ async function bootstrap(): Promise<void> {
           isMeleeWeapon: Boolean(player.currentWeaponSpec.isMelee)
         });
       }
-      if (appState === 'deploy' && player.rigged) {
-        player.rigged.root.position.copy(turntableOrigin);
-        player.rigged.root.visible = true;
-        const yaw = turntableAngleOverride !== null ? turntableAngleOverride : -0.18 + deployTurntableTime * 0.52;
-        player.rigged.root.rotation.set(0, yaw, 0);
-      } else if (appState === 'playing' || appState === 'paused') {
+      if (appState === 'playing' || appState === 'paused') {
         hud?.updateCombatHUD(
           0,
           player,
@@ -1592,8 +1618,12 @@ async function bootstrap(): Promise<void> {
       player.position.copy(turntableOrigin);
       if (player.rigged) {
         player.rigged.root.position.copy(turntableOrigin);
-        player.rigged.root.rotation.set(0, turntableAngleOverride ?? -0.18, 0);
+        player.rigged.root.rotation.set(0, turntableAngleOverride ?? -0.22, 0);
         player.rigged.root.visible = true;
+        player.rigged.layeredAnim?.revive();
+        player.rigged.layeredAnim?.update(0.016, 0, false, false, false, false, 0, 0, false);
+        player.rigged.mixer.update(0.016);
+        assets.applyTacticalAimPose(player.rigged, -0.04, 0, false);
       }
     },
     onSelectSurvivor: (id) => {
@@ -1929,8 +1959,9 @@ async function bootstrap(): Promise<void> {
 
       const isStoryCampaign = effectiveMode === 'story_campaign';
       if (isStoryCampaign && activeArenaId !== 'ward5') {
-        // Story Campaign always auto-starts Chapter 1 on Ward 5 Quarantine Hospital
-        await switchArena('ward5');
+        // Story Campaign always auto-starts Chapter 1 on Ward 5 Quarantine Hospital,
+        // preserving the player's chosen DAY/NIGHT setting from the Deploy menu!
+        await mountArena('ward5', { preserveLighting: true });
       } else {
         // Restore shattered barrels, crates, and floodlights cleanly on match retry/re-deploy
         const arenaDamaged =
@@ -1980,12 +2011,15 @@ async function bootstrap(): Promise<void> {
       hud?.updateCinematic(null);
 
       setAppState('playing');
-      hud?.setScreen('playing');
-
       if (isStoryCampaign) {
+        // Activate cinematic-active on body BEFORE showing #hud so combat UI never flashes for even 1 frame!
         startChapterIntroCinematic(1);
-      } else if (input.activeDevice === 'kbm' && (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')) {
-        input.requestPointerLockSafe();
+        hud?.setScreen('playing');
+      } else {
+        hud?.setScreen('playing');
+        if (input.activeDevice === 'kbm' && (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')) {
+          input.requestPointerLockSafe();
+        }
       }
     } finally {
       deployInProgress = false;
@@ -2612,7 +2646,7 @@ async function bootstrap(): Promise<void> {
         audio.simClockSec = 0;
       }
     },
-    setThermalPreset: (id: ThermalPresetId): void => {
+    setThermalPreset: (id: ThermalPresetId | string): void => {
       applyThermalPreset(id);
     },
     getAmmoState: (): FPDebugAmmoState => {
@@ -2827,8 +2861,12 @@ async function bootstrap(): Promise<void> {
       player.position.copy(turntableOrigin);
       if (player.rigged) {
         player.rigged.root.position.copy(turntableOrigin);
-        player.rigged.root.rotation.set(0, turntableAngleOverride ?? -0.18, 0);
+        player.rigged.root.rotation.set(0, turntableAngleOverride ?? -0.22, 0);
         player.rigged.root.visible = true;
+        player.rigged.layeredAnim?.revive();
+        player.rigged.layeredAnim?.update(0.016, 0, false, false, false, false, 0, 0, false);
+        player.rigged.mixer.update(0.016);
+        assets.applyTacticalAimPose(player.rigged, -0.04, 0, false);
       }
     },
     selectArena: async (id: ArenaId) => {
@@ -2857,7 +2895,7 @@ async function bootstrap(): Promise<void> {
       input.touch.setCameraMode(resolved);
       hud?.setCameraModeUI(resolved);
     },
-    setThermalPreset: (p: ThermalPresetId) => {
+    setThermalPreset: (p: ThermalPresetId | string) => {
       applyThermalPreset(p);
     },
     setTouchMode: (mode: TouchVisibilityMode) => {
@@ -2977,27 +3015,20 @@ async function bootstrap(): Promise<void> {
     const isFlyout = endingFlyoutActive;
     const allowWallOcclusion = !isFlyout && !cinematics.isActive();
     const camPos = renderCam.position;
-    const isLite = rendererMgr.getActivePreset().id === 'lite';
     const isMob = rendererMgr.isMobileDevice;
     const maxDistSq = isFlyout
       ? 38 * 38
       : activeArenaId === 'ward5'
-        ? isLite
-          ? 30 * 30
-          : isMob
-            ? 35 * 35
-            : 40 * 40
+        ? isMob
+          ? 35 * 35
+          : 40 * 40
         : activeArenaId === 'sektor9'
-          ? isLite
-            ? 46 * 46
-            : isMob
-              ? 54 * 54
-              : 66 * 66
-          : isLite
-            ? 50 * 50
-            : isMob
-              ? 64 * 64
-              : 95 * 95;
+          ? isMob
+            ? 54 * 54
+            : 66 * 66
+          : isMob
+            ? 64 * 64
+            : 95 * 95;
     const refPos = isFlyout
       ? activeArena.helipadCenter
       : cinematics.isActive()
@@ -3332,10 +3363,13 @@ async function bootstrap(): Promise<void> {
       if (player.rigged) {
         player.rigged.root.position.copy(turntableOrigin);
         const targetYaw =
-          turntableAngleOverride !== null ? turntableAngleOverride : -0.18 + deployTurntableTime * 0.52;
+          turntableAngleOverride !== null
+            ? turntableAngleOverride
+            : -0.22 + Math.sin(deployTurntableTime * 0.55) * 0.34;
         player.rigged.root.rotation.set(0, targetYaw, 0);
         // Never run additive aim pose on frozen frames (hudEditorOpen || dt <= 0) -> 0.0000 spine drift!
         if (!hudEditorOpen && dt > 0) {
+          player.rigged.layeredAnim?.update(dt, 0, false, false, false, false, 0, 0, false);
           player.rigged.mixer.update(dt);
           assets.applyTacticalAimPose(player.rigged, -0.04, 0, false);
         }

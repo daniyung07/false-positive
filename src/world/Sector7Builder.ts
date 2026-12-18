@@ -7,10 +7,17 @@ import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/
 import { createArenaPBRMaterial } from './ArenaMaterials';
 import {
   buildArmoredHumveeGeometry,
+  buildBeveledSlabPart,
   buildDetailedUH60Helicopter,
+  buildDrainageGrateParts,
   buildFramedMilitaryCrateGeometry,
   buildJerseyBarrierGeometry,
+  buildParkingWheelStopPart,
   buildRibbedSteelDrumGeometry,
+  buildRubbleBermParts,
+  buildSafetyBollardParts,
+  buildThresholdPlateParts,
+  buildTrapezoidalEmbankmentPart,
   createVehicleMetalNormalTexture,
   extractCachedPropMesh
 } from './PropGeometry';
@@ -201,6 +208,42 @@ function makeSlopedRampX(
     const t = (lx + spanX * 0.5) / spanX;
     const topY = yStart + (yEnd - yStart) * t;
     pos.setXYZ(i, minX + t * spanX, ly > 0 ? topY : topY - tVert, centerZ + lz);
+  }
+  pos.needsUpdate = true;
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Builds an exact sheared-prism sloped ramp slab along Z whose TOP surface runs linearly from
+ * `(z0, y0)` to `(z1, y1)` with vertical end cuts flush at `z0` & `z1` (ZERO top-deck wedge overshoot!).
+ */
+function makeSlopedRampZ(
+  z0: number,
+  y0: number,
+  z1: number,
+  y1: number,
+  centerX: number,
+  widthX: number,
+  thickness = 0.24
+): THREE.BufferGeometry {
+  const dz = z1 - z0;
+  const dy = y1 - y0;
+  const spanZ = Math.max(0.01, Math.abs(dz));
+  const cosA = spanZ / Math.hypot(spanZ, dy);
+  const tVert = thickness / Math.max(0.25, cosA);
+  const g = new THREE.BoxGeometry(widthX, tVert, spanZ);
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  const minZ = Math.min(z0, z1);
+  const yStart = z0 <= z1 ? y0 : y1;
+  const yEnd = z0 <= z1 ? y1 : y0;
+  for (let i = 0; i < pos.count; i++) {
+    const lx = pos.getX(i);
+    const ly = pos.getY(i);
+    const lz = pos.getZ(i);
+    const t = (lz + spanZ * 0.5) / spanZ;
+    const topY = yStart + (yEnd - yStart) * t;
+    pos.setXYZ(i, centerX + lx, ly > 0 ? topY : topY - tVert, minZ + t * spanZ);
   }
   pos.needsUpdate = true;
   g.computeVertexNormals();
@@ -406,6 +449,16 @@ export function buildSector7Arena(
     { x: 34, z: 42, rampDir: 1 }   // East sloped ramp: x = 49.0 (y=0) -> x = 36.5 (y=5.25)
   ];
 
+  const BALLAST_H = 0.14;
+  const DOCK_H = 0.14;
+  const APRON_H = 0.12;
+  const railTrackSpecs: Array<{ rz: number; endX: number; hasBumper: boolean }> = [
+    { rz: -14, endX: 44.4, hasBumper: true },
+    { rz: -4, endX: 44.4, hasBumper: true },
+    { rz: 6, endX: 41.4, hasBumper: true },   // Terminates cleanly before jersey barrier (x=43) & helipad (x=46)
+    { rz: 15, endX: 62.0, hasBumper: false }  // South track clears helipad (z=+10) cleanly by 2.8m
+  ];
+
   const getGroundHeight = (x: number, z: number): number => {
     // Walkable Watchtower sniper decks (y = 5.25m) & sloped steel access ramps (y = 0 <-> 5.25m)
     for (let i = 0; i < watchtowerSpecs.length; i++) {
@@ -432,11 +485,76 @@ export function buildSector7Arena(
         }
       }
     }
-    // Raised concrete helipad deck (24m x 24m centered at (58, -2), top at y = 0.35m)
+
+    let h = 0;
+    // Raised concrete helipad deck (24m x 24m centered at (58, -2), top at y = 0.35m) + West, North & South access ramps
     if (Math.abs(x - 58) <= 12.1 && Math.abs(z + 2) <= 12.1) {
       return 0.35;
     }
-    return 0;
+    if (x >= 44.6 && x < 46.0 && z >= -0.25 && z <= 3.85) {
+      h = Math.max(h, ((x - 44.6) / 1.4) * 0.35);
+    }
+    if (z >= -15.6 && z < -14.0 && x >= 54.95 && x <= 61.05) {
+      h = Math.max(h, ((z + 15.6) / 1.6) * 0.35);
+    }
+    if (z > 10.0 && z <= 11.6 && x >= 54.95 && x <= 61.05) {
+      h = Math.max(h, ((11.6 - z) / 1.6) * 0.35);
+    }
+
+    // Trapezoidal gravel rail-bed ballast embankments (4 main switchyard tracks + NE armored spur, 0.14m crown)
+    for (let i = 0; i < railTrackSpecs.length; i++) {
+      const tr = railTrackSpecs[i];
+      if (x >= -66.0 && x <= tr.endX) {
+        const dz = Math.abs(z - tr.rz);
+        if (dz <= 1.62) {
+          h = Math.max(h, BALLAST_H);
+        } else if (dz <= 2.72) {
+          h = Math.max(h, BALLAST_H * (1 - (dz - 1.62) / 1.1));
+        }
+      }
+    }
+    if (x >= 40.0 && x <= 76.0) {
+      const dz = Math.abs(z + 19.0);
+      if (dz <= 1.32) {
+        h = Math.max(h, BALLAST_H);
+      } else if (dz <= 2.22) {
+        h = Math.max(h, BALLAST_H * (1 - (dz - 1.32) / 0.9));
+      }
+    }
+
+    // West Brick Depot loading platform curbs & sloped ramps (x in [-51.5..-47.3], z in [-15.5..-4.0] & [4.0..15.5])
+    if (x >= -51.55 && x <= -47.28) {
+      const az = Math.abs(z);
+      if (az >= 5.2 && az <= 15.55) {
+        h = Math.max(h, x <= -48.5 ? DOCK_H : (( -47.3 - x) / 1.2) * DOCK_H);
+      } else if (az >= 4.0 && az < 5.2 && x <= -48.5) {
+        h = Math.max(h, ((az - 4.0) / 1.2) * DOCK_H);
+      }
+    }
+
+    // North Red Zone Brick Depot freight loading dock curb (z in [-25.5..-23.5]) & sloped doorway ramps (z in [-23.5..-22.2])
+    if (z >= -25.5 && z <= -22.18 && x >= -34.45 && x <= 22.45) {
+      if (z <= -23.48) {
+        if (x >= -33.0 && x <= 21.0) {
+          h = Math.max(h, DOCK_H);
+        } else if (x < -33.0 && x >= -34.4) {
+          h = Math.max(h, ((x + 34.4) / 1.4) * DOCK_H);
+        } else if (x > 21.0 && x <= 22.4) {
+          h = Math.max(h, ((22.4 - x) / 1.4) * DOCK_H);
+        }
+      } else if ((x >= -20.55 && x <= -14.45) || (x >= 1.45 && x <= 8.55)) {
+        h = Math.max(h, ((-22.2 - z) / 1.3) * DOCK_H);
+      }
+    }
+
+    // East Watchtower & Yellow Outpost concrete apron (x in [24.8..36.5], z in [35.8..47.0], y = 0.12m)
+    if (x >= 24.8 && x <= 36.55 && z >= 35.8 && z <= 47.05) {
+      const tx = x >= 26.0 ? 1 : (x - 24.8) / 1.2;
+      const tz = z >= 37.0 ? 1 : (z - 35.8) / 1.2;
+      h = Math.max(h, APRON_H * Math.min(tx, tz));
+    }
+
+    return h;
   };
 
   physics.setBounds(bounds);
@@ -619,7 +737,7 @@ export function buildSector7Arena(
   // 1. Main 160m x 120m Yard Asphalt Ground (1 DC, registered to BVH + NavMesh)
   // Real-time shader wet puddles & concentric rain ripples run inside asphaltMat (0 extra DC!).
   // =========================================================================
-  const groundGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(164, 124)));
+  const groundGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(164, 124, 24, 18)));
   groundGeom.rotateX(-Math.PI / 2);
   const groundMesh = new THREE.Mesh(groundGeom, asphaltMat);
   groundMesh.receiveShadow = true;
@@ -666,7 +784,7 @@ export function buildSector7Arena(
   addMinimapRect({ x: 58, z: -2, w: 28, h: 28, kind: 'helipad' }, 'H');
 
   // =========================================================================
-  // 2. Central Switchyard Gravel Railbeds (1 DC) + Steel Rails (merged into steelParts) + Sleepers (1 DC)
+  // 2. Central Switchyard Trapezoidal Gravel Railbed Embankments (0.14m, 1 DC) + Steel Rails + Sleepers
   // Tracks rz ∈ {-14, -4, +6} terminate cleanly BEFORE the concrete helipad wall (x < 45.2) with steel bumper stops!
   // =========================================================================
   const gravelParts: THREE.BufferGeometry[] = [];
@@ -675,12 +793,6 @@ export function buildSector7Arena(
   const roofParts: THREE.BufferGeometry[] = [];
   const steelParts: THREE.BufferGeometry[] = [];
 
-  const railTrackSpecs: Array<{ rz: number; endX: number; hasBumper: boolean }> = [
-    { rz: -14, endX: 44.4, hasBumper: true },
-    { rz: -4, endX: 44.4, hasBumper: true },
-    { rz: 6, endX: 41.4, hasBumper: true },   // Terminates cleanly before jersey barrier (x=43) & helipad (x=46)
-    { rz: 15, endX: 62.0, hasBumper: false }  // South track clears helipad (z=+10) cleanly by 2.8m
-  ];
   const sleeperPositions: Array<[number, number]> = [];
   for (const track of railTrackSpecs) {
     const { rz, endX, hasBumper } = track;
@@ -691,21 +803,24 @@ export function buildSector7Arena(
     const railLen = railEndX - (startX + 1.0);
     const railCx = (startX + 1.0 + railEndX) * 0.5;
 
-    gravelParts.push(makePositionedBox(gravelLen, 0.08, 4.4, gravelCx, 0.04, rz));
-    steelParts.push(makePositionedBox(railLen, 0.12, 0.14, railCx, 0.14, rz - 0.75));
-    steelParts.push(makePositionedBox(railLen, 0.12, 0.14, railCx, 0.14, rz + 0.75));
+    // Real 3D trapezoidal sloped gravel ballast embankment (bottom 5.4m -> top 3.2m, height 0.14m)
+    gravelParts.push(
+      buildTrapezoidalEmbankmentPart(gravelLen, 5.4, 3.2, BALLAST_H, gravelCx, 0, rz, 'x', 0.24)
+    );
+    steelParts.push(makePositionedBox(railLen, 0.12, 0.14, railCx, BALLAST_H + 0.08, rz - 0.75));
+    steelParts.push(makePositionedBox(railLen, 0.12, 0.14, railCx, BALLAST_H + 0.08, rz + 0.75));
 
     // Heavy A-frame steel railway bumper stop terminating spur cleanly before concrete helipad!
     if (hasBumper) {
       const bx = railEndX - 0.25;
       steelParts.push(
-        makePositionedBox(0.32, 0.34, 2.2, bx, 0.88, rz),
-        makeDiagonalStrut(bx - 1.15, 0.14, rz - 0.75, bx, 0.88, rz - 0.75, 0.14),
-        makeDiagonalStrut(bx - 1.15, 0.14, rz + 0.75, bx, 0.88, rz + 0.75, 0.14),
-        makeDiagonalStrut(bx + 0.45, 0.12, rz - 0.75, bx, 0.88, rz - 0.75, 0.14),
-        makeDiagonalStrut(bx + 0.45, 0.12, rz + 0.75, bx, 0.88, rz + 0.75, 0.14),
-        makePositionedBox(0.24, 0.24, 0.28, bx - 0.2, 0.88, rz - 0.75),
-        makePositionedBox(0.24, 0.24, 0.28, bx - 0.2, 0.88, rz + 0.75)
+        makePositionedBox(0.32, 0.34, 2.2, bx, 0.94, rz),
+        makeDiagonalStrut(bx - 1.15, BALLAST_H + 0.08, rz - 0.75, bx, 0.94, rz - 0.75, 0.14),
+        makeDiagonalStrut(bx - 1.15, BALLAST_H + 0.08, rz + 0.75, bx, 0.94, rz + 0.75, 0.14),
+        makeDiagonalStrut(bx + 0.45, BALLAST_H + 0.06, rz - 0.75, bx, 0.94, rz - 0.75, 0.14),
+        makeDiagonalStrut(bx + 0.45, BALLAST_H + 0.06, rz + 0.75, bx, 0.94, rz + 0.75, 0.14),
+        makePositionedBox(0.24, 0.24, 0.28, bx - 0.2, 0.94, rz - 0.75),
+        makePositionedBox(0.24, 0.24, 0.28, bx - 0.2, 0.94, rz + 0.75)
       );
     }
 
@@ -723,9 +838,9 @@ export function buildSector7Arena(
     }
   }
   // North-East Armored Freight Spur (z = -19, 5m north of helipad wall, leading cleanly into East Gate!)
-  gravelParts.push(makePositionedBox(36, 0.08, 3.4, 58, 0.04, -19));
-  steelParts.push(makePositionedBox(36, 0.12, 0.14, 58, 0.14, -19.75));
-  steelParts.push(makePositionedBox(36, 0.12, 0.14, 58, 0.14, -18.25));
+  gravelParts.push(buildTrapezoidalEmbankmentPart(36, 4.4, 2.6, BALLAST_H, 58, 0, -19, 'x', 0.24));
+  steelParts.push(makePositionedBox(36, 0.12, 0.14, 58, BALLAST_H + 0.08, -19.75));
+  steelParts.push(makePositionedBox(36, 0.12, 0.14, 58, BALLAST_H + 0.08, -18.25));
   for (let sx = 42; sx <= 74; sx += 0.85) {
     sleeperPositions.push([sx, -19]);
   }
@@ -741,14 +856,17 @@ export function buildSector7Arena(
 
   const gravelMesh = new THREE.Mesh(trackGeom(mergeAndDispose(gravelParts)), gravelMat);
   gravelMesh.receiveShadow = true;
+  gravelMesh.name = 'Sector7_TrapezoidalRailBallast';
+  gravelMesh.updateMatrixWorld(true);
   group.add(gravelMesh);
+  navMeshes.push(gravelMesh);
 
   const sleeperGeom = trackGeom(ensureUV1(new THREE.BoxGeometry(0.28, 0.1, 2.35)));
   const sleepersInst = new THREE.InstancedMesh(sleeperGeom, woodMat, sleeperPositions.length);
   sleepersInst.receiveShadow = true;
   const dummy = new THREE.Object3D();
   for (let i = 0; i < sleeperPositions.length; i++) {
-    dummy.position.set(sleeperPositions[i][0], 0.09, sleeperPositions[i][1]);
+    dummy.position.set(sleeperPositions[i][0], BALLAST_H + 0.015, sleeperPositions[i][1]);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
@@ -1154,7 +1272,7 @@ export function buildSector7Arena(
     { castShadow: true, receiveShadow: true }
   );
   if (glbCar07) {
-    glbCar07.position.set(-2, 0.06, 6);
+    glbCar07.position.set(-2, 0.14, 6);
     glbCar07.rotation.y = 0.05;
     group.add(glbCar07);
   }
@@ -1165,7 +1283,7 @@ export function buildSector7Arena(
     if (i === 6 && glbCar07) {
       railcarInst.setMatrixAt(i, _sZeroMat);
     } else {
-      dummy.position.set(c.x, 0, c.z);
+      dummy.position.set(c.x, 0.08, c.z);
       dummy.rotation.set(0, c.ry, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
@@ -1174,8 +1292,8 @@ export function buildSector7Arena(
     railcarInst.setColorAt(i, _sColor.setHex(c.color));
 
     // Exact rotated OBB collider
-    registerStaticCollider({ cx: c.x, cy: 1.9, cz: c.z, hx: 6.9, hy: 1.9, hz: 1.55, yaw: c.ry }, 'railcar');
-    railcarProxyParts.push(makePositionedBox(13.8, 3.7, 3.05, c.x, 1.9, c.z, c.ry));
+    registerStaticCollider({ cx: c.x, cy: 1.98, cz: c.z, hx: 6.9, hy: 1.9, hz: 1.55, yaw: c.ry }, 'railcar');
+    railcarProxyParts.push(makePositionedBox(13.8, 3.7, 3.05, c.x, 1.98, c.z, c.ry));
 
     // Full-height tactical cover nodes on both railcar flanks
     const cosY = Math.cos(c.ry);
@@ -1183,12 +1301,12 @@ export function buildSector7Arena(
     const sideOffset = 2.25;
     coverNodes.push(
       {
-        position: new THREE.Vector3(c.x + sinY * sideOffset, 0, c.z + cosY * sideOffset),
+        position: new THREE.Vector3(c.x + sinY * sideOffset, getGroundHeight(c.x + sinY * sideOffset, c.z + cosY * sideOffset), c.z + cosY * sideOffset),
         normal: new THREE.Vector3(sinY, 0, cosY),
         isWaistHigh: false
       },
       {
-        position: new THREE.Vector3(c.x - sinY * sideOffset, 0, c.z - cosY * sideOffset),
+        position: new THREE.Vector3(c.x - sinY * sideOffset, getGroundHeight(c.x - sinY * sideOffset, c.z - cosY * sideOffset), c.z - cosY * sideOffset),
         normal: new THREE.Vector3(-sinY, 0, -cosY),
         isWaistHigh: false
       }
@@ -1270,16 +1388,17 @@ export function buildSector7Arena(
   const humveeProxyParts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < vehicleSpecs.length; i++) {
     const [vx, vz, vry] = vehicleSpecs[i];
-    dummy.position.set(vx, 0, vz);
+    const baseY = getGroundHeight(vx, vz);
+    dummy.position.set(vx, baseY, vz);
     dummy.rotation.set(0, vry, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     humveeInst.setMatrixAt(i, dummy.matrix);
-    hazardParts.push(makePositionedBox(1.1, 0.16, 0.26, vx, 2.18, vz, vry));
+    hazardParts.push(makePositionedBox(1.1, 0.16, 0.26, vx, baseY + 2.18, vz, vry));
 
     // Exact rotated OBB collider matching rendered Humvee footprint
-    registerStaticCollider({ cx: vx, cy: 1.05, cz: vz, hx: 1.25, hy: 1.05, hz: 2.4, yaw: vry }, 'barrier');
-    humveeProxyParts.push(makePositionedBox(2.4, 2.1, 4.8, vx, 1.05, vz, vry));
+    registerStaticCollider({ cx: vx, cy: baseY + 1.05, cz: vz, hx: 1.25, hy: 1.05, hz: 2.4, yaw: vry }, 'barrier');
+    humveeProxyParts.push(makePositionedBox(2.4, 2.1, 4.8, vx, baseY + 1.05, vz, vry));
 
     // Tactical flank cover nodes on both sides of each armored Humvee
     const cosY = Math.cos(vry);
@@ -1287,12 +1406,12 @@ export function buildSector7Arena(
     const sideOff = 1.95;
     coverNodes.push(
       {
-        position: new THREE.Vector3(vx + cosY * sideOff, 0, vz - sinY * sideOff),
+        position: new THREE.Vector3(vx + cosY * sideOff, getGroundHeight(vx + cosY * sideOff, vz - sinY * sideOff), vz - sinY * sideOff),
         normal: new THREE.Vector3(cosY, 0, -sinY),
         isWaistHigh: false
       },
       {
-        position: new THREE.Vector3(vx - cosY * sideOff, 0, vz + sinY * sideOff),
+        position: new THREE.Vector3(vx - cosY * sideOff, getGroundHeight(vx - cosY * sideOff, vz + sinY * sideOff), vz + sinY * sideOff),
         normal: new THREE.Vector3(-cosY, 0, sinY),
         isWaistHigh: false
       }
@@ -1329,27 +1448,28 @@ export function buildSector7Arena(
     coveredCarInst.receiveShadow = true;
     for (let i = 0; i < coveredCarSpecs.length; i++) {
       const [cx, cz, cry] = coveredCarSpecs[i];
-      dummy.position.set(cx, 0, cz);
+      const baseY = getGroundHeight(cx, cz);
+      dummy.position.set(cx, baseY, cz);
       dummy.rotation.set(0, cry, 0);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       coveredCarInst.setMatrixAt(i, dummy.matrix);
 
       // Exact rotated OBB collider + BVH/NavMesh proxy matching covered_car.glb (1.83m x 1.44m x 4.45m)
-      registerStaticCollider({ cx, cy: 0.72, cz, hx: 0.96, hy: 0.72, hz: 2.26, yaw: cry }, 'barrier');
-      humveeProxyParts.push(makePositionedBox(1.92, 1.44, 4.52, cx, 0.72, cz, cry));
+      registerStaticCollider({ cx, cy: baseY + 0.72, cz, hx: 0.96, hy: 0.72, hz: 2.26, yaw: cry }, 'barrier');
+      humveeProxyParts.push(makePositionedBox(1.92, 1.44, 4.52, cx, baseY + 0.72, cz, cry));
 
       const cosY = Math.cos(cry);
       const sinY = Math.sin(cry);
       const sideOff = 1.6;
       coverNodes.push(
         {
-          position: new THREE.Vector3(cx + cosY * sideOff, 0, cz - sinY * sideOff),
+          position: new THREE.Vector3(cx + cosY * sideOff, baseY, cz - sinY * sideOff),
           normal: new THREE.Vector3(cosY, 0, -sinY),
           isWaistHigh: false
         },
         {
-          position: new THREE.Vector3(cx - cosY * sideOff, 0, cz + sinY * sideOff),
+          position: new THREE.Vector3(cx - cosY * sideOff, baseY, cz + sinY * sideOff),
           normal: new THREE.Vector3(-cosY, 0, sinY),
           isWaistHigh: false
         }
@@ -1358,6 +1478,112 @@ export function buildSector7Arena(
     coveredCarInst.instanceMatrix.needsUpdate = true;
     coveredCarInst.computeBoundingSphere();
     group.add(coveredCarInst);
+  }
+
+  // =========================================================================
+  // SCULPTED SWITCHYARD TERRAIN RELIEF: FREIGHT LOADING DOCKS, RAMPS, STORM DRAINS, BOLLARDS & RUBBLE BERMS (0 EXTRA DC!)
+  // =========================================================================
+  // 1. West Annex Brick Depot concrete loading curbs & sloped ramps (x in [-51.5..-47.3], h = 0.14m)
+  for (const sign of [-1, 1]) {
+    const zMid = sign * 10.35;
+    concreteParts.push(
+      buildBeveledSlabPart(3.0, DOCK_H + 0.02, 10.3, -50.0, DOCK_H * 0.5 - 0.01, zMid, 0.024, 0, 0.34),
+      makeSlopedRampX(-48.5, DOCK_H, -47.3, 0, zMid, 10.3, 0.16),
+      makeSlopedRampZ(
+        sign < 0 ? -5.2 : 4.0,
+        sign < 0 ? DOCK_H : 0,
+        sign < 0 ? -4.0 : 5.2,
+        sign < 0 ? 0 : DOCK_H,
+        -50.0,
+        3.0,
+        0.16
+      )
+    );
+  }
+  // 2. North Red Zone Brick Depot freight loading dock apron (z in [-25.45..-23.5], x in [-33..21], h = 0.14m) + sloped doorway ramps
+  concreteParts.push(
+    buildBeveledSlabPart(54.0, DOCK_H + 0.02, 1.95, -6.0, DOCK_H * 0.5 - 0.01, -24.475, 0.024, 0, 0.32),
+    makeSlopedRampX(-34.4, 0, -33.0, DOCK_H, -24.475, 1.95, 0.16),
+    makeSlopedRampX(21.0, DOCK_H, 22.4, 0, -24.475, 1.95, 0.16),
+    // Two wide sloped freight dock ramps aligned with the depot south openings
+    makeSlopedRampZ(-23.5, DOCK_H, -22.2, 0, -17.5, 6.0, 0.16),
+    makeSlopedRampZ(-23.5, DOCK_H, -22.2, 0, 5.0, 7.0, 0.16)
+  );
+  // Stainless freight doorway threshold plates at North Depot openings & West Annex entry
+  buildThresholdPlateParts(-17.5, DOCK_H, -25.42, 6.2, 0.85, 'x', steelParts);
+  buildThresholdPlateParts(5.0, DOCK_H, -25.42, 7.2, 0.85, 'x', steelParts);
+  buildThresholdPlateParts(-51.5, 0, 0, 8.2, 0.9, 'z', steelParts);
+
+  // 3. East Watchtower & Yellow Outpost raised concrete apron (x in [26..36.5], z in [37..47], h = 0.12m) + sloped ramps
+  concreteParts.push(
+    buildBeveledSlabPart(10.5, APRON_H + 0.02, 10.0, 31.25, APRON_H * 0.5 - 0.01, 42.0, 0.024, 0, 0.34),
+    makeSlopedRampX(24.8, 0, 26.0, APRON_H, 42.0, 10.0, 0.14),
+    makeSlopedRampZ(35.8, 0, 37.0, APRON_H, 31.25, 10.5, 0.14)
+  );
+
+  // 4. Safety pipe bollards flanking Quarantine Gantry, Freight Dock corners & Helipad approaches (with colliders + proxy!)
+  const s7Bollards: Array<[number, number]> = [
+    [-45.0, -7.2], [-45.0, 7.2],
+    [-48.7, -5.4], [-48.7, 5.4],
+    [-20.8, -23.7], [-14.2, -23.7], [1.2, -23.7], [8.8, -23.7],
+    [45.6, -13.6], [45.6, 9.6], [70.4, -13.6], [70.4, 9.6]
+  ];
+  for (const [bx, bz] of s7Bollards) {
+    const by = getGroundHeight(bx, bz);
+    buildSafetyBollardParts(bx, by, bz, 0.96, concreteParts, steelParts);
+    registerStaticCollider({ cx: bx, cy: by + 0.48, cz: bz, hx: 0.18, hy: 0.48, hz: 0.18, isWaistHigh: true });
+    humveeProxyParts.push(makePositionedBox(0.36, 0.96, 0.36, bx, by + 0.48, bz));
+  }
+
+  // 5. Concrete parking wheel-stops in NW, SW, SE parking bays & West Annex staging lot
+  for (const wz of [-22, -26, 22, 26]) {
+    concreteParts.push(buildParkingWheelStopPart(-62.5, 0, wz, Math.PI * 0.5, 2.0, 0.14));
+  }
+  concreteParts.push(
+    buildParkingWheelStopPart(-58.0, 0, 37.4, 0.16, 2.0, 0.14),
+    buildParkingWheelStopPart(-53.5, 0, 37.4, 0.16, 2.0, 0.14),
+    buildParkingWheelStopPart(-56.0, 0, -37.4, -0.22, 2.0, 0.14),
+    buildParkingWheelStopPart(-51.5, 0, -37.4, -0.22, 2.0, 0.14),
+    buildParkingWheelStopPart(58.0, 0, 35.6, -0.28, 2.0, 0.14),
+    buildParkingWheelStopPart(63.0, 0, 35.6, -0.28, 2.0, 0.14)
+  );
+
+  // 6. Perimeter concrete rubble berms & tire/wreck debris clusters (0 extra DC!)
+  const s7RubbleBerms: Array<{ x: number; z: number; span: number; depth: number; h: number; yaw: number; seed: number; solid: boolean }> = [
+    // North & South perimeter wall toes
+    { x: -64, z: -58.6, span: 6.0, depth: 1.8, h: 0.72, yaw: 0.05, seed: 201, solid: true },
+    { x: 42, z: -58.6, span: 6.4, depth: 1.8, h: 0.74, yaw: -0.04, seed: 202, solid: true },
+    { x: 70, z: -58.2, span: 5.2, depth: 1.9, h: 0.78, yaw: 0.42, seed: 203, solid: true },
+    { x: -62, z: 58.6, span: 6.2, depth: 1.8, h: 0.68, yaw: -0.06, seed: 204, solid: true },
+    { x: -24, z: 58.6, span: 5.8, depth: 1.7, h: 0.64, yaw: 0.04, seed: 205, solid: true },
+    { x: 64, z: 58.6, span: 6.0, depth: 1.8, h: 0.72, yaw: -0.12, seed: 206, solid: true },
+    // West & East perimeter wall toes
+    { x: -78.6, z: -38, span: 5.6, depth: 1.6, h: 0.66, yaw: Math.PI * 0.5, seed: 207, solid: true },
+    { x: -78.6, z: 38, span: 5.6, depth: 1.6, h: 0.66, yaw: Math.PI * 0.5, seed: 208, solid: true },
+    { x: 78.6, z: 12, span: 5.2, depth: 1.5, h: 0.62, yaw: Math.PI * 0.5, seed: 209, solid: true },
+    { x: 78.6, z: 42, span: 5.8, depth: 1.6, h: 0.68, yaw: Math.PI * 0.5, seed: 210, solid: true },
+    // Wrecked Humvee crash rubble & Red Zone depot corner spall
+    { x: -34.2, z: -26.2, span: 3.2, depth: 1.2, h: 0.46, yaw: 0.25, seed: 211, solid: true },
+    { x: 22.4, z: -26.2, span: 3.0, depth: 1.2, h: 0.44, yaw: -0.28, seed: 212, solid: true },
+    { x: -37.2, z: 14.4, span: 2.5, depth: 1.0, h: 0.30, yaw: 0.32, seed: 213, solid: false },
+    { x: 25.0, z: 24.4, span: 2.6, depth: 1.0, h: 0.30, yaw: 2.82, seed: 214, solid: false }
+  ];
+  for (const rb of s7RubbleBerms) {
+    const by = getGroundHeight(rb.x, rb.z);
+    buildRubbleBermParts(rb.x, by, rb.z, rb.span, rb.depth, rb.h, rb.yaw, rb.seed, concreteParts, steelParts);
+    if (rb.solid) {
+      registerStaticCollider({
+        cx: rb.x,
+        cy: by + rb.h * 0.45,
+        cz: rb.z,
+        hx: rb.span * 0.46,
+        hy: rb.h * 0.45,
+        hz: rb.depth * 0.46,
+        yaw: rb.yaw,
+        isWaistHigh: true
+      });
+      humveeProxyParts.push(makePositionedBox(rb.span * 0.92, rb.h * 0.9, rb.depth * 0.92, rb.x, by + rb.h * 0.45, rb.z, rb.yaw));
+    }
   }
 
   const hazardMesh = new THREE.Mesh(trackGeom(mergeAndDispose(hazardParts, { ensureUv1: false })), amberHazardMat);
@@ -1373,16 +1599,32 @@ export function buildSector7Arena(
   orphanProxyMeshes.push(humveeCollisionProxy);
 
   // =========================================================================
-  // ZONE E: EAST EXTRACTION POINT — ILLUMINATED CONCRETE HELIPAD + ROAD MARKINGS (merged 1 DC!)
+  // ZONE E: EAST EXTRACTION POINT — ILLUMINATED CONCRETE HELIPAD + RAMPS + STORM DRAINS + ROAD MARKINGS
   // =========================================================================
-  concreteParts.push(makePositionedBox(24, 0.35, 24, helipadCenter.x, 0.175, helipadCenter.z));
-  // Roadside concrete curbs framing the central EVAC lane & helipad approach (0 extra DC!)
   concreteParts.push(
-    makePositionedBox(18, 0.16, 0.32, -32, 0.08, -1.6),
-    makePositionedBox(18, 0.16, 0.32, -32, 0.08, 3.6),
-    makePositionedBox(18, 0.16, 0.32, 18, 0.08, -1.6),
-    makePositionedBox(18, 0.16, 0.32, 18, 0.08, 3.6)
+    makePositionedBox(24, 0.35, 24, helipadCenter.x, 0.175, helipadCenter.z),
+    // Sloped concrete helipad access ramps (West-South clearing crate at (43.8,-1), North & South)
+    makeSlopedRampX(44.6, 0, 46.0, 0.35, 1.8, 4.0, 0.18),
+    makeSlopedRampZ(-15.6, 0, -14.0, 0.35, 58.0, 6.0, 0.18),
+    makeSlopedRampZ(10.0, 0.35, 11.6, 0, 58.0, 6.0, 0.18)
   );
+  // Beveled roadside concrete curbs framing the central EVAC lane & helipad approach (0 extra DC!)
+  concreteParts.push(
+    buildBeveledSlabPart(18, 0.16, 0.34, -32, 0.08, -1.6, 0.025, 0, 0.36),
+    buildBeveledSlabPart(18, 0.16, 0.34, -32, 0.08, 3.6, 0.025, 0, 0.36),
+    buildBeveledSlabPart(18, 0.16, 0.34, 18, 0.08, -1.6, 0.025, 0, 0.36),
+    buildBeveledSlabPart(18, 0.16, 0.34, 18, 0.08, 3.6, 0.025, 0, 0.36)
+  );
+  // Recessed cast-iron storm drain grates along central asphalt EVAC roadway gutters & cross-channels (0 extra DC!)
+  for (const dx of [-36, -26, -10, 11, 22, 33]) {
+    buildDrainageGrateParts(dx, 0, -1.10, 3.2, 0.50, 'x', steelParts);
+    buildDrainageGrateParts(dx, 0, 3.10, 3.2, 0.50, 'x', steelParts);
+  }
+  buildDrainageGrateParts(-41.5, 0, 1.0, 4.4, 0.56, 'z', steelParts);
+  buildDrainageGrateParts(39.0, 0, 1.0, 4.4, 0.56, 'z', steelParts);
+  // Helipad perimeter storm drain grates along East/North/South edges
+  buildDrainageGrateParts(70.55, 0, -6.5, 7.2, 0.52, 'z', steelParts);
+  buildDrainageGrateParts(70.55, 0, 2.5, 7.2, 0.52, 'z', steelParts);
 
   const padMarkMat = trackMat(
     new THREE.MeshStandardMaterial({
@@ -1504,13 +1746,14 @@ export function buildSector7Arena(
   const barrierProxyParts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < barrierSpecs.length; i++) {
     const [bx, bz, bry] = barrierSpecs[i];
-    dummy.position.set(bx, 0, bz);
+    const baseY = getGroundHeight(bx, bz);
+    dummy.position.set(bx, baseY, bz);
     dummy.rotation.set(0, bry, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     barriersInst.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(bx, 0.96, bz);
+    dummy.position.set(bx, baseY + 0.96, bz);
     dummy.updateMatrix();
     stripeInst.setMatrixAt(i, dummy.matrix);
 
@@ -1518,7 +1761,7 @@ export function buildSector7Arena(
     registerStaticCollider(
       {
         cx: bx,
-        cy: 0.56,
+        cy: baseY + 0.56,
         cz: bz,
         hx: 1.72,
         hy: 0.56,
@@ -1530,7 +1773,7 @@ export function buildSector7Arena(
     );
 
     // World-space barrier proxy box for BVH bullets/sightlines AND navcat obstacle carving
-    barrierProxyParts.push(makePositionedBox(3.4, 1.12, 0.84, bx, 0.56, bz, bry));
+    barrierProxyParts.push(makePositionedBox(3.4, 1.12, 0.84, bx, baseY + 0.56, bz, bry));
 
     // Normal across barrier thickness (local +Z rotated by bry = (sin(bry), 0, cos(bry)))
     const sinY = Math.sin(bry);
@@ -1554,12 +1797,12 @@ export function buildSector7Arena(
     const coverDist = 1.05;
     coverNodes.push(
       {
-        position: new THREE.Vector3(bx + sinY * coverDist, 0, bz + cosY * coverDist),
+        position: new THREE.Vector3(bx + sinY * coverDist, getGroundHeight(bx + sinY * coverDist, bz + cosY * coverDist), bz + cosY * coverDist),
         normal: new THREE.Vector3(sinY, 0, cosY),
         isWaistHigh: true
       },
       {
-        position: new THREE.Vector3(bx - sinY * coverDist, 0, bz - cosY * coverDist),
+        position: new THREE.Vector3(bx - sinY * coverDist, getGroundHeight(bx - sinY * coverDist, bz - cosY * coverDist), bz - cosY * coverDist),
         normal: new THREE.Vector3(-sinY, 0, -cosY),
         isWaistHigh: true
       }
@@ -1616,7 +1859,8 @@ export function buildSector7Arena(
 
   for (let i = 0; i < barrelCoords.length; i++) {
     const [x, z] = barrelCoords[i];
-    dummy.position.set(x, 0.525, z);
+    const baseY = getGroundHeight(x, z);
+    dummy.position.set(x, baseY + 0.525, z);
     dummy.rotation.set(0, i * 0.9, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
@@ -1627,7 +1871,7 @@ export function buildSector7Arena(
 
     const colliderIndex = registerStaticCollider({
       cx: x,
-      cy: 0.525,
+      cy: baseY + 0.525,
       cz: z,
       hx: 0.42,
       hy: 0.525,
@@ -1640,7 +1884,7 @@ export function buildSector7Arena(
     const prop: DestructibleProp = {
       id,
       kind: 'barrel',
-      position: new THREE.Vector3(x, 0.525, z),
+      position: new THREE.Vector3(x, baseY + 0.525, z),
       radius: 0.46,
       height: 1.05,
       hp: 40,
@@ -1657,7 +1901,7 @@ export function buildSector7Arena(
     destructibleById.set(id, prop);
 
     // Per-barrel non-indexed BVH collision proxy (removed cleanly when detonated!)
-    const rawBarrelBox = makePositionedBox(0.78, 1.06, 0.78, x, 0.53, z);
+    const rawBarrelBox = makePositionedBox(0.78, 1.06, 0.78, x, baseY + 0.53, z);
     const niBarrelBox = rawBarrelBox.toNonIndexed();
     rawBarrelBox.dispose();
     const barrelBvh = new THREE.Mesh(niBarrelBox);
@@ -1667,7 +1911,7 @@ export function buildSector7Arena(
     destructibleBvhById.set(id, barrelBvh);
     orphanProxyMeshes.push(barrelBvh);
 
-    propsNavParts.push(makePositionedBox(0.84, 1.08, 0.84, x, 0.54, z));
+    propsNavParts.push(makePositionedBox(0.84, 1.08, 0.84, x, baseY + 0.54, z));
   }
   barrelInst.instanceMatrix.needsUpdate = true;
   if (barrelInst.instanceColor) barrelInst.instanceColor.needsUpdate = true;
@@ -2580,6 +2824,7 @@ export function buildSector7Arena(
       }
 
       const [fx, fz] = barrelCoords[fireBarrelIndices[f]];
+      const fy = getGroundHeight(fx, fz);
       const f1 = Math.sin(elapsed * 14.5 + f * 2.1);
       const f2 = Math.cos(elapsed * 22.0 + f * 1.3);
       const flick = 0.86 + 0.22 * f1 + 0.1 * f2;
@@ -2588,13 +2833,13 @@ export function buildSector7Arena(
 
       // Ambient warm fire glow
       const glowS = (isNight ? 2.55 : 2.05) * (0.94 + 0.1 * f1);
-      setBillboardMatrix(glowFlameInst, baseGlow, fx, 1.48, fz, glowS, glowS, glowS);
+      setBillboardMatrix(glowFlameInst, baseGlow, fx, fy + 1.48, fz, glowS, glowS, glowS);
       // Tall outer licking orange flame plume
       setBillboardMatrix(
         glowFlameInst,
         baseGlow + 1,
         fx + swayX,
-        1.52 + 0.1 * f1,
+        fy + 1.52 + 0.1 * f1,
         fz + swayZ,
         0.92 + 0.12 * f2,
         1.55 * flick,
@@ -2606,7 +2851,7 @@ export function buildSector7Arena(
         glowFlameInst,
         baseGlow + 2,
         fx - swayX * 0.5,
-        1.34 + 0.06 * f2,
+        fy + 1.34 + 0.06 * f2,
         fz - swayZ * 0.5,
         0.54,
         0.96 * flick,
@@ -2620,7 +2865,7 @@ export function buildSector7Arena(
         const env = Math.sin(phase * Math.PI);
         const sScale = (0.75 + phase * 1.85) * env;
         const sx = fx + phase * 0.85 + Math.sin(elapsed * 1.6 + f + k * 2.1) * 0.18;
-        const sy = 1.45 + phase * 2.75;
+        const sy = fy + 1.45 + phase * 2.75;
         const sz = fz - phase * 0.42 + Math.cos(elapsed * 1.4 + f + k * 1.7) * 0.15;
         setBillboardMatrix(smokeInst, baseSmoke + k, sx, sy, sz, sScale, sScale, sScale, phase * 1.8 + k);
       }

@@ -1,4 +1,4 @@
-export type ThermalPresetId = 'lite' | 'cool' | 'balanced';
+export type ThermalPresetId = 'uhd';
 
 export interface ThermalPreset {
   id: ThermalPresetId;
@@ -22,55 +22,18 @@ export interface ThermalPreset {
   maxHumans: number;
 }
 
-export const THERMAL_PRESET_ORDER: readonly ThermalPresetId[] = ['lite', 'cool', 'balanced'] as const;
+export const THERMAL_PRESET_ORDER: readonly ThermalPresetId[] = ['uhd'] as const;
 
 export const THERMAL_PRESETS: Record<ThermalPresetId, ThermalPreset> = {
-  lite: {
-    id: 'lite',
-    label: 'Ultra-Lite Mobile',
-    shortLabel: 'ULTRA-LITE',
-    description: '1.0× DPR, MSAA on, shadows off (~45% less GPU load), 45 FPS cap — smoothest on older phones.',
-    maxDpr: 1.0,
-    maxPixelRatio: 1.0,
-    minDynamicScale: 0.78,
-    targetFps: 45,
-    fpsCap: 45,
-    shadowMapSize: 512,
-    shadowsEnabled: false,
-    shadowDistance: 28,
-    powerPreference: 'low-power',
-    enableFogParticles: false,
-    maxDecals: 12,
-    maxZombies: 10,
-    maxHumans: 5
-  },
-  cool: {
-    id: 'cool',
-    label: 'Cool Laptop / Mobile',
-    shortLabel: 'COOL',
-    description: '1.0× DPR, MSAA on, 60/45 FPS cap, 1024px crisp shadows & full atmosphere — cool laptop / mobile thermals.',
-    maxDpr: 1.0,
-    maxPixelRatio: 1.0,
-    minDynamicScale: 0.78,
-    targetFps: 60,
-    fpsCap: 60,
-    shadowMapSize: 1024,
-    shadowsEnabled: true,
-    shadowDistance: 36,
-    powerPreference: 'low-power',
-    enableFogParticles: true,
-    maxDecals: 24,
-    maxZombies: 12,
-    maxHumans: 6
-  },
-  balanced: {
-    id: 'balanced',
-    label: 'High Quality',
-    shortLabel: 'HIGH',
-    description: '1.5× desktop / 1.35× mobile DPR, MSAA on, 60 FPS cap, crisp PBR shadows & IBL — default on mobile & desktop.',
+  uhd: {
+    id: 'uhd',
+    label: 'UHD Quality',
+    shortLabel: 'UHD',
+    description:
+      'Always-on UHD PBR pipeline: 1.5× desktop / 1.25× mobile DPR, MSAA on, full crisp shadows, IBL & atmosphere.',
     maxDpr: 1.5,
     maxPixelRatio: 1.5,
-    minDynamicScale: 0.8,
+    minDynamicScale: 0.90,
     targetFps: 60,
     fpsCap: 60,
     shadowMapSize: 2048,
@@ -84,7 +47,14 @@ export const THERMAL_PRESETS: Record<ThermalPresetId, ThermalPreset> = {
   }
 };
 
-export const DEFAULT_THERMAL_PRESET_ID: ThermalPresetId = 'balanced';
+export const DEFAULT_THERMAL_PRESET_ID: ThermalPresetId = 'uhd';
+
+/**
+ * Normalizes any legacy preset ID ('lite' | 'cool' | 'balanced' | 'uhd') safely to always-on 'uhd'.
+ */
+export function normalizeThermalPresetId(_id?: string | null): ThermalPresetId {
+  return 'uhd';
+}
 
 /**
  * Detects phones/mobile touch devices reliably across real iOS/Android UAs
@@ -107,11 +77,11 @@ export function detectMobileDevice(): boolean {
 }
 
 export function getDefaultThermalPresetId(_isMobile = detectMobileDevice()): ThermalPresetId {
-  return 'balanced';
+  return 'uhd';
 }
 
-export function getThermalPreset(id: ThermalPresetId): ThermalPreset {
-  return THERMAL_PRESETS[id] ?? THERMAL_PRESETS[DEFAULT_THERMAL_PRESET_ID];
+export function getThermalPreset(_id?: string | null): ThermalPreset {
+  return THERMAL_PRESETS.uhd;
 }
 
 export const HARD_PERF_LIMITS = {

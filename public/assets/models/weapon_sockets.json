@@ -2,6 +2,11 @@
   "version": 2,
   "clipRefHipsY": 1.03,
   "fps": 30,
+  "reloadCheckpoints": {
+    "mag_out": 0.32,
+    "mag_in": 0.68,
+    "bolt_rack": 0.86
+  },
   "families": {
     "rifle_2h": {
       "hand": "right",
@@ -107,6 +112,26 @@
       "heightM": 1.88,
       "hipsY": 1.0052,
       "modelScale": 1.0
+    },
+    "clara": {
+      "heightM": 1.686,
+      "hipsY": 0.9893,
+      "modelScale": 1.01
+    },
+    "clara_catalyst.glb": {
+      "heightM": 1.686,
+      "hipsY": 0.9893,
+      "modelScale": 1.01
+    },
+    "jax": {
+      "heightM": 1.816,
+      "hipsY": 0.9645,
+      "modelScale": 1.07
+    },
+    "jax_eod.glb": {
+      "heightM": 1.816,
+      "hipsY": 0.9645,
+      "modelScale": 1.07
     }
   }
 }

@@ -11,7 +11,7 @@ import {
 import { isSurvivorUnlocked, SURVIVORS, type SurvivorId } from '../config/characters';
 import {
   getDefaultThermalPresetId,
-  THERMAL_PRESETS,
+  getThermalPreset,
   type ThermalPresetId
 } from '../config/thermalPresets';
 import { WEAPONS } from '../config/weapons';
@@ -300,8 +300,12 @@ export class GameHUD {
 
   // Cached screen & modal containers (zero getElementById during rAF!)
   private readonly startGate: HTMLElement;
+  private readonly startBackdropEl: HTMLElement | null;
+  private readonly startBackdropImgs: HTMLImageElement[] = [];
   private readonly startBadge: HTMLElement | null;
   private readonly startGamepadPill: HTMLElement | null;
+  private startGateParallaxMove: ((e: PointerEvent) => void) | null = null;
+  private startGateParallaxLeave: (() => void) | null = null;
   private readonly deployMenu: HTMLElement;
   private readonly hudEl: HTMLElement;
   private readonly pauseModal: HTMLElement;
@@ -370,9 +374,6 @@ export class GameHUD {
   private readonly btnLightingToggle: HTMLElement | null;
   private readonly btnPauseLighting: HTMLElement | null;
   private readonly btnThermalQuick: HTMLElement | null;
-  private readonly btnPresetLite: HTMLElement | null;
-  private readonly btnPresetCool: HTMLElement | null;
-  private readonly btnPresetBalanced: HTMLElement | null;
   private readonly btnFps45: HTMLElement | null;
   private readonly btnFps60: HTMLElement | null;
   private readonly btnTouchAuto: HTMLElement | null;
@@ -487,6 +488,7 @@ export class GameHUD {
   private gearBuffs: GearBuffSelection = loadGearBuffs();
   private nightLighting = false;
   private currentPreset: ThermalPresetId = getDefaultThermalPresetId();
+  private currentFpsCap: 45 | 60 = 60;
   private storyOptionsExpanded = false;
   private radioSubtitlesEnabled = false;
   private voiceEnabled = true;
@@ -655,6 +657,12 @@ export class GameHUD {
 
   constructor(private cb: HUDCallbacks) {
     this.startGate = document.getElementById('start-gate')!;
+    this.startBackdropEl = document.getElementById('start-backdrop');
+    if (this.startBackdropEl) {
+      this.startBackdropEl.querySelectorAll<HTMLImageElement>('img.sg-layer').forEach((img) => {
+        this.startBackdropImgs.push(img);
+      });
+    }
     this.startBadge = document.getElementById('start-badge');
     this.startGamepadPill = document.getElementById('start-gamepad-pill');
     this.deployMenu = document.getElementById('deploy-menu')!;
@@ -732,9 +740,6 @@ export class GameHUD {
     this.btnLightingToggle = document.getElementById('btn-lighting-toggle');
     this.btnPauseLighting = document.getElementById('btn-pause-lighting');
     this.btnThermalQuick = document.getElementById('btn-thermal-quick');
-    this.btnPresetLite = document.getElementById('btn-preset-lite');
-    this.btnPresetCool = document.getElementById('btn-preset-cool');
-    this.btnPresetBalanced = document.getElementById('btn-preset-balanced');
     this.btnFps45 = document.getElementById('btn-fps-45');
     this.btnFps60 = document.getElementById('btn-fps-60');
     this.btnTouchAuto = document.getElementById('btn-touch-auto');
@@ -941,6 +946,49 @@ export class GameHUD {
     return this.normalizeCardMode(cardMode);
   }
 
+  private initStartGateParallax(): void {
+    this.teardownStartGateParallax();
+    if (this.currentScreen !== 'start' || typeof window === 'undefined') return;
+    if (typeof window.matchMedia === 'function') {
+      if (
+        window.matchMedia('(pointer: coarse)').matches ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        !window.matchMedia('(hover: hover) and (pointer: fine)').matches
+      ) {
+        return;
+      }
+    }
+
+    this.startGateParallaxMove = (e: PointerEvent) => {
+      if (this.currentScreen !== 'start' || e.pointerType === 'touch') return;
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 720;
+      const nx = Math.max(-1, Math.min(1, (e.clientX / vw - 0.5) * 2));
+      const ny = Math.max(-1, Math.min(1, (e.clientY / vh - 0.5) * 2));
+      this.startGate.style.setProperty('--px', nx.toFixed(3));
+      this.startGate.style.setProperty('--py', ny.toFixed(3));
+    };
+    this.startGateParallaxLeave = () => {
+      this.startGate.style.setProperty('--px', '0');
+      this.startGate.style.setProperty('--py', '0');
+    };
+    this.startGate.addEventListener('pointermove', this.startGateParallaxMove, { passive: true });
+    this.startGate.addEventListener('pointerleave', this.startGateParallaxLeave, { passive: true });
+  }
+
+  private teardownStartGateParallax(): void {
+    if (this.startGateParallaxMove) {
+      this.startGate.removeEventListener('pointermove', this.startGateParallaxMove);
+      this.startGateParallaxMove = null;
+    }
+    if (this.startGateParallaxLeave) {
+      this.startGate.removeEventListener('pointerleave', this.startGateParallaxLeave);
+      this.startGateParallaxLeave = null;
+    }
+    this.startGate.style.removeProperty('--px');
+    this.startGate.style.removeProperty('--py');
+  }
+
   private bindStaticButtons(): void {
     const unlock = () => this.cb.onAudioUnlockStart();
     document.getElementById('btn-audio-start')?.addEventListener('click', (e) => {
@@ -948,6 +996,7 @@ export class GameHUD {
       unlock();
     });
     this.startGate.addEventListener('click', unlock);
+    this.initStartGateParallax();
 
     this.btnDeploy?.addEventListener('click', () => {
       if (!isSurvivorUnlocked(this.selectedSurvivor)) return;
@@ -1029,17 +1078,10 @@ export class GameHUD {
     this.btnPauseLighting?.addEventListener('click', () => this.cb.onToggleLighting());
 
     this.btnThermalQuick?.addEventListener('click', () => {
-      const next: ThermalPresetId =
-        this.currentPreset === 'balanced'
-          ? 'cool'
-          : this.currentPreset === 'cool'
-          ? 'lite'
-          : 'balanced';
-      this.cb.onSetThermalPreset(next);
+      const nextFps: 45 | 60 = this.currentFpsCap <= 48 ? 60 : 45;
+      this.setFpsCapUI(nextFps);
+      this.cb.onSetFpsCap?.(nextFps);
     });
-    this.btnPresetLite?.addEventListener('click', () => this.cb.onSetThermalPreset('lite'));
-    this.btnPresetCool?.addEventListener('click', () => this.cb.onSetThermalPreset('cool'));
-    this.btnPresetBalanced?.addEventListener('click', () => this.cb.onSetThermalPreset('balanced'));
     this.btnFps45?.addEventListener('click', () => {
       this.setFpsCapUI(45);
       this.cb.onSetFpsCap?.(45);
@@ -2351,6 +2393,21 @@ export class GameHUD {
       this.hudEditor.close(true);
     }
     this.startGate.classList.toggle('visible', screen === 'start');
+    if (screen === 'start') {
+      for (let i = 0; i < this.startBackdropImgs.length; i++) {
+        const img = this.startBackdropImgs[i];
+        const src = img.dataset.src;
+        if (src && !img.getAttribute('src')) {
+          img.setAttribute('src', src);
+        }
+      }
+      this.initStartGateParallax();
+    } else {
+      this.teardownStartGateParallax();
+      for (let i = 0; i < this.startBackdropImgs.length; i++) {
+        this.startBackdropImgs[i].removeAttribute('src');
+      }
+    }
     this.deployMenu.classList.toggle('visible', screen === 'deploy');
     this.hudEl.classList.toggle('visible', screen === 'playing' || screen === 'paused');
     this.pauseModal.classList.toggle('visible', screen === 'paused');
@@ -2387,34 +2444,27 @@ export class GameHUD {
     }
   }
 
-  public setPresetUI(preset: ThermalPresetId): void {
-    this.currentPreset = preset;
-    this.btnPresetLite?.classList.toggle('active', preset === 'lite');
-    this.btnPresetCool?.classList.toggle('active', preset === 'cool');
-    this.btnPresetBalanced?.classList.toggle('active', preset === 'balanced');
-    if (this.btnThermalQuick) {
-      const quickLabel = preset === 'lite' ? 'ULTRA-LITE' : preset === 'cool' ? 'COOL' : 'HIGH';
-      this.btnThermalQuick.textContent = quickLabel;
-      this.btnThermalQuick.classList.toggle('active', preset !== 'balanced');
-      this.btnThermalQuick.classList.toggle('preset-lite', preset === 'lite');
-      const presetMeta = THERMAL_PRESETS[preset];
-      if (presetMeta) {
-        this.btnThermalQuick.title = `${presetMeta.label} — ${presetMeta.description}`;
-      }
-    }
-    const presetTag = preset === 'lite' ? 'ULTRA-LITE' : preset === 'cool' ? 'COOL' : 'HIGH';
-    const dprHint = THERMAL_PRESETS[preset]?.maxDpr ?? 1.0;
-    const presetStr = `${presetTag} ${dprHint.toFixed(2)}×`;
+  public setPresetUI(preset: ThermalPresetId | string): void {
+    const presetMeta = getThermalPreset(preset);
+    this.currentPreset = presetMeta.id;
+    const presetStr = `UHD ${presetMeta.maxDpr.toFixed(2)}×`;
     this.lastPresetStr = presetStr;
     this.statPreset.textContent = presetStr;
-    const presetFps = THERMAL_PRESETS[preset]?.fpsCap ?? 60;
-    this.setFpsCapUI(presetFps);
+    this.setFpsCapUI(this.currentFpsCap);
   }
 
   public setFpsCapUI(fps: number): void {
     const is45 = fps <= 48;
+    this.currentFpsCap = is45 ? 45 : 60;
     this.btnFps45?.classList.toggle('active', is45);
     this.btnFps60?.classList.toggle('active', !is45);
+    if (this.btnThermalQuick) {
+      this.btnThermalQuick.textContent = is45 ? 'UHD · 45 FPS' : 'UHD · 60 FPS';
+      this.btnThermalQuick.classList.toggle('active', is45);
+      this.btnThermalQuick.title = is45
+        ? 'UHD Graphics (45 FPS cap) — click to switch to 60 FPS'
+        : 'UHD Graphics (60 FPS cap) — click to switch to 45 FPS';
+    }
   }
 
   public setTouchModeUI(mode: TouchVisibilityMode): void {
@@ -3232,9 +3282,7 @@ export class GameHUD {
         this.lastBackendStr = backendStr;
         this.statBackend.textContent = backendStr;
       }
-      const presetTag =
-        stats.presetId === 'lite' ? 'ULTRA-LITE' : stats.presetId === 'cool' ? 'COOL' : 'HIGH';
-      const presetStr = `${presetTag} ${stats.effectiveDpr}×`;
+      const presetStr = `UHD ${stats.effectiveDpr}×`;
       if (presetStr !== this.lastPresetStr) {
         this.lastPresetStr = presetStr;
         this.statPreset.textContent = presetStr;

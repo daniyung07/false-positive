@@ -1116,7 +1116,7 @@ export class CinematicDirector {
     this.state.musicIntensity = 0.55;
     this.state.skippable = true;
     this.state.shotLabel =
-      this.variant === 'ward5_breach' ? 'CAM 01 // WARD 5 AIRSPACE' : `CAM 01 // ${arena.name}`;
+      this.variant === 'ward5_breach' ? 'CAM 01 // WARD 5 TRIAGE CORRIDOR' : `CAM 01 // ${arena.name}`;
 
     this.heroControlled = true;
     this.chopperControlled = this.variant === 'ward5_breach';
@@ -1654,7 +1654,7 @@ export class CinematicDirector {
     if (t < 2.2) {
       this.state.timeScale = 1.0;
       this.state.musicIntensity = THREE.MathUtils.lerp(0.55, 0.70, segmentU(t, 0, 2.2));
-      this.state.shotLabel = 'FOLLOW PATH // WARD 5 AIRSPACE';
+      this.state.shotLabel = 'FOLLOW PATH // WARD 5 TRIAGE CORRIDOR';
       this.state.flashAlpha = 0;
       this.updateHeroRig(scaledDt, -50.5, 0, 0, Math.PI * 0.5, 'run', 0, false);
     } else if (t < 4.6) {

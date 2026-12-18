@@ -3332,3 +3332,323 @@ export function createShatteredGlassTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+// ============================================================================
+// 14. SCULPTED ARENA TERRAIN-RELIEF BUILDERS (0-DC Merged Static Buckets!)
+// ============================================================================
+
+/**
+ * Normalizes a standalone terrain geometry piece to non-indexed with strictly `{ position, normal, uv }`
+ * attributes so it merges cleanly alongside `BoxGeometry` / `CylinderGeometry` in arena builders.
+ */
+function finalizeTerrainPart(
+  geom: THREE.BufferGeometry,
+  uvScale = 0.35
+): THREE.BufferGeometry {
+  const g = geom.index ? geom.toNonIndexed() : geom;
+  if (g !== geom) geom.dispose();
+  g.computeVertexNormals();
+  applyTriplanarUVs(g, uvScale, uvScale);
+  for (const key of Object.keys(g.attributes)) {
+    if (key !== 'position' && key !== 'normal' && key !== 'uv') {
+      g.deleteAttribute(key);
+    }
+  }
+  return g;
+}
+
+/**
+ * Builds a chamfered/beveled concrete curb, walkway slab, plinth, or loading-dock block centered at
+ * `(x, y, z)` with exact outer extents `(w, h, d)` and world-space triplanar UVs (`{position, normal, uv}`).
+ */
+export function buildBeveledSlabPart(
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  bevel = 0.025,
+  ry = 0,
+  uvScale = 0.34
+): THREE.BufferGeometry {
+  const b = Math.min(bevel, w * 0.22, h * 0.24, d * 0.22);
+  const hx = Math.max(0.004, w * 0.5 - b);
+  const hy = Math.max(0.004, h * 0.5 - b);
+  const depth = Math.max(0.004, d - b * 2);
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-hx, -hy);
+  shape.lineTo(hx, -hy);
+  shape.lineTo(hx, hy);
+  shape.lineTo(-hx, hy);
+  shape.closePath();
+
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: b,
+    bevelSize: b,
+    bevelOffset: 0,
+    bevelSegments: 1,
+    curveSegments: 1
+  });
+  geom.translate(0, 0, -depth * 0.5);
+  if (ry !== 0) {
+    geom.rotateY(ry);
+  }
+  geom.translate(x, y, z);
+  return finalizeTerrainPart(geom, uvScale);
+}
+
+/**
+ * Builds a genuine 3D trapezoidal prism embankment (gravel rail-bed ballast, concrete curb bumper, or
+ * sloped berm) resting at `yBase` with top crown at `yBase + height`. Extrudes along `axis` (`'x'` or `'z'`).
+ */
+export function buildTrapezoidalEmbankmentPart(
+  length: number,
+  bottomWidth: number,
+  topWidth: number,
+  height: number,
+  x: number,
+  yBase: number,
+  z: number,
+  axis: 'x' | 'z' = 'x',
+  uvScale = 0.26,
+  ry = 0
+): THREE.BufferGeometry {
+  const hb = bottomWidth * 0.5;
+  const ht = Math.min(hb, topWidth * 0.5);
+  const shape = new THREE.Shape();
+  shape.moveTo(-hb, 0);
+  shape.lineTo(hb, 0);
+  shape.lineTo(ht, height);
+  shape.lineTo(-ht, height);
+  shape.closePath();
+
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.05, length),
+    bevelEnabled: false,
+    curveSegments: 1
+  });
+  geom.translate(0, 0, -length * 0.5);
+  if (axis === 'x') {
+    geom.rotateY(Math.PI / 2);
+  }
+  if (ry !== 0) {
+    geom.rotateY(ry);
+  }
+  geom.translate(x, yBase, z);
+  return finalizeTerrainPart(geom, uvScale);
+}
+
+/**
+ * Builds a recessed 3D cast-iron storm-drain / foundry floor grating trench strip cleanly above `yBase`
+ * (zero coplanar Z-fighting with `y = yBase` floor!) and pushes parts into `outSteelParts` (0 extra DC!).
+ */
+export function buildDrainageGrateParts(
+  cx: number,
+  yBase: number,
+  cz: number,
+  length: number,
+  width: number,
+  alongAxis: 'x' | 'z',
+  outSteelParts: THREE.BufferGeometry[]
+): void {
+  const pushBox = (bw: number, bh: number, bd: number, px: number, py: number, pz: number) => {
+    const g = new THREE.BoxGeometry(bw, bh, bd);
+    g.translate(px, py, pz);
+    outSteelParts.push(finalizeTerrainPart(g, 0.75));
+  };
+
+  const frameW = 0.055;
+  const innerW = Math.max(0.12, width - frameW * 2);
+  const innerL = Math.max(0.16, length - frameW * 2);
+  const barStep = 0.24;
+  const barCount = Math.max(2, Math.floor(innerL / barStep));
+  const actualStep = innerL / barCount;
+
+  if (alongAxis === 'x') {
+    // Recessed dark trough bottom plate (strictly above floor yBase -> zero Z-fight)
+    pushBox(innerL, 0.006, innerW, cx, yBase + 0.008, cz);
+    // Longitudinal curb frame rails
+    pushBox(length, 0.020, frameW, cx, yBase + 0.012, cz - (width - frameW) * 0.5);
+    pushBox(length, 0.020, frameW, cx, yBase + 0.012, cz + (width - frameW) * 0.5);
+    // End frame caps
+    pushBox(frameW, 0.020, innerW, cx - (length - frameW) * 0.5, yBase + 0.012, cz);
+    pushBox(frameW, 0.020, innerW, cx + (length - frameW) * 0.5, yBase + 0.012, cz);
+    // Center longitudinal stiffener rib
+    pushBox(innerL, 0.014, 0.036, cx, yBase + 0.016, cz);
+    // Transverse cast-iron grate bars
+    for (let i = 1; i < barCount; i++) {
+      const bx = cx - innerL * 0.5 + i * actualStep;
+      pushBox(0.044, 0.016, innerW, bx, yBase + 0.018, cz);
+    }
+  } else {
+    pushBox(innerW, 0.006, innerL, cx, yBase + 0.008, cz);
+    pushBox(frameW, 0.020, length, cx - (width - frameW) * 0.5, yBase + 0.012, cz);
+    pushBox(frameW, 0.020, length, cx + (width - frameW) * 0.5, yBase + 0.012, cz);
+    pushBox(innerW, 0.020, frameW, cx, yBase + 0.012, cz - (length - frameW) * 0.5);
+    pushBox(innerW, 0.020, frameW, cx, yBase + 0.012, cz + (length - frameW) * 0.5);
+    pushBox(0.036, 0.014, innerL, cx, yBase + 0.016, cz);
+    for (let i = 1; i < barCount; i++) {
+      const bz = cz - innerL * 0.5 + i * actualStep;
+      pushBox(innerW, 0.016, 0.044, cx, yBase + 0.018, bz);
+    }
+  }
+}
+
+/**
+ * Builds a stepped stainless expansion-joint doorway threshold sill plate cleanly above `yBase`
+ * (`top = yBase + 0.019m`, ZERO coplanar Z-fighting) pushed into `outSteelParts` (0 extra DC!).
+ */
+export function buildThresholdPlateParts(
+  cx: number,
+  yBase: number,
+  cz: number,
+  length: number,
+  width: number,
+  alongAxis: 'x' | 'z',
+  outSteelParts: THREE.BufferGeometry[]
+): void {
+  const pushBox = (bw: number, bh: number, bd: number, px: number, py: number, pz: number) => {
+    const g = new THREE.BoxGeometry(bw, bh, bd);
+    g.translate(px, py, pz);
+    outSteelParts.push(finalizeTerrainPart(g, 0.6));
+  };
+  if (alongAxis === 'x') {
+    pushBox(length, 0.012, width, cx, yBase + 0.008, cz);
+    pushBox(Math.max(0.1, length - 0.12), 0.016, width * 0.58, cx, yBase + 0.011, cz);
+  } else {
+    pushBox(width, 0.012, length, cx, yBase + 0.008, cz);
+    pushBox(width * 0.58, 0.016, Math.max(0.1, length - 0.12), cx, yBase + 0.011, cz);
+  }
+}
+
+/**
+ * Builds a realistic trapezoidal precast concrete parking wheel-stop (`height = 0.14m`, beveled profile)
+ * resting flush on `yBase` for hospital ambulance bays & rail yard parking lots (0 extra DC when merged!).
+ */
+export function buildParkingWheelStopPart(
+  cx: number,
+  yBase: number,
+  cz: number,
+  yaw = 0,
+  length = 1.9,
+  height = 0.14
+): THREE.BufferGeometry {
+  return buildTrapezoidalEmbankmentPart(length, 0.24, 0.11, height, cx, yBase, cz, 'x', 0.45, yaw);
+}
+
+/**
+ * Builds a heavy steel safety pipe bollard anchored in a chamfered concrete footing collar
+ * (merged straight into `outConcreteParts` + `outSteelParts` -> 0 extra DC!).
+ */
+export function buildSafetyBollardParts(
+  cx: number,
+  yBase: number,
+  cz: number,
+  height: number,
+  outConcreteParts: THREE.BufferGeometry[],
+  outSteelParts: THREE.BufferGeometry[]
+): void {
+  outConcreteParts.push(buildBeveledSlabPart(0.32, 0.14, 0.32, cx, yBase + 0.07, cz, 0.025, 0, 0.5));
+  const shaftH = Math.max(0.45, height - 0.14);
+  const shaft = new THREE.CylinderGeometry(0.082, 0.088, shaftH, 10);
+  shaft.translate(cx, yBase + 0.14 + shaftH * 0.5, cz);
+  outSteelParts.push(finalizeTerrainPart(shaft, 0.7));
+
+  const cap = new THREE.CylinderGeometry(0.068, 0.095, 0.055, 10);
+  cap.translate(cx, yBase + 0.14 + shaftH + 0.022, cz);
+  outSteelParts.push(finalizeTerrainPart(cap, 0.7));
+
+  const ring = new THREE.CylinderGeometry(0.102, 0.102, 0.045, 10);
+  ring.translate(cx, yBase + 0.14 + shaftH * 0.74, cz);
+  outSteelParts.push(finalizeTerrainPart(ring, 0.7));
+}
+
+/**
+ * Builds a deterministic, grounded architectural rubble / concrete debris / foundry slag berm
+ * with angled fractured chunks embedded slightly below `yBase` (zero floating!) and optional protruding
+ * bent steel rebar rods -> 0 extra DC when merged into `concreteParts` + `steelParts`.
+ */
+export function buildRubbleBermParts(
+  cx: number,
+  yBase: number,
+  cz: number,
+  span: number,
+  depth: number,
+  peakHeight: number,
+  yaw: number,
+  seed: number,
+  outConcreteParts: THREE.BufferGeometry[],
+  outSteelParts?: THREE.BufferGeometry[]
+): void {
+  let s = (Math.abs(Math.floor(seed * 9973)) % 2147483645) + 1;
+  const rand = () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  const toWorld = (lx: number, lz: number): [number, number] => [
+    cx + lx * cosY + lz * sinY,
+    cz - lx * sinY + lz * cosY
+  ];
+
+  // Low trapezoidal core debris mound embedded 2cm into floor so zero seam gaps
+  outConcreteParts.push(
+    buildTrapezoidalEmbankmentPart(
+      span * 0.92,
+      depth,
+      depth * 0.36,
+      peakHeight * 0.72,
+      cx,
+      yBase - 0.015,
+      cz,
+      'x',
+      0.42,
+      yaw
+    )
+  );
+
+  // 6 irregular fractured concrete blocks scattered across the berm
+  const chunkCount = 6;
+  for (let i = 0; i < chunkCount; i++) {
+    const frac = (i / (chunkCount - 1)) - 0.5;
+    const lx = frac * span * 0.78 + (rand() - 0.5) * 0.25;
+    const lz = (rand() - 0.5) * depth * 0.52;
+    const cw = 0.28 + rand() * 0.38;
+    const ch = Math.max(0.12, peakHeight * (0.45 + rand() * 0.55));
+    const cd = 0.24 + rand() * 0.32;
+    const [wx, wz] = toWorld(lx, lz);
+    const g = new THREE.BoxGeometry(cw, ch, cd);
+    _euler.set((rand() - 0.5) * 0.42, yaw + rand() * Math.PI, (rand() - 0.5) * 0.42);
+    _quat.setFromEuler(_euler);
+    _pos.set(wx, yBase + ch * 0.34, wz);
+    _scale.set(1, 1, 1);
+    _m.compose(_pos, _quat, _scale);
+    g.applyMatrix4(_m);
+    outConcreteParts.push(finalizeTerrainPart(g, 0.55));
+  }
+
+  // Optional protruding twisted steel rebar / structural scrap bars
+  if (outSteelParts) {
+    for (let r = 0; r < 2; r++) {
+      const lx = (r === 0 ? -0.24 : 0.22) * span;
+      const lz = (rand() - 0.5) * depth * 0.28;
+      const [wx, wz] = toWorld(lx, lz);
+      const len = 0.55 + rand() * 0.45;
+      const bar = new THREE.CylinderGeometry(0.018, 0.022, len, 6);
+      _euler.set(0.35 + rand() * 0.45, yaw + rand() * Math.PI, (rand() - 0.5) * 0.65);
+      _quat.setFromEuler(_euler);
+      _pos.set(wx, yBase + peakHeight * 0.52, wz);
+      _scale.set(1, 1, 1);
+      _m.compose(_pos, _quat, _scale);
+      bar.applyMatrix4(_m);
+      outSteelParts.push(finalizeTerrainPart(bar, 0.8));
+    }
+  }
+}
+
+

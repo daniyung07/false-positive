@@ -1,6 +1,57 @@
 import * as THREE from 'three';
 import { solveTwoBoneIK } from './TwoBoneIK';
-import type { RiggedActorInstance, TacticalLocomotionPose } from '../engine/AssetLoader';
+import type { RiggedActorInstance, TacticalLocomotionPose, WeaponSocketManifest } from '../engine/AssetLoader';
+
+export interface ReloadCheckpointFractions {
+  magOut: number;
+  magIn: number;
+  boltRack: number;
+}
+
+const DEFAULT_RELOAD_CHECKPOINTS: ReloadCheckpointFractions = {
+  magOut: 0.32,
+  magIn: 0.68,
+  boltRack: 0.90
+};
+
+let _weaponSocketManifest: WeaponSocketManifest | null = null;
+
+/**
+ * Registers the Blender-solved `weapon_sockets.json` manifest (called by AssetLoader once loaded).
+ * Gracefully handles null/partial manifests, optional `clara`, and optional `reloadCheckpoints`.
+ */
+export function setWeaponSocketManifest(manifest: WeaponSocketManifest | null | undefined): void {
+  _weaponSocketManifest = manifest ?? null;
+}
+
+/**
+ * Returns normalized `[0..1]` Battlefield-style reload checkpoint thresholds (`magOut`, `magIn`, `boltRack`),
+ * reading `weapon_sockets.json` when available and falling back safely to `[0.32, 0.68, 0.90]`.
+ */
+export function getReloadCheckpoints(out?: ReloadCheckpointFractions): ReloadCheckpointFractions {
+  const rc = _weaponSocketManifest?.reloadCheckpoints;
+  const rawOut = typeof rc?.mag_out === 'number' && Number.isFinite(rc.mag_out) ? rc.mag_out : DEFAULT_RELOAD_CHECKPOINTS.magOut;
+  const rawIn = typeof rc?.mag_in === 'number' && Number.isFinite(rc.mag_in) ? rc.mag_in : DEFAULT_RELOAD_CHECKPOINTS.magIn;
+  const rawBolt = typeof rc?.bolt_rack === 'number' && Number.isFinite(rc.bolt_rack) ? rc.bolt_rack : DEFAULT_RELOAD_CHECKPOINTS.boltRack;
+
+  const valid =
+    rawOut >= 0.10 &&
+    rawOut < rawIn &&
+    rawIn < rawBolt &&
+    rawBolt <= 0.99;
+
+  const magOut = valid ? rawOut : DEFAULT_RELOAD_CHECKPOINTS.magOut;
+  const magIn = valid ? rawIn : DEFAULT_RELOAD_CHECKPOINTS.magIn;
+  const boltRack = valid ? rawBolt : DEFAULT_RELOAD_CHECKPOINTS.boltRack;
+
+  if (out) {
+    out.magOut = magOut;
+    out.magIn = magIn;
+    out.boltRack = boltRack;
+    return out;
+  }
+  return { magOut, magIn, boltRack };
+}
 
 /**
  * Cached 3-phalanx chain for a single Mixamo finger (bind-pose rest quats + pre-aim snapshot quats).
@@ -36,6 +87,9 @@ export interface ActorWeaponRig {
   /** Measured unscaled total arm reach (UpArm + ForeArm, meters). */
   leftArmLenUnscaled: number;
   rightArmLenUnscaled: number;
+  /** Measured per-hero safe IK reach ceilings (docs/pose_bone_specs/00_Master_Rig_Standards_Foot_Hand_6Heroes.md). */
+  safeLeftArmReachUnscaled: number;
+  safeRightArmReachUnscaled: number;
   /** Measured unscaled shoulder-to-shoulder half-width (meters). */
   shoulderHalfWidthUnscaled: number;
   /** True for bulky armor rigs (e.g. Jax EOD-9) needing extra forward/outer chest clearance. */
@@ -220,17 +274,17 @@ const FINGER_PRESETS: Record<FingerPresetId, FingerAnglesDeg> = {
 const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
   weapon_m4a1: {
     mode: 'rifle_2h',
-    mainGripLocal: [0.0, -0.052, -0.068],
+    mainGripLocal: [0.0, -0.068, -0.076],
     buttpadLocalZ: -0.352,
-    buttpadLocalY: 0.018,
-    auxGripLocal: [0.0, 0.024, 0.255],
-    torsoBladeYaw: -0.44,
+    buttpadLocalY: 0.015,
+    auxGripLocal: [0.0, 0.024, 0.175],
+    torsoBladeYaw: -0.54,
     torsoForwardPitch: 0.08,
     headCheekPitch: 0.05,
     pocketSide: -0.088,
-    pocketUp: -0.042,
-    pocketFwd: 0.032,
-    adsRaiseY: 0.038,
+    pocketUp: -0.040,
+    pocketFwd: 0.128,
+    adsRaiseY: 0.032,
     adsCenterShift: 0.022,
     mainHand: {
       palmFwd: [0.0, -0.24, 0.971],
@@ -431,7 +485,7 @@ const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
     mainGripLocal: [0.0, -0.020, 0.032],
     buttpadLocalZ: 0.0,
     buttpadLocalY: 0.0,
-    auxGripLocal: [-0.015, 0.032, -0.115],
+    auxGripLocal: [-0.022, 0.032, -0.142],
     torsoBladeYaw: -1.00,
     torsoForwardPitch: 0.03,
     headCheekPitch: 0.02,
@@ -448,11 +502,11 @@ const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
       palmThickness: 0.022
     },
     auxHand: {
-      // Right draw hand at right jawline: palm inward (+X_bow toward cheek), fingers pointing forward (+Z_bow) hooking string!
+      // Right draw hand at right jawline: palm inward (+X_bow toward cheek), fingers pointing forward (+Z_bow) hooking string at Middle2/3!
       palmFwd: [0.0, -0.04, 0.999],
       palmOut: [1.0, 0.0, 0.0],
-      palmFwdRatio: 0.78,
-      palmThickness: 0.016
+      palmFwdRatio: 1.12,
+      palmThickness: 0.034
     },
     mainFingers: 'bow_riser_left',
     auxFingers: 'bow_string_draw_right'
@@ -554,9 +608,48 @@ const _vTmpD = new THREE.Vector3();
 const _vStrDir = new THREE.Vector3();
 const _vStrRight = new THREE.Vector3();
 const _vStrFwd = new THREE.Vector3();
-const _vCamTop = new THREE.Vector3(0, 0.415, -0.088);
-const _vCamBot = new THREE.Vector3(0, -0.415, -0.088);
+const _vCamTop = new THREE.Vector3(-0.025, 0.412, -0.142);
+const _vCamBot = new THREE.Vector3(-0.025, -0.412, -0.142);
 const _vNockPos = new THREE.Vector3();
+
+/**
+ * Per-hero measured safe IK arm-reach ceilings (meters, unscaled) from
+ * `docs/pose_bone_specs/00_Master_Rig_Standards_Foot_Hand_6Heroes.md`.
+ */
+const HERO_SAFE_ARM_REACH: Record<string, { right: number; left: number }> = {
+  marcus: { right: 0.520, left: 0.540 },
+  elena: { right: 0.436, left: 0.436 },
+  leo: { right: 0.520, left: 0.538 },
+  talia: { right: 0.465, left: 0.478 },
+  jax: { right: 0.555, left: 0.575 },
+  clara: { right: 0.478, left: 0.492 }
+};
+
+function resolveHeroSafeArmReach(lowerFile: string): { right: number; left: number } {
+  if (lowerFile.includes('elena')) return HERO_SAFE_ARM_REACH.elena;
+  if (lowerFile.includes('leo')) return HERO_SAFE_ARM_REACH.leo;
+  if (lowerFile.includes('talia')) return HERO_SAFE_ARM_REACH.talia;
+  if (lowerFile.includes('jax') || lowerFile.includes('eod')) return HERO_SAFE_ARM_REACH.jax;
+  if (lowerFile.includes('clara')) return HERO_SAFE_ARM_REACH.clara;
+  return HERO_SAFE_ARM_REACH.marcus;
+}
+
+/**
+ * Zero-allocation safe arm-reach clamp preventing 180-degree elbow singularity on any hero skeleton.
+ */
+function clampTargetToArmReach(
+  shoulderW: THREE.Vector3,
+  targetW: THREE.Vector3,
+  maxReach: number
+): void {
+  if (maxReach <= 0.05) return;
+  _vTmpD.subVectors(targetW, shoulderW);
+  const lenSq = _vTmpD.lengthSq();
+  if (lenSq > maxReach * maxReach) {
+    _vTmpD.multiplyScalar(maxReach / Math.sqrt(lenSq));
+    targetW.copy(shoulderW).add(_vTmpD);
+  }
+}
 
 // ============================================================================
 // One-time Rig Discovery & Pre-Aim Finger Snapshot / Restore
@@ -694,12 +787,17 @@ export function buildActorWeaponRig(
 
   const lowerFile = modelFile.toLowerCase();
   const isBulkyArmor = lowerFile.includes('jax') || lowerFile.includes('eod');
+  const heroSafe = resolveHeroSafeArmReach(lowerFile);
+  const safeLeftArmReachUnscaled = Math.min(leftArmLenUnscaled * 0.945, heroSafe.left);
+  const safeRightArmReachUnscaled = Math.min(rightArmLenUnscaled * 0.945, heroSafe.right);
 
   return {
     leftHand: leftRig,
     rightHand: rightRig,
     leftArmLenUnscaled,
     rightArmLenUnscaled,
+    safeLeftArmReachUnscaled,
+    safeRightArmReachUnscaled,
     shoulderHalfWidthUnscaled,
     isBulkyArmor
   };
@@ -896,6 +994,15 @@ function applyHandFingerPreset(
   applyChainCurl(handRig.ring, p.ring[0], p.ring[1], p.ring[2], weight);
   applyChainCurl(handRig.pinky, p.pinky[0], p.pinky[1], p.pinky[2], weight);
   applyThumbPose(handRig.thumb, p.thumb1, p.thumb2X, p.thumb3X, weight);
+}
+
+/**
+ * Straightens right Index1-3 cleanly along receiver/frame outside the trigger guard (trigger discipline).
+ * Zero allocations.
+ */
+export function applyTriggerDisciplineIndex(rig: ActorWeaponRig | undefined, weight = 1.0): void {
+  if (!rig || weight <= 0.001) return;
+  applyChainCurl(rig.rightHand.index, 4, 5, 2, weight);
 }
 
 function applyBlendedHandFingerPresets(
@@ -1132,7 +1239,8 @@ export function solveFullWeaponPoseAndGrips(
   const leftPalmLen = rig.leftHand.palmLenUnscaled * scale;
   const rightPalmLen = rig.rightHand.palmLenUnscaled * scale;
   const leftArmLen = rig.leftArmLenUnscaled * scale;
-  const rightArmLen = rig.rightArmLenUnscaled * scale;
+  const safeLeftArmReach = rig.safeLeftArmReachUnscaled * scale;
+  const safeRightArmReach = rig.safeRightArmReachUnscaled * scale;
 
   const isAiming = Boolean(loco?.isAiming);
   const sprintBlend = loco?.sprintLeanBlend ? THREE.MathUtils.clamp(loco.sprintLeanBlend, 0, 1) : 0;
@@ -1237,6 +1345,7 @@ export function solveFullWeaponPoseAndGrips(
     applyActorDeltaRot(actor.root, actor.rightArmBone, -0.75 * reachT, -0.35 * reachT, 0.25 * reachT);
     applyActorDeltaRot(actor.root, actor.rightForeArmBone, -0.95 * reachT, 0, 0);
     applyHandFingerPreset(rig.rightHand, spec.mainFingers, 1.0 - reachT * 0.5);
+    applyTriggerDisciplineIndex(rig, 1.0);
     return true;
   }
 
@@ -1298,9 +1407,9 @@ export function solveFullWeaponPoseAndGrips(
     _wpnFwdW.set(0, 0, 1).applyQuaternion(_wpnQ).normalize();
 
     // 2c. Main Hand (LEFT BOW HAND) TwoBoneIK + THUMB-UP Basis!
-    // At full draw, left arm extends ~93% straight downrange (+Z) at sight-ring height (headW.y - 0.075m)
-    const reachDist = leftArmLen * THREE.MathUtils.lerp(0.72, 0.935, drawBlend);
-    const desiredBowPalmY = THREE.MathUtils.lerp(_lShoulderW.y - 0.15, _headW.y - 0.065, drawBlend);
+    // Enforce per-hero safe left arm reach ceiling (never straightens elbow to 180 deg)
+    const reachDist = Math.min(safeLeftArmReach, leftArmLen * THREE.MathUtils.lerp(0.72, 0.935, drawBlend));
+    const desiredBowPalmY = THREE.MathUtils.lerp(_lShoulderW.y - 0.15, _headW.y - 0.025, drawBlend);
 
     // Compute world-space LeftHand basis (THUMB UP +Y!)
     _palmFwdW
@@ -1319,11 +1428,12 @@ export function solveFullWeaponPoseAndGrips(
       .addScaledVector(_rightW, THREE.MathUtils.lerp(0.14, 0.055, drawBlend));
     _targetGripW.y = desiredBowPalmY;
 
-    // Offset wrist back from palm grip center!
+    // Offset wrist back from palm grip center and clamp to safe left arm reach!
     _wristTargetW
       .copy(_targetGripW)
       .addScaledVector(_palmFwdW, -leftPalmLen * spec.mainHand.palmFwdRatio)
       .addScaledVector(_palmOutW, -spec.mainHand.palmThickness);
+    clampTargetToArmReach(_lShoulderW, _wristTargetW, safeLeftArmReach);
 
     // Bow-arm elbow pole: OUT-LEFT & SLIGHTLY DOWN (anatomical archer bow arm with zero hyperextension)
     _poleW
@@ -1364,28 +1474,37 @@ export function solveFullWeaponPoseAndGrips(
     lockWeaponSocketWorld(actor.weaponSocket, _wpnOriginW, _wpnQ);
 
     // 2e. Dynamic Pulled Bowstring + Sliding Carbon Arrow + Auxiliary Right Draw Hand at Jawline!
-    // Compute live right jawline anchor world pos (corner of mouth/jaw under right eye!)
+    // Compute live right jawline anchor world pos (corner of mouth/cheekbone anchor!)
     _jawAnchorW
       .copy(_headW)
-      .addScaledVector(_rightW, 0.086)
-      .addScaledVector(_fwdW, 0.072)
-      .addScaledVector(_upW, -0.052);
+      .addScaledVector(_rightW, 0.080)
+      .addScaledVector(_fwdW, 0.085)
+      .addScaledVector(_upW, 0.012);
 
     // Project jawline anchor into bow local space to compute exact physical draw-length nock Z!
     activeWeaponObj.updateMatrixWorld(true);
     _bowInvM.copy(activeWeaponObj.matrixWorld).invert();
     _nockLocalV.copy(_jawAnchorW).applyMatrix4(_bowInvM);
 
-    const restNockX = -0.015;
+    const restNockX = -0.022;
     const restNockY = 0.032;
-    const restNockZ = -0.115;
-    // Clamp realistic physical draw pull between brace height (-0.115m) and full 28" cheek draw (-0.56m)
-    const pulledZ = THREE.MathUtils.clamp(_nockLocalV.z, -0.56, restNockZ);
+    const restNockZ = -0.142;
+    const manifestNock = _weaponSocketManifest?.families?.bow_2h?.bowStringNockLocalPos;
+    const minPullZ =
+      manifestNock && Number.isFinite(manifestNock[2])
+        ? THREE.MathUtils.clamp(manifestNock[2], -0.62, -0.45)
+        : -0.58;
+    // Clamp realistic physical draw pull between brace height (-0.142m) and full cheek draw
+    const pulledZ = THREE.MathUtils.clamp(_nockLocalV.z, minPullZ, restNockZ);
     const liveNockX = THREE.MathUtils.lerp(restNockX, THREE.MathUtils.clamp(_nockLocalV.x, -0.06, 0.02), drawBlend);
     const liveNockY = THREE.MathUtils.lerp(restNockY, THREE.MathUtils.clamp(_nockLocalV.y, 0.01, 0.075), drawBlend);
     const liveNockZ = THREE.MathUtils.lerp(restNockZ, pulledZ, drawBlend);
 
     updateDynamicCompoundBowMesh(activeWeaponObj, liveNockX, liveNockY, liveNockZ);
+
+    // 2f-pre: Apply finger curl presets first so Middle2/3 hook crease sits cleanly on string nock!
+    applyHandFingerPreset(rig.leftHand, spec.mainFingers, 1.0);
+    applyBlendedHandFingerPresets(rig.rightHand, 'bow_ready_right', spec.auxFingers, drawBlend);
 
     // Solve Right Draw Hand 0.00 mm onto live pulled bowstring nock!
     if (offHandWeight > 0.02) {
@@ -1401,11 +1520,15 @@ export function solveFullWeaponPoseAndGrips(
         .applyQuaternion(_wpnQ)
         .normalize();
 
-      // Offset RightHand wrist behind the 3 hooked fingertips so Index2/Middle2/Ring2 land 0.00 mm on bowstring!
+      // Offset RightHand wrist behind the 3 hooked phalanges so Index2/Middle2/Ring2 land 0.00 mm on bowstring!
+      const effPalmFwdRatio = THREE.MathUtils.lerp(1.20, spec.auxHand.palmFwdRatio, drawBlend);
+      const effPalmThickness = THREE.MathUtils.lerp(0.026, spec.auxHand.palmThickness, drawBlend);
       _wristTargetW
         .copy(_auxTargetW)
-        .addScaledVector(_palmFwdW, -rightPalmLen * spec.auxHand.palmFwdRatio)
-        .addScaledVector(_palmOutW, -spec.auxHand.palmThickness);
+        .addScaledVector(_palmFwdW, -rightPalmLen * effPalmFwdRatio)
+        .addScaledVector(_palmOutW, -effPalmThickness)
+        .addScaledVector(_wpnUpW, -0.014);
+      clampTargetToArmReach(_rShoulderW, _wristTargetW, safeRightArmReach);
 
       // CRITICAL: Elbow pole OUT-RIGHT & LEVEL (collinear with carbon arrow shaft — NEVER behind Leo's head!)
       _poleW
@@ -1425,11 +1548,32 @@ export function solveFullWeaponPoseAndGrips(
         0
       );
       setHandWorldBasis(actor.rightHandBone, _palmFwdW, _palmOutW, offHandWeight);
-    }
 
-    // 2f. Apply ALL 30 articulated finger bones (Left Bow Grip + Right 3-Finger Archery Hook!)
-    applyHandFingerPreset(rig.leftHand, spec.mainFingers, 1.0);
-    applyBlendedHandFingerPresets(rig.rightHand, 'bow_ready_right', spec.auxFingers, drawBlend);
+      // 1-pass zero-allocation finger-hook residual lock onto exact live bowstring nock
+      if (offHandWeight >= 0.95 && rig.rightHand.middle.b2 && rig.rightHand.middle.b3) {
+        actor.rightHandBone.updateMatrixWorld(true);
+        _vTmpA.setFromMatrixPosition(rig.rightHand.middle.b2.matrixWorld);
+        _vTmpB.setFromMatrixPosition(rig.rightHand.middle.b3.matrixWorld);
+        _vTmpA.add(_vTmpB).multiplyScalar(0.5);
+        _vTmpC.subVectors(_auxTargetW, _vTmpA);
+        const errSq = _vTmpC.lengthSq();
+        if (errSq > 0.000004 && errSq < 0.0049) {
+          _wristTargetW.add(_vTmpC);
+          clampTargetToArmReach(_rShoulderW, _wristTargetW, safeRightArmReach);
+          solveTwoBoneIK(
+            actor.rightArmBone,
+            actor.rightForeArmBone,
+            actor.rightHandBone,
+            _wristTargetW,
+            _poleW,
+            offHandWeight,
+            -0.48,
+            0
+          );
+          setHandWorldBasis(actor.rightHandBone, _palmFwdW, _palmOutW, offHandWeight);
+        }
+      }
+    }
     return true;
   }
 
@@ -1445,7 +1589,7 @@ export function solveFullWeaponPoseAndGrips(
 
   // Subtle anatomical LeftShoulder clavicle protraction on long guns (brings left arm smoothly forward to foregrip/forend!)
   if (spec.mode === 'rifle_2h') {
-    applyActorDeltaRot(actor.root, actor.leftShoulderBone, 0, -0.18 * readyFactor, 0);
+    applyActorDeltaRot(actor.root, actor.leftShoulderBone, 0, -0.22 * readyFactor, 0);
   }
 
   actor.root.updateMatrixWorld(true);
@@ -1462,8 +1606,9 @@ export function solveFullWeaponPoseAndGrips(
   // Clean single-applied pitch (no double aimPitch!) matching camera elevation + recoil climb + low-ready sprint carry
   const sprintPitchDown = sprintCarry * 0.28;
   const sprintYawAcross = sprintCarry * 0.38;
+  const readyCantYaw = spec.mode === 'rifle_2h' ? 0.14 * (1 - adsFactor) * (1 - sprintCarry) : 0;
   const totalPitch = THREE.MathUtils.clamp(-safePitch * 0.72 - wKickPitch + sprintPitchDown, -0.58, 0.62);
-  const firearmYaw = spec.mode === 'rifle_2h' ? sprintYawAcross : sprintYawAcross * 0.5;
+  const firearmYaw = (spec.mode === 'rifle_2h' ? sprintYawAcross : sprintYawAcross * 0.5) + readyCantYaw;
   const firearmRoll = sprintCarry * -0.18;
 
   _euler.set(totalPitch, firearmYaw, firearmRoll, 'YXZ');
@@ -1481,8 +1626,8 @@ export function solveFullWeaponPoseAndGrips(
 
   if (spec.mode === 'pistol_2h') {
     // Two-Hand Isosceles Combat Pistol (Clara): centered on torso midline, ready at upper chest & raising to eye-line on ADS!
-    const minArmLen = Math.min(leftArmLen, rightArmLen);
-    const armExt = minArmLen * (THREE.MathUtils.lerp(0.80, 0.86, readyFactor) + 0.04 * adsFactor);
+    const minSafeArmLen = Math.min(safeLeftArmReach, safeRightArmReach);
+    const armExt = minSafeArmLen * (THREE.MathUtils.lerp(0.82, 0.88, readyFactor) + 0.04 * adsFactor);
     const pistolReadyY = _midShoulderW.y + spec.pocketUp;
     const pistolAdsY = Math.min(pistolReadyY + spec.adsRaiseY, _headW.y - 0.105);
     const pistolY = THREE.MathUtils.lerp(pistolReadyY, pistolAdsY, adsFactor) - sprintCarry * 0.14;
@@ -1495,13 +1640,13 @@ export function solveFullWeaponPoseAndGrips(
     // Shoulder-Fired Rifle / Shotgun / SMG (Marcus, Elena, Talia, Jax):
     // Anchor buttpad directly from LIVE right shoulder pocket (tracks torso blading depth accurately!)
     _vTmpA
-      .lerpVectors(_rShoulderW, _midShoulderW, 0.22 + 0.14 * adsFactor)
+      .lerpVectors(_rShoulderW, _midShoulderW, 0.28 + 0.12 * adsFactor)
       .addScaledVector(_leftW, armorSideClear + spec.adsCenterShift * adsFactor)
       .addScaledVector(_fwdW, spec.pocketFwd + armorFwdClear + recoilBack + sprintCarry * 0.04);
     _vTmpA.y =
       THREE.MathUtils.lerp(
         _rShoulderW.y + spec.pocketUp,
-        Math.min(_rShoulderW.y + spec.pocketUp + spec.adsRaiseY, _headW.y - 0.16),
+        Math.min(_rShoulderW.y + spec.pocketUp + spec.adsRaiseY, _headW.y - 0.13),
         adsFactor
       ) -
       sprintCarry * 0.09;
@@ -1513,17 +1658,17 @@ export function solveFullWeaponPoseAndGrips(
       .addScaledVector(_wpnUpW, -spec.buttpadLocalY);
   }
 
-  // Ensure the auxiliary hand can comfortably reach auxGripLocal without over-stretching short arms!
+  // Ensure the auxiliary hand can comfortably reach auxGripLocal without over-stretching OR unseating buttpad!
   if (offHandWeight > 0.02) {
     _auxTargetW
       .set(spec.auxGripLocal[0], spec.auxGripLocal[1], spec.auxGripLocal[2])
       .applyQuaternion(_wpnQ)
       .add(_wpnOriginW);
     const dLeft = _lShoulderW.distanceTo(_auxTargetW);
-    const maxComfortReach = leftArmLen * 0.935 + leftPalmLen * 0.45;
+    const maxComfortReach = safeLeftArmReach + leftPalmLen * 0.45;
     if (dLeft > maxComfortReach) {
-      // Gently pull weapon back along aim axis just enough so left elbow retains a crisp natural bend!
-      const pullBack = Math.min(0.11, dLeft - maxComfortReach);
+      // Allow only gentle vest-pad compression (<= 2.2cm) so buttpad stays flush in shoulder pocket
+      const pullBack = Math.min(0.022, dLeft - maxComfortReach);
       _wpnOriginW.addScaledVector(_wpnFwdW, -pullBack);
     }
   }
@@ -1547,6 +1692,7 @@ export function solveFullWeaponPoseAndGrips(
     .copy(_targetGripW)
     .addScaledVector(_palmFwdW, -rightPalmLen * spec.mainHand.palmFwdRatio)
     .addScaledVector(_palmOutW, -spec.mainHand.palmThickness);
+  clampTargetToArmReach(_rShoulderW, _wristTargetW, safeRightArmReach);
 
   // Main trigger elbow pole: tucked cleanly DOWN & OUT-RIGHT (never flared awkwardly upward!)
   _poleW
@@ -1601,6 +1747,7 @@ export function solveFullWeaponPoseAndGrips(
       .copy(_auxTargetW)
       .addScaledVector(_palmFwdW, -leftPalmLen * spec.auxHand.palmFwdRatio)
       .addScaledVector(_palmOutW, -spec.auxHand.palmThickness);
+    clampTargetToArmReach(_lShoulderW, _wristTargetW, safeLeftArmReach);
 
     // Support elbow pole: natural DOWN & OUT-LEFT (never pointing straight into camera lens!)
     _poleW
@@ -1622,8 +1769,18 @@ export function solveFullWeaponPoseAndGrips(
     setHandWorldBasis(actor.leftHandBone, _palmFwdW, _palmOutW, offHandWeight);
   }
 
-  // 3g. Apply ALL 30 articulated finger bones (15 Main Hand + 15 Auxiliary Hand)!
+  // 3g. Apply ALL 30 articulated finger bones (15 Main Hand + 15 Auxiliary Hand) + live trigger curl/discipline!
   applyHandFingerPreset(rig.rightHand, spec.mainFingers, 1.0);
+  if (loco?.isReloading || sprintCarry >= 0.25 || holsterBlend > 0.04) {
+    // Trigger discipline: straighten right Index1-3 cleanly along receiver/frame outside trigger guard
+    applyChainCurl(rig.rightHand.index, 4, 5, 2, 1.0);
+  } else if (loco?.isFiring) {
+    // Crisp trigger pull onto trigger shoe on live fire
+    const idx1 = spec.mode === 'pistol_2h' ? 40 : 44;
+    const idx2 = spec.mode === 'pistol_2h' ? 62 : 68;
+    const idx3 = spec.mode === 'pistol_2h' ? 40 : 44;
+    applyChainCurl(rig.rightHand.index, idx1, idx2, idx3, 1.0);
+  }
   if (offHandWeight > 0.02) {
     applyHandFingerPreset(rig.leftHand, spec.auxFingers, offHandWeight);
   }

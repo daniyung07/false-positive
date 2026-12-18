@@ -833,8 +833,9 @@ export class QuarantineAtmosphere {
       this.importedSkylineMeshes.push(im);
     }
 
-    // Hide legacy procedural box skyline once real ruined buildings are mounted!
+    // Hide legacy procedural box skyline AND its red aviation beacons once real ruined buildings are mounted!
     this.skylineMesh.visible = false;
+    this.beaconsMesh.visible = false;
   }
 
   /** Returns the mounted 360-degree instanced skyline meshes for per-instance camera frustum culling. */
@@ -859,8 +860,10 @@ export class QuarantineAtmosphere {
         }
       }
       this.skylineMesh.visible = false;
+      this.beaconsMesh.visible = false;
     } else {
       this.skylineMesh.visible = visible;
+      this.beaconsMesh.visible = visible;
     }
   }
 

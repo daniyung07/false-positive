@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import type { PhysicsWorld } from '../engine/PhysicsWorld';
 import { Spring3D } from '../animation/SecondarySpringSolver';
 
+// Module-level zero-allocation scratch vectors for FPP Procedural Wall Avoidance
+const _fppWallProbeOrigin = new THREE.Vector3();
+const _fppWallProbeDir = new THREE.Vector3();
+
 export type CameraModeId = 'tps' | 'fps';
 export type CameraStance = 'stand' | 'crouch' | 'slide' | 'roll' | 'prone';
 
@@ -79,6 +83,7 @@ export class CameraController {
   private _appliedCoverPeek = 0;
   private _rollPhase = 0;
   private _heavySmashRollTimer = 0;
+  private _fppWallAvoidBlend = 0;
 
   // Critically-damped follow pivot (smooths ramps, curbs, crouch/slide/prone transitions & jump landings!)
   private readonly _followPos = new THREE.Vector3();
@@ -303,11 +308,13 @@ export class CameraController {
     this._appliedCoverPeek = 0;
     this._rollPhase = 0;
     this._heavySmashRollTimer = 0;
+    this._fppWallAvoidBlend = 0;
     this._smoothedPivotH = 1.62;
     this._smoothedEyeH = 1.66;
     this.currentTpsDist = 3.5;
     this.currentTpsShoulder = 0.62;
     this._cameraToTargetDist = 3.5;
+    this.fpsViewmodelAnchor.scale.setScalar(1);
     this.snapFollowPosition(pos);
   }
 
@@ -318,6 +325,7 @@ export class CameraController {
     this.showcaseMode = active;
     if (active) {
       this.fpsViewmodelAnchor.visible = false;
+      this.fpsViewmodelAnchor.scale.setScalar(1);
       this._adsScopeIntensity = 0;
     } else {
       this.fpsViewmodelAnchor.visible = this.mode === 'fps' && !this.externalCameraActive;
@@ -335,6 +343,7 @@ export class CameraController {
     if (active) {
       this.activeCamera = this.perspCamera;
       this.fpsViewmodelAnchor.visible = false;
+      this.fpsViewmodelAnchor.scale.setScalar(1);
       this._adsScopeIntensity = 0;
       if (Math.abs(this.perspCamera.near - 0.15) > 0.001) {
         this.perspCamera.near = 0.15;
@@ -352,12 +361,15 @@ export class CameraController {
     this.activeCamera = this.perspCamera;
     if (this.externalCameraActive) {
       this.fpsViewmodelAnchor.visible = false;
+      this.fpsViewmodelAnchor.scale.setScalar(1);
       this._adsScopeIntensity = 0;
       return;
     }
     if (resolved === 'tps') {
       this.perspCamera.fov = 58;
       this.perspCamera.near = 0.15;
+      this._fppWallAvoidBlend = 0;
+      this.fpsViewmodelAnchor.scale.setScalar(1);
     } else {
       this.perspCamera.fov = 75;
       // 0.08m near plane (+ 320m far) gives 2.4x better depth-buffer precision while clearing all FPP viewmodels!
@@ -925,10 +937,32 @@ export class CameraController {
 
       this._lookTarget.copy(this.perspCamera.position).addScaledVector(this._fwd, 30);
       this.perspCamera.lookAt(this._lookTarget);
-      const fpsTotalRoll = this._cameraRoll + this.recoilRoll + shakeRoll * 0.65;
+      // Keep FPP locomotion camera roll near 0 deg (motion-sickness law) while preserving recoil & impact shake
+      const fpsTotalRoll = this._cameraRoll * 0.08 + this.recoilRoll + shakeRoll * 0.65;
       if (Math.abs(fpsTotalRoll) > 0.0004) {
         this.perspCamera.rotation.z += fpsTotalRoll;
       }
+
+      // FPP Procedural Wall Avoidance: short 0.85m forward BVH probe retracts & cants barrel upward near walls (0 alloc)
+      _fppWallProbeOrigin.copy(this.perspCamera.position);
+      _fppWallProbeDir.copy(this._fwd);
+      const wallHitDist = physics ? physics.raycastStatic(_fppWallProbeOrigin, _fppWallProbeDir, 0.85) : 0.85;
+      const targetWallAvoid = wallHitDist < 0.85 ? THREE.MathUtils.clamp((0.85 - wallHitDist) / 0.50, 0, 1) : 0;
+      const avoidRate = targetWallAvoid > this._fppWallAvoidBlend ? 16 : 10;
+      const avoidAlpha = safeDt > 0 ? 1 - Math.exp(-avoidRate * safeDt) : 1;
+      this._fppWallAvoidBlend += (targetWallAvoid - this._fppWallAvoidBlend) * avoidAlpha;
+      if (this._fppWallAvoidBlend < 0.002 && targetWallAvoid === 0) this._fppWallAvoidBlend = 0;
+
+      // Single-pass inverse-FOV scale compensation (0 extra DC): cancels projection 1/tan(fov/2) distortion
+      // while scaling anchor X/Y identically so sightLocalPos remains locked at exact NDC (0.000, 0.000)
+      const tanHalfBase = Math.tan((75 * Math.PI) / 360);
+      const tanHalfCur = Math.tan((THREE.MathUtils.clamp(this.perspCamera.fov, 18, 86) * Math.PI) / 360);
+      const vmFovScale = THREE.MathUtils.clamp(tanHalfCur / tanHalfBase, 0.72, 1.35);
+
+      const wallAvoid = this._fppWallAvoidBlend;
+      const wallRetractZ = wallAvoid * THREE.MathUtils.lerp(0.18, 0.10, adsEased);
+      const wallCantPitch = wallAvoid * 0.52 * (1 - 0.35 * adsEased);
+      const wallTuckX = -0.032 * wallAvoid * (1 - adsEased);
 
       // Pixel-perfect ADS weapon alignment with smoothstep curve & quadratic hip recoil damping
       const hipWeight = (1 - this._adsLerp) * (1 - this._adsLerp);
@@ -939,15 +973,16 @@ export class CameraController {
       const adsY = this.fpsAdsOffset.y;
       const adsZ = this.fpsAdsOffset.z + this.recoilPitch * 0.06;
 
+      this.fpsViewmodelAnchor.scale.setScalar(vmFovScale);
       this.fpsViewmodelAnchor.position.set(
-        THREE.MathUtils.lerp(hipX, adsX, adsEased),
-        THREE.MathUtils.lerp(hipY, adsY, adsEased),
-        THREE.MathUtils.lerp(hipZ, adsZ, adsEased)
+        (THREE.MathUtils.lerp(hipX, adsX, adsEased) + wallTuckX) * vmFovScale,
+        THREE.MathUtils.lerp(hipY, adsY, adsEased) * vmFovScale,
+        THREE.MathUtils.lerp(hipZ, adsZ, adsEased) + wallRetractZ
       );
       this.fpsViewmodelAnchor.rotation.set(
-        this.recoilPitch * 0.34 * hipWeight,
+        this.recoilPitch * 0.34 * hipWeight + wallCantPitch,
         Math.PI,
-        (this._cameraRoll * 0.45 + this.recoilRoll * 0.6) * hipWeight
+        (this._cameraRoll * 0.45 + this.recoilRoll * 0.6) * hipWeight + 0.14 * wallAvoid
       );
     }
   }

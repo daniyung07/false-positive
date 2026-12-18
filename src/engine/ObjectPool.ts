@@ -127,37 +127,126 @@ export interface ProximityTrapOptions {
 }
 
 function createAcidPoolTexture(): THREE.CanvasTexture {
+  const S = 256;
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
+  c.width = S;
+  c.height = S;
   const ctx = c.getContext('2d')!;
-  ctx.clearRect(0, 0, 128, 128);
+  const img = ctx.createImageData(S, S);
+  const data = img.data;
 
-  const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 58);
-  g.addColorStop(0.0, 'rgba(16, 36, 10, 0.88)');
-  g.addColorStop(0.45, 'rgba(30, 68, 16, 0.78)');
-  g.addColorStop(0.74, 'rgba(66, 130, 24, 0.56)');
-  g.addColorStop(0.92, 'rgba(40, 82, 16, 0.16)');
-  g.addColorStop(1.0, 'rgba(20, 40, 10, 0.0)');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(64, 64, 58, 0, Math.PI * 2);
-  ctx.fill();
+  // Deterministic 2D smooth value noise + FBM for jagged organic splash margins & churning bile core
+  const hash2 = (ix: number, iy: number): number => {
+    const n = Math.sin(ix * 127.1 + iy * 311.7 + 73.9) * 43758.5453;
+    return n - Math.floor(n);
+  };
+  const noise2 = (x: number, y: number): number => {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const fx = x - ix;
+    const fy = y - iy;
+    const ux = fx * fx * (3 - 2 * fx);
+    const uy = fy * fy * (3 - 2 * fy);
+    const a = hash2(ix, iy);
+    const b = hash2(ix + 1, iy);
+    const d = hash2(ix, iy + 1);
+    const e = hash2(ix + 1, iy + 1);
+    return a + (b - a) * ux + ((d + (e - d) * ux) - (a + (b - a) * ux)) * uy;
+  };
+  const fbm = (x: number, y: number): number =>
+    noise2(x, y) * 0.58 + noise2(x * 2.17 + 4.3, y * 2.17 - 2.9) * 0.28 + noise2(x * 4.5 - 1.4, y * 4.5 + 3.1) * 0.14;
 
-  for (let i = 0; i < 14; i++) {
-    const ang = i * 2.39996;
-    const rad = 12 + (i % 4) * 10;
-    const bx = 64 + Math.cos(ang) * rad;
-    const by = 64 + Math.sin(ang) * rad;
-    const br = 2.0 + (i % 3) * 1.4;
-    ctx.fillStyle = 'rgba(120, 188, 52, 0.28)';
-    ctx.beginPath();
-    ctx.arc(bx, by, br, 0, Math.PI * 2);
-    ctx.fill();
+  // Satellite organic corrosive splatter droplets around main irregular splash boundary
+  const droplets: Array<[number, number, number]> = [
+    [0.64, 0.26, 0.11],
+    [-0.68, 0.20, 0.12],
+    [0.24, -0.68, 0.10],
+    [-0.36, -0.62, 0.13],
+    [0.52, -0.48, 0.085],
+    [-0.54, 0.52, 0.095],
+    [0.34, 0.64, 0.09],
+    [-0.12, 0.74, 0.075],
+    [0.74, -0.14, 0.07],
+    [-0.74, -0.24, 0.075]
+  ];
+
+  for (let py = 0; py < S; py++) {
+    const v = (py / (S - 1)) * 2 - 1;
+    for (let px = 0; px < S; px++) {
+      const u = (px / (S - 1)) * 2 - 1;
+      const r = Math.hypot(u, v);
+      const ang = Math.atan2(v, u);
+
+      // Irregular splattered splash silhouette with elongated tendrils (strictly inside unit quad)
+      const nEdge = fbm(u * 3.1 + 6.2, v * 3.1 - 3.8) - 0.5;
+      const boundary =
+        0.60 +
+        0.13 * Math.sin(ang * 2 + 0.5) +
+        0.095 * Math.cos(ang * 3 - 1.1) +
+        0.068 * Math.sin(ang * 5 + 2.2) +
+        0.042 * Math.cos(ang * 7 - 0.7) +
+        nEdge * 0.26;
+
+      let edge = 1.0 - r / Math.max(0.24, boundary);
+
+      // Merge organic satellite splatter droplets around outer rim
+      for (let d = 0; d < droplets.length; d++) {
+        const [du, dv, dr] = droplets[d];
+        const dist = Math.hypot(u - du, v - dv);
+        const dEdge = 1.0 - dist / (dr * (0.85 + 0.3 * hash2(d * 3 + 1, 7)));
+        if (dEdge > edge) edge = dEdge * 0.72;
+      }
+
+      const o = (py * S + px) * 4;
+      if (edge <= 0.0 || r > 0.96) {
+        data[o] = 0;
+        data[o + 1] = 0;
+        data[o + 2] = 0;
+        data[o + 3] = 0;
+        continue;
+      }
+
+      // Quad edge safety fade to prevent any hard clip
+      const quadFade = 1.0 - THREE.MathUtils.smoothstep(r, 0.86, 0.96);
+      const stainMask = THREE.MathUtils.smoothstep(edge, 0.0, 0.24) * quadFade;
+      const sludgeCore = THREE.MathUtils.smoothstep(edge, 0.16, 0.54);
+      const deepCore = THREE.MathUtils.smoothstep(edge, 0.34, 0.78);
+
+      const internal = fbm(u * 5.6 + 11.4, v * 5.6 - 7.2);
+      const vein = THREE.MathUtils.smoothstep(internal, 0.52, 0.82) * sludgeCore;
+      const foamNoise = noise2(u * 18.0 + 2.1, v * 18.0 - 4.7);
+      const blisterRim =
+        THREE.MathUtils.smoothstep(foamNoise, 0.76, 0.86) *
+        (1.0 - THREE.MathUtils.smoothstep(foamNoise, 0.88, 0.96)) *
+        sludgeCore;
+
+      // Zone 1: dark charred-asphalt outer stain (#111510 -> #1b2416)
+      // Zone 2: deep corrosive dark-olive wet core (#2b4a1e = 43,74,30)
+      // Zone 3: subtle toxic emerald wet veins (#4a7c24 = 74,124,36) — ZERO bright pastel neon!
+      let cr = 15 + sludgeCore * 24 + deepCore * 6 + vein * 28 + blisterRim * 18;
+      let cg = 18 + sludgeCore * 48 + deepCore * 14 + vein * 44 + blisterRim * 24;
+      let cb = 12 + sludgeCore * 15 + deepCore * 4 + vein * 9 + blisterRim * 8;
+
+      // Darken scorched inner rim crevices slightly for wet corroded depth
+      const charRim = stainMask * (1.0 - sludgeCore);
+      cr = cr * (1.0 - charRim * 0.28);
+      cg = cg * (1.0 - charRim * 0.25);
+      cb = cb * (1.0 - charRim * 0.28);
+
+      data[o] = Math.max(0, Math.min(255, Math.round(cr)));
+      data[o + 1] = Math.max(0, Math.min(255, Math.round(cg)));
+      data[o + 2] = Math.max(0, Math.min(255, Math.round(cb)));
+      data[o + 3] = Math.max(
+        0,
+        Math.min(255, Math.round(stainMask * (0.64 + sludgeCore * 0.30) * 255))
+      );
+    }
   }
 
+  ctx.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -354,9 +443,9 @@ function createContactShadowTexture(): THREE.CanvasTexture {
   ctx.clearRect(0, 0, 64, 64);
 
   const g = ctx.createRadialGradient(32, 32, 3, 32, 32, 30);
-  g.addColorStop(0.0, 'rgba(6, 9, 14, 0.58)');
-  g.addColorStop(0.45, 'rgba(6, 9, 14, 0.36)');
-  g.addColorStop(0.76, 'rgba(6, 9, 14, 0.12)');
+  g.addColorStop(0.0, 'rgba(6, 9, 14, 0.72)');
+  g.addColorStop(0.45, 'rgba(6, 9, 14, 0.44)');
+  g.addColorStop(0.76, 'rgba(6, 9, 14, 0.14)');
   g.addColorStop(1.0, 'rgba(6, 9, 14, 0.0)');
   ctx.fillStyle = g;
   ctx.beginPath();
@@ -731,18 +820,20 @@ export class VFXPool {
       this.decalMesh.setMatrixAt(i, this._zeroMatrix);
     }
 
-    // 6. Organic Bubbling Corrosive Acid Pools (12 instances)
-    const acidGeom = new THREE.PlaneGeometry(2.2, 2.2);
+    // 6. Realistic Corrosive Bio-Acid Pools (12 instances; dark charred stain + wet toxic olive-emerald core)
+    const acidGeom = new THREE.PlaneGeometry(2.45, 2.45);
     acidGeom.rotateX(-Math.PI / 2);
     const acidTex = createAcidPoolTexture();
     this.ownedTextures.push(acidTex);
     const acidMat = new THREE.MeshStandardMaterial({
       map: acidTex,
-      emissive: 0x3b7a16,
+      color: 0xd4ded0,
+      emissive: 0x3a641b,
       emissiveMap: acidTex,
-      emissiveIntensity: 0.85,
-      roughness: 0.16,
-      metalness: 0.1,
+      emissiveIntensity: 0.28,
+      roughness: 0.18,
+      metalness: 0.08,
+      envMapIntensity: 0.85,
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
@@ -841,10 +932,10 @@ export class VFXPool {
       this.chemCloudMesh.setColorAt(i, this._tmpColor.setHex(0x2ec4b6));
     }
 
-    // 10. Bio-Spitter Parabolic Glowing Acid Spit Projectiles (16 instances)
+    // 10. Bio-Spitter Parabolic Acid Spit Projectiles (16 instances)
     const spitGeom = new THREE.IcosahedronGeometry(0.16, 1);
     const spitMat = new THREE.MeshBasicMaterial({
-      color: 0x86ff2e
+      color: 0x56a022
     });
     this.spitMesh = this.registerInstancedPool(spitGeom, spitMat, 16);
     for (let i = 0; i < 16; i++) {
@@ -1357,7 +1448,7 @@ export class VFXPool {
     target.active = true;
     target.life = duration;
     target.maxLife = duration;
-    target.pos.set(x, this.getGroundY(x, z) + 0.05, z);
+    target.pos.set(x, this.getGroundY(x, z) + 0.024, z);
     target.radius = radius;
     this.acidMesh.visible = true;
   }
@@ -2174,10 +2265,12 @@ export class VFXPool {
         continue;
       }
       acidActive++;
+      const age = p.maxLife - p.life;
+      const splashIn = Math.min(1, 0.35 + (age / 0.24) * 0.65);
       const fade = Math.min(1, p.life / 1.0);
-      const r = p.radius * (0.92 + 0.08 * Math.sin(this.simTime * 4.5 + i)) * fade;
+      const r = p.radius * splashIn * (0.97 + 0.03 * Math.sin(this.simTime * 3.4 + i * 1.7)) * fade;
       this._dummy.position.copy(p.pos);
-      this._dummy.rotation.set(0, this.simTime * 0.25 + i, 0);
+      this._dummy.rotation.set(0, i * 1.93 + 0.35, 0);
       this._dummy.scale.set(r, 1, r);
       this._dummy.updateMatrix();
       this.acidMesh.setMatrixAt(i, this._dummy.matrix);

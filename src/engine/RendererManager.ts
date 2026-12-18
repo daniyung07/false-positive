@@ -44,18 +44,18 @@ const ATMOSPHERE_LIGHTING = {
   night: {
     bgHex: 0x0e1622,
     fogHex: 0x162232,
-    fogDensity: 0.0080,
+    fogDensity: 0.0076,
     sunColor: 0x9ac0ee,
-    sunIntensity: 1.55,
-    sunIntensityFastRec: 1.55,
-    hemiSky: 0x6082aa,
-    hemiGround: 0x2c384a,
-    hemiIntensity: 0.56,
-    hemiIntensityFastRec: 0.60,
-    bounceColor: 0x5676a0,
-    bounceIntensity: 0.22,
-    exposure: 1.06,
-    envIntensity: 0.30
+    sunIntensity: 1.75,
+    sunIntensityFastRec: 1.75,
+    hemiSky: 0x6c8eb8,
+    hemiGround: 0x364458,
+    hemiIntensity: 0.72,
+    hemiIntensityFastRec: 0.76,
+    bounceColor: 0x5c7ea8,
+    bounceIntensity: 0.26,
+    exposure: 1.12,
+    envIntensity: 0.42
   },
   nvg: {
     fogHex: 0x0a2e14,
@@ -122,17 +122,16 @@ export class RendererManager {
     triangles: 0,
     backend: 'WebGPU',
     effectiveDpr: 1,
-    presetId: 'balanced',
+    presetId: 'uhd',
     dynamicScale: 1,
     shadowsEnabled: true,
     isMobileDevice: false
   };
 
-  constructor(container: HTMLElement, initialPreset?: ThermalPresetId) {
+  constructor(container: HTMLElement, initialPreset?: ThermalPresetId | string) {
     this.container = container;
     this.isMobileDevice = detectMobileDevice();
-    const resolvedPreset: ThermalPresetId = initialPreset ?? 'balanced';
-    this.preset = getThermalPreset(resolvedPreset);
+    this.preset = getThermalPreset(initialPreset ?? 'uhd');
 
     // Precompute orthonormal light-space basis for exact shadow texel snapping (zero per-frame allocs)
     this._lightFwd.copy(this._sunOffset).normalize();
@@ -166,7 +165,7 @@ export class RendererManager {
     this.scene.add(this.bounceFill);
 
     // Thermal Guardrail #4: At most ONE shadow-casting DirectionalLight with tight frustum tracking player.
-    // On mobile GPUs, cap shadow map to 1024px over a tight 30m player-focused frustum (~5.8cm/texel, matching
+    // On mobile GPUs, cap shadow map to 1024px over a tight 32m player-focused frustum (~6.2cm/texel, matching
     // desktop 2048px/46m crispness near the player while fitting in mobile L2 cache at 4x lower shadow fillrate!).
     const effShadowSize = this.resolveShadowMapSize(this.preset);
     const effShadowDist = this.resolveShadowDistance(this.preset);
@@ -175,7 +174,7 @@ export class RendererManager {
       ATMOSPHERE_LIGHTING.day.sunIntensity
     );
     this.sunLight.position.copy(this._sunOffset);
-    this.sunLight.castShadow = this.preset.shadowsEnabled;
+    this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(effShadowSize, effShadowSize);
     this.sunLight.shadow.camera.near = 6;
     this.sunLight.shadow.camera.far = 140;
@@ -262,7 +261,7 @@ export class RendererManager {
         alpha: false,
         depth: true,
         stencil: false,
-        precision: this.isMobileDevice ? 'mediump' : 'highp',
+        precision: 'highp',
         powerPreference: this.preset.powerPreference
       });
       glRenderer.setOpaqueSort((a, b) => {
@@ -284,10 +283,10 @@ export class RendererManager {
       this.renderer.info.autoReset = false;
     }
 
-    // Preserve FULL PBR & ACES Filmic tone mapping; toggle shadow pass cleanly from active thermal preset
-    this.renderer.shadowMap.enabled = this.preset.shadowsEnabled;
+    // Always-on UHD PBR, ACES Filmic tone mapping & crisp shadows (never disabled by any preset)
+    this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = hdCapture ? THREE.BasicShadowMap : THREE.PCFShadowMap;
-    if (this.isMobileDevice && !this.isWebGPURenderer && this.preset.shadowsEnabled) {
+    if (this.isMobileDevice && !this.isWebGPURenderer) {
       const sm = this.renderer.shadowMap as { autoUpdate?: boolean; needsUpdate?: boolean };
       if (typeof sm.autoUpdate === 'boolean') sm.autoUpdate = false;
       if (typeof sm.needsUpdate === 'boolean') sm.needsUpdate = true;
@@ -414,6 +413,50 @@ export class RendererManager {
         hdr.dispose();
         return;
       }
+
+      // Clamp extreme HDRI fireflies (e.g. storm_night_1k.hdr 15,488-nit streetlamp spikes) BEFORE PMREM
+      // convolution so HalfFloatType cubemaps never overflow to Inf/NaN on mobile Adreno/Mali GPUs, and
+      // cool-balance night HDRI sodium spikes into realistic moonlight-slate tactical reflections.
+      const imgData = hdr.image?.data as Float32Array | Uint16Array | undefined;
+      if (imgData && imgData.length >= 4) {
+        const isHalf = hdr.type === THREE.HalfFloatType || imgData instanceof Uint16Array;
+        const maxLum = nightMode ? 4.5 : 10.0;
+        const rScale = nightMode ? 0.38 : 1.0;
+        const gScale = nightMode ? 0.64 : 1.0;
+        const bScale = nightMode ? 1.18 : 1.0;
+        if (isHalf) {
+          const u16 = imgData as Uint16Array;
+          for (let i = 0; i < u16.length; i += 4) {
+            let r = THREE.DataUtils.fromHalfFloat(u16[i]);
+            let g = THREE.DataUtils.fromHalfFloat(u16[i + 1]);
+            let b = THREE.DataUtils.fromHalfFloat(u16[i + 2]);
+            if (!Number.isFinite(r) || r < 0) r = 0;
+            if (!Number.isFinite(g) || g < 0) g = 0;
+            if (!Number.isFinite(b) || b < 0) b = 0;
+            r = Math.min(maxLum, r * rScale);
+            g = Math.min(maxLum, g * gScale);
+            b = Math.min(maxLum, b * bScale);
+            u16[i] = THREE.DataUtils.toHalfFloat(r);
+            u16[i + 1] = THREE.DataUtils.toHalfFloat(g);
+            u16[i + 2] = THREE.DataUtils.toHalfFloat(b);
+          }
+        } else {
+          const f32 = imgData as Float32Array;
+          for (let i = 0; i < f32.length; i += 4) {
+            let r = f32[i];
+            let g = f32[i + 1];
+            let b = f32[i + 2];
+            if (!Number.isFinite(r) || r < 0) r = 0;
+            if (!Number.isFinite(g) || g < 0) g = 0;
+            if (!Number.isFinite(b) || b < 0) b = 0;
+            f32[i] = Math.min(maxLum, r * rScale);
+            f32[i + 1] = Math.min(maxLum, g * gScale);
+            f32[i + 2] = Math.min(maxLum, b * bScale);
+          }
+        }
+        hdr.needsUpdate = true;
+      }
+
       hdr.mapping = THREE.EquirectangularReflectionMapping;
 
       this.disposeEnvironmentTextures();
@@ -451,28 +494,32 @@ export class RendererManager {
     return this.nvgMode;
   }
 
-  public setPreset(id: ThermalPresetId): void {
-    this.preset = getThermalPreset(id);
+  public setPreset(id?: ThermalPresetId | string): void {
+    const prevFpsCap = this.preset?.fpsCap;
+    const uhdPreset = getThermalPreset(id);
+    this.preset =
+      prevFpsCap === 45 || prevFpsCap === 60
+        ? { ...uhdPreset, shadowsEnabled: true, fpsCap: prevFpsCap, targetFps: prevFpsCap }
+        : { ...uhdPreset, shadowsEnabled: true };
     this.dynamicScale = 1.0;
     this.dynScaleTimer = 0;
     this.applyPixelRatio();
 
-    // Toggle shadow pass completely off in Ultra-Lite Mobile mode (~45% less mobile GPU work!)
-    this.sunLight.castShadow = this.preset.shadowsEnabled;
+    // Always-on UHD shadows (never disabled by any preset!) while preserving mobile static shadow caching
+    this.sunLight.castShadow = true;
     if (this.renderer) {
-      this.renderer.shadowMap.enabled = this.preset.shadowsEnabled;
+      this.renderer.shadowMap.enabled = true;
       const sm = this.renderer.shadowMap as { autoUpdate?: boolean; needsUpdate?: boolean };
       if (typeof sm.autoUpdate === 'boolean') {
-        sm.autoUpdate = this.preset.shadowsEnabled && !(this.isMobileDevice && !this.isWebGPURenderer);
+        sm.autoUpdate = !(this.isMobileDevice && !this.isWebGPURenderer);
       }
       if (typeof sm.needsUpdate === 'boolean') {
-        sm.needsUpdate = this.preset.shadowsEnabled;
+        sm.needsUpdate = true;
       }
     }
     this.lastShadowTargetX = Number.NaN;
     this.lastShadowTargetZ = Number.NaN;
 
-    // Update shadow map budget & free shadow RT VRAM immediately when disabled or resized
     const shadowSize = this.resolveShadowMapSize(this.preset);
     this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
     const d = this.resolveShadowDistance(this.preset);
@@ -739,10 +786,9 @@ export class RendererManager {
 
   private applyPixelRatio(): void {
     if (!this.renderer) return;
-    const presetDprCap =
-      this.isMobileDevice && this.preset.id === 'balanced'
-        ? Math.min(1.25, this.preset.maxDpr)
-        : this.preset.maxDpr;
+    const presetDprCap = this.isMobileDevice
+      ? Math.min(1.25, this.preset.maxDpr)
+      : this.preset.maxDpr;
     const base = Math.min(window.devicePixelRatio || 1, presetDprCap);
     const minEffectiveDpr = Math.max(0.5, base * this.preset.minDynamicScale);
     const targetDpr = this.fastRecActive ? 0.9 : Math.max(minEffectiveDpr, base * this.dynamicScale);
@@ -766,7 +812,7 @@ export class RendererManager {
     s.effectiveDpr = Math.round(this.renderer.getPixelRatio() * 100) * 0.01;
     s.presetId = this.preset.id;
     s.dynamicScale = Math.round(this.dynamicScale * 100) * 0.01;
-    s.shadowsEnabled = this.preset.shadowsEnabled;
+    s.shadowsEnabled = true;
     s.isMobileDevice = this.isMobileDevice;
     return s;
   }

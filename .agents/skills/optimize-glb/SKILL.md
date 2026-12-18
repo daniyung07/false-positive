@@ -1,23 +1,21 @@
 ---
 name: optimize-glb
-description: Compress raw GLB/FBX-exported 3D models with Meshopt and KTX2 (ETC1S albedo + UASTC normal/ORM) to meet FALSE POSITIVE VRAM and polygon budgets.
+description: Compress and validate raw GLB/Blender-exported 3D models and animation bundles using @gltf-transform/core (Meshopt + WebP + Quantization, optional KTX2) for FALSE POSITIVE Always-On UHD VRAM, draw-call, and contact-accuracy budgets.
 ---
 
-# Optimize GLB Pipeline
+# Optimize GLB Pipeline (Always-On UHD)
 
-1. Ensure `gltf-transform` and `ktx` (KTX-Software v4.4.0+) are installed on `PATH`.
-2. For playable survivors and zombies (15k-35k tris, 1K textures):
-```bash
-gltf-transform optimize raw_actor.glb opt_actor.glb \
-  --compress meshopt --meshopt-level high \
-  --texture-compress ktx2 --texture-size 1024 \
-  --resample true --prune true --weld true --join true
-```
-3. For heavy environment props like Sector 7 freight railcars (target ~11.5k tris):
-```bash
-gltf-transform optimize raw_railcar.glb opt_railcar.glb \
-  --simplify true --simplify-ratio 0.03 \
-  --compress meshopt --meshopt-level high \
-  --texture-compress ktx2 --texture-size 1024
-```
-4. Verify draw calls (`<= 100` active scene) and texture VRAM (`<= 200 MB` Balanced / `<= 100 MB` Cool).
+1. **Toolchain:** Use our verified `@gltf-transform/core` + `sharp` Node pipeline (`optimize_game_glbs.mjs`) for `EXT_meshopt_compression` + `EXT_texture_webp` + `KHR_mesh_quantization`. Only add KTX2 (`--texture-compress ktx2`) when `ktx`/`toktx` (KTX-Software v4.4.0+) is verified on `PATH`.
+2. **Always-On UHD Budgets (Zero `Cool`/`Lite` Downgrades):**
+   - **Playable heroes (`15k–35k` tris):** `1024px` albedo + `512px` normal/ORM WebP, target `<= 650–680 KB` per hero GLB.
+   - **Foreground weapons & vehicles (`2k–12k` tris):** `1024px` WebP PBR, 1 merged mesh (`1` DC) or minimal 3-bone articulated weapon rig (`gun_root`, `slide`/`bolt`, `mag`).
+   - **Heavy environment props (e.g., Sector 7 railcars ~11.5k tris):** simplify + Meshopt high + `1024px` WebP.
+   - **Active scene budget:** `<= 100` draw calls per frame (aim `<= 95`), `<= 200 MB` active texture VRAM.
+3. **Lossless Animation & Normal-Map Laws:**
+   - **OpenGL (`+Y`) Normals Only:** Blender and Three.js both expect OpenGL `+Y` tangent-space normals. Flip the green channel (`255 - G`) if adapting DirectX (`-Y`) UE5 asset packs.
+   - **Zero Grip-Drift Curve Simplification:** When exporting or optimizing animated character/weapon GLBs (`anims_aaa_v2.glb`), set `export_frame_step=1`, `export_force_sampling=True`, and **disable destructive curve simplification (`simplify=0.0` / skip aggressive animation resampling on grip & weapon bone tracks)** so `0.0 mm` hand-to-weapon contact never slips.
+4. **Post-Export Hygiene Checklist:**
+   - Verify explicit `pbrMetallicRoughness.baseColorFactor`, `metallicFactor`, and `roughnessFactor` on every material (never leave unset `[1,1,1,1]` on vertex-colored Blender exports).
+   - Never apply blanket `use_smooth=True` + `EDGE_SPLIT` over imported glTF custom split normals.
+   - Never snap 2D Nano Banana ortho images onto curved 3D foreground GLBs (strictly follow `.agents/skills/film-matte-backdrops/SKILL.md`).
+   - In Three.js, wrap quantized GLB clones in a parent `THREE.Group` before positioning (protects dequantization node translations), clone rigged actors via `SkeletonUtils.clone()`, and inspect every hero GLB in Blender **Solid + X-Ray Octahedral Viewport** before shipping.

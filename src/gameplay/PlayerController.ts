@@ -19,6 +19,7 @@ import type {
 import { FootPhaseTracker } from '../animation/FootPhaseTracker';
 import { LocomotionKinematics } from '../animation/LocomotionKinematics';
 import { Spring3D } from '../animation/SecondarySpringSolver';
+import { getReloadCheckpoints, type ReloadCheckpointFractions } from '../animation/WeaponGripSolver';
 import type { AudioManager, FootstepSurface } from '../engine/AudioManager';
 import type { VFXPool } from '../engine/ObjectPool';
 import type {
@@ -61,6 +62,8 @@ export interface WeaponRuntimeState {
   id: WeaponId;
   mag: number;
   reserve: number;
+  /** Battlefield-style sectioned reload checkpoint (`0=NONE, 1=MAG_OUT, 2=MAG_IN, 3=BOLT_RACK`) */
+  reloadStage?: 0 | 1 | 2 | 3;
 }
 
 export interface DamageMarker {
@@ -149,6 +152,8 @@ export class PlayerController {
   public weapons: [WeaponRuntimeState, WeaponRuntimeState];
   public activeSlot: 0 | 1 = 0;
   public reloadTimer = 0;
+  /** Battlefield-style sectioned reload stage (`0=NONE, 1=MAG_OUT, 2=MAG_IN, 3=BOLT_RACK`) */
+  public reloadStage: 0 | 1 | 2 | 3 = 0;
   public fireCooldown = 0;
   public meleeCooldown = 0;
 
@@ -283,7 +288,14 @@ export class PlayerController {
     proneCrawlPhase: 0,
     healProgress: 0,
     isMeleeWeapon: false,
-    isAiming: false
+    isAiming: false,
+    isReloading: false,
+    isFiring: false
+  };
+  private readonly _reloadCheckpointsScratch: ReloadCheckpointFractions = {
+    magOut: 0.32,
+    magIn: 0.68,
+    boltRack: 0.90
   };
   private readonly _vaultInfo: VaultCheckResult = {
     vaulting: false,
@@ -812,7 +824,7 @@ export class PlayerController {
     if (!this.alive) return;
     this.isHolstered = !this.isHolstered;
     if (this.isHolstered) {
-      this.reloadTimer = 0;
+      this.saveAndCancelReload();
       this.cancelBowDrawForInterrupt();
       this.pendingMeleeImpact = false;
       this.onStatusToast?.('WEAPON STOWED · +22% SPEED');
@@ -820,6 +832,68 @@ export class PlayerController {
       this.onStatusToast?.('WEAPON DRAWN');
     }
     this.audio.playHolster(this.isHolstered);
+  }
+
+  /**
+   * Cancels an active reload while persisting the highest reached Battlefield-style reload checkpoint
+   * (`0 = NONE`, `1 = MAG_OUT`, `2 = MAG_IN`, `3 = BOLT_RACK`) on the active weapon slot.
+   */
+  private saveAndCancelReload(): void {
+    if (this.reloadTimer <= 0) return;
+    const wState = this.currentWeaponState;
+    const wSpec = this.currentWeaponSpec;
+    if (!wSpec.isMelee && wSpec.id !== 'compound_bow' && wSpec.reloadTime > 0.01) {
+      const cp = getReloadCheckpoints(this._reloadCheckpointsScratch);
+      const progress = THREE.MathUtils.clamp(1 - this.reloadTimer / wSpec.reloadTime, 0, 1);
+      const prevStage = wState.reloadStage ?? this.reloadStage;
+      let nextStage: 0 | 1 | 2 | 3 = prevStage;
+      if (progress >= cp.boltRack && nextStage < 3) {
+        nextStage = 3;
+      } else if (progress >= cp.magIn && nextStage < 2) {
+        nextStage = 2;
+      } else if (progress >= cp.magOut && nextStage < 1) {
+        nextStage = 1;
+      }
+      wState.reloadStage = nextStage;
+      this.reloadStage = nextStage;
+    } else {
+      wState.reloadStage = 0;
+      this.reloadStage = 0;
+    }
+    this.reloadTimer = 0;
+  }
+
+  /**
+   * Starts a reload or resumes cleanly from the weapon's last completed Battlefield-style checkpoint (`MAG_OUT` / `MAG_IN` / `BOLT_RACK`).
+   */
+  private startOrResumeReload(wState: WeaponRuntimeState, wSpec: WeaponSpec, reloadRate: number): void {
+    const cp = getReloadCheckpoints(this._reloadCheckpointsScratch);
+    const savedStage: 0 | 1 | 2 | 3 =
+      wSpec.isMelee || wSpec.id === 'compound_bow' ? 0 : (wState.reloadStage ?? 0);
+
+    let startFrac = 0;
+    let activeStage: 0 | 1 | 2 | 3 = 0;
+    if (savedStage >= 3) {
+      startFrac = cp.boltRack;
+      activeStage = 3;
+      this.onStatusToast?.('RELOAD RESUMED — BOLT RACK');
+    } else if (savedStage === 2) {
+      startFrac = cp.magIn;
+      activeStage = 2;
+      this.onStatusToast?.('RELOAD RESUMED — BOLT RACK');
+    } else if (savedStage === 1) {
+      startFrac = cp.magOut;
+      activeStage = 1;
+      this.onStatusToast?.('RELOAD RESUMED — MAG INSERT');
+    }
+
+    this.reloadStage = activeStage;
+    wState.reloadStage = activeStage;
+    const remaining = Math.max(0.08, wSpec.reloadTime * (1 - startFrac));
+    this.reloadTimer = remaining;
+    this.pendingRecoilPitch = 0;
+    this.resetBowDrawState();
+    this.audio.playReload(remaining / Math.max(0.5, reloadRate));
   }
 
   /**
@@ -863,7 +937,8 @@ export class PlayerController {
     return {
       id,
       mag: this.getEffectiveMagSize(spec),
-      reserve: this.getEffectiveMaxReserve(spec)
+      reserve: this.getEffectiveMaxReserve(spec),
+      reloadStage: 0
     };
   }
 
@@ -893,12 +968,14 @@ export class PlayerController {
       }
       return;
     }
+    this.saveAndCancelReload();
     this.activeSlot = slot;
+    this.reloadStage = this.currentWeaponState.reloadStage ?? 0;
+    this.fireCooldown = Math.max(0, this.fireCooldown);
     if (this.isHolstered) {
       this.isHolstered = false;
       this.audio.playHolster(false);
     }
-    this.reloadTimer = 0;
     this.pendingMeleeImpact = false;
     if (this.healTimer > 0 && !this.healCommitted) {
       this.healTimer = 0;
@@ -1267,6 +1344,7 @@ export class PlayerController {
     this.deathAnimPlayed = false;
     this.currentAnim = 'idle';
     this.reloadTimer = 0;
+    this.reloadStage = 0;
     this.fireCooldown = 0;
     this.meleeCooldown = 0;
     this.meleeAnimTimer = 0;
@@ -1338,6 +1416,7 @@ export class PlayerController {
       const spec = WEAPONS[w.id];
       w.mag = this.getEffectiveMagSize(spec);
       w.reserve = this.getEffectiveMaxReserve(spec);
+      w.reloadStage = 0;
     }
 
     if (spawnPos) {
@@ -1800,7 +1879,18 @@ export class PlayerController {
     }
 
     // Decay transient feedback, power-up & combat callout timers
-    this.fireCooldown = Math.max(0, this.fireCooldown - dt);
+    // Scheduled full-auto fire-rate clock carries negative remainder (clamped at -0.5 * shotInterval)
+    // so 30-45 FPS frame drops maintain exact weapon RPM without burst spirals on tab resume.
+    const activeFireSpec = this.currentWeaponSpec;
+    const activeShotInterval = 60 / Math.max(1, activeFireSpec.fireRateRpm * this.getOverclockRpmMult());
+    const rawFiringEarly = Boolean(st.firing || st.firePressed);
+    this.fireCooldown -= dt;
+    if (!activeFireSpec.automatic || !rawFiringEarly || this.reloadTimer > 0 || this.isHolstered) {
+      if (this.fireCooldown < 0) this.fireCooldown = 0;
+    } else {
+      const minCarry = -activeShotInterval * 0.5;
+      if (this.fireCooldown < minCarry) this.fireCooldown = minCarry;
+    }
     this.meleeCooldown = Math.max(0, this.meleeCooldown - dt);
     this.meleeAnimTimer = Math.max(0, this.meleeAnimTimer - dt);
     if (this.meleeAnimTimer <= 0) {
@@ -1905,7 +1995,7 @@ export class PlayerController {
       this.healTimer = this.healDuration;
       this.healCommitted = false;
       this.slideTimer = 0;
-      this.reloadTimer = 0;
+      this.saveAndCancelReload();
       this.cancelBowDrawForInterrupt();
       if (this.grenadeAimKind !== null) {
         this.grenadeAimKind = null;
@@ -2187,7 +2277,7 @@ export class PlayerController {
         this.dodgeRollCooldown = 0.72;
         this.slideTimer = 0;
         this.proneActive = false;
-        this.reloadTimer = 0;
+        this.saveAndCancelReload();
         this.pendingMeleeImpact = false;
         this.cancelBowDrawForInterrupt();
         if (this.grenadeAimKind !== null) {
@@ -2739,15 +2829,35 @@ export class PlayerController {
     if (this.catalystTriageTimer > 0) reloadRate *= 1.35;
     if (this.overdriveTimer > 0) reloadRate *= 1.45;
     if (wSpec.isMelee || this.healTimer > 0 || this.isHolstered) {
-      this.reloadTimer = 0;
+      this.saveAndCancelReload();
     } else if (this.reloadTimer > 0) {
       this.reloadTimer -= dt * reloadRate;
+      if (!wSpec.isMelee && wSpec.id !== 'compound_bow' && wSpec.reloadTime > 0.01) {
+        const cp = getReloadCheckpoints(this._reloadCheckpointsScratch);
+        const progress = THREE.MathUtils.clamp(1 - this.reloadTimer / wSpec.reloadTime, 0, 1);
+        if (progress >= cp.boltRack) {
+          this.reloadStage = 3;
+          wState.reloadStage = 3;
+        } else if (progress >= cp.magIn) {
+          if (this.reloadStage < 2) {
+            this.reloadStage = 2;
+            wState.reloadStage = 2;
+          }
+        } else if (progress >= cp.magOut) {
+          if (this.reloadStage < 1) {
+            this.reloadStage = 1;
+            wState.reloadStage = 1;
+          }
+        }
+      }
       if (this.reloadTimer <= 0) {
         const needed = Math.max(0, effectiveMagSize - wState.mag);
         const load = Math.min(needed, wState.reserve);
         wState.mag += load;
         wState.reserve -= load;
         this.reloadTimer = 0;
+        this.reloadStage = 0;
+        wState.reloadStage = 0;
       }
       if (wSpec.id === 'compound_bow') {
         this.resetBowDrawState();
@@ -2760,10 +2870,7 @@ export class PlayerController {
       wState.mag < effectiveMagSize &&
       wState.reserve > 0
     ) {
-      this.reloadTimer = wSpec.reloadTime;
-      this.pendingRecoilPitch = 0;
-      this.resetBowDrawState();
-      this.audio.playReload(wSpec.reloadTime / Math.max(0.5, reloadRate));
+      this.startOrResumeReload(wState, wSpec, reloadRate);
     }
 
     input.adsFrictionActive = false;
@@ -2785,9 +2892,7 @@ export class PlayerController {
           if (wState.mag > 0) {
             this.fireWeapon(wState, wSpec, effectiveAds, physics, input, currentArena, 0);
           } else if (wState.reserve > 0) {
-            this.reloadTimer = wSpec.reloadTime;
-            this.pendingRecoilPitch = 0;
-            this.audio.playReload(wSpec.reloadTime / Math.max(0.5, reloadRate));
+            this.startOrResumeReload(wState, wSpec, reloadRate);
           }
         }
       }
@@ -3036,6 +3141,16 @@ export class PlayerController {
         this._locoPose.bowDrawWeight = bowDrawW;
         this._locoPose.holsterBlend = this.holsterBlend;
         this._locoPose.grenadeThrowProgress = activeGrenadeProgress;
+        this._locoPose.isReloading = this.reloadTimer > 0 && !wSpec.isMelee;
+        this._locoPose.isFiring =
+          !holsterBlocksWeapon &&
+          !wSpec.isMelee &&
+          this.reloadTimer <= 0 &&
+          this.healTimer <= 0 &&
+          this.dodgeRollTimer <= 0 &&
+          !this.isThrowingGrenade() &&
+          (this.lastFireActionTimer > 0.08 ||
+            (rawFiring && wState.mag > 0 && wSpec.id !== 'compound_bow'));
 
         this.assets.applyTacticalAimPose(
           this.rigged,
@@ -3200,7 +3315,7 @@ export class PlayerController {
         if (this.fragCount > 0) {
           this.grenadeAimKind = 'frag';
           this.grenadeCookTimer = 0;
-          this.reloadTimer = 0;
+          this.saveAndCancelReload();
           this.cancelBowDrawForInterrupt();
           this.audio.playGrenadePin();
         } else if (this.grenadeEmptyToastCooldown <= 0) {
@@ -3211,7 +3326,7 @@ export class PlayerController {
         if (this.smokeCount > 0) {
           this.grenadeAimKind = 'smoke';
           this.grenadeCookTimer = 0;
-          this.reloadTimer = 0;
+          this.saveAndCancelReload();
           this.cancelBowDrawForInterrupt();
           this.audio.playGrenadePin();
         } else if (this.grenadeEmptyToastCooldown <= 0) {
@@ -3292,7 +3407,7 @@ export class PlayerController {
       if (this.smokeCount <= 0) return;
       this.smokeCount--;
     }
-    this.reloadTimer = 0;
+    this.saveAndCancelReload();
     this.cancelBowDrawForInterrupt();
     this.computeGrenadeLaunch(kind, this._grenadeOrigin, this._grenadeVel);
     this.vfx.spawnThrownGrenade(
@@ -3957,7 +4072,14 @@ export class PlayerController {
     bowCharge = 0
   ): void {
     wState.mag--;
-    this.fireCooldown = 60 / (wSpec.fireRateRpm * this.getOverclockRpmMult());
+    wState.reloadStage = 0;
+    this.reloadStage = 0;
+    const shotInterval = 60 / Math.max(1, wSpec.fireRateRpm * this.getOverclockRpmMult());
+    if (wSpec.automatic) {
+      this.fireCooldown = Math.max(-shotInterval * 0.5, this.fireCooldown) + shotInterval;
+    } else {
+      this.fireCooldown = shotInterval;
+    }
     this.lastFireActionTimer = 0.22;
 
     // Emit realistic weapon acoustic signature (Bow 6m, Suppressed Pistol 10m, Vector 24m, Rifle 55m, Shotgun 62m)

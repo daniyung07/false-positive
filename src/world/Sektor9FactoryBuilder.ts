@@ -6,13 +6,19 @@ import type { PhysicsWorld, StaticBoxCollider } from '../engine/PhysicsWorld';
 import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/TSLOcclusion';
 import { createArenaPBRMaterial } from './ArenaMaterials';
 import {
+  buildBeveledSlabPart,
   buildChemicalVatParts,
   buildColdVaultSafeGeometry,
   buildDetailedUH60Helicopter,
+  buildDrainageGrateParts,
   buildFramedMilitaryCrateGeometry,
   buildIndustrialTurbineParts,
   buildJerseyBarrierGeometry,
+  buildParkingWheelStopPart,
   buildRibbedSteelDrumGeometry,
+  buildRubbleBermParts,
+  buildSafetyBollardParts,
+  buildThresholdPlateParts,
   createOrganicPuddleTexture,
   createPuddleRippleNormalTexture,
   extractCachedPropMesh
@@ -165,6 +171,33 @@ function makeDiagonalStrut(
   _sScale.set(1, 1, 1);
   _sMat.compose(_sPos, _sQuat, _sScale);
   g.applyMatrix4(_sMat);
+  return g;
+}
+
+/**
+ * Builds a safety yellow-black hazard curb strip with world-scaled UVs along its major axis
+ * (matches the 3.4m jersey-barrier hazard stripe density with zero diagonal stretching!).
+ */
+function makeHazardCurbStrip(
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number
+): THREE.BufferGeometry {
+  const alongZ = d > w;
+  const span = alongZ ? d : w;
+  const width = alongZ ? w : d;
+  const g = new THREE.BoxGeometry(span, h, width);
+  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+  const uScale = Math.max(0.25, span / 3.4);
+  for (let i = 0; i < uv.count; i++) {
+    uv.setX(i, uv.getX(i) * uScale);
+  }
+  uv.needsUpdate = true;
+  if (alongZ) g.rotateY(Math.PI * 0.5);
+  g.translate(x, y, z);
   return g;
 }
 
@@ -661,12 +694,27 @@ export function buildSektor9FactoryArena(
 
   const CATWALK_Y = 3.4;
   const RAMP_RUN = 11.0;
+  const DOCK_Y = 0.12;
+  const turbineCenters: Array<[number, number]> = [
+    [-19, -9.5],
+    [9, -9.5],
+    [-19, 9.5],
+    [9, 9.5]
+  ];
+  const vatSpecs: Array<[number, number, number]> = [
+    [-30, -45, 2.3],
+    [-14, -45, 2.3],
+    [2, -45, 2.3],
+    [18, -45, 2.3],
+    [30, -47, 2.2]
+  ];
 
   /**
    * Exact continuous multi-tier walkable heightfield (zero allocations, O(1)):
    * - North Catwalk (`z in [-31.1, -24.9]`): Ramp NW (`x: -37 -> -26`), Deck (`x: -26..22` at 3.4m), Ramp NE (`x: 22 -> 33`).
    * - South Catwalk (`z in [24.9, 31.1]`): Ramp SW (`x: -37 -> -26`), Deck (`x: -26..22` at 3.4m), Ramp SE (`x: 22 -> 33`).
-   * - East Crane Yard Helipad (`22m x 22m` centered at `(53, 0)`): `0.35m`.
+   * - East Crane Yard Helipad (`22m x 22m` centered at `(53, 0)`): `0.35m` + West sloped ramp (`x: 40.4 -> 42.0`).
+   * - Foundry turbine/vat safety curb pads & East/West loading-dock concrete aprons (`0.12m`).
    */
   const getGroundHeight = (x: number, z: number): number => {
     // North Catwalk (z = -28): flat deck (±3.1m) vs ramp corridor between guardrails (±2.52m)
@@ -687,6 +735,38 @@ export function buildSektor9FactoryArena(
     }
     if (Math.abs(x - 53) <= 11.1 && Math.abs(z) <= 11.1) {
       return 0.35;
+    }
+    // Helipad West sloped concrete access ramp (x: 40.4 -> 42.0, z in [-3.2..+3.2])
+    if (x >= 40.4 && x < 42.0 && Math.abs(z) <= 3.25) {
+      return ((x - 40.4) / 1.6) * 0.35;
+    }
+    // West Loading Bay concrete dock curb apron (x in [-68.8..-66.2], z in [-24..24]) + central sloped ramp
+    if (x >= -68.85 && x <= -65.15 && Math.abs(z) <= 24.05) {
+      if (x <= -66.18) return DOCK_Y;
+      if (Math.abs(z) <= 5.05) return ((-65.18 - x) / 1.0) * DOCK_Y;
+      if (x <= -66.02) return ((-66.02 - x) / 0.16) * DOCK_Y;
+    }
+    // East Crane Yard loading-dock concrete aprons flanking East facade piers (x in [36.6..39.3])
+    if (x >= 36.55 && x <= 39.32) {
+      const az = Math.abs(z);
+      if ((az >= 7.0 && az <= 15.0) || (az >= 38.0 && az <= 52.0)) {
+        return x <= 39.12 ? DOCK_Y : ((39.32 - x) / 0.2) * DOCK_Y;
+      }
+    }
+    // Central Turbine concrete drip-basin & safety curb aprons (12.4m x 5.2m, h = 0.12m)
+    for (let i = 0; i < turbineCenters.length; i++) {
+      const [tx, tz] = turbineCenters[i];
+      if (Math.abs(x - tx) <= 6.22 && Math.abs(z - tz) <= 2.62) {
+        return DOCK_Y;
+      }
+    }
+    // North Chemical Vat concrete containment bund pads ((vr*2.6) square, h = 0.12m)
+    for (let i = 0; i < vatSpecs.length; i++) {
+      const [vx, vz, vr] = vatSpecs[i];
+      const half = vr * 1.32;
+      if (Math.abs(x - vx) <= half && Math.abs(z - vz) <= half) {
+        return DOCK_Y;
+      }
     }
     return 0;
   };
@@ -984,7 +1064,7 @@ export function buildSektor9FactoryArena(
   // 1. FLOORS: Foundry Concrete Hall (1 DC) + East Crane Yard Asphalt (1 DC)
   // Butt cleanly at EXACT x = +36.0 with ZERO coplanar overlap (eliminates 21.2% FPP Z-fighting)!
   // =========================================================================
-  const foundryFloorGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(107, 112)));
+  const foundryFloorGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(107, 112, 20, 20)));
   foundryFloorGeom.rotateX(-Math.PI / 2);
   foundryFloorGeom.translate(-17.5, 0, 0); // Exact x ∈ [-71.0, +36.0]
   const foundryFloorMesh = new THREE.Mesh(foundryFloorGeom, factoryFloorMat);
@@ -995,7 +1075,7 @@ export function buildSektor9FactoryArena(
   physics.registerBVHMesh(foundryFloorMesh);
   navMeshes.push(foundryFloorMesh);
 
-  const yardFloorGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(35, 112)));
+  const yardFloorGeom = trackGeom(ensureUV1(new THREE.PlaneGeometry(35, 112, 8, 20)));
   yardFloorGeom.rotateX(-Math.PI / 2);
   yardFloorGeom.translate(53.5, 0, 0); // Exact x ∈ [+36.0, +71.0]
   const yardFloorMesh = new THREE.Mesh(yardFloorGeom, craneYardMat);
@@ -1018,6 +1098,7 @@ export function buildSektor9FactoryArena(
   const steelParts: THREE.BufferGeometry[] = [];
   const craneParts: THREE.BufferGeometry[] = [];
   const chemSpillParts: THREE.BufferGeometry[] = [];
+  const hazardCurbParts: THREE.BufferGeometry[] = [];
 
   // =========================================================================
   // 2. PERIMETER CONTAINMENT WALLS (140m x 110m)
@@ -1274,17 +1355,25 @@ export function buildSektor9FactoryArena(
   navMeshes.push(catwalkDeckMesh);
 
   // =========================================================================
-  // 5. CENTRAL TURBINE MACHINERY HALL (4 Massive Rusted Turbines + Overhead Yellow Gantry Crane)
+  // 5. CENTRAL TURBINE MACHINERY HALL (4 Massive Rusted Turbines + Safety Curb Pads + Floor Grating Trenches)
   // =========================================================================
-  const turbineCenters: Array<[number, number]> = [
-    [-19, -9.5],
-    [9, -9.5],
-    [-19, 9.5],
-    [9, 9.5]
-  ];
   for (const [tx, tz] of turbineCenters) {
-    // Reinforced concrete generator pedestal
-    concreteParts.push(makePositionedBox(11.2, 1.1, 4.1, tx, 0.55, tz));
+    // Wider beveled concrete drip-basin safety plinth apron (12.4m x 0.12m x 5.2m) + main generator pedestal
+    concreteParts.push(
+      buildBeveledSlabPart(12.4, DOCK_Y + 0.02, 5.2, tx, DOCK_Y * 0.5 - 0.01, tz, 0.024, 0, 0.34),
+      makePositionedBox(11.2, 1.1, 4.1, tx, 0.55, tz)
+    );
+    // Yellow-black safety hazard curb border strips framing all 4 sides of the turbine plinth (non-overlapping corners!)
+    hazardCurbParts.push(
+      makeHazardCurbStrip(12.44, 0.132, 0.22, tx, 0.066, tz - 2.52),
+      makeHazardCurbStrip(12.44, 0.132, 0.22, tx, 0.066, tz + 2.52),
+      makeHazardCurbStrip(0.22, 0.132, 4.82, tx - 6.11, 0.066, tz),
+      makeHazardCurbStrip(0.22, 0.132, 4.82, tx + 6.11, 0.066, tz)
+    );
+    // 4 heavy steel corner machinery bumper posts anchored on the turbine curb apron
+    for (const [ox, oz] of [[-5.92, -2.32], [5.92, -2.32], [-5.92, 2.32], [5.92, 2.32]]) {
+      steelParts.push(makePositionedCylinder(0.08, 0.09, 0.72, 8, tx + ox, DOCK_Y + 0.36, tz + oz));
+    }
     // Massive horizontal 24-seg rusted cylindrical turbine casing + stator cooling rings + flanged manifolds
     buildIndustrialTurbineParts(tx, tz, rustParts, steelParts);
     registerStaticCollider({ cx: tx, cy: 2.1, cz: tz, hx: 5.65, hy: 2.1, hz: 2.1 }, 'railcar');
@@ -1298,6 +1387,32 @@ export function buildSektor9FactoryArena(
       { position: new THREE.Vector3(tx + 2.2, 0, tz + 2.95), normal: new THREE.Vector3(0, 0, 1), isWaistHigh: false }
     );
   }
+
+  // Recessed Cast-Iron Steel Floor Grating Trench Channels spanning the Smelting Hall Floor (merged into steelParts -> 0 extra DC!)
+  // 1. Central E-W main foundry coolant/utility trench along z = 0.0 (segmented cleanly around jersey barriers!)
+  for (const [tx, tlen] of [[-35.9, 6.2], [-20.6, 16.4], [-4.0, 7.2], [12.3, 15.8], [29.4, 11.2]]) {
+    buildDrainageGrateParts(tx, 0, 0, tlen, 1.12, 'x', steelParts);
+  }
+  // 2. North & South turbine service grating channels along z = -16.5 & z = +16.5 (clears barriers at (-6,-18) & (6,18))
+  buildDrainageGrateParts(-20.75, 0, -16.5, 24.5, 0.84, 'x', steelParts);
+  buildDrainageGrateParts(10.5, 0, -16.5, 27.4, 0.84, 'x', steelParts);
+  buildDrainageGrateParts(-14.9, 0, 16.5, 36.2, 0.84, 'x', steelParts);
+  buildDrainageGrateParts(16.35, 0, 16.5, 15.7, 0.84, 'x', steelParts);
+  // 3. Three Transverse N-S cross-trenches (x = -34, -5 beneath overhead crane, +25; strictly non-overlapping at z=0 & ±16.5!)
+  for (const cx of [-34.0, -5.0, 25.0]) {
+    buildDrainageGrateParts(cx, 0, -8.3, 14.8, 0.78, 'z', steelParts);
+    buildDrainageGrateParts(cx, 0, 8.3, 14.8, 0.78, 'z', steelParts);
+  }
+  // 4. North Chemical Vat Wing drainage trench along z = -35.8 (clears drums & crates!)
+  for (const [vx, vlen] of [[-28.25, 11.4], [-14.75, 5.4], [0.75, 17.4], [21.75, 14.4]]) {
+    buildDrainageGrateParts(vx, 0, -35.8, vlen, 0.72, 'x', steelParts);
+  }
+  // 5. West Loading Bay shutter doorway threshold plates & drainage trench
+  buildThresholdPlateParts(-42.0, 0, -11.0, 9.6, 1.15, 'z', steelParts);
+  buildThresholdPlateParts(-42.0, 0, 0.0, 4.8, 1.15, 'z', steelParts);
+  buildThresholdPlateParts(-42.0, 0, 11.0, 9.6, 1.15, 'z', steelParts);
+  buildDrainageGrateParts(-43.6, 0, -11.0, 8.6, 0.56, 'z', steelParts);
+  buildDrainageGrateParts(-43.6, 0, 11.0, 8.6, 0.56, 'z', steelParts);
 
   // Iconic Overhead Yellow Steel Gantry Crane Bridge spanning North-South across Central Hall (y = 8.4m)
   craneParts.push(
@@ -1335,15 +1450,20 @@ export function buildSektor9FactoryArena(
   // =========================================================================
   // 6. NORTH CHEMICAL VAT WING (Red Zone) & SOUTH SECURITY LOADING CONTROL (Yellow Zone)
   // =========================================================================
-  const vatSpecs: Array<[number, number, number]> = [
-    [-30, -45, 2.3],
-    [-14, -45, 2.3],
-    [2, -45, 2.3],
-    [18, -45, 2.3],
-    [30, -47, 2.2]
-  ];
   for (const [vx, vz, vr] of vatSpecs) {
-    concreteParts.push(makePositionedBox(vr * 2.1, 0.55, vr * 2.1, vx, 0.275, vz));
+    const bundSize = vr * 2.62;
+    const bundHalf = bundSize * 0.5;
+    // Wider beveled concrete spill-containment bund pad + main vat plinth + yellow-black safety curb border
+    concreteParts.push(
+      buildBeveledSlabPart(bundSize, DOCK_Y + 0.02, bundSize, vx, DOCK_Y * 0.5 - 0.01, vz, 0.024, 0, 0.34),
+      makePositionedBox(vr * 2.1, 0.55, vr * 2.1, vx, 0.275, vz)
+    );
+    hazardCurbParts.push(
+      makeHazardCurbStrip(bundSize + 0.04, 0.132, 0.20, vx, 0.066, vz - bundHalf + 0.08),
+      makeHazardCurbStrip(bundSize + 0.04, 0.132, 0.20, vx, 0.066, vz + bundHalf - 0.08),
+      makeHazardCurbStrip(0.20, 0.132, bundSize - 0.36, vx - bundHalf + 0.08, 0.066, vz),
+      makeHazardCurbStrip(0.20, 0.132, bundSize - 0.36, vx + bundHalf - 0.08, 0.066, vz)
+    );
     buildChemicalVatParts(vx, vz, vr, rustParts, steelParts);
     registerStaticCollider({ cx: vx, cy: 2.8, cz: vz, hx: vr + 0.15, hy: 2.8, hz: vr + 0.15 }, 'building');
     catwalkRailProxyParts.push(makePositionedBox(vr * 2.1, 5.6, vr * 2.1, vx, 2.8, vz));
@@ -1359,13 +1479,13 @@ export function buildSektor9FactoryArena(
 
     // Cover node on South face of each chemical vat
     coverNodes.push({
-      position: new THREE.Vector3(vx, 0, vz + vr + 1.05),
+      position: new THREE.Vector3(vx, getGroundHeight(vx, vz + vr + 1.05), vz + vr + 1.05),
       normal: new THREE.Vector3(0, 0, 1),
       isWaistHigh: false
     });
   }
 
-  // Organic Feathered Glowing Chemical Spills in North Vat Wing (1 DC, polygonOffset, ZERO sharp oval edges!)
+  // Organic Feathered Dark Corrosive Chemical Spills in North Vat Wing (1 DC, polygonOffset, realistic wet sludge!)
   const spillCoords: Array<[number, number, number, number]> = [
     [-22, -41, 3.6, 2.4], [-6, -40, 4.2, 2.6], [10, -41, 3.8, 2.3], [24, -43, 3.4, 2.2]
   ];
@@ -1383,12 +1503,12 @@ export function buildSektor9FactoryArena(
       map: chemSpillTex,
       normalMap: puddleRippleNor,
       normalScale: new THREE.Vector2(0.22, 0.22),
-      color: 0xe6f2e8,
-      emissive: 0x24a83a,
+      color: 0xbcd0bc,
+      emissive: 0x265e1a,
       emissiveMap: chemSpillTex,
-      emissiveIntensity: 0.65,
-      roughness: 0.16,
-      metalness: 0.04,
+      emissiveIntensity: 0.34,
+      roughness: 0.18,
+      metalness: 0.06,
       transparent: true,
       opacity: 0.86,
       depthWrite: false,
@@ -1519,9 +1639,51 @@ export function buildSektor9FactoryArena(
   }
 
   // =========================================================================
-  // 7. EAST CRANE YARD STORM HELIPAD (1024x1024 Wet Puddle PBR + H Circle + Hazard Border + Grates + Centered Booth)
+  // 7. EAST CRANE YARD STORM HELIPAD + LOADING DOCK APRONS + DRAINAGE GRATES + SLAG/RUBBLE BERMS
   // =========================================================================
-  concreteParts.push(makePositionedBox(22, 0.33, 22, helipadCenter.x, 0.165, helipadCenter.z));
+  concreteParts.push(
+    makePositionedBox(22, 0.33, 22, helipadCenter.x, 0.165, helipadCenter.z),
+    // West sloped concrete helipad access ramp (x: 40.4 -> 42.0, z in [-3.2..+3.2])
+    makeSlopedRampX(40.4, 0, 42.0, 0.35, 0, 6.4, 0.18)
+  );
+
+  // East Crane Yard concrete loading-dock aprons flanking East Factory brick piers (x in [36.6..39.12], h = 0.12m, 0 extra DC!)
+  const eastDockSpans: Array<[number, number]> = [
+    [-52.0, -38.0],
+    [-15.0, -7.0],
+    [7.0, 15.0],
+    [38.0, 52.0]
+  ];
+  for (const [z0, z1] of eastDockSpans) {
+    const span = z1 - z0;
+    const zMid = (z0 + z1) * 0.5;
+    concreteParts.push(
+      buildBeveledSlabPart(2.52, DOCK_Y + 0.02, span, 37.86, DOCK_Y * 0.5 - 0.01, zMid, 0.024, 0, 0.34),
+      makeSlopedRampX(39.12, DOCK_Y, 39.32, 0, zMid, span, 0.12)
+    );
+    hazardCurbParts.push(makeHazardCurbStrip(0.18, 0.132, span - 0.12, 39.04, 0.066, zMid));
+  }
+  // West Loading Bay concrete dock curb along West shutter wall (x in [-68.8..-66.18], z in [-24..24]) + central sloped ramp
+  concreteParts.push(
+    buildBeveledSlabPart(2.62, DOCK_Y + 0.02, 48.0, -67.49, DOCK_Y * 0.5 - 0.01, 0, 0.024, 0, 0.34),
+    makeSlopedRampX(-66.18, DOCK_Y, -65.18, 0, 0, 10.0, 0.14),
+    makeSlopedRampX(-66.18, DOCK_Y, -66.02, 0, -14.5, 19.0, 0.12),
+    makeSlopedRampX(-66.18, DOCK_Y, -66.02, 0, 14.5, 19.0, 0.12)
+  );
+  hazardCurbParts.push(
+    makeHazardCurbStrip(0.18, 0.132, 18.8, -66.26, 0.066, -14.5),
+    makeHazardCurbStrip(0.18, 0.132, 18.8, -66.26, 0.066, 14.5)
+  );
+
+  // Recessed East Crane Yard stormwater drainage grates around Helipad perimeter & crane apron (0 extra DC!)
+  buildDrainageGrateParts(41.35, 0, -7.2, 6.2, 0.54, 'z', steelParts);
+  buildDrainageGrateParts(41.35, 0, 7.2, 6.2, 0.54, 'z', steelParts);
+  buildDrainageGrateParts(64.65, 0, -5.0, 8.0, 0.54, 'z', steelParts);
+  buildDrainageGrateParts(64.65, 0, 5.0, 8.0, 0.54, 'z', steelParts);
+  buildDrainageGrateParts(48.0, 0, -11.55, 8.4, 0.52, 'x', steelParts);
+  buildDrainageGrateParts(58.0, 0, -11.55, 8.4, 0.52, 'x', steelParts);
+  buildDrainageGrateParts(48.0, 0, 11.55, 8.4, 0.52, 'x', steelParts);
+  buildDrainageGrateParts(58.0, 0, 11.55, 8.4, 0.52, 'x', steelParts);
 
   const helipadTex = createStormHelipadTextures(trackTex);
   const helipadSurfaceMat = trackMat(
@@ -1581,7 +1743,7 @@ export function buildSektor9FactoryArena(
   registerStaticCollider({ cx: 66.85, cy: 0.525, cz: 1.05, hx: 0.16, hy: 0.525, hz: 0.16, isWaistHigh: true });
 
   // =========================================================================
-  // 8. INSTANCED SHIPPING CONTAINERS (4 corrugated ISO containers in Loading Bay & Crane Yard, 1 DC!)
+  // 8. INSTANCED SHIPPING CONTAINERS (4 corrugated ISO containers on beveled concrete pads, 1 DC!)
   // =========================================================================
   const containerSpecs: Array<{ x: number; z: number; ry: number; color: number }> = [
     { x: -54, z: -18, ry: 0.08, color: 0xb06a52 },
@@ -1637,15 +1799,17 @@ export function buildSektor9FactoryArena(
   const dummy = new THREE.Object3D();
   for (let i = 0; i < containerSpecs.length; i++) {
     const c = containerSpecs[i];
-    dummy.position.set(c.x, 0, c.z);
+    // Concrete shipping container footing pad (10.6m x 0.10m x 3.0m) -> 0 extra DC!
+    concreteParts.push(buildBeveledSlabPart(10.6, 0.12, 3.0, c.x, 0.05, c.z, 0.02, c.ry, 0.36));
+    dummy.position.set(c.x, 0.1, c.z);
     dummy.rotation.set(0, c.ry, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     containersInst.setMatrixAt(i, dummy.matrix);
     containersInst.setColorAt(i, _sColor.setHex(c.color));
 
-    registerStaticCollider({ cx: c.x, cy: 1.45, cz: c.z, hx: 5.1, hy: 1.45, hz: 1.35, yaw: c.ry }, 'railcar');
-    catwalkRailProxyParts.push(makePositionedBox(10.2, 2.9, 2.7, c.x, 1.45, c.z, c.ry));
+    registerStaticCollider({ cx: c.x, cy: 1.5, cz: c.z, hx: 5.1, hy: 1.5, hz: 1.35, yaw: c.ry }, 'railcar');
+    catwalkRailProxyParts.push(makePositionedBox(10.2, 3.0, 2.7, c.x, 1.5, c.z, c.ry));
 
     const sinY = Math.sin(c.ry);
     const cosY = Math.cos(c.ry);
@@ -1668,7 +1832,70 @@ export function buildSektor9FactoryArena(
   group.add(containersInst);
 
   // =========================================================================
-  // 9. INSTANCED WAIST-HIGH CONCRETE BARRIERS & MACHINE GUARDS (14 props, 1-2 DC)
+  // 8b. FOUNDRY SAFETY BOLLARDS, CRANE YARD WHEEL-STOPS & PERIMETER SLAG/RUBBLE BERMS (0 EXTRA DC!)
+  // =========================================================================
+  const s9Bollards: Array<[number, number]> = [
+    [-41.2, -5.6], [-41.2, 5.6],
+    [38.6, -7.5], [38.6, 7.5],
+    [38.6, -38.5], [38.6, 38.5],
+    [41.4, -11.4], [41.4, 11.4],
+    [64.6, -11.4], [64.6, 11.4]
+  ];
+  for (const [bx, bz] of s9Bollards) {
+    const by = getGroundHeight(bx, bz);
+    buildSafetyBollardParts(bx, by, bz, 0.96, concreteParts, steelParts);
+    registerStaticCollider({ cx: bx, cy: by + 0.48, cz: bz, hx: 0.18, hy: 0.48, hz: 0.18, isWaistHigh: true });
+    catwalkRailProxyParts.push(makePositionedBox(0.36, 0.96, 0.36, bx, by + 0.48, bz));
+  }
+  // Crane Yard & West Loading Bay concrete truck wheel-stops
+  for (const wx of [44.5, 51.0, 57.5]) {
+    concreteParts.push(
+      buildParkingWheelStopPart(wx, 0, -48.5, 0, 2.1, 0.14),
+      buildParkingWheelStopPart(wx, 0, 48.5, 0, 2.1, 0.14)
+    );
+  }
+  for (const wz of [-12, 0, 12]) {
+    concreteParts.push(buildParkingWheelStopPart(-64.2, 0, wz, Math.PI * 0.5, 2.1, 0.14));
+  }
+
+  // Industrial foundry perimeter concrete rubble & slag berms (merged into concreteParts + steelParts -> 0 extra DC!)
+  const s9SlagBerms: Array<{ x: number; z: number; span: number; depth: number; h: number; yaw: number; seed: number }> = [
+    // North perimeter wall toe (behind Chemical Vats & NE Crane Yard)
+    { x: -54, z: -53.6, span: 6.2, depth: 1.7, h: 0.72, yaw: 0.05, seed: 301 },
+    { x: -22, z: -53.6, span: 5.4, depth: 1.5, h: 0.62, yaw: -0.04, seed: 302 },
+    { x: -6, z: -53.6, span: 5.6, depth: 1.5, h: 0.64, yaw: 0.06, seed: 303 },
+    { x: 10, z: -53.6, span: 5.2, depth: 1.5, h: 0.60, yaw: -0.05, seed: 304 },
+    { x: 46, z: -53.5, span: 5.8, depth: 1.7, h: 0.70, yaw: 0.08, seed: 305 },
+    { x: 62, z: -53.2, span: 4.8, depth: 1.8, h: 0.76, yaw: 0.42, seed: 306 },
+    // South perimeter wall toe
+    { x: -52, z: 53.6, span: 6.0, depth: 1.7, h: 0.70, yaw: -0.05, seed: 307 },
+    { x: -26, z: 53.6, span: 5.4, depth: 1.6, h: 0.65, yaw: 0.04, seed: 308 },
+    { x: 22, z: 53.6, span: 5.6, depth: 1.6, h: 0.68, yaw: -0.04, seed: 309 },
+    { x: 46, z: 53.5, span: 5.8, depth: 1.7, h: 0.70, yaw: 0.06, seed: 310 },
+    { x: 62, z: 53.2, span: 4.8, depth: 1.8, h: 0.75, yaw: -0.38, seed: 311 },
+    // West & East perimeter walls
+    { x: -68.6, z: -38, span: 5.4, depth: 1.5, h: 0.64, yaw: Math.PI * 0.5, seed: 312 },
+    { x: -68.6, z: 38, span: 5.4, depth: 1.5, h: 0.64, yaw: Math.PI * 0.5, seed: 313 },
+    { x: 68.6, z: -40, span: 5.2, depth: 1.5, h: 0.66, yaw: Math.PI * 0.5, seed: 314 },
+    { x: 68.6, z: 34, span: 5.6, depth: 1.6, h: 0.68, yaw: Math.PI * 0.5, seed: 315 }
+  ];
+  for (const sb of s9SlagBerms) {
+    buildRubbleBermParts(sb.x, 0, sb.z, sb.span, sb.depth, sb.h, sb.yaw, sb.seed, concreteParts, steelParts);
+    registerStaticCollider({
+      cx: sb.x,
+      cy: sb.h * 0.45,
+      cz: sb.z,
+      hx: sb.span * 0.46,
+      hy: sb.h * 0.45,
+      hz: sb.depth * 0.46,
+      yaw: sb.yaw,
+      isWaistHigh: true
+    });
+    catwalkRailProxyParts.push(makePositionedBox(sb.span * 0.92, sb.h * 0.9, sb.depth * 0.92, sb.x, sb.h * 0.45, sb.z, sb.yaw));
+  }
+
+  // =========================================================================
+  // 9. INSTANCED WAIST-HIGH CONCRETE BARRIERS & MACHINE GUARDS (20 props + 1-DC Safety Hazard Curbs)
   // =========================================================================
   const barrierSpecs: Array<[number, number, number]> = [
     [-48, -7, 0.14], [-48, 7, -0.14],
@@ -1707,40 +1934,52 @@ export function buildSektor9FactoryArena(
   const stripeGeom = trackGeom(new THREE.BoxGeometry(3.37, 0.16, 0.415));
   const stripeInst = new THREE.InstancedMesh(stripeGeom, stripeMat, barrierSpecs.length);
 
+  // Merge all turbine, chemical vat & loading-dock yellow-black safety curb pads into 1 DC reusing stripeMat!
+  if (hazardCurbParts.length > 0) {
+    const hazardCurbMesh = new THREE.Mesh(
+      trackGeom(mergeAndDispose(hazardCurbParts, { ensureUv1: false })),
+      stripeMat
+    );
+    hazardCurbMesh.receiveShadow = true;
+    hazardCurbMesh.name = 'Sektor9_SafetyHazardCurbs';
+    group.add(hazardCurbMesh);
+  }
+
   for (let i = 0; i < barrierSpecs.length; i++) {
     const [bx, bz, bry] = barrierSpecs[i];
-    dummy.position.set(bx, 0, bz);
+    const baseY = getGroundHeight(bx, bz);
+    dummy.position.set(bx, baseY, bz);
     dummy.rotation.set(0, bry, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     barriersInst.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(bx, 0.96, bz);
+    dummy.position.set(bx, baseY + 0.96, bz);
     dummy.updateMatrix();
     stripeInst.setMatrixAt(i, dummy.matrix);
 
     registerStaticCollider(
-      { cx: bx, cy: 0.56, cz: bz, hx: 1.72, hy: 0.56, hz: 0.44, yaw: bry, isWaistHigh: true },
+      { cx: bx, cy: baseY + 0.56, cz: bz, hx: 1.72, hy: 0.56, hz: 0.44, yaw: bry, isWaistHigh: true },
       'barrier'
     );
-    catwalkRailProxyParts.push(makePositionedBox(3.4, 1.12, 0.84, bx, 0.56, bz, bry));
+    catwalkRailProxyParts.push(makePositionedBox(3.4, 1.12, 0.84, bx, baseY + 0.56, bz, bry));
 
     const sinY = Math.sin(bry);
     const cosY = Math.cos(bry);
     vaultLinks.push({
-      start: [bx - sinY * 1.8, 0.1, bz - cosY * 1.8],
-      end: [bx + sinY * 1.8, 0.1, bz + cosY * 1.8],
+      start: [bx - sinY * 1.8, baseY + 0.1, bz - cosY * 1.8],
+      end: [bx + sinY * 1.8, baseY + 0.1, bz + cosY * 1.8],
       kind: 'vault',
       radius: 1.35
     });
     coverNodes.push(
       {
-        position: new THREE.Vector3(bx + sinY * 1.08, 0, bz + cosY * 1.08),
+        position: new THREE.Vector3(bx + sinY * 1.08, baseY, bz + cosY * 1.08),
         normal: new THREE.Vector3(sinY, 0, cosY),
         isWaistHigh: true
       },
       {
-        position: new THREE.Vector3(bx - sinY * 1.08, 0, bz - cosY * 1.08),
+        position: new THREE.Vector3(bx - sinY * 1.08, baseY, bz - cosY * 1.08),
         normal: new THREE.Vector3(-sinY, 0, -cosY),
         isWaistHigh: true
       }
@@ -1756,7 +1995,7 @@ export function buildSektor9FactoryArena(
     group.add(barriersInst, stripeInst);
   }
 
-  // Register unified baked collision proxy (railings, turbines, vats, containers, barriers -> 0 DC!)
+  // Register unified baked collision proxy (railings, turbines, vats, containers, bollards, slag berms, barriers -> 0 DC!)
   const propsCollisionProxy = new THREE.Mesh(
     mergeAndDispose(catwalkRailProxyParts, { ensureUv1: false, nonIndexed: true })
   );
@@ -2824,7 +3063,7 @@ export function buildSektor9FactoryArena(
     greenBeaconMat.emissive.setHex(0xff3b18);
     greenBeaconMat.emissiveIntensity = extractionActive ? 1.65 + pulse * 1.4 : 1.35 + pulse * 0.75;
     redBeaconMat.emissiveIntensity = 1.1 + Math.abs(Math.sin(elapsed * 4.2)) * 1.9;
-    chemSpillMat.emissiveIntensity = 0.95 + 0.35 * Math.sin(elapsed * 2.4);
+    chemSpillMat.emissiveIntensity = 0.30 + 0.08 * Math.sin(elapsed * 2.4);
 
     const nightScale = isNight ? 1.25 : 0.92;
 

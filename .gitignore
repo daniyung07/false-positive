@@ -16,3 +16,6 @@ android/app/build/
 android/local.properties
 android/app/src/main/assets/www/
 
+# Private local RSI harness & receipts (Option A: stays strictly local)
+.agents/rsi/
+scripts/rsi/
