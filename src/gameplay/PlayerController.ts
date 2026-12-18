@@ -243,6 +243,10 @@ export class PlayerController {
   private readonly _dodgeRollDir = new THREE.Vector3();
   private vaultAnimTimer = 0;
   private readonly _vaultDuration = 0.44;
+  private _vaultDirX = 0;
+  private _vaultDirZ = 1;
+  private _vaultElapsed = 0;
+  private _vaultCooldown = 0;
   private sprintLeanBlend = 0;
   private coverBlend = 0;
   private coverPeekDir = 0;
@@ -1373,6 +1377,10 @@ export class PlayerController {
     this.dodgeRollCooldown = 0;
     this.dodgeRollDirX = 0;
     this.vaultAnimTimer = 0;
+    this._vaultElapsed = 0;
+    this._vaultCooldown = 0;
+    this._vaultDirX = 0;
+    this._vaultDirZ = 1;
     this.sprintLeanBlend = 0;
     this.coverBlend = 0;
     this.coverPeekDir = 0;
@@ -1899,6 +1907,7 @@ export class PlayerController {
     this.perkCooldown = Math.max(0, this.perkCooldown - dt);
     this.vaultTimer = Math.max(0, this.vaultTimer - dt);
     this.vaultAnimTimer = Math.max(0, this.vaultAnimTimer - dt);
+    this._vaultCooldown = Math.max(0, this._vaultCooldown - dt);
     this.dodgeRollCooldown = Math.max(0, this.dodgeRollCooldown - dt);
     this.lastFireActionTimer = Math.max(0, this.lastFireActionTimer - dt);
     if (this.slideTimer <= 0) {
@@ -2386,13 +2395,29 @@ export class PlayerController {
 
     this.cameraCtrl.setSlideState(this.slideTimer > 0, this._slideTiltSign);
 
-    // 6d. Jump-Only Barrier & Elevated Catwalk Railing Vault Initiation (Pose 07 — ZERO sprint-only auto-vaults!)
+    // 6d. Jump-Only Forward-Facing Barrier & Elevated Catwalk Railing Vault Initiation (Pose 07)
+    // CRITICAL: Require active forward alignment (both input AND actual velocity in mid-air!) so jumping
+    // with your BACK to a barrier — even if you release the stick/keys mid-air — NEVER locks into a vault!
     const preGroundY = physics.getGroundHeight(this.position.x, this.position.z);
+    const inputForwardDot =
+      moveMag > 0.1 ? this._moveDir.x * this.forward.x + this._moveDir.z * this.forward.z : 0;
+    const horizVelSq =
+      this.locoKinematics.velX * this.locoKinematics.velX +
+      this.locoKinematics.velZ * this.locoKinematics.velZ;
+    const velForwardDot =
+      horizVelSq > 0.04
+        ? (this.locoKinematics.velX * this.forward.x + this.locoKinematics.velZ * this.forward.z) /
+          Math.sqrt(horizVelSq)
+        : 0;
+    const groundedForwardIntent = moveMag > 0.1 ? inputForwardDot > 0.42 : true;
+    const airborneForwardIntent = moveMag > 0.2 && inputForwardDot > 0.42 && velForwardDot > 0.42;
     const probeVaultDirX = moveMag > 0.1 ? this._moveDir.x : this.forward.x;
     const probeVaultDirZ = moveMag > 0.1 ? this._moveDir.z : this.forward.z;
     const waistBarrierAhead =
       st.jumpJustPressed &&
       this.grounded &&
+      groundedForwardIntent &&
+      this._vaultCooldown <= 0 &&
       !this.proneActive &&
       this.slideTimer <= 0 &&
       this.dodgeRollTimer <= 0 &&
@@ -2409,10 +2434,14 @@ export class PlayerController {
           this.onStatusToast?.('LOW CEILING — CANNOT STAND');
         }
       } else if (waistBarrierAhead) {
-        // Explicit Jump facing a waist-high barrier or Sektor-9 catwalk railing vaults cleanly over it!
+        // Explicit Forward-Facing Jump at a waist-high barrier or catwalk railing vaults cleanly over it!
         this.cancelBowDrawForInterrupt();
-        this.vaultAnimTimer = Math.max(this._vaultDuration, 0.48);
-        this.vaultTimer = Math.max(this._vaultDuration, 0.48);
+        const vdLen = Math.hypot(probeVaultDirX, probeVaultDirZ);
+        this._vaultDirX = vdLen > 1e-4 ? probeVaultDirX / vdLen : this.forward.x;
+        this._vaultDirZ = vdLen > 1e-4 ? probeVaultDirZ / vdLen : this.forward.z;
+        this._vaultElapsed = 0;
+        this.vaultAnimTimer = Math.max(this._vaultDuration, 0.46);
+        this.vaultTimer = Math.max(this._vaultDuration, 0.46);
         this.verticalVel = 4.2;
         this.grounded = false;
         this.rigged?.layeredAnim?.triggerVault();
@@ -2534,22 +2563,35 @@ export class PlayerController {
       speed *= 1.15;
     }
 
-    // Jump-only barrier vault permission: grounded sprint alone NEVER sets canVault=true!
+    // Track active vault elapsed time with strict 0.62s anti-lock ceiling
+    const wasVaultingAnim = this.vaultAnimTimer > 0;
+    if (wasVaultingAnim) {
+      this._vaultElapsed += dt;
+      if (this._vaultElapsed >= 0.62) {
+        this.vaultAnimTimer = 0;
+        this.vaultTimer = 0;
+        this._vaultElapsed = 0;
+        this._vaultCooldown = 0.35;
+      }
+    }
+
+    // Forward-facing jump-only barrier vault permission (NEVER locks when back-facing or releasing stick mid-air!)
+    const activeVaultInProgress = (this.vaultTimer > 0 || this.vaultAnimTimer > 0) && this._vaultElapsed < 0.62;
     const canVault =
-      this.vaultTimer > 0 ||
-      this.vaultAnimTimer > 0 ||
+      activeVaultInProgress ||
       waistBarrierAhead ||
-      (!this.grounded && this.position.y > preGroundY + 0.32);
-    const vaultMinSpd = this.profile.moveSpeed * 1.15;
+      (!this.grounded &&
+        this.position.y > preGroundY + 0.32 &&
+        airborneForwardIntent &&
+        this._vaultCooldown <= 0);
+    const vaultMinSpd = this.profile.moveSpeed * 1.18;
     const rawDesiredVelX =
       this.dodgeRollTimer > 0
         ? this._dodgeRollDir.x * speed
         : this.slideTimer > 0
         ? this._slideDir.x * speed
         : this.vaultAnimTimer > 0
-        ? moveMag < 0.25
-          ? this.forward.x * vaultMinSpd
-          : this._moveDir.x * Math.max(speed * moveMag, vaultMinSpd)
+        ? this._vaultDirX * Math.max(speed * Math.max(0.75, moveMag), vaultMinSpd)
         : this._moveDir.x * speed * moveMag;
     const rawDesiredVelZ =
       this.dodgeRollTimer > 0
@@ -2557,9 +2599,7 @@ export class PlayerController {
         : this.slideTimer > 0
         ? this._slideDir.z * speed
         : this.vaultAnimTimer > 0
-        ? moveMag < 0.25
-          ? this.forward.z * vaultMinSpd
-          : this._moveDir.z * Math.max(speed * moveMag, vaultMinSpd)
+        ? this._vaultDirZ * Math.max(speed * Math.max(0.75, moveMag), vaultMinSpd)
         : this._moveDir.z * speed * moveMag;
 
     // Responsive AAA locomotion inertia (snappy start/brake; instant during acrobatics so rolls, slides & vaults stay crisp)
@@ -2594,16 +2634,25 @@ export class PlayerController {
     const actualSpeed =
       dt > 1e-4 ? Math.hypot(this.position.x - preMoveX, this.position.z - preMoveZ) / dt : 0;
 
-    if (this._vaultInfo.vaulting) {
-      this.vaultTimer = Math.max(this.vaultTimer, 0.28);
-      if (this.vaultAnimTimer <= 0) {
+    if (this._vaultInfo.vaulting && this._vaultElapsed < 0.56) {
+      if (this.vaultAnimTimer <= 0 && this._vaultCooldown <= 0 && airborneForwardIntent) {
+        const vdLen = Math.hypot(probeVaultDirX, probeVaultDirZ);
+        this._vaultDirX = vdLen > 1e-4 ? probeVaultDirX / vdLen : this.forward.x;
+        this._vaultDirZ = vdLen > 1e-4 ? probeVaultDirZ / vdLen : this.forward.z;
+        this._vaultElapsed = 0;
         this.vaultAnimTimer = this._vaultDuration;
         this.rigged?.layeredAnim?.triggerVault();
+      }
+      if (this.vaultAnimTimer > 0) {
+        this.vaultTimer = Math.max(this.vaultTimer, Math.min(0.24, 0.58 - this._vaultElapsed));
       }
       this.cancelBowDrawForInterrupt();
       this.proneActive = false;
       input.clearCrouch();
       this.prevCrouch = false;
+    } else if (wasVaultingAnim && this.vaultAnimTimer <= 0) {
+      this._vaultElapsed = 0;
+      this._vaultCooldown = Math.max(this._vaultCooldown, 0.24);
     }
 
     // Exponentially damp knockback velocity cleanly
@@ -3142,6 +3191,10 @@ export class PlayerController {
         this._locoPose.holsterBlend = this.holsterBlend;
         this._locoPose.grenadeThrowProgress = activeGrenadeProgress;
         this._locoPose.isReloading = this.reloadTimer > 0 && !wSpec.isMelee;
+        this._locoPose.reloadProgress =
+          this.reloadTimer > 0 && !wSpec.isMelee && wSpec.reloadTime > 0.01
+            ? THREE.MathUtils.clamp(1 - this.reloadTimer / wSpec.reloadTime, 0, 1)
+            : 0;
         this._locoPose.isFiring =
           !holsterBlocksWeapon &&
           !wSpec.isMelee &&

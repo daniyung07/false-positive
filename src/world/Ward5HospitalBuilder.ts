@@ -21,6 +21,7 @@ import {
   createClinicalCrtTexture,
   createShatteredGlassTexture,
   createVehicleMetalNormalTexture,
+  dequantizeBufferGeometry,
   extractCachedPropMesh
 } from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
@@ -677,16 +678,17 @@ export function buildWard5HospitalArena(
       roughness: 0.72,
       metalness: 0.04,
       color: 0xc4ced4,
-      wetPuddles: true,
+      wetPuddles: false,
       useNodeMaterials
     })
   );
-  clinicalFloorMat.envMapIntensity = 0.52;
+  clinicalFloorMat.envMapIntensity = 0.56;
 
   // Offline 5-bounce Cycles GI lightmap on interior clinical floor (uv1, +0 runtime draw calls).
-  // Calibrated additively on top of analytical IBL (DAY ~0.48, NIGHT ~0.18) with safe onError fallback.
-  const WARD5_LM_INTENSITY_DAY = 0.48;
-  const WARD5_LM_INTENSITY_NIGHT = 0.18;
+  // Mobile runs 0 dynamic PointLights (matching Sector 7 & Sektor-9 for 3x faster fragment shader!) and leans smoothly on baked Cycles GI.
+  const isMobileWard5 = detectMobileDevice();
+  const WARD5_LM_INTENSITY_DAY = isMobileWard5 ? 0.64 : 0.48;
+  const WARD5_LM_INTENSITY_NIGHT = isMobileWard5 ? 0.28 : 0.18;
   let ward5LightMapReady = false;
   let lastIsNight = false;
   const ward5GiUrl = assets.resolveUrl('assets/textures/lightmaps/ward5_gi_lm.webp');
@@ -1981,7 +1983,7 @@ export function buildWard5HospitalArena(
     gurneyMat = realBed.material;
   } else if (glbGurney && glbGurney.isMesh && glbGurney.geometry && glbGurney.material) {
     glbGurney.updateMatrix();
-    const bakedG = glbGurney.geometry.clone();
+    const bakedG = dequantizeBufferGeometry(glbGurney.geometry.clone());
     bakedG.applyMatrix4(glbGurney.matrix);
     gurneyGeom = trackGeom(bakedG);
     gurneyMat = Array.isArray(glbGurney.material) ? glbGurney.material[0] : glbGurney.material;
@@ -3233,7 +3235,7 @@ export function buildWard5HospitalArena(
     | undefined;
   if (glbBreaker && glbBreaker.isMesh && glbBreaker.geometry && glbBreaker.material) {
     glbBreaker.updateMatrix();
-    const bakedB = glbBreaker.geometry.clone();
+    const bakedB = dequantizeBufferGeometry(glbBreaker.geometry.clone());
     bakedB.applyMatrix4(glbBreaker.matrix);
     const bGeom = trackGeom(bakedB);
     const bMat = Array.isArray(glbBreaker.material) ? glbBreaker.material[0] : glbBreaker.material;
@@ -3259,12 +3261,9 @@ export function buildWard5HospitalArena(
     group.add(breakersInst);
   }
 
-  // Localized non-shadow PointLight pools (castShadow = false strictly! 2 lightweight fills on mobile, 4 on desktop)
-  const wardLights: Array<[number, number, number, number, number, number]> = detectMobileDevice()
-    ? [
-        [-34.0, 3.8, 0.0, 0xc8e4f4, 8.5, 26],   // West Triage / Observation Bay cool overhead fluorescent pool
-        [-4.0, 3.6, -4.0, 0x9edce8, 9.0, 28]    // Central Nurse Station & North Corridor fluorescent fill
-      ]
+  // Localized non-shadow PointLight pools (castShadow = false strictly! 0 on mobile — Ward 5 uses 5-bounce Cycles GI lightmap like Sector 7/Sektor-9!)
+  const wardLights: Array<[number, number, number, number, number, number]> = isMobileWard5
+    ? []
     : [
         [-34.0, 3.8, 0.0, 0xc8e4f4, 9.0, 24],   // West Triage / Observation Bay cool overhead fluorescent pool
         [-17.0, 3.6, -24.0, 0xb8d4e8, 10.5, 22], // NW Morgue / Medical Records Wing cool fluorescent pool

@@ -1484,7 +1484,7 @@ export function buildDetailedFpsViewmodel(
     // M4A1 SOPMOD CARBINE — Real GLB when cached + Sculpted Procedural Fallback,
     // Crisp Beveled EOTech EXPS3 Holographic Sight & Aligned Muzzle Marker!
     // =========================================================================
-    opticY = hasGlbWeapon ? 0.128 : 0.094;
+    opticY = hasGlbWeapon ? 0.088 : 0.094;
     opticZ = 0.015;
     sightLocalX = 0;
     sightLocalY = opticY;
@@ -1512,8 +1512,12 @@ export function buildDetailedFpsViewmodel(
       glbWeaponModel.name = 'fps_glb_m4a1';
       glbWeaponModel.position.set(0, -0.046, 0.03);
       weaponGroup.add(glbWeaponModel);
-      // Slim open EOTech holographic sight frame seated cleanly above the GLB top rail/sight line
+      magazine = glbWeaponModel.getObjectByName('Magazine') ?? null;
+      slideOrBolt = glbWeaponModel.getObjectByName('Bolt') ?? null;
+      slideBaseZ = slideOrBolt ? slideOrBolt.position.z : 0;
+      // Slim open EOTech EXPS3 holographic sight + Picatinny QD clamp seated DEAD-FLUSH on SOPMOD flat-top rail (y = 0.063m)!
       staticWeaponParts.push(
+        xf(makeChamferedBox(0.030, 0.007, hd + 0.004, 0.0018), 0, opticY - innerHalfH - 0.010, opticZ, 0, 0, 0, DARK_STEEL),
         xf(makeChamferedBox(hw + 0.004, 0.008, hd, 0.002), 0, opticY - innerHalfH - 0.004, opticZ, 0, 0, 0, MATTE_BLACK),
         xf(makeChamferedBox(wall, hh, hd, 0.0012), -hw * 0.5, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
         xf(makeChamferedBox(wall, hh, hd, 0.0012), hw * 0.5, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
@@ -1911,10 +1915,10 @@ export function buildDetailedFpsViewmodel(
   } else if (weaponId === 'mp5a3') {
     // =========================================================================
     // HK MP5A3 SMG — Real GLB when cached + Sculpted Procedural Fallback,
-    // Beveled Micro-Reflex Red-Dot Optic & Exact Sight Alignment!
+    // Reticle Centered Inside Built-In GLB Reflex Sight & Physical Mag/Bolt!
     // =========================================================================
-    opticY = hasGlbWeapon ? 0.124 : 0.076;
-    opticZ = 0.015;
+    opticY = hasGlbWeapon ? 0.062 : 0.076;
+    opticZ = hasGlbWeapon ? -0.005 : 0.015;
     sightLocalX = 0;
     sightLocalY = opticY;
     sightLocalZ = opticZ;
@@ -1927,20 +1931,17 @@ export function buildDetailedFpsViewmodel(
     hipY = -0.19;
     hipZ = -0.42;
     muzzleX = 0;
-    muzzleZ = hasGlbWeapon ? 0.44 : 0.47;
-    muzzleY = 0.006;
+    muzzleZ = hasGlbWeapon ? 0.46 : 0.47;
+    muzzleY = hasGlbWeapon ? 0.022 : 0.006;
 
     if (hasGlbWeapon && glbWeaponModel) {
+      // mp5a3.glb already includes an integrated reflex sight hood (gy ≈ 0.128, gz ≈ -0.070) — zero duplicate floating optic!
       glbWeaponModel.name = 'fps_glb_mp5a3';
-      glbWeaponModel.position.set(0, -0.09, 0.04);
+      glbWeaponModel.position.set(0, -0.066, 0.065);
       weaponGroup.add(glbWeaponModel);
-      // Slim beveled open micro-reflex frame seated cleanly atop GLB receiver rail
-      staticWeaponParts.push(
-        xf(makeChamferedBox(0.035, 0.006, 0.038, 0.0018), 0, opticY - 0.0155, opticZ, 0, 0, 0, DARK_STEEL),
-        xf(makeChamferedBox(0.0028, 0.0278, 0.023, 0.0008), -0.017, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
-        xf(makeChamferedBox(0.0028, 0.0278, 0.023, 0.0008), 0.017, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
-        xf(makeChamferedBox(0.036, 0.0028, 0.023, 0.0008), 0, opticY + 0.0139, opticZ, 0, 0, 0, MATTE_BLACK)
-      );
+      magazine = glbWeaponModel.getObjectByName('Magazine') ?? null;
+      slideOrBolt = glbWeaponModel.getObjectByName('Bolt') ?? null;
+      slideBaseZ = slideOrBolt ? slideOrBolt.position.z : 0;
     } else {
       staticWeaponParts.push(
         // Stamped chamfered steel upper receiver + fluted side ribs + beveled magwell housing
@@ -2048,7 +2049,7 @@ export function buildDetailedFpsViewmodel(
     }
 
     magDropDirY = -0.22;
-    magDropDirZ = 0.055;
+    magDropDirZ = hasGlbWeapon ? -0.018 : 0.055;
 
     const microDotMat = new THREE.MeshBasicMaterial({
       map: cachedMicroDotTex,
@@ -2058,7 +2059,7 @@ export function buildDetailedFpsViewmodel(
       depthWrite: false,
       side: THREE.DoubleSide
     });
-    reticleMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.024), microDotMat);
+    reticleMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.026, 0.022), microDotMat);
     reticleMesh.position.set(0, opticY, opticZ);
     reticleMesh.rotation.y = Math.PI;
     reticleMesh.castShadow = false;
@@ -2073,9 +2074,9 @@ export function buildDetailedFpsViewmodel(
   } else if (weaponId === 'vector_45') {
     // =========================================================================
     // KRISS VECTOR .45 ACP — Real GLB when cached + Sculpted Procedural Fallback,
-    // Crisp Micro-Dot Sight Alignment & Accurate Muzzle Marker!
+    // Rail-Flush Micro-Dot Sight Alignment & Physical Mag/Bolt!
     // =========================================================================
-    opticY = 0.078;
+    opticY = hasGlbWeapon ? 0.064 : 0.078;
     opticZ = 0.018;
     sightLocalX = 0;
     sightLocalY = opticY;
@@ -2090,16 +2091,21 @@ export function buildDetailedFpsViewmodel(
     hipZ = -0.41;
     muzzleX = hasGlbWeapon ? 0.002 : 0;
     muzzleZ = hasGlbWeapon ? 0.415 : 0.39;
-    muzzleY = -0.022;
+    muzzleY = hasGlbWeapon ? 0.008 : -0.022;
 
     const VECTOR_ACCENT = 0xa99678; // Crisp two-tone Alpine-FDE tactical Super-V housing panels
 
     if (hasGlbWeapon && glbWeaponModel) {
+      // Flat-top GLB rail sits at gy=+0.0734 -> with y=-0.032, rail top = +0.0414m -> riser+base seated DEAD-FLUSH!
       glbWeaponModel.name = 'fps_glb_vector_45';
-      glbWeaponModel.position.set(0, -0.064, -0.02);
+      glbWeaponModel.position.set(0, -0.032, -0.02);
       weaponGroup.add(glbWeaponModel);
-      // Sleek beveled open micro-reflex frame seated cleanly atop GLB upper rail
+      magazine = glbWeaponModel.getObjectByName('Magazine') ?? null;
+      slideOrBolt = glbWeaponModel.getObjectByName('Bolt') ?? null;
+      slideBaseZ = slideOrBolt ? slideOrBolt.position.z : 0;
+      // Sleek beveled open micro-reflex frame + Picatinny QD clamp riser biting flush into upper rail (y=0.0414m)!
       staticWeaponParts.push(
+        xf(makeChamferedBox(0.028, 0.009, 0.042, 0.0018), 0, opticY - 0.0215, opticZ, 0, 0, 0, DARK_STEEL),
         xf(makeChamferedBox(0.036, 0.006, 0.038, 0.0018), 0, opticY - 0.016, opticZ, 0, 0, 0, DARK_STEEL),
         xf(makeChamferedBox(0.0028, 0.0288, 0.023, 0.0008), -0.018, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
         xf(makeChamferedBox(0.0028, 0.0288, 0.023, 0.0008), 0.018, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
@@ -2268,6 +2274,9 @@ export function buildDetailedFpsViewmodel(
       glbWeaponModel.name = 'fps_glb_glock17_sup';
       glbWeaponModel.position.set(0, -0.008, 0.0);
       weaponGroup.add(glbWeaponModel);
+      magazine = glbWeaponModel.getObjectByName('Magazine') ?? null;
+      slideOrBolt = glbWeaponModel.getObjectByName('Slide') ?? null;
+      slideBaseZ = slideOrBolt ? slideOrBolt.position.z : 0;
       sightAnchorParent = weaponGroup;
       sightAnchorLocalX = 0;
       sightAnchorLocalY = opticY;
@@ -2473,6 +2482,9 @@ export function buildDetailedFpsViewmodel(
       glbWeaponModel.name = 'fps_glb_remington_700';
       glbWeaponModel.position.set(0, -0.028, -0.02);
       weaponGroup.add(glbWeaponModel);
+      magazine = glbWeaponModel.getObjectByName('Magazine') ?? null;
+      slideOrBolt = glbWeaponModel.getObjectByName('Bolt') ?? null;
+      slideBaseZ = slideOrBolt ? slideOrBolt.position.z : 0;
       // True 28-seg hollow sniper scope & dual rings mounted cleanly above the GLB receiver (bottom y=0.079 > GLB top 0.067!)
       staticWeaponParts.push(
         xf(makeChamferedBox(0.024, 0.018, 0.02, 0.0025), 0, opticY - 0.034, -0.01, 0, 0, 0, MATTE_BLACK),
@@ -2596,6 +2608,9 @@ export function buildDetailedFpsViewmodel(
       glbWeaponModel.name = 'fps_glb_tactical_pistol';
       glbWeaponModel.position.set(0, -0.039, 0.0);
       weaponGroup.add(glbWeaponModel);
+      magazine = glbWeaponModel.getObjectByName('Magazine') ?? null;
+      slideOrBolt = glbWeaponModel.getObjectByName('Slide') ?? null;
+      slideBaseZ = slideOrBolt ? slideOrBolt.position.z : 0;
       sightAnchorParent = weaponGroup;
       sightAnchorLocalX = 0;
       sightAnchorLocalY = opticY;
@@ -3966,16 +3981,45 @@ export function buildDetailedFpsViewmodel(
         }
 
         if (magazine) {
-          if (reloadRatio > 0.22 && reloadRatio < 0.82) {
-            const mp = 0.5 - 0.5 * Math.cos(((reloadRatio - 0.22) / 0.6) * Math.PI * 2);
-            magazine.position.set(0, mp * magDropDirY, mp * magDropDirZ);
-            magazine.rotation.set(-mp * (isPistol ? 0.14 : 0.22), 0, mp * (isPistol ? 0.1 : 0.12));
+          // Forward reload progress p in [0..1] (reloadRatio counts DOWN from 1 -> 0):
+          //   0.00..0.16: reach for magwell (old mag seated)
+          //   0.16..0.44: OLD empty magazine physically pulled out & stripped downward!
+          //   0.44..0.56: EMPTY MAGWELL nadir (magazine.visible = false while hand grabs fresh mag!)
+          //   0.56..0.80: FRESH magazine rises from below, pauses briefly at magwell lip, then snaps seated flush!
+          //   0.80..1.00: seated flush while bolt/slide racks & weapon recovers!
+          const p = THREE.MathUtils.clamp(1.0 - reloadRatio, 0, 1);
+          if (p < 0.16) {
+            magazine.visible = true;
+            magazine.position.set(0, 0, 0);
+            magazine.rotation.set(0, 0, 0);
+          } else if (p < 0.44) {
+            const t = smootherstep01((p - 0.16) / 0.28);
+            magazine.visible = true;
+            magazine.position.set(0, t * magDropDirY * 1.15, t * magDropDirZ * 1.15);
+            magazine.rotation.set(-t * (isPistol ? 0.16 : 0.26), 0, t * (isPistol ? 0.12 : 0.14));
+          } else if (p < 0.56) {
+            magazine.visible = false;
+            magazine.position.set(0, magDropDirY * 1.15, magDropDirZ * 1.15);
+            magazine.rotation.set(0, 0, 0);
+          } else if (p < 0.80) {
+            const u = (p - 0.56) / 0.24;
+            // Subtle tactile magwell lip alignment pause around u=0.62 before crisp final slap home!
+            const guided =
+              u < 0.65
+                ? smootherstep01(u / 0.65) * 0.82
+                : 0.82 + smootherstep01((u - 0.65) / 0.35) * 0.18;
+            const t = 1.0 - guided;
+            magazine.visible = true;
+            magazine.position.set(0, t * magDropDirY * 1.15, t * magDropDirZ * 1.15);
+            magazine.rotation.set(-t * (isPistol ? 0.12 : 0.18), 0, t * (isPistol ? 0.08 : 0.10));
           } else {
+            magazine.visible = true;
             magazine.position.set(0, 0, 0);
             magazine.rotation.set(0, 0, 0);
           }
         }
       } else if (magazine) {
+        magazine.visible = true;
         magazine.position.set(0, 0, 0);
         magazine.rotation.set(0, 0, 0);
       }

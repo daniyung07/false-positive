@@ -28,6 +28,7 @@ import {
   vec3
 } from 'three/tsl';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { dequantizeBufferGeometry } from './PropGeometry';
 
 interface SkyGLUniforms {
   [uniform: string]: THREE.IUniform<number>;
@@ -445,7 +446,8 @@ export class QuarantineAtmosphere {
     this.skyMat = createWebGLSkyMaterial(this.glSkyUniforms);
     this.skyMesh = new THREE.Mesh(skyGeom, this.skyMat);
     this.skyMesh.frustumCulled = false;
-    this.skyMesh.renderOrder = -10;
+    // Render AFTER opaque walls/floors/ceilings (renderOrder 0) and BEFORE transparents so hardware Early-Z rejects occluded sky pixels!
+    this.skyMesh.renderOrder = 50;
     this.group.add(this.skyMesh);
 
     // 2. Distant 2-Tier Layered Metropolis & Industrial Port Skyline (Near 148..172m + Far 178..212m, 1 DC!)
@@ -780,7 +782,7 @@ export class QuarantineAtmosphere {
       });
       if (!bestMesh) continue;
       const bm = bestMesh as THREE.Mesh;
-      const g = bm.geometry.clone();
+      const g = dequantizeBufferGeometry(bm.geometry.clone());
       g.applyMatrix4(bm.matrixWorld);
       const srcMat = (Array.isArray(bm.material) ? bm.material[0] : bm.material) as THREE.MeshStandardMaterial;
       const mat = new THREE.MeshStandardMaterial({

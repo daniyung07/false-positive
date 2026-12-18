@@ -337,7 +337,7 @@ const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
     mainGripLocal: [0.0, -0.042, -0.112],
     buttpadLocalZ: -0.230,
     buttpadLocalY: 0.072,
-    auxGripLocal: [0.0, -0.038, 0.054],
+    auxGripLocal: [0.0, -0.024, 0.068],
     torsoBladeYaw: -0.40,
     torsoForwardPitch: 0.07,
     headCheekPitch: 0.04,
@@ -1394,10 +1394,10 @@ export function solveFullWeaponPoseAndGrips(
     _rShoulderW.setFromMatrixPosition(actor.rightArmBone.matrixWorld);
     _headW.setFromMatrixPosition((actor.headBone ?? actor.spine2Bone ?? actor.leftArmBone).matrixWorld);
 
-    // 2b. Desired Compound Bow World Orientation (vertical upright, dead-horizontal arrow + aimPitch, subtle -5° draw cant)
-    const bowPitch = THREE.MathUtils.clamp(-safePitch * 0.72 + (1 - drawBlend) * 0.14, -0.45, 0.45);
-    const bowCant = -0.07 * drawBlend;
-    const bowYaw = (1 - drawBlend) * -0.22; // Slight natural ready angle when not drawn
+    // 2b. Desired Compound Bow World Orientation (clear left-side low-ready carry at drawBlend=0 -> upright full-draw at drawBlend=1!)
+    const bowPitch = THREE.MathUtils.clamp(-safePitch * 0.72 + (1 - drawBlend) * 0.34, -0.45, 0.55);
+    const bowCant = THREE.MathUtils.lerp(-0.42, -0.07, drawBlend);
+    const bowYaw = (1 - drawBlend) * 0.18; // Angled comfortably outward-left when resting so face & visor stay 100% unobstructed
     _euler.set(bowPitch, bowYaw, bowCant, 'YXZ');
     _wpnAimQ.setFromEuler(_euler);
     _wpnQ.copy(_rootWorldQ).multiply(_wpnAimQ);
@@ -1408,8 +1408,8 @@ export function solveFullWeaponPoseAndGrips(
 
     // 2c. Main Hand (LEFT BOW HAND) TwoBoneIK + THUMB-UP Basis!
     // Enforce per-hero safe left arm reach ceiling (never straightens elbow to 180 deg)
-    const reachDist = Math.min(safeLeftArmReach, leftArmLen * THREE.MathUtils.lerp(0.72, 0.935, drawBlend));
-    const desiredBowPalmY = THREE.MathUtils.lerp(_lShoulderW.y - 0.15, _headW.y - 0.025, drawBlend);
+    const reachDist = Math.min(safeLeftArmReach, leftArmLen * THREE.MathUtils.lerp(0.68, 0.935, drawBlend));
+    const desiredBowPalmY = THREE.MathUtils.lerp(_lShoulderW.y - 0.25, _headW.y - 0.025, drawBlend);
 
     // Compute world-space LeftHand basis (THUMB UP +Y!)
     _palmFwdW
@@ -1421,11 +1421,11 @@ export function solveFullWeaponPoseAndGrips(
       .applyQuaternion(_wpnQ)
       .normalize();
 
-    // Target palm grip world pos directly in front of LeftShoulder along aim direction
+    // Target palm grip world pos: comfortably out-left at rest (drawBlend=0), sweeping to centerline on full draw (drawBlend=1)!
     _targetGripW
       .copy(_lShoulderW)
       .addScaledVector(_wpnFwdW, reachDist)
-      .addScaledVector(_rightW, THREE.MathUtils.lerp(0.14, 0.055, drawBlend));
+      .addScaledVector(_rightW, THREE.MathUtils.lerp(-0.11, 0.055, drawBlend));
     _targetGripW.y = desiredBowPalmY;
 
     // Offset wrist back from palm grip center and clamp to safe left arm reach!
@@ -1770,19 +1770,22 @@ export function solveFullWeaponPoseAndGrips(
   }
 
   // 3g. Apply ALL 30 articulated finger bones (15 Main Hand + 15 Auxiliary Hand) + live trigger curl/discipline!
-  applyHandFingerPreset(rig.rightHand, spec.mainFingers, 1.0);
-  if (loco?.isReloading || sprintCarry >= 0.25 || holsterBlend > 0.04) {
-    // Trigger discipline: straighten right Index1-3 cleanly along receiver/frame outside trigger guard
-    applyChainCurl(rig.rightHand.index, 4, 5, 2, 1.0);
-  } else if (loco?.isFiring) {
-    // Crisp trigger pull onto trigger shoe on live fire
-    const idx1 = spec.mode === 'pistol_2h' ? 40 : 44;
-    const idx2 = spec.mode === 'pistol_2h' ? 62 : 68;
-    const idx3 = spec.mode === 'pistol_2h' ? 40 : 44;
-    applyChainCurl(rig.rightHand.index, idx1, idx2, idx3, 1.0);
-  }
-  if (offHandWeight > 0.02) {
-    applyHandFingerPreset(rig.leftHand, spec.auxFingers, offHandWeight);
+  // Distant mobile AI soldiers (>14m) skip sub-centimeter finger bone updates to save CPU/skinning overhead.
+  if (!loco?.skipFingers) {
+    applyHandFingerPreset(rig.rightHand, spec.mainFingers, 1.0);
+    if (loco?.isReloading || sprintCarry >= 0.25 || holsterBlend > 0.04) {
+      // Trigger discipline: straighten right Index1-3 cleanly along receiver/frame outside trigger guard
+      applyChainCurl(rig.rightHand.index, 4, 5, 2, 1.0);
+    } else if (loco?.isFiring) {
+      // Crisp trigger pull onto trigger shoe on live fire
+      const idx1 = spec.mode === 'pistol_2h' ? 40 : 44;
+      const idx2 = spec.mode === 'pistol_2h' ? 62 : 68;
+      const idx3 = spec.mode === 'pistol_2h' ? 40 : 44;
+      applyChainCurl(rig.rightHand.index, idx1, idx2, idx3, 1.0);
+    }
+    if (offHandWeight > 0.02) {
+      applyHandFingerPreset(rig.leftHand, spec.auxFingers, offHandWeight);
+    }
   }
 
   return true;

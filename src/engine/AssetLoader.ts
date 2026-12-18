@@ -20,6 +20,7 @@ import {
   updateDynamicCompoundBowMesh,
   type ActorWeaponRig
 } from '../animation/WeaponGripSolver';
+import { dequantizeBufferGeometry } from '../world/PropGeometry';
 
 export type WorldWeaponModelId = WeaponId | 'remington_700' | 'trauma_injector';
 export type HitFlashVariant = 'crimson' | 'acid' | 'spark';
@@ -179,8 +180,12 @@ export interface TacticalLocomotionPose {
   grenadeThrowProgress?: number;
   /** True while reloading a firearm/bow (drives right Index1-3 trigger discipline) */
   isReloading?: boolean;
+  /** Normalized 0..1 reload progress (0=start, 0.18..0.46=mag out, 0.46..0.56=empty magwell, 0.56..0.82=fresh mag in, 0.82..0.96=bolt rack) */
+  reloadProgress?: number;
   /** True while firing / squeezing trigger (drives right Index1-3 live trigger curl) */
   isFiring?: boolean;
+  /** True for distant mobile AI soldiers (>14m) to skip sub-cm 30-finger bone updates */
+  skipFingers?: boolean;
 }
 
 export interface PreAimQuatCache {
@@ -543,6 +548,7 @@ function xformGeom(
   _xfPos.set(px, py, pz);
   _xfScale.set(sx, sy, sz);
   _xfMat.compose(_xfPos, _xfQuat, _xfScale);
+  dequantizeBufferGeometry(g);
   g.applyMatrix4(_xfMat);
 
   if (!g.getAttribute('normal')) {
@@ -4006,25 +4012,28 @@ export class AssetLoader {
         applyActorSpaceBoneRot(actor.root, actor.rightArmBone, 0.42 * slideBlend, -0.24 * slideBlend, 0.35 * slideBlend);
       }
     } else if (vaultP > 0.005 && actor.hipsBone) {
-      // Pose 07: One-Handed Barrier Vault (left hand plants on concrete barrier, legs tuck sideways over rail!)
+      // Pose 07: One-Handed Barrier Vault — when baked Vault clip is active (`hasBakedVault`), let the baked clip
+      // own all limb joints cleanly without double-stacking huge additive leg/arm offsets on top of it!
       suppressAimOffsets = true;
-      const env = Math.sin(vaultP * Math.PI);
-      actor.hipsBone.position.y += 0.08 * env;
-      applyActorSpaceBoneRot(actor.root, actor.hipsBone, 0.14 * env, 0.38 * env, 0.22 * env);
-      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.32 * env, -0.22 * env, 0);
-      applyActorSpaceBoneRot(actor.root, actor.headBone, -0.30 * env, 0, 0);
+      if (!actor.layeredAnim?.hasBakedVault) {
+        const env = Math.sin(vaultP * Math.PI);
+        actor.hipsBone.position.y += 0.08 * env;
+        applyActorSpaceBoneRot(actor.root, actor.hipsBone, 0.14 * env, 0.38 * env, 0.22 * env);
+        applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.32 * env, -0.22 * env, 0);
+        applyActorSpaceBoneRot(actor.root, actor.headBone, -0.30 * env, 0, 0);
 
-      // Left hand plants on barrier top; right arm sweeps back clear with weapon
-      applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -0.88 * env, 0.18 * env, 0.26 * env);
-      applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -0.26 * env, 0, 0);
-      applyActorSpaceBoneRot(actor.root, actor.rightArmBone, 0.36 * env, -0.22 * env, -0.32 * env);
-      applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -0.32 * env, 0, 0);
+        // Left hand plants on barrier top; right arm sweeps back clear with weapon
+        applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -0.88 * env, 0.18 * env, 0.26 * env);
+        applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -0.26 * env, 0, 0);
+        applyActorSpaceBoneRot(actor.root, actor.rightArmBone, 0.36 * env, -0.22 * env, -0.32 * env);
+        applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -0.32 * env, 0, 0);
 
-      // Legs swept sideways & tucked cleanly above barrier
-      applyActorSpaceBoneRot(actor.root, actor.leftUpLegBone, -1.18 * env, 0.38 * env, 0.22 * env);
-      applyActorSpaceBoneRot(actor.root, actor.leftLegBone, 1.65 * env, 0, 0);
-      applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -0.78 * env, 0.34 * env, 0.18 * env);
-      applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 1.45 * env, 0, 0);
+        // Legs swept sideways & tucked cleanly above barrier
+        applyActorSpaceBoneRot(actor.root, actor.leftUpLegBone, -1.18 * env, 0.38 * env, 0.22 * env);
+        applyActorSpaceBoneRot(actor.root, actor.leftLegBone, 1.65 * env, 0, 0);
+        applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -0.78 * env, 0.34 * env, 0.18 * env);
+        applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 1.45 * env, 0, 0);
+      }
     } else if (healP > 0.005 && actor.hipsBone) {
       // Field First-Aid Heal Pose: kneeling low while injecting trauma auto-injector into left forearm!
       suppressAimOffsets = true;
@@ -4483,6 +4492,61 @@ export class AssetLoader {
               );
             }
           }
+        }
+      }
+
+      // Physical TPP Magazine Removal & Replacement + Bolt/Slide Rack during reload!
+      if (activeWeaponObj) {
+        const tppMag = activeWeaponObj.getObjectByName('Magazine');
+        const tppBolt = activeWeaponObj.getObjectByName('Bolt') ?? activeWeaponObj.getObjectByName('Slide');
+        const rp = loco?.reloadProgress ? THREE.MathUtils.clamp(loco.reloadProgress, 0, 1) : 0;
+        if (tppMag) {
+          if (isReloading && rp > 0.005 && rp < 0.995) {
+            const dropY = isPistol ? -0.15 : -0.24;
+            const dropZ = isPistol ? -0.032 : 0.02;
+            if (rp < 0.16) {
+              tppMag.visible = true;
+              tppMag.position.set(0, 0, 0);
+              tppMag.rotation.set(0, 0, 0);
+            } else if (rp < 0.44) {
+              // Phase 2: Old empty magazine visibly pulled straight out of magwell!
+              const u = (rp - 0.16) / 0.28;
+              const t = u * u * (3 - 2 * u);
+              tppMag.visible = true;
+              tppMag.position.set(0, t * dropY, t * dropZ);
+              tppMag.rotation.set(-t * (isPistol ? 0.14 : 0.24), 0, t * 0.12);
+            } else if (rp < 0.56) {
+              // Phase 3: Empty magwell nadir — old mag discarded while hand draws fresh mag from pouch!
+              tppMag.visible = false;
+              tppMag.position.set(0, dropY, dropZ);
+              tppMag.rotation.set(0, 0, 0);
+            } else if (rp < 0.80) {
+              // Phase 4: Fresh magazine rises cleanly into magwell with tactile lip seat!
+              const u = (rp - 0.56) / 0.24;
+              const s = u * u * (3 - 2 * u);
+              const t = 1 - s;
+              tppMag.visible = true;
+              tppMag.position.set(0, t * dropY, t * dropZ);
+              tppMag.rotation.set(-t * (isPistol ? 0.12 : 0.18), 0, t * 0.08);
+            } else {
+              // Phase 5: Fresh magazine locked flush inside magwell!
+              tppMag.visible = true;
+              tppMag.position.set(0, 0, 0);
+              tppMag.rotation.set(0, 0, 0);
+            }
+          } else {
+            tppMag.visible = true;
+            tppMag.position.set(0, 0, 0);
+            tppMag.rotation.set(0, 0, 0);
+          }
+        }
+        if (tppBolt) {
+          let rackZ = 0;
+          if (isReloading && rp > 0.80 && rp < 0.96) {
+            const u = (rp - 0.80) / 0.16;
+            rackZ = -(0.5 - 0.5 * Math.cos(u * Math.PI * 2)) * 0.042;
+          }
+          tppBolt.position.z = rackZ;
         }
       }
     }

@@ -3136,6 +3136,38 @@ export interface ExtractedPropAsset {
  * ready for 1-draw-call `THREE.InstancedMesh` mounting across all 3 arenas!
  * Optional `scale`, `rotY`, `centerY` normalize the asset cleanly to the arena slot footprint.
  */
+/**
+ * Converts any KHR_mesh_quantization (`Int16`/`Int8`/`Uint16` or `InterleavedBufferAttribute`)
+ * position/normal attribute into uncompressed `Float32Array` `THREE.BufferAttribute` storage
+ * BEFORE calling `geom.applyMatrix4()`, `geom.scale()`, or `geom.translate()`.
+ * Prevents catastrophic Int16 clamping/crushing on quantized vehicle/prop GLBs!
+ */
+export function dequantizeBufferGeometry(geom: THREE.BufferGeometry): THREE.BufferGeometry {
+  const attrNames = ['position', 'normal'] as const;
+  for (let ai = 0; ai < attrNames.length; ai++) {
+    const name = attrNames[ai];
+    const attr = geom.getAttribute(name);
+    if (!attr) continue;
+    const needsCopy =
+      (attr as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute ||
+      !(attr.array instanceof Float32Array) ||
+      attr.normalized;
+    if (!needsCopy) continue;
+    const count = attr.count;
+    const itemSize = attr.itemSize;
+    const out = new Float32Array(count * itemSize);
+    for (let i = 0; i < count; i++) {
+      const o = i * itemSize;
+      out[o] = attr.getX(i);
+      if (itemSize > 1) out[o + 1] = attr.getY(i);
+      if (itemSize > 2) out[o + 2] = attr.getZ(i);
+      if (itemSize > 3) out[o + 3] = attr.getW(i);
+    }
+    geom.setAttribute(name, new THREE.BufferAttribute(out, itemSize, false));
+  }
+  return geom;
+}
+
 export function extractCachedPropMesh(
   assets: AssetLoader,
   url: string,
@@ -3172,7 +3204,7 @@ export function extractCachedPropMesh(
   if (!bestMesh) return null;
 
   const bm = bestMesh as THREE.Mesh;
-  const geom = bm.geometry.clone();
+  const geom = dequantizeBufferGeometry(bm.geometry.clone());
   geom.applyMatrix4(bm.matrixWorld);
 
   if (options?.rotY) {

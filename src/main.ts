@@ -335,6 +335,7 @@ async function bootstrap(): Promise<void> {
   // 1. Core Always-On UHD WebGPU / WebGL2 Renderer + Atmosphere
   const rendererMgr = new RendererManager(viewport);
   await rendererMgr.init();
+  document.body.classList.toggle('is-mobile', rendererMgr.isMobileDevice);
 
   const assets = new AssetLoader(rendererMgr.renderer);
   await assets.initMeshopt();
@@ -1361,11 +1362,68 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  function finishCutsceneAndResumeCombat(): void {
+  function syncCombatVisualFrameNow(): void {
     cameraCtrl.setExternalCameraMode(false);
+    if (player.rigged) {
+      player.rigged.root.position.copy(player.position);
+      player.rigged.root.rotation.set(0, player.yaw, 0);
+    }
+    cameraCtrl.snapFollowPosition(player.position);
+    cameraCtrl.update(
+      0,
+      player.position,
+      player.yaw,
+      false,
+      player.currentWeaponSpec.adsFovMult,
+      input.state.crouch || player.isSliding,
+      physics,
+      0,
+      timeSec,
+      1.0
+    );
     player.syncVisibilityForCamera(cameraCtrl.mode);
     hud?.setCameraModeUI(cameraCtrl.mode);
+    input.touch.setCameraMode(cameraCtrl.mode);
+    input.touch.syncVisibility(
+      appState === 'playing' && !deployInProgress && !endingModalOpen && !matchEnded && !hudEditorOpen && !cinematics.isActive(),
+      input.gamepadConnected,
+      input.isMobileBrowser
+    );
+    minimapAccumSec = 0;
+    _minimapOverlays.smokeClouds = physics.getActiveSmokeClouds();
+    _minimapOverlays.enemyGrenadePos = null;
+    minimap.render(player, factions, director, timeSec, _minimapOverlays);
+    hudOptions.camera = cameraCtrl.activeCamera;
+    hudOptions.scopeIntensity = 0;
+    hudOptions.enemyGrenadePos = null;
+    hud?.updateCombatHUD(
+      0,
+      player,
+      cameraCtrl.mode,
+      false,
+      factions,
+      zombies,
+      humans,
+      director,
+      rendererMgr.getStats(),
+      input,
+      hudOptions
+    );
+    input.touch.syncBadges(
+      player.flares,
+      player.medkits,
+      player.perkCooldown <= 0,
+      input.state.crouch || player.isSliding,
+      player.flashlightOn || player.elenaNvgActive,
+      player.isSprinting,
+      player.profile.id === 'elena'
+    );
+    input.touch.syncOrdnanceBadges(player.fragCount, player.smokeCount, player.isHolstered);
+  }
+
+  function finishCutsceneAndResumeCombat(): void {
     hud?.updateCinematic(cinematics.isActive() ? cinematics.state : null);
+    syncCombatVisualFrameNow();
     input.resetTransientStates();
     if (
       appState === 'playing' &&
@@ -2016,6 +2074,8 @@ async function bootstrap(): Promise<void> {
         startChapterIntroCinematic(1);
         hud?.setScreen('playing');
       } else {
+        deployInProgress = false;
+        syncCombatVisualFrameNow();
         hud?.setScreen('playing');
         if (input.activeDevice === 'kbm' && (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps')) {
           input.requestPointerLockSafe();

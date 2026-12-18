@@ -1347,9 +1347,9 @@ body.cinematic-active #touch-controls {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* On Touch: preserve crisp glowing [TAP] badge on the tappable interact pill */
+/* On Touch: preserve crisp glowing [TAP] badge and clear .hud-buffs cleanly above bottom cluster */
 body.touch-active .interact-prompt {
-  bottom: 98px;
+  bottom: 132px;
   padding: 7px 14px;
   font-size: 10.5px;
   gap: 6px;
@@ -1364,7 +1364,7 @@ body.touch-active .interact-key {
   bottom: 162px;
 }
 body.touch-active #hud.has-low-ammo .interact-prompt {
-  bottom: 124px;
+  bottom: 158px;
 }
 
 @keyframes gatePulse {
@@ -2811,6 +2811,18 @@ body.touch-active .ordnance-key {
   font-size: 10.5px;
   color: #c6d4de;
 }
+body.is-mobile .footer-hint,
+body.touch-active .footer-hint {
+  display: none;
+}
+@media (pointer: coarse) {
+  .footer-hint {
+    display: none;
+  }
+  .menu-footer {
+    justify-content: flex-end;
+  }
+}
 
 .btn-primary {
   background: var(--accent-amber);
@@ -4074,13 +4086,13 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     line-height: 12px;
   }
   .interact-prompt {
-    bottom: 92px;
-    max-width: 204px;
+    bottom: 124px;
+    max-width: 218px;
     padding: 5.5px 12px;
     font-size: 9.5px;
   }
   #hud.has-low-ammo .interact-prompt {
-    bottom: 120px;
+    bottom: 150px;
   }
   body:not(.touch-active) #radio-bar {
     bottom: 148px;
@@ -4269,13 +4281,13 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     right: -2px;
   }
   body.touch-active .interact-prompt {
-    bottom: 84px;
-    max-width: 148px;
+    bottom: 112px;
+    max-width: 176px;
     padding: 4.5px 9px;
     font-size: 8.5px;
   }
   body.touch-active #hud.has-low-ammo .interact-prompt {
-    bottom: 112px;
+    bottom: 136px;
   }
   body.touch-active #radio-bar {
     top: 40px;

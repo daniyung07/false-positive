@@ -141,6 +141,7 @@ export class UnifiedInput {
   private prevSmokeDown = false;
   private pendingSmokeTapRelease = false;
   private onPointerUnlockCallback: (() => void) | null = null;
+  private suppressNextPointerUnlock = false;
 
   public readonly state: UnifiedInputState = {
     moveX: 0,
@@ -344,6 +345,7 @@ export class UnifiedInput {
 
   public exitPointerLock(): void {
     if (document.pointerLockElement) {
+      this.suppressNextPointerUnlock = true;
       document.exitPointerLock();
     }
   }
@@ -421,8 +423,14 @@ export class UnifiedInput {
       const wasLocked = this.pointerLocked;
       this.pointerLocked = document.pointerLockElement === this.canvas;
       this.touch.setPointerLocked(this.pointerLocked);
-      if (wasLocked && !this.pointerLocked && this.onPointerUnlockCallback) {
-        this.onPointerUnlockCallback();
+      if (wasLocked && !this.pointerLocked) {
+        if (this.suppressNextPointerUnlock) {
+          this.suppressNextPointerUnlock = false;
+        } else if (this.onPointerUnlockCallback) {
+          this.onPointerUnlockCallback();
+        }
+      } else if (this.pointerLocked) {
+        this.suppressNextPointerUnlock = false;
       }
     });
 

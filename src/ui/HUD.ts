@@ -2116,10 +2116,11 @@ export class GameHUD {
 
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;
-    const minX = 28;
-    const maxX = Math.max(minX + 16, vw - 28);
-    const minY = 68;
-    const maxY = Math.max(minY + 16, vh - 112);
+    const touchActive = document.body.classList.contains('touch-active');
+    const minX = touchActive ? Math.min(vw * 0.22, 148) : 28;
+    const maxX = Math.max(minX + 16, vw - (touchActive ? Math.min(vw * 0.30, 236) : 28));
+    const minY = touchActive ? 74 : 68;
+    const maxY = Math.max(minY + 16, vh - (touchActive ? 198 : 162));
     const cx = Math.max(minX, Math.min(maxX, vw * 0.5));
     const cy = Math.max(minY, Math.min(maxY, vh * 0.5));
 

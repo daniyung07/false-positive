@@ -1343,7 +1343,7 @@ export function buildSector7Arena(
   // WRECKED MILITARY ARMORED HUMVEES (2 DC + OBB colliders + merged BVH & NavMesh proxy!)
   // =========================================================================
   const vehicleSpecs: Array<[number, number, number]> = [
-    [-40, 12, 0.32],
+    [-40, 8.8, 0.32],
     [-12, -21, -0.18],
     [22, 26, 2.82],
     [40, -14, -0.55]
@@ -1394,7 +1394,6 @@ export function buildSector7Arena(
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     humveeInst.setMatrixAt(i, dummy.matrix);
-    hazardParts.push(makePositionedBox(1.1, 0.16, 0.26, vx, baseY + 2.18, vz, vry));
 
     // Exact rotated OBB collider matching rendered Humvee footprint
     registerStaticCollider({ cx: vx, cy: baseY + 1.05, cz: vz, hx: 1.25, hy: 1.05, hz: 2.4, yaw: vry }, 'barrier');
@@ -1564,9 +1563,7 @@ export function buildSector7Arena(
     { x: 78.6, z: 42, span: 5.8, depth: 1.6, h: 0.68, yaw: Math.PI * 0.5, seed: 210, solid: true },
     // Wrecked Humvee crash rubble & Red Zone depot corner spall
     { x: -34.2, z: -26.2, span: 3.2, depth: 1.2, h: 0.46, yaw: 0.25, seed: 211, solid: true },
-    { x: 22.4, z: -26.2, span: 3.0, depth: 1.2, h: 0.44, yaw: -0.28, seed: 212, solid: true },
-    { x: -37.2, z: 14.4, span: 2.5, depth: 1.0, h: 0.30, yaw: 0.32, seed: 213, solid: false },
-    { x: 25.0, z: 24.4, span: 2.6, depth: 1.0, h: 0.30, yaw: 2.82, seed: 214, solid: false }
+    { x: 22.4, z: -26.2, span: 3.0, depth: 1.2, h: 0.44, yaw: -0.28, seed: 212, solid: true }
   ];
   for (const rb of s7RubbleBerms) {
     const by = getGroundHeight(rb.x, rb.z);
@@ -1586,8 +1583,10 @@ export function buildSector7Arena(
     }
   }
 
-  const hazardMesh = new THREE.Mesh(trackGeom(mergeAndDispose(hazardParts, { ensureUv1: false })), amberHazardMat);
-  group.add(hazardMesh);
+  if (hazardParts.length > 0) {
+    const hazardMesh = new THREE.Mesh(trackGeom(mergeAndDispose(hazardParts, { ensureUv1: false })), amberHazardMat);
+    group.add(hazardMesh);
+  }
 
   const humveeCollisionProxy = new THREE.Mesh(
     mergeAndDispose(humveeProxyParts, { ensureUv1: false, nonIndexed: true })

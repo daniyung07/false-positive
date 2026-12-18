@@ -1819,6 +1819,12 @@ export class HumanSquadManager {
       this._aiLocoPose.weaponKickZ = a.recoilKick * 0.032;
       this._aiLocoPose.weaponKickPitch = a.recoilKick * 0.1;
       this._aiLocoPose.offHandIKWeight = isReloadOrVent || a.spec.hasShield || throwingGrenade ? 0 : 1;
+      this._aiLocoPose.isReloading = a.reloadTimer > 0 && !a.spec.hasShield;
+      this._aiLocoPose.reloadProgress =
+        a.reloadTimer > 0 && a.spec.reloadTime > 0.01
+          ? THREE.MathUtils.clamp(1 - a.reloadTimer / a.spec.reloadTime, 0, 1)
+          : 0;
+      this._aiLocoPose.skipFingers = this.isMobileDevice && distSqToPlayer > 196;
       this.assets.applyTacticalAimPose(
         a.rigged,
         aimPitch,
