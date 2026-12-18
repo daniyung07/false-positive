@@ -172,12 +172,6 @@ uniform sampler2D uFpPuddleNoiseTex;
 varying highp vec3 vFpWetWorldPos;
 varying vec3 vFpFlatUpV;
 
-float fpHash21(highp vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
 float fpPuddleMask(highp vec2 xz) {
   float fbm = texture2D(uFpPuddleNoiseTex, xz * 0.036 + vec2(0.17, 0.41)).r;
   return smoothstep(0.50, 0.67, fbm) * clamp(uFpWetStrength * uFpMatWetScale, 0.0, 1.0);
@@ -185,17 +179,8 @@ float fpPuddleMask(highp vec2 xz) {
 
 vec2 fpRainRippleSlope(highp vec2 xz, highp float t) {
   if (uFpRainActive < 0.02) return vec2(0.0);
-  highp vec2 scaled = xz * 1.35;
-  highp vec2 cell = floor(scaled);
-  vec2 gv = fract(scaled) - 0.5;
-  float h = fpHash21(cell);
-  float phase = fract(t * 1.15 + h);
-  vec2 center = (vec2(fract(h * 19.1), fract(h * 73.7)) - 0.5) * 0.45;
-  vec2 d = gv - center;
-  float dist = length(d);
-  float ring = sin((dist * 26.0 - phase * 14.0)) * exp(-dist * 7.5) * (1.0 - phase) * smoothstep(0.02, 0.10, phase);
-  vec2 dir = dist > 0.001 ? d / dist : vec2(0.0);
-  return dir * ring * 0.18 * uFpRainActive;
+  vec2 n = texture2D(uFpPuddleNoiseTex, xz * 0.34 + vec2(t * 0.28, -t * 0.21)).gb * 2.0 - 1.0;
+  return n * (0.095 * uFpRainActive);
 }
 `;
 

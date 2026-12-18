@@ -426,7 +426,14 @@ export class QuarantineAtmosphere {
   private beaconMat: THREE.MeshBasicMaterial;
   private rainLines: THREE.LineSegments;
   private rainMat: THREE.LineBasicMaterial;
+  private rainGpuMat: THREE.ShaderMaterial;
   private rainPositions: Float32Array;
+  private readonly glRainUniforms = {
+    uTime: { value: 0 },
+    uCamPos: { value: new THREE.Vector3() },
+    uColor: { value: new THREE.Color(0x9ec0de) },
+    uOpacity: { value: 0.24 }
+  };
   private nightMode = false;
   private rainEnabled = true;
   private baseSunIntensity = 1.35;
@@ -434,9 +441,10 @@ export class QuarantineAtmosphere {
   private nextLightningTimer = 4.5;
   private disposed = false;
 
-  private readonly rainCount = 380;
+  private readonly rainCount: number;
 
-  constructor(scene: THREE.Scene, _compactSky = false) {
+  constructor(scene: THREE.Scene, compactSky = false) {
+    this.rainCount = compactSky ? 260 : 380;
     this.group = new THREE.Group();
     this.group.name = 'QuarantineAtmosphere';
 
@@ -690,8 +698,10 @@ export class QuarantineAtmosphere {
     this.beaconsMesh.frustumCulled = false;
     this.group.add(this.beaconsMesh);
 
-    // 3. Atmospheric Falling Storm Rain Streaks (active in Night Storm; 1 draw call LineSegments)
+    // 3. Atmospheric Falling Storm Rain Streaks (1 draw call; 100% GPU vertex-shader wrapped on WebGL2 -> 0 CPU uploads/frame!)
     this.rainPositions = new Float32Array(this.rainCount * 6);
+    const rainOrigins = new Float32Array(this.rainCount * 6);
+    const rainTips = new Float32Array(this.rainCount * 6);
     for (let i = 0; i < this.rainCount; i++) {
       const rx = (Math.random() - 0.5) * 44;
       const ry = Math.random() * 20;
@@ -703,16 +713,57 @@ export class QuarantineAtmosphere {
       this.rainPositions[idx + 3] = rx - 0.032;
       this.rainPositions[idx + 4] = ry - 0.21;
       this.rainPositions[idx + 5] = rz - 0.016;
+
+      rainOrigins[idx] = rx;
+      rainOrigins[idx + 1] = ry;
+      rainOrigins[idx + 2] = rz;
+      rainOrigins[idx + 3] = rx;
+      rainOrigins[idx + 4] = ry;
+      rainOrigins[idx + 5] = rz;
+
+      rainTips[idx] = 0;
+      rainTips[idx + 1] = 0;
+      rainTips[idx + 2] = 0;
+      rainTips[idx + 3] = -0.032;
+      rainTips[idx + 4] = -0.21;
+      rainTips[idx + 5] = -0.016;
     }
     const rainGeom = new THREE.BufferGeometry();
     rainGeom.setAttribute('position', new THREE.BufferAttribute(this.rainPositions, 3));
+    rainGeom.setAttribute('aOrigin', new THREE.BufferAttribute(rainOrigins, 3));
+    rainGeom.setAttribute('aTipOffset', new THREE.BufferAttribute(rainTips, 3));
     this.rainMat = new THREE.LineBasicMaterial({
       color: 0x9ec0de,
       transparent: true,
       opacity: 0.24,
       depthWrite: false
     });
-    this.rainLines = new THREE.LineSegments(rainGeom, this.rainMat);
+    this.rainGpuMat = new THREE.ShaderMaterial({
+      uniforms: this.glRainUniforms,
+      transparent: true,
+      depthWrite: false,
+      vertexShader: /* glsl */ `
+        attribute vec3 aOrigin;
+        attribute vec3 aTipOffset;
+        uniform float uTime;
+        uniform vec3 uCamPos;
+        void main() {
+          vec3 box = vec3(44.0, 19.5, 44.0);
+          vec3 drifted = aOrigin + vec3(-3.4, -23.0, -1.8) * uTime;
+          vec3 rel = mod(drifted - vec3(uCamPos.x, 0.2, uCamPos.z) + vec3(22.0, 0.0, 22.0), box);
+          vec3 worldPos = vec3(uCamPos.x - 22.0 + rel.x, 0.2 + rel.y, uCamPos.z - 22.0 + rel.z) + aTipOffset;
+          gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        void main() {
+          gl_FragColor = vec4(uColor, uOpacity);
+        }
+      `
+    });
+    this.rainLines = new THREE.LineSegments(rainGeom, this.rainGpuMat);
     this.rainLines.visible = false;
     this.rainLines.frustumCulled = false;
     this.group.add(this.rainLines);
@@ -732,6 +783,7 @@ export class QuarantineAtmosphere {
       ? createTSLSkyMaterial(this.uSkyTime, this.uSkyNight, this.uSkyLightning)
       : createWebGLSkyMaterial(this.glSkyUniforms);
     this.skyMesh.material = this.skyMat;
+    this.rainLines.material = useNodeMaterials ? this.rainMat : this.rainGpuMat;
     prevMat.dispose();
   }
 
@@ -881,7 +933,9 @@ export class QuarantineAtmosphere {
     this.uSkyLightning.value = 0.0;
 
     this.skylineMat.color.setHex(night ? 0x647892 : 0x8694a2);
-    this.rainMat.opacity = night ? 0.30 : 0.19;
+    const rainOp = night ? 0.30 : 0.19;
+    this.rainMat.opacity = rainOp;
+    this.glRainUniforms.uOpacity.value = rainOp;
     this.rainLines.visible = this.rainEnabled;
     this.lightningFlash = 0;
   }
@@ -930,35 +984,40 @@ export class QuarantineAtmosphere {
       this.uSkyLightning.value = 0.0;
     }
 
-    // Advance rain streaks wrapped around the player/camera box whenever enabled (day overcast or night storm)
+    // Advance rain streaks wrapped around camera box (100% GPU vertex shader on WebGL2 -> 0 CPU uploads!)
     if (this.rainLines.visible) {
-      const fall = dt * 23.0;
-      const windX = -dt * 3.4;
-      const windZ = -dt * 1.8;
-      const cx = cameraPos.x;
-      const cz = cameraPos.z;
-      const pos = this.rainPositions;
-      for (let i = 0; i < this.rainCount; i++) {
-        const idx = i * 6;
-        let x = pos[idx] + windX;
-        let y = pos[idx + 1] - fall;
-        let z = pos[idx + 2] + windZ;
-        if (y < 0.2) {
-          y += 19.5;
-          x = cx + (Math.random() - 0.5) * 42;
-          z = cz + (Math.random() - 0.5) * 42;
-        }
-        if (Math.abs(x - cx) > 24) x = cx + (Math.random() - 0.5) * 42;
-        if (Math.abs(z - cz) > 24) z = cz + (Math.random() - 0.5) * 42;
+      if (!this.usingNodeMaterial) {
+        this.glRainUniforms.uTime.value = timeSec;
+        this.glRainUniforms.uCamPos.value.copy(cameraPos);
+      } else {
+        const fall = dt * 23.0;
+        const windX = -dt * 3.4;
+        const windZ = -dt * 1.8;
+        const cx = cameraPos.x;
+        const cz = cameraPos.z;
+        const pos = this.rainPositions;
+        for (let i = 0; i < this.rainCount; i++) {
+          const idx = i * 6;
+          let x = pos[idx] + windX;
+          let y = pos[idx + 1] - fall;
+          let z = pos[idx + 2] + windZ;
+          if (y < 0.2) {
+            y += 19.5;
+            x = cx + (Math.random() - 0.5) * 42;
+            z = cz + (Math.random() - 0.5) * 42;
+          }
+          if (Math.abs(x - cx) > 24) x = cx + (Math.random() - 0.5) * 42;
+          if (Math.abs(z - cz) > 24) z = cz + (Math.random() - 0.5) * 42;
 
-        pos[idx] = x;
-        pos[idx + 1] = y;
-        pos[idx + 2] = z;
-        pos[idx + 3] = x - 0.032;
-        pos[idx + 4] = y - 0.21;
-        pos[idx + 5] = z - 0.016;
+          pos[idx] = x;
+          pos[idx + 1] = y;
+          pos[idx + 2] = z;
+          pos[idx + 3] = x - 0.032;
+          pos[idx + 4] = y - 0.21;
+          pos[idx + 5] = z - 0.016;
+        }
+        (this.rainLines.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
       }
-      (this.rainLines.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     }
   }
 
@@ -987,6 +1046,7 @@ export class QuarantineAtmosphere {
     this.skylineMat.dispose();
     this.beaconMat.dispose();
     this.rainMat.dispose();
+    this.rainGpuMat.dispose();
   }
 }
 

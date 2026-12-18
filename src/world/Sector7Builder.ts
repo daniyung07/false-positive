@@ -19,7 +19,8 @@ import {
   buildThresholdPlateParts,
   buildTrapezoidalEmbankmentPart,
   createVehicleMetalNormalTexture,
-  extractCachedPropMesh
+  extractCachedPropMesh,
+  makeWorldTiledBox
 } from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import {
@@ -899,11 +900,11 @@ export function buildSector7Arena(
     [1.2, 4.6, 120, 80, 2.3, 0]
   ];
   for (const [w, h, d, x, y, z] of perimWalls) {
-    concreteParts.push(makePositionedBox(w, h, d, x, y, z));
+    concreteParts.push(makeWorldTiledBox(w, h, d, x, y, z, 6, 4, 3.6));
   }
   for (let px = -72; px <= 72; px += 16) {
-    concreteParts.push(makePositionedBox(1.2, 5.2, 1.8, px, 2.6, -59.6));
-    concreteParts.push(makePositionedBox(1.2, 5.2, 1.8, px, 2.6, 59.6));
+    concreteParts.push(makeWorldTiledBox(1.2, 5.2, 1.8, px, 2.6, -59.6, 6, 4, 3.6));
+    concreteParts.push(makeWorldTiledBox(1.2, 5.2, 1.8, px, 2.6, 59.6, 6, 4, 3.6));
   }
 
   // ZONE A: WEST ANNEX
@@ -914,7 +915,7 @@ export function buildSector7Arena(
     [1.0, 3.8, 10, -52, 1.9, 0]
   ];
   for (const [w, h, d, x, y, z] of westWalls) {
-    brickParts.push(makePositionedBox(w, h, d, x, y, z));
+    brickParts.push(makeWorldTiledBox(w, h, d, x, y, z, 5, 3, 3.2));
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
   }
   roofParts.push(makePositionedBox(12, 0.35, 16, -68, 4.35, 0));
@@ -948,7 +949,7 @@ export function buildSector7Arena(
     [1.6, 6.0, 1.6, 4, 3.0, -39]
   ];
   for (const [w, h, d, x, y, z] of depotWalls) {
-    brickParts.push(makePositionedBox(w, h, d, x, y, z));
+    brickParts.push(makeWorldTiledBox(w, h, d, x, y, z, 5, 3, 3.2));
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
   }
   roofParts.push(makePositionedBox(56, 0.35, 11, -6, 6.3, -49));
@@ -1428,8 +1429,9 @@ export function buildSector7Arena(
     offsetY: 0,
     trackGeom,
     trackMat,
-    roughnessFloor: 0.62,
-    metalnessCap: 0.22
+    colorHex: 0xc2ccd6,
+    roughnessFloor: 0.78,
+    metalnessCap: 0.12
   });
   if (glbCoveredCar) {
     const coveredCarSpecs: Array<[number, number, number]> = [
@@ -1933,7 +1935,7 @@ export function buildSector7Arena(
   const crateGeom = trackGeom(glbCrate ? glbCrate.geometry : buildFramedMilitaryCrateGeometry(1.45, 1.05, 1.15));
   const crateMat = glbCrate ? trackMat(glbCrate.material) : woodMat;
   const crateInst = new THREE.InstancedMesh(crateGeom, crateMat, crateCoords.length);
-  crateInst.castShadow = true;
+  crateInst.castShadow = !detectMobileDevice();
   crateInst.receiveShadow = true;
   for (let i = 0; i < crateCoords.length; i++) {
     const [x, z, ry] = crateCoords[i];

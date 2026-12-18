@@ -22,7 +22,8 @@ import {
   createShatteredGlassTexture,
   createVehicleMetalNormalTexture,
   dequantizeBufferGeometry,
-  extractCachedPropMesh
+  extractCachedPropMesh,
+  makeWorldTiledBox
 } from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import type {
@@ -993,11 +994,11 @@ export function buildWard5HospitalArena(
     [1.2, 4.6, 19.1, 55, 2.3, 35.45]
   ];
   for (const [w, h, d, x, y, z] of perimWalls) {
-    concreteParts.push(makePositionedBox(w, h, d, x, y, z));
+    concreteParts.push(makeWorldTiledBox(w, h, d, x, y, z, 6, 4, 3.6));
   }
   for (let px = -48; px <= 48; px += 16) {
-    concreteParts.push(makePositionedBox(1.1, 5.0, 1.6, px, 2.5, -44.6));
-    concreteParts.push(makePositionedBox(1.1, 5.0, 1.6, px, 2.5, 44.6));
+    concreteParts.push(makeWorldTiledBox(1.1, 5.0, 1.6, px, 2.5, -44.6, 6, 4, 3.6));
+    concreteParts.push(makeWorldTiledBox(1.1, 5.0, 1.6, px, 2.5, 44.6, 6, 4, 3.6));
   }
 
   // =========================================================================
@@ -2000,7 +2001,7 @@ export function buildWard5HospitalArena(
     );
   }
   const gurneysInst = new THREE.InstancedMesh(gurneyGeom, gurneyMat, gurneySpecs.length);
-  gurneysInst.castShadow = true;
+  gurneysInst.castShadow = !isMobileWard5;
   gurneysInst.receiveShadow = true;
 
   const dummy = new THREE.Object3D();
@@ -2301,6 +2302,8 @@ export function buildWard5HospitalArena(
       const px = cp.x + ox * cosY + oz * sinY;
       const pz = cp.z - ox * sinY + oz * cosY;
       steelParts.push(makePositionedBox(0.14, 2.62, 0.14, px, SIDEWALK_Y + 1.31, pz, cp.yaw));
+      registerStaticCollider({ cx: px, cy: SIDEWALK_Y + 1.31, cz: pz, hx: 0.14, hy: 1.31, hz: 0.14, yaw: cp.yaw });
+      propProxyParts.push(makePositionedBox(0.28, 2.62, 0.28, px, SIDEWALK_Y + 1.31, pz, cp.yaw));
     }
     registerStaticCollider(
       { cx: cp.x, cy: SIDEWALK_Y + 0.55, cz: cp.z, hx: 1.36, hy: 0.55, hz: 0.42, yaw: cp.yaw, isWaistHigh: true },
@@ -2541,7 +2544,7 @@ export function buildWard5HospitalArena(
   });
   const crateGeom = realCrate ? realCrate.geometry : trackGeom(buildFramedMilitaryCrateGeometry(1.35, 0.98, 1.05));
   const cratesInst = new THREE.InstancedMesh(crateGeom, realCrate ? realCrate.material : medCrateMat, crateCoords.length);
-  cratesInst.castShadow = true;
+  cratesInst.castShadow = !isMobileWard5;
   cratesInst.receiveShadow = true;
 
   for (let i = 0; i < crateCoords.length; i++) {

@@ -21,7 +21,8 @@ import {
   buildThresholdPlateParts,
   createOrganicPuddleTexture,
   createPuddleRippleNormalTexture,
-  extractCachedPropMesh
+  extractCachedPropMesh,
+  makeWorldTiledBox
 } from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import type {
@@ -1110,11 +1111,11 @@ export function buildSektor9FactoryArena(
     [1.2, 5.2, 110, 70, 2.6, 0]
   ];
   for (const [w, h, d, x, y, z] of perimWalls) {
-    concreteParts.push(makePositionedBox(w, h, d, x, y, z));
+    concreteParts.push(makeWorldTiledBox(w, h, d, x, y, z, 10, 8, 3.6));
   }
   for (let px = -60; px <= 60; px += 15) {
-    concreteParts.push(makePositionedBox(1.3, 6.2, 1.8, px, 3.1, -54.5));
-    concreteParts.push(makePositionedBox(1.3, 6.2, 1.8, px, 3.1, 54.5));
+    concreteParts.push(makeWorldTiledBox(1.3, 6.2, 1.8, px, 3.1, -54.5, 10, 8, 3.6));
+    concreteParts.push(makeWorldTiledBox(1.3, 6.2, 1.8, px, 3.1, 54.5, 10, 8, 3.6));
   }
 
   // =========================================================================
@@ -2112,7 +2113,7 @@ export function buildSektor9FactoryArena(
   const crateGeom = glbCrate ? glbCrate.geometry : trackGeom(buildFramedMilitaryCrateGeometry(1.45, 1.06, 1.16));
   const crateMat = glbCrate ? glbCrate.material : woodCrateMat;
   const cratesInst = new THREE.InstancedMesh(crateGeom, crateMat, crateCoords.length);
-  cratesInst.castShadow = true;
+  cratesInst.castShadow = !detectMobileDevice();
   cratesInst.receiveShadow = true;
 
   for (let i = 0; i < crateCoords.length; i++) {

@@ -3248,7 +3248,35 @@ export function extractCachedPropMesh(
   geom.computeBoundingSphere();
 
   const rawMat = Array.isArray(bm.material) ? bm.material[0] : bm.material;
-  const mat = (rawMat ? rawMat.clone() : new THREE.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.55, metalness: 0.25 })) as THREE.MeshStandardMaterial;
+  let mat: THREE.MeshStandardMaterial;
+  if (rawMat && (rawMat as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial) {
+    const pm = rawMat as THREE.MeshPhysicalMaterial;
+    mat = new THREE.MeshStandardMaterial({
+      name: pm.name,
+      color: pm.color.clone(),
+      map: pm.map,
+      normalMap: pm.normalMap,
+      normalScale: pm.normalScale.clone(),
+      roughnessMap: pm.roughnessMap,
+      metalnessMap: pm.metalnessMap,
+      aoMap: pm.aoMap,
+      aoMapIntensity: pm.aoMapIntensity,
+      emissive: pm.emissive.clone(),
+      emissiveMap: pm.emissiveMap,
+      emissiveIntensity: pm.emissiveIntensity,
+      roughness: pm.roughness,
+      metalness: pm.metalness,
+      transparent: pm.transparent,
+      opacity: pm.opacity,
+      alphaTest: pm.alphaTest,
+      side: pm.side,
+      vertexColors: pm.vertexColors
+    });
+  } else {
+    mat = (rawMat
+      ? rawMat.clone()
+      : new THREE.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.55, metalness: 0.25 })) as THREE.MeshStandardMaterial;
+  }
   if (mat.isMeshStandardMaterial) {
     if (options?.colorHex !== undefined) {
       mat.color.setHex(options.colorHex);
@@ -3682,5 +3710,53 @@ export function buildRubbleBermParts(
     }
   }
 }
+
+/**
+ * Builds an axis-aligned or Y-rotated BoxGeometry whose per-face UVs are scaled in exact world meters
+ * compensated for the material's `texture.repeat (repeatX, repeatY)` so long 160m perimeter walls
+ * and narrow 1.2m buttress pillars share crisp 1:1 masonry/concrete texel density (+0 extra DC!).
+ */
+export function makeWorldTiledBox(
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  repeatX = 1,
+  repeatY = 1,
+  tileMeters = 3.6,
+  ry = 0
+): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.getAttribute('uv');
+  if (uv && uv.count >= 24) {
+    const denomU = Math.max(0.01, repeatX * tileMeters);
+    const denomV = Math.max(0.01, repeatY * tileMeters);
+    // BoxGeometry face order: +X (d,h), -X (d,h), +Y (w,d), -Y (w,d), +Z (w,h), -Z (w,h)
+    const faceDims: readonly [number, number][] = [
+      [d, h],
+      [d, h],
+      [w, d],
+      [w, d],
+      [w, h],
+      [w, h]
+    ];
+    for (let f = 0; f < 6; f++) {
+      const su = faceDims[f][0] / denomU;
+      const sv = faceDims[f][1] / denomV;
+      const base = f * 4;
+      for (let v = 0; v < 4; v++) {
+        uv.setXY(base + v, uv.getX(base + v) * su, uv.getY(base + v) * sv);
+      }
+    }
+    uv.needsUpdate = true;
+  }
+  _m.makeRotationY(ry);
+  _m.setPosition(x, y, z);
+  g.applyMatrix4(_m);
+  return g;
+}
+
 
 

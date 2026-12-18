@@ -1394,10 +1394,10 @@ export function solveFullWeaponPoseAndGrips(
     _rShoulderW.setFromMatrixPosition(actor.rightArmBone.matrixWorld);
     _headW.setFromMatrixPosition((actor.headBone ?? actor.spine2Bone ?? actor.leftArmBone).matrixWorld);
 
-    // 2b. Desired Compound Bow World Orientation (clear left-side low-ready carry at drawBlend=0 -> upright full-draw at drawBlend=1!)
-    const bowPitch = THREE.MathUtils.clamp(-safePitch * 0.72 + (1 - drawBlend) * 0.34, -0.45, 0.55);
-    const bowCant = THREE.MathUtils.lerp(-0.42, -0.07, drawBlend);
-    const bowYaw = (1 - drawBlend) * 0.18; // Angled comfortably outward-left when resting so face & visor stay 100% unobstructed
+    // 2b. Desired Compound Bow World Orientation (clean upright-outward left-side carry at drawBlend=0 -> full broadside draw at drawBlend=1!)
+    const bowPitch = THREE.MathUtils.clamp(-safePitch * 0.72 + (1 - drawBlend) * 0.08, -0.45, 0.55);
+    const bowCant = THREE.MathUtils.lerp(-0.14, -0.07, drawBlend);
+    const bowYaw = (1 - drawBlend) * 0.24; // Angled cleanly outward-left at rest so arrow & limbs stay 100% clear of left forearm & face!
     _euler.set(bowPitch, bowYaw, bowCant, 'YXZ');
     _wpnAimQ.setFromEuler(_euler);
     _wpnQ.copy(_rootWorldQ).multiply(_wpnAimQ);
@@ -1408,8 +1408,8 @@ export function solveFullWeaponPoseAndGrips(
 
     // 2c. Main Hand (LEFT BOW HAND) TwoBoneIK + THUMB-UP Basis!
     // Enforce per-hero safe left arm reach ceiling (never straightens elbow to 180 deg)
-    const reachDist = Math.min(safeLeftArmReach, leftArmLen * THREE.MathUtils.lerp(0.68, 0.935, drawBlend));
-    const desiredBowPalmY = THREE.MathUtils.lerp(_lShoulderW.y - 0.25, _headW.y - 0.025, drawBlend);
+    const reachDist = Math.min(safeLeftArmReach, leftArmLen * THREE.MathUtils.lerp(0.60, 0.935, drawBlend));
+    const desiredBowPalmY = THREE.MathUtils.lerp(_lShoulderW.y - 0.30, _headW.y - 0.025, drawBlend);
 
     // Compute world-space LeftHand basis (THUMB UP +Y!)
     _palmFwdW
@@ -1421,11 +1421,11 @@ export function solveFullWeaponPoseAndGrips(
       .applyQuaternion(_wpnQ)
       .normalize();
 
-    // Target palm grip world pos: comfortably out-left at rest (drawBlend=0), sweeping to centerline on full draw (drawBlend=1)!
+    // Target palm grip world pos: naturally down-and-outward left at rest (drawBlend=0), sweeping to centerline on full draw (drawBlend=1)!
     _targetGripW
       .copy(_lShoulderW)
       .addScaledVector(_wpnFwdW, reachDist)
-      .addScaledVector(_rightW, THREE.MathUtils.lerp(-0.11, 0.055, drawBlend));
+      .addScaledVector(_rightW, THREE.MathUtils.lerp(-0.06, 0.055, drawBlend));
     _targetGripW.y = desiredBowPalmY;
 
     // Offset wrist back from palm grip center and clamp to safe left arm reach!
@@ -1439,8 +1439,8 @@ export function solveFullWeaponPoseAndGrips(
     _poleW
       .copy(_lShoulderW)
       .addScaledVector(_leftW, 0.42)
-      .addScaledVector(_upW, -0.26)
-      .addScaledVector(_fwdW, 0.12);
+      .addScaledVector(_upW, -0.28)
+      .addScaledVector(_fwdW, 0.10);
 
     solveTwoBoneIK(
       actor.leftArmBone,
@@ -1502,12 +1502,25 @@ export function solveFullWeaponPoseAndGrips(
 
     updateDynamicCompoundBowMesh(activeWeaponObj, liveNockX, liveNockY, liveNockZ);
 
-    // 2f-pre: Apply finger curl presets first so Middle2/3 hook crease sits cleanly on string nock!
+    // Smooth engagement factor: at drawBlend=0 (Deploy/idle), right arm rests naturally at right side/hip
+    // instead of reaching awkwardly across chest; rises cleanly to string nock as drawBlend ramps up!
+    const drawReachT = THREE.MathUtils.smoothstep(drawBlend, 0.04, 0.32);
+
+    // 2f-pre: Apply finger curl presets first so Middle2/3 hook crease sits cleanly on string nock when drawing!
     applyHandFingerPreset(rig.leftHand, spec.mainFingers, 1.0);
     applyBlendedHandFingerPresets(rig.rightHand, 'bow_ready_right', spec.auxFingers, drawBlend);
 
-    // Solve Right Draw Hand 0.00 mm onto live pulled bowstring nock!
+    // Solve Right Draw Hand: relaxed right-hip ready carry at rest -> 0.00 mm string nock hook on draw!
     if (offHandWeight > 0.02) {
+      // Natural athletic right-side ready wrist target (palm facing inward toward right hip, zero chest crossing!)
+      _vTmpA
+        .copy(_rShoulderW)
+        .addScaledVector(_rightW, 0.09)
+        .addScaledVector(_fwdW, 0.14)
+        .addScaledVector(_upW, -0.42);
+      clampTargetToArmReach(_rShoulderW, _vTmpA, safeRightArmReach);
+
+      // String-nock draw wrist target
       _auxTargetW.set(liveNockX, liveNockY, liveNockZ).applyMatrix4(activeWeaponObj.matrixWorld);
 
       // Right draw hand basis: palm faces INWARD (+X_bow toward cheek), fingers point FORWARD (+Z_bow) hooking string!
@@ -1520,7 +1533,6 @@ export function solveFullWeaponPoseAndGrips(
         .applyQuaternion(_wpnQ)
         .normalize();
 
-      // Offset RightHand wrist behind the 3 hooked phalanges so Index2/Middle2/Ring2 land 0.00 mm on bowstring!
       const effPalmFwdRatio = THREE.MathUtils.lerp(1.20, spec.auxHand.palmFwdRatio, drawBlend);
       const effPalmThickness = THREE.MathUtils.lerp(0.026, spec.auxHand.palmThickness, drawBlend);
       _wristTargetW
@@ -1530,12 +1542,20 @@ export function solveFullWeaponPoseAndGrips(
         .addScaledVector(_wpnUpW, -0.014);
       clampTargetToArmReach(_rShoulderW, _wristTargetW, safeRightArmReach);
 
-      // CRITICAL: Elbow pole OUT-RIGHT & LEVEL (collinear with carbon arrow shaft — NEVER behind Leo's head!)
+      // Blend smoothly from natural right-hip carry to string-nock draw
+      _wristTargetW.lerpVectors(_vTmpA, _wristTargetW, drawReachT);
+
+      // Blend hand orientation from relaxed downward-forward hip palm to string-hook palm
+      _vTmpB.copy(_fwdW).multiplyScalar(0.35).addScaledVector(_upW, -0.94).normalize();
+      _palmFwdW.lerpVectors(_vTmpB, _palmFwdW, drawReachT).normalize();
+      _palmOutW.lerpVectors(_leftW, _palmOutW, drawReachT).normalize();
+
+      // Elbow pole: OUT-RIGHT & slightly back-down at rest -> OUT-RIGHT & LEVEL collinear with arrow on full draw!
       _poleW
         .copy(_rShoulderW)
-        .addScaledVector(_rightW, 0.58)
-        .addScaledVector(_fwdW, -0.18 * drawBlend)
-        .addScaledVector(_upW, THREE.MathUtils.lerp(-0.34, 0.06, drawBlend));
+        .addScaledVector(_rightW, THREE.MathUtils.lerp(0.40, 0.58, drawReachT))
+        .addScaledVector(_fwdW, THREE.MathUtils.lerp(-0.22, -0.18 * drawBlend, drawReachT))
+        .addScaledVector(_upW, THREE.MathUtils.lerp(-0.42, 0.06, drawBlend));
 
       solveTwoBoneIK(
         actor.rightArmBone,
@@ -1544,13 +1564,13 @@ export function solveFullWeaponPoseAndGrips(
         _wristTargetW,
         _poleW,
         offHandWeight,
-        -0.48,
+        THREE.MathUtils.lerp(-0.25, -0.48, drawReachT),
         0
       );
       setHandWorldBasis(actor.rightHandBone, _palmFwdW, _palmOutW, offHandWeight);
 
-      // 1-pass zero-allocation finger-hook residual lock onto exact live bowstring nock
-      if (offHandWeight >= 0.95 && rig.rightHand.middle.b2 && rig.rightHand.middle.b3) {
+      // 1-pass zero-allocation finger-hook residual lock onto exact live bowstring nock (active only when drawing!)
+      if (drawReachT >= 0.95 && offHandWeight >= 0.95 && rig.rightHand.middle.b2 && rig.rightHand.middle.b3) {
         actor.rightHandBone.updateMatrixWorld(true);
         _vTmpA.setFromMatrixPosition(rig.rightHand.middle.b2.matrixWorld);
         _vTmpB.setFromMatrixPosition(rig.rightHand.middle.b3.matrixWorld);

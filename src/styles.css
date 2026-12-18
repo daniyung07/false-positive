@@ -1881,8 +1881,14 @@ body.touch-active .holster-badge.is-stowed .holster-hint {
   display: none;
 }
 @keyframes holsterSpeedPulse {
-  0%, 100% { box-shadow: 0 0 11px rgba(54, 215, 240, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
-  50% { box-shadow: 0 0 18px rgba(60, 224, 120, 0.54), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+  0%, 100% {
+    opacity: 0.86;
+    transform: translateZ(0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translateZ(0) scale(1.03);
+  }
 }
 
 /* Sleek Low-Ammo Guidance Pill (directly above weapon tray; zero clutter when ammo is healthy!) */
@@ -4657,3 +4663,36 @@ body.hud-editing .hud-edit-target.hud-edit-selected::before {
     top: 40.0%;
   }
 }
+
+/* Mobile touch clamped waypoint compact width: guarantees wide objective names never touch #tc-knife on 820x360 phones */
+body.touch-active .wp-label {
+  max-width: 142px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 8.5px;
+  padding: 2px 6px;
+}
+
+/* Android WebView Skia compositor fast-path: keep crisp tactical borders & tight drop shadows instead of 22px+ Gaussian blurs over WebGL */
+body.is-mobile .hud-panel,
+body.is-mobile .hud-objective-pill,
+body.is-mobile .hud-vitals-card,
+body.is-mobile .hud-weapon-tray,
+body.is-mobile .radio-bar,
+body.is-mobile .pickup-toast,
+body.is-mobile .zone-banner,
+body.is-mobile .milestone-banner,
+body.is-mobile .interact-prompt,
+body.is-mobile .tc-btn,
+body.is-mobile .tc-fire,
+body.is-mobile .tc-mini,
+body.is-mobile .tc-move-ring {
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45) !important;
+}
+body.is-mobile .grenade-danger-pill,
+body.is-mobile .holster-pill,
+body.is-mobile .low-ammo-pill,
+body.is-mobile .buff-pill {
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5) !important;
+}
+

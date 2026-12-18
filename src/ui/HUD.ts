@@ -2117,10 +2117,10 @@ export class GameHUD {
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;
     const touchActive = document.body.classList.contains('touch-active');
-    const minX = touchActive ? Math.min(vw * 0.22, 148) : 28;
-    const maxX = Math.max(minX + 16, vw - (touchActive ? Math.min(vw * 0.30, 236) : 28));
+    const minX = touchActive ? Math.min(vw * 0.24, 168) : 28;
+    const maxX = Math.max(minX + 16, vw - (touchActive ? Math.max(vw * 0.34, 286) : 28));
     const minY = touchActive ? 74 : 68;
-    const maxY = Math.max(minY + 16, vh - (touchActive ? 198 : 162));
+    const maxY = Math.max(minY + 16, vh - (touchActive ? 206 : 162));
     const cx = Math.max(minX, Math.min(maxX, vw * 0.5));
     const cy = Math.max(minY, Math.min(maxY, vh * 0.5));
 
@@ -3682,11 +3682,8 @@ export class GameHUD {
     this.updateDamageRadarFromCombat(dt, player, pExt, options);
     this.updateGrenadeDangerIndicator(player, options);
 
-    // Sync Elena NVG micro-label & live Touch Ordnance/Holster counts seamlessly
+    // Sync Elena NVG micro-label (ordnance/holster badges synced once per frame in main.ts)
     input.touch.setLightLabel(player.profile.id === 'elena');
-    (
-      input.touch as { syncOrdnanceBadges?: (frags: number, smokes: number, holstered: boolean) => void }
-    ).syncOrdnanceBadges?.(fragCount, smokeCount, isHolstered);
 
     // 12. Ending & Game Over Modals (guaranteed Pointer Lock release!)
     this.showEndingModal(v.endingChoicesAvailable);

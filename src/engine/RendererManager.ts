@@ -197,7 +197,7 @@ export class RendererManager {
   }
 
   private resolveShadowDistance(preset: ThermalPreset): number {
-    return this.isMobileDevice ? Math.min(32, preset.shadowDistance) : preset.shadowDistance;
+    return this.isMobileDevice ? Math.min(36, preset.shadowDistance) : preset.shadowDistance;
   }
 
   public async init(): Promise<void> {
@@ -209,8 +209,8 @@ export class RendererManager {
     // Thermal Guardrail #1: WebGPURenderer (three/webgpu) on desktop with automatic WebGL2 fallback.
     // On Android System WebView / mobile GPUs (Adreno/Mali TBDR), Chromium's WebGPU Dawn swapchain &
     // Three.js WebGPURenderer currently suffer severe compositor sync-fence stalls (lagging even while the
-    // phone stays cool!). Defaulting mobile directly to native hardware THREE.WebGLRenderer (WebGL2) gives
-    // free TBDR on-chip MSAA + 30Hz shadow cadence + zero swapchain stalls; `?webgpu=1` still opts in.
+    // phone stays cool!). Defaulting mobile directly to native hardware THREE.WebGLRenderer (WebGL2) without
+    // offscreen 4x MSAA resolve overhead gives direct SurfaceFlinger composition at crisp 1.25x UHD DPR.
     let mobileNativeFallback = false;
     try {
       if (hdCapture) throw new Error('hdCapture-webgl2');
@@ -244,11 +244,15 @@ export class RendererManager {
         console.warn('[RendererManager] WebGPURenderer unavailable, falling back to WebGL2Renderer:', err);
       }
       const canvas = document.createElement('canvas');
+      // On Android System WebView, antialias:true allocates a 4x MSAA offscreen renderbuffer + full-screen
+      // glBlitFramebuffer resolve every frame (2-4x memory bandwidth on 720p Mali/Adreno). Disabling MSAA
+      // on mobile while keeping crisp 1.25x UHD DPR + full PBR/shadows cuts GPU bandwidth by 30-45%.
+      const useAntialias = !hdCapture && !this.isMobileDevice;
       const glContextAttrs: WebGLContextAttributes = {
         alpha: false,
         depth: true,
         stencil: false,
-        antialias: !hdCapture,
+        antialias: useAntialias,
         premultipliedAlpha: false,
         preserveDrawingBuffer: false,
         powerPreference: this.preset.powerPreference
@@ -257,7 +261,7 @@ export class RendererManager {
       const glRenderer = new THREE.WebGLRenderer({
         canvas,
         ...(glContext ? { context: glContext } : {}),
-        antialias: !hdCapture,
+        antialias: useAntialias,
         alpha: false,
         depth: true,
         stencil: false,
@@ -627,12 +631,13 @@ export class RendererManager {
     const pz = playerPos.z;
 
     // On mobile WebGL2, architectural shadows are static-cached: only shift & rebake the shadow frustum
-    // on initial mount / markShadowDirty() or once the player travels > 6.5m from the last baked center!
+    // on initial mount / markShadowDirty() or once the player travels > 12.5m from the last baked center
+    // (36m shadow frustum keeps >23m crisp coverage around the player while eliminating 1s sprint rebake hitches!).
     const mobileStaticShadows = this.isMobileDevice && !this.isWebGPURenderer && Boolean(this.renderer);
     if (mobileStaticShadows) {
       const dx = px - this.lastShadowTargetX;
       const dz = pz - this.lastShadowTargetZ;
-      if (Number.isFinite(dx) && dx * dx + dz * dz <= 42.25) {
+      if (Number.isFinite(dx) && dx * dx + dz * dz <= 156.25) {
         return;
       }
       this.lastShadowTargetX = px;

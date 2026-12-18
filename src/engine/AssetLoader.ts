@@ -1634,10 +1634,42 @@ export class AssetLoader {
     tex.wrapS = srcMap ? srcMap.wrapS : THREE.RepeatWrapping;
     tex.wrapT = srcMap ? srcMap.wrapT : THREE.RepeatWrapping;
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 4;
+    tex.anisotropy = this.isMobile ? 1 : 4;
     tex.needsUpdate = true;
     this.tacticalTexCache.set(palette.id, tex);
     return tex;
+  }
+
+  /**
+   * Clones a GLB material into a lean MeshStandardMaterial (converting heavier MeshPhysicalMaterial
+   * created by KHR_materials_specular / clearcoat / ior extensions while preserving 100% of PBR maps).
+   */
+  private cloneAsLeanStandardMaterial(origMat: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+    if ((origMat as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial) {
+      const pm = origMat as THREE.MeshPhysicalMaterial;
+      return new THREE.MeshStandardMaterial({
+        name: pm.name,
+        color: pm.color.clone(),
+        map: pm.map,
+        normalMap: pm.normalMap,
+        normalScale: pm.normalScale.clone(),
+        roughnessMap: pm.roughnessMap,
+        metalnessMap: pm.metalnessMap,
+        aoMap: pm.aoMap,
+        aoMapIntensity: pm.aoMapIntensity,
+        emissive: pm.emissive.clone(),
+        emissiveMap: pm.emissiveMap,
+        emissiveIntensity: pm.emissiveIntensity,
+        roughness: pm.roughness,
+        metalness: pm.metalness,
+        transparent: pm.transparent,
+        opacity: pm.opacity,
+        alphaTest: pm.alphaTest,
+        side: pm.side,
+        vertexColors: pm.vertexColors
+      });
+    }
+    return origMat.clone();
   }
 
   private getOrCreateArchetypeMaterial(
@@ -1647,7 +1679,7 @@ export class AssetLoader {
   ): THREE.MeshStandardMaterial {
     let mat = this.archetypeMatCache.get(key);
     if (!mat) {
-      mat = origMat.clone();
+      mat = this.cloneAsLeanStandardMaterial(origMat);
       configure(mat);
       mat.userData.sharedMaterial = true;
       this.archetypeMatCache.set(key, mat);
@@ -1985,13 +2017,83 @@ export class AssetLoader {
     await Promise.all([this.preloadSharedModels(), ...paths.map((p) => this.tryLoadOptionalGLTF(p))]);
   }
 
+  /**
+   * Disposes & evicts arena-exclusive GLB templates (and their embedded GPU textures) that belong ONLY
+   * to other arenas, keeping GPU texture memory flat across Ward 5 -> Sector 7 -> Sektor-9 swaps!
+   */
+  public evictOtherArenaSetpieces(keepArenaId: string): void {
+    const arenaExclusive: Record<string, readonly string[]> = {
+      ward5: [
+        'assets/models/ward5_setpieces.glb',
+        'assets/models/props/hospital_bed.glb',
+        'assets/models/props/ambulance_van.glb',
+        'assets/models/props/medical_trolley.glb',
+        'assets/models/props/wheelchair.glb',
+        'assets/models/props/medical_box.glb'
+      ],
+      sector7: [
+        'assets/models/sector7_car07.glb',
+        'assets/models/props/humvee_m1009.glb',
+        'assets/models/props/covered_car.glb',
+        'assets/models/props/ammo_box.glb'
+      ],
+      sektor9: [
+        'assets/models/sektor9_coldvault.glb',
+        'assets/models/props/shipping_container.glb',
+        'assets/models/props/tool_cart.glb',
+        'assets/models/props/power_box.glb'
+      ]
+    };
+    const keepSet = new Set<string>(arenaExclusive[keepArenaId] ?? []);
+    if (keepArenaId === 'sector7' || keepArenaId === 'sektor9') {
+      keepSet.add('assets/models/props/generator.glb');
+    }
+
+    const toEvict = new Set<string>();
+    for (const [arenaKey, list] of Object.entries(arenaExclusive)) {
+      if (arenaKey === keepArenaId) continue;
+      for (let i = 0; i < list.length; i++) {
+        if (!keepSet.has(list[i])) toEvict.add(list[i]);
+      }
+    }
+    if (!keepSet.has('assets/models/props/generator.glb')) {
+      toEvict.add('assets/models/props/generator.glb');
+    }
+
+    for (const relPath of toEvict) {
+      const gltf = this.gltfCache.get(relPath);
+      if (!gltf) continue;
+      this.gltfCache.delete(relPath);
+      this.gltfUrlByObj.delete(gltf);
+      const disposedTex = new Set<THREE.Texture>();
+      gltf.scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.geometry?.dispose();
+        const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+        for (let i = 0; i < mats.length; i++) {
+          const m = mats[i] as THREE.MeshStandardMaterial;
+          const texList = [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap, m.emissiveMap];
+          for (let t = 0; t < texList.length; t++) {
+            const tx = texList[t];
+            if (tx && !disposedTex.has(tx)) {
+              disposedTex.add(tx);
+              tx.dispose();
+            }
+          }
+          m.dispose();
+        }
+      });
+    }
+  }
+
   public loadPBRSet(name: string, repeatX = 1, repeatY = 1): PBRTextureSet {
     const key = `${name}_${repeatX}_${repeatY}`;
     const existing = this.pbrCache.get(key);
     if (existing) return existing;
 
     const isMobile = this.isMobile;
-    const targetAniso = isMobile ? 2 : 4;
+    const targetAniso = isMobile ? 1 : 4;
 
     const configure = (url: string, isSRGB: boolean): THREE.Texture => {
       const resolvedUrl = this.resolveUrl(url);
@@ -2258,7 +2360,7 @@ export class AssetLoader {
           assignedMat = shareMaterials
             ? this.getOrCreateArchetypeMaterial(origMat, matKey, configureZombie)
             : (() => {
-                const c = origMat.clone();
+                const c = this.cloneAsLeanStandardMaterial(origMat);
                 configureZombie(c);
                 return c;
               })();
@@ -2282,7 +2384,7 @@ export class AssetLoader {
           assignedMat = shareMaterials
             ? this.getOrCreateArchetypeMaterial(origMat, matKey, configureHuman)
             : (() => {
-                const c = origMat.clone();
+                const c = this.cloneAsLeanStandardMaterial(origMat);
                 configureHuman(c);
                 return c;
               })();

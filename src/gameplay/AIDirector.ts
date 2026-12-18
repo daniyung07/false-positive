@@ -386,8 +386,8 @@ export class AIDirector {
   public sandboxTargetHumans = 6;
 
   // Thermal-preset-aware actor pool ceilings (hard-clamped <= 18 infected / <= 8 humans desktop, <= 12 / <= 6 mobile)
-  private maxActiveZombies: number = detectMobileDevice() ? 12 : HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES;
-  private maxActiveHumans: number = detectMobileDevice() ? 6 : HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS;
+  private maxActiveZombies: number = detectMobileDevice() ? 9 : HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES;
+  private maxActiveHumans: number = detectMobileDevice() ? 5 : HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS;
   private _pickupsDirty = true;
 
   public activeChapter: 1 | 2 | 3 = 1;
@@ -674,8 +674,8 @@ export class AIDirector {
     const preset = typeof presetOrId === 'string' ? THERMAL_PRESETS[presetOrId] : presetOrId;
     if (!preset) return;
     const isMob = detectMobileDevice();
-    const zCap = isMob ? Math.min(preset.maxZombies, 12) : preset.maxZombies;
-    const hCap = isMob ? Math.min(preset.maxHumans, 6) : preset.maxHumans;
+    const zCap = isMob ? Math.min(preset.maxZombies, 9) : preset.maxZombies;
+    const hCap = isMob ? Math.min(preset.maxHumans, 5) : preset.maxHumans;
     this.setActorPoolCaps(zCap, hCap);
   }
 

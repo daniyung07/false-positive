@@ -1078,6 +1078,7 @@ async function bootstrap(): Promise<void> {
         }
         clearTrackedMaterials();
         physics.reset();
+        assets.evictOtherArenaSetpieces(id);
       }
 
       activeArenaId = id;
@@ -3080,14 +3081,14 @@ async function bootstrap(): Promise<void> {
       ? 38 * 38
       : activeArenaId === 'ward5'
         ? isMob
-          ? 35 * 35
+          ? 32 * 32
           : 40 * 40
         : activeArenaId === 'sektor9'
           ? isMob
-            ? 54 * 54
+            ? 44 * 44
             : 66 * 66
           : isMob
-            ? 64 * 64
+            ? 52 * 52
             : 95 * 95;
     const refPos = isFlyout
       ? activeArena.helipadCenter
@@ -3240,13 +3241,20 @@ async function bootstrap(): Promise<void> {
       instanceCuller.markDirty();
     }
 
+    const isMobProp = rendererMgr.isMobileDevice;
     const maxPropDist = cutsceneActive
       ? Number.POSITIVE_INFINITY
       : activeArenaId === 'ward5'
-        ? 68
+        ? isMobProp
+          ? 52
+          : 68
         : activeArenaId === 'sektor9'
-          ? 98
-          : 125;
+          ? isMobProp
+            ? 68
+            : 98
+          : isMobProp
+            ? 80
+            : 125;
     instanceCuller.update(renderCam, _cullFrustum, maxPropDist, rendererMgr.isShadowUpdatePending());
   }
 
@@ -3781,7 +3789,7 @@ async function bootstrap(): Promise<void> {
         hudOptions.camera = renderCam;
 
         minimapAccumSec += dt;
-        const minimapInterval = rendererMgr.isMobileDevice ? 0.083 : 0.033;
+        const minimapInterval = rendererMgr.isMobileDevice ? 0.10 : 0.033;
         if (minimapAccumSec >= minimapInterval) {
           minimapAccumSec = 0;
           _minimapOverlays.smokeClouds = physics.getActiveSmokeClouds();
