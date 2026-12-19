@@ -93,6 +93,7 @@
       <header class="menu-header">
         <div class="menu-brand">FALSE POSITIVE</div>
         <div class="menu-header-actions">
+          <button id="btn-deploy-poselab" class="btn-secondary btn-pose-lab" type="button">POSE LAB</button>
           <button id="btn-deploy-hud" class="btn-secondary btn-hud-custom" type="button">CUSTOMIZE HUD</button>
           <button id="btn-lighting-toggle" class="btn-secondary" type="button">DAY</button>
           <button id="btn-thermal-quick" class="btn-secondary" type="button" title="UHD Graphics always enabled — toggle 60 / 45 FPS frame limiter">UHD · 60 FPS</button>
@@ -248,8 +249,11 @@
         </div>
       </div>
 
-      <!-- Top-Right: Competitive Quick Nav (2-Mode TPP/FPP Camera Toggle, Fullscreen, Settings/Pause) -->
+      <!-- Top-Right: Competitive Quick Nav (Front Free-Orbit View, 2-Mode TPP/FPP Camera Toggle, Fullscreen, Settings/Pause) -->
       <div class="hud-top-right">
+        <button id="tc-orbit" class="nav-pill nav-orbit-pill" type="button" aria-label="Toggle Front Free-Orbit Camera" title="Free 360° Front View (O)">
+          <span id="tc-orbit-label">ORBIT</span>
+        </button>
         <button id="tc-cam" class="nav-pill nav-cam-pill" type="button" aria-label="Toggle Camera Perspective">
           <span id="tc-cam-label">TPP</span>
         </button>
@@ -273,26 +277,26 @@
       <div id="damage-radar" class="damage-radar" aria-hidden="true">
         <div class="dmg-wedge dmg-wedge-0 kind-bullet" style="opacity:0">
           <svg viewBox="0 0 164 164" class="dmg-wedge-svg">
-            <path class="dmg-wedge-arc" d="M 47 22 A 70 70 0 0 1 117 22 L 109 33 A 57 57 0 0 0 55 33 Z" />
-            <polygon class="dmg-wedge-tip" points="82,4 92,17 82,13.5 72,17" />
+            <path class="dmg-wedge-arc" d="M 49.3 17.8 A 72 72 0 0 1 114.7 17.8 L 111.1 25.0 A 64 64 0 0 0 52.9 25.0 Z" />
+            <polygon class="dmg-wedge-tip" points="82,3 90,14 82,11 74,14" />
           </svg>
         </div>
         <div class="dmg-wedge dmg-wedge-1 kind-bullet" style="opacity:0">
           <svg viewBox="0 0 164 164" class="dmg-wedge-svg">
-            <path class="dmg-wedge-arc" d="M 47 22 A 70 70 0 0 1 117 22 L 109 33 A 57 57 0 0 0 55 33 Z" />
-            <polygon class="dmg-wedge-tip" points="82,4 92,17 82,13.5 72,17" />
+            <path class="dmg-wedge-arc" d="M 49.3 17.8 A 72 72 0 0 1 114.7 17.8 L 111.1 25.0 A 64 64 0 0 0 52.9 25.0 Z" />
+            <polygon class="dmg-wedge-tip" points="82,3 90,14 82,11 74,14" />
           </svg>
         </div>
         <div class="dmg-wedge dmg-wedge-2 kind-bullet" style="opacity:0">
           <svg viewBox="0 0 164 164" class="dmg-wedge-svg">
-            <path class="dmg-wedge-arc" d="M 47 22 A 70 70 0 0 1 117 22 L 109 33 A 57 57 0 0 0 55 33 Z" />
-            <polygon class="dmg-wedge-tip" points="82,4 92,17 82,13.5 72,17" />
+            <path class="dmg-wedge-arc" d="M 49.3 17.8 A 72 72 0 0 1 114.7 17.8 L 111.1 25.0 A 64 64 0 0 0 52.9 25.0 Z" />
+            <polygon class="dmg-wedge-tip" points="82,3 90,14 82,11 74,14" />
           </svg>
         </div>
         <div class="dmg-wedge dmg-wedge-3 kind-bullet" style="opacity:0">
           <svg viewBox="0 0 164 164" class="dmg-wedge-svg">
-            <path class="dmg-wedge-arc" d="M 47 22 A 70 70 0 0 1 117 22 L 109 33 A 57 57 0 0 0 55 33 Z" />
-            <polygon class="dmg-wedge-tip" points="82,4 92,17 82,13.5 72,17" />
+            <path class="dmg-wedge-arc" d="M 49.3 17.8 A 72 72 0 0 1 114.7 17.8 L 111.1 25.0 A 64 64 0 0 0 52.9 25.0 Z" />
+            <polygon class="dmg-wedge-tip" points="82,3 90,14 82,11 74,14" />
           </svg>
         </div>
       </div>
@@ -343,15 +347,22 @@
         <span id="interact-label" class="interact-label">INTERACT</span>
       </button>
 
-      <!-- Bottom-Center Competitive Core (Active Buffs + Pickup/Status Toast + Slim Vitals + Holster Pill + Weapon Tray) -->
-      <div class="hud-bottom-center">
+      <!-- Bottom-Center Transient Dock (empty when idle so player legs & boots stay 100% unobstructed!) -->
+      <div id="hud-toast-dock" class="hud-toast-dock" aria-live="polite">
         <div id="hud-pickup-toast" class="pickup-toast" role="status" aria-live="polite"></div>
         <div id="hud-buffs" class="hud-buffs"></div>
+        <div id="hud-low-ammo-pill" class="low-ammo-pill" role="status" aria-live="polite">
+          LOW AMMO — KILL SOLDIERS OR GRAB YELLOW AMMO CRATES
+        </div>
+      </div>
 
+      <!-- Top-Right Movable Player & Weapon Bar (ZERO + Vitals + Holster + Weapon Tray + Equip Icons) -->
+      <div id="hud-core-bar" class="hud-bottom-center hud-core-bar" data-hud-label="ZERO &amp; WEAPON BAR">
         <div class="vitals-compact">
+          <span id="hud-scanner-banner" class="scanner-dot">● STAGE 2</span>
           <div class="vitals-top">
+            <span id="hud-core-grip" class="hud-core-grip" title="Drag to move bar" aria-label="Drag Player and Weapon Bar">⠿</span>
             <span id="hud-callsign" class="callsign-mini">ZERO</span>
-            <span id="hud-scanner-banner" class="scanner-dot">● STAGE 2</span>
             <span id="hud-cam-badge" class="cam-mini">TPP</span>
             <span id="hud-stance-badge" class="stance-mini">STAND</span>
             <span id="num-hp" class="vital-num">110</span>
@@ -373,11 +384,7 @@
           <span id="hud-holster-hint" class="holster-hint"><kbd id="hud-holster-key">H</kbd> STOW</span>
         </div>
 
-        <div id="hud-low-ammo-pill" class="low-ammo-pill" role="status" aria-live="polite">
-          LOW AMMO — KILL SOLDIERS OR GRAB YELLOW AMMO CRATES
-        </div>
-
-        <button id="hud-weapon-tray" class="weapon-tray" type="button" aria-label="Swap Weapon" data-hud-label="WEAPON TRAY">
+        <button id="hud-weapon-tray" class="weapon-tray" type="button" aria-label="Swap Weapon">
           <div class="weapon-tray-left">
             <span id="hud-weapon-name" class="weapon-mini">M4A1 SOPMOD</span>
             <span id="hud-reload-label" class="reload-mini"></span>
@@ -603,6 +610,69 @@
       </div>
     </div>
 
+    <!-- Dedicated Interactive 3D Pose & Animation Lab (Reuses live WebGL renderer, hero GLB & animation pipeline) -->
+    <section id="pose-lab" class="pose-lab-overlay" role="dialog" aria-label="Character Pose and Animation Lab" hidden>
+      <div class="pose-lab-top">
+        <div class="pose-lab-brand">POSE LAB</div>
+        <div class="pose-lab-heroes">
+          <button type="button" class="pl-chip" data-pl-hero="marcus">MARCUS</button>
+          <button type="button" class="pl-chip" data-pl-hero="elena">ELENA</button>
+          <button type="button" class="pl-chip" data-pl-hero="leo">LEO</button>
+          <button type="button" class="pl-chip" data-pl-hero="talia">TALIA</button>
+          <button type="button" class="pl-chip" data-pl-hero="jax">JAX</button>
+          <button type="button" class="pl-chip" data-pl-hero="clara">CLARA</button>
+        </div>
+        <div class="pose-lab-playback">
+          <button type="button" id="pose-lab-play" class="pl-chip active">PAUSE</button>
+          <button type="button" class="pl-chip" data-pl-speed="0.25">0.25×</button>
+          <button type="button" class="pl-chip" data-pl-speed="0.5">0.5×</button>
+          <button type="button" class="pl-chip active" data-pl-speed="1">1×</button>
+          <button type="button" id="pose-lab-close" class="pl-chip pl-exit">← EXIT</button>
+        </div>
+      </div>
+
+      <div id="pose-lab-stage" class="pose-lab-stage" title="Drag to orbit 360° · Scroll to zoom">
+        <div id="pose-lab-stats" class="pose-lab-stats">IDLE · DRAG TO ORBIT 360°</div>
+      </div>
+
+      <div class="pose-lab-bottom">
+        <div class="pose-lab-row pose-lab-angles">
+          <span class="pl-row-lbl">VIEW</span>
+          <button type="button" class="pl-chip active" data-pl-angle="front">FRONT</button>
+          <button type="button" class="pl-chip" data-pl-angle="three_quarter">3/4</button>
+          <button type="button" class="pl-chip" data-pl-angle="side_l">SIDE L</button>
+          <button type="button" class="pl-chip" data-pl-angle="side_r">SIDE R</button>
+          <button type="button" class="pl-chip" data-pl-angle="back">BACK</button>
+          <button type="button" class="pl-chip" data-pl-angle="feet">FEET ZOOM</button>
+          <button type="button" class="pl-chip" data-pl-angle="hands">HANDS ZOOM</button>
+        </div>
+        <div class="pose-lab-row pose-lab-poses">
+          <span class="pl-row-lbl">POSE</span>
+          <button type="button" class="pl-chip active" data-pl-pose="idle">IDLE</button>
+          <button type="button" class="pl-chip" data-pl-pose="walk">WALK</button>
+          <button type="button" class="pl-chip" data-pl-pose="sprint">SPRINT</button>
+          <button type="button" class="pl-chip" data-pl-pose="backpedal">BACK</button>
+          <button type="button" class="pl-chip" data-pl-pose="strafe_l">STRAFE L</button>
+          <button type="button" class="pl-chip" data-pl-pose="strafe_r">STRAFE R</button>
+          <button type="button" class="pl-chip" data-pl-pose="crouch">CROUCH</button>
+          <button type="button" class="pl-chip" data-pl-pose="crouch_walk">C-WALK</button>
+          <button type="button" class="pl-chip" data-pl-pose="slide">SLIDE</button>
+          <button type="button" class="pl-chip" data-pl-pose="roll">ROLL</button>
+          <button type="button" class="pl-chip" data-pl-pose="prone">PRONE</button>
+          <button type="button" class="pl-chip" data-pl-pose="prone_crawl">P-CRAWL</button>
+          <button type="button" class="pl-chip" data-pl-pose="jump">JUMP</button>
+          <button type="button" class="pl-chip" data-pl-pose="vault">VAULT</button>
+          <button type="button" class="pl-chip" data-pl-pose="ads">ADS</button>
+          <button type="button" class="pl-chip" data-pl-pose="fire">FIRE</button>
+          <button type="button" class="pl-chip" data-pl-pose="reload">RELOAD</button>
+          <button type="button" class="pl-chip" data-pl-pose="stow">STOW</button>
+          <button type="button" class="pl-chip" data-pl-pose="stow_sprint">STOW RUN</button>
+          <button type="button" class="pl-chip" data-pl-pose="heal">HEAL</button>
+          <button type="button" class="pl-chip" data-pl-pose="melee">MELEE</button>
+        </div>
+      </div>
+    </section>
+
     <!-- Pause, Camera, UHD Graphics, Aiming, Custom HUD & Comms Archive Modal -->
     <div id="pause-modal" role="dialog" aria-label="Pause and Settings">
       <div class="modal-card modal-settings-card">
@@ -647,6 +717,9 @@
               </div>
               <button id="btn-pause-hud" class="btn-customize-hud" type="button">
                 ✦ CUSTOMIZE HUD LAYOUT (MOVE / RESIZE / PRESETS)
+              </button>
+              <button id="btn-pause-poselab" class="btn-customize-hud" type="button">
+                ◎ POSE &amp; ANIMATION LAB (360° FRONT VIEW)
               </button>
 
               <div class="section-label">AIMING &amp; ASSIST</div>

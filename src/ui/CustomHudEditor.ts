@@ -25,7 +25,7 @@ interface EditableControlMeta {
   flowHosted?: boolean;
 }
 
-export const HUD_STORAGE_KEY = 'fp_custom_hud_v1';
+export const HUD_STORAGE_KEY = 'fp_custom_hud_v2';
 
 export const EDITABLE_HUD_CONTROLS: readonly EditableControlMeta[] = [
   { id: 'tc-stick-zone', label: 'MOVE STICK' },
@@ -40,11 +40,11 @@ export const EDITABLE_HUD_CONTROLS: readonly EditableControlMeta[] = [
   { id: 'tc-heal', label: 'MEDKIT' },
   { id: 'tc-perk', label: 'ACTIVE PERK' },
   { id: 'tc-light', label: 'FLASHLIGHT / NVG' },
-  { id: 'hud-weapon-tray', label: 'WEAPON TRAY', flowHosted: true },
+  { id: 'hud-core-bar', label: 'ZERO & WEAPON BAR', flowHosted: true },
   { id: 'minimap-wrap', label: 'RADAR MINIMAP', flowHosted: true }
 ];
 
-const FLOW_HOSTED_IDS = new Set<string>(['hud-weapon-tray', 'minimap-wrap']);
+const FLOW_HOSTED_IDS = new Set<string>(['hud-core-bar', 'minimap-wrap']);
 
 /**
  * 1-Tap Pro Mobile Shooter Presets (COD Mobile / PUBG Mobile / Free Fire Ergonomics).
@@ -52,7 +52,7 @@ const FLOW_HOSTED_IDS = new Set<string>(['hud-weapon-tray', 'minimap-wrap']);
  * across 6-inch phones (844×390), tablets, and desktop preview windows.
  */
 export const HUD_PRESETS: Record<HudPresetId, Record<string, HudElementLayout>> = {
-  // 1. Classic 2-Thumb Natural Arc (Default)
+  // 1. Classic 2-Thumb Natural Arc (Default — ZERO & Weapon Bar anchored top-right, clear of legs!)
   '2thumb': {
     'tc-stick-zone': { xPct: 10.5, yPct: 73.0, scale: 1.0, opacity: 0.85 },
     'tc-fire':       { xPct: 84.5, yPct: 73.5, scale: 1.0, opacity: 0.95 },
@@ -61,13 +61,13 @@ export const HUD_PRESETS: Record<HudPresetId, Record<string, HudElementLayout>> 
     'tc-jump':       { xPct: 76.0, yPct: 57.0, scale: 1.0, opacity: 0.88 },
     'tc-crouch':     { xPct: 73.0, yPct: 79.0, scale: 1.0, opacity: 0.88 },
     'tc-reload':     { xPct: 85.2, yPct: 92.0, scale: 1.0, opacity: 0.88 },
-    'tc-melee':      { xPct: 64.5, yPct: 68.0, scale: 1.0, opacity: 0.85 },
+    'tc-melee':      { xPct: 60.5, yPct: 78.5, scale: 1.0, opacity: 0.85 },
     'tc-flare':      { xPct: 19.2, yPct: 91.0, scale: 1.0, opacity: 0.88 },
     'tc-heal':       { xPct: 24.8, yPct: 91.0, scale: 1.0, opacity: 0.88 },
     'tc-perk':       { xPct: 30.4, yPct: 91.0, scale: 1.0, opacity: 0.92 },
     'tc-light':      { xPct: 36.0, yPct: 91.0, scale: 1.0, opacity: 0.88 },
-    'hud-weapon-tray': { xPct: 50.0, yPct: 92.0, scale: 1.0, opacity: 1.0, detached: false },
-    'minimap-wrap':    { xPct: 7.0,  yPct: 14.0, scale: 1.0, opacity: 1.0, detached: false }
+    'hud-core-bar':  { xPct: 88.0, yPct: 22.0, scale: 1.0, opacity: 1.0, detached: false },
+    'minimap-wrap':  { xPct: 7.0,  yPct: 14.0, scale: 1.0, opacity: 1.0, detached: false }
   },
   // 2. 3-Finger Hybrid (Left-Index Fire High-Left + Spacious Right-Thumb Aim & Movement Arc)
   '3finger': {
@@ -78,15 +78,15 @@ export const HUD_PRESETS: Record<HudPresetId, Record<string, HudElementLayout>> 
     'tc-jump':       { xPct: 80.0, yPct: 53.0, scale: 1.0, opacity: 0.88 },
     'tc-crouch':     { xPct: 77.0, yPct: 75.0, scale: 1.05, opacity: 0.88 },
     'tc-reload':     { xPct: 86.0, yPct: 92.0, scale: 0.95, opacity: 0.86 },
-    'tc-melee':      { xPct: 67.5, yPct: 68.0, scale: 0.95, opacity: 0.84 },
+    'tc-melee':      { xPct: 61.5, yPct: 78.5, scale: 0.95, opacity: 0.84 },
     'tc-flare':      { xPct: 19.5, yPct: 91.0, scale: 0.95, opacity: 0.85 },
     'tc-heal':       { xPct: 25.0, yPct: 91.0, scale: 0.95, opacity: 0.85 },
     'tc-perk':       { xPct: 30.5, yPct: 91.0, scale: 0.95, opacity: 0.90 },
     'tc-light':      { xPct: 36.0, yPct: 91.0, scale: 0.95, opacity: 0.85 },
-    'hud-weapon-tray': { xPct: 50.0, yPct: 92.0, scale: 1.0, opacity: 1.0, detached: false },
-    'minimap-wrap':    { xPct: 26.5, yPct: 14.0, scale: 0.92, opacity: 0.92, detached: true }
+    'hud-core-bar':  { xPct: 88.0, yPct: 22.0, scale: 1.0, opacity: 1.0, detached: false },
+    'minimap-wrap':  { xPct: 26.5, yPct: 14.0, scale: 0.92, opacity: 0.92, detached: true }
   },
-  // 3. 4-Finger Pro Claw (PUBG/CODM Claw: Top-Left Fire, Top-Right ADS, Mid-Right Jump/Crouch, Huge Aim Zone!)
+  // 3. 4-Finger Pro Claw (Top-Left Fire, Top-Right ADS, hud-core-bar moves top-center to stay clear!)
   '4claw': {
     'tc-stick-zone': { xPct: 11.0, yPct: 76.0, scale: 1.08, opacity: 0.74 },
     'tc-fire':       { xPct: 10.5, yPct: 28.5, scale: 1.15, opacity: 0.94 },
@@ -100,8 +100,8 @@ export const HUD_PRESETS: Record<HudPresetId, Record<string, HudElementLayout>> 
     'tc-heal':       { xPct: 25.5, yPct: 91.0, scale: 0.95, opacity: 0.84 },
     'tc-perk':       { xPct: 31.0, yPct: 91.0, scale: 0.95, opacity: 0.90 },
     'tc-light':      { xPct: 36.5, yPct: 91.0, scale: 0.95, opacity: 0.84 },
-    'hud-weapon-tray': { xPct: 50.0, yPct: 92.0, scale: 0.96, opacity: 0.96, detached: false },
-    'minimap-wrap':    { xPct: 30.0, yPct: 14.0, scale: 0.90, opacity: 0.90, detached: true }
+    'hud-core-bar':  { xPct: 50.0, yPct: 13.0, scale: 0.90, opacity: 0.95, detached: true },
+    'minimap-wrap':  { xPct: 30.0, yPct: 14.0, scale: 0.90, opacity: 0.90, detached: true }
   }
 };
 
@@ -522,6 +522,89 @@ export class CustomHudEditor {
       el.addEventListener('pointerup', finishDrag);
       el.addEventListener('pointercancel', finishDrag);
     });
+
+    // Live always-available drag handle on ZERO & WEAPON BAR (#hud-core-grip) so players can reposition mid-match!
+    const gripEl = document.getElementById('hud-core-grip');
+    const coreBar = this.elements.get('hud-core-bar');
+    if (gripEl && coreBar) {
+      let gripActive = false;
+      let gripPid: number | null = null;
+      let offX = 0;
+      let offY = 0;
+
+      gripEl.addEventListener(
+        'pointerdown',
+        (e: PointerEvent) => {
+          if (this.isOpen) return; // Editor handles full-card drag itself
+          e.preventDefault();
+          e.stopPropagation();
+          const entry = this.config.elements['hud-core-bar'];
+          if (!entry) return;
+          const rect = coreBar.getBoundingClientRect();
+          const cx = rect.left + rect.width * 0.5;
+          const cy = rect.top + rect.height * 0.5;
+          const vw = Math.max(1, window.innerWidth);
+          const vh = Math.max(1, window.innerHeight);
+          if (!entry.detached) {
+            entry.detached = true;
+            entry.xPct = (cx / vw) * 100;
+            entry.yPct = (cy / vh) * 100;
+            this.applyElementLayout('hud-core-bar', entry);
+          }
+          gripActive = true;
+          gripPid = e.pointerId;
+          offX = cx - e.clientX;
+          offY = cy - e.clientY;
+          gripEl.classList.add('dragging');
+          try {
+            gripEl.setPointerCapture(e.pointerId);
+          } catch {
+            // Safe fallback
+          }
+        },
+        { passive: false }
+      );
+
+      gripEl.addEventListener(
+        'pointermove',
+        (e: PointerEvent) => {
+          if (!gripActive || gripPid !== e.pointerId) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const entry = this.config.elements['hud-core-bar'];
+          if (!entry) return;
+          const vw = Math.max(1, window.innerWidth);
+          const vh = Math.max(1, window.innerHeight);
+          const rect = coreBar.getBoundingClientRect();
+          const padX = Math.max(24, rect.width * 0.5 + 4);
+          const padY = Math.max(24, rect.height * 0.5 + 4);
+          const targetCx = clamp(e.clientX + offX, padX, Math.max(padX, vw - padX));
+          const targetCy = clamp(e.clientY + offY, padY, Math.max(padY, vh - padY));
+          entry.xPct = Number(((targetCx / vw) * 100).toFixed(2));
+          entry.yPct = Number(((targetCy / vh) * 100).toFixed(2));
+          this.config.preset = 'custom';
+          this.applyElementLayout('hud-core-bar', entry);
+        },
+        { passive: false }
+      );
+
+      const finishGrip = (e: PointerEvent) => {
+        if (!gripActive || gripPid !== e.pointerId) return;
+        gripActive = false;
+        gripPid = null;
+        gripEl.classList.remove('dragging');
+        this.saveToStorage();
+        try {
+          if (gripEl.hasPointerCapture(e.pointerId)) {
+            gripEl.releasePointerCapture(e.pointerId);
+          }
+        } catch {
+          // Ignored
+        }
+      };
+      gripEl.addEventListener('pointerup', finishGrip);
+      gripEl.addEventListener('pointercancel', finishGrip);
+    }
   }
 
   private loadFromStorage(): CustomHudConfig {

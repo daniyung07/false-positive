@@ -483,6 +483,33 @@ function applyActorSpaceBoneRot(
 }
 
 /**
+ * Slerps a bone cleanly to an exact actor-space orientation `Euler(rx, ry, rz, 'YXZ')` (zero allocations).
+ * Eliminates baked clip yaw/twist (e.g. Human_Idle's -0.52 rad pelvis twist in face-down PRONE).
+ */
+function setActorSpaceBoneAbsRot(
+  root: THREE.Object3D,
+  bone: THREE.Bone | null,
+  rx: number,
+  ry: number,
+  rz: number,
+  blend = 1.0
+): void {
+  if (!bone || !bone.parent || blend <= 1e-4) return;
+  _poseEuler.set(rx, ry, rz, 'YXZ');
+  _poseDeltaQ.setFromEuler(_poseEuler);
+  root.updateWorldMatrix(false, false);
+  bone.parent.updateWorldMatrix(true, false);
+  root.getWorldQuaternion(_actorRootQ);
+  bone.parent.getWorldQuaternion(_actorParentQ);
+  _actorRelInvQ.copy(_actorParentQ).invert().multiply(_actorRootQ).multiply(_poseDeltaQ);
+  if (blend >= 0.999) {
+    bone.quaternion.copy(_actorRelInvQ);
+  } else {
+    bone.quaternion.slerp(_actorRelInvQ, blend);
+  }
+}
+
+/**
  * Aims a limb segment (`bone -> childBone`) cleanly along `(tx, ty, tz)` in actor space (zero allocations).
  */
 function setActorSpaceBoneTargetDir(
@@ -4037,15 +4064,15 @@ export class AssetLoader {
       suppressAimOffsets = true;
       const env = Math.sin(dodgeRoll * Math.PI);
       const restY = actor.restHipsY || 0.94;
-      const rollHipsY = (0.62 + 0.16 * env) * invScale;
+      const rollHipsY = (0.50 + 0.10 * env) * invScale;
       actor.hipsBone.position.y = THREE.MathUtils.lerp(restY, rollHipsY, env);
 
       const rollSpinX = dodgeRoll * Math.PI * 2;
       const diagTiltZ = -dodgeDirX * 0.42 * env;
       applyActorSpaceBoneRot(actor.root, actor.hipsBone, rollSpinX, dodgeDirX * 0.28 * env, diagTiltZ);
-      applyActorSpaceBoneRot(actor.root, actor.spineRootBone ?? actor.spineBone, 0.42 * env, 0, 0);
-      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.42 * env, 0, 0);
-      applyActorSpaceBoneRot(actor.root, actor.headBone, 0.48 * env, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.spineRootBone ?? actor.spineBone, 0.48 * env, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.48 * env, 0, 0);
+      applyActorSpaceBoneRot(actor.root, actor.headBone, 0.68 * env, 0, 0);
 
       applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -0.95 * env, 0.32 * env, 0);
       applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -1.25 * env, 0, 0);
@@ -4057,56 +4084,69 @@ export class AssetLoader {
       applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -1.55 * env, -0.08 * env, 0);
       applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 2.05 * env, 0, 0);
     } else if (proneBlend > 0.005 && actor.hipsBone) {
-      // Pose 12: Belly-Flat Prone Crawl (all limbs strictly horizontal >= 0.08m above floor!)
-      const crawlSwing = Math.sin(pronePhase) * 0.28 * proneBlend;
-      const targetProneY = 0.22 * invScale;
+      // Pose 12: Belly-Flat Prone Crawl (deterministic actor-space pelvis/spine/head eliminate Human_Idle's -0.52 rad
+      // twist so BOTH hips/knees/boots stay 100% level & symmetric above y=0, rifle tucked level at chest!)
+      const crawlSwing = Math.sin(pronePhase) * 0.14 * proneBlend;
+      const targetProneY = 0.24 * invScale;
       actor.hipsBone.position.y = THREE.MathUtils.lerp(actor.hipsBone.position.y, targetProneY, proneBlend);
 
-      applyActorSpaceBoneRot(actor.root, actor.hipsBone, 1.42 * proneBlend, crawlSwing * 0.25, 0);
-      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, -0.20 * proneBlend, -crawlSwing * 0.15, 0);
-      applyActorSpaceBoneRot(actor.root, actor.headBone, (-1.02 - p * 0.22) * proneBlend, 0, 0);
+      setActorSpaceBoneAbsRot(actor.root, actor.hipsBone, 1.36, crawlSwing * 0.12, 0, proneBlend);
+      setActorSpaceBoneAbsRot(actor.root, actor.spineRootBone, 1.32, 0, 0, proneBlend);
+      setActorSpaceBoneAbsRot(actor.root, actor.spineBone, 1.22, 0, 0, proneBlend);
+      setActorSpaceBoneAbsRot(actor.root, actor.spine2Bone, 1.08, -crawlSwing * 0.08, 0, proneBlend);
+      setActorSpaceBoneAbsRot(actor.root, actor.headBone, 0.06 - p * 0.18, 0, 0, proneBlend);
 
-      // Legs extended flat behind with alternating knee crawl push
-      applyActorSpaceBoneRot(actor.root, actor.leftUpLegBone, (-0.14 + Math.max(0, crawlSwing) * 0.55) * proneBlend, -0.10 * proneBlend, 0.08 * proneBlend);
-      applyActorSpaceBoneRot(actor.root, actor.leftLegBone, (0.18 + Math.max(0, crawlSwing) * 0.85) * proneBlend, 0, 0);
-      applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, (-0.14 + Math.max(0, -crawlSwing) * 0.55) * proneBlend, 0.10 * proneBlend, -0.08 * proneBlend);
-      applyActorSpaceBoneRot(actor.root, actor.rightLegBone, (0.18 + Math.max(0, -crawlSwing) * 0.85) * proneBlend, 0, 0);
+      // Aim legs deterministically in actor space so knees rest gently at ~0.16m, ankles flat at ~0.14m,
+      // and boots splayed laterally outward on medial edges (zero toe plunge, 0.00m L/R asymmetry!).
+      const lKneeLift = Math.max(0, -crawlSwing) * 0.16;
+      const rKneeLift = Math.max(0, crawlSwing) * 0.16;
+      setActorSpaceBoneTargetDir(actor.root, actor.leftUpLegBone, actor.leftLegBone, 0.14, -0.20 + lKneeLift, -0.97, proneBlend);
+      setActorSpaceBoneTargetDir(actor.root, actor.leftLegBone, actor.leftFootBone, 0.05, -0.04 + rKneeLift, -0.998, proneBlend);
+      setActorSpaceBoneTargetDir(actor.root, actor.leftFootBone, actor.leftToeBone, 0.92, -0.03, -0.39, proneBlend);
+      setActorSpaceBoneTargetDir(actor.root, actor.rightUpLegBone, actor.rightLegBone, -0.14, -0.20 + rKneeLift, -0.97, proneBlend);
+      setActorSpaceBoneTargetDir(actor.root, actor.rightLegBone, actor.rightFootBone, -0.05, -0.04 + lKneeLift, -0.998, proneBlend);
+      setActorSpaceBoneTargetDir(actor.root, actor.rightFootBone, actor.rightToeBone, -0.92, -0.03, -0.39, proneBlend);
 
-      // Elbows propped forward on floor ahead of shoulders
-      applyActorSpaceBoneRot(actor.root, actor.leftArmBone, (-1.58 + crawlSwing * 0.65) * proneBlend, 0.22 * proneBlend, 0);
-      applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -0.78 * proneBlend, 0, 0);
-      applyActorSpaceBoneRot(actor.root, actor.rightArmBone, (-1.58 - crawlSwing * 0.65) * proneBlend, -0.22 * proneBlend, 0);
-      applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -0.78 * proneBlend, 0, 0);
+      // Grounded elbows with left forearm lifted toward handguard height (snapped flush by 2-bone foregrip IK below)
+      setActorSpaceBoneTargetDir(actor.root, actor.leftArmBone, actor.leftForeArmBone, 0.12, -0.46, 0.88 + crawlSwing * 0.45, proneBlend);
+      setActorSpaceBoneTargetDir(actor.root, actor.leftForeArmBone, actor.leftHandBone, -0.34, 0.72, 0.60, proneBlend);
+      setActorSpaceBoneTargetDir(actor.root, actor.rightArmBone, actor.rightForeArmBone, -0.36, -0.80, 0.48 - crawlSwing * 0.5, proneBlend);
+      setActorSpaceBoneTargetDir(actor.root, actor.rightForeArmBone, actor.rightHandBone, 0.44, 0.64, 0.63, proneBlend);
       suppressAimOffsets = true;
     } else if (slideBlend > 0.005 && actor.hipsBone) {
-      // Pose 04: Grounded Low Combat Slide (pelvis lowered ~0.38m so heels skim floor at y=0.04..0.11m without sinking or floating!)
+      // Pose 04: Grounded Figure-4 Tactical Baseball Slide (world hips 0.38m grounds pelvis cleanly on shadow;
+      // deterministic actor-space legs keep lead & trailing boots in [0.08, 0.14]m across all 6 heroes!)
       const sign = (loco?.slideTiltSign ?? 1) < 0 ? -1 : 1;
-      const targetHipsY = (actor.restHipsY || 0.94) * 0.40;
+      const targetHipsY = 0.38 * invScale;
       actor.hipsBone.position.y = THREE.MathUtils.lerp(actor.hipsBone.position.y, targetHipsY, slideBlend);
 
-      applyActorSpaceBoneRot(actor.root, actor.hipsBone, -0.24 * slideBlend, -0.20 * sign * slideBlend, -0.06 * sign * slideBlend);
+      applyActorSpaceBoneRot(actor.root, actor.hipsBone, -0.24 * slideBlend, -0.18 * sign * slideBlend, -0.06 * sign * slideBlend);
       applyActorSpaceBoneRot(
         actor.root,
         actor.spineRootBone ?? actor.spineBone,
         0.26 * slideBlend,
-        0.20 * sign * slideBlend,
+        0.18 * sign * slideBlend,
         0.06 * sign * slideBlend
       );
 
       const leadUp = sign > 0 ? actor.leftUpLegBone : actor.rightUpLegBone;
       const leadKnee = sign > 0 ? actor.leftLegBone : actor.rightLegBone;
       const leadFoot = sign > 0 ? actor.leftFootBone : actor.rightFootBone;
+      const leadToe = sign > 0 ? actor.leftToeBone : actor.rightToeBone;
       const trailUp = sign > 0 ? actor.rightUpLegBone : actor.leftUpLegBone;
       const trailKnee = sign > 0 ? actor.rightLegBone : actor.leftLegBone;
       const trailFoot = sign > 0 ? actor.rightFootBone : actor.leftFootBone;
+      const trailToe = sign > 0 ? actor.rightToeBone : actor.leftToeBone;
 
-      applyActorSpaceBoneRot(actor.root, leadUp, -1.34 * slideBlend, 0.12 * sign * slideBlend, 0.05 * sign * slideBlend);
-      applyActorSpaceBoneRot(actor.root, leadKnee, 0.22 * slideBlend, 0, 0);
-      applyActorSpaceBoneRot(actor.root, leadFoot, -0.18 * slideBlend, 0, 0);
+      // Lead leg stretched low forward with slight shock-absorbing knee flex & heel-skim dorsiflexed boot
+      setActorSpaceBoneTargetDir(actor.root, leadUp, leadKnee, 0.10 * sign, -0.28, 0.955, slideBlend);
+      setActorSpaceBoneTargetDir(actor.root, leadKnee, leadFoot, 0.04 * sign, -0.25, 0.967, slideBlend);
+      setActorSpaceBoneTargetDir(actor.root, leadFoot, leadToe, 0.03 * sign, 0.24, 0.97, slideBlend);
 
-      applyActorSpaceBoneRot(actor.root, trailUp, -0.78 * slideBlend, -0.40 * sign * slideBlend, -0.26 * sign * slideBlend);
-      applyActorSpaceBoneRot(actor.root, trailKnee, 1.56 * slideBlend, 0, 0);
-      applyActorSpaceBoneRot(actor.root, trailFoot, -0.14 * slideBlend, 0, 0);
+      // Trailing leg figure-4 bent out-front & tucked low beneath/beside lead thigh (outer boot edge skimming floor)
+      setActorSpaceBoneTargetDir(actor.root, trailUp, trailKnee, -0.64 * sign, -0.35, 0.685, slideBlend);
+      setActorSpaceBoneTargetDir(actor.root, trailKnee, trailFoot, 0.76 * sign, -0.20, -0.618, slideBlend);
+      setActorSpaceBoneTargetDir(actor.root, trailFoot, trailToe, 0.85 * sign, 0.04, 0.52, slideBlend);
 
       if (isMeleeWeapon) {
         applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -0.32 * slideBlend, 0.18 * slideBlend, -0.45 * slideBlend);
@@ -4523,6 +4563,19 @@ export class AssetLoader {
             actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
           }
 
+          // Keep firearms dead level forward in prone (suppressAimOffsets skips WeaponGripSolver when proneBlend > 0.2)
+          if (proneBlend > 0.2 && !isReloading && !isMeleeWeapon && !isInjector && !actor.hasShield) {
+            actor.root.updateWorldMatrix(false, false);
+            actor.rightHandBone.updateWorldMatrix(true, false);
+            actor.root.getWorldQuaternion(_bowRootWorldQ);
+            actor.rightHandBone.getWorldQuaternion(_bowHandWorldQ);
+            _bowAimEuler.set(THREE.MathUtils.clamp(-p * 0.45, -0.35, 0.35), 0, 0, 'YXZ');
+            _bowDesiredActorQ.setFromEuler(_bowAimEuler);
+            _bowDesiredWorldQ.copy(_bowRootWorldQ).multiply(_bowDesiredActorQ);
+            _bowHandWorldQ.invert().multiply(_bowDesiredWorldQ);
+            actor.weaponSocket.quaternion.slerp(_bowHandWorldQ, proneBlend);
+          }
+
           // Apply crisp 3rd-person damped firearm recoil kickback & muzzle climb directly on weaponSocket
           if (Math.abs(wKickZ) > 0.0005 || Math.abs(wKickPitch) > 0.001) {
             actor.weaponSocket.position.z += wKickZ * invScale;
@@ -4535,7 +4588,18 @@ export class AssetLoader {
           }
         }
 
-        if (offHandWeight > 0.02 && activeWeaponObj) {
+        const proneForegripW =
+          proneBlend > 0.2 &&
+          !isBow &&
+          !isReloading &&
+          !isMeleeWeapon &&
+          !isInjector &&
+          !actor.hasShield
+            ? proneBlend * THREE.MathUtils.clamp(loco?.offHandIKWeight ?? 1.0, 0, 1)
+            : 0;
+        const effectiveOffHandW = Math.max(offHandWeight, proneForegripW);
+
+        if (effectiveOffHandW > 0.02 && activeWeaponObj) {
           actor.root.updateMatrixWorld(true);
           const ry = actor.root.rotation.y;
           _ikRootFwd.set(Math.sin(ry), 0, Math.cos(ry));
@@ -4587,7 +4651,7 @@ export class AssetLoader {
                 actor.leftHandBone,
                 _ikTargetW,
                 _ikPoleW,
-                offHandWeight,
+                effectiveOffHandW,
                 0.55,
                 0
               );

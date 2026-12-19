@@ -215,6 +215,22 @@ export class PlayerController {
   private activeWeaponWorldModel: THREE.Group | null = null;
   private injectorWorldModel: THREE.Group | null = null;
   private activeWeaponFpsRig: FpsWeaponRig | null = null;
+  private loadSurvivorGen = 0;
+  public freeLookActive = false;
+  public toggleFreeLook(): boolean {
+    if (this.cameraCtrl.mode !== 'tps') {
+      this.freeLookActive = false;
+      return false;
+    }
+    this.freeLookActive = !this.freeLookActive;
+    if (!this.freeLookActive) {
+      this.cameraCtrl.yaw = this.yaw;
+    } else {
+      // Snap around to 3/4 front immediately on activation so player instantly sees their front animation!
+      this.cameraCtrl.yaw = this.yaw + Math.PI - 0.35;
+    }
+    return this.freeLookActive;
+  }
   private currentAnim = 'idle';
   private deathAnimPlayed = false;
   private verticalVel = 0;
@@ -1394,6 +1410,7 @@ export class PlayerController {
     this.slidePoseBlend = 0;
     this.airbornePoseBlend = 0;
     this.strafeHipYaw = 0;
+    this.freeLookActive = false;
     this.oneTapAdsReleaseTimer = 0;
     this.isAdsActive = false;
     this.pendingRecoilPitch = 0;
@@ -1464,20 +1481,29 @@ export class PlayerController {
    * the previous survivor's geometries & cloned materials on swap!
    */
   public async loadSurvivor(survivorId: SurvivorId, spawnPos?: THREE.Vector3): Promise<void> {
+    const gen = ++this.loadSurvivorGen;
+    const nextProfile = getSurvivorById(survivorId);
+    const gltf = await this.assets.loadGLTF(nextProfile.modelUrl);
+    if (gen !== this.loadSurvivorGen) return;
+
+    const nextRigged = this.assets.instantiateRiggedActor(gltf, {
+      tint: nextProfile.visual.armorTint,
+      scale: nextProfile.modelScale ?? 1.0,
+      modelUrl: nextProfile.modelUrl,
+      roughness: 0.88,
+      metalness: 0.08,
+      castShadow: true
+    });
+    this.assets.decorateSurvivorKit(nextRigged, nextProfile);
+
+    // Atomic swap: only remove & dispose previous actor after next actor is ready to mount!
+    const prevInjector = this.injectorWorldModel;
+    const prevRigged = this.rigged;
     this.hasSavedPreAimPose = false;
-    if (this.injectorWorldModel && this.injectorWorldModel.parent) {
-      this.injectorWorldModel.parent.remove(this.injectorWorldModel);
-      this.assets.disposeObjectHierarchy(this.injectorWorldModel);
-      this.injectorWorldModel = null;
-    }
-    if (this.rigged) {
-      this.scene.remove(this.rigged.root);
-      this.assets.disposeObjectHierarchy(this.rigged.root);
-      this.rigged = null;
-    }
+    this.injectorWorldModel = null;
 
     const wasNvg = this.nvgActive;
-    this.profile = getSurvivorById(survivorId);
+    this.profile = nextProfile;
     this.weapons = [
       this.createWeaponState(this.profile.primaryWeapon),
       this.createWeaponState(this.profile.secondaryWeapon)
@@ -1489,23 +1515,22 @@ export class PlayerController {
       this.onNvgToggle?.(false);
     }
 
+    this.rigged = nextRigged;
     this.resetForMatch(spawnPos);
-
-    const gltf = await this.assets.loadGLTF(this.profile.modelUrl);
-    this.rigged = this.assets.instantiateRiggedActor(gltf, {
-      tint: this.profile.visual.armorTint,
-      scale: this.profile.modelScale ?? 1.0,
-      modelUrl: this.profile.modelUrl,
-      roughness: 0.88,
-      metalness: 0.08,
-      castShadow: true
-    });
-    this.assets.decorateSurvivorKit(this.rigged, this.profile);
     this.rigged.root.position.copy(this.position);
     this.scene.add(this.rigged.root);
 
     this.equipWeaponMeshes(this.currentWeaponState.id);
     this.syncVisibilityForCamera(this.cameraCtrl.mode);
+
+    if (prevInjector && prevInjector.parent) {
+      prevInjector.parent.remove(prevInjector);
+      this.assets.disposeObjectHierarchy(prevInjector);
+    }
+    if (prevRigged) {
+      this.scene.remove(prevRigged.root);
+      this.assets.disposeObjectHierarchy(prevRigged.root);
+    }
   }
 
   private equipWeaponMeshes(weaponId: WeaponId): void {
@@ -2209,11 +2234,26 @@ export class PlayerController {
       }
 
       this.cameraCtrl.stepLookSmoothing(dt);
-      this.yaw = this.cameraCtrl.yaw;
+      const allowFreeOrbit =
+        this.freeLookActive &&
+        this.cameraCtrl.mode === 'tps' &&
+        !effectiveAds &&
+        !rawFiring;
+      if (!allowFreeOrbit) {
+        if (this.freeLookActive && (effectiveAds || rawFiring || this.cameraCtrl.mode === 'fps')) {
+          this.freeLookActive = false;
+        }
+        this.yaw = this.cameraCtrl.yaw;
+      }
     }
 
     // 6. Locomotion across all 12 Canonical Poses
-    this.cameraCtrl.getMovementBasis(this._moveFwd, this._moveRight);
+    if (this.freeLookActive && this.cameraCtrl.mode === 'tps') {
+      this._moveFwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+      this._moveRight.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+    } else {
+      this.cameraCtrl.getMovementBasis(this._moveFwd, this._moveRight);
+    }
     this._moveDir.set(0, 0, 0);
     this._moveDir.addScaledVector(this._moveFwd, -st.moveY);
     this._moveDir.addScaledVector(this._moveRight, st.moveX);
@@ -3047,11 +3087,12 @@ export class PlayerController {
         wSpec.id === 'compound_bow' && !holsterBlocksWeapon && (this.bowVisualDraw > 0.04 || effectiveAds);
 
       const poseRate = dt > 0 ? 1 - Math.exp(-22 * dt) : 1;
+      const slideEntryRate = isSliding && dt > 0 ? 1 - Math.exp(-38 * dt) : poseRate;
       const strafeRate = dt > 0 ? 1 - Math.exp(-14 * dt) : 1;
       this.visualPitchLean = THREE.MathUtils.lerp(this.visualPitchLean, 0, poseRate);
       this.visualRollLean = THREE.MathUtils.lerp(this.visualRollLean, 0, poseRate);
       this.visualDropY = THREE.MathUtils.lerp(this.visualDropY, 0, poseRate);
-      this.slidePoseBlend = THREE.MathUtils.lerp(this.slidePoseBlend, isSliding ? 1 : 0, poseRate);
+      this.slidePoseBlend = THREE.MathUtils.lerp(this.slidePoseBlend, isSliding ? 1 : 0, slideEntryRate);
       this.airbornePoseBlend = THREE.MathUtils.lerp(this.airbornePoseBlend, isAirborneJump ? 1 : 0, poseRate);
 
       let targetStrafeYaw = 0;
@@ -3309,11 +3350,14 @@ export class PlayerController {
       this.flashlight.intensity = activeFlash ? 14.0 : 0.0;
       this.flashlightBeamMesh.visible = false;
       if (activeFlash) {
-        this.flashlight.position.set(this.position.x, this.position.y + 1.48, this.position.z);
+        const flashY = this.proneActive ? 0.48 : this.prevCrouch || this.slideTimer > 0 ? 0.96 : 1.32;
+        const fx = this.position.x + this.forward.x * 0.62;
+        const fz = this.position.z + this.forward.z * 0.62;
+        this.flashlight.position.set(fx, this.position.y + flashY, fz);
         this.flashlight.target.position.set(
-          this.position.x + this.forward.x * 16,
-          this.position.y + 1.0 + Math.sin(this.cameraCtrl.pitch) * 10,
-          this.position.z + this.forward.z * 16
+          fx + this.forward.x * 16,
+          this.position.y + Math.max(0.2, flashY - 0.32) + Math.sin(this.cameraCtrl.pitch) * 10,
+          fz + this.forward.z * 16
         );
         this.flashlight.target.updateMatrixWorld();
       }

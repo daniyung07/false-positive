@@ -1795,6 +1795,34 @@ export class ZombieManager {
         false
       );
     }
+
+    // Hard player-capsule separation so infected never clip into player torso/FPP optic edges (melee reach >= 1.95m remains intact)
+    const actors = this.factions.actors;
+    for (let k = 0; k < actors.length; k++) {
+      const act = actors[k];
+      if (!act.alive || act.faction !== 'PLAYER_IMMUNE') continue;
+      if (Math.abs(act.position.y - a.position.y) >= 1.85) continue;
+      const dx = a.position.x - act.position.x;
+      const dz = a.position.z - act.position.z;
+      const minSep = a.actor.radius + 1.05;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < minSep * minSep) {
+        const d = Math.sqrt(dSq);
+        let nx = 1;
+        let nz = 0;
+        if (d > 0.001) {
+          nx = dx / d;
+          nz = dz / d;
+        } else {
+          const angle = (agentIdx * 2.39996) % (Math.PI * 2);
+          nx = Math.cos(angle);
+          nz = Math.sin(angle);
+        }
+        const pen = minSep - d;
+        physics.resolveCircleMovement(a.position, nx * pen, nz * pen, a.actor.radius, false);
+      }
+      break;
+    }
   }
 
   /**

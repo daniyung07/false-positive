@@ -1035,6 +1035,7 @@ export function buildWard5HospitalArena(
   concreteParts.push(
     makeWorldTiledBox(110.4, 0.24, 1.56, 0, 4.72, -45, 6, 4, 4.2),
     makeWorldTiledBox(110.4, 0.24, 1.56, 0, 4.72, 45, 6, 4, 4.2),
+    makeWorldTiledBox(1.56, 0.24, 90.4, -55, 4.72, 0, 6, 4, 4.2),
     makeWorldTiledBox(1.56, 0.24, 64.1, 55, 4.72, -12.95, 6, 4, 4.2),
     makeWorldTiledBox(1.56, 0.24, 19.1, 55, 4.72, 35.45, 6, 4, 4.2)
   );
@@ -1044,9 +1045,9 @@ export function buildWard5HospitalArena(
   // =========================================================================
   // Elevated 5.0m hospital atrium walls + 5.25m matte acoustic architectural concrete ceiling (ZERO corrugated moiré!)
   const westTriageWalls: Array<[number, number, number, number, number, number]> = [
-    // North & South observation room walls (raised 4.2m -> 5.0m, identical X/Z gameplay footprint!)
-    [22, 5.0, 1.0, -42, 2.5, -18],
-    [22, 5.0, 1.0, -42, 2.5, 18],
+    // North & South observation room walls span x=[-55, -30] flush into West perimeter wall & East bulkhead (no corner gaps!)
+    [25.0, 5.0, 1.0, -42.5, 2.5, -18],
+    [25.0, 5.0, 1.0, -42.5, 2.5, 18],
     // East shattered observation glass bulkhead along x = -30 with twin wide doorways & breached center bay
     [1.0, 5.0, 4.0, -30, 2.5, -16],
     [1.0, 1.15, 4.4, -30, 0.575, -5.6], // Low wall below shattered glass north window
@@ -1069,8 +1070,8 @@ export function buildWard5HospitalArena(
   }
   steelParts.push(
     // Stainless steel corridor crash-rails along West Triage north/south walls
-    makePositionedBox(21.4, 0.14, 0.12, -42, 0.96, -17.44),
-    makePositionedBox(21.4, 0.14, 0.12, -42, 0.96, 17.44),
+    makePositionedBox(23.9, 0.14, 0.12, -42.45, 0.96, -17.44),
+    makePositionedBox(23.9, 0.14, 0.12, -42.45, 0.96, 17.44),
     // West Triage doorway steel jambs & overhead lintel headers at x = -30 (north, center & south openings)
     makePositionedBox(1.14, 0.28, 6.4, -30, 4.2, -10.9),
     makePositionedBox(1.14, 0.28, 6.4, -30, 4.2, 10.9),
@@ -1097,8 +1098,8 @@ export function buildWard5HospitalArena(
   );
   registerStaticCollider({ cx: -30, cy: 2.525, cz: -3.5, hx: 0.18, hy: 2.525, hz: 0.18 });
   registerStaticCollider({ cx: -30, cy: 2.525, cz: 3.5, hx: 0.18, hy: 2.525, hz: 0.18 });
-  // Matte acoustic concrete architectural ceiling slab over West Triage annex (y = 5.25m, cutaway!)
-  ceilingParts.push(makePositionedBox(23, 0.36, 37, -41.5, 5.25, 0));
+  // Matte acoustic concrete architectural ceiling slab over West Triage annex (y = 5.25m, cutaway, flush to x=-55!)
+  ceilingParts.push(makePositionedBox(25.0, 0.36, 37, -42.5, 5.25, 0));
 
   // Exposed dark steel ceiling I-beams, overhead HVAC sheet-metal ductwork & conduit trays (0 extra DC!)
   for (const bx of [-50, -45, -40, -35, -30.5]) {
@@ -1108,14 +1109,14 @@ export function buildWard5HospitalArena(
     );
   }
   for (const bz of [-10.5, -4.1, 4.1, 10.5]) {
-    steelParts.push(makePositionedBox(22.6, 0.22, 0.24, -41.5, 4.98, bz));
+    steelParts.push(makePositionedBox(24.2, 0.22, 0.24, -42.5, 4.98, bz));
   }
   // Overhead rectangular HVAC ventilation ducts + parallel hospital oxygen/electrical conduit runs
   steelParts.push(
-    makePositionedBox(22.0, 0.44, 0.78, -41.5, 4.54, -6.8),
-    makePositionedBox(22.0, 0.44, 0.78, -41.5, 4.54, 6.8),
-    makePositionedCylinder(0.08, 0.08, 22.0, 8, -41.5, 4.62, -5.8, 0, Math.PI / 2),
-    makePositionedCylinder(0.08, 0.08, 22.0, 8, -41.5, 4.62, 5.8, 0, Math.PI / 2)
+    makePositionedBox(24.0, 0.44, 0.78, -42.5, 4.54, -6.8),
+    makePositionedBox(24.0, 0.44, 0.78, -42.5, 4.54, 6.8),
+    makePositionedCylinder(0.08, 0.08, 24.0, 8, -42.5, 4.62, -5.8, 0, Math.PI / 2),
+    makePositionedCylinder(0.08, 0.08, 24.0, 8, -42.5, 4.62, 5.8, 0, Math.PI / 2)
   );
 
   // Soft recessed fluorescent ceiling light panels (emissive strips, 0 extra lights!) guiding sightlines to Nurse Hub
@@ -2427,6 +2428,12 @@ export function buildWard5HospitalArena(
     metalnessCap: 0.48
   });
   if (realWheelchair) {
+    const wcMats = Array.isArray(realWheelchair.material)
+      ? realWheelchair.material
+      : [realWheelchair.material];
+    for (const m of wcMats) {
+      m.side = THREE.DoubleSide;
+    }
     // 3 wheelchairs tucked neatly into triage / waiting alcoves
     const wheelchairSpecs: Array<[number, number, number, number]> = [
       [-49.5, 0, -15.4, 0.32],  // West Observation NW triage alcove

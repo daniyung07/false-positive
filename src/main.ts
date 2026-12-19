@@ -46,10 +46,11 @@ import {
   type CombatHUDUpdateOptions
 } from './ui/HUD';
 import { CircularMinimap } from './ui/Minimap';
+import { PoseLab, type PoseLabAngleId, type PoseLabPoseId } from './ui/PoseLab';
 import { buildArena, getArenaMeta, type ArenaData, type ArenaId } from './world/ArenaRegistry';
 import { updateArenaWetnessUniforms } from './world/ArenaMaterials';
 
-type AppState = 'start' | 'deploy' | 'playing' | 'paused';
+type AppState = 'start' | 'deploy' | 'playing' | 'paused' | 'poselab';
 
 export interface FPDebugBossInfo {
   id: string;
@@ -921,7 +922,7 @@ async function bootstrap(): Promise<void> {
     survivorLoadChain = survivorLoadChain.then(async () => {
       if (seq !== survivorLoadSeq) return;
       await player.loadSurvivor(id, posSnap);
-      const isShowcase = appState === 'start' || appState === 'deploy';
+      const isShowcase = appState === 'start' || appState === 'deploy' || appState === 'poselab';
       player.setShowcaseMode(isShowcase);
       if (appState === 'deploy' && player.rigged) {
         player.rigged.root.position.copy(turntableOrigin);
@@ -963,6 +964,83 @@ async function bootstrap(): Promise<void> {
     });
     return survivorLoadChain;
   }
+
+  let poseLabReturnState: 'deploy' | 'paused' = 'deploy';
+  const savedPlayerPosForPoseLab = new THREE.Vector3();
+  let savedPlayerYawForPoseLab = 0;
+
+  const poseLab = new PoseLab({
+    onSelectHero: (id) => {
+      selectedSurvivor = id;
+      hud?.setSelectedSurvivor(id);
+      void loadSurvivorSafe(id, turntableOrigin);
+    },
+    onClose: () => closePoseLab()
+  });
+
+  function openPoseLab(): void {
+    if (appState === 'poselab') return;
+    poseLabReturnState = appState === 'paused' ? 'paused' : 'deploy';
+    savedPlayerPosForPoseLab.copy(player.position);
+    savedPlayerYawForPoseLab = player.yaw;
+    input.exitPointerLock();
+    if (hud?.hudEditor.isOpen) hud.hudEditor.close(true);
+    setAppState('poselab');
+    document.body.classList.add('poselab-active');
+    player.setShowcaseMode(true);
+    poseLab.open(selectedSurvivor);
+  }
+
+  function closePoseLab(): void {
+    if (appState !== 'poselab') return;
+    poseLab.close();
+    document.body.classList.remove('poselab-active');
+    if (player.rigged) {
+      assets.restorePreAimPose(player.rigged);
+    }
+    if (poseLabReturnState === 'paused') {
+      player.position.copy(savedPlayerPosForPoseLab);
+      player.yaw = savedPlayerYawForPoseLab;
+      player.setShowcaseMode(false);
+      setAppState('paused');
+      hud?.setScreen('paused');
+    } else {
+      deployTurntableTime = 0;
+      setAppState('deploy');
+      hud?.setScreen('deploy');
+      player.setShowcaseMode(true);
+      player.position.copy(turntableOrigin);
+    }
+  }
+
+  const tcOrbitBtn = document.getElementById('tc-orbit');
+  function syncOrbitPillUI(): void {
+    if (!tcOrbitBtn) return;
+    const isTps = cameraCtrl.mode === 'tps';
+    tcOrbitBtn.style.display = isTps ? '' : 'none';
+    tcOrbitBtn.classList.toggle('active', isTps && player.freeLookActive);
+  }
+  const handleOrbitToggle = (e?: Event) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (appState !== 'playing' || cameraCtrl.mode !== 'tps') return;
+    player.toggleFreeLook();
+    syncOrbitPillUI();
+  };
+  tcOrbitBtn?.addEventListener('click', handleOrbitToggle);
+  tcOrbitBtn?.addEventListener('touchstart', handleOrbitToggle, { passive: false });
+  document.getElementById('btn-deploy-poselab')?.addEventListener('click', () => openPoseLab());
+  document.getElementById('btn-pause-poselab')?.addEventListener('click', () => openPoseLab());
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'KeyO' && appState === 'playing' && !e.repeat) {
+      handleOrbitToggle();
+    } else if (e.code === 'Escape' && appState === 'poselab') {
+      e.preventDefault();
+      closePoseLab();
+    }
+  });
 
   // Persistent HUD options object (zero per-frame allocations)
   const hudOptions: CombatHUDUpdateOptions = {
@@ -1662,6 +1740,21 @@ async function bootstrap(): Promise<void> {
     }
   }
 
+  function cleanupCombatForMenu(): void {
+    clearVirtualControls();
+    resetMatchOverlayAndTransientState();
+    debugAdsOverride = null;
+    input.exitPointerLock();
+    zombies.clearAll();
+    humans.clearAll();
+    vfx.reset();
+    physics.clearSmokeClouds();
+    rendererMgr.setNightVision(false);
+    hud?.setNightVisionUI(false);
+    audio.stopVoice();
+    audio.setPaused(false);
+  }
+
   hud = new GameHUD({
     onAudioUnlockStart: () => {
       audio.unlock();
@@ -1723,18 +1816,7 @@ async function bootstrap(): Promise<void> {
       if (hud?.isHudEditorOpen()) {
         hud.closeHudEditor(true);
       }
-      clearVirtualControls();
-      resetMatchOverlayAndTransientState();
-      debugAdsOverride = null;
-      input.exitPointerLock();
-      zombies.clearAll();
-      humans.clearAll();
-      vfx.reset();
-      physics.clearSmokeClouds();
-      rendererMgr.setNightVision(false);
-      hud?.setNightVisionUI(false);
-      audio.stopVoice();
-      audio.setPaused(false);
+      cleanupCombatForMenu();
       deployTurntableTime = 0;
       setAppState('deploy');
       hud?.setScreen('deploy');
@@ -1753,10 +1835,12 @@ async function bootstrap(): Promise<void> {
     },
     onSetCameraMode: (mode: CameraModeId) => {
       const resolved: CameraModeId = (mode as string) === 'fps' ? 'fps' : 'tps';
+      if (resolved === 'fps') player.freeLookActive = false;
       cameraCtrl.setMode(resolved);
       player.syncVisibilityForCamera(resolved);
       input.touch.setCameraMode(resolved);
       hud?.setCameraModeUI(resolved);
+      syncOrbitPillUI();
     },
     onToggleLighting: () => {
       void applyLightingMode(!nightStorm);
@@ -2086,8 +2170,10 @@ async function bootstrap(): Promise<void> {
   }
 
   window.addEventListener('resize', () => {
-    rendererMgr.onResize();
     cameraCtrl.onResize(window.innerWidth, window.innerHeight);
+    if (rendererMgr.onResize() && !disposedOnUnload && !arenaSwitchInProgress && activeArena) {
+      rendererMgr.render(cameraCtrl.activeCamera, 0);
+    }
   });
 
   let captureMode = false;
@@ -2911,8 +2997,12 @@ async function bootstrap(): Promise<void> {
       navOffMeshLinks: nav.offMeshLinkCount
     }),
     unlockAudioAndOpenMenu: () => {
-      audio.unlock();
-      audio.setPaused(false);
+      if (appState === 'playing' || appState === 'paused') {
+        cleanupCombatForMenu();
+      } else {
+        audio.unlock();
+        audio.setPaused(false);
+      }
       preloadCoreVoiceClips(selectedSurvivor);
       deployTurntableTime = 0;
       setAppState('deploy');
@@ -2949,10 +3039,12 @@ async function bootstrap(): Promise<void> {
     },
     setCameraMode: (m: CameraModeId) => {
       const resolved: CameraModeId = (m as string) === 'fps' ? 'fps' : 'tps';
+      if (resolved === 'fps') player.freeLookActive = false;
       cameraCtrl.setMode(resolved);
       player.syncVisibilityForCamera(resolved);
       input.touch.setCameraMode(resolved);
       hud?.setCameraModeUI(resolved);
+      syncOrbitPillUI();
     },
     setThermalPreset: (p: ThermalPresetId | string) => {
       applyThermalPreset(p);
@@ -2999,6 +3091,16 @@ async function bootstrap(): Promise<void> {
     getAudioEvents: () => audio.eventLog,
     stepCaptureFrame: (dtSec: number, skipRender = false) => stepSimulationAndRender(dtSec, skipRender),
     getAudioStream: () => audio.getAudioStream(),
+    openPoseLab: () => openPoseLab(),
+    closePoseLab: () => closePoseLab(),
+    setPoseLabPose: (id: PoseLabPoseId) => poseLab.setPose(id),
+    setPoseLabAngle: (id: PoseLabAngleId) => poseLab.setAngle(id),
+    setFreeLook: (active: boolean) => {
+      if (Boolean(active) !== player.freeLookActive) {
+        player.toggleFreeLook();
+        syncOrbitPillUI();
+      }
+    },
     player,
     cameraCtrl,
     cinematics,
@@ -3410,6 +3512,32 @@ async function bootstrap(): Promise<void> {
       rendererMgr.updateSunTarget(_arenaCenter);
       if (!skipRender) {
         applySceneInstanceAndSkylineCulling(cameraCtrl.perspCamera, true, false);
+        rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
+      }
+      return;
+    }
+
+    if (appState === 'poselab') {
+      if (cameraCtrl.fpsViewmodelAnchor.visible) {
+        player.setShowcaseMode(true);
+      }
+      poseLab.updatePoseAndCamera(
+        dt,
+        player.rigged,
+        turntableOrigin,
+        cameraCtrl.perspCamera,
+        assets
+      );
+      activeArena.update(0, timeSec, rendererMgr.isNightMode());
+      activeArena.updateVisuals(timeSec, 42, false);
+      if (rendererMgr.isMobileDevice || !rendererMgr.getActivePreset().shadowsEnabled) {
+        vfx.updateContactShadows(player, null, null);
+      } else {
+        vfx.clearContactShadows();
+      }
+      rendererMgr.updateSunTarget(turntableOrigin);
+      if (!skipRender) {
+        applySceneInstanceAndSkylineCulling(cameraCtrl.perspCamera, false, false);
         rendererMgr.render(cameraCtrl.perspCamera, frameDeltaMs, performance.now() - simStartMs);
       }
       return;

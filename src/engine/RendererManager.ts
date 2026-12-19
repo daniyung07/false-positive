@@ -101,6 +101,8 @@ export class RendererManager {
 
   private lastDrawCalls = 0;
   private lastTriangles = 0;
+  private lastCanvasWidth = 0;
+  private lastCanvasHeight = 0;
   private lastShadowTargetX = Number.NaN;
   private lastShadowTargetZ = Number.NaN;
 
@@ -304,7 +306,11 @@ export class RendererManager {
 
     this.dynamicScale = 1.0;
     this.applyPixelRatio();
-    this.renderer.setSize(this.container.clientWidth || window.innerWidth, this.container.clientHeight || window.innerHeight);
+    const initW = this.container.clientWidth || window.innerWidth;
+    const initH = this.container.clientHeight || window.innerHeight;
+    this.lastCanvasWidth = initW;
+    this.lastCanvasHeight = initH;
+    this.renderer.setSize(initW, initH);
 
     const dom = this.renderer.domElement;
     dom.style.display = 'block';
@@ -576,11 +582,19 @@ export class RendererManager {
     this.vsyncTickCount = 0;
   }
 
-  public onResize(): void {
+  public onResize(): boolean {
     const w = this.container.clientWidth || window.innerWidth;
     const h = this.container.clientHeight || window.innerHeight;
+    const prevDpr = this.renderer.getPixelRatio();
     this.applyPixelRatio();
+    const dprChanged = Math.abs(this.renderer.getPixelRatio() - prevDpr) > 0.005;
+    if (w === this.lastCanvasWidth && h === this.lastCanvasHeight && !dprChanged) {
+      return false;
+    }
+    this.lastCanvasWidth = w;
+    this.lastCanvasHeight = h;
     this.renderer.setSize(w, h, false);
+    return true;
   }
 
   /**
@@ -733,31 +747,9 @@ export class RendererManager {
   }
 
   public render(camera: THREE.Camera, frameDeltaMs: number, frameWorkMs?: number): void {
-    const renderStartMs = performance.now();
-    if (this.renderer.info && typeof this.renderer.info.reset === 'function') {
-      this.renderer.info.reset();
-    }
-    this.renderer.render(this.scene, camera);
-    const renderDurMs = performance.now() - renderStartMs;
-    const renderInfo = this.renderer.info.render as unknown as { drawCalls?: number; calls: number; triangles: number };
-    const dc = this.isWebGPURenderer ? (renderInfo.drawCalls ?? 0) : renderInfo.calls;
-    this.lastDrawCalls = dc;
-    this.lastTriangles = renderInfo.triangles;
-
-    // Separate actual JS+submit work time from wall-clock frame interval so vsync pacing never triggers DPR thrashing
-    const measuredWork = frameWorkMs !== undefined ? frameWorkMs + renderDurMs : renderDurMs;
-    this.rollingWorkMs = this.rollingWorkMs * 0.88 + Math.min(measuredWork, 80) * 0.12;
-    this.rollingFrameMs = this.rollingFrameMs * 0.88 + Math.min(frameDeltaMs, 80) * 0.12;
-    this.fpsSamples++;
-    this.fpsTimer += frameDeltaMs;
+    // Evaluate dynamic resolution scaling BEFORE rendering so setPixelRatio()->setSize() reallocation
+    // is immediately repainted in this exact frame (never wiping a finished frame to black with preserveDrawingBuffer: false).
     this.dynScaleTimer += frameDeltaMs;
-    if (this.fpsTimer >= 500) {
-      this.currentFps = Math.round((this.fpsSamples * 1000) / this.fpsTimer);
-      this.fpsSamples = 0;
-      this.fpsTimer = 0;
-    }
-
-    // Coarse 2.5s hysteresis prevents mid-combat WebGL drawingBuffer reallocation freezes while still protecting thermals
     if (!this.fastRecActive && this.dynScaleTimer >= 2500) {
       this.dynScaleTimer = 0;
       const isLowCap = this.preset.fpsCap < 55;
@@ -780,6 +772,29 @@ export class RendererManager {
         this.dynamicScale = Math.min(1.0, Math.round((this.dynamicScale + 0.1) * 100) * 0.01);
         this.applyPixelRatio();
       }
+    }
+
+    const renderStartMs = performance.now();
+    if (this.renderer.info && typeof this.renderer.info.reset === 'function') {
+      this.renderer.info.reset();
+    }
+    this.renderer.render(this.scene, camera);
+    const renderDurMs = performance.now() - renderStartMs;
+    const renderInfo = this.renderer.info.render as unknown as { drawCalls?: number; calls: number; triangles: number };
+    const dc = this.isWebGPURenderer ? (renderInfo.drawCalls ?? 0) : renderInfo.calls;
+    this.lastDrawCalls = dc;
+    this.lastTriangles = renderInfo.triangles;
+
+    // Separate actual JS+submit work time from wall-clock frame interval so vsync pacing never triggers DPR thrashing
+    const measuredWork = frameWorkMs !== undefined ? frameWorkMs + renderDurMs : renderDurMs;
+    this.rollingWorkMs = this.rollingWorkMs * 0.88 + Math.min(measuredWork, 80) * 0.12;
+    this.rollingFrameMs = this.rollingFrameMs * 0.88 + Math.min(frameDeltaMs, 80) * 0.12;
+    this.fpsSamples++;
+    this.fpsTimer += frameDeltaMs;
+    if (this.fpsTimer >= 500) {
+      this.currentFps = Math.round((this.fpsSamples * 1000) / this.fpsTimer);
+      this.fpsSamples = 0;
+      this.fpsTimer = 0;
     }
   }
 

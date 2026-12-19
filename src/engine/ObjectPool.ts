@@ -988,7 +988,7 @@ export class VFXPool {
       map: flareGlowTex,
       color: 0xffffff,
       transparent: true,
-      opacity: this.isMobile ? 0.88 : 0.48,
+      opacity: this.isMobile ? 0.45 : 0.48,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       polygonOffset: true,
@@ -1028,7 +1028,7 @@ export class VFXPool {
       map: chemTex,
       color: 0xffffff,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.56,
       depthWrite: false,
       side: THREE.DoubleSide
     });
