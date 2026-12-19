@@ -73,7 +73,7 @@ const ANGLE_PRESETS: Record<PoseLabAngleId, { yaw: number; pitch: number; dist: 
   side_l: { yaw: -Math.PI * 0.5, pitch: 0.04, dist: 3.9, targetY: 0.7 },
   back: { yaw: Math.PI, pitch: 0.06, dist: 4.2, targetY: 0.74 },
   feet: { yaw: 0.52, pitch: 0.06, dist: 2.05, targetY: 0.22 },
-  hands: { yaw: 0.52, pitch: 0.14, dist: 1.55, targetY: 1.18 }
+  hands: { yaw: 0.72, pitch: 0.12, dist: 1.72, targetY: 1.18 }
 };
 
 export interface PoseLabCallbacks {
@@ -98,6 +98,7 @@ export class PoseLab {
   private orbitPitch = ANGLE_PRESETS.front.pitch;
   private orbitDist = ANGLE_PRESETS.front.dist;
   private targetY = ANGLE_PRESETS.front.targetY;
+  private targetZ = 0;
   private phaseSec = 0;
 
   private readonly overlayEl: HTMLElement | null;
@@ -229,10 +230,11 @@ export class PoseLab {
 
   private resolveTargetY(angle: PoseLabAngleId, pose: PoseLabPoseId): number {
     if (angle === 'hands') {
-      if (pose === 'prone' || pose === 'prone_crawl') return 0.30;
-      if (pose === 'slide') return 0.50;
+      if (pose === 'prone' || pose === 'prone_crawl') return 0.43;
+      if (pose === 'slide') return 0.72;
       if (pose === 'roll') return 0.58;
-      if (pose === 'crouch' || pose === 'crouch_walk' || pose === 'heal') return 0.85;
+      if (pose === 'crouch' || pose === 'crouch_walk' || pose === 'heal') return 0.86;
+      if (pose === 'stow' || pose === 'stow_sprint') return 1.05;
       return ANGLE_PRESETS.hands.targetY;
     }
     if (angle === 'feet') {
@@ -242,11 +244,22 @@ export class PoseLab {
     return ANGLE_PRESETS[angle].targetY;
   }
 
+  private resolveTargetZ(angle: PoseLabAngleId, pose: PoseLabPoseId): number {
+    if (angle !== 'hands') return 0;
+    if (pose === 'prone' || pose === 'prone_crawl') return 0.78;
+    if (pose === 'slide') return 0.56;
+    if (pose === 'crouch' || pose === 'crouch_walk' || pose === 'heal') return 0.36;
+    if (pose === 'roll') return 0.24;
+    if (pose === 'stow' || pose === 'stow_sprint') return 0.08;
+    return 0.34;
+  }
+
   public setPose(id: PoseLabPoseId): void {
     if (!POSE_MAP.has(id)) return;
     this.currentPose = id;
     this.phaseSec = 0;
     this.targetY = this.resolveTargetY(this.currentAngle, this.currentPose);
+    this.targetZ = this.resolveTargetZ(this.currentAngle, this.currentPose);
     this.syncHighlights();
   }
 
@@ -258,6 +271,7 @@ export class PoseLab {
     this.orbitPitch = preset.pitch;
     this.orbitDist = preset.dist;
     this.targetY = this.resolveTargetY(id, this.currentPose);
+    this.targetZ = this.resolveTargetZ(id, this.currentPose);
     this.syncHighlights();
   }
 
@@ -367,10 +381,13 @@ export class PoseLab {
     }
     const cosP = Math.cos(this.orbitPitch);
     const sinP = Math.sin(this.orbitPitch);
-    const cx = origin.x + Math.sin(this.orbitYaw) * cosP * this.orbitDist;
-    const cy = origin.y + this.targetY + sinP * this.orbitDist;
-    const cz = origin.z + Math.cos(this.orbitYaw) * cosP * this.orbitDist;
+    const tx = origin.x;
+    const ty = origin.y + this.targetY;
+    const tz = origin.z + this.targetZ;
+    const cx = tx + Math.sin(this.orbitYaw) * cosP * this.orbitDist;
+    const cy = ty + sinP * this.orbitDist;
+    const cz = tz + Math.cos(this.orbitYaw) * cosP * this.orbitDist;
     cam.position.set(cx, Math.max(origin.y + 0.14, cy), cz);
-    cam.lookAt(origin.x, origin.y + this.targetY, origin.z);
+    cam.lookAt(tx, ty, tz);
   }
 }
