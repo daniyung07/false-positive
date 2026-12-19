@@ -45,7 +45,7 @@ export const GEAR_BUFFS: readonly GearBuffMeta[] = [
   },
   {
     id: 'tac_grip',
-    label: 'QUICK-DRAW STOCK',
+    label: 'QUICK-DRAW',
     shortTag: 'QUICK GRIP',
     badgeText: 'FAST RELOAD',
     summary: '+22% Reload Speed, +20% ADS Speed, +6% Sprint Speed & -28% Recoil',

@@ -807,7 +807,6 @@ export function buildSektor9FactoryArena(
   };
 
   // Reuse cached Poly Haven 1K PBR sets (owned by AssetLoader — never disposed here!)
-  const concreteTex = assets.loadPBRSet('concrete', 10, 8);
   const asphaltTex = assets.loadPBRSet('asphalt', 10, 16);
   const brickTex = assets.loadPBRSet('brick', 5, 3);
   const corrugatedTex = assets.loadPBRSet('corrugated', 5, 2);
@@ -815,21 +814,20 @@ export function buildSektor9FactoryArena(
   const rustTex = assets.loadPBRSet('rust', 4, 2);
   const woodTex = assets.loadPBRSet('wood', 2, 2);
   const steelPlateTex = assets.loadPBRSet('steel_plate', 2, 2);
-  const plasterStainedTex = assets.loadPBRSet('plaster_stained', 6, 4);
 
   const catwalkTex = trackTex(createGratedCatwalkTexture());
   const containerTex = trackTex(createContainerTexture());
 
   const factoryFloorMat = trackMat(
     createArenaPBRMaterial({
-      map: concreteTex.diff,
-      normalMap: plasterStainedTex.nor,
-      normalScale: new THREE.Vector2(0.72, 0.72),
-      armMap: concreteTex.arm,
-      aoMapIntensity: 0.72,
-      roughness: 0.72,
+      map: asphaltTex.diff,
+      normalMap: asphaltTex.nor,
+      normalScale: new THREE.Vector2(0.75, 0.75),
+      armMap: asphaltTex.arm,
+      aoMapIntensity: 0.78,
+      roughness: 0.74,
       metalness: 0.08,
-      color: 0xa0aab2,
+      color: 0x76808a,
       wetPuddles: true,
       useNodeMaterials
     })
@@ -898,13 +896,13 @@ export function buildSektor9FactoryArena(
 
   const concreteStructMat = trackMat(
     createArenaPBRMaterial({
-      map: concreteTex.diff,
-      normalMap: concreteTex.nor,
-      armMap: concreteTex.arm,
+      map: asphaltTex.diff,
+      normalMap: asphaltTex.nor,
+      armMap: asphaltTex.arm,
       aoMapIntensity: 0.72,
       roughness: 0.86,
-      metalness: 0.12,
-      color: 0x9aa2aa,
+      metalness: 0.06,
+      color: 0xb0b8c0,
       useNodeMaterials
     })
   );
@@ -1420,14 +1418,17 @@ export function buildSektor9FactoryArena(
     makePositionedBox(1.2, 1.15, 64, -6.8, 8.4, 0),
     makePositionedBox(1.2, 1.15, 64, -3.2, 8.4, 0),
     makePositionedBox(4.8, 0.85, 3.6, -5.0, 9.25, -4.5), // Yellow crane trolley winch cab
-    makePositionedBox(1.4, 0.9, 1.4, -5.0, 5.4, -4.5)    // Hanging crane hook block
+    makePositionedBox(0.72, 0.56, 0.42, -5.0, 6.25, -4.5) // Compact yellow pulley block shroud
   );
-  // Crane steel rails, overhead industrial steam/coolant pipe manifolds & hoisting cables (0 extra DC!)
+  // Crane steel rails, twin continuous hoist cables reaching winch cab, pulley cheeks & forged hook (0 extra DC!)
   steelParts.push(
     makePositionedBox(0.55, 0.55, 64, -6.8, 7.65, 0),
     makePositionedBox(0.55, 0.55, 64, -3.2, 7.65, 0),
-    makePositionedCylinder(0.06, 0.06, 3.6, 6, -5.3, 7.2, -4.5),
-    makePositionedCylinder(0.06, 0.06, 3.6, 6, -4.7, 7.2, -4.5)
+    makePositionedCylinder(0.085, 0.085, 2.95, 8, -5.22, 7.72, -4.5),
+    makePositionedCylinder(0.085, 0.085, 2.95, 8, -4.78, 7.72, -4.5),
+    makePositionedCylinder(0.22, 0.22, 0.48, 10, -5.0, 6.25, -4.5, Math.PI / 2, 0), // Steel pulley sheave drum
+    makePositionedBox(0.84, 0.14, 0.52, -5.0, 5.92, -4.5), // Lower crosshead yoke
+    makePositionedCylinder(0.08, 0.08, 0.34, 8, -5.0, 5.72, -4.5) // Hook shank
   );
   // Overhead industrial flanged pipe manifolds linking North Vat Wing across Turbine Hall
   for (const pz of [-19.5, 19.5]) {
@@ -2802,13 +2803,13 @@ export function buildSektor9FactoryArena(
   );
   const skylineConcreteMat = trackMat(
     createArenaPBRMaterial({
-      map: concreteTex.diff,
-      normalMap: concreteTex.nor,
-      armMap: concreteTex.arm,
+      map: asphaltTex.diff,
+      normalMap: asphaltTex.nor,
+      armMap: asphaltTex.arm,
       aoMapIntensity: 0.72,
-      roughness: 0.84,
-      metalness: 0.12,
-      color: 0x6f777f,
+      roughness: 0.86,
+      metalness: 0.06,
+      color: 0x808890,
       useNodeMaterials
     })
   );
@@ -3131,37 +3132,37 @@ export function buildSektor9FactoryArena(
       const swayX = 0.07 * Math.sin(elapsed * 11.0 + f * 1.8);
       const swayZ = 0.07 * Math.cos(elapsed * 12.8 + f * 2.5);
 
-      const glowS = (isNight ? 2.5 : 2.0) * (0.94 + 0.1 * f1);
-      setBillboardMatrix(glowFlameInst, baseGlow, fx, fy + 1.5, fz, glowS, glowS, glowS);
+      const glowS = (isNight ? 1.48 : 1.12) * (0.94 + 0.08 * f1);
+      setBillboardMatrix(glowFlameInst, baseGlow, fx, fy + 1.26, fz, glowS, glowS, glowS);
       setBillboardMatrix(
         glowFlameInst,
         baseGlow + 1,
-        fx + swayX,
-        fy + 1.54 + 0.1 * f1,
-        fz + swayZ,
-        0.92 + 0.12 * f2,
-        1.55 * flick,
-        0.92 + 0.12 * f2,
+        fx + swayX * 0.7,
+        fy + 1.32 + 0.06 * f1,
+        fz + swayZ * 0.7,
+        0.62 + 0.08 * f2,
+        1.02 * flick,
+        0.62 + 0.08 * f2,
         elapsed * 0.8 + f
       );
       setBillboardMatrix(
         glowFlameInst,
         baseGlow + 2,
-        fx - swayX * 0.5,
-        fy + 1.36 + 0.06 * f2,
-        fz - swayZ * 0.5,
-        0.54,
-        0.96 * flick,
-        0.54,
+        fx - swayX * 0.4,
+        fy + 1.20 + 0.04 * f2,
+        fz - swayZ * 0.4,
+        0.38,
+        0.66 * flick,
+        0.38,
         -elapsed * 1.1 + f * 1.7
       );
 
       for (let k = 0; k < PUFFS_PER_SOURCE; k++) {
         const phase = (elapsed * 0.35 + k / PUFFS_PER_SOURCE + f * 0.21) % 1.0;
         const env = Math.sin(phase * Math.PI);
-        const sScale = (0.78 + phase * 1.9) * env;
+        const sScale = (0.68 + phase * 1.75) * env;
         const sx = fx + phase * 0.8 + Math.sin(elapsed * 1.5 + f + k * 2.0) * 0.18;
-        const sy = fy + 1.5 + phase * 2.85;
+        const sy = fy + 1.35 + phase * 2.85;
         const sz = fz - phase * 0.4 + Math.cos(elapsed * 1.3 + f + k * 1.7) * 0.15;
         setBillboardMatrix(steamSmokeInst, baseSmoke + k, sx, sy, sz, sScale, sScale, sScale, phase * 1.7 + k);
       }

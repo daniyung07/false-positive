@@ -2956,7 +2956,7 @@ export class AIDirector {
       this.view.flashpointName = '';
       this.view.objectiveTitle = `${this.arena.name} — FACTION WARZONE`;
       this.view.objectiveDetail = `Three-way faction war! Capture rotating Contested Flashpoints every 55s (+750 score & Power-Up), or enter the OPEN EAST GATE (${this.arena.transitGate.targetLabel})!`;
-      this.view.objectiveText = 'WARZONE · FLASHPOINT INBOUND';
+      this.view.objectiveText = 'WARZONE · FLASHPOINT';
       await this.populateCrossfireBattle();
       if (isChapterTransit) {
         this.emitRadio(
@@ -3015,7 +3015,7 @@ export class AIDirector {
         this.view.objectiveDetail =
           chData?.stages.stage1Detail ??
           'Push past the Ward 5 Observation Ambush, hack the Central Nurse Station Console, and recover the Encrypted Intel Pack in North Medical Records (-19, -28).';
-        this.view.objectiveText = 'CH I · HACK CONSOLE & INTEL';
+        this.view.objectiveText = 'CH I · HACK CONSOLE';
 
         this._dropPos.set(-19.0, this.arena.getGroundHeight(-19.0, -27.2), -27.2);
         this.createPickup('intel', this._dropPos, 'ward5_intel_pack');

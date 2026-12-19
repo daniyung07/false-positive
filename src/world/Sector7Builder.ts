@@ -595,7 +595,6 @@ export function buildSector7Arena(
 
   // Load CC0 Poly Haven 1K PBR texture sets (shared/cached inside AssetLoader — never disposed here!)
   const asphaltTex = assets.loadPBRSet('asphalt', 22, 16);
-  const concreteTex = assets.loadPBRSet('concrete', 6, 4);
   const brickTex = assets.loadPBRSet('brick', 5, 3);
   const gravelTex = assets.loadPBRSet('gravel', 16, 6);
   const rustTex = assets.loadPBRSet('rust', 4, 2);
@@ -603,7 +602,6 @@ export function buildSector7Arena(
   const woodTex = assets.loadPBRSet('wood', 2, 2);
   const metalTex = assets.loadPBRSet('metal', 3, 2);
   const steelPlateTex = assets.loadPBRSet('steel_plate', 3, 2);
-  const plasterStainedTex = assets.loadPBRSet('plaster_stained', 4, 2);
 
   // PBR Materials with single-fetch ARM (R=AO, G=Roughness, B=Metalness on WebGL2)
   const asphaltMat = trackMat(
@@ -635,13 +633,13 @@ export function buildSector7Arena(
 
   const concreteMat = trackMat(
     createArenaPBRMaterial({
-      map: plasterStainedTex.diff,
-      normalMap: plasterStainedTex.nor,
-      armMap: concreteTex.arm,
+      map: asphaltTex.diff,
+      normalMap: asphaltTex.nor,
+      armMap: asphaltTex.arm,
       aoMapIntensity: 0.74,
-      roughness: 0.84,
-      metalness: 0.08,
-      color: 0xbec4ca,
+      roughness: 0.86,
+      metalness: 0.04,
+      color: 0xcad0d6,
       useNodeMaterials
     })
   );
@@ -915,7 +913,7 @@ export function buildSector7Arena(
     [1.0, 3.8, 10, -52, 1.9, 0]
   ];
   for (const [w, h, d, x, y, z] of westWalls) {
-    brickParts.push(makeWorldTiledBox(w, h, d, x, y, z, 5, 3, 3.2));
+    brickParts.push(makeWorldTiledBox(w, h, d, x, y, z, 5, 3, 1.85));
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
   }
   roofParts.push(makePositionedBox(12, 0.35, 16, -68, 4.35, 0));
@@ -949,7 +947,7 @@ export function buildSector7Arena(
     [1.6, 6.0, 1.6, 4, 3.0, -39]
   ];
   for (const [w, h, d, x, y, z] of depotWalls) {
-    brickParts.push(makeWorldTiledBox(w, h, d, x, y, z, 5, 3, 3.2));
+    brickParts.push(makeWorldTiledBox(w, h, d, x, y, z, 5, 3, 1.85));
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
   }
   roofParts.push(makePositionedBox(56, 0.35, 11, -6, 6.3, -49));
@@ -2833,30 +2831,30 @@ export function buildSector7Arena(
       const swayZ = 0.07 * Math.cos(elapsed * 13.1 + f * 2.7);
 
       // Ambient warm fire glow
-      const glowS = (isNight ? 2.55 : 2.05) * (0.94 + 0.1 * f1);
-      setBillboardMatrix(glowFlameInst, baseGlow, fx, fy + 1.48, fz, glowS, glowS, glowS);
+      const glowS = (isNight ? 1.50 : 1.15) * (0.94 + 0.08 * f1);
+      setBillboardMatrix(glowFlameInst, baseGlow, fx, fy + 1.24, fz, glowS, glowS, glowS);
       // Tall outer licking orange flame plume
       setBillboardMatrix(
         glowFlameInst,
         baseGlow + 1,
-        fx + swayX,
-        fy + 1.52 + 0.1 * f1,
-        fz + swayZ,
-        0.92 + 0.12 * f2,
-        1.55 * flick,
-        0.92 + 0.12 * f2,
+        fx + swayX * 0.7,
+        fy + 1.30 + 0.06 * f1,
+        fz + swayZ * 0.7,
+        0.62 + 0.08 * f2,
+        1.02 * flick,
+        0.62 + 0.08 * f2,
         elapsed * 0.8 + f
       );
       // Bright yellow-white hot core tongue
       setBillboardMatrix(
         glowFlameInst,
         baseGlow + 2,
-        fx - swayX * 0.5,
-        fy + 1.34 + 0.06 * f2,
-        fz - swayZ * 0.5,
-        0.54,
-        0.96 * flick,
-        0.54,
+        fx - swayX * 0.4,
+        fy + 1.18 + 0.04 * f2,
+        fz - swayZ * 0.4,
+        0.38,
+        0.66 * flick,
+        0.38,
         -elapsed * 1.1 + f * 1.7
       );
 
@@ -2864,9 +2862,9 @@ export function buildSector7Arena(
       for (let k = 0; k < SMOKE_PUFFS_PER_BARREL; k++) {
         const phase = (elapsed * 0.36 + k / SMOKE_PUFFS_PER_BARREL + f * 0.23) % 1.0;
         const env = Math.sin(phase * Math.PI);
-        const sScale = (0.75 + phase * 1.85) * env;
+        const sScale = (0.65 + phase * 1.7) * env;
         const sx = fx + phase * 0.85 + Math.sin(elapsed * 1.6 + f + k * 2.1) * 0.18;
-        const sy = fy + 1.45 + phase * 2.75;
+        const sy = fy + 1.32 + phase * 2.75;
         const sz = fz - phase * 0.42 + Math.cos(elapsed * 1.4 + f + k * 1.7) * 0.15;
         setBillboardMatrix(smokeInst, baseSmoke + k, sx, sy, sz, sScale, sScale, sScale, phase * 1.8 + k);
       }

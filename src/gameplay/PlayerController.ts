@@ -831,7 +831,6 @@ export class PlayerController {
       this.saveAndCancelReload();
       this.cancelBowDrawForInterrupt();
       this.pendingMeleeImpact = false;
-      this.onStatusToast?.('WEAPON STOWED · +22% SPEED');
     } else {
       this.onStatusToast?.('WEAPON DRAWN');
     }

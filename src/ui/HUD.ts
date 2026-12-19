@@ -285,7 +285,7 @@ const ARENA_SHORT_TITLES: Record<
 };
 
 const STORY_CAMPAIGN_PROGRESSION_NOTE =
-  'Starts at Level 1 (Ward 5) → Level 2 (Sector 7) → Level 3 (Sektor-9)';
+  'Starts at Level 1 (Ward 5) → Level 2 (Sector 7) → Level 3 (Sektor\u20119)';
 
 function escapeHtml(text: string): string {
   return text
@@ -2117,9 +2117,15 @@ export class GameHUD {
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;
     const touchActive = document.body.classList.contains('touch-active');
-    const minX = touchActive ? Math.min(vw * 0.24, 168) : 28;
-    const maxX = Math.max(minX + 16, vw - (touchActive ? Math.max(vw * 0.34, 286) : 28));
-    const minY = touchActive ? 74 : 68;
+    const wpHalfW = touchActive ? 78 : 102;
+    const minX = touchActive
+      ? Math.max(Math.min(vw * 0.25, 186) + wpHalfW, 250)
+      : wpHalfW + 14;
+    const maxX = Math.max(
+      minX + 16,
+      vw - (touchActive ? Math.max(vw * 0.34, 286) : wpHalfW + 14)
+    );
+    const minY = touchActive ? 78 : 72;
     const maxY = Math.max(minY + 16, vh - (touchActive ? 206 : 162));
     const cx = Math.max(minX, Math.min(maxX, vw * 0.5));
     const cy = Math.max(minY, Math.min(maxY, vh * 0.5));

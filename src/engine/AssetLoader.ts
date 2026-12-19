@@ -1978,7 +1978,6 @@ export class AssetLoader {
       'assets/models/weapons/smoke_grenade.glb',
       // Shared ruined skyline buildings & common arena cover/destructibles
       'assets/models/props/skyline_bldg_1.glb',
-      'assets/models/props/skyline_bldg_2.glb',
       'assets/models/props/concrete_barrier.glb',
       'assets/models/props/oil_barrel.glb',
       'assets/models/props/military_crate.glb'
@@ -4080,18 +4079,18 @@ export class AssetLoader {
       applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -0.78 * proneBlend, 0, 0);
       suppressAimOffsets = true;
     } else if (slideBlend > 0.005 && actor.hipsBone) {
-      // Pose 04: Verified Grounded Low Combat Slide (minFootY >= 0.079m, pelvis lowered cleanly)
+      // Pose 04: Grounded Low Combat Slide (pelvis lowered ~0.38m so heels skim floor at y=0.04..0.11m without sinking or floating!)
       const sign = (loco?.slideTiltSign ?? 1) < 0 ? -1 : 1;
-      const targetHipsY = (actor.restHipsY || 0.94) * 0.5;
+      const targetHipsY = (actor.restHipsY || 0.94) * 0.40;
       actor.hipsBone.position.y = THREE.MathUtils.lerp(actor.hipsBone.position.y, targetHipsY, slideBlend);
 
-      applyActorSpaceBoneRot(actor.root, actor.hipsBone, -0.24 * slideBlend, -0.22 * sign * slideBlend, -0.08 * sign * slideBlend);
+      applyActorSpaceBoneRot(actor.root, actor.hipsBone, -0.24 * slideBlend, -0.20 * sign * slideBlend, -0.06 * sign * slideBlend);
       applyActorSpaceBoneRot(
         actor.root,
         actor.spineRootBone ?? actor.spineBone,
-        0.28 * slideBlend,
-        0.22 * sign * slideBlend,
-        0.08 * sign * slideBlend
+        0.26 * slideBlend,
+        0.20 * sign * slideBlend,
+        0.06 * sign * slideBlend
       );
 
       const leadUp = sign > 0 ? actor.leftUpLegBone : actor.rightUpLegBone;
@@ -4101,13 +4100,13 @@ export class AssetLoader {
       const trailKnee = sign > 0 ? actor.rightLegBone : actor.leftLegBone;
       const trailFoot = sign > 0 ? actor.rightFootBone : actor.leftFootBone;
 
-      applyActorSpaceBoneRot(actor.root, leadUp, -0.92 * slideBlend, 0.16 * sign * slideBlend, 0.08 * sign * slideBlend);
+      applyActorSpaceBoneRot(actor.root, leadUp, -1.34 * slideBlend, 0.12 * sign * slideBlend, 0.05 * sign * slideBlend);
       applyActorSpaceBoneRot(actor.root, leadKnee, 0.22 * slideBlend, 0, 0);
-      applyActorSpaceBoneRot(actor.root, leadFoot, -0.28 * slideBlend, 0, 0);
+      applyActorSpaceBoneRot(actor.root, leadFoot, -0.18 * slideBlend, 0, 0);
 
-      applyActorSpaceBoneRot(actor.root, trailUp, -0.78 * slideBlend, -0.42 * sign * slideBlend, -0.32 * sign * slideBlend);
-      applyActorSpaceBoneRot(actor.root, trailKnee, 1.62 * slideBlend, 0, 0);
-      applyActorSpaceBoneRot(actor.root, trailFoot, -0.18 * slideBlend, 0, 0);
+      applyActorSpaceBoneRot(actor.root, trailUp, -0.78 * slideBlend, -0.40 * sign * slideBlend, -0.26 * sign * slideBlend);
+      applyActorSpaceBoneRot(actor.root, trailKnee, 1.56 * slideBlend, 0, 0);
+      applyActorSpaceBoneRot(actor.root, trailFoot, -0.14 * slideBlend, 0, 0);
 
       if (isMeleeWeapon) {
         applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -0.32 * slideBlend, 0.18 * slideBlend, -0.45 * slideBlend);

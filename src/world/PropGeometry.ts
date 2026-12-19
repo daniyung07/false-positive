@@ -3576,11 +3576,11 @@ export function buildThresholdPlateParts(
     outSteelParts.push(finalizeTerrainPart(g, 0.6));
   };
   if (alongAxis === 'x') {
-    pushBox(length, 0.012, width, cx, yBase + 0.008, cz);
-    pushBox(Math.max(0.1, length - 0.12), 0.016, width * 0.58, cx, yBase + 0.011, cz);
+    pushBox(length, 0.024, width, cx, yBase + 0.012, cz);
+    pushBox(Math.max(0.1, length - 0.12), 0.026, width * 0.56, cx, yBase + 0.025, cz);
   } else {
-    pushBox(width, 0.012, length, cx, yBase + 0.008, cz);
-    pushBox(width * 0.58, 0.016, Math.max(0.1, length - 0.12), cx, yBase + 0.011, cz);
+    pushBox(width, 0.024, length, cx, yBase + 0.012, cz);
+    pushBox(width * 0.56, 0.026, Math.max(0.1, length - 0.12), cx, yBase + 0.025, cz);
   }
 }
 

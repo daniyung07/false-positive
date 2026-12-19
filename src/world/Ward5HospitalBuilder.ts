@@ -151,6 +151,39 @@ function makePositionedBox(
   return g;
 }
 
+/**
+ * World-scaled horizontal UVs for Ward 5 wainscot/hazard-stripe walls & columns:
+ * keeps vertical `v ∈ [0,1]` aligned with dado rail + stripe + plaster height while
+ * scaling horizontal `u = faceWidth / tileWidthM` so 0.95m columns & 22m walls match identically.
+ */
+function makeClinicalWallBox(
+  w: number,
+  h: number,
+  d: number,
+  x: number,
+  y: number,
+  z: number,
+  tileWidthM = 6.0
+): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.getAttribute('uv');
+  if (uv && uv.count >= 24) {
+    // BoxGeometry face order: +X (d), -X (d), +Y (w), -Y (w), +Z (w), -Z (w)
+    const faceWidths = [d, d, w, w, w, w];
+    for (let f = 0; f < 6; f++) {
+      const su = Math.max(0.14, faceWidths[f] / tileWidthM);
+      const base = f * 4;
+      for (let v = 0; v < 4; v++) {
+        uv.setX(base + v, uv.getX(base + v) * su);
+      }
+    }
+    uv.needsUpdate = true;
+  }
+  _sMat.makeTranslation(x, y, z);
+  g.applyMatrix4(_sMat);
+  return g;
+}
+
 function makePositionedCylinder(
   rt: number,
   rb: number,
@@ -379,7 +412,7 @@ function createClinicalWallTexture(): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(2.5, 1);
+  tex.repeat.set(1, 1);
   tex.anisotropy = 4;
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -656,14 +689,12 @@ export function buildWard5HospitalArena(
   };
 
   // Reuse cached Poly Haven 1K PBR sets (owned by AssetLoader — never disposed here!)
-  const concreteTex = assets.loadPBRSet('concrete', 6, 4);
   const asphaltTex = assets.loadPBRSet('asphalt', 10, 14);
   const metalTex = assets.loadPBRSet('metal', 3, 2);
   const rustTex = assets.loadPBRSet('rust', 3, 2);
   const woodTex = assets.loadPBRSet('wood', 2, 2);
   const corrugatedTex = assets.loadPBRSet('corrugated', 4, 2);
   const tileClinicalTex = assets.loadPBRSet('tile_clinical', 20, 22);
-  const plasterStainedTex = assets.loadPBRSet('plaster_stained', 4, 2);
   const steelPlateTex = assets.loadPBRSet('steel_plate', 3, 2);
 
   // Procedural hospital wall wainscot+hazard+plaster composite texture (owned & disposed cleanly)
@@ -689,7 +720,7 @@ export function buildWard5HospitalArena(
   // Mobile runs 0 dynamic PointLights (matching Sector 7 & Sektor-9 for 3x faster fragment shader!) and leans smoothly on baked Cycles GI.
   const isMobileWard5 = detectMobileDevice();
   const WARD5_LM_INTENSITY_DAY = isMobileWard5 ? 0.64 : 0.48;
-  const WARD5_LM_INTENSITY_NIGHT = isMobileWard5 ? 0.28 : 0.18;
+  const WARD5_LM_INTENSITY_NIGHT = isMobileWard5 ? 0.72 : 0.54;
   let ward5LightMapReady = false;
   let lastIsNight = false;
   const ward5GiUrl = assets.resolveUrl('assets/textures/lightmaps/ward5_gi_lm.webp');
@@ -747,14 +778,14 @@ export function buildWard5HospitalArena(
     createCutawayStandardMaterial(
       {
         map: clinicalWallTex,
-        normalMap: plasterStainedTex.nor,
-        normalScale: new THREE.Vector2(0.85, 0.85),
-        roughnessMap: plasterStainedTex.arm,
-        metalnessMap: plasterStainedTex.arm,
-        aoMap: plasterStainedTex.arm,
-        aoMapIntensity: 0.76,
-        roughness: 0.78,
-        metalness: 0.08,
+        normalMap: asphaltTex.nor,
+        normalScale: new THREE.Vector2(0.42, 0.42),
+        roughnessMap: asphaltTex.arm,
+        metalnessMap: asphaltTex.arm,
+        aoMap: asphaltTex.arm,
+        aoMapIntensity: 0.72,
+        roughness: 0.80,
+        metalness: 0.06,
         color: 0xd8dedb
       },
       useNodeMaterials
@@ -764,16 +795,16 @@ export function buildWard5HospitalArena(
   const ceilingCutawayMat = trackMat(
     createCutawayStandardMaterial(
       {
-        map: plasterStainedTex.diff,
-        normalMap: plasterStainedTex.nor,
-        normalScale: new THREE.Vector2(0.55, 0.55),
-        roughnessMap: plasterStainedTex.arm,
-        metalnessMap: plasterStainedTex.arm,
-        aoMap: plasterStainedTex.arm,
+        map: asphaltTex.diff,
+        normalMap: asphaltTex.nor,
+        normalScale: new THREE.Vector2(0.42, 0.42),
+        roughnessMap: asphaltTex.arm,
+        metalnessMap: asphaltTex.arm,
+        aoMap: asphaltTex.arm,
         aoMapIntensity: 0.68,
-        roughness: 0.86,
-        metalness: 0.06,
-        color: 0x8a969e
+        roughness: 0.88,
+        metalness: 0.04,
+        color: 0xaab2b8
       },
       useNodeMaterials
     )
@@ -811,13 +842,13 @@ export function buildWard5HospitalArena(
 
   const concreteMat = trackMat(
     createArenaPBRMaterial({
-      map: concreteTex.diff,
-      normalMap: concreteTex.nor,
-      armMap: concreteTex.arm,
+      map: asphaltTex.diff,
+      normalMap: asphaltTex.nor,
+      armMap: asphaltTex.arm,
       aoMapIntensity: 0.72,
-      roughness: 0.82,
-      metalness: 0.08,
-      color: 0xbcc4ca,
+      roughness: 0.86,
+      metalness: 0.04,
+      color: 0xd4d9de,
       useNodeMaterials
     })
   );
@@ -1000,6 +1031,13 @@ export function buildWard5HospitalArena(
     concreteParts.push(makeWorldTiledBox(1.1, 5.0, 1.6, px, 2.5, -44.6, 6, 4, 3.6));
     concreteParts.push(makeWorldTiledBox(1.1, 5.0, 1.6, px, 2.5, 44.6, 6, 4, 3.6));
   }
+  // Precast concrete wall coping cap along courtyard perimeter (architectural silhouette break!)
+  concreteParts.push(
+    makeWorldTiledBox(110.4, 0.24, 1.56, 0, 4.72, -45, 6, 4, 4.2),
+    makeWorldTiledBox(110.4, 0.24, 1.56, 0, 4.72, 45, 6, 4, 4.2),
+    makeWorldTiledBox(1.56, 0.24, 64.1, 55, 4.72, -12.95, 6, 4, 4.2),
+    makeWorldTiledBox(1.56, 0.24, 19.1, 55, 4.72, 35.45, 6, 4, 4.2)
+  );
 
   // =========================================================================
   // 3. ZONE A: WEST TRIAGE & OBSERVATION BAY (Player Spawn)
@@ -1016,7 +1054,7 @@ export function buildWard5HospitalArena(
     [1.0, 5.0, 4.0, -30, 2.5, 16]
   ];
   for (const [w, h, d, x, y, z] of westTriageWalls) {
-    clinicalWallParts.push(makePositionedBox(w, h, d, x, y, z));
+    clinicalWallParts.push(makeClinicalWallBox(w, h, d, x, y, z));
     registerStaticCollider(
       { cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2, isWaistHigh: h < 1.3 },
       h < 1.3 ? 'barrier' : 'building'
@@ -1148,7 +1186,7 @@ export function buildWard5HospitalArena(
 
   // Corner columns + overhead ring beam + shattered nurse-station glass panels + glowing medical monitors
   for (const [cx, cz] of [[-7, -4], [3, -4], [-7, 4], [3, 4]]) {
-    clinicalWallParts.push(makePositionedBox(0.95, 4.2, 0.95, cx, 2.1, cz));
+    clinicalWallParts.push(makeClinicalWallBox(0.95, 4.2, 0.95, cx, 2.1, cz));
     registerStaticCollider({ cx, cy: 2.1, cz, hx: 0.48, hy: 2.1, hz: 0.48 });
   }
   steelParts.push(
@@ -1225,7 +1263,7 @@ export function buildWard5HospitalArena(
     [5.5, 3.8, 0.9, 13, 1.9, 0]
   ];
   for (const [w, h, d, x, y, z] of loopPillars) {
-    clinicalWallParts.push(makePositionedBox(w, h, d, x, y, z));
+    clinicalWallParts.push(makeClinicalWallBox(w, h, d, x, y, z));
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
     coverNodes.push(
       { position: new THREE.Vector3(x, 0, z - d / 2 - 0.95), normal: new THREE.Vector3(0, 0, -1), isWaistHigh: false },
@@ -1247,7 +1285,7 @@ export function buildWard5HospitalArena(
     [1.0, 4.2, 24, -32, 2.1, -32]
   ];
   for (const [w, h, d, x, y, z] of northBulkhead) {
-    clinicalWallParts.push(makePositionedBox(w, h, d, x, y, z));
+    clinicalWallParts.push(makeClinicalWallBox(w, h, d, x, y, z));
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
   }
   // Surface-mounted steel conduit runs & wall electrical breaker panels on North Corridor wall (0 extra DC!)
@@ -1356,7 +1394,7 @@ export function buildWard5HospitalArena(
     [1.0, 4.2, 24, -32, 2.1, 32]
   ];
   for (const [w, h, d, x, y, z] of southBulkhead) {
-    clinicalWallParts.push(makePositionedBox(w, h, d, x, y, z));
+    clinicalWallParts.push(makeClinicalWallBox(w, h, d, x, y, z));
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
   }
   // Pilasters & stainless crash-rails along South Triage bulkhead (0 extra DC!)
@@ -1679,7 +1717,7 @@ export function buildWard5HospitalArena(
     [1.1, 4.4, 15, 24, 2.2, 36.5]
   ];
   for (const [w, h, d, x, y, z] of eastFacade) {
-    clinicalWallParts.push(makePositionedBox(w, h, d, x, y, z));
+    clinicalWallParts.push(makeClinicalWallBox(w, h, d, x, y, z));
     registerStaticCollider({ cx: x, cy: y, cz: z, hx: w / 2, hy: h / 2, hz: d / 2 }, 'building');
   }
   // Beveled steel doorway threshold sills (bridging x=24.0 interior/courtyard seam cleanly!), steel doorframes & facade pilasters (0 extra DC!)
@@ -2296,7 +2334,13 @@ export function buildWard5HospitalArena(
     // Stainless steel worktop cap, 4 steel canopy posts & angled weather awning
     steelParts.push(
       makePositionedBox(2.68, 0.08, 0.76, cp.x, SIDEWALK_Y + 1.05, cp.z, cp.yaw),
-      makePositionedBox(3.75, 0.14, 2.45, cp.x, SIDEWALK_Y + 2.68, cp.z, cp.yaw)
+      makePositionedBox(3.75, 0.14, 2.45, cp.x, SIDEWALK_Y + 2.68, cp.z, cp.yaw),
+      makePositionedBox(3.86, 0.24, 0.10, cp.x + 1.18 * sinY, SIDEWALK_Y + 2.72, cp.z + 1.18 * cosY, cp.yaw),
+      makePositionedBox(3.86, 0.24, 0.10, cp.x - 1.18 * sinY, SIDEWALK_Y + 2.72, cp.z - 1.18 * cosY, cp.yaw),
+      makePositionedBox(0.10, 0.24, 2.48, cp.x + 1.84 * cosY, SIDEWALK_Y + 2.72, cp.z - 1.84 * sinY, cp.yaw),
+      makePositionedBox(0.10, 0.24, 2.48, cp.x - 1.84 * cosY, SIDEWALK_Y + 2.72, cp.z + 1.84 * sinY, cp.yaw),
+      makePositionedBox(3.38, 0.08, 0.10, cp.x + 1.05 * sinY, SIDEWALK_Y + 2.52, cp.z + 1.05 * cosY, cp.yaw),
+      makePositionedBox(3.38, 0.08, 0.10, cp.x - 1.05 * sinY, SIDEWALK_Y + 2.52, cp.z - 1.05 * cosY, cp.yaw)
     );
     for (const [ox, oz] of [[-1.65, -1.05], [1.65, -1.05], [-1.65, 1.05], [1.65, 1.05]]) {
       const px = cp.x + ox * cosY + oz * sinY;
@@ -2735,7 +2779,7 @@ export function buildWard5HospitalArena(
     const beamMat = colHex === 0xff8c7a ? redBeamMat : colHex === 0xffe0a8 ? warmBeamMat : coldBeamMat;
     const beamGeom = ly > 5 ? courtyardConeGeom : interiorConeGeom;
     const beamMesh = new THREE.Mesh(beamGeom, beamMat);
-    beamMesh.position.set(lx, ly, lz);
+    beamMesh.position.set(lx, ly > 5 ? ly - 0.10 : ly - 0.14, lz);
     beamMesh.name = `Ward5_EmergencyBeam_${i}`;
     group.add(beamMesh);
 
@@ -3268,10 +3312,10 @@ export function buildWard5HospitalArena(
   const wardLights: Array<[number, number, number, number, number, number]> = isMobileWard5
     ? []
     : [
-        [-34.0, 3.8, 0.0, 0xc8e4f4, 9.0, 24],   // West Triage / Observation Bay cool overhead fluorescent pool
-        [-17.0, 3.6, -24.0, 0xb8d4e8, 10.5, 22], // NW Morgue / Medical Records Wing cool fluorescent pool
-        [-6.0, 3.6, -24.0, 0xb8d4e8, 9.5, 22],   // North Corridor cool fluorescent fill
-        [-2.0, 3.3, 0.0, 0x7cd4e0, 9.5, 20]      // Central Nurse Station moody teal console pool
+        [-34.0, 3.8, 0.0, 0xc8e4f4, 14.0, 28],   // West Triage / Observation Bay cool overhead fluorescent pool
+        [-17.0, 3.6, -24.0, 0xb8d4e8, 15.0, 26], // NW Morgue / Medical Records Wing cool fluorescent pool
+        [-6.0, 3.6, -24.0, 0xb8d4e8, 13.5, 26],  // North Corridor cool fluorescent fill
+        [-2.0, 3.3, 0.0, 0x7cd4e0, 14.0, 24]     // Central Nurse Station moody teal console pool
       ];
   for (const [lx, ly, lz, hex, intensity, dist] of wardLights) {
     const pl = new THREE.PointLight(hex, intensity, dist, 1.5);

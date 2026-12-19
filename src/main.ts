@@ -1086,9 +1086,7 @@ async function bootstrap(): Promise<void> {
       if (!skylineModelsMounted) {
         const skyTemplates: THREE.Object3D[] = [];
         const b1 = assets.getCachedGLTF('assets/models/props/skyline_bldg_1.glb');
-        const b2 = assets.getCachedGLTF('assets/models/props/skyline_bldg_2.glb');
         if (b1?.scene) skyTemplates.push(b1.scene);
-        if (b2?.scene) skyTemplates.push(b2.scene);
         if (skyTemplates.length > 0) {
           rendererMgr.atmosphere.mountSkylineModels(skyTemplates);
           instanceCuller.registerSkylineMeshes(rendererMgr.atmosphere.getImportedSkylineMeshes());
@@ -1958,7 +1956,7 @@ async function bootstrap(): Promise<void> {
   factions.onBioScannerTrigger = () => {
     player.bioScannerFlash = 2.6;
     audio.playBioScannerAlert();
-    hud?.showRadioMessage('POSITIVE — STAGE 2 DETECTED! PURGE CORPS IN SWEEP_ALERT!', 'AEGIS BIO-SCANNER', 4.2);
+    hud?.showRadioMessage('STAGE 2 DETECTED — PURGE CORPS ON HIGH ALERT!', 'AEGIS BIO-SCANNER', 4.2);
   };
 
   // Chrome 130+ Pointer Lock Esc unlock -> clean pause menu hook (never interrupts Cutscenes, HUD Editor, Ending, or GameOver!)

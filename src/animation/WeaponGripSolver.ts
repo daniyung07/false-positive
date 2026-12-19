@@ -1394,10 +1394,10 @@ export function solveFullWeaponPoseAndGrips(
     _rShoulderW.setFromMatrixPosition(actor.rightArmBone.matrixWorld);
     _headW.setFromMatrixPosition((actor.headBone ?? actor.spine2Bone ?? actor.leftArmBone).matrixWorld);
 
-    // 2b. Desired Compound Bow World Orientation (clean upright-outward left-side carry at drawBlend=0 -> full broadside draw at drawBlend=1!)
-    const bowPitch = THREE.MathUtils.clamp(-safePitch * 0.72 + (1 - drawBlend) * 0.08, -0.45, 0.55);
-    const bowCant = THREE.MathUtils.lerp(-0.14, -0.07, drawBlend);
-    const bowYaw = (1 - drawBlend) * 0.24; // Angled cleanly outward-left at rest so arrow & limbs stay 100% clear of left forearm & face!
+    // 2b. Desired Compound Bow World Orientation (clean upright front-left ready carry at drawBlend=0 -> full broadside draw at drawBlend=1!)
+    const bowPitch = THREE.MathUtils.clamp(-safePitch * 0.72 + (1 - drawBlend) * 0.05, -0.45, 0.55);
+    const bowCant = THREE.MathUtils.lerp(-0.08, -0.07, drawBlend);
+    const bowYaw = (1 - drawBlend) * 0.12;
     _euler.set(bowPitch, bowYaw, bowCant, 'YXZ');
     _wpnAimQ.setFromEuler(_euler);
     _wpnQ.copy(_rootWorldQ).multiply(_wpnAimQ);
@@ -1408,8 +1408,8 @@ export function solveFullWeaponPoseAndGrips(
 
     // 2c. Main Hand (LEFT BOW HAND) TwoBoneIK + THUMB-UP Basis!
     // Enforce per-hero safe left arm reach ceiling (never straightens elbow to 180 deg)
-    const reachDist = Math.min(safeLeftArmReach, leftArmLen * THREE.MathUtils.lerp(0.60, 0.935, drawBlend));
-    const desiredBowPalmY = THREE.MathUtils.lerp(_lShoulderW.y - 0.30, _headW.y - 0.025, drawBlend);
+    const reachDist = Math.min(safeLeftArmReach, leftArmLen * THREE.MathUtils.lerp(0.56, 0.935, drawBlend));
+    const desiredBowPalmY = THREE.MathUtils.lerp(_lShoulderW.y - 0.34, _headW.y - 0.025, drawBlend);
 
     // Compute world-space LeftHand basis (THUMB UP +Y!)
     _palmFwdW
@@ -1421,11 +1421,11 @@ export function solveFullWeaponPoseAndGrips(
       .applyQuaternion(_wpnQ)
       .normalize();
 
-    // Target palm grip world pos: naturally down-and-outward left at rest (drawBlend=0), sweeping to centerline on full draw (drawBlend=1)!
+    // Target palm grip world pos: relaxed front-left ready carry at rest -> centerline full draw!
     _targetGripW
       .copy(_lShoulderW)
       .addScaledVector(_wpnFwdW, reachDist)
-      .addScaledVector(_rightW, THREE.MathUtils.lerp(-0.06, 0.055, drawBlend));
+      .addScaledVector(_rightW, THREE.MathUtils.lerp(-0.01, 0.055, drawBlend));
     _targetGripW.y = desiredBowPalmY;
 
     // Offset wrist back from palm grip center and clamp to safe left arm reach!
@@ -1512,12 +1512,12 @@ export function solveFullWeaponPoseAndGrips(
 
     // Solve Right Draw Hand: relaxed right-hip ready carry at rest -> 0.00 mm string nock hook on draw!
     if (offHandWeight > 0.02) {
-      // Natural athletic right-side ready wrist target (palm facing inward toward right hip, zero chest crossing!)
+      // Natural athletic right-thigh ready wrist target (close to hip, zero chest crossing or flared elbow!)
       _vTmpA
         .copy(_rShoulderW)
-        .addScaledVector(_rightW, 0.09)
-        .addScaledVector(_fwdW, 0.14)
-        .addScaledVector(_upW, -0.42);
+        .addScaledVector(_rightW, 0.04)
+        .addScaledVector(_fwdW, 0.06)
+        .addScaledVector(_upW, -0.50);
       clampTargetToArmReach(_rShoulderW, _vTmpA, safeRightArmReach);
 
       // String-nock draw wrist target
@@ -1546,16 +1546,16 @@ export function solveFullWeaponPoseAndGrips(
       _wristTargetW.lerpVectors(_vTmpA, _wristTargetW, drawReachT);
 
       // Blend hand orientation from relaxed downward-forward hip palm to string-hook palm
-      _vTmpB.copy(_fwdW).multiplyScalar(0.35).addScaledVector(_upW, -0.94).normalize();
+      _vTmpB.copy(_fwdW).multiplyScalar(0.28).addScaledVector(_upW, -0.96).normalize();
       _palmFwdW.lerpVectors(_vTmpB, _palmFwdW, drawReachT).normalize();
       _palmOutW.lerpVectors(_leftW, _palmOutW, drawReachT).normalize();
 
-      // Elbow pole: OUT-RIGHT & slightly back-down at rest -> OUT-RIGHT & LEVEL collinear with arrow on full draw!
+      // Elbow pole: relaxed down-back at rest -> OUT-RIGHT & LEVEL collinear with arrow on full draw!
       _poleW
         .copy(_rShoulderW)
-        .addScaledVector(_rightW, THREE.MathUtils.lerp(0.40, 0.58, drawReachT))
-        .addScaledVector(_fwdW, THREE.MathUtils.lerp(-0.22, -0.18 * drawBlend, drawReachT))
-        .addScaledVector(_upW, THREE.MathUtils.lerp(-0.42, 0.06, drawBlend));
+        .addScaledVector(_rightW, THREE.MathUtils.lerp(0.18, 0.58, drawReachT))
+        .addScaledVector(_fwdW, THREE.MathUtils.lerp(-0.26, -0.18 * drawBlend, drawReachT))
+        .addScaledVector(_upW, THREE.MathUtils.lerp(-0.46, 0.06, drawReachT));
 
       solveTwoBoneIK(
         actor.rightArmBone,

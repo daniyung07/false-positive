@@ -30,7 +30,7 @@ export const THERMAL_PRESETS: Record<ThermalPresetId, ThermalPreset> = {
     label: 'UHD Quality',
     shortLabel: 'UHD',
     description:
-      'Always-on UHD PBR pipeline: 1.5× desktop / 1.25× mobile DPR, MSAA on, full crisp shadows, IBL & atmosphere.',
+      'Always-on UHD PBR pipeline: 1.5× desktop / 1.25× mobile UHD DPR, full crisp shadows, IBL & atmosphere.',
     maxDpr: 1.5,
     maxPixelRatio: 1.5,
     minDynamicScale: 0.90,
