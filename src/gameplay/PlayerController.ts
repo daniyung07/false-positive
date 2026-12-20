@@ -228,6 +228,7 @@ export class PlayerController {
     } else {
       // Snap around to 3/4 front immediately on activation so player instantly sees their front animation!
       this.cameraCtrl.yaw = this.yaw + Math.PI - 0.35;
+      this.cameraCtrl.pitch = THREE.MathUtils.clamp(this.cameraCtrl.pitch, -0.28, 0.22);
     }
     return this.freeLookActive;
   }
@@ -2205,7 +2206,7 @@ export class PlayerController {
       const userYawDelta = -st.aimDeltaX * sensMult;
       const userPitchDelta = -st.aimDeltaY * sensMult;
 
-      this.cameraCtrl.addLookInput(userYawDelta, userPitchDelta, -1.08, 1.08);
+      this.cameraCtrl.addLookInput(userYawDelta, userPitchDelta, this.cameraCtrl.minPitch, this.cameraCtrl.maxPitch);
 
       if (assistEnabled) {
         this.applyBalancedAimAssist(
@@ -2229,7 +2230,7 @@ export class PlayerController {
       if (this.recoilRecoveryDelay <= 0 && this.pendingRecoilPitch > 0.0002) {
         const recStep = this.pendingRecoilPitch * (dt > 0 ? 1 - Math.exp(-9.5 * dt) : 1);
         const applied = recStep < 0.00015 ? this.pendingRecoilPitch : recStep;
-        this.cameraCtrl.addLookInput(0, -applied, -1.08, 1.08);
+        this.cameraCtrl.addLookInput(0, -applied, this.cameraCtrl.minPitch, this.cameraCtrl.maxPitch);
         this.pendingRecoilPitch = Math.max(0, this.pendingRecoilPitch - applied);
       }
 
@@ -3187,12 +3188,18 @@ export class PlayerController {
         const heavySmashProgress =
           this.meleeAnimTimer > 0 && this.heavyMeleeActive ? meleeNorm : 0;
 
+        const is2HFirearmMelee =
+          this.meleeAnimTimer > 0 &&
+          !wSpec.isMelee &&
+          wSpec.id !== 'compound_bow' &&
+          wSpec.id !== 'tactical_pistol' &&
+          wSpec.id !== 'glock17_sup';
         const offHandWeight =
           wSpec.isMelee ||
           holsterBlocksWeapon ||
           activeGrenadeProgress > 0.01 ||
           this.reloadTimer > 0 ||
-          this.meleeAnimTimer > 0 ||
+          (this.meleeAnimTimer > 0 && !is2HFirearmMelee) ||
           this.healTimer > 0 ||
           isRolling ||
           isVaulting
@@ -3260,7 +3267,9 @@ export class PlayerController {
           this._boundGroundHeightFn = (x: number, z: number) => physics.getGroundHeight(x, z);
         }
         const footIKWeight =
-          this.grounded && !isSliding && !isRolling && !this.proneActive && !isVaulting ? 1.0 : 0;
+          this.grounded && !isSliding && !isRolling && !this.proneActive && !isVaulting && this.healTimer <= 0
+            ? 1.0
+            : 0;
         if (footIKWeight > 0 && this._boundGroundHeightFn) {
           this.assets.applyGroundFootIK(
             this.rigged,
@@ -4149,7 +4158,7 @@ export class PlayerController {
       pullPitch *= 0.25;
     }
 
-    this.cameraCtrl.addLookInput(pullYaw, pullPitch, -1.08, 1.08);
+    this.cameraCtrl.addLookInput(pullYaw, pullPitch, this.cameraCtrl.minPitch, this.cameraCtrl.maxPitch);
 
     this.aimAssistDiag.pulling = Math.abs(pullYaw) > 1e-6 || Math.abs(pullPitch) > 1e-6;
     this.aimAssistDiag.targetName = bestActor.name;
@@ -4205,7 +4214,7 @@ export class PlayerController {
     {
       const pitchKick = kickAmt * (isAds ? wSpec.adsRecoilMult : 0.72);
       const prevPitch = this.cameraCtrl.targetPitch;
-      this.cameraCtrl.addLookInput(0, pitchKick, -1.08, 1.08);
+      this.cameraCtrl.addLookInput(0, pitchKick, this.cameraCtrl.minPitch, this.cameraCtrl.maxPitch);
       const actualClimb = Math.max(0, this.cameraCtrl.targetPitch - prevPitch);
       this.pendingRecoilPitch = Math.min(0.28, this.pendingRecoilPitch + actualClimb * wSpec.recoilRecoveryRatio);
       this.recoilRecoveryDelay = 0.12;

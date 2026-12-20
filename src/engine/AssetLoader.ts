@@ -12,6 +12,7 @@ import { solveGroundFootIK, solveTwoBoneIK, type FootIKOutput } from '../animati
 import { LayeredAnimController, type LowerLocoSlot, type UpperActionSlot } from '../animation/LayeredAnimController';
 import {
   applyTriggerDisciplineIndex,
+  applyVaultHandsAndFingers,
   buildActorWeaponRig,
   restorePreAimFingers,
   setWeaponSocketManifest,
@@ -89,9 +90,10 @@ const MODEL_GROUND_OFFSETS: Record<string, number> = {
   'boss_specimen0.glb': 0.045
 };
 
-/** Default 1:1 world-meter RightHand socket transform aligning rifle/shotgun pistol grip in palm & foregrip in LeftHand (level horizontal barrel, zero sky-aim!) */
-const FIREARM_SOCKET_POS = new THREE.Vector3(0.048, 0.118, 0.014);
-const FIREARM_SOCKET_ROT = new THREE.Euler(-1.56, -0.02, -1.58, 'XYZ');
+/** Default 1:1 world-meter RightHand socket transform synced to `weapon_sockets.json` `families.rifle_2h` (0.00° drift). */
+const FIREARM_SOCKET_POS = new THREE.Vector3(0.0023, 0.1291, 0.0319);
+const FIREARM_SOCKET_QUAT = new THREE.Quaternion(-0.45124, -0.61788, -0.34384, 0.54441).normalize();
+const FIREARM_SOCKET_ROT = new THREE.Euler().setFromQuaternion(FIREARM_SOCKET_QUAT, 'XYZ');
 
 /** Clean 1:1 world-meter RightHand socket offset for pistols (Glock-17 / 9mm Tactical) */
 const GLOCK_SOCKET_POS = new THREE.Vector3(0.048, 0.072, 0.008);
@@ -106,6 +108,11 @@ const SHIELD_GLOCK_SOCKET_ROT = new THREE.Euler(-1.38, 0.06, -1.64, 'XYZ');
 
 /** Meter-scale LeftHand palm grip offset for Leo's Compound Bow (upright alignment solved dynamically in actor space) */
 const BOW_GRIP_LOCAL_POS = new THREE.Vector3(0.014, 0.072, 0.018);
+
+/** Verified `compound_bow.glb` rest-nock coords (clears riser shelf x∈[-0.0361,-0.0232] by +6.4mm; matches WeaponGripSolver.ts) */
+const BOW_REST_NOCK_X = -0.012;
+const BOW_REST_NOCK_Y = 0.032;
+const BOW_REST_NOCK_Z = -0.142;
 
 // Zero-alloc scratch vectors for Analytical 2-Bone Off-Hand Weapon IK inside applyTacticalAimPose
 const _ikTargetW = new THREE.Vector3();
@@ -542,6 +549,33 @@ function setActorSpaceBoneTargetDir(
   _actorRelParentQ.copy(_rootInvWorldQ).multiply(_actorParentQ);
   _actorRelInvQ.copy(_actorRelParentQ).invert();
   bone.quaternion.premultiply(_actorRelParentQ).premultiply(_poseDeltaQ).premultiply(_actorRelInvQ);
+}
+
+/**
+ * Temporarily slings an operator's weapon diagonally onto `actor.spine2Bone` (1:1 world meters),
+ * matching `WeaponGripSolver.ts` back-sling transforms so `VAULT` / unarmed `HEAL` never detach or clip guns.
+ */
+function slingWeaponToSpine2(
+  actor: RiggedActorInstance,
+  invScale: number,
+  isBow: boolean,
+  isPistol: boolean
+): void {
+  if (!actor.weaponSocket || !actor.spine2Bone) return;
+  if (actor.weaponSocket.parent !== actor.spine2Bone) {
+    actor.spine2Bone.add(actor.weaponSocket);
+  }
+  actor.weaponSocket.scale.set(invScale, invScale, invScale);
+  if (isPistol) {
+    actor.weaponSocket.position.set(-0.14 * invScale, -0.22 * invScale, -0.06 * invScale);
+    actor.weaponSocket.rotation.set(1.42, 0.12, 0.18, 'XYZ');
+  } else if (isBow) {
+    actor.weaponSocket.position.set(0.02 * invScale, 0.08 * invScale, -0.18 * invScale);
+    actor.weaponSocket.rotation.set(0.08, Math.PI * 0.5, 0.62, 'XYZ');
+  } else {
+    actor.weaponSocket.position.set(-0.04 * invScale, 0.01 * invScale, -0.205 * invScale);
+    actor.weaponSocket.rotation.set(-1.64, -0.24, 0.44, 'XYZ');
+  }
 }
 
 /**
@@ -3399,7 +3433,7 @@ export class AssetLoader {
     if (weaponId === 'compound_bow') {
       const bowNock = new THREE.Object3D();
       bowNock.name = 'bowNock';
-      bowNock.position.set(-0.015, 0.032, -0.115);
+      bowNock.position.set(BOW_REST_NOCK_X, BOW_REST_NOCK_Y, BOW_REST_NOCK_Z);
       g.add(bowNock);
 
       // Sliding carbon hunting arrow (nock at local z = 0, broadhead tip at z = +0.74 -> slides cleanly with pulled string!)
@@ -3415,7 +3449,7 @@ export class AssetLoader {
       arrowMesh.name = 'bowArrow';
       arrowMesh.castShadow = false;
       arrowMesh.receiveShadow = false;
-      arrowMesh.position.set(-0.015, 0.032, -0.115);
+      arrowMesh.position.set(BOW_REST_NOCK_X, BOW_REST_NOCK_Y, BOW_REST_NOCK_Z);
       g.add(arrowMesh);
 
       // Dynamic 2-segment watertight 4-sided silver bowstring (48 vertices updated in-place zero-alloc on draw!)
@@ -3440,7 +3474,7 @@ export class AssetLoader {
       strMesh.receiveShadow = false;
       strMesh.frustumCulled = false;
       g.add(strMesh);
-      updateDynamicCompoundBowMesh(g, -0.015, 0.032, -0.115);
+      updateDynamicCompoundBowMesh(g, BOW_REST_NOCK_X, BOW_REST_NOCK_Y, BOW_REST_NOCK_Z);
     } else if (weaponId !== 'barbed_crowbar' && weaponId !== 'trauma_injector') {
       const foregrip = new THREE.Object3D();
       foregrip.name = 'foregrip';
@@ -4031,7 +4065,10 @@ export class AssetLoader {
     const isBow = weaponName === 'weapon_compound_bow';
     const isPistol = weaponName === 'weapon_glock17_sup' || weaponName === 'weapon_tactical_pistol';
     const isInjector = weaponName === 'weapon_trauma_injector';
-    const isMeleeWeapon = Boolean(loco?.isMeleeWeapon || weaponName === 'weapon_barbed_crowbar');
+    const isMeleeWeapon =
+      weaponName === 'weapon_barbed_crowbar' ||
+      (Boolean(loco?.isMeleeWeapon) && weaponName === '');
+    const isTwoHandFirearm = !isBow && !isPistol && !isMeleeWeapon && !isInjector && !actor.hasShield;
 
     const safePitch = Number.isFinite(aimPitch) ? aimPitch : 0;
     const safeRecoil = Number.isFinite(recoilKick) ? THREE.MathUtils.clamp(recoilKick, 0, 0.35) : 0;
@@ -4154,20 +4191,19 @@ export class AssetLoader {
       }
     } else if (vaultP > 0.005 && actor.hipsBone) {
       // Pose 07: One-Handed Barrier Vault — when baked Vault clip is active (`hasBakedVault`), let the baked clip
-      // own all limb joints cleanly without double-stacking huge additive leg/arm offsets on top of it!
+      // own lower-body hurdle lift & leg tuck cleanly without double-stacking leg/hip offsets;
+      // when weapon is slung on Spine2, always override both arms out of invisible-rifle grip posture!
       suppressAimOffsets = true;
+      const env = Math.sin(vaultP * Math.PI);
+      const slingArmW =
+        actor.spine2Bone && !actor.hasShield && !isInjector
+          ? THREE.MathUtils.smoothstep(vaultP, 0.0, 0.14) * (1 - THREE.MathUtils.smoothstep(vaultP, 0.86, 1.0))
+          : 0;
       if (!actor.layeredAnim?.hasBakedVault) {
-        const env = Math.sin(vaultP * Math.PI);
-        actor.hipsBone.position.y += 0.08 * env;
+        actor.hipsBone.position.y += 0.30 * invScale * env;
         applyActorSpaceBoneRot(actor.root, actor.hipsBone, 0.14 * env, 0.38 * env, 0.22 * env);
         applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.32 * env, -0.22 * env, 0);
         applyActorSpaceBoneRot(actor.root, actor.headBone, -0.30 * env, 0, 0);
-
-        // Left hand plants on barrier top; right arm sweeps back clear with weapon
-        applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -0.88 * env, 0.18 * env, 0.26 * env);
-        applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -0.26 * env, 0, 0);
-        applyActorSpaceBoneRot(actor.root, actor.rightArmBone, 0.36 * env, -0.22 * env, -0.32 * env);
-        applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -0.32 * env, 0, 0);
 
         // Legs swept sideways & tucked cleanly above barrier
         applyActorSpaceBoneRot(actor.root, actor.leftUpLegBone, -1.18 * env, 0.38 * env, 0.22 * env);
@@ -4175,29 +4211,56 @@ export class AssetLoader {
         applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -0.78 * env, 0.34 * env, 0.18 * env);
         applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 1.45 * env, 0, 0);
       }
+      if (slingArmW > 0.001) {
+        // Left arm plants down-forward onto barrier top; right arm trails out-back clear of vest & slung rifle
+        setActorSpaceBoneTargetDir(actor.root, actor.leftArmBone, actor.leftForeArmBone, 0.24, -0.58, 0.78, slingArmW);
+        setActorSpaceBoneTargetDir(actor.root, actor.leftForeArmBone, actor.leftHandBone, 0.12, -0.92, 0.37, slingArmW);
+        setActorSpaceBoneTargetDir(actor.root, actor.rightArmBone, actor.rightForeArmBone, -0.62, -0.46, -0.63, slingArmW);
+        setActorSpaceBoneTargetDir(actor.root, actor.rightForeArmBone, actor.rightHandBone, -0.46, -0.22, -0.86, slingArmW);
+      }
     } else if (healP > 0.005 && actor.hipsBone) {
-      // Field First-Aid Heal Pose: kneeling low while injecting trauma auto-injector into left forearm!
+      // Pose 11: Grounded Kneeling Field Heal (deterministic actor-space overrides — zero additive stacking over Crouch_Idle!)
       suppressAimOffsets = true;
       const env = Math.sin(healP * Math.PI);
-      const plunge = healP > 0.36 && healP < 0.74 ? Math.sin(((healP - 0.36) / 0.38) * Math.PI) * 0.18 : 0;
-      const targetHealY = (actor.restHipsY || 0.94) * 0.62;
+      const plunge = healP > 0.36 && healP < 0.74 ? Math.sin(((healP - 0.36) / 0.38) * Math.PI) * 0.14 : 0;
+      const targetHealY = (actor.restHipsY || 0.94) * 0.492;
       actor.hipsBone.position.y = THREE.MathUtils.lerp(actor.hipsBone.position.y, targetHealY, env);
 
-      applyActorSpaceBoneRot(actor.root, actor.hipsBone, 0.06 * env, 0.10 * env, 0);
-      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.24 * env, 0.12 * env, 0);
-      applyActorSpaceBoneRot(actor.root, actor.headBone, 0.34 * env, 0.16 * env, 0);
+      // Pelvis & cumulative spine forward medic hunch + downward gaze toward med-kit/auto-injector
+      setActorSpaceBoneAbsRot(actor.root, actor.hipsBone, 0.419, -0.105, 0, env);
+      setActorSpaceBoneAbsRot(actor.root, actor.spineRootBone, 0.576, -0.126, 0, env);
+      setActorSpaceBoneAbsRot(actor.root, actor.spineBone, 0.759, -0.150, 0, env);
+      setActorSpaceBoneAbsRot(actor.root, actor.spine2Bone, 0.942, -0.175, 0, env);
+      setActorSpaceBoneAbsRot(actor.root, actor.neckBone, 0.72, -0.19, 0, env);
+      setActorSpaceBoneAbsRot(actor.root, actor.headBone, 0.88, -0.22, 0, env);
 
-      // Kneeling stance (left foot braced, right knee lowered)
-      applyActorSpaceBoneRot(actor.root, actor.leftUpLegBone, -1.05 * env, 0.10 * env, 0);
-      applyActorSpaceBoneRot(actor.root, actor.leftLegBone, 1.55 * env, 0, 0);
-      applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -0.35 * env, -0.10 * env, 0);
-      applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 1.65 * env, 0, 0);
+      // Left leg wide-splayed outward (+0.40m X, y ≈ 0.127m, knee pole out-left +0.425m X so arms clear thigh cleanly!)
+      setActorSpaceBoneTargetDir(actor.root, actor.leftUpLegBone, actor.leftLegBone, 0.762, 0.201, 0.616, env);
+      setActorSpaceBoneTargetDir(actor.root, actor.leftLegBone, actor.leftFootBone, -0.062, -0.997, -0.054, env);
+      setActorSpaceBoneTargetDir(actor.root, actor.leftFootBone, actor.leftToeBone, 0.530, 0.0, 0.848, env);
 
-      // Left forearm braced across lap/chest; right hand brings trauma auto-injector to left forearm
-      applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -0.58 * env, -0.45 * env, -0.22 * env);
-      applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -0.82 * env, 0, 0);
-      applyActorSpaceBoneRot(actor.root, actor.rightArmBone, (-0.78 - plunge) * env, 0.56 * env, 0.12 * env);
-      applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, (-0.95 - plunge) * env, 0, 0);
+      // Right leg kneeling on pad (y ≈ 0.00m), boot pitched +58° on dorsiflexed toe-box flat along ground
+      setActorSpaceBoneTargetDir(actor.root, actor.rightUpLegBone, actor.rightLegBone, -0.282, -0.947, 0.149, env);
+      setActorSpaceBoneTargetDir(actor.root, actor.rightLegBone, actor.rightFootBone, 0.138, 0.321, -0.937, env);
+      setActorSpaceBoneTargetDir(actor.root, actor.rightFootBone, actor.rightToeBone, -0.055, -0.848, 0.527, env);
+      const rightToeEnd = (actor.rightToeBone?.children[0] as THREE.Bone | undefined) ?? null;
+      if (rightToeEnd) {
+        setActorSpaceBoneTargetDir(actor.root, actor.rightToeBone, rightToeEnd, -0.105, 0.0, 0.994, env);
+      }
+
+      // Both arms reach cleanly inside wide-splayed stance over trauma workspace (zero thigh collision)
+      setActorSpaceBoneTargetDir(actor.root, actor.leftArmBone, actor.leftForeArmBone, 0.167, -0.932, -0.320, env);
+      setActorSpaceBoneTargetDir(actor.root, actor.leftForeArmBone, actor.leftHandBone, -0.468, -0.489, 0.735, env);
+      setActorSpaceBoneTargetDir(actor.root, actor.rightArmBone, actor.rightForeArmBone, -0.316, -0.936, -0.156, env);
+      setActorSpaceBoneTargetDir(
+        actor.root,
+        actor.rightForeArmBone,
+        actor.rightHandBone,
+        0.479 + plunge,
+        -0.531 - plunge * 0.25,
+        0.698,
+        env
+      );
     } else {
       // Strafe lower-body hip twist (<= ±42 deg) with exact upper-body counter-rotation so aim stays rock-solid!
       if (Math.abs(strafeHipYaw) > 0.005 && actor.hipsBone) {
@@ -4287,19 +4350,23 @@ export class AssetLoader {
     const grenadeThrow = loco?.grenadeThrowProgress ? THREE.MathUtils.clamp(loco.grenadeThrowProgress, 0, 1) : 0;
     const isHolsterOrThrow = holsterBlend > 0.04 || grenadeThrow > 0.01;
 
-    // Full Head->Neck->Spine->Arms->Hands->WeaponSocket->30-Finger-Bone Solver eligibility (also handles back-sling holster & grenade throw!)
+    const isStanceClear =
+      meleeSwing <= 0.001 &&
+      heavySmash <= 0.001 &&
+      vaultP <= 0.005 &&
+      healP <= 0.005 &&
+      proneBlend <= 0.2;
+
+    // Full Head->Neck->Spine->Arms->Hands->WeaponSocket->30-Finger-Bone Solver eligibility
+    // (also handles back-sling holster, grenade throw, bow Pose 27 quiver reload, and firearm workspace reload!)
     const canUseFullGripSolver =
       Boolean(actor.weaponRig && activeWeaponObj) &&
       !suppressAimOffsets &&
       !actor.hasShield &&
       !isInjector &&
       (isHolsterOrThrow ||
-        (!isReloading &&
-          meleeSwing <= 0.001 &&
-          heavySmash <= 0.001 &&
-          vaultP <= 0.005 &&
-          healP <= 0.005 &&
-          proneBlend <= 0.2));
+        (isBow && isReloading) ||
+        (isStanceClear && (!isReloading || !isMeleeWeapon)));
 
     // When full grip solver drives active firearm/bow aim, it applies weapon pitch & hitFlinch directly — avoid doubling spine aimPitch!
     const willUseFullGripAim =
@@ -4356,61 +4423,115 @@ export class AssetLoader {
       }
     }
 
-    // Pose 10: Heavy Two-Handed Overhead Smash (3-phase windup -> explosive slam -> smooth recovery!)
+    // Pose 09: Heavy Two-Handed Overhead Smash (3-phase windup -> explosive slam -> smooth recovery!)
     if (!suppressAimOffsets && heavySmash > 0.001) {
-      let armRx = 0;
-      let rightRy = 0;
-      let rightRz = 0;
-      let leftRy = 0;
-      let leftRz = 0;
-      let foreRx = 0;
-      let spineRx = 0;
-      let headRx = 0;
-      let lungeScale = 0;
+      if (isTwoHandFirearm) {
+        // Deterministic Pose 09 two-handed rifle smash: keep LeftHand free for exact foregrip TwoBoneIK lock!
+        let smBlend = 0;
+        let spineRx = 0;
+        let headRx = 0;
+        let rArmX = -0.26;
+        let rArmY = 0.36;
+        let rArmZ = 0.89;
+        let rForeX = 0.66;
+        let rForeY = 0.56;
+        let rForeZ = -0.50;
+        let lungeScale = 0;
 
-      if (heavySmash < 0.36) {
-        const w = THREE.MathUtils.smoothstep(heavySmash, 0, 0.36);
-        armRx = -2.35 * w;
-        rightRy = -0.22 * w;
-        rightRz = 0.26 * w;
-        leftRy = 0.28 * w;
-        leftRz = -0.26 * w;
-        foreRx = -0.58 * w;
-        spineRx = -0.26 * w;
-        headRx = 0.16 * w;
-      } else if (heavySmash < 0.62) {
-        const s = THREE.MathUtils.smoothstep(heavySmash, 0.36, 0.62);
-        armRx = THREE.MathUtils.lerp(-2.35, -0.32, s);
-        rightRy = THREE.MathUtils.lerp(-0.22, 0.24, s);
-        rightRz = THREE.MathUtils.lerp(0.26, -0.14, s);
-        leftRy = THREE.MathUtils.lerp(0.28, -0.18, s);
-        leftRz = THREE.MathUtils.lerp(-0.26, 0.14, s);
-        foreRx = THREE.MathUtils.lerp(-0.58, -0.18, s);
-        spineRx = THREE.MathUtils.lerp(-0.26, 0.42, s);
-        headRx = THREE.MathUtils.lerp(0.16, -0.24, s);
-        lungeScale = s;
+        if (heavySmash < 0.36) {
+          smBlend = THREE.MathUtils.smoothstep(heavySmash, 0, 0.36);
+          spineRx = -0.07;
+          headRx = 0.04;
+        } else if (heavySmash < 0.62) {
+          const s = THREE.MathUtils.smoothstep(heavySmash, 0.36, 0.62);
+          smBlend = 1.0;
+          spineRx = THREE.MathUtils.lerp(-0.07, 0.34, s);
+          headRx = THREE.MathUtils.lerp(0.04, -0.14, s);
+          rArmX = THREE.MathUtils.lerp(-0.26, -0.28, s);
+          rArmY = THREE.MathUtils.lerp(0.36, -0.54, s);
+          rArmZ = THREE.MathUtils.lerp(0.89, 0.79, s);
+          rForeX = THREE.MathUtils.lerp(0.66, 0.42, s);
+          rForeY = THREE.MathUtils.lerp(0.56, 0.14, s);
+          rForeZ = THREE.MathUtils.lerp(-0.50, 0.90, s);
+          lungeScale = s;
+        } else {
+          smBlend = 1 - THREE.MathUtils.smoothstep(heavySmash, 0.62, 1.0);
+          spineRx = 0.34;
+          headRx = -0.14;
+          rArmX = -0.28;
+          rArmY = -0.54;
+          rArmZ = 0.79;
+          rForeX = 0.42;
+          rForeY = 0.14;
+          rForeZ = 0.90;
+          lungeScale = smBlend;
+        }
+
+        if (smBlend > 0.001) {
+          setActorSpaceBoneAbsRot(actor.root, actor.spine2Bone, spineRx, 0, 0, smBlend);
+          setActorSpaceBoneAbsRot(actor.root, actor.headBone, headRx, 0, 0, smBlend);
+          setActorSpaceBoneTargetDir(actor.root, actor.rightArmBone, actor.rightForeArmBone, rArmX, rArmY, rArmZ, smBlend);
+          setActorSpaceBoneTargetDir(actor.root, actor.rightForeArmBone, actor.rightHandBone, rForeX, rForeY, rForeZ, smBlend);
+          if (lungeScale > 0.01 && airborneBlend < 0.2 && slideBlend < 0.2) {
+            applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -0.32 * lungeScale, 0, 0);
+            applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 0.52 * lungeScale, 0, 0);
+          }
+        }
       } else {
-        const r = 1 - THREE.MathUtils.smoothstep(heavySmash, 0.62, 1.0);
-        armRx = -0.32 * r;
-        rightRy = 0.24 * r;
-        rightRz = -0.14 * r;
-        leftRy = -0.18 * r;
-        leftRz = 0.14 * r;
-        foreRx = -0.18 * r;
-        spineRx = 0.42 * r;
-        headRx = -0.24 * r;
-        lungeScale = r;
-      }
+        let armRx = 0;
+        let rightRy = 0;
+        let rightRz = 0;
+        let leftRy = 0;
+        let leftRz = 0;
+        let foreRx = 0;
+        let spineRx = 0;
+        let headRx = 0;
+        let lungeScale = 0;
 
-      applyActorSpaceBoneRot(actor.root, actor.spine2Bone, spineRx, 0, 0);
-      applyActorSpaceBoneRot(actor.root, actor.headBone, headRx, 0, 0);
-      applyActorSpaceBoneRot(actor.root, actor.rightArmBone, armRx, rightRy, rightRz);
-      applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, foreRx, 0, 0);
-      applyActorSpaceBoneRot(actor.root, actor.leftArmBone, armRx * 0.96, leftRy, leftRz);
-      applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, foreRx, 0, 0);
-      if (lungeScale > 0.01 && airborneBlend < 0.2 && slideBlend < 0.2) {
-        applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -0.36 * lungeScale, 0, 0);
-        applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 0.58 * lungeScale, 0, 0);
+        if (heavySmash < 0.36) {
+          const w = THREE.MathUtils.smoothstep(heavySmash, 0, 0.36);
+          armRx = -2.35 * w;
+          rightRy = -0.22 * w;
+          rightRz = 0.26 * w;
+          leftRy = 0.28 * w;
+          leftRz = -0.26 * w;
+          foreRx = -0.58 * w;
+          spineRx = -0.26 * w;
+          headRx = 0.16 * w;
+        } else if (heavySmash < 0.62) {
+          const s = THREE.MathUtils.smoothstep(heavySmash, 0.36, 0.62);
+          armRx = THREE.MathUtils.lerp(-2.35, -0.32, s);
+          rightRy = THREE.MathUtils.lerp(-0.22, 0.24, s);
+          rightRz = THREE.MathUtils.lerp(0.26, -0.14, s);
+          leftRy = THREE.MathUtils.lerp(0.28, -0.18, s);
+          leftRz = THREE.MathUtils.lerp(-0.26, 0.14, s);
+          foreRx = THREE.MathUtils.lerp(-0.58, -0.18, s);
+          spineRx = THREE.MathUtils.lerp(-0.26, 0.42, s);
+          headRx = THREE.MathUtils.lerp(0.16, -0.24, s);
+          lungeScale = s;
+        } else {
+          const r = 1 - THREE.MathUtils.smoothstep(heavySmash, 0.62, 1.0);
+          armRx = -0.32 * r;
+          rightRy = 0.24 * r;
+          rightRz = -0.14 * r;
+          leftRy = -0.18 * r;
+          leftRz = 0.14 * r;
+          foreRx = -0.18 * r;
+          spineRx = 0.42 * r;
+          headRx = -0.24 * r;
+          lungeScale = r;
+        }
+
+        applyActorSpaceBoneRot(actor.root, actor.spine2Bone, spineRx, 0, 0);
+        applyActorSpaceBoneRot(actor.root, actor.headBone, headRx, 0, 0);
+        applyActorSpaceBoneRot(actor.root, actor.rightArmBone, armRx, rightRy, rightRz);
+        applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, foreRx, 0, 0);
+        applyActorSpaceBoneRot(actor.root, actor.leftArmBone, armRx * 0.96, leftRy, leftRz);
+        applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, foreRx, 0, 0);
+        if (lungeScale > 0.01 && airborneBlend < 0.2 && slideBlend < 0.2) {
+          applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -0.36 * lungeScale, 0, 0);
+          applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 0.58 * lungeScale, 0, 0);
+        }
       }
     } else if (!suppressAimOffsets && meleeSwing > 0.001) {
       // Pose 09: Light Melee Swing (diagonal crowbar sweep or two-handed rifle-butt bash)
@@ -4424,11 +4545,10 @@ export class AssetLoader {
         applyActorSpaceBoneRot(actor.root, actor.rightArmBone, -meleeSwing * 0.38, meleeSwing * 0.42, 0);
         applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -meleeSwing * 0.18, meleeSwing * 0.24, 0);
       } else {
-        applyActorSpaceBoneRot(actor.root, actor.spine2Bone, meleeSwing * 0.14, meleeSwing * 0.44, 0);
-        applyActorSpaceBoneRot(actor.root, actor.rightArmBone, -meleeSwing * 0.16, meleeSwing * 0.18, meleeSwing * 0.12);
-        applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -meleeSwing * 0.06, meleeSwing * 0.12, 0);
-        applyActorSpaceBoneRot(actor.root, actor.leftArmBone, -meleeSwing * 0.24, meleeSwing * 0.36, -meleeSwing * 0.04);
-        applyActorSpaceBoneRot(actor.root, actor.leftForeArmBone, -meleeSwing * 0.06, meleeSwing * 0.24, 0);
+        // Two-handed rifle-butt / muzzle bash: LeftHand stays locked to foregrip via TwoBoneIK below!
+        setActorSpaceBoneAbsRot(actor.root, actor.spine2Bone, 0.14, 0.32, 0, meleeSwing);
+        setActorSpaceBoneTargetDir(actor.root, actor.rightArmBone, actor.rightForeArmBone, -0.34, -0.78, 0.52, meleeSwing);
+        setActorSpaceBoneTargetDir(actor.root, actor.rightForeArmBone, actor.rightHandBone, 0.48, 0.44, 0.76, meleeSwing);
       }
     } else if (!suppressAimOffsets && isMeleeWeapon && !isReloading && !isHolsterOrThrow) {
       // Pose 01/02/03: Natural one-handed Barbed-Wire Crowbar carry (left arm relaxed at side, right hand ready forward!)
@@ -4509,17 +4629,19 @@ export class AssetLoader {
         activeWeaponObj.scale.set(1, 1, 1);
       }
 
-      const offHandWeight =
-        !suppressAimOffsets &&
-        !isReloading &&
-        !actor.hasShield &&
-        !isMeleeWeapon &&
-        !isInjector &&
-        meleeSwing <= 0.001 &&
-        heavySmash <= 0.001 &&
-        vaultP <= 0.005 &&
-        healP <= 0.005 &&
-        proneBlend <= 0.2
+      const keepTwoHandMeleeGrip = isTwoHandFirearm && (meleeSwing > 0.001 || heavySmash > 0.001);
+      const offHandWeight = keepTwoHandMeleeGrip
+        ? 1.0
+        : !suppressAimOffsets &&
+          !isReloading &&
+          !actor.hasShield &&
+          !isMeleeWeapon &&
+          !isInjector &&
+          meleeSwing <= 0.001 &&
+          heavySmash <= 0.001 &&
+          vaultP <= 0.005 &&
+          healP <= 0.005 &&
+          proneBlend <= 0.2
           ? THREE.MathUtils.clamp(loco?.offHandIKWeight ?? 1.0, 0, 1)
           : 0;
 
@@ -4528,7 +4650,18 @@ export class AssetLoader {
           ? solveFullWeaponPoseAndGrips(actor, activeWeaponObj, p, wKickZ, wKickPitch, offHandWeight, loco)
           : false;
 
-      if (!solvedByFullGrip && holsterBlend < 0.48) {
+      const slingForVaultOrHeal = Boolean(
+        actor.spine2Bone && !actor.hasShield && !isInjector && (vaultP > 0.005 || healP > 0.005)
+      );
+
+      if (slingForVaultOrHeal) {
+        slingWeaponToSpine2(actor, invScale, isBow, isPistol);
+        if (vaultP > 0.005) {
+          const vaultWristW =
+            THREE.MathUtils.smoothstep(vaultP, 0.0, 0.14) * (1 - THREE.MathUtils.smoothstep(vaultP, 0.86, 1.0));
+          applyVaultHandsAndFingers(actor, vaultWristW, Boolean(loco?.skipFingers));
+        }
+      } else if (!solvedByFullGrip && holsterBlend < 0.48) {
         if (isBow) {
           if (actor.weaponSocket.parent !== actor.leftHandBone) {
             actor.leftHandBone.add(actor.weaponSocket);
@@ -4554,13 +4687,17 @@ export class AssetLoader {
             actor.weaponSocket.rotation.copy(SHIELD_GLOCK_SOCKET_ROT);
           } else if (isPistol) {
             actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invScale);
-            actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+            actor.weaponSocket.quaternion.copy(FIREARM_SOCKET_QUAT);
           } else if (isMeleeWeapon || isInjector) {
             actor.weaponSocket.position.copy(CROWBAR_SOCKET_POS).multiplyScalar(invScale);
-            actor.weaponSocket.rotation.copy(isMeleeWeapon ? CROWBAR_SOCKET_ROT : FIREARM_SOCKET_ROT);
+            if (isMeleeWeapon) {
+              actor.weaponSocket.rotation.copy(CROWBAR_SOCKET_ROT);
+            } else {
+              actor.weaponSocket.quaternion.copy(FIREARM_SOCKET_QUAT);
+            }
           } else {
             actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
-            actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+            actor.weaponSocket.quaternion.copy(FIREARM_SOCKET_QUAT);
           }
 
           // Keep firearms dead level forward in prone (suppressAimOffsets skips WeaponGripSolver when proneBlend > 0.2)
@@ -4640,10 +4777,18 @@ export class AssetLoader {
             if (foregrip && actor.leftArmBone && actor.leftForeArmBone && actor.leftHandBone) {
               foregrip.getWorldPosition(_ikTargetW);
               _ikShoulderW.setFromMatrixPosition(actor.leftArmBone.matrixWorld);
+              const smashPoleUp =
+                keepTwoHandMeleeGrip && heavySmash > 0.001
+                  ? heavySmash < 0.36
+                    ? THREE.MathUtils.smoothstep(heavySmash, 0, 0.36)
+                    : heavySmash < 0.62
+                      ? 1 - THREE.MathUtils.smoothstep(heavySmash, 0.36, 0.62)
+                      : 0
+                  : 0;
               _ikPoleW
                 .copy(_ikShoulderW)
                 .addScaledVector(_ikRootRight, -0.34)
-                .addScaledVector(_ikRootUp, -0.44)
+                .addScaledVector(_ikRootUp, THREE.MathUtils.lerp(-0.44, 0.22, smashPoleUp))
                 .addScaledVector(_ikRootFwd, -0.10);
               solveTwoBoneIK(
                 actor.leftArmBone,
@@ -4744,13 +4889,17 @@ export class AssetLoader {
       }
       if (weaponId === 'glock17_sup' || weaponId === 'tactical_pistol') {
         actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invScale);
-        actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+        actor.weaponSocket.quaternion.copy(FIREARM_SOCKET_QUAT);
       } else if (weaponId === 'barbed_crowbar' || weaponId === 'trauma_injector') {
         actor.weaponSocket.position.copy(CROWBAR_SOCKET_POS).multiplyScalar(invScale);
-        actor.weaponSocket.rotation.copy(weaponId === 'barbed_crowbar' ? CROWBAR_SOCKET_ROT : FIREARM_SOCKET_ROT);
+        if (weaponId === 'barbed_crowbar') {
+          actor.weaponSocket.rotation.copy(CROWBAR_SOCKET_ROT);
+        } else {
+          actor.weaponSocket.quaternion.copy(FIREARM_SOCKET_QUAT);
+        }
       } else {
         actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
-        actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
+        actor.weaponSocket.quaternion.copy(FIREARM_SOCKET_QUAT);
       }
     }
   }

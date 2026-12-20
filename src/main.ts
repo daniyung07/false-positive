@@ -2669,7 +2669,7 @@ async function bootstrap(): Promise<void> {
     },
     setLookAngles: (yaw: number, pitch: number): void => {
       if (!Number.isFinite(yaw) || !Number.isFinite(pitch)) return;
-      const clampedPitch = THREE.MathUtils.clamp(pitch, -1.08, 1.08);
+      const clampedPitch = THREE.MathUtils.clamp(pitch, cameraCtrl.minPitch, cameraCtrl.maxPitch);
       player.yaw = yaw;
       player.forward.set(Math.sin(yaw), 0, Math.cos(yaw)).normalize();
       cameraCtrl.yaw = yaw;
@@ -2756,7 +2756,11 @@ async function bootstrap(): Promise<void> {
 
       const horizDist = Math.max(0.25, Math.hypot(aimX, aimZ));
       const rawPitch = Math.atan2(bestTargetY - originY, horizDist) - cameraCtrl.recoilPitch * 0.45;
-      const desiredPitch = THREE.MathUtils.clamp(rawPitch, -0.72, 0.78);
+      const desiredPitch = THREE.MathUtils.clamp(
+        rawPitch,
+        Math.max(-0.72, cameraCtrl.minPitch),
+        Math.min(0.78, cameraCtrl.maxPitch)
+      );
 
       let yawDiff = desiredYaw - cameraCtrl.yaw;
       while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
@@ -2769,7 +2773,7 @@ async function bootstrap(): Promise<void> {
       const pitchDiff = desiredPitch - cameraCtrl.pitch;
       const pitchStep =
         Math.abs(pitchDiff) < 0.01 ? pitchDiff : THREE.MathUtils.clamp(pitchDiff * 0.36, -0.22, 0.22);
-      const nextPitch = THREE.MathUtils.clamp(cameraCtrl.pitch + pitchStep, -1.08, 1.08);
+      const nextPitch = THREE.MathUtils.clamp(cameraCtrl.pitch + pitchStep, cameraCtrl.minPitch, cameraCtrl.maxPitch);
 
       cameraCtrl.yaw = nextYaw;
       if (cameraCtrl.mode === 'fps' || cameraCtrl.mode === 'tps') {

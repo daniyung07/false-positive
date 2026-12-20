@@ -129,14 +129,35 @@ export class CameraController {
     this._targetYaw = value;
   }
 
-  /** Smoothed camera pitch. Assigning directly snaps both pitch and targetPitch (for deploy/teleport/reset). */
+  public static readonly TPP_MIN_PITCH = -0.68;
+  public static readonly TPP_MAX_PITCH = 0.45;
+  public static readonly FPP_MIN_PITCH = -1.15;
+  public static readonly FPP_MAX_PITCH = 1.15;
+
+  /** Mode-aware minimum vertical pitch bound (radians). */
+  public get minPitch(): number {
+    return this.mode === 'fps' ? CameraController.FPP_MIN_PITCH : CameraController.TPP_MIN_PITCH;
+  }
+
+  /** Mode-aware maximum vertical pitch bound (radians). */
+  public get maxPitch(): number {
+    return this.mode === 'fps' ? CameraController.FPP_MAX_PITCH : CameraController.TPP_MAX_PITCH;
+  }
+
+  /** Returns active mode pitch bounds `{ min, max }` (radians), eliminating sky-facing dead zones. */
+  public getPitchBounds(): { min: number; max: number } {
+    return { min: this.minPitch, max: this.maxPitch };
+  }
+
+  /** Smoothed camera pitch. Assigning directly snaps both pitch and targetPitch clamped to mode bounds. */
   public get pitch(): number {
     return this._pitch;
   }
 
   public set pitch(value: number) {
-    this._pitch = value;
-    this._targetPitch = value;
+    const clamped = THREE.MathUtils.clamp(value, this.minPitch, this.maxPitch);
+    this._pitch = clamped;
+    this._targetPitch = clamped;
   }
 
   public get targetYaw(): number {
@@ -223,19 +244,24 @@ export class CameraController {
   }
 
   /**
-   * Accumulates player look deltas into targetYaw / targetPitch for critically-damped 34/s smoothing.
+   * Accumulates player look deltas into targetYaw / targetPitch for critically-damped 34/s smoothing,
+   * strictly clamped to active mode pitch bounds (eliminating dead zones above visual clamp).
    */
-  public addLookInput(deltaYaw: number, deltaPitch: number, minPitch = -1.08, maxPitch = 1.08): void {
+  public addLookInput(deltaYaw: number, deltaPitch: number, minPitch?: number, maxPitch?: number): void {
     this._targetYaw += deltaYaw;
-    this._targetPitch = THREE.MathUtils.clamp(this._targetPitch + deltaPitch, minPitch, maxPitch);
+    const lo = minPitch !== undefined ? Math.max(this.minPitch, minPitch) : this.minPitch;
+    const hi = maxPitch !== undefined ? Math.min(this.maxPitch, maxPitch) : this.maxPitch;
+    this._targetPitch = THREE.MathUtils.clamp(this._targetPitch + deltaPitch, lo, hi);
   }
 
   /**
    * Sets target look angles cleanly without bypassing angular smoothing.
    */
-  public setTargetAngles(targetYaw: number, targetPitch: number, minPitch = -1.08, maxPitch = 1.08): void {
+  public setTargetAngles(targetYaw: number, targetPitch: number, minPitch?: number, maxPitch?: number): void {
     this._targetYaw = targetYaw;
-    this._targetPitch = THREE.MathUtils.clamp(targetPitch, minPitch, maxPitch);
+    const lo = minPitch !== undefined ? Math.max(this.minPitch, minPitch) : this.minPitch;
+    const hi = maxPitch !== undefined ? Math.min(this.maxPitch, maxPitch) : this.maxPitch;
+    this._targetPitch = THREE.MathUtils.clamp(targetPitch, lo, hi);
   }
 
   /**
@@ -370,6 +396,12 @@ export class CameraController {
       this.perspCamera.near = 0.15;
       this._fppWallAvoidBlend = 0;
       this.fpsViewmodelAnchor.scale.setScalar(1);
+      this._pitch = THREE.MathUtils.clamp(this._pitch, CameraController.TPP_MIN_PITCH, CameraController.TPP_MAX_PITCH);
+      this._targetPitch = THREE.MathUtils.clamp(
+        this._targetPitch,
+        CameraController.TPP_MIN_PITCH,
+        CameraController.TPP_MAX_PITCH
+      );
     } else {
       this.perspCamera.fov = 75;
       // 0.08m near plane (+ 320m far) gives 2.4x better depth-buffer precision while clearing all FPP viewmodels!
@@ -636,9 +668,27 @@ export class CameraController {
     if (this.mode === 'tps') {
       // Competitive Over-the-Shoulder TPP (58° FOV) with Smoothstep Optical ADS Zoom,
       // Camera-Basis Trauma Shake BEFORE Wall Clamp, Continuous Pole/Pillar Boom Sweep,
-      // 0.0m Safe-Distance Floor, and Floor-Height Clamp!
+      // 0.0m Safe-Distance Floor, and Stance-Aware Floor-Height Pitch Clamp!
+      const minCamClearance = effStance === 'stand' ? 0.52 : 0.34;
+      const pivotEstY = this._followPos.y + this._smoothedPivotH + this._landingDipY * 0.45;
+      const groundEstY = physics.getGroundHeight(this._followPos.x, this._followPos.z);
+      const maxFloorSafePitch = Math.asin(
+        THREE.MathUtils.clamp(
+          (pivotEstY - (groundEstY + minCamClearance)) / Math.max(0.8, this.currentTpsDist),
+          -1,
+          1
+        )
+      );
+      const effMaxPitch = Math.max(
+        CameraController.TPP_MIN_PITCH,
+        Math.min(CameraController.TPP_MAX_PITCH, maxFloorSafePitch)
+      );
       const effYaw = this._yaw + this.recoilYaw;
-      const effPitch = THREE.MathUtils.clamp(this._pitch + this.recoilPitch, -0.78, 0.88);
+      const effPitch = THREE.MathUtils.clamp(
+        this._pitch + this.recoilPitch,
+        CameraController.TPP_MIN_PITCH,
+        effMaxPitch
+      );
       this._fwd.set(
         Math.sin(effYaw) * Math.cos(effPitch),
         Math.sin(effPitch),
@@ -838,7 +888,7 @@ export class CameraController {
           bvhFloorY = hitY;
         }
       }
-      const minCamY = Math.max(analyticGroundY, bvhFloorY) + 0.22;
+      const minCamY = Math.max(analyticGroundY, bvhFloorY) + minCamClearance;
       if (this._desiredPos.y < minCamY) {
         this._desiredPos.y = minCamY;
         // If lifting off the floor squeezes into a low ceiling, pull cleanly toward pivot

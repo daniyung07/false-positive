@@ -100,6 +100,9 @@ export class PoseLab {
   private targetY = ANGLE_PRESETS.front.targetY;
   private targetZ = 0;
   private phaseSec = 0;
+  private lastPose: PoseLabPoseId = 'idle';
+  private lastVaultP = 1;
+  private lastRigged: RiggedActorInstance | null = null;
 
   private readonly overlayEl: HTMLElement | null;
   private readonly stageEl: HTMLElement | null;
@@ -208,6 +211,9 @@ export class PoseLab {
     this.isOpen = true;
     this.currentHero = hero;
     this.phaseSec = 0;
+    this.lastPose = 'idle';
+    this.lastVaultP = 1;
+    this.lastRigged = null;
     this.playing = true;
     if (this.playBtn) this.playBtn.textContent = 'PAUSE';
     this.setAngle(this.currentAngle);
@@ -256,6 +262,9 @@ export class PoseLab {
 
   public setPose(id: PoseLabPoseId): void {
     if (!POSE_MAP.has(id)) return;
+    if (id !== 'vault') {
+      this.lastVaultP = 1;
+    }
     this.currentPose = id;
     this.phaseSec = 0;
     this.targetY = this.resolveTargetY(this.currentAngle, this.currentPose);
@@ -308,10 +317,20 @@ export class PoseLab {
       rigged.root.rotation.set(0, 0, 0);
 
       assets.restorePreAimPose(rigged);
+      const actorChanged = this.lastRigged !== rigged;
+      const poseChanged = this.lastPose !== this.currentPose;
+      if (actorChanged || poseChanged) {
+        rigged.layeredAnim?.revive();
+      }
+      this.lastRigged = rigged;
+      if (this.currentPose === 'vault' && (actorChanged || poseChanged || p < this.lastVaultP)) {
+        rigged.layeredAnim?.triggerVault();
+      }
+      this.lastPose = this.currentPose;
+      this.lastVaultP = p;
       if (def.reloading && animDt > 0 && p < 0.06) {
         rigged.layeredAnim?.triggerUpperOneShot('reload', 1.0);
       }
-      rigged.layeredAnim?.revive();
       rigged.layeredAnim?.update(
         animDt > 0 ? animDt : 0.016,
         def.speed,
@@ -329,6 +348,19 @@ export class PoseLab {
         rigged.mixer.update(0);
       }
 
+      // Derive melee mode strictly from the equipped weapon (never force CROWBAR_SOCKET_ROT onto firearms!)
+      let equippedWeaponName = '';
+      const sockChildren = rigged.weaponSocket?.children;
+      if (sockChildren && sockChildren.length > 0) {
+        for (let ci = 0; ci < sockChildren.length; ci++) {
+          if (sockChildren[ci].visible) {
+            equippedWeaponName = sockChildren[ci].name;
+            break;
+          }
+        }
+        if (!equippedWeaponName) equippedWeaponName = sockChildren[0].name;
+      }
+
       // Reset reusable scratch pose struct (zero allocations!)
       const lp = this._locoPose;
       lp.slideBlend = this.currentPose === 'slide' ? 1 : 0;
@@ -342,19 +374,23 @@ export class PoseLab {
       lp.vaultProgress = this.currentPose === 'vault' ? Math.max(0.02, p) : 0;
       lp.coverBlend = 0;
       lp.coverPeekDir = 0;
-      lp.heavySmashProgress = this.currentPose === 'melee' ? Math.sin(p * Math.PI) : 0;
+      lp.heavySmashProgress = this.currentPose === 'melee' ? Math.min(1, Math.max(0.01, p)) : 0;
       lp.proneBlend = this.currentPose === 'prone' || this.currentPose === 'prone_crawl' ? 1 : 0;
       lp.proneCrawlPhase = this.currentPose === 'prone_crawl' ? p * Math.PI * 2 : 0;
-      lp.healProgress = this.currentPose === 'heal' ? Math.min(1, p * 1.15) : 0;
-      lp.isMeleeWeapon = this.currentPose === 'melee';
+      lp.healProgress = this.currentPose === 'heal' ? Math.min(1, Math.max(0.02, p * 1.15)) : 0;
+      lp.isMeleeWeapon = equippedWeaponName === 'weapon_barbed_crowbar';
       lp.isAiming = Boolean(def.ads);
+      lp.bowDrawWeight = this.currentPose === 'fire' ? 1.0 : this.currentPose === 'ads' ? 0.85 : 0.0;
       lp.holsterBlend = this.currentPose === 'stow' || this.currentPose === 'stow_sprint' ? 1 : 0;
       lp.isReloading = Boolean(def.reloading);
       lp.reloadProgress = def.reloading ? p : 0;
       lp.isFiring = this.currentPose === 'fire' && p < 0.65;
       lp.weaponKickZ = this.currentPose === 'fire' && p < 0.25 ? 0.045 * (1 - p / 0.25) : 0;
       lp.weaponKickPitch = this.currentPose === 'fire' && p < 0.25 ? 0.09 * (1 - p / 0.25) : 0;
-      lp.offHandIKWeight = def.reloading || this.currentPose === 'stow' || this.currentPose === 'stow_sprint' ? 0 : 1;
+      lp.offHandIKWeight =
+        def.reloading || this.currentPose === 'stow' || this.currentPose === 'stow_sprint' || this.currentPose === 'heal'
+          ? 0
+          : 1;
 
       assets.applyTacticalAimPose(rigged, 0, lp.weaponKickPitch, Boolean(def.ads), 0, lp);
 
