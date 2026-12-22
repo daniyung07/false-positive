@@ -5,6 +5,8 @@ description: Compress and validate raw GLB/Blender-exported 3D models and animat
 
 # Optimize GLB Pipeline (Always-On UHD)
 
+> **Nano Banana First (Mandatory — User Rule 2026-12-22):** Before designing, modeling, re-texturing, lighting, scripting VFX/audio visuals, rigging, building UI screens, or expanding biomes/terrains, **ALWAYS call Nano Banana (`generate_image`) first** to produce a grounded visual reference image matching the target aesthetic. Use Nano Banana outputs strictly as (a) visual design/pose/layout references and (b) 2D film-matte backdrops for sky, flat facades, and far skylines — **NEVER** project 2D images onto curved 3D foreground meshes.
+
 1. **Toolchain:** Use our verified `@gltf-transform/core` + `sharp` Node pipeline (`optimize_game_glbs.mjs`) for `EXT_meshopt_compression` + `EXT_texture_webp` + `KHR_mesh_quantization`. Only add KTX2 (`--texture-compress ktx2`) when `ktx`/`toktx` (KTX-Software v4.4.0+) is verified on `PATH`.
 2. **Always-On UHD Budgets (Zero `Cool`/`Lite` Downgrades):**
    - **Playable heroes (`15k–35k` tris):** `1024px` albedo + `512px` normal/ORM WebP, target `<= 650–680 KB` per hero GLB.

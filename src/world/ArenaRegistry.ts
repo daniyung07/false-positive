@@ -24,10 +24,12 @@ import {
 import { buildSector7Arena } from './Sector7Builder';
 import { buildWard5HospitalArena } from './Ward5HospitalBuilder';
 import { buildSektor9FactoryArena } from './Sektor9FactoryBuilder';
+import { buildNewMeridianOpenWorld } from './OpenWorldBuilder';
 
 export {
   ARENA_CATALOG,
   DEFAULT_ARENA_BOUNDS,
+  buildNewMeridianOpenWorld,
   buildSector7Arena,
   buildWard5HospitalArena,
   buildSektor9FactoryArena,
@@ -60,11 +62,11 @@ export function getArenaMeta(id: ArenaId): ArenaMeta {
  * Resolves the canonical Story Campaign arena ID for Chapter 1 (Ward 5), Chapter 2 (Sector 7), or Chapter 3 (Sektor-9).
  */
 export function getArenaForChapter(chapter: 1 | 2 | 3): ArenaId {
-  return ARENA_CATALOG.find((meta) => meta.chapterIndex === chapter)?.id ?? 'ward5';
+  return ARENA_CATALOG.find((meta) => meta.id !== 'new_meridian' && meta.chapterIndex === chapter)?.id ?? 'ward5';
 }
 
 /**
- * Unified multi-arena factory dispatching cleanly to Sector 7, Ward 5 Quarantine Hospital,
+ * Unified multi-arena factory dispatching cleanly to New Meridian Open World, Sector 7, Ward 5 Quarantine Hospital,
  * or Sektor-9 Industrial Factory.
  * Optionally attaches `arena.group` directly to `scene` when provided.
  */
@@ -77,6 +79,9 @@ export function buildArena(
 ): ArenaData {
   let arena: ArenaData;
   switch (id) {
+    case 'new_meridian':
+      arena = buildNewMeridianOpenWorld(assets, physics, useNodeMaterials);
+      break;
     case 'ward5':
       arena = buildWard5HospitalArena(assets, physics, useNodeMaterials);
       break;

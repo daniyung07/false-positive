@@ -4,7 +4,7 @@ import { detectMobileDevice } from '../config/thermalPresets';
 import type { AssetLoader } from '../engine/AssetLoader';
 import type { PhysicsWorld, StaticBoxCollider } from '../engine/PhysicsWorld';
 import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/TSLOcclusion';
-import { createArenaPBRMaterial } from './ArenaMaterials';
+import { clearTrackedArenaMaterials, createArenaPBRMaterial } from './ArenaMaterials';
 import {
   buildBeveledSlabPart,
   buildBioCanisterGeometry,
@@ -23,7 +23,8 @@ import {
   createVehicleMetalNormalTexture,
   dequantizeBufferGeometry,
   extractCachedPropMesh,
-  makeWorldTiledBox
+  makeWorldTiledBox,
+  setChopperCabinLightBudget
 } from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import type {
@@ -2369,7 +2370,71 @@ export function buildWard5HospitalArena(
     );
   }
 
-  // Register combined static prop collision proxy (gurneys + barriers + ambulances + bollards + checkposts -> 0 DC!)
+  // NeDO-baked Draped Field Quarantine Supply Tarps (1 DC InstancedMesh + waist-high cover & OBB colliders!)
+  const realQuarantineTarp = extractCachedPropMesh(assets, 'assets/models/props/quarantine_tarp.glb', {
+    targetHeightY: 1.20,
+    trackGeom,
+    trackMat,
+    roughnessFloor: 0.45,
+    metalnessCap: 0.35
+  });
+  if (realQuarantineTarp) {
+    const tarpMats = Array.isArray(realQuarantineTarp.material)
+      ? realQuarantineTarp.material
+      : [realQuarantineTarp.material];
+    for (const m of tarpMats) {
+      m.side = THREE.DoubleSide;
+    }
+    const tarpSpecs: Array<[number, number, number]> = [
+      [-41.5, -10.5, 0.14],  // West Triage NW staging bay (visible right from player spawn!)
+      [41.0, -28.2, -0.22],  // East Courtyard NE Quarantine Checkpost open staging asphalt (clear of barriers/crates)
+      [34.5, 24.4, 0.22],    // East Courtyard SE Medical Staging Shelter asphalt
+      [-14.5, 22.0, -0.16]   // South Corridor bio-supply staging bay
+    ];
+    const tarpsInst = new THREE.InstancedMesh(
+      realQuarantineTarp.geometry,
+      realQuarantineTarp.material,
+      tarpSpecs.length
+    );
+    tarpsInst.name = 'Ward5_QuarantineTarpsGLB';
+    tarpsInst.castShadow = !isMobileWard5;
+    tarpsInst.receiveShadow = true;
+    for (let i = 0; i < tarpSpecs.length; i++) {
+      const [tx, tz, tryaw] = tarpSpecs[i];
+      const ty = getGroundHeight(tx, tz);
+      dummy.position.set(tx, ty, tz);
+      dummy.rotation.set(0, tryaw, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      tarpsInst.setMatrixAt(i, dummy.matrix);
+
+      // Solid waist-high OBB collider + NavMesh/BVH proxy + tactical cover nodes around draped crate cluster
+      registerStaticCollider(
+        { cx: tx, cy: ty + 0.56, cz: tz, hx: 1.12, hy: 0.56, hz: 0.78, yaw: tryaw, isWaistHigh: true },
+        'barrier'
+      );
+      propProxyParts.push(makePositionedBox(2.24, 1.12, 1.56, tx, ty + 0.56, tz, tryaw));
+      const sinT = Math.sin(tryaw);
+      const cosT = Math.cos(tryaw);
+      coverNodes.push(
+        {
+          position: new THREE.Vector3(tx + sinT * 1.48, ty, tz + cosT * 1.48),
+          normal: new THREE.Vector3(sinT, 0, cosT),
+          isWaistHigh: true
+        },
+        {
+          position: new THREE.Vector3(tx - sinT * 1.48, ty, tz - cosT * 1.48),
+          normal: new THREE.Vector3(-sinT, 0, -cosT),
+          isWaistHigh: true
+        }
+      );
+    }
+    tarpsInst.instanceMatrix.needsUpdate = true;
+    tarpsInst.computeBoundingSphere();
+    group.add(tarpsInst);
+  }
+
+  // Register combined static prop collision proxy (gurneys + barriers + ambulances + bollards + checkposts + tarps -> 0 DC!)
   const propsCollisionProxy = new THREE.Mesh(
     mergeAndDispose(propProxyParts, { ensureUv1: false, nonIndexed: true })
   );
@@ -2495,6 +2560,59 @@ export function buildWard5HospitalArena(
     medBoxesInst.instanceMatrix.needsUpdate = true;
     medBoxesInst.computeBoundingSphere();
     group.add(medBoxesInst);
+  }
+
+  // NeDO-baked Split Quarantine Bio-Curtains (1 DC InstancedMesh across 6 bulkhead doorways, unobstructed center lane!)
+  const realBioCurtain = extractCachedPropMesh(assets, 'assets/models/props/bio_curtain.glb', {
+    targetWidthX: 5.6,
+    offsetY: 0.12,
+    trackGeom,
+    trackMat,
+    roughnessFloor: 0.32,
+    metalnessCap: 0.88
+  });
+  if (realBioCurtain) {
+    // Re-anchor top galvanized steel track strictly to localZ = 0 (extractCachedPropMesh centers billowing Z bounds)
+    if (realBioCurtain.geometry.boundingBox) {
+      const railShiftZ = realBioCurtain.geometry.boundingBox.max.z - 0.06;
+      realBioCurtain.geometry.translate(0, 0, -railShiftZ);
+      realBioCurtain.geometry.computeBoundingBox();
+      realBioCurtain.geometry.computeBoundingSphere();
+    }
+    const curtainMats = Array.isArray(realBioCurtain.material)
+      ? realBioCurtain.material
+      : [realBioCurtain.material];
+    for (const m of curtainMats) {
+      m.side = THREE.DoubleSide;
+    }
+    // 6 wide quarantine doorway headers: 3 West Triage (x=-30) + 3 North Morgue Red-Zone breaches (z=-19)
+    const bioCurtainSpecs: Array<[number, number, number, number, number]> = [
+      [-30.0, 0, -10.9, -Math.PI * 0.5, 1.03], // West Triage north doorway (6.0m clear)
+      [-30.0, 0, 0.0, -Math.PI * 0.5, 1.22],   // West Triage center doorway (7.0m clear, flush to +-3.5m mullions!)
+      [-30.0, 0, 10.9, -Math.PI * 0.5, 1.03],  // West Triage south doorway (6.0m clear)
+      [-22.0, 0, -19.0, 0.0, 1.04],            // North Morgue west breach (billows north into Red Zone)
+      [-2.0, 0, -19.0, 0.0, 1.12],             // North Morgue center breach
+      [15.0, 0, -19.0, 0.0, 1.04]              // North Morgue east breach
+    ];
+    const bioCurtainsInst = new THREE.InstancedMesh(
+      realBioCurtain.geometry,
+      realBioCurtain.material,
+      bioCurtainSpecs.length
+    );
+    bioCurtainsInst.name = 'Ward5_BioCurtainsGLB';
+    bioCurtainsInst.castShadow = false;
+    bioCurtainsInst.receiveShadow = true;
+    for (let i = 0; i < bioCurtainSpecs.length; i++) {
+      const [cx, cy, cz, cry, scaleX] = bioCurtainSpecs[i];
+      dummy.position.set(cx, cy, cz);
+      dummy.rotation.set(0, cry, 0);
+      dummy.scale.set(scaleX, 1, 1);
+      dummy.updateMatrix();
+      bioCurtainsInst.setMatrixAt(i, dummy.matrix);
+    }
+    bioCurtainsInst.instanceMatrix.needsUpdate = true;
+    bioCurtainsInst.computeBoundingSphere();
+    group.add(bioCurtainsInst);
   }
 
   // =========================================================================
@@ -3324,11 +3442,13 @@ export function buildWard5HospitalArena(
         [-6.0, 3.6, -24.0, 0xb8d4e8, 13.5, 26],  // North Corridor cool fluorescent fill
         [-2.0, 3.3, 0.0, 0x7cd4e0, 14.0, 24]     // Central Nurse Station moody teal console pool
       ];
+  const arenaPointLights: Array<{ light: THREE.PointLight; baseIntensity: number }> = [];
   for (const [lx, ly, lz, hex, intensity, dist] of wardLights) {
     const pl = new THREE.PointLight(hex, intensity, dist, 1.5);
     pl.position.set(lx, ly, lz);
     pl.castShadow = false;
     group.add(pl);
+    arenaPointLights.push({ light: pl, baseIntensity: intensity });
   }
 
   // =========================================================================
@@ -3681,6 +3801,7 @@ export function buildWard5HospitalArena(
     }
     ownedMaterials.length = 0;
     clearTrackedMaterials();
+    clearTrackedArenaMaterials();
 
     for (let i = 0; i < ownedTextures.length; i++) {
       ownedTextures[i].dispose();
@@ -3694,6 +3815,26 @@ export function buildWard5HospitalArena(
     });
     group.removeFromParent();
     group.clear();
+  };
+
+  const setLightBudget = (maxWorldLights: number): void => {
+    const allowed = isMobileWard5 ? 0 : Math.max(0, Math.floor(maxWorldLights));
+    for (let i = 0; i < arenaPointLights.length; i++) {
+      const entry = arenaPointLights[i];
+      const on = i < allowed;
+      entry.light.visible = on;
+      entry.light.intensity = on ? entry.baseIntensity : 0;
+    }
+    setChopperCabinLightBudget(chopper, allowed);
+  };
+
+  const getActiveLightCount = (): number => {
+    let n = 0;
+    for (let i = 0; i < arenaPointLights.length; i++) {
+      if (arenaPointLights[i].light.visible) n++;
+    }
+    if (chopper.group.visible && chopper.cabinLight?.visible) n++;
+    return n;
   };
 
   // Mark destructible & animated InstancedMeshes so CameraFrustumCuller never overwrites mutable slots
@@ -3736,6 +3877,8 @@ export function buildWard5HospitalArena(
     updateVisuals,
     damageDestructible,
     shatterLight,
-    dispose
+    dispose,
+    setLightBudget,
+    getActiveLightCount
   };
 }

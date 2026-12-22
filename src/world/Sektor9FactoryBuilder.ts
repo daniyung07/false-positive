@@ -4,7 +4,7 @@ import { detectMobileDevice } from '../config/thermalPresets';
 import type { AssetLoader } from '../engine/AssetLoader';
 import type { PhysicsWorld, StaticBoxCollider } from '../engine/PhysicsWorld';
 import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/TSLOcclusion';
-import { createArenaPBRMaterial } from './ArenaMaterials';
+import { clearTrackedArenaMaterials, createArenaPBRMaterial } from './ArenaMaterials';
 import {
   buildBeveledSlabPart,
   buildChemicalVatParts,
@@ -22,7 +22,8 @@ import {
   createOrganicPuddleTexture,
   createPuddleRippleNormalTexture,
   extractCachedPropMesh,
-  makeWorldTiledBox
+  makeWorldTiledBox,
+  setChopperCabinLightBudget
 } from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import type {
@@ -2935,7 +2936,9 @@ export function buildSektor9FactoryArena(
   group.add(craneMesh);
 
   // Localized non-shadow PointLight pools (desktop only; castShadow = false strictly!)
-  if (!detectMobileDevice()) {
+  const isMobileS9 = detectMobileDevice();
+  const arenaPointLights: Array<{ light: THREE.PointLight; baseIntensity: number }> = [];
+  if (!isMobileS9) {
     const s9Lights: Array<[number, number, number, number, number, number]> = [
       [53.0, 2.2, 0.0, 0xff5a28, 6.0, 18],   // Helipad warm red/amber beacon + cabin bounce
       [-2.0, 3.3, 47.0, 0xeaf2fa, 28.0, 22], // Cold-Vault overhead industrial worklight fill
@@ -2947,6 +2950,7 @@ export function buildSektor9FactoryArena(
       pl.position.set(lx, ly, lz);
       pl.castShadow = false;
       group.add(pl);
+      arenaPointLights.push({ light: pl, baseIntensity: intensity });
     }
   }
 
@@ -3378,6 +3382,7 @@ export function buildSektor9FactoryArena(
     }
     ownedMaterials.length = 0;
     clearTrackedMaterials();
+    clearTrackedArenaMaterials();
 
     for (let i = 0; i < ownedTextures.length; i++) {
       ownedTextures[i].dispose();
@@ -3395,6 +3400,26 @@ export function buildSektor9FactoryArena(
     interactiveIndicatorsInst.dispose();
     group.removeFromParent();
     group.clear();
+  };
+
+  const setLightBudget = (maxWorldLights: number): void => {
+    const allowed = isMobileS9 ? 0 : Math.max(0, Math.floor(maxWorldLights));
+    for (let i = 0; i < arenaPointLights.length; i++) {
+      const entry = arenaPointLights[i];
+      const on = i < allowed;
+      entry.light.visible = on;
+      entry.light.intensity = on ? entry.baseIntensity : 0;
+    }
+    setChopperCabinLightBudget(chopper, allowed);
+  };
+
+  const getActiveLightCount = (): number => {
+    let n = 0;
+    for (let i = 0; i < arenaPointLights.length; i++) {
+      if (arenaPointLights[i].light.visible) n++;
+    }
+    if (chopper.group.visible && chopper.cabinLight?.visible) n++;
+    return n;
   };
 
   // Mark destructible & animated InstancedMeshes so CameraFrustumCuller never overwrites mutable slots
@@ -3437,6 +3462,8 @@ export function buildSektor9FactoryArena(
     updateVisuals,
     damageDestructible,
     shatterLight,
-    dispose
+    dispose,
+    setLightBudget,
+    getActiveLightCount
   };
 }

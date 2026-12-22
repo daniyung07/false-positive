@@ -4,7 +4,7 @@ import { detectMobileDevice } from '../config/thermalPresets';
 import type { AssetLoader } from '../engine/AssetLoader';
 import type { PhysicsWorld, StaticBoxCollider } from '../engine/PhysicsWorld';
 import { clearTrackedMaterials, createCutawayStandardMaterial } from '../engine/TSLOcclusion';
-import { createArenaPBRMaterial } from './ArenaMaterials';
+import { clearTrackedArenaMaterials, createArenaPBRMaterial } from './ArenaMaterials';
 import {
   buildArmoredHumveeGeometry,
   buildBeveledSlabPart,
@@ -20,7 +20,8 @@ import {
   buildTrapezoidalEmbankmentPart,
   createVehicleMetalNormalTexture,
   extractCachedPropMesh,
-  makeWorldTiledBox
+  makeWorldTiledBox,
+  setChopperCabinLightBudget
 } from './PropGeometry';
 import { createRadialGlowTexture, createVolumetricBeamMaterial } from './SkyDome';
 import {
@@ -2659,7 +2660,9 @@ export function buildSector7Arena(
   group.add(steelMesh);
 
   // Localized non-shadow PointLight pools (desktop only; castShadow = false strictly!)
-  if (!detectMobileDevice()) {
+  const isMobileS7 = detectMobileDevice();
+  const arenaPointLights: Array<{ light: THREE.PointLight; baseIntensity: number }> = [];
+  if (!isMobileS7) {
     const s7Lights: Array<[number, number, number, number, number, number]> = [
       [-2.0, 2.7, 9.2, 0xffd9a0, 5.5, 13],  // CAR-07 terminal warm worklight bounce
       [-6.0, 4.2, -32.0, 0xff4826, 4.8, 16] // Red Zone freight depot emergency pool
@@ -2669,6 +2672,7 @@ export function buildSector7Arena(
       pl.position.set(lx, ly, lz);
       pl.castShadow = false;
       group.add(pl);
+      arenaPointLights.push({ light: pl, baseIntensity: intensity });
     }
   }
 
@@ -3056,6 +3060,7 @@ export function buildSector7Arena(
     }
     ownedMaterials.length = 0;
     clearTrackedMaterials();
+    clearTrackedArenaMaterials();
 
     for (let i = 0; i < ownedTextures.length; i++) {
       ownedTextures[i].dispose();
@@ -3069,6 +3074,26 @@ export function buildSector7Arena(
     });
     group.removeFromParent();
     group.clear();
+  };
+
+  const setLightBudget = (maxWorldLights: number): void => {
+    const allowed = isMobileS7 ? 0 : Math.max(0, Math.floor(maxWorldLights));
+    for (let i = 0; i < arenaPointLights.length; i++) {
+      const entry = arenaPointLights[i];
+      const on = i < allowed;
+      entry.light.visible = on;
+      entry.light.intensity = on ? entry.baseIntensity : 0;
+    }
+    setChopperCabinLightBudget(chopper, allowed);
+  };
+
+  const getActiveLightCount = (): number => {
+    let n = 0;
+    for (let i = 0; i < arenaPointLights.length; i++) {
+      if (arenaPointLights[i].light.visible) n++;
+    }
+    if (chopper.group.visible && chopper.cabinLight?.visible) n++;
+    return n;
   };
 
   // Mark destructible & animated InstancedMeshes so CameraFrustumCuller never overwrites mutable slots
@@ -3111,6 +3136,8 @@ export function buildSector7Arena(
     updateVisuals,
     damageDestructible,
     shatterLight,
-    dispose
+    dispose,
+    setLightBudget,
+    getActiveLightCount
   };
 }

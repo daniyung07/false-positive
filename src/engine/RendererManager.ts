@@ -1,14 +1,30 @@
 import * as THREE from 'three';
-import { PMREMGenerator as WebGPUPMREMGenerator, WebGPURenderer } from 'three/webgpu';
+import { PMREMGenerator as WebGPUPMREMGenerator, RenderPipeline, WebGPURenderer } from 'three/webgpu';
+import { add, pass } from 'three/tsl';
+import { bloom } from 'three/examples/jsm/tsl/display/BloomNode.js';
+import type BloomNode from 'three/examples/jsm/tsl/display/BloomNode.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import {
+  classifyGpuRenderer,
   detectMobileDevice,
+  getDefaultThermalPresetId,
   getThermalPreset,
   HARD_PERF_LIMITS,
+  normalizeFpsCap,
+  resolveInitialQualityTier,
+  saveQualityTierPreference,
+  type FpsCapOption,
+  type GpuDetectionInfo,
   type ThermalPreset,
   type ThermalPresetId
 } from '../config/thermalPresets';
 import { QuarantineAtmosphere } from '../world/SkyDome';
+
+type WebGPUScenePass = ReturnType<typeof pass>;
 
 export interface RendererStats {
   fps: number;
@@ -19,9 +35,12 @@ export interface RendererStats {
   backend: string;
   effectiveDpr: number;
   presetId: ThermalPresetId;
+  fpsCap: FpsCapOption;
   dynamicScale: number;
   shadowsEnabled: boolean;
   isMobileDevice: boolean;
+  postFxActive: boolean;
+  maxDrawCallsBudget: number;
 }
 
 const ATMOSPHERE_LIGHTING = {
@@ -29,33 +48,33 @@ const ATMOSPHERE_LIGHTING = {
     bgHex: 0x5c6e80,
     fogHex: 0x6b7c8b,
     fogDensity: 0.0056,
-    sunColor: 0xf4f7fc,
-    sunIntensity: 3.05,
+    sunColor: 0xfff5e6,
+    sunIntensity: 3.15,
     sunIntensityFastRec: 3.05,
-    hemiSky: 0xc0d2e6,
-    hemiGround: 0x505a66,
-    hemiIntensity: 0.84,
-    hemiIntensityFastRec: 0.88,
-    bounceColor: 0x94aec8,
-    bounceIntensity: 0.30,
-    exposure: 1.16,
-    envIntensity: 0.85
+    hemiSky: 0xbfd3ea,
+    hemiGround: 0x454e59,
+    hemiIntensity: 0.62,
+    hemiIntensityFastRec: 0.86,
+    bounceColor: 0xb8d4f5,
+    bounceIntensity: 0.85,
+    exposure: 1.12,
+    envIntensity: 0.82
   },
   night: {
     bgHex: 0x0e1622,
     fogHex: 0x162232,
     fogDensity: 0.0074,
-    sunColor: 0x9ac0ee,
-    sunIntensity: 1.85,
-    sunIntensityFastRec: 1.85,
-    hemiSky: 0x7e9fc8,
-    hemiGround: 0x4c617a,
-    hemiIntensity: 1.06,
-    hemiIntensityFastRec: 1.08,
-    bounceColor: 0x6a8cb8,
-    bounceIntensity: 0.36,
-    exposure: 1.24,
-    envIntensity: 0.64
+    sunColor: 0xaad0ff,
+    sunIntensity: 2.55,
+    sunIntensityFastRec: 1.95,
+    hemiSky: 0x6283ad,
+    hemiGround: 0x3b4d63,
+    hemiIntensity: 0.62,
+    hemiIntensityFastRec: 0.96,
+    bounceColor: 0x8fbaff,
+    bounceIntensity: 0.82,
+    exposure: 1.26,
+    envIntensity: 0.72
   },
   nvg: {
     fogHex: 0x0a2e14,
@@ -64,6 +83,48 @@ const ATMOSPHERE_LIGHTING = {
     exposure: 1.52
   }
 } as const;
+
+export interface RendererDiagnostics {
+  backend: string;
+  antialias: boolean;
+  dpr: number;
+  effectiveDpr: number;
+  dynamicScale: number;
+  presetId: ThermalPresetId;
+  fpsCap: FpsCapOption;
+  shadowMapSize: number;
+  shadowDistance: number;
+  shadowFrustumHalfM: number;
+  staticShadowCache: boolean;
+  postFxEnabled: boolean;
+  bloomEnabled: boolean;
+  bloomThreshold: number;
+  bloomStrength: number;
+  hdriTier: '1k' | '4k';
+  activeHdri: string;
+  farPlane: number;
+  skylineRadius: number;
+  fogDensity: number;
+  pointLightBudget: number;
+  maxAnisotropy: number;
+  wetClearcoatScale: number;
+  isSoftwareRasterizer: boolean;
+  gpuRenderer: string;
+  msaaSamples: 0 | 4;
+  maxDrawCallsBudget: number;
+  drawCalls: number;
+  triangles: number;
+  shadowRadius: number;
+  shadowBias: number;
+  shadowNormalBias: number;
+  showcaseMode: boolean;
+}
+
+export interface SetPresetOptions {
+  persist?: boolean;
+  resetFpsToTierDefault?: boolean;
+  preserveFpsCap?: boolean;
+}
 
 export class RendererManager {
   public renderer!: WebGPURenderer | THREE.WebGLRenderer;
@@ -79,6 +140,9 @@ export class RendererManager {
   public onPresetChange?: (preset: ThermalPreset) => void;
 
   private container: HTMLElement;
+  private readonly explicitInitialPreset: string | null;
+  private gpuInfo: GpuDetectionInfo;
+  private isSoftwareRasterizer = false;
   private dynamicScale = 1.0;
   private rollingFrameMs = 16.6;
   private rollingWorkMs = 4.0;
@@ -93,11 +157,34 @@ export class RendererManager {
   private pmremGenerator: WebGPUPMREMGenerator | THREE.PMREMGenerator | null = null;
   private currentEnvRT: THREE.RenderTarget | null = null;
   private currentEnvTex: THREE.Texture | null = null;
+  private currentEnvUrl = '';
+  private currentEnvNightMode = false;
   private envLoadSeq = 0;
   private nvgMode = false;
   private nightMode = false;
   private deployShowcaseBoost = false;
+  private showcaseShadowMode = false;
+  private activeAntialias = false;
+  private hwMaxAnisotropy = 1;
+  private activeFarPlane = 660;
   private disposed = false;
+
+  // Post-processing state (WebGPU RenderPipeline + WebGL2 EffectComposer, zero per-frame allocations)
+  private postFxActive = false;
+  private postFxSamples = 0;
+  private glHalfFloatSupported = false;
+  private renderPipeline: RenderPipeline | null = null;
+  private webgpuScenePass: WebGPUScenePass | null = null;
+  private webgpuBloomPass: BloomNode | null = null;
+  private glComposer: EffectComposer | null = null;
+  private glRenderPass: RenderPass | null = null;
+  private glBloomPass: UnrealBloomPass | null = null;
+  private glOutputPass: OutputPass | null = null;
+  private lastActiveCamera: THREE.Camera | null = null;
+  private lastComposerW = 0;
+  private lastComposerH = 0;
+  private lastComposerDpr = 0;
+  private readonly _bloomRes = new THREE.Vector2(1, 1);
 
   private lastDrawCalls = 0;
   private lastTriangles = 0;
@@ -105,13 +192,22 @@ export class RendererManager {
   private lastCanvasHeight = 0;
   private lastShadowTargetX = Number.NaN;
   private lastShadowTargetZ = Number.NaN;
+  private readonly _lastSunTargetPos = new THREE.Vector3();
+  private _hasLastSunTargetPos = false;
 
   private fastRecActive = false;
   private fastRecSceneSig = -1;
   private fastRecOriginalMaterials = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
   private fastRecReplacementMaterials = new Map<THREE.Material, THREE.MeshPhongMaterial>();
 
-  private readonly _sunOffset = new THREE.Vector3(38, 56, 26);
+  private readonly _combatSunDir = new THREE.Vector3(38, 38, 28).normalize();
+  private readonly _combatSunBaseLen = new THREE.Vector3(38, 38, 28).length();
+  private readonly _combatSunOffset = new THREE.Vector3(38, 38, 28); // ~38° elevation, scaled dynamically to shadow frustum
+  private readonly _combatRimOffset = new THREE.Vector3(-34, 22, -32); // back-3/4 cool-silver rim separation
+  private readonly _showcaseSunOffset = new THREE.Vector3(14, 11, 16); // flattering 3/4 portrait key relative to +Z hero
+  private readonly _showcaseRimOffset = new THREE.Vector3(-14, 9, -15); // crisp opposite back-3/4 silhouette rim
+  private readonly _sunOffset = new THREE.Vector3(38, 38, 28);
+  private readonly _rimOffset = new THREE.Vector3(-34, 22, -32);
   private readonly _lightFwd = new THREE.Vector3();
   private readonly _lightRight = new THREE.Vector3();
   private readonly _lightUp = new THREE.Vector3();
@@ -124,25 +220,40 @@ export class RendererManager {
     triangles: 0,
     backend: 'WebGPU',
     effectiveDpr: 1,
-    presetId: 'uhd',
+    presetId: 'high',
+    fpsCap: 120,
     dynamicScale: 1,
     shadowsEnabled: true,
-    isMobileDevice: false
+    isMobileDevice: false,
+    postFxActive: false,
+    maxDrawCallsBudget: 240
   };
 
   constructor(container: HTMLElement, initialPreset?: ThermalPresetId | string) {
     this.container = container;
     this.isMobileDevice = detectMobileDevice();
-    this.preset = getThermalPreset(initialPreset ?? 'uhd');
+    this.explicitInitialPreset = initialPreset ?? null;
+    this.gpuInfo = classifyGpuRenderer('Pending Probe', 'Unknown', this.isMobileDevice, false);
+
+    // Pre-resolve URL ?quality= / saved fp_quality_tier_v2 hint before context init (refined by live GPU probe in init())
+    const preResolved = resolveInitialQualityTier(this.gpuInfo);
+    const seedTier =
+      preResolved.source === 'url'
+        ? preResolved.tier
+        : initialPreset ?? (preResolved.source === 'storage' ? preResolved.tier : getDefaultThermalPresetId(this.isMobileDevice));
+    this.preset = getThermalPreset(seedTier, this.isMobileDevice);
+    this.activeFarPlane = this.preset.farPlaneOpenWorld;
+    this._stats.presetId = this.preset.id;
+    this._stats.fpsCap = this.preset.fpsCap;
+    this._stats.maxDrawCallsBudget = this.preset.maxDrawCallsBudget;
+    this.hwMaxAnisotropy = 1;
 
     // Precompute orthonormal light-space basis for exact shadow texel snapping (zero per-frame allocs)
-    this._lightFwd.copy(this._sunOffset).normalize();
-    this._lightRight.crossVectors(this._worldUp, this._lightFwd).normalize();
-    this._lightUp.crossVectors(this._lightFwd, this._lightRight).normalize();
+    this.recomputeLightBasis();
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(ATMOSPHERE_LIGHTING.day.bgHex);
-    this.scene.fog = new THREE.FogExp2(ATMOSPHERE_LIGHTING.day.fogHex, ATMOSPHERE_LIGHTING.day.fogDensity);
+    this.scene.fog = new THREE.FogExp2(ATMOSPHERE_LIGHTING.day.fogHex, this.preset.fogDensityDay);
 
     // Rich overcast sky/ground ambient bounce so shadowed walls keep architectural detail.
     // On mobile GPUs, fold bounceFill energy directly into HemisphereLight (0 extra direct-light GGX pass per pixel!).
@@ -156,36 +267,27 @@ export class RendererManager {
     );
     this.scene.add(this.hemiLight);
 
-    // Subtle cool opposite sky-fill bounce light on desktop (disabled on mobile where hemiLight carries its fill)
+    // Back-3/4 cool-silver rim light on desktop (disabled on mobile where hemiLight carries its fill)
     this.bounceFill = new THREE.DirectionalLight(
       ATMOSPHERE_LIGHTING.day.bounceColor,
       ATMOSPHERE_LIGHTING.day.bounceIntensity
     );
-    this.bounceFill.position.set(-44, 24, -36);
+    this.bounceFill.position.copy(this._rimOffset);
     this.bounceFill.castShadow = false;
     this.bounceFill.visible = !this.isMobileDevice;
     this.scene.add(this.bounceFill);
 
-    // Thermal Guardrail #4: At most ONE shadow-casting DirectionalLight with tight frustum tracking player.
-    // On mobile GPUs, cap shadow map to 1024px over a tight 32m player-focused frustum (~6.2cm/texel, matching
-    // desktop 2048px/46m crispness near the player while fitting in mobile L2 cache at 4x lower shadow fillrate!).
+    // Single shadow-casting DirectionalLight with tier-scaled frustum & sun offset tracking player.
     const effShadowSize = this.resolveShadowMapSize(this.preset);
-    const effShadowDist = this.resolveShadowDistance(this.preset);
     this.sunLight = new THREE.DirectionalLight(
       ATMOSPHERE_LIGHTING.day.sunColor,
       ATMOSPHERE_LIGHTING.day.sunIntensity
     );
-    this.sunLight.position.copy(this._sunOffset);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(effShadowSize, effShadowSize);
-    this.sunLight.shadow.camera.near = 6;
-    this.sunLight.shadow.camera.far = 140;
-    this.sunLight.shadow.camera.left = -effShadowDist;
-    this.sunLight.shadow.camera.right = effShadowDist;
-    this.sunLight.shadow.camera.top = effShadowDist;
-    this.sunLight.shadow.camera.bottom = -effShadowDist;
-    this.sunLight.shadow.bias = -0.0005;
-    this.sunLight.shadow.normalBias = 0.028;
+    this.applyShadowFrustum(this.preset);
+    this.sunLight.position.copy(this._sunOffset);
+    this.bounceFill.target = this.sunLight.target;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
@@ -193,46 +295,273 @@ export class RendererManager {
     this.atmosphere = new QuarantineAtmosphere(this.scene, this.isMobileDevice);
   }
 
+  private recomputeLightBasis(): void {
+    this._lightFwd.copy(this._sunOffset).normalize();
+    this._lightRight.crossVectors(this._worldUp, this._lightFwd).normalize();
+    this._lightUp.crossVectors(this._lightFwd, this._lightRight).normalize();
+  }
+
+  private isStaticShadowCacheActive(): boolean {
+    if (this.showcaseShadowMode) return false;
+    return this.isMobileDevice || this.preset.staticShadowCache;
+  }
+
+  private syncStaticShadowCacheMode(): void {
+    const staticCache = this.isStaticShadowCacheActive();
+    this.sunLight.shadow.autoUpdate = !staticCache;
+    this.sunLight.shadow.needsUpdate = true;
+    if (this.renderer && !this.isWebGPURenderer) {
+      const sm = this.renderer.shadowMap as { autoUpdate?: boolean; needsUpdate?: boolean };
+      if (typeof sm.autoUpdate === 'boolean') sm.autoUpdate = !staticCache;
+      if (typeof sm.needsUpdate === 'boolean') sm.needsUpdate = true;
+    }
+  }
+
   private resolveShadowMapSize(preset: ThermalPreset): number {
     if (this.fastRecActive) return 512;
-    return this.isMobileDevice ? Math.min(1024, preset.shadowMapSize) : preset.shadowMapSize;
+    if (this.isMobileDevice) return Math.min(1024, preset.shadowMapSize);
+    const r = this.renderer as unknown as {
+      capabilities?: { maxTextureSize?: number };
+      backend?: {
+        capabilities?: { maxTextureSize?: number };
+        device?: { limits?: { maxTextureDimension2D?: number } };
+        gl?: WebGL2RenderingContext;
+      };
+    } | undefined;
+    let maxTex = r?.capabilities?.maxTextureSize;
+    if (!(typeof maxTex === 'number' && maxTex > 0)) {
+      maxTex = r?.backend?.capabilities?.maxTextureSize;
+    }
+    if (!(typeof maxTex === 'number' && maxTex > 0)) {
+      maxTex = r?.backend?.device?.limits?.maxTextureDimension2D;
+    }
+    if (!(typeof maxTex === 'number' && maxTex > 0) && r?.backend?.gl && typeof r.backend.gl.getParameter === 'function') {
+      const glMax = r.backend.gl.getParameter(r.backend.gl.MAX_TEXTURE_SIZE);
+      if (typeof glMax === 'number' && glMax > 0) maxTex = glMax;
+    }
+
+    // Clamp 8192 -> 4096 ONLY on CPU software rasterizers (SwiftShader/llvmpipe/WARP); real RTX GPUs get full 8192px!
+    let target = preset.shadowMapSize;
+    if (this.isSoftwareRasterizer && target > 4096) {
+      target = 4096;
+    }
+    if (typeof maxTex === 'number' && maxTex > 0) {
+      return Math.min(target, maxTex);
+    }
+    return target;
   }
 
   private resolveShadowDistance(preset: ThermalPreset): number {
-    return this.isMobileDevice ? Math.min(36, preset.shadowDistance) : preset.shadowDistance;
+    if (this.isMobileDevice) return Math.min(36, preset.shadowDistance);
+    return this.showcaseShadowMode ? 4.5 : preset.shadowDistance;
+  }
+
+  private applyShadowFrustum(preset: ThermalPreset): void {
+    const effActive = this.showcaseShadowMode && !this.isMobileDevice;
+    const d = this.resolveShadowDistance(preset);
+
+    if (effActive) {
+      this.sunLight.shadow.camera.near = 4;
+      this.sunLight.shadow.camera.far = 54;
+      this.sunLight.shadow.bias = -0.00018;
+      this.sunLight.shadow.normalBias = 0.008;
+      this.sunLight.shadow.radius = 1.8;
+    } else {
+      // Scale combat sun offset & shadow far plane dynamically so 72m (High) and 110m (Ultra) frustums never clip!
+      const sunDist = Math.max(this._combatSunBaseLen, d * 1.45);
+      this._combatSunOffset.copy(this._combatSunDir).multiplyScalar(sunDist);
+      if (!(this.deployShowcaseBoost && !this.isMobileDevice)) {
+        this._sunOffset.copy(this._combatSunOffset);
+        this.recomputeLightBasis();
+      }
+      this.sunLight.shadow.camera.near = 6;
+      this.sunLight.shadow.camera.far = Math.max(140, sunDist + d * 1.65);
+      this.sunLight.shadow.bias = this.isMobileDevice ? -0.0005 : -0.00025;
+      this.sunLight.shadow.normalBias = this.isMobileDevice ? 0.028 : 0.018;
+      this.sunLight.shadow.radius = this.isMobileDevice ? 1.0 : 2.0;
+    }
+
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.camera.updateProjectionMatrix();
+  }
+
+  private async probeLiveGpuInfo(): Promise<GpuDetectionInfo> {
+    let rendererStr = '';
+    let vendorStr = '';
+    let isFallbackAdapter = false;
+    let hasFallbackFlag = false;
+
+    const readGlStrings = (gl: WebGL2RenderingContext | WebGLRenderingContext | null | undefined): void => {
+      if (!gl) return;
+      try {
+        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        if (dbg) {
+          const unmaskedRenderer = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
+          const unmaskedVendor = gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL);
+          if (typeof unmaskedRenderer === 'string' && unmaskedRenderer.trim()) {
+            rendererStr = unmaskedRenderer.trim();
+          }
+          if (typeof unmaskedVendor === 'string' && unmaskedVendor.trim()) {
+            vendorStr = unmaskedVendor.trim();
+          }
+        }
+        if (!rendererStr) {
+          const rParam = gl.getParameter(gl.RENDERER);
+          if (typeof rParam === 'string' && rParam.trim()) rendererStr = rParam.trim();
+        }
+        if (!vendorStr) {
+          const vParam = gl.getParameter(gl.VENDOR);
+          if (typeof vParam === 'string' && vParam.trim()) vendorStr = vParam.trim();
+        }
+      } catch {
+        // Ignore restricted WebGL debug info queries
+      }
+    };
+
+    type WebGPUAdapterInfoLike = {
+      vendor?: string;
+      architecture?: string;
+      device?: string;
+      description?: string;
+      isFallbackAdapter?: boolean;
+    };
+    type WebGPUAdapterLike = {
+      isFallbackAdapter?: boolean;
+      info?: WebGPUAdapterInfoLike;
+      requestAdapterInfo?: () => Promise<WebGPUAdapterInfoLike>;
+    };
+
+    const applyAdapterInfo = (info?: WebGPUAdapterInfoLike | null, fallbackFlag?: boolean): void => {
+      if (typeof fallbackFlag === 'boolean') {
+        hasFallbackFlag = true;
+        if (fallbackFlag) isFallbackAdapter = true;
+      }
+      if (!info) return;
+      if (typeof info.isFallbackAdapter === 'boolean') {
+        hasFallbackFlag = true;
+        if (info.isFallbackAdapter) isFallbackAdapter = true;
+      }
+      if (!vendorStr && typeof info.vendor === 'string' && info.vendor.trim()) {
+        vendorStr = info.vendor.trim();
+      }
+      if (!rendererStr) {
+        const parts = [info.description, info.device, info.architecture]
+          .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+          .map((s) => s.trim());
+        if (parts.length > 0) {
+          rendererStr = parts.join(' ');
+        }
+      }
+    };
+
+    if (this.isWebGPURenderer) {
+      const backend = (
+        this.renderer as unknown as {
+          backend?: {
+            isWebGPUBackend?: boolean;
+            gl?: WebGL2RenderingContext;
+            device?: {
+              adapterInfo?: WebGPUAdapterInfoLike;
+            };
+            adapter?: WebGPUAdapterLike;
+          };
+        }
+      ).backend;
+
+      // Three.js r187 WebGPUBackend stores `this.device` (not `this.adapter`); read `device.adapterInfo` first.
+      applyAdapterInfo(backend?.device?.adapterInfo);
+      if (backend?.adapter) {
+        applyAdapterInfo(backend.adapter.info, backend.adapter.isFallbackAdapter);
+      }
+
+      if (backend?.isWebGPUBackend && (!rendererStr || !hasFallbackFlag) && typeof navigator !== 'undefined') {
+        const navGpu = (
+          navigator as Navigator & {
+            gpu?: {
+              requestAdapter?: (options?: {
+                powerPreference?: 'low-power' | 'high-performance';
+              }) => Promise<WebGPUAdapterLike | null>;
+            };
+          }
+        ).gpu;
+        if (navGpu && typeof navGpu.requestAdapter === 'function') {
+          try {
+            const adapter = await navGpu.requestAdapter({ powerPreference: 'high-performance' });
+            if (adapter) {
+              const info =
+                adapter.info ??
+                (typeof adapter.requestAdapterInfo === 'function'
+                  ? await adapter.requestAdapterInfo().catch(() => undefined)
+                  : undefined);
+              applyAdapterInfo(info, adapter.isFallbackAdapter);
+            }
+          } catch {
+            // Ignore restricted or rejected WebGPU adapter queries
+          }
+        }
+      }
+
+      if (!rendererStr && backend?.gl) {
+        readGlStrings(backend.gl);
+      }
+    } else {
+      const glRenderer = this.renderer as THREE.WebGLRenderer;
+      readGlStrings(glRenderer.getContext());
+    }
+
+    return classifyGpuRenderer(rendererStr || this.backendName, vendorStr || 'Unknown', this.isMobileDevice, isFallbackAdapter);
   }
 
   public async init(): Promise<void> {
     const params = new URLSearchParams(window.location.search);
-    const hdCapture = params.get('hdRec') === '1' || params.get('fastRec') === '1';
+    const fastRec = params.get('hdRec') === '1' || params.get('fastRec') === '1';
+    const hdCapture = params.get('hdCapture') === '1';
     const forceWebGpu = params.get('webgpu') === '1';
-    this.fastRecActive = hdCapture;
+    this.fastRecActive = fastRec;
 
-    // Thermal Guardrail #1: WebGPURenderer (three/webgpu) on desktop with automatic WebGL2 fallback.
-    // On Android System WebView / mobile GPUs (Adreno/Mali TBDR), Chromium's WebGPU Dawn swapchain &
-    // Three.js WebGPURenderer currently suffer severe compositor sync-fence stalls (lagging even while the
-    // phone stays cool!). Defaulting mobile directly to native hardware THREE.WebGLRenderer (WebGL2) without
-    // offscreen 4x MSAA resolve overhead gives direct SurfaceFlinger composition at crisp 1.25x UHD DPR.
+    // WebGPURenderer (three/webgpu) on desktop with automatic WebGL2 fallback.
+    // Mobile defaults directly to native THREE.WebGLRenderer (WebGL2, highp) for zero Dawn swapchain stalls.
     let mobileNativeFallback = false;
     try {
-      if (hdCapture) throw new Error('hdCapture-webgl2');
+      if (fastRec || hdCapture) throw new Error('hdCapture-webgl2');
       if (this.isMobileDevice && !forceWebGpu) {
         mobileNativeFallback = true;
         throw new Error('mobile-native-webgl2');
       }
       const gpuRenderer = new WebGPURenderer({
-        antialias: true,
+        antialias: this.preset.msaaSamples > 0,
         alpha: false,
         powerPreference: this.preset.powerPreference
       });
       await gpuRenderer.init();
       this.renderer = gpuRenderer;
       this.isWebGPURenderer = true;
-      this.pmremGenerator = new WebGPUPMREMGenerator(gpuRenderer);
 
       // Detect whether active backend is WebGPU or WebGL2 fallback
-      const backend = (gpuRenderer as unknown as { backend?: { isWebGPUBackend?: boolean } }).backend;
+      const backend = (
+        gpuRenderer as unknown as {
+          backend?: {
+            isWebGPUBackend?: boolean;
+            gl?: WebGL2RenderingContext;
+          };
+        }
+      ).backend;
       this.backendName = backend?.isWebGPUBackend ? 'WebGPU' : 'WebGL2 (Auto-Fallback)';
+
+      const gpuSamples = typeof gpuRenderer.samples === 'number' ? gpuRenderer.samples : 0;
+      const liveGlAA = backend?.gl?.getContextAttributes?.()?.antialias;
+      this.activeAntialias = backend?.isWebGPUBackend
+        ? gpuSamples > 0
+        : gpuRenderer.needsFrameBufferTarget
+          ? gpuSamples > 0
+          : Boolean(liveGlAA ?? gpuSamples > 0);
+
+      const gpuMaxAniso = typeof gpuRenderer.getMaxAnisotropy === 'function' ? gpuRenderer.getMaxAnisotropy() : 1;
+      this.hwMaxAnisotropy = Math.min(16, Math.max(1, Math.floor(gpuMaxAniso) || 1));
+      this.pmremGenerator = new WebGPUPMREMGenerator(gpuRenderer);
 
       // Material-first opaque sort avoids WebGPU pipeline/material rebind thrashing (~100x reduction)
       gpuRenderer.setOpaqueSort((a, b) => {
@@ -242,14 +571,11 @@ export class RendererManager {
         return (a.z ?? 0) - (b.z ?? 0);
       });
     } catch (err) {
-      if (!hdCapture && !mobileNativeFallback) {
+      if (!fastRec && !hdCapture && !mobileNativeFallback) {
         console.warn('[RendererManager] WebGPURenderer unavailable, falling back to WebGL2Renderer:', err);
       }
       const canvas = document.createElement('canvas');
-      // On Android System WebView, antialias:true allocates a 4x MSAA offscreen renderbuffer + full-screen
-      // glBlitFramebuffer resolve every frame (2-4x memory bandwidth on 720p Mali/Adreno). Disabling MSAA
-      // on mobile while keeping crisp 1.25x UHD DPR + full PBR/shadows cuts GPU bandwidth by 30-45%.
-      const useAntialias = !hdCapture && !this.isMobileDevice;
+      const useAntialias = !fastRec && !this.isMobileDevice && this.preset.msaaSamples > 0;
       const glContextAttrs: WebGLContextAttributes = {
         alpha: false,
         depth: true,
@@ -278,9 +604,27 @@ export class RendererManager {
       });
       this.renderer = glRenderer;
       this.isWebGPURenderer = false;
+      this.activeAntialias = Boolean(glRenderer.getContext()?.getContextAttributes?.()?.antialias ?? useAntialias);
+      this.glHalfFloatSupported =
+        glRenderer.extensions.has('EXT_color_buffer_float') ||
+        glRenderer.extensions.has('EXT_color_buffer_half_float');
+      this.hwMaxAnisotropy = Math.min(16, Math.max(1, Math.floor(glRenderer.capabilities?.getMaxAnisotropy?.() ?? 1) || 1));
       this.pmremGenerator = new THREE.PMREMGenerator(glRenderer);
       this.backendName = 'WebGL2';
     }
+
+    // Live GPU probe (zero extra GL contexts) -> resolve initial tier cleanly (?quality= > storage > auto-detect)
+    this.gpuInfo = await this.probeLiveGpuInfo();
+    this.isSoftwareRasterizer = this.gpuInfo.isSoftwareRasterizer;
+    const resolvedInit = resolveInitialQualityTier(this.gpuInfo);
+    const chosenTier =
+      resolvedInit.source === 'url'
+        ? resolvedInit.tier
+        : this.explicitInitialPreset
+          ? this.explicitInitialPreset
+          : resolvedInit.tier;
+    this.preset = getThermalPreset(chosenTier, this.isMobileDevice);
+    this.activeFarPlane = this.preset.farPlaneOpenWorld;
 
     this.atmosphere.setUseNodeMaterials(this.isWebGPURenderer);
 
@@ -289,20 +633,18 @@ export class RendererManager {
       this.renderer.info.autoReset = false;
     }
 
-    // Always-on UHD PBR, ACES Filmic tone mapping & crisp shadows (never disabled by any preset)
+    // Realistic PBR, ACES Filmic tone mapping & grounded shadows across ALL 4 tiers
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = hdCapture ? THREE.BasicShadowMap : THREE.PCFShadowMap;
-    if (this.isMobileDevice && !this.isWebGPURenderer) {
-      const sm = this.renderer.shadowMap as { autoUpdate?: boolean; needsUpdate?: boolean };
-      if (typeof sm.autoUpdate === 'boolean') sm.autoUpdate = false;
-      if (typeof sm.needsUpdate === 'boolean') sm.needsUpdate = true;
-    }
-    if (hdCapture) {
-      this.sunLight.shadow.mapSize.set(512, 512);
-    }
+    this.renderer.shadowMap.type = fastRec ? THREE.BasicShadowMap : THREE.PCFShadowMap;
+    this.syncStaticShadowCacheMode();
+    const clampedShadowSize = this.resolveShadowMapSize(this.preset);
+    this.sunLight.shadow.mapSize.set(clampedShadowSize, clampedShadowSize);
+    this.applyShadowFrustum(this.preset);
+    this.sunLight.position.copy(this._sunOffset);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = ATMOSPHERE_LIGHTING.day.exposure;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.applyFogAndExposure();
 
     this.dynamicScale = 1.0;
     this.applyPixelRatio();
@@ -335,21 +677,74 @@ export class RendererManager {
 
   private getEffectiveBaseSunIntensity(): number {
     const cfg = this.nightMode ? ATMOSPHERE_LIGHTING.night : ATMOSPHERE_LIGHTING.day;
+    if (this.deployShowcaseBoost && !this.isMobileDevice) {
+      return this.nightMode ? 2.95 : 3.45;
+    }
     const baseSun = this.fastRecActive ? cfg.sunIntensityFastRec : cfg.sunIntensity;
     if (!this.deployShowcaseBoost) return baseSun;
     return baseSun * (this.nightMode ? 1.38 : 1.18);
   }
 
+  private applyLightingRig(): void {
+    const cfg = this.nightMode ? ATMOSPHERE_LIGHTING.night : ATMOSPHERE_LIGHTING.day;
+    const isStudio = this.deployShowcaseBoost && !this.isMobileDevice;
+    const effSun = this.getEffectiveBaseSunIntensity();
+
+    this.sunLight.intensity = effSun;
+    this.sunLight.color.setHex(isStudio ? (this.nightMode ? 0xc0d9ff : 0xfff4e4) : cfg.sunColor);
+
+    this.hemiLight.color.setHex(cfg.hemiSky);
+    this.hemiLight.groundColor.setHex(cfg.hemiGround);
+    const baseHemi = isStudio
+      ? (this.nightMode ? 0.64 : 0.62)
+      : (this.fastRecActive ? cfg.hemiIntensityFastRec : cfg.hemiIntensity);
+    this.hemiLight.intensity = this.isMobileDevice ? baseHemi + cfg.bounceIntensity * 0.62 : baseHemi;
+
+    this.bounceFill.color.setHex(isStudio ? (this.nightMode ? 0xa6cbff : 0xc6ddf7) : cfg.bounceColor);
+    this.bounceFill.intensity = isStudio ? (this.nightMode ? 0.96 : 1.12) : cfg.bounceIntensity;
+    this.bounceFill.visible = !this.isMobileDevice;
+
+    this._sunOffset.copy(isStudio ? this._showcaseSunOffset : this._combatSunOffset);
+    this._rimOffset.copy(isStudio ? this._showcaseRimOffset : this._combatRimOffset);
+    this.recomputeLightBasis();
+    this.atmosphere.setBaseSunIntensity(effSun);
+  }
+
   /**
-   * Gently lifts directional key intensity during Deploy turntable showcase instead of toggling a SpotLight
-   * (zero GLSL shader permutation recompiles when transitioning Deploy -> Combat!).
+   * Tightens the single shadow-casting DirectionalLight frustum to ±4.5m (~2.2mm/texel at 4096px)
+   * during Deploy & PoseLab showcase, and restores the full combat frustum on exit.
+   */
+  public setShowcaseShadowMode(active: boolean, target?: THREE.Vector3): void {
+    const effActive = active && !this.isMobileDevice;
+    if (!this.isMobileDevice && this.deployShowcaseBoost !== effActive) {
+      this.deployShowcaseBoost = effActive;
+      this.applyLightingRig();
+    }
+    const targetToUse = target ?? (this._hasLastSunTargetPos ? this._lastSunTargetPos : this.sunLight.target.position);
+    if (this.showcaseShadowMode === effActive) {
+      this.updateSunTarget(targetToUse);
+      return;
+    }
+    this.showcaseShadowMode = effActive;
+    this.applyShadowFrustum(this.preset);
+    this.syncStaticShadowCacheMode();
+    this.markShadowDirty();
+    this.updateSunTarget(targetToUse);
+  }
+
+  /**
+   * Switches between combat directional lighting and flattering 3-point studio portrait tuning
+   * during Deploy / PoseLab using the EXACT same 3 lights (zero shader permutation recompiles!).
    */
   public setDeployShowcaseBoost(active: boolean): void {
     if (this.deployShowcaseBoost === active) return;
     this.deployShowcaseBoost = active;
-    const effSun = this.getEffectiveBaseSunIntensity();
-    this.sunLight.intensity = effSun;
-    this.atmosphere.setBaseSunIntensity(effSun);
+    this.applyLightingRig();
+    if (!this.isMobileDevice) {
+      this.setShowcaseShadowMode(active);
+    } else {
+      this.updateSunTarget(this._hasLastSunTargetPos ? this._lastSunTargetPos : this.sunLight.target.position);
+    }
   }
 
   public setNightMode(nightMode: boolean): void {
@@ -366,18 +761,7 @@ export class RendererManager {
       this.scene.background = new THREE.Color(cfg.bgHex);
     }
 
-    this.sunLight.intensity = effSun;
-    this.sunLight.color.setHex(cfg.sunColor);
-
-    this.hemiLight.color.setHex(cfg.hemiSky);
-    this.hemiLight.groundColor.setHex(cfg.hemiGround);
-    const baseHemi = this.fastRecActive ? cfg.hemiIntensityFastRec : cfg.hemiIntensity;
-    this.hemiLight.intensity = this.isMobileDevice ? baseHemi + cfg.bounceIntensity * 0.62 : baseHemi;
-
-    this.bounceFill.color.setHex(cfg.bounceColor);
-    this.bounceFill.intensity = cfg.bounceIntensity;
-    this.bounceFill.visible = !this.isMobileDevice;
-
+    this.applyLightingRig();
     this.scene.environmentIntensity = cfg.envIntensity;
     this.applyFogAndExposure();
   }
@@ -392,7 +776,7 @@ export class RendererManager {
           : ATMOSPHERE_LIGHTING.nvg.fogDensityDay;
       } else {
         this.scene.fog.color.setHex(cfg.fogHex);
-        this.scene.fog.density = cfg.fogDensity;
+        this.scene.fog.density = this.nightMode ? this.preset.fogDensityNight : this.preset.fogDensityDay;
       }
     }
     if (this.renderer) {
@@ -409,10 +793,64 @@ export class RendererManager {
       this.currentEnvTex.dispose();
       this.currentEnvTex = null;
     }
+    this.currentEnvUrl = '';
+    this.currentEnvNightMode = false;
+  }
+
+  /**
+   * Resolves the tier-appropriate HDRI asset path:
+   * - Desktop High/Ultra (`hdriTier === '4k'`): 4K Poly Haven CC0 HDRI
+   * - Low/Medium/Mobile (`hdriTier === '1k'`): 1K HDRI
+   */
+  private static dayHalfLuts: [Uint16Array, Uint16Array, Uint16Array] | null = null;
+  private static nightHalfLuts: [Uint16Array, Uint16Array, Uint16Array] | null = null;
+
+  private static getHalfFloatScrubLuts(nightMode: boolean): [Uint16Array, Uint16Array, Uint16Array] {
+    if (!nightMode && RendererManager.dayHalfLuts) return RendererManager.dayHalfLuts;
+    if (nightMode && RendererManager.nightHalfLuts) return RendererManager.nightHalfLuts;
+    const maxLum = nightMode ? 4.5 : 10.0;
+    const rScale = nightMode ? 0.38 : 1.0;
+    const gScale = nightMode ? 0.64 : 1.0;
+    const bScale = nightMode ? 1.18 : 1.0;
+    const lutR = new Uint16Array(65536);
+    const lutG = nightMode ? new Uint16Array(65536) : lutR;
+    const lutB = nightMode ? new Uint16Array(65536) : lutR;
+    for (let h = 0; h < 65536; h++) {
+      let v = THREE.DataUtils.fromHalfFloat(h);
+      if (!Number.isFinite(v) || v < 0) v = 0;
+      lutR[h] = THREE.DataUtils.toHalfFloat(Math.min(maxLum, v * rScale));
+      if (nightMode) {
+        lutG[h] = THREE.DataUtils.toHalfFloat(Math.min(maxLum, v * gScale));
+        lutB[h] = THREE.DataUtils.toHalfFloat(Math.min(maxLum, v * bScale));
+      }
+    }
+    const tuple: [Uint16Array, Uint16Array, Uint16Array] = [lutR, lutG, lutB];
+    if (nightMode) RendererManager.nightHalfLuts = tuple;
+    else RendererManager.dayHalfLuts = tuple;
+    return tuple;
+  }
+
+  public resolveHdriUrl(isNight: boolean, resolveUrl?: (relativePath: string) => string): string {
+    const use4k = !this.isMobileDevice && this.preset.hdriTier === '4k';
+    const relPath = use4k
+      ? isNight
+        ? 'assets/hdri/st_peters_square_night_4k.hdr'
+        : 'assets/hdri/overcast_industrial_courtyard_4k.hdr'
+      : isNight
+        ? 'assets/hdri/storm_night_1k.hdr'
+        : 'assets/hdri/storm_overcast_1k.hdr';
+    return resolveUrl ? resolveUrl(relPath) : `./${relPath}`;
   }
 
   public async loadEnvironmentHDRI(url: string, nightMode = false): Promise<void> {
     this.setNightMode(nightMode);
+
+    // Deduplicate identical HDRI + lighting mode reloads (e.g., switching High <-> Ultra or Low <-> Medium).
+    // Increment envLoadSeq before returning so any earlier in-flight fetch is invalidated and cannot overwrite active IBL.
+    if (url === this.currentEnvUrl && nightMode === this.currentEnvNightMode && this.scene.environment) {
+      this.envLoadSeq++;
+      return;
+    }
 
     const loadSeq = ++this.envLoadSeq;
 
@@ -424,9 +862,8 @@ export class RendererManager {
         return;
       }
 
-      // Clamp extreme HDRI fireflies (e.g. storm_night_1k.hdr 15,488-nit streetlamp spikes) BEFORE PMREM
-      // convolution so HalfFloatType cubemaps never overflow to Inf/NaN on mobile Adreno/Mali GPUs, and
-      // cool-balance night HDRI sodium spikes into realistic moonlight-slate tactical reflections.
+      // Clamp extreme HDRI fireflies BEFORE PMREM convolution for both 1K and 4K HDRIs so HalfFloatType
+      // cubemaps never overflow to Inf/NaN on Android GPUs and HDR bloom stays clean on sky/walls/skin.
       const imgData = hdr.image?.data as Float32Array | Uint16Array | undefined;
       if (imgData && imgData.length >= 4) {
         const isHalf = hdr.type === THREE.HalfFloatType || imgData instanceof Uint16Array;
@@ -435,20 +872,15 @@ export class RendererManager {
         const gScale = nightMode ? 0.64 : 1.0;
         const bScale = nightMode ? 1.18 : 1.0;
         if (isHalf) {
+          const luts = RendererManager.getHalfFloatScrubLuts(nightMode);
+          const lutR = luts[0];
+          const lutG = luts[1];
+          const lutB = luts[2];
           const u16 = imgData as Uint16Array;
           for (let i = 0; i < u16.length; i += 4) {
-            let r = THREE.DataUtils.fromHalfFloat(u16[i]);
-            let g = THREE.DataUtils.fromHalfFloat(u16[i + 1]);
-            let b = THREE.DataUtils.fromHalfFloat(u16[i + 2]);
-            if (!Number.isFinite(r) || r < 0) r = 0;
-            if (!Number.isFinite(g) || g < 0) g = 0;
-            if (!Number.isFinite(b) || b < 0) b = 0;
-            r = Math.min(maxLum, r * rScale);
-            g = Math.min(maxLum, g * gScale);
-            b = Math.min(maxLum, b * bScale);
-            u16[i] = THREE.DataUtils.toHalfFloat(r);
-            u16[i + 1] = THREE.DataUtils.toHalfFloat(g);
-            u16[i + 2] = THREE.DataUtils.toHalfFloat(b);
+            u16[i] = lutR[u16[i]];
+            u16[i + 1] = lutG[u16[i + 1]];
+            u16[i + 2] = lutB[u16[i + 2]];
           }
         } else {
           const f32 = imgData as Float32Array;
@@ -488,6 +920,9 @@ export class RendererManager {
         this.scene.environment = hdr;
       }
 
+      this.currentEnvUrl = url;
+      this.currentEnvNightMode = nightMode;
+
       const cfg = this.nightMode ? ATMOSPHERE_LIGHTING.night : ATMOSPHERE_LIGHTING.day;
       this.scene.environmentIntensity = cfg.envIntensity;
     } catch (err) {
@@ -504,80 +939,310 @@ export class RendererManager {
     return this.nvgMode;
   }
 
-  public setPreset(id?: ThermalPresetId | string): void {
+  private shouldEnablePostFx(): boolean {
+    return Boolean(
+      this.renderer &&
+        !this.disposed &&
+        !this.isMobileDevice &&
+        !this.fastRecActive &&
+        this.preset.postFxEnabled &&
+        this.preset.bloomStrength > 0.001
+    );
+  }
+
+  /**
+   * Explicitly disposes every WebGPU post-processing node/pipeline and every WebGL2 EffectComposer pass/RT
+   * so repeated live tier switches (`low <-> ultra`) leave zero leaked GPU render targets or shaders.
+   */
+  public disposePostProcessing(): void {
+    if (this.webgpuScenePass) {
+      this.webgpuScenePass.dispose();
+      this.webgpuScenePass = null;
+    }
+    if (this.webgpuBloomPass) {
+      this.webgpuBloomPass.dispose();
+      this.webgpuBloomPass = null;
+    }
+    if (this.renderPipeline) {
+      this.renderPipeline.dispose();
+      this.renderPipeline = null;
+    }
+
+    if (this.glRenderPass) {
+      this.glRenderPass.dispose();
+      this.glRenderPass = null;
+    }
+    if (this.glBloomPass) {
+      this.glBloomPass.dispose();
+      this.glBloomPass = null;
+    }
+    if (this.glOutputPass) {
+      this.glOutputPass.dispose();
+      this.glOutputPass = null;
+    }
+    if (this.glComposer) {
+      this.glComposer.dispose();
+      this.glComposer = null;
+    }
+
+    this.lastComposerW = 0;
+    this.lastComposerH = 0;
+    this.lastComposerDpr = 0;
+    this.postFxSamples = 0;
+    this.postFxActive = false;
+  }
+
+  private syncComposerSize(): void {
+    if (!this.glComposer || !this.renderer || this.isWebGPURenderer) return;
+    const w = Math.max(1, this.lastCanvasWidth || this.container.clientWidth || window.innerWidth);
+    const h = Math.max(1, this.lastCanvasHeight || this.container.clientHeight || window.innerHeight);
+    const dpr = this.renderer.getPixelRatio();
+    const sizeChanged = w !== this.lastComposerW || h !== this.lastComposerH;
+    const dprChanged = Math.abs(dpr - this.lastComposerDpr) > 0.005;
+    if (!sizeChanged && !dprChanged) return;
+
+    this.lastComposerW = w;
+    this.lastComposerH = h;
+    this.lastComposerDpr = dpr;
+    if (sizeChanged) {
+      this.glComposer.setSize(w, h);
+    }
+    if (dprChanged) {
+      this.glComposer.setPixelRatio(dpr);
+    }
+  }
+
+  private syncPostProcessingForCamera(camera: THREE.Camera): void {
+    if (!this.shouldEnablePostFx()) {
+      if (this.postFxActive || this.renderPipeline || this.glComposer) {
+        this.disposePostProcessing();
+      }
+      return;
+    }
+
+    if (this.isWebGPURenderer) {
+      const gpuBackend = (
+        this.renderer as unknown as {
+          backend?: { compatibilityMode?: boolean };
+        }
+      ).backend;
+      const targetSamples = gpuBackend?.compatibilityMode ? 0 : this.preset.msaaSamples;
+      if (this.renderPipeline && this.webgpuScenePass && this.webgpuBloomPass) {
+        if ((this.webgpuScenePass.options?.samples ?? 0) !== targetSamples) {
+          this.disposePostProcessing();
+        } else {
+          if (this.webgpuScenePass.camera !== camera) {
+            this.webgpuScenePass.camera = camera;
+          }
+          this.webgpuBloomPass.strength.value = this.preset.bloomStrength;
+          this.webgpuBloomPass.radius.value = this.preset.bloomRadius;
+          this.webgpuBloomPass.threshold.value = this.preset.bloomThreshold;
+          this.postFxSamples = targetSamples;
+          this.postFxActive = true;
+          return;
+        }
+      }
+      try {
+        const gpuRenderer = this.renderer as WebGPURenderer;
+        // Pass explicit `samples` so live `low -> high/ultra` switches enable WebGPU MSAA even when booted in low.
+        const scenePass = pass(this.scene, camera, { samples: targetSamples });
+        const scenePassColor = scenePass.getTextureNode('output');
+        const bloomPass = bloom(
+          scenePassColor,
+          this.preset.bloomStrength,
+          this.preset.bloomRadius,
+          this.preset.bloomThreshold
+        );
+        const pipeline = new RenderPipeline(gpuRenderer, add(scenePassColor, bloomPass));
+        this.webgpuScenePass = scenePass;
+        this.webgpuBloomPass = bloomPass;
+        this.renderPipeline = pipeline;
+        this.postFxSamples = targetSamples;
+        this.postFxActive = true;
+      } catch (err) {
+        console.warn('[RendererManager] WebGPU RenderPipeline bloom setup failed, using direct render:', err);
+        this.disposePostProcessing();
+      }
+      return;
+    }
+
+    // WebGL2 EffectComposer path: gated on EXT_color_buffer_float || EXT_color_buffer_half_float
+    if (!this.glHalfFloatSupported) {
+      if (this.postFxActive || this.glComposer) {
+        this.disposePostProcessing();
+      }
+      return;
+    }
+
+    const glRenderer = this.renderer as THREE.WebGLRenderer;
+    const maxSamples = glRenderer.capabilities.maxSamples || 0;
+    const samples = Math.min(this.preset.msaaSamples, maxSamples);
+
+    if (this.glComposer && this.glRenderPass && this.glBloomPass) {
+      if (this.postFxSamples !== samples) {
+        this.disposePostProcessing();
+      } else {
+        if (this.glRenderPass.camera !== camera) {
+          this.glRenderPass.camera = camera;
+        }
+        this.glBloomPass.threshold = this.preset.bloomThreshold;
+        this.glBloomPass.strength = this.preset.bloomStrength;
+        this.glBloomPass.radius = this.preset.bloomRadius;
+        this.postFxActive = true;
+        return;
+      }
+    }
+
+    try {
+      const w = Math.max(1, this.lastCanvasWidth || this.container.clientWidth || window.innerWidth);
+      const h = Math.max(1, this.lastCanvasHeight || this.container.clientHeight || window.innerHeight);
+      const dpr = glRenderer.getPixelRatio();
+
+      // Pass logical (w, h) so EffectComposer stores logical _width/_height and scales cleanly once in setSize()
+      const rt = new THREE.WebGLRenderTarget(w, h, {
+        type: THREE.HalfFloatType,
+        samples
+      });
+      const composer = new EffectComposer(glRenderer, rt);
+      const renderPass = new RenderPass(this.scene, camera);
+      this._bloomRes.set(w, h);
+      const bloomPass = new UnrealBloomPass(
+        this._bloomRes,
+        this.preset.bloomStrength,
+        this.preset.bloomRadius,
+        this.preset.bloomThreshold
+      );
+      const outputPass = new OutputPass();
+      composer.addPass(renderPass);
+      composer.addPass(bloomPass);
+      composer.addPass(outputPass);
+      composer.setSize(w, h);
+
+      this.glComposer = composer;
+      this.glRenderPass = renderPass;
+      this.glBloomPass = bloomPass;
+      this.glOutputPass = outputPass;
+      this.lastComposerW = w;
+      this.lastComposerH = h;
+      this.lastComposerDpr = dpr;
+      this.postFxSamples = samples;
+      this.postFxActive = true;
+    } catch (err) {
+      console.warn('[RendererManager] WebGL2 EffectComposer bloom setup failed, using direct render:', err);
+      this.disposePostProcessing();
+    }
+  }
+
+  public getGpuInfo(): GpuDetectionInfo {
+    return this.gpuInfo;
+  }
+
+  public setActiveFarPlane(farPlaneM: number): void {
+    if (Number.isFinite(farPlaneM) && farPlaneM > 0) {
+      this.activeFarPlane = farPlaneM;
+    }
+  }
+
+  public setPreset(id?: ThermalPresetId | string, options?: SetPresetOptions): void {
     const prevFpsCap = this.preset?.fpsCap;
-    const uhdPreset = getThermalPreset(id);
-    this.preset =
-      prevFpsCap === 45 || prevFpsCap === 60
-        ? { ...uhdPreset, shadowsEnabled: true, fpsCap: prevFpsCap, targetFps: prevFpsCap }
-        : { ...uhdPreset, shadowsEnabled: true };
+    const prevShadowSize = this.sunLight.shadow.mapSize.x;
+    const nextPreset = getThermalPreset(id, this.isMobileDevice);
+    const keepPrevFps = options?.preserveFpsCap === true || options?.resetFpsToTierDefault === false;
+    const resolvedFps =
+      keepPrevFps && prevFpsCap !== undefined
+        ? normalizeFpsCap(prevFpsCap, this.isMobileDevice)
+        : nextPreset.fpsCap;
+
+    this.preset = {
+      ...nextPreset,
+      shadowsEnabled: true,
+      fpsCap: resolvedFps,
+      targetFps: resolvedFps
+    };
+
+    if (options?.persist === true) {
+      saveQualityTierPreference(this.preset.id);
+    }
+
     this.dynamicScale = 1.0;
     this.dynScaleTimer = 0;
+    this.frameCreditMs = 0;
+    this.vsyncTickCount = 0;
     this.applyPixelRatio();
 
-    // Always-on UHD shadows (never disabled by any preset!) while preserving mobile static shadow caching
+    // Grounded shadows remain active across ALL 4 tiers; apply per-tier static shadow cache & frustum scaling
     this.sunLight.castShadow = true;
     if (this.renderer) {
       this.renderer.shadowMap.enabled = true;
-      const sm = this.renderer.shadowMap as { autoUpdate?: boolean; needsUpdate?: boolean };
-      if (typeof sm.autoUpdate === 'boolean') {
-        sm.autoUpdate = !(this.isMobileDevice && !this.isWebGPURenderer);
-      }
-      if (typeof sm.needsUpdate === 'boolean') {
-        sm.needsUpdate = true;
-      }
     }
+    this.syncStaticShadowCacheMode();
     this.lastShadowTargetX = Number.NaN;
     this.lastShadowTargetZ = Number.NaN;
 
     const shadowSize = this.resolveShadowMapSize(this.preset);
     this.sunLight.shadow.mapSize.set(shadowSize, shadowSize);
-    const d = this.resolveShadowDistance(this.preset);
-    this.sunLight.shadow.camera.left = -d;
-    this.sunLight.shadow.camera.right = d;
-    this.sunLight.shadow.camera.top = d;
-    this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.camera.updateProjectionMatrix();
-    if (this.sunLight.shadow.map) {
+    this.applyShadowFrustum(this.preset);
+    // WebGL2 WebGLShadowMap recreates `shadow.map` cleanly when nulled; Three.js r187 WebGPU ShadowNode owns
+    // `shadowMap` and resizes it in-place in `renderShadow()`, so nulling `shadow.map` on WebGPU detaches it.
+    if (!this.isWebGPURenderer && this.sunLight.shadow.map && prevShadowSize !== shadowSize) {
       this.sunLight.shadow.map.dispose();
       this.sunLight.shadow.map = null;
+    } else if (this.isWebGPURenderer && prevShadowSize !== shadowSize) {
+      this.sunLight.shadow.needsUpdate = true;
+    }
+    if (this._hasLastSunTargetPos) {
+      this.updateSunTarget(this._lastSunTargetPos);
+    }
+
+    this.applyLightingRig();
+    this.applyFogAndExposure();
+
+    if (!this.shouldEnablePostFx()) {
+      this.disposePostProcessing();
+    } else if (this.lastActiveCamera) {
+      this.syncPostProcessingForCamera(this.lastActiveCamera);
+      this.syncComposerSize();
     }
 
     this.onPresetChange?.(this.preset);
   }
 
   /**
-   * Marks static-cached mobile architectural shadows dirty so arena mounts, preset switches,
-   * or destructible collapses trigger a clean 1-frame shadow rebake on the next render.
+   * Marks static-cached architectural shadows dirty (mobile & desktop Low tier) so arena mounts,
+   * preset switches, or destructible collapses trigger a clean 1-frame shadow rebake on the next render.
    */
   public markShadowDirty(): void {
     this.lastShadowTargetX = Number.NaN;
     this.lastShadowTargetZ = Number.NaN;
     if (this.renderer && this.preset.shadowsEnabled) {
-      const sm = this.renderer.shadowMap as { needsUpdate?: boolean };
-      if (typeof sm.needsUpdate === 'boolean') {
-        sm.needsUpdate = true;
+      this.sunLight.shadow.needsUpdate = true;
+      if (!this.isWebGPURenderer) {
+        const sm = this.renderer.shadowMap as { needsUpdate?: boolean };
+        if (typeof sm.needsUpdate === 'boolean') {
+          sm.needsUpdate = true;
+        }
       }
     }
   }
 
   /**
    * Returns true if the next `render()` call will execute a shadow map pass
-   * (always true on desktop when shadows enabled; true on mobile WebGL2 ONLY on static shadow rebake frames).
+   * (always true on live shadow tiers; true on static-cached tiers ONLY on rebake frames).
    */
   public isShadowUpdatePending(): boolean {
     if (!this.renderer || !this.preset.shadowsEnabled || !this.sunLight.castShadow) {
       return false;
     }
     if (this.isWebGPURenderer) {
-      return true;
+      return Boolean(this.sunLight.shadow.autoUpdate || this.sunLight.shadow.needsUpdate);
     }
     const sm = this.renderer.shadowMap as { enabled?: boolean; autoUpdate?: boolean; needsUpdate?: boolean };
     return Boolean(sm.enabled && (sm.autoUpdate || sm.needsUpdate));
   }
 
-  public setFpsCap(fps: number): void {
-    this.preset = { ...this.preset, fpsCap: fps, targetFps: fps };
+  public setFpsCap(fps: FpsCapOption | number): void {
+    const normalized = normalizeFpsCap(fps, this.isMobileDevice);
+    this.preset = { ...this.preset, fpsCap: normalized, targetFps: normalized };
     this.frameCreditMs = 0;
     this.vsyncTickCount = 0;
   }
@@ -594,6 +1259,7 @@ export class RendererManager {
     this.lastCanvasWidth = w;
     this.lastCanvasHeight = h;
     this.renderer.setSize(w, h, false);
+    this.syncComposerSize();
     return true;
   }
 
@@ -630,6 +1296,10 @@ export class RendererManager {
   }
 
   public updateSunTarget(playerPos: THREE.Vector3): void {
+    if (playerPos !== this._lastSunTargetPos && playerPos !== this.sunLight.target.position) {
+      this._lastSunTargetPos.copy(playerPos);
+      this._hasLastSunTargetPos = true;
+    }
     if (!this.sunLight.castShadow) {
       this.sunLight.target.position.set(playerPos.x, 0, playerPos.z);
       this.sunLight.position.set(
@@ -637,28 +1307,36 @@ export class RendererManager {
         this._sunOffset.y,
         playerPos.z + this._sunOffset.z
       );
+      this.bounceFill.position.set(
+        playerPos.x + this._rimOffset.x,
+        this._rimOffset.y,
+        playerPos.z + this._rimOffset.z
+      );
       this.sunLight.target.updateMatrixWorld();
       return;
     }
 
     const px = playerPos.x;
+    const py = this.showcaseShadowMode ? playerPos.y + 0.9 : 0;
     const pz = playerPos.z;
 
-    // On mobile WebGL2, architectural shadows are static-cached: only shift & rebake the shadow frustum
-    // on initial mount / markShadowDirty() or once the player travels > 12.5m from the last baked center
-    // (36m shadow frustum keeps >23m crisp coverage around the player while eliminating 1s sprint rebake hitches!).
-    const mobileStaticShadows = this.isMobileDevice && !this.isWebGPURenderer && Boolean(this.renderer);
-    if (mobileStaticShadows) {
+    // Static-cached architectural shadows (mobile & desktop Low tier): only shift & rebake the shadow frustum
+    // on initial mount / markShadowDirty() or once the player travels > shadowRebakeMoveDistM from last baked center.
+    if (this.isStaticShadowCacheActive() && Boolean(this.renderer)) {
       const dx = px - this.lastShadowTargetX;
       const dz = pz - this.lastShadowTargetZ;
-      if (Number.isFinite(dx) && dx * dx + dz * dz <= 156.25) {
+      const rebakeDist = Math.max(4, this.preset.shadowRebakeMoveDistM || 12.5);
+      if (Number.isFinite(dx) && dx * dx + dz * dz <= rebakeDist * rebakeDist) {
         return;
       }
       this.lastShadowTargetX = px;
       this.lastShadowTargetZ = pz;
-      const sm = this.renderer.shadowMap as { needsUpdate?: boolean };
-      if (typeof sm.needsUpdate === 'boolean') {
-        sm.needsUpdate = true;
+      this.sunLight.shadow.needsUpdate = true;
+      if (!this.isWebGPURenderer) {
+        const sm = this.renderer.shadowMap as { needsUpdate?: boolean };
+        if (typeof sm.needsUpdate === 'boolean') {
+          sm.needsUpdate = true;
+        }
       }
     }
 
@@ -667,9 +1345,9 @@ export class RendererManager {
     const shadowMapSize = Math.max(1, this.sunLight.shadow.mapSize.x);
     const texelSize = (shadowFrustumHalf * 2) / shadowMapSize;
 
-    const u = px * this._lightRight.x + pz * this._lightRight.z;
-    const v = px * this._lightUp.x + pz * this._lightUp.z;
-    const w = px * this._lightFwd.x + pz * this._lightFwd.z;
+    const u = px * this._lightRight.x + py * this._lightRight.y + pz * this._lightRight.z;
+    const v = px * this._lightUp.x + py * this._lightUp.y + pz * this._lightUp.z;
+    const w = px * this._lightFwd.x + py * this._lightFwd.y + pz * this._lightFwd.z;
 
     const snappedU = Math.round(u / texelSize) * texelSize;
     const snappedV = Math.round(v / texelSize) * texelSize;
@@ -680,14 +1358,15 @@ export class RendererManager {
 
     this.sunLight.target.position.set(tx, ty, tz);
     this.sunLight.position.set(tx + this._sunOffset.x, ty + this._sunOffset.y, tz + this._sunOffset.z);
+    this.bounceFill.position.set(tx + this._rimOffset.x, ty + this._rimOffset.y, tz + this._rimOffset.z);
     this.sunLight.target.updateMatrixWorld();
   }
 
   /**
-   * Display-refresh-aware vsync frame pacer (honors 45/60 FPS thermal caps cleanly across 60Hz, 90Hz, 120Hz, 144Hz!).
-   * - 60Hz display + 60 FPS cap: 0 dropped frames (pass-through).
+   * Display-refresh-aware vsync frame pacer (honors 45/60/120/240 FPS caps cleanly across 60Hz, 90Hz, 120Hz, 144Hz, 240Hz!).
+   * - Native display at or slower than cap (e.g. 60Hz with 60/120/240 cap): 0 dropped frames (pass-through).
    * - 120Hz/144Hz display + 60 FPS cap: exact integer divisor (2) with zero cadence jitter.
-   * - 90Hz display + 60 FPS cap OR 45 FPS cap: fractional phase accumulator -> accurate thermal throttling.
+   * - 90Hz display + 60 FPS cap OR 60Hz + 45 FPS cap: fractional phase accumulator -> accurate throttling.
    */
   public shouldRenderFrame(nowMs: number): boolean {
     if (this.lastRafMs <= 0 || nowMs <= this.lastRafMs) {
@@ -711,7 +1390,7 @@ export class RendererManager {
     const cap = Math.max(24, this.preset.fpsCap);
     const targetInterval = 1000 / cap;
 
-    // Native refresh is already at or slower than cap (e.g. 60Hz panel with 60 FPS cap -> pass through)
+    // Native refresh is already at or slower than cap (e.g. 60Hz panel with 60/120/240 cap -> pass through)
     if (this.rawRafIntervalMs >= targetInterval - 1.6) {
       return true;
     }
@@ -739,6 +1418,9 @@ export class RendererManager {
   public setFastRecActive(enabled: boolean): void {
     if (this.fastRecActive === enabled) return;
     this.fastRecActive = enabled;
+    if (enabled) {
+      this.disposePostProcessing();
+    }
     this.applyPixelRatio();
   }
 
@@ -747,6 +1429,11 @@ export class RendererManager {
   }
 
   public render(camera: THREE.Camera, frameDeltaMs: number, frameWorkMs?: number): void {
+    this.lastActiveCamera = camera;
+    if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) {
+      this.activeFarPlane = (camera as THREE.PerspectiveCamera).far;
+    }
+
     // Evaluate dynamic resolution scaling BEFORE rendering so setPixelRatio()->setSize() reallocation
     // is immediately repainted in this exact frame (never wiping a finished frame to black with preserveDrawingBuffer: false).
     this.dynScaleTimer += frameDeltaMs;
@@ -774,11 +1461,20 @@ export class RendererManager {
       }
     }
 
+    // Sync restrained HDR post-processing (zero allocations on steady frames; disabled on Low/Medium/Mobile/fastRec)
+    this.syncPostProcessingForCamera(camera);
+
     const renderStartMs = performance.now();
     if (this.renderer.info && typeof this.renderer.info.reset === 'function') {
       this.renderer.info.reset();
     }
-    this.renderer.render(this.scene, camera);
+    if (this.postFxActive && this.renderPipeline) {
+      this.renderPipeline.render();
+    } else if (this.postFxActive && this.glComposer) {
+      this.glComposer.render();
+    } else {
+      this.renderer.render(this.scene, camera);
+    }
     const renderDurMs = performance.now() - renderStartMs;
     const renderInfo = this.renderer.info.render as unknown as { drawCalls?: number; calls: number; triangles: number };
     const dc = this.isWebGPURenderer ? (renderInfo.drawCalls ?? 0) : renderInfo.calls;
@@ -814,11 +1510,64 @@ export class RendererManager {
     const targetDpr = this.fastRecActive ? 0.9 : Math.max(minEffectiveDpr, base * this.dynamicScale);
     if (Math.abs(targetDpr - this.renderer.getPixelRatio()) > 0.005) {
       this.renderer.setPixelRatio(targetDpr);
+      this.syncComposerSize();
     }
   }
 
   public getDrawCalls(): number {
     return this.lastDrawCalls;
+  }
+
+  public getMaxAnisotropy(): number {
+    const cap = this.isMobileDevice ? Math.min(2, this.preset.maxAnisotropy) : this.preset.maxAnisotropy;
+    return Math.max(1, Math.min(this.hwMaxAnisotropy, cap));
+  }
+
+  public getDiagnostics(): RendererDiagnostics {
+    const cam = this.sunLight.shadow.camera;
+    const effectiveDpr = Math.round(this.renderer.getPixelRatio() * 100) * 0.01;
+    const shadowHalf = Math.round((cam.right - cam.left) * 0.5 * 100) * 0.01;
+    const fogDensity =
+      this.scene.fog instanceof THREE.FogExp2
+        ? Math.round(this.scene.fog.density * 100000) * 0.00001
+        : this.nightMode
+          ? this.preset.fogDensityNight
+          : this.preset.fogDensityDay;
+    return {
+      backend: this.backendName,
+      antialias: this.activeAntialias || (this.postFxActive && this.postFxSamples > 0),
+      dpr: effectiveDpr,
+      effectiveDpr,
+      dynamicScale: Math.round(this.dynamicScale * 100) * 0.01,
+      presetId: this.preset.id,
+      fpsCap: this.preset.fpsCap,
+      shadowMapSize: this.sunLight.shadow.mapSize.x,
+      shadowDistance: shadowHalf,
+      shadowFrustumHalfM: shadowHalf,
+      staticShadowCache: this.isStaticShadowCacheActive(),
+      postFxEnabled: this.postFxActive,
+      bloomEnabled: this.postFxActive,
+      bloomThreshold: this.preset.bloomThreshold,
+      bloomStrength: this.postFxActive ? this.preset.bloomStrength : 0,
+      hdriTier: this.preset.hdriTier,
+      activeHdri: this.currentEnvUrl,
+      farPlane: Math.round(this.activeFarPlane),
+      skylineRadius: Math.round(this.atmosphere.lastWorldRadius),
+      fogDensity,
+      pointLightBudget: this.preset.maxDynamicPointLights,
+      maxAnisotropy: this.getMaxAnisotropy(),
+      wetClearcoatScale: this.preset.wetClearcoatScale,
+      isSoftwareRasterizer: this.isSoftwareRasterizer,
+      gpuRenderer: this.gpuInfo.rendererString,
+      msaaSamples: this.preset.msaaSamples,
+      maxDrawCallsBudget: this.preset.maxDrawCallsBudget,
+      drawCalls: this.lastDrawCalls,
+      triangles: this.lastTriangles,
+      shadowRadius: this.sunLight.shadow.radius,
+      shadowBias: this.sunLight.shadow.bias,
+      shadowNormalBias: this.sunLight.shadow.normalBias,
+      showcaseMode: this.showcaseShadowMode
+    };
   }
 
   public getStats(): RendererStats {
@@ -831,9 +1580,12 @@ export class RendererManager {
     s.backend = this.backendName;
     s.effectiveDpr = Math.round(this.renderer.getPixelRatio() * 100) * 0.01;
     s.presetId = this.preset.id;
+    s.fpsCap = this.preset.fpsCap;
     s.dynamicScale = Math.round(this.dynamicScale * 100) * 0.01;
     s.shadowsEnabled = true;
     s.isMobileDevice = this.isMobileDevice;
+    s.postFxActive = this.postFxActive;
+    s.maxDrawCallsBudget = this.preset.maxDrawCallsBudget;
     return s;
   }
 
@@ -842,7 +1594,9 @@ export class RendererManager {
     this.disposed = true;
     this.envLoadSeq++;
     this.onPresetChange = undefined;
+    this.lastActiveCamera = null;
 
+    this.disposePostProcessing();
     this.disposeFastRecMaterials(true);
     this.disposeEnvironmentTextures();
     if (this.pmremGenerator) {

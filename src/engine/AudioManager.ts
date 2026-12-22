@@ -2507,33 +2507,51 @@ export class AudioManager {
     chime.stop(now + 0.35);
   }
 
-  public playChopperPulse(sourcePos?: THREE.Vector3): void {
+  public playChopperPulse(sourcePos?: THREE.Vector3, maxDistM = 28): void {
     this.logEvent({ kind: 'chopper' });
     if (!this.canPlayWorldAudio() || !this.ctx || !this.noiseBuffer) return;
-    if (!this.computeSpatial(sourcePos, 28)) return;
+    if (!this.computeSpatial(sourcePos, maxDistM)) return;
     const dest = this.getOutputDestination();
     if (!dest) return;
     const now = this.ctx.currentTime;
+    const sGain = this._spatialGain;
+
+    // Layer 1: heavy UH-60 blade-slap air chop (bandpass noise burst)
     const n = this.ctx.createBufferSource();
     n.buffer = this.noiseBuffer;
     const f = this.ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = 92;
-    f.Q.value = 1.1;
+    f.type = 'bandpass';
+    f.frequency.setValueAtTime(145, now);
+    f.frequency.exponentialRampToValueAtTime(78, now + 0.14);
+    f.Q.value = 1.05;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(Math.max(0.002, 0.12 * this._spatialGain), now + 0.045);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    g.gain.linearRampToValueAtTime(Math.max(0.002, 0.14 * sGain), now + 0.032);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
     n.connect(f);
     f.connect(g);
     g.connect(dest);
     n.start(now);
-    n.stop(now + 0.15);
+    n.stop(now + 0.17);
+
+    // Layer 2: physical low-end rotor chest thump (64 -> 36 Hz)
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(64, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.11);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(0.001, now);
+    og.gain.linearRampToValueAtTime(Math.max(0.001, 0.085 * sGain), now + 0.018);
+    og.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+    osc.connect(og);
+    og.connect(dest);
+    osc.start(now);
+    osc.stop(now + 0.14);
   }
 
   /** Spatial helicopter rotor thump alias for `playChopperPulse`. */
-  public playChopper(sourcePos?: THREE.Vector3): void {
-    this.playChopperPulse(sourcePos);
+  public playChopper(sourcePos?: THREE.Vector3, maxDistM = 28): void {
+    this.playChopperPulse(sourcePos, maxDistM);
   }
 
   /**

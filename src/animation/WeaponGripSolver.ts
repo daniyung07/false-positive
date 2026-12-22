@@ -65,8 +65,10 @@ export interface FingerChainRig {
   bind1: THREE.Quaternion;
   bind2: THREE.Quaternion;
   bind3: THREE.Quaternion;
-  /** Thumb1 bind quaternion with Euler XYZ Z-abduction stripped (equals bind1 on non-thumb chains). */
+  /** Abduction- & rest-pre-curl-normalized bind quaternions (Thumb1 strips Z only; non-thumb phalanges & Thumb2/3 strip rest X pre-curl). */
   neutral1: THREE.Quaternion;
+  neutral2: THREE.Quaternion;
+  neutral3: THREE.Quaternion;
   /** Pre-aim snapshot quaternions restored by `restorePreAimPose()` for 100% idempotency (zero drift). */
   pre1: THREE.Quaternion;
   pre2: THREE.Quaternion;
@@ -98,20 +100,28 @@ export interface ActorWeaponRig {
   isBulkyArmor: boolean;
 }
 
-type FingerPresetId =
+export type FingerPresetId =
   | 'rifle_main_right'
   | 'pistol_main_right'
   | 'foregrip_cclamp_left'
   | 'forend_cup_left'
   | 'pistol_thumbs_fwd_left'
+  | 'pistol_mag_pinch_left'
+  | 'mag_grip_left'
+  | 'shell_pinch_left'
+  | 'bolt_rack_hook_left'
+  | 'vault_palm_flat_left'
+  | 'injector_grip_right'
   | 'bow_riser_left'
   | 'bow_string_draw_right'
   | 'bow_ready_right'
+  | 'bow_release_right'
   | 'crowbar_fist_right'
+  | 'grenade_hold_right'
   | 'relaxed_open_left'
   | 'relaxed_open_right';
 
-interface FingerAnglesDeg {
+export interface FingerAnglesDeg {
   /** [proximal X, intermediate X, distal X] curl inward (+deg curls into palm +Z_hand). */
   index: readonly [number, number, number];
   middle: readonly [number, number, number];
@@ -167,14 +177,14 @@ const DEG2RAD = Math.PI / 180;
 
 /**
  * Anatomical 15-bone per-hand finger curl presets calibrated directly from our 6 Nano Banana 3-panel
- * rigging sheets and verified universal Mixamo local bone axes across all 6 hero GLBs:
+ * rigging sheets and verified universal Mixamo local bone axes across all 6 hero GLBs + `fpp_hands_master.glb`:
  *  - Index/Middle/Ring/Pinky local +X rotates fingers INWARD into palm (+Z_hand) on BOTH hands.
  *  - Thumb1 local +X curls thumb inward; +Z (Right) / -Z (Left) opposes thumb across palm.
  */
-const FINGER_PRESETS: Record<FingerPresetId, FingerAnglesDeg> = {
-  // Marcus (M4A1), Elena/Jax (Benelli M4), Talia (MP5A3): natural poised trigger-frame index + tight 3-finger pistol-grip wrap
+export const FINGER_PRESETS: Record<FingerPresetId, FingerAnglesDeg> = {
+  // Marcus (M4A1), Elena/Jax (Benelli M4), Talia (MP5A3): poised index outside guard + tight 3-finger pistol-grip wrap
   rifle_main_right: {
-    index: [28, 44, 22],
+    index: [24, 38, 20],
     middle: [64, 82, 54],
     ring: [68, 84, 56],
     pinky: [70, 82, 54],
@@ -182,27 +192,27 @@ const FINGER_PRESETS: Record<FingerPresetId, FingerAnglesDeg> = {
     thumb2X: 16,
     thumb3X: 10
   },
-  // Clara (9mm Tactical Pistol): high-tang master grip, natural poised index along frame/trigger shoe, high forward thumb
+  // Clara (9mm Tactical Pistol) / Glock17: high-tang grip, poised index outside guard, flatter thumb along slide stop
   pistol_main_right: {
-    index: [28, 44, 22],
+    index: [24, 38, 20],
     middle: [68, 84, 56],
     ring: [72, 86, 56],
     pinky: [74, 84, 54],
-    thumb1: [10, -16, 20],
+    thumb1: [8, -10, 14],
     thumb2X: 8,
     thumb3X: 4
   },
-  // MP5A3 front vertical foregrip wrap + high forward thumb
+  // MP5A3 front vertical foregrip wrap + wrapped thumb
   foregrip_cclamp_left: {
     index: [56, 70, 46],
     middle: [62, 76, 50],
     ring: [64, 76, 50],
     pinky: [62, 72, 46],
-    thumb1: [12, 14, -18],
-    thumb2X: 12,
-    thumb3X: 6
+    thumb1: [24, 18, -30],
+    thumb2X: 16,
+    thumb3X: 8
   },
-  // Marcus (M4A1 ribbed handguard), Elena/Jax (Benelli M4 ribbed forend), Vector/Remington: flat palm cup underneath, 4 fingers curling vertically up right flank
+  // Marcus (M4A1 ribbed handguard), Elena/Jax (Benelli M4 ribbed forend), Vector/Remington: flat palm cup underneath
   forend_cup_left: {
     index: [48, 60, 40],
     middle: [52, 64, 42],
@@ -212,27 +222,87 @@ const FINGER_PRESETS: Record<FingerPresetId, FingerAnglesDeg> = {
     thumb2X: 10,
     thumb3X: 6
   },
-  // Clara (9mm Tactical Pistol auxiliary support hand): thumbs-forward left wrap over right knuckles beneath trigger guard
+  // Clara (9mm Tactical Pistol support hand): thumbs-forward wrap over right knuckles, flush thumb along dust cover
   pistol_thumbs_fwd_left: {
     index: [62, 76, 50],
     middle: [66, 80, 54],
     ring: [68, 80, 54],
     pinky: [66, 76, 50],
-    thumb1: [14, 16, -24],
+    thumb1: [6, 6, -10],
+    thumb2X: 8,
+    thumb3X: 4
+  },
+  // Pistol magazine baseplate pinch-wrap during reload (eliminates straight index finger & floating gap)
+  pistol_mag_pinch_left: {
+    index: [64, 78, 52],
+    middle: [68, 82, 56],
+    ring: [72, 82, 54],
+    pinky: [72, 80, 52],
+    thumb1: [22, 12, -28],
+    thumb2X: 22,
+    thumb3X: 14
+  },
+  // Rifle/SMG curved magazine body wrap during reload
+  mag_grip_left: {
+    index: [58, 72, 48],
+    middle: [64, 78, 52],
+    ring: [66, 78, 50],
+    pinky: [64, 74, 48],
+    thumb1: [18, 14, -24],
     thumb2X: 18,
+    thumb3X: 10
+  },
+  // Benelli M4 12ga red hull pinch load (thumb + index + middle pinching shell)
+  shell_pinch_left: {
+    index: [48, 64, 42],
+    middle: [52, 68, 46],
+    ring: [64, 76, 50],
+    pinky: [68, 78, 52],
+    thumb1: [20, 16, -26],
+    thumb2X: 20,
     thumb3X: 12
   },
-  // Leo (Compound Bow main left hand): THUMB UP (+Y), relaxed 4-finger wrap around CNC riser front clear of arrow rest
+  // Palm-down 2-finger charging handle hook / HK slap rack (clear of top rail)
+  bolt_rack_hook_left: {
+    index: [52, 72, 46],
+    middle: [56, 74, 48],
+    ring: [42, 56, 34],
+    pinky: [34, 44, 26],
+    thumb1: [16, 12, -18],
+    thumb2X: 14,
+    thumb3X: 8
+  },
+  // Weight-bearing flat splayed palm brace for Pose 07 barrier vaults
+  vault_palm_flat_left: {
+    index: [4, 4, 2],
+    middle: [2, 4, 2],
+    ring: [4, 6, 2],
+    pinky: [6, 8, 4],
+    thumb1: [2, 22, 8],
+    thumb2X: 4,
+    thumb3X: 2
+  },
+  // Trauma auto-injector grip (4 fingers wrapped snugly around barrel inside palm; thumb squarely atop orange plunger cap!)
+  injector_grip_right: {
+    index: [68, 84, 54],
+    middle: [74, 88, 56],
+    ring: [76, 88, 56],
+    pinky: [74, 84, 54],
+    thumb1: [-4, 4, -22],
+    thumb2X: 20,
+    thumb3X: 12
+  },
+  // Leo (Compound Bow main left hand): THUMB outward-away from arrow shaft, 4-finger wrap around CNC riser front
   bow_riser_left: {
-    index: [46, 60, 38],
+    index: [36, 52, 32],
     middle: [52, 64, 42],
     ring: [54, 66, 42],
     pinky: [52, 62, 40],
-    thumb1: [6, 8, -10],
-    thumb2X: 10,
-    thumb3X: 6
+    thumb1: [4, 18, -6],
+    thumb2X: 8,
+    thumb3X: 4
   },
-  // Leo (Compound Bow right draw hand at jawline): crisp 3-finger Mediterranean archery string hook + tucked pinky/thumb
+  // Leo (Compound Bow right draw hand at cheek/jawline): 3-finger Mediterranean archery hook + tucked pinky/thumb
   bow_string_draw_right: {
     index: [44, 78, 58],
     middle: [46, 80, 60],
@@ -252,33 +322,53 @@ const FINGER_PRESETS: Record<FingerPresetId, FingerAnglesDeg> = {
     thumb2X: 16,
     thumb3X: 8
   },
-  // Clara (Barbed-Wire Crowbar): tight closed melee fist
+  // Leo (Compound Bow post-launch string release uncurl)
+  bow_release_right: {
+    index: [10, 14, 8],
+    middle: [12, 16, 10],
+    ring: [14, 18, 12],
+    pinky: [42, 50, 32],
+    thumb1: [14, -8, 18],
+    thumb2X: 12,
+    thumb3X: 8
+  },
+  // Clara (Barbed-Wire Crowbar / Knife): tight closed torque-lock melee fist
   crowbar_fist_right: {
     index: [72, 86, 58],
     middle: [76, 88, 60],
     ring: [78, 86, 58],
     pinky: [76, 84, 56],
-    thumb1: [26, -14, 40],
+    thumb1: [28, -16, 44],
     thumb2X: 30,
     thumb3X: 16
   },
-  // Natural relaxed athletic off-hand when holding 1-handed melee weapon or stowed sprint (Left thumb -Z inward)
+  // Spherical frag/smoke grenade hold before pin release (open cradle exposing body, band, spoon & pin)
+  grenade_hold_right: {
+    index: [46, 56, 32],
+    middle: [48, 60, 34],
+    ring: [50, 62, 36],
+    pinky: [48, 58, 34],
+    thumb1: [16, -12, 24],
+    thumb2X: 14,
+    thumb3X: 8
+  },
+  // Natural relaxed athletic cascade off-hand (Left thumb -Z inward)
   relaxed_open_left: {
-    index: [22, 26, 16],
-    middle: [26, 30, 18],
-    ring: [30, 34, 20],
-    pinky: [34, 38, 22],
-    thumb1: [10, 8, -10],
+    index: [16, 20, 12],
+    middle: [22, 28, 16],
+    ring: [28, 34, 20],
+    pinky: [34, 40, 24],
+    thumb1: [8, 12, -6],
     thumb2X: 10,
     thumb3X: 6
   },
-  // Natural relaxed athletic right hand when weapon is stowed/holstered (Right thumb +Z inward)
+  // Natural relaxed athletic right hand when weapon is stowed/holstered or post grenade release (Right thumb +Z inward)
   relaxed_open_right: {
-    index: [22, 26, 16],
-    middle: [26, 30, 18],
-    ring: [30, 34, 20],
-    pinky: [34, 38, 22],
-    thumb1: [10, -8, 10],
+    index: [16, 20, 12],
+    middle: [22, 28, 16],
+    ring: [28, 34, 20],
+    pinky: [34, 40, 24],
+    thumb1: [8, -12, 6],
     thumb2X: 10,
     thumb3X: 6
   }
@@ -367,8 +457,8 @@ const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
     },
     auxHand: {
       // Left palm wraps cleanly around the MP5A3 front vertical foregrip (0.72x scaled GLB)
-      palmFwd: [-0.52, -0.18, 0.835],
-      palmOut: [-0.84, 0.16, -0.518],
+      palmFwd: [-0.30, -0.14, 0.94],
+      palmOut: [-0.95, 0.05, -0.30],
       palmFwdRatio: 0.54,
       palmThickness: 0.020
     },
@@ -526,7 +616,7 @@ const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
   },
   weapon_barbed_crowbar: {
     mode: 'melee_1h',
-    mainGripLocal: [0.0, 0.038, 0.160],
+    mainGripLocal: [0.0, 0.037, 0.440],
     buttpadLocalZ: 0.0,
     buttpadLocalY: 0.0,
     auxGripLocal: [0.0, 0.0, 0.0],
@@ -555,24 +645,32 @@ const WEAPON_GRIP_SPECS: Record<string, WeaponGripSpec> = {
   }
 };
 
-interface WeaponReloadAnchor {
-  /** Local palm target on upper-mid Magazine body (or shotgun bottom loading port) in weapon space (meters). */
+export interface WeaponReloadAnchor {
+  /** Local palm target on Magazine body (or shotgun bottom loading port) in weapon space (meters). */
   magBaseLocal: readonly [number, number, number];
   /** Local Bolt / Slide / charging-handle target in weapon space (meters). */
   boltLocal: readonly [number, number, number];
+  /** Shared mag-drop travel offsets in weapon local space (meters), synced 1:1 with AssetLoader.ts tppMag animation. */
+  dropY: number;
+  dropZ: number;
+  /** True when left hand racks a top/left-side charging handle palm-down instead of crossing right over receiver. */
+  boltPalmDown: boolean;
   /** True for detachable-magazine firearms animating `Magazine` mesh; false for tube-fed shotguns. */
   hasMag: boolean;
 }
 
-/** Exact magazine & bolt/slide local anchors measured directly from `public/assets/models/weapons/*.glb`. */
-const WEAPON_RELOAD_ANCHORS: Record<string, WeaponReloadAnchor> = {
-  weapon_m4a1: { magBaseLocal: [0.0, -0.030, 0.094], boltLocal: [-0.024, 0.066, 0.042], hasMag: true },
-  weapon_benelli_m4: { magBaseLocal: [0.0, -0.032, 0.055], boltLocal: [-0.024, 0.025, 0.080], hasMag: false },
-  weapon_mp5a3: { magBaseLocal: [0.0, -0.030, -0.118], boltLocal: [-0.022, 0.072, -0.035], hasMag: true },
-  weapon_vector_45: { magBaseLocal: [0.0, -0.025, 0.039], boltLocal: [-0.022, 0.045, 0.035], hasMag: true },
-  weapon_remington_700: { magBaseLocal: [0.0, -0.020, 0.048], boltLocal: [-0.029, 0.045, -0.005], hasMag: true },
-  weapon_tactical_pistol: { magBaseLocal: [0.0, -0.040, -0.016], boltLocal: [0.0, 0.046, 0.060], hasMag: true },
-  weapon_glock17_sup: { magBaseLocal: [0.0, -0.075, -0.016], boltLocal: [-0.014, 0.032, 0.040], hasMag: true }
+/**
+ * Magazine & rail-clear charging-handle/bolt/slide targets derived from `public/assets/models/weapons/*.glb`
+ * bounding boxes and receiver cross-sections (offset clear of top rails & side flanks to prevent hand interpenetration).
+ */
+export const WEAPON_RELOAD_ANCHORS: Record<string, WeaponReloadAnchor> = {
+  weapon_m4a1: { magBaseLocal: [0.0, -0.095, 0.094], boltLocal: [0.024, 0.114, -0.122], dropY: -0.24, dropZ: 0.02, boltPalmDown: true, hasMag: true },
+  weapon_benelli_m4: { magBaseLocal: [0.0, -0.042, 0.055], boltLocal: [-0.036, 0.032, 0.080], dropY: -0.24, dropZ: 0.02, boltPalmDown: false, hasMag: false },
+  weapon_mp5a3: { magBaseLocal: [0.0, -0.095, -0.112], boltLocal: [0.036, 0.078, -0.030], dropY: -0.24, dropZ: 0.02, boltPalmDown: true, hasMag: true },
+  weapon_vector_45: { magBaseLocal: [0.0, -0.058, 0.045], boltLocal: [0.038, 0.054, 0.035], dropY: -0.24, dropZ: 0.02, boltPalmDown: true, hasMag: true },
+  weapon_remington_700: { magBaseLocal: [0.0, -0.030, 0.048], boltLocal: [-0.048, 0.058, -0.005], dropY: -0.24, dropZ: 0.02, boltPalmDown: false, hasMag: true },
+  weapon_tactical_pistol: { magBaseLocal: [0.0, -0.044, -0.014], boltLocal: [0.022, 0.066, 0.015], dropY: -0.105, dropZ: -0.028, boltPalmDown: true, hasMag: true },
+  weapon_glock17_sup: { magBaseLocal: [0.0, -0.076, -0.014], boltLocal: [0.020, 0.048, 0.015], dropY: -0.105, dropZ: -0.028, boltPalmDown: true, hasMag: true }
 };
 
 // ============================================================================
@@ -653,6 +751,21 @@ const _twTwistQ = new THREE.Quaternion();
 const _twForeQ = new THREE.Quaternion();
 const _twParentQ = new THREE.Quaternion();
 const _bindEuler = new THREE.Euler(0, 0, 0, 'XYZ');
+const _magWorldQ = new THREE.Quaternion();
+const _propInvM = new THREE.Matrix4();
+const _propTargetM = new THREE.Matrix4();
+const _propPos = new THREE.Vector3();
+const _propQuat = new THREE.Quaternion();
+const _propScale = new THREE.Vector3();
+const _propAimDir = new THREE.Vector3();
+const _propAxisZ = new THREE.Vector3(0, 0, 1);
+const _tppGrenadeLocalQuat = new THREE.Quaternion()
+  .setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI * 0.5)
+  .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (210 * Math.PI) / 180));
+const _tppGrenadeRingLocal = new THREE.Vector3(-0.0137, 0.0438, -0.0191);
+const _tppPinWorld = new THREE.Vector3();
+const _rHandWorldQ = new THREE.Quaternion();
+const _lPinchBasisX = new THREE.Vector3();
 
 /**
  * Per-hero measured safe IK arm-reach ceilings (meters, unscaled) from
@@ -706,6 +819,8 @@ function makeEmptyChain(): FingerChainRig {
     bind2: new THREE.Quaternion(),
     bind3: new THREE.Quaternion(),
     neutral1: new THREE.Quaternion(),
+    neutral2: new THREE.Quaternion(),
+    neutral3: new THREE.Quaternion(),
     pre1: new THREE.Quaternion(),
     pre2: new THREE.Quaternion(),
     pre3: new THREE.Quaternion()
@@ -727,24 +842,68 @@ function bindFingerBone(chain: FingerChainRig, seg: 1 | 2 | 3, bone: THREE.Bone,
   if (seg === 1 && !chain.b1) {
     chain.b1 = bone;
     chain.bind1.copy(bone.quaternion);
+    _bindEuler.setFromQuaternion(bone.quaternion, 'XYZ');
     if (stripZ) {
-      // Remove Mixamo GLB abducted rest Z so Left -Z / Right +Z thumb opposition matches identically across all 6 heroes
-      _bindEuler.setFromQuaternion(bone.quaternion, 'XYZ');
+      // Thumb1: strip abducted rest Z only so anatomical MPFB/native CMC palmar pitch is preserved identically
       _bindEuler.z = 0;
-      chain.neutral1.setFromEuler(_bindEuler);
     } else {
-      chain.neutral1.copy(bone.quaternion);
+      // Non-thumb fingers: strip rest X pre-curl so 0° = straight flat finger identically on Marcus/Jax/Elena/Clara/Leo/Talia
+      _bindEuler.x = 0;
     }
+    chain.neutral1.setFromEuler(_bindEuler);
     chain.pre1.copy(bone.quaternion);
   } else if (seg === 2 && !chain.b2) {
     chain.b2 = bone;
     chain.bind2.copy(bone.quaternion);
+    _bindEuler.setFromQuaternion(bone.quaternion, 'XYZ');
+    _bindEuler.x = 0;
+    chain.neutral2.setFromEuler(_bindEuler);
     chain.pre2.copy(bone.quaternion);
   } else if (seg === 3 && !chain.b3) {
     chain.b3 = bone;
     chain.bind3.copy(bone.quaternion);
+    _bindEuler.setFromQuaternion(bone.quaternion, 'XYZ');
+    _bindEuler.x = 0;
+    chain.neutral3.setFromEuler(_bindEuler);
     chain.pre3.copy(bone.quaternion);
   }
+}
+
+function matchHandFingerSuffix(rig: HandFingerRig, sidePrefix: 'LeftHand' | 'RightHand', name: string, bone: THREE.Bone): void {
+  const idx = name.lastIndexOf(sidePrefix);
+  if (idx < 0) return;
+  const tail = name.slice(idx + sidePrefix.length);
+  if (tail === 'Thumb1') bindFingerBone(rig.thumb, 1, bone, true);
+  else if (tail === 'Thumb2') bindFingerBone(rig.thumb, 2, bone);
+  else if (tail === 'Thumb3') bindFingerBone(rig.thumb, 3, bone);
+  else if (tail === 'Index1') bindFingerBone(rig.index, 1, bone);
+  else if (tail === 'Index2') bindFingerBone(rig.index, 2, bone);
+  else if (tail === 'Index3') bindFingerBone(rig.index, 3, bone);
+  else if (tail === 'Middle1') bindFingerBone(rig.middle, 1, bone);
+  else if (tail === 'Middle2') bindFingerBone(rig.middle, 2, bone);
+  else if (tail === 'Middle3') bindFingerBone(rig.middle, 3, bone);
+  else if (tail === 'Ring1') bindFingerBone(rig.ring, 1, bone);
+  else if (tail === 'Ring2') bindFingerBone(rig.ring, 2, bone);
+  else if (tail === 'Ring3') bindFingerBone(rig.ring, 3, bone);
+  else if (tail === 'Pinky1') bindFingerBone(rig.pinky, 1, bone);
+  else if (tail === 'Pinky2') bindFingerBone(rig.pinky, 2, bone);
+  else if (tail === 'Pinky3') bindFingerBone(rig.pinky, 3, bone);
+}
+
+/**
+ * Discovers all 30 articulated Mixamo finger bones (15 Left + 15 Right) by suffix on any rigged skeleton
+ * (shared by both TPP heroes and FPP `fpp_hands_master.glb`).
+ */
+export function buildHandFingerRigs(root: THREE.Object3D): { leftHand: HandFingerRig; rightHand: HandFingerRig } {
+  const leftRig = makeEmptyHandRig();
+  const rightRig = makeEmptyHandRig();
+  root.traverse((obj) => {
+    if (!(obj as THREE.Bone).isBone) return;
+    const bone = obj as THREE.Bone;
+    matchHandFingerSuffix(leftRig, 'LeftHand', bone.name, bone);
+    matchHandFingerSuffix(rightRig, 'RightHand', bone.name, bone);
+  });
+  return { leftHand: leftRig, rightHand: rightRig };
 }
 
 /**
@@ -761,36 +920,7 @@ export function buildActorWeaponRig(
   rightForeArm: THREE.Bone | null,
   rightHand: THREE.Bone | null
 ): ActorWeaponRig {
-  const leftRig = makeEmptyHandRig();
-  const rightRig = makeEmptyHandRig();
-
-  const matchFinger = (rig: HandFingerRig, sidePrefix: 'LeftHand' | 'RightHand', name: string, bone: THREE.Bone) => {
-    const idx = name.lastIndexOf(sidePrefix);
-    if (idx < 0) return;
-    const tail = name.slice(idx + sidePrefix.length);
-    if (tail === 'Thumb1') bindFingerBone(rig.thumb, 1, bone, true);
-    else if (tail === 'Thumb2') bindFingerBone(rig.thumb, 2, bone);
-    else if (tail === 'Thumb3') bindFingerBone(rig.thumb, 3, bone);
-    else if (tail === 'Index1') bindFingerBone(rig.index, 1, bone);
-    else if (tail === 'Index2') bindFingerBone(rig.index, 2, bone);
-    else if (tail === 'Index3') bindFingerBone(rig.index, 3, bone);
-    else if (tail === 'Middle1') bindFingerBone(rig.middle, 1, bone);
-    else if (tail === 'Middle2') bindFingerBone(rig.middle, 2, bone);
-    else if (tail === 'Middle3') bindFingerBone(rig.middle, 3, bone);
-    else if (tail === 'Ring1') bindFingerBone(rig.ring, 1, bone);
-    else if (tail === 'Ring2') bindFingerBone(rig.ring, 2, bone);
-    else if (tail === 'Ring3') bindFingerBone(rig.ring, 3, bone);
-    else if (tail === 'Pinky1') bindFingerBone(rig.pinky, 1, bone);
-    else if (tail === 'Pinky2') bindFingerBone(rig.pinky, 2, bone);
-    else if (tail === 'Pinky3') bindFingerBone(rig.pinky, 3, bone);
-  };
-
-  clonedModel.traverse((obj) => {
-    if (!(obj as THREE.Bone).isBone) return;
-    const bone = obj as THREE.Bone;
-    matchFinger(leftRig, 'LeftHand', bone.name, bone);
-    matchFinger(rightRig, 'RightHand', bone.name, bone);
-  });
+  const { leftHand: leftRig, rightHand: rightRig } = buildHandFingerRigs(clonedModel);
 
   // Measure exact unscaled anatomical bone lengths in T-pose
   const prevScaleX = clonedModel.scale.x || 1;
@@ -1028,7 +1158,7 @@ function lockWeaponSocketWorld(
   weaponSocket.updateMatrixWorld(true);
 }
 
-function applyChainCurl(
+export function applyChainCurl(
   chain: FingerChainRig,
   deg1: number,
   deg2: number,
@@ -1038,27 +1168,27 @@ function applyChainCurl(
   if (chain.b1) {
     _fingerEuler.set(deg1 * DEG2RAD, 0, 0, 'XYZ');
     _fingerQ.setFromEuler(_fingerEuler);
-    _deltaQ.copy(chain.bind1).multiply(_fingerQ);
+    _deltaQ.copy(chain.neutral1).multiply(_fingerQ);
     if (weight >= 0.999) chain.b1.quaternion.copy(_deltaQ);
     else chain.b1.quaternion.slerp(_deltaQ, weight);
   }
   if (chain.b2) {
     _fingerEuler.set(deg2 * DEG2RAD, 0, 0, 'XYZ');
     _fingerQ.setFromEuler(_fingerEuler);
-    _deltaQ.copy(chain.bind2).multiply(_fingerQ);
+    _deltaQ.copy(chain.neutral2).multiply(_fingerQ);
     if (weight >= 0.999) chain.b2.quaternion.copy(_deltaQ);
     else chain.b2.quaternion.slerp(_deltaQ, weight);
   }
   if (chain.b3) {
     _fingerEuler.set(deg3 * DEG2RAD, 0, 0, 'XYZ');
     _fingerQ.setFromEuler(_fingerEuler);
-    _deltaQ.copy(chain.bind3).multiply(_fingerQ);
+    _deltaQ.copy(chain.neutral3).multiply(_fingerQ);
     if (weight >= 0.999) chain.b3.quaternion.copy(_deltaQ);
     else chain.b3.quaternion.slerp(_deltaQ, weight);
   }
 }
 
-function applyThumbPose(
+export function applyThumbPose(
   chain: FingerChainRig,
   t1: readonly [number, number, number],
   t2X: number,
@@ -1075,20 +1205,20 @@ function applyThumbPose(
   if (chain.b2) {
     _fingerEuler.set(t2X * DEG2RAD, 0, 0, 'XYZ');
     _fingerQ.setFromEuler(_fingerEuler);
-    _deltaQ.copy(chain.bind2).multiply(_fingerQ);
+    _deltaQ.copy(chain.neutral2).multiply(_fingerQ);
     if (weight >= 0.999) chain.b2.quaternion.copy(_deltaQ);
     else chain.b2.quaternion.slerp(_deltaQ, weight);
   }
   if (chain.b3) {
     _fingerEuler.set(t3X * DEG2RAD, 0, 0, 'XYZ');
     _fingerQ.setFromEuler(_fingerEuler);
-    _deltaQ.copy(chain.bind3).multiply(_fingerQ);
+    _deltaQ.copy(chain.neutral3).multiply(_fingerQ);
     if (weight >= 0.999) chain.b3.quaternion.copy(_deltaQ);
     else chain.b3.quaternion.slerp(_deltaQ, weight);
   }
 }
 
-function applyHandFingerPreset(
+export function applyHandFingerPreset(
   handRig: HandFingerRig,
   presetId: FingerPresetId,
   weight = 1.0
@@ -1103,15 +1233,36 @@ function applyHandFingerPreset(
 }
 
 /**
- * Straightens right Index1-3 cleanly along receiver/frame outside the trigger guard (trigger discipline).
- * Zero allocations.
+ * Straightens right Index1-3 cleanly along receiver/frame outside the trigger guard (trigger discipline),
+ * angled slightly outward (-6° Z on R-Index1) so the fingertip clears angled receiver walls. Zero allocations.
  */
 export function applyTriggerDisciplineIndex(rig: ActorWeaponRig | undefined, weight = 1.0): void {
   if (!rig || weight <= 0.001) return;
-  applyChainCurl(rig.rightHand.index, 6, 8, 4, weight);
+  const idx = rig.rightHand.index;
+  if (idx.b1) {
+    _fingerEuler.set(12 * DEG2RAD, 0, -6 * DEG2RAD, 'XYZ');
+    _fingerQ.setFromEuler(_fingerEuler);
+    _deltaQ.copy(idx.neutral1).multiply(_fingerQ);
+    if (weight >= 0.999) idx.b1.quaternion.copy(_deltaQ);
+    else idx.b1.quaternion.slerp(_deltaQ, weight);
+  }
+  if (idx.b2) {
+    _fingerEuler.set(16 * DEG2RAD, 0, 0, 'XYZ');
+    _fingerQ.setFromEuler(_fingerEuler);
+    _deltaQ.copy(idx.neutral2).multiply(_fingerQ);
+    if (weight >= 0.999) idx.b2.quaternion.copy(_deltaQ);
+    else idx.b2.quaternion.slerp(_deltaQ, weight);
+  }
+  if (idx.b3) {
+    _fingerEuler.set(8 * DEG2RAD, 0, 0, 'XYZ');
+    _fingerQ.setFromEuler(_fingerEuler);
+    _deltaQ.copy(idx.neutral3).multiply(_fingerQ);
+    if (weight >= 0.999) idx.b3.quaternion.copy(_deltaQ);
+    else idx.b3.quaternion.slerp(_deltaQ, weight);
+  }
 }
 
-function applyBlendedHandFingerPresets(
+export function applyBlendedHandFingerPresets(
   handRig: HandFingerRig,
   presetA: FingerPresetId,
   presetB: FingerPresetId,
@@ -1148,7 +1299,7 @@ function applyBlendedHandFingerPresets(
     lerp(a.pinky[2], b.pinky[2], t),
     1.0
   );
-  // Zero-alloc inline thumb blend using abduction-stripped neutral1 basis
+  // Zero-alloc inline thumb blend using abduction-stripped neutral1..3 basis
   if (handRig.thumb.b1) {
     _fingerEuler.set(
       lerp(a.thumb1[0], b.thumb1[0], t) * DEG2RAD,
@@ -1162,12 +1313,12 @@ function applyBlendedHandFingerPresets(
   if (handRig.thumb.b2) {
     _fingerEuler.set(lerp(a.thumb2X, b.thumb2X, t) * DEG2RAD, 0, 0, 'XYZ');
     _fingerQ.setFromEuler(_fingerEuler);
-    handRig.thumb.b2.quaternion.copy(handRig.thumb.bind2).multiply(_fingerQ);
+    handRig.thumb.b2.quaternion.copy(handRig.thumb.neutral2).multiply(_fingerQ);
   }
   if (handRig.thumb.b3) {
     _fingerEuler.set(lerp(a.thumb3X, b.thumb3X, t) * DEG2RAD, 0, 0, 'XYZ');
     _fingerQ.setFromEuler(_fingerEuler);
-    handRig.thumb.b3.quaternion.copy(handRig.thumb.bind3).multiply(_fingerQ);
+    handRig.thumb.b3.quaternion.copy(handRig.thumb.neutral3).multiply(_fingerQ);
   }
 }
 
@@ -1187,6 +1338,7 @@ export function updateDynamicCompoundBowMesh(
     arrow.visible = showArrow;
     // Arrow geometry has nock at z = 0, broadhead tip at z = +0.74
     arrow.position.set(nockX, nockY, nockZ);
+    arrow.rotation.set(0, 0, 0);
   }
   const nockMarker = bowObj.getObjectByName('bowNock');
   if (nockMarker) {
@@ -1379,11 +1531,15 @@ export function solveFullWeaponPoseAndGrips(
       actor.weaponSocket.position.set(-0.14 * invS, -0.22 * invS, -0.06 * invS);
       actor.weaponSocket.rotation.set(1.42, 0.12, 0.18, 'XYZ');
     } else if (isBowWpn) {
-      // Compound bow slung diagonally across upper back
-      actor.weaponSocket.position.set(0.02 * invS, 0.08 * invS, -0.18 * invS);
-      actor.weaponSocket.rotation.set(0.08, Math.PI * 0.5, 0.62, 'XYZ');
+      // Compound bow slung behind left back, angled clear of Leo's diagonal quiver cylinder (+4.3cm), bowstring (+6.2cm), arrows (+12.2cm) & body (+17.9cm)
+      actor.weaponSocket.position.set(0.16 * invS, 0.04 * invS, -0.32 * invS);
+      actor.weaponSocket.rotation.set(0.0, Math.PI * 0.5, 0.18, 'XYZ');
+    } else if (activeWeaponObj.name === 'weapon_mp5a3') {
+      // MP5A3 slung flat sideways against rear plate carrier so curved mag clears OliveVest (+4.2cm Z / +5.7cm 3D) & straps (+11.8cm)
+      actor.weaponSocket.position.set(-0.01 * invS, 0.02 * invS, -0.21 * invS);
+      actor.weaponSocket.rotation.set(-Math.PI * 0.5, -0.42, -Math.PI * 0.5, 'XYZ');
     } else {
-      // Rifle / shotgun / SMG / crowbar slung steeply along back plate carrier diagonal
+      // Rifle / shotgun / crowbar slung steeply along back plate carrier diagonal
       actor.weaponSocket.position.set(-0.04 * invS, 0.01 * invS, -0.205 * invS);
       actor.weaponSocket.rotation.set(-1.64, -0.24, 0.44, 'XYZ');
     }
@@ -1475,7 +1631,7 @@ export function solveFullWeaponPoseAndGrips(
       applyHandFingerPreset(rig.leftHand, 'relaxed_open_left', holsterBlend);
       return true;
     }
-  } else if (actor.spine2Bone && actor.weaponSocket.parent === actor.spine2Bone) {
+  } else if (actor.spine2Bone && actor.weaponSocket.parent === actor.spine2Bone && grenadeThrow <= 0.01) {
     // Immediately recover weapon socket from back-sling back onto hand bone when drawing below 0.48
     handParentBone.add(actor.weaponSocket);
     actor.weaponSocket.position.set(0, 0, 0);
@@ -1484,48 +1640,189 @@ export function solveFullWeaponPoseAndGrips(
   }
 
   // --------------------------------------------------------------------------
-  // 0b. OVERHAND GRENADE THROW POSE (Frag / Tactical Smoke — works armed OR holstered!)
+  // 0b. OVERHAND GRENADE HOLD & THROW POSE (Deterministic TwoBoneIK — ZERO backward wrap!)
   // --------------------------------------------------------------------------
-  if (grenadeThrow > 0.01 && actor.rightArmBone && actor.rightForeArmBone) {
-    // C1-smooth Windup (0..0.40) -> Whip forward release (0.40..0.78) -> Follow-through (0.78..1.0)
-    let pitchArm = 0;
-    let yawArm = 0;
-    let elbowFlex = 0;
-    let leftBalance = 0;
+  if (grenadeThrow > 0.01 && actor.rightArmBone && actor.rightForeArmBone && actor.rightHandBone) {
+    // Temporarily sling equipped firearm/bow onto Spine2 so the throwing palm cleanly holds the grenade prop
+    if (actor.spine2Bone && !actor.hasShield) {
+      const invS = 1 / Math.max(0.1, scale);
+      if (actor.weaponSocket.parent !== actor.spine2Bone) {
+        actor.spine2Bone.add(actor.weaponSocket);
+      }
+      const isBowWpn = spec.mode === 'bow_2h';
+      const isPistolWpn = spec.mode === 'pistol_2h';
+      actor.weaponSocket.scale.set(invS, invS, invS);
+      if (isPistolWpn) {
+        actor.weaponSocket.position.set(-0.14 * invS, -0.22 * invS, -0.06 * invS);
+        actor.weaponSocket.rotation.set(1.42, 0.12, 0.18, 'XYZ');
+      } else if (isBowWpn) {
+        actor.weaponSocket.position.set(0.16 * invS, 0.04 * invS, -0.32 * invS);
+        actor.weaponSocket.rotation.set(0.0, Math.PI * 0.5, 0.18, 'XYZ');
+      } else if (activeWeaponObj.name === 'weapon_mp5a3') {
+        actor.weaponSocket.position.set(-0.01 * invS, 0.02 * invS, -0.21 * invS);
+        actor.weaponSocket.rotation.set(-Math.PI * 0.5, -0.42, -Math.PI * 0.5, 'XYZ');
+      } else {
+        actor.weaponSocket.position.set(-0.04 * invS, 0.01 * invS, -0.205 * invS);
+        actor.weaponSocket.rotation.set(-1.64, -0.24, 0.44, 'XYZ');
+      }
+    }
+
+    actor.root.updateMatrixWorld(true);
+    actor.root.getWorldQuaternion(_rootWorldQ);
+    _rootInvQ.copy(_rootWorldQ).invert();
+    _leftW.set(1, 0, 0).applyQuaternion(_rootWorldQ).normalize();
+    _rightW.copy(_leftW).negate();
+    _upW.set(0, 1, 0).applyQuaternion(_rootWorldQ).normalize();
+    _fwdW.set(0, 0, 1).applyQuaternion(_rootWorldQ).normalize();
+
+    // Subtle athletic torso coil keeping head aimed cleanly forward at target
+    let torsoYaw = -0.10;
+    let torsoPitch = 0.04;
+    let rX = -0.04;
+    let rY = -0.04;
+    let rZ = 0.30;
+    let poleUp = -0.34;
+    let lPinPull = 1.0;
+    let lBalance = 1.0;
+
     if (grenadeThrow < 0.40) {
-      const u = grenadeThrow / 0.40;
-      const k = u * u * (3 - 2 * u);
-      pitchArm = -1.65 * k;
-      yawArm = -0.52 * k;
-      elbowFlex = -1.35 * k;
-      leftBalance = k;
+      // Pin-pull & cook hold matching ref_grenade_grip_single: upright grenade presented clearly toward front-right 3/4!
+      const u = THREE.MathUtils.smoothstep(grenadeThrow, 0.0, 0.16);
+      torsoYaw = THREE.MathUtils.lerp(-0.04, -0.06, u);
+      torsoPitch = THREE.MathUtils.lerp(0.02, 0.04, u);
+      rX = THREE.MathUtils.lerp(0.02, -0.10, u);
+      rY = THREE.MathUtils.lerp(-0.08, -0.02, u);
+      rZ = THREE.MathUtils.lerp(0.30, 0.34, u);
+      poleUp = -0.34;
+      lPinPull = u;
+      lBalance = u;
     } else if (grenadeThrow < 0.78) {
-      const u = (grenadeThrow - 0.40) / 0.38;
-      const k = u * u * (3 - 2 * u);
-      pitchArm = THREE.MathUtils.lerp(-1.65, 0.65, k);
-      yawArm = THREE.MathUtils.lerp(-0.52, 0.28, k);
-      elbowFlex = THREE.MathUtils.lerp(-1.35, -0.22, k);
-      leftBalance = 1 - k * 0.5;
+      // Crisp overhand forward whip release (0.40..0.78)
+      const k = THREE.MathUtils.smoothstep(grenadeThrow, 0.40, 0.72);
+      torsoYaw = THREE.MathUtils.lerp(-0.06, 0.20, k);
+      torsoPitch = THREE.MathUtils.lerp(0.04, 0.14, k);
+      rX = THREE.MathUtils.lerp(-0.10, 0.12, k);
+      rY = THREE.MathUtils.lerp(-0.02, 0.16, k);
+      rZ = THREE.MathUtils.lerp(0.34, 0.42, k);
+      poleUp = THREE.MathUtils.lerp(-0.34, -0.22, k);
+      lPinPull = 1.0 - THREE.MathUtils.smoothstep(grenadeThrow, 0.40, 0.52);
+      lBalance = 1.0 - k * 0.45;
     } else {
-      const u = (grenadeThrow - 0.78) / 0.22;
-      const k = u * u * (3 - 2 * u);
-      pitchArm = THREE.MathUtils.lerp(0.65, 0, k);
-      yawArm = THREE.MathUtils.lerp(0.28, 0, k);
-      elbowFlex = THREE.MathUtils.lerp(-0.22, 0, k);
-      leftBalance = 0.5 * (1 - k);
+      // Smooth follow-through returning down-forward to weapon recovery
+      const k = THREE.MathUtils.smoothstep(grenadeThrow, 0.78, 1.0);
+      torsoYaw = THREE.MathUtils.lerp(0.20, 0.0, k);
+      torsoPitch = THREE.MathUtils.lerp(0.14, 0.0, k);
+      rX = THREE.MathUtils.lerp(0.12, 0.06, k);
+      rY = THREE.MathUtils.lerp(0.16, -0.16, k);
+      rZ = THREE.MathUtils.lerp(0.42, 0.26, k);
+      poleUp = THREE.MathUtils.lerp(-0.22, -0.36, k);
+      lPinPull = 0.0;
+      lBalance = 0.55 * (1.0 - k);
     }
-    applyActorDeltaRot(actor.root, actor.spine2Bone, 0.14 * Math.sin(grenadeThrow * Math.PI), -yawArm * 0.45, 0);
-    applyActorDeltaRot(actor.root, actor.rightArmBone, pitchArm, yawArm, 0.22);
-    applyActorDeltaRot(actor.root, actor.rightForeArmBone, elbowFlex, 0, 0);
-    if (actor.leftArmBone && leftBalance > 0.01) {
-      applyActorDeltaRot(actor.root, actor.leftArmBone, -0.35 * leftBalance, 0.24 * leftBalance, -0.18 * leftBalance);
+
+    alignSpineAndHeadYaw(actor, torsoYaw + extraYaw * 0.4, extraYaw * 0.2, torsoPitch + extraPitch, 0.02);
+    actor.root.updateMatrixWorld(true);
+    _rShoulderW.setFromMatrixPosition(actor.rightArmBone.matrixWorld);
+
+    _wristTargetW
+      .copy(_rShoulderW)
+      .addScaledVector(_rightW, rX * scale)
+      .addScaledVector(_upW, rY * scale)
+      .addScaledVector(_fwdW, rZ * scale);
+    clampTargetToArmReach(_rShoulderW, _wristTargetW, safeRightArmReach);
+
+    // Elbow pole strictly OUT-RIGHT & DOWN (anatomical chest hold -> overhand throw, ZERO wrap behind ear!)
+    _poleW
+      .copy(_rShoulderW)
+      .addScaledVector(_rightW, 0.52)
+      .addScaledVector(_upW, poleUp)
+      .addScaledVector(_fwdW, -0.06);
+    solveTwoBoneIK(
+      actor.rightArmBone,
+      actor.rightForeArmBone,
+      actor.rightHandBone,
+      _wristTargetW,
+      _poleW,
+      1.0,
+      -0.38,
+      0
+    );
+
+    // Open palm presents M67 outward toward front-right 3/4 camera (+X_hand ~ UP, +Y_hand ~ right/fwd, +Z_hand ~ fwd/left)
+    if (grenadeThrow < 0.52) {
+      _palmFwdW.copy(_upW).multiplyScalar(0.24).addScaledVector(_fwdW, 0.48).addScaledVector(_rightW, 0.84).normalize();
+      _palmOutW.copy(_leftW).multiplyScalar(0.38).addScaledVector(_upW, 0.20).addScaledVector(_fwdW, 0.90).normalize();
+    } else {
+      _palmFwdW.copy(_fwdW).multiplyScalar(0.92).addScaledVector(_upW, 0.20).addScaledVector(_leftW, 0.30).normalize();
+      _palmOutW.copy(_leftW).multiplyScalar(0.82).addScaledVector(_upW, -0.48).addScaledVector(_fwdW, -0.28).normalize();
     }
+    applyForearmTwistSplitAndHandBasis(actor.rightForeArmBone, actor.rightHandBone, _palmFwdW, _palmOutW, 1.0, 0.72);
+
+    // Left hand pinches +X pull-ring edge cleanly via exact measured pinch-tip offset (zero overlap with right fingers!)
+    if (actor.leftArmBone && actor.leftForeArmBone && actor.leftHandBone && lBalance > 0.02) {
+      actor.rightHandBone.updateMatrixWorld(true);
+      _actualWristW.setFromMatrixPosition(actor.rightHandBone.matrixWorld);
+      actor.rightHandBone.getWorldQuaternion(_rHandWorldQ);
+      _lShoulderW.setFromMatrixPosition(actor.leftArmBone.matrixWorld);
+
+      // Compute exact world position of M67 pull-ring matching AssetLoader.ts gProp mount (0 allocations)
+      const gPalmY = Math.min(0.068, Math.max(0.044, rig.rightHand.palmLenUnscaled * 0.56)) * scale + 0.008;
+      _tppPinWorld.copy(_tppGrenadeRingLocal).applyQuaternion(_tppGrenadeLocalQuat);
+      _tppPinWorld.y += gPalmY;
+      _tppPinWorld.z += 0.040;
+      _tppPinWorld.applyQuaternion(_rHandWorldQ).add(_actualWristW);
+
+      // Pin-pull left-hand basis approaching from +X (operator left) toward pull-ring outer edge
+      _basisY.copy(_rightW).multiplyScalar(0.82).addScaledVector(_upW, -0.18).addScaledVector(_fwdW, 0.54).normalize();
+      _basisZ.copy(_rightW).multiplyScalar(0.26).addScaledVector(_upW, -0.84).addScaledVector(_fwdW, -0.48);
+      _basisZ.addScaledVector(_basisY, -_basisZ.dot(_basisY)).normalize();
+      _lPinchBasisX.crossVectors(_basisY, _basisZ).normalize();
+
+      _vTmpA
+        .copy(_lShoulderW)
+        .addScaledVector(_leftW, 0.14 * scale)
+        .addScaledVector(_upW, -0.08 * scale)
+        .addScaledVector(_fwdW, 0.34 * scale);
+      // Offset target slightly outward-left (+X) from ring center, then subtract exact curled shell_pinch_left tip (I3+T3)/2
+      _vTmpB
+        .copy(_tppPinWorld)
+        .addScaledVector(_leftW, 0.012)
+        .addScaledVector(_fwdW, 0.004)
+        .addScaledVector(_lPinchBasisX, 0.33 * leftPalmLen)
+        .addScaledVector(_basisY, -0.93 * leftPalmLen)
+        .addScaledVector(_basisZ, -0.43 * leftPalmLen);
+      _wristTargetW.lerpVectors(_vTmpA, _vTmpB, lPinPull);
+      clampTargetToArmReach(_lShoulderW, _wristTargetW, safeLeftArmReach);
+      _poleW
+        .copy(_lShoulderW)
+        .addScaledVector(_leftW, 0.48)
+        .addScaledVector(_upW, -0.26)
+        .addScaledVector(_fwdW, -0.06);
+      solveTwoBoneIK(
+        actor.leftArmBone,
+        actor.leftForeArmBone,
+        actor.leftHandBone,
+        _wristTargetW,
+        _poleW,
+        lBalance,
+        0.34,
+        0
+      );
+      _palmFwdW.copy(_fwdW).multiplyScalar(0.86).addScaledVector(_upW, -0.24).addScaledVector(_rightW, 0.42).normalize().lerp(_basisY, lPinPull).normalize();
+      _palmOutW.copy(_rightW).multiplyScalar(0.76).addScaledVector(_upW, -0.58).addScaledVector(_fwdW, -0.28).normalize().lerp(_basisZ, lPinPull).normalize();
+      applyForearmTwistSplitAndHandBasis(actor.leftForeArmBone, actor.leftHandBone, _palmFwdW, _palmOutW, lBalance, 0.72);
+    }
+
     applyHandFingerPreset(
       rig.rightHand,
-      grenadeThrow < 0.52 ? 'crowbar_fist_right' : 'relaxed_open_left',
+      grenadeThrow < 0.52 ? 'grenade_hold_right' : 'relaxed_open_right',
       1.0
     );
-    applyHandFingerPreset(rig.leftHand, 'relaxed_open_left', Math.max(holsterBlend, leftBalance * 0.8));
+    applyHandFingerPreset(
+      rig.leftHand,
+      lPinPull > 0.35 ? 'shell_pinch_left' : 'relaxed_open_left',
+      Math.max(holsterBlend, lBalance * 0.95)
+    );
     return true;
   }
 
@@ -1591,16 +1888,25 @@ export function solveFullWeaponPoseAndGrips(
     _headW.setFromMatrixPosition((actor.headBone ?? actor.spine2Bone ?? actor.leftArmBone).matrixWorld);
 
     // 2b. Pose 27: Over-Shoulder Quiver Arrow Draw & Re-Nock (`isReloading` branch)
+    const manifestGrip = _weaponSocketManifest?.families?.bow_2h?.mainGripLocalPos;
+    const bowGripX = manifestGrip ? manifestGrip[0] : spec.mainGripLocal[0];
+    const bowGripY = manifestGrip ? manifestGrip[1] : spec.mainGripLocal[1];
+    const bowGripZ = manifestGrip ? manifestGrip[2] : spec.mainGripLocal[2];
+    const manifestRestNock = _weaponSocketManifest?.families?.bow_2h?.restNockLocalPos;
+    const restNockX = manifestRestNock ? manifestRestNock[0] : -0.012;
+    const restNockY = manifestRestNock ? manifestRestNock[1] : 0.032;
+    const restNockZ = manifestRestNock ? manifestRestNock[2] : -0.142;
+
     if (isBowReload) {
       const rp = THREE.MathUtils.clamp(loco?.reloadProgress ?? 0.5, 0, 1);
-      // Cradle unloaded bow diagonally across lower chest/left side with natural left wrist angle
-      _euler.set(0.24, -0.52, -0.22, 'YXZ');
+      // Forward-low cradle clear of chest/throat during quiver arrow extraction
+      _euler.set(-0.22, -0.35, 0.14, 'YXZ');
       _wpnAimQ.setFromEuler(_euler);
       _wpnQ.copy(_rootWorldQ).multiply(_wpnAimQ);
       _wpnUpW.set(0, 1, 0).applyQuaternion(_wpnQ).normalize();
       _wpnFwdW.set(0, 0, 1).applyQuaternion(_wpnQ).normalize();
 
-      const cradleDist = Math.min(safeLeftArmReach, leftArmLen * 0.62);
+      const cradleDist = Math.min(safeLeftArmReach, Math.max(0.26, leftArmLen * 0.62));
       _palmFwdW
         .set(spec.mainHand.palmFwd[0], -0.34, 0.91)
         .normalize()
@@ -1613,9 +1919,9 @@ export function solveFullWeaponPoseAndGrips(
 
       _targetGripW
         .copy(_lShoulderW)
-        .addScaledVector(_fwdW, cradleDist * 0.78)
-        .addScaledVector(_rightW, 0.06);
-      _targetGripW.y = _lShoulderW.y - 0.34;
+        .addScaledVector(_fwdW, Math.max(0.26, cradleDist * 0.78))
+        .addScaledVector(_rightW, 0.04);
+      _targetGripW.y = _lShoulderW.y - 0.38;
       _wristTargetW
         .copy(_targetGripW)
         .addScaledVector(_palmFwdW, -leftPalmLen * spec.mainHand.palmFwdRatio)
@@ -1648,50 +1954,70 @@ export function solveFullWeaponPoseAndGrips(
         .copy(_actualWristW)
         .addScaledVector(_palmFwdW, leftPalmLen * spec.mainHand.palmFwdRatio)
         .addScaledVector(_palmOutW, spec.mainHand.palmThickness);
-      _gripOffsetW
-        .set(spec.mainGripLocal[0], spec.mainGripLocal[1], spec.mainGripLocal[2])
-        .applyQuaternion(_wpnQ);
+      _gripOffsetW.set(bowGripX, bowGripY, bowGripZ).applyQuaternion(_wpnQ);
       _wpnOriginW.copy(_actualPalmW).sub(_gripOffsetW);
       lockWeaponSocketWorld(actor.weaponSocket, _wpnOriginW, _wpnQ);
 
-      const restNockX = -0.012;
-      const restNockY = 0.032;
-      const restNockZ = -0.142;
-      const showArrow = rp >= 0.72;
+      const showArrowOnRest = rp >= 0.72;
       activeWeaponObj.updateMatrixWorld(true);
-      updateDynamicCompoundBowMesh(activeWeaponObj, restNockX, restNockY, restNockZ, showArrow);
+      updateDynamicCompoundBowMesh(activeWeaponObj, restNockX, restNockY, restNockZ, showArrowOnRest);
 
-      // Right hand: reach behind right shoulder to quiver (0..0.35), extract arrow (0.35..0.72), re-nock (0.72..1.0)
+      // Right hand: reach directly onto Spine2-local quiver arrow fletchings (0..0.22), grip/hold (0.22..0.35),
+      // extract arrow clear of ear/rim (0.35..0.68), re-nock onto bow rest (0.68..1.0).
+      // Measured from leo_scout.glb (100% weighted to Spine2): shaft ctr [-0.172, 0.319, -0.062], vanes [-0.210, 0.397, -0.037].
       _auxTargetW.set(restNockX, restNockY, restNockZ).applyMatrix4(activeWeaponObj.matrixWorld);
-      _vTmpA
-        .copy(_rShoulderW)
-        .addScaledVector(_rightW, 0.08)
-        .addScaledVector(_fwdW, -0.14)
-        .addScaledVector(_upW, 0.22); // high behind right shoulder at quiver rim
+      if (actor.spine2Bone) {
+        actor.spine2Bone.updateMatrixWorld(true);
+        _vTmpA.set(-0.180, 0.335, -0.056).applyMatrix4(actor.spine2Bone.matrixWorld);
+        _vTmpD.set(-0.225, 0.455, -0.025).applyMatrix4(actor.spine2Bone.matrixWorld);
+      } else {
+        _vTmpA.copy(_rShoulderW).addScaledVector(_leftW, 0.03).addScaledVector(_fwdW, -0.05).addScaledVector(_upW, 0.21);
+        _vTmpD.copy(_rShoulderW).addScaledVector(_rightW, 0.02).addScaledVector(_fwdW, -0.02).addScaledVector(_upW, 0.32);
+      }
       _vTmpB
         .copy(_rShoulderW)
-        .addScaledVector(_rightW, 0.14)
-        .addScaledVector(_fwdW, 0.08)
-        .addScaledVector(_upW, 0.16); // pulling arrow clear over shoulder
+        .addScaledVector(_rightW, 0.18)
+        .addScaledVector(_fwdW, 0.14)
+        .addScaledVector(_upW, 0.14); // pulling arrow cleanly forward-right clear of head/ear
 
-      if (rp < 0.35) {
-        const u = THREE.MathUtils.smoothstep(rp, 0.0, 0.35);
-        _vTmpC.copy(_rShoulderW).addScaledVector(_rightW, 0.10).addScaledVector(_fwdW, 0.10).addScaledVector(_upW, -0.34);
-        _wristTargetW.lerpVectors(_vTmpC, _vTmpA, u);
-      } else if (rp < 0.72) {
-        const u = THREE.MathUtils.smoothstep(rp, 0.35, 0.72);
-        _wristTargetW.lerpVectors(_vTmpA, _vTmpB, u);
+      if (rp < 0.22) {
+        const u = THREE.MathUtils.smoothstep(rp, 0.0, 0.22);
+        _vTmpC.copy(_rShoulderW).addScaledVector(_rightW, 0.10).addScaledVector(_fwdW, 0.08).addScaledVector(_upW, -0.26);
+        _targetGripW.lerpVectors(_vTmpC, _vTmpA, u);
+      } else if (rp < 0.35) {
+        _targetGripW.copy(_vTmpA);
+      } else if (rp < 0.50) {
+        const u = THREE.MathUtils.smoothstep(rp, 0.35, 0.50);
+        _targetGripW.lerpVectors(_vTmpA, _vTmpD, u);
+      } else if (rp < 0.68) {
+        const u = THREE.MathUtils.smoothstep(rp, 0.50, 0.68);
+        _targetGripW.lerpVectors(_vTmpD, _vTmpB, u);
       } else {
-        const u = THREE.MathUtils.smoothstep(rp, 0.72, 1.0);
-        _wristTargetW.lerpVectors(_vTmpB, _auxTargetW, u);
+        const u = THREE.MathUtils.smoothstep(rp, 0.68, 1.0);
+        _targetGripW.lerpVectors(_vTmpB, _auxTargetW, u);
       }
+
+      if (rp < 0.50) {
+        _palmFwdW.copy(_upW).multiplyScalar(0.68).addScaledVector(_leftW, 0.44).addScaledVector(_fwdW, -0.58).normalize();
+        _palmOutW.copy(_leftW).multiplyScalar(0.76).addScaledVector(_upW, -0.54).addScaledVector(_fwdW, -0.36).normalize();
+      } else {
+        const tNock = THREE.MathUtils.smoothstep(rp, 0.50, 0.85);
+        _palmFwdW.copy(_upW).multiplyScalar(THREE.MathUtils.lerp(0.55, 0.18, tNock)).addScaledVector(_fwdW, THREE.MathUtils.lerp(0.75, 0.96, tNock)).normalize();
+        _palmOutW.copy(_leftW).multiplyScalar(0.92).addScaledVector(_fwdW, -0.28).normalize();
+      }
+
+      // Offset wrist back from palm pinch point so fingers actually close around the quiver arrows!
+      _wristTargetW
+        .copy(_targetGripW)
+        .addScaledVector(_palmFwdW, -rightPalmLen * 0.56)
+        .addScaledVector(_palmOutW, -0.018);
       clampTargetToArmReach(_rShoulderW, _wristTargetW, safeRightArmReach);
 
       _poleW
         .copy(_rShoulderW)
-        .addScaledVector(_rightW, 0.44)
-        .addScaledVector(_fwdW, -0.20)
-        .addScaledVector(_upW, -0.04);
+        .addScaledVector(_rightW, 0.46)
+        .addScaledVector(_fwdW, -0.14)
+        .addScaledVector(_upW, -0.10);
       solveTwoBoneIK(
         actor.rightArmBone,
         actor.rightForeArmBone,
@@ -1702,17 +2028,38 @@ export function solveFullWeaponPoseAndGrips(
         -0.38,
         0
       );
-      _palmFwdW.copy(_upW).multiplyScalar(rp < 0.72 ? 0.85 : 0.25).addScaledVector(_fwdW, rp < 0.72 ? -0.45 : 0.92).normalize();
-      setHandWorldBasis(actor.rightHandBone, _palmFwdW, _leftW, 1.0);
+      applyForearmTwistSplitAndHandBasis(actor.rightForeArmBone, actor.rightHandBone, _palmFwdW, _palmOutW, 1.0, 0.72);
+
+      // Show carbon arrow gripped visibly in RightHand during quiver pull (rp 0.35..0.72), zero extra DC/allocs!
+      if (rp >= 0.35 && rp < 0.72) {
+        const quiverArrow = activeWeaponObj.getObjectByName('bowArrow');
+        if (quiverArrow) {
+          actor.rightHandBone.updateMatrixWorld(true);
+          _actualWristW.setFromMatrixPosition(actor.rightHandBone.matrixWorld);
+          _actualPalmW.copy(_actualWristW).addScaledVector(_palmFwdW, rightPalmLen * 0.55);
+          _propAimDir
+            .copy(_upW)
+            .multiplyScalar(THREE.MathUtils.lerp(0.85, 0.15, THREE.MathUtils.smoothstep(rp, 0.35, 0.72)))
+            .addScaledVector(_fwdW, THREE.MathUtils.lerp(-0.22, 0.96, THREE.MathUtils.smoothstep(rp, 0.35, 0.72)))
+            .normalize();
+          _propQuat.setFromUnitVectors(_propAxisZ, _propAimDir);
+          _propInvM.copy(activeWeaponObj.matrixWorld).invert();
+          _propTargetM.compose(_actualPalmW, _propQuat, _oneScale).premultiply(_propInvM);
+          _propTargetM.decompose(_propPos, _propQuat, _propScale);
+          quiverArrow.visible = true;
+          quiverArrow.position.copy(_propPos);
+          quiverArrow.quaternion.copy(_propQuat);
+        }
+      }
 
       applyHandFingerPreset(rig.leftHand, spec.mainFingers, 1.0);
-      applyBlendedHandFingerPresets(rig.rightHand, 'bow_ready_right', spec.auxFingers, rp >= 0.72 ? 0.85 : 0.25);
+      applyBlendedHandFingerPresets(rig.rightHand, 'bow_ready_right', spec.auxFingers, rp >= 0.20 ? 0.85 : 0.45);
       return true;
     }
 
-    // 2c. Desired Compound Bow World Orientation (clean upright front-left ready carry at drawBlend=0 -> full broadside draw at drawBlend=1!)
+    // 2c. Desired Compound Bow World Orientation (clean upright front-left ready carry -> full broadside draw with 45°-hint archer cant!)
     const bowPitch = THREE.MathUtils.clamp(-safePitch * 0.72 + (1 - drawBlend) * 0.05, -0.45, 0.55);
-    const bowCant = THREE.MathUtils.lerp(-0.08, -0.07, drawBlend);
+    const bowCant = THREE.MathUtils.lerp(-0.08, -0.16, drawBlend);
     const bowYaw = (1 - drawBlend) * 0.12;
     _euler.set(bowPitch, bowYaw, bowCant, 'YXZ');
     _wpnAimQ.setFromEuler(_euler);
@@ -1786,37 +2133,36 @@ export function solveFullWeaponPoseAndGrips(
       .addScaledVector(_palmFwdW, leftPalmLen * spec.mainHand.palmFwdRatio)
       .addScaledVector(_palmOutW, spec.mainHand.palmThickness);
 
-    _gripOffsetW
-      .set(spec.mainGripLocal[0], spec.mainGripLocal[1], spec.mainGripLocal[2])
-      .applyQuaternion(_wpnQ);
+    _gripOffsetW.set(bowGripX, bowGripY, bowGripZ).applyQuaternion(_wpnQ);
     _wpnOriginW.copy(_actualPalmW).sub(_gripOffsetW);
     lockWeaponSocketWorld(actor.weaponSocket, _wpnOriginW, _wpnQ);
 
-    // 2f. Dynamic Pulled Bowstring + Sliding Carbon Arrow + Auxiliary Right Draw Hand at Chin/Jawline!
-    // Drop jaw anchor to chin/jaw height near shoulder level so right elbow opens cleanly without ear flare
+    // 2f. Dynamic Pulled Bowstring + Sliding Carbon Arrow + Auxiliary Right Draw Hand clearing chin/cheek!
     _jawAnchorW
       .copy(_headW)
-      .addScaledVector(_rightW, 0.080)
-      .addScaledVector(_fwdW, 0.085)
-      .addScaledVector(_upW, -0.085);
+      .addScaledVector(_rightW, 0.105)
+      .addScaledVector(_fwdW, 0.065)
+      .addScaledVector(_upW, -0.105);
 
     // Project jawline anchor into bow local space to compute exact physical draw-length nock Z!
     activeWeaponObj.updateMatrixWorld(true);
     _bowInvM.copy(activeWeaponObj.matrixWorld).invert();
     _nockLocalV.copy(_jawAnchorW).applyMatrix4(_bowInvM);
 
-    const restNockX = -0.012;
-    const restNockY = 0.032;
-    const restNockZ = -0.142;
     const manifestNock = _weaponSocketManifest?.families?.bow_2h?.bowStringNockLocalPos;
     const minPullZ =
       manifestNock && Number.isFinite(manifestNock[2])
         ? THREE.MathUtils.clamp(manifestNock[2], -0.62, -0.45)
         : -0.58;
-    // Clamp realistic physical draw pull between brace height (-0.142m) and full cheek draw
+    // Clamp realistic physical draw pull & enforce >= +44mm shaft clearance above mainGripLocal.y!
     const pulledZ = THREE.MathUtils.clamp(_nockLocalV.z, minPullZ, restNockZ);
+    const minArrowClearY = bowGripY + 0.044;
     const liveNockX = THREE.MathUtils.lerp(restNockX, THREE.MathUtils.clamp(_nockLocalV.x, -0.06, 0.02), drawBlend);
-    const liveNockY = THREE.MathUtils.lerp(restNockY, THREE.MathUtils.clamp(_nockLocalV.y, 0.01, 0.075), drawBlend);
+    const liveNockY = THREE.MathUtils.lerp(
+      restNockY,
+      THREE.MathUtils.clamp(_nockLocalV.y, minArrowClearY, 0.082),
+      drawBlend
+    );
     const liveNockZ = THREE.MathUtils.lerp(restNockZ, pulledZ, drawBlend);
 
     // Hide loose arrow during carry (drawBlend < 0.04) so no shaft spears through the riser in Pose 25 / C-WALK
@@ -1826,9 +2172,14 @@ export function solveFullWeaponPoseAndGrips(
     // instead of reaching awkwardly across chest; rises cleanly to string nock as drawBlend ramps up!
     const drawReachT = THREE.MathUtils.smoothstep(drawBlend, 0.04, 0.32);
 
-    // 2f-pre: Apply finger curl presets first so Middle2/3 hook crease sits cleanly on string nock when drawing!
+    // 2f-pre: Apply finger curl presets first (+ post-launch bow_release_right uncurl when firing after launch!)
     applyHandFingerPreset(rig.leftHand, spec.mainFingers, 1.0);
-    applyBlendedHandFingerPresets(rig.rightHand, 'bow_ready_right', spec.auxFingers, drawBlend);
+    const isBowRelease = drawBlend < 0.14 && (Boolean(loco?.isFiring) || wKickPitch > 0.005);
+    if (isBowRelease) {
+      applyBlendedHandFingerPresets(rig.rightHand, 'bow_ready_right', 'bow_release_right', THREE.MathUtils.clamp(wKickPitch / 0.04, 0.35, 1.0));
+    } else {
+      applyBlendedHandFingerPresets(rig.rightHand, 'bow_ready_right', spec.auxFingers, drawBlend);
+    }
 
     // Solve Right Draw Hand: relaxed right-hip ready carry at rest -> 0.00 mm string nock hook on draw!
     if (offHandWeight > 0.02) {
@@ -1998,14 +2349,16 @@ export function solveFullWeaponPoseAndGrips(
   } else {
     // Shoulder-Fired Rifle / Shotgun / SMG (Marcus, Elena, Talia, Jax):
     // Anchor buttpad directly from LIVE right shoulder pocket (tracks torso blading depth accurately!)
+    const effPocketUp =
+      spec.pocketUp + (rig.isBulkyArmor && activeWeaponObj.name === 'weapon_benelli_m4' ? -0.045 : 0);
     _vTmpA
       .lerpVectors(_rShoulderW, _midShoulderW, 0.28 + 0.12 * adsFactor)
       .addScaledVector(_leftW, armorSideClear + spec.adsCenterShift * adsFactor)
       .addScaledVector(_fwdW, spec.pocketFwd + armorFwdClear + recoilBack + sprintCarry * 0.04);
     _vTmpA.y =
       THREE.MathUtils.lerp(
-        _rShoulderW.y + spec.pocketUp,
-        Math.min(_rShoulderW.y + spec.pocketUp + spec.adsRaiseY, _headW.y - 0.13),
+        _rShoulderW.y + effPocketUp,
+        Math.min(_rShoulderW.y + effPocketUp + spec.adsRaiseY, _headW.y - 0.13),
         adsFactor
       ) -
       sprintCarry * 0.09;
@@ -2027,12 +2380,12 @@ export function solveFullWeaponPoseAndGrips(
       _vTmpB.y = _midShoulderW.y - 0.10;
     } else {
       const armReachScale = Math.min(1.0, safeLeftArmReach / 0.52);
-      const rldOrigZ = 0.33 * (0.88 + 0.12 * armReachScale) + armorFwdClear;
+      const rldOrigZ = 0.36 * (0.88 + 0.12 * armReachScale) + armorFwdClear;
       _vTmpB
         .copy(_midShoulderW)
-        .addScaledVector(_rightW, 0.07)
+        .addScaledVector(_rightW, 0.06)
         .addScaledVector(_fwdW, rldOrigZ);
-      _vTmpB.y = _rShoulderW.y - 0.11;
+      _vTmpB.y = _rShoulderW.y - 0.10;
     }
     _wpnOriginW.lerp(_vTmpB, reloadPoseW);
   }
@@ -2107,19 +2460,27 @@ export function solveFullWeaponPoseAndGrips(
   lockWeaponSocketWorld(actor.weaponSocket, _wpnOriginW, _wpnQ);
 
   // 3f. Solve Auxiliary Hand (LEFT HAND): 5-phase magazine/pouch/bolt reload OR live foregrip/forend/pistol wrap!
+  let reloadHasMag = true;
+  let reloadShellMesh: THREE.Object3D | null = null;
   if (isFirearmReload) {
     activeWeaponObj.updateMatrixWorld(true);
     const anchor = WEAPON_RELOAD_ANCHORS[activeWeaponObj.name];
     const magX = anchor ? anchor.magBaseLocal[0] : 0.0;
-    const magY = anchor ? anchor.magBaseLocal[1] : -0.030;
-    const magZ = anchor ? anchor.magBaseLocal[2] : 0.085;
-    const boltX = anchor ? anchor.boltLocal[0] : -0.024;
+    const magY = anchor ? anchor.magBaseLocal[1] : isPistolMode ? -0.048 : -0.095;
+    const magZ = anchor ? anchor.magBaseLocal[2] : isPistolMode ? -0.016 : 0.085;
+    const boltX = anchor ? anchor.boltLocal[0] : isPistolMode ? 0.0 : 0.012;
     const boltY = anchor ? anchor.boltLocal[1] : 0.055;
     const boltZ = anchor ? anchor.boltLocal[2] : 0.042;
+    const dropY = anchor ? anchor.dropY : isPistolMode ? -0.105 : -0.24;
+    const dropZ = anchor ? anchor.dropZ : isPistolMode ? -0.028 : 0.02;
+    const boltPalmDown = anchor ? anchor.boltPalmDown : true;
     const hasMag = anchor ? anchor.hasMag : true;
-    // Exact drop offsets synced 1:1 with AssetLoader.ts tppMag animation
-    const dropY = isPistolMode ? -0.15 : -0.24;
-    const dropZ = isPistolMode ? -0.032 : 0.02;
+    reloadHasMag = hasMag;
+
+    const tppMag = hasMag ? activeWeaponObj.getObjectByName('Magazine') : null;
+    if (!hasMag) {
+      reloadShellMesh = activeWeaponObj.getObjectByName('reloadShell') ?? null;
+    }
 
     // Left chest/belt mag-pouch anchor (clear of vest front, well inside every hero's safe left arm reach)
     _vTmpC
@@ -2130,20 +2491,36 @@ export function solveFullWeaponPoseAndGrips(
 
     let pouchBasisW = 0;
     let boltBasisW = 0;
+    let magQuatLocked = false;
+
     if (rp < 0.16) {
       const k = THREE.MathUtils.smoothstep(rp, 0.0, 0.12);
       _vTmpA.set(spec.auxGripLocal[0], spec.auxGripLocal[1], spec.auxGripLocal[2]).applyMatrix4(activeWeaponObj.matrixWorld);
-      _vTmpB.set(magX, magY, magZ).applyMatrix4(activeWeaponObj.matrixWorld);
+      if (tppMag && tppMag.visible) {
+        tppMag.updateMatrixWorld(true);
+        _vTmpB.set(magX, magY, magZ).applyMatrix4(tppMag.matrixWorld);
+      } else {
+        _vTmpB.set(magX, magY, magZ).applyMatrix4(activeWeaponObj.matrixWorld);
+      }
       _auxTargetW.lerpVectors(_vTmpA, _vTmpB, k);
     } else if (rp < 0.44) {
       const u = (rp - 0.16) / 0.28;
-      const t = u * u * (3 - 2 * u);
-      if (hasMag) {
+      if (hasMag && tppMag && tppMag.visible) {
+        // Direct live-transform lock to rotated/translated Magazine mesh (lHandToMagDist <= 0.015m!)
+        tppMag.updateMatrixWorld(true);
+        _auxTargetW.set(magX, magY, magZ).applyMatrix4(tppMag.matrixWorld);
+        tppMag.getWorldQuaternion(_magWorldQ);
+        magQuatLocked = true;
+      } else if (hasMag) {
+        const t = u * u * (3 - 2 * u);
         _auxTargetW.set(magX, magY + t * dropY, magZ + t * dropZ).applyMatrix4(activeWeaponObj.matrixWorld);
       } else {
+        // Benelli M4 tube reload: brisk shell-pouch grab (0.16..0.30) returning UP to loading port by rp=0.44
+        const sub = u < 0.5 ? u * 2 : (1 - u) * 2;
+        const t = sub * sub * (3 - 2 * sub);
         _vTmpA.set(magX, magY, magZ).applyMatrix4(activeWeaponObj.matrixWorld);
         _auxTargetW.lerpVectors(_vTmpA, _vTmpC, t);
-        pouchBasisW = t;
+        pouchBasisW = t * 0.45;
       }
     } else if (rp < 0.56) {
       if (hasMag) {
@@ -2152,19 +2529,26 @@ export function solveFullWeaponPoseAndGrips(
         _auxTargetW.lerpVectors(_vTmpA, _vTmpC, k);
         pouchBasisW = k;
       } else {
-        _auxTargetW.copy(_vTmpC);
-        pouchBasisW = 1.0;
+        // Hold shell palm-UP right underneath loading port (zero downward pouch wrist flop!)
+        _auxTargetW.set(magX, magY, magZ).applyMatrix4(activeWeaponObj.matrixWorld);
+        pouchBasisW = 0.0;
       }
     } else if (rp < 0.80) {
       const u = (rp - 0.56) / 0.24;
       const s = u * u * (3 - 2 * u);
       const t = 1 - s;
-      if (hasMag) {
+      if (hasMag && tppMag && tppMag.visible) {
+        tppMag.updateMatrixWorld(true);
+        _auxTargetW.set(magX, magY, magZ).applyMatrix4(tppMag.matrixWorld);
+        tppMag.getWorldQuaternion(_magWorldQ);
+        magQuatLocked = true;
+      } else if (hasMag) {
         _auxTargetW.set(magX, magY + t * dropY, magZ + t * dropZ).applyMatrix4(activeWeaponObj.matrixWorld);
       } else {
-        _vTmpA.set(magX, magY, magZ).applyMatrix4(activeWeaponObj.matrixWorld);
-        _auxTargetW.lerpVectors(_vTmpC, _vTmpA, s);
-        pouchBasisW = t;
+        // Smooth upward thumb-push of 12ga shell into Benelli M4 loading port underside
+        const pushLift = Math.sin(u * Math.PI) * 0.012;
+        _auxTargetW.set(magX, magY + pushLift, magZ).applyMatrix4(activeWeaponObj.matrixWorld);
+        pouchBasisW = 0.0;
       }
     } else if (rp < 0.96) {
       const u = (rp - 0.80) / 0.16;
@@ -2182,32 +2566,62 @@ export function solveFullWeaponPoseAndGrips(
       boltBasisW = 1 - k;
     }
 
-    // Magazine-grip basis: left palm flush against +X_wpn left flank (facing -X_wpn), fingers forward, thumb straight UP (+Y_wpn)
-    _palmFwdW.set(0.08, -0.18, 0.98).applyQuaternion(_wpnQ).normalize();
-    _palmOutW.set(-1.0, 0.0, 0.0).applyQuaternion(_wpnQ).normalize();
+    // Magazine-grip / shell-load basis (rotates in lockstep with live tppMag quaternion when seated in hand!)
+    const basisRefQ = magQuatLocked ? _magWorldQ : _wpnQ;
+    let effPalmFwdRatio = 0.46;
+    let effPalmThickness = 0.019;
+    if (!hasMag) {
+      // Benelli M4 tube load: palm cupped level UP directly underneath bottom loading port (compensates +0.26 rad reloadRoll)
+      _palmFwdW.set(-0.08, 0.14, 0.987).applyQuaternion(_wpnQ).normalize();
+      _palmOutW.set(0.16, 0.985, 0.0).applyQuaternion(_wpnQ).normalize();
+      effPalmFwdRatio = 0.50;
+      effPalmThickness = 0.018;
+    } else if (isPistolMode) {
+      // Pistol mag pinch: angled slightly UP along magazine body, snug 15mm contact
+      _palmFwdW.set(0.0, 0.25, 0.96).applyQuaternion(basisRefQ).normalize();
+      _palmOutW.set(-0.88, 0.45, -0.15).applyQuaternion(basisRefQ).normalize();
+      effPalmFwdRatio = 0.42;
+      effPalmThickness = 0.015;
+    } else {
+      // Rifle/SMG mag wrap: left palm flush against +X_wpn left flank of magazine body
+      _palmFwdW.set(0.08, -0.18, 0.98).applyQuaternion(basisRefQ).normalize();
+      _palmOutW.set(-1.0, 0.0, 0.0).applyQuaternion(basisRefQ).normalize();
+      effPalmFwdRatio = 0.46;
+      effPalmThickness = 0.019;
+    }
+
     if (pouchBasisW > 0.001) {
       _vTmpA.set(0, 0, 0).addScaledVector(_leftW, 0.20).addScaledVector(_upW, -0.82).addScaledVector(_fwdW, 0.54).normalize();
       _vTmpB.set(0, 0, 0).addScaledVector(_leftW, -0.78).addScaledVector(_upW, -0.45).addScaledVector(_fwdW, -0.42).normalize();
       _palmFwdW.lerp(_vTmpA, pouchBasisW).normalize();
       _palmOutW.lerp(_vTmpB, pouchBasisW).normalize();
     } else if (boltBasisW > 0.001) {
-      _vTmpA.set(-0.88, 0.12, 0.46).applyQuaternion(_wpnQ).normalize();
-      _vTmpB.set(-0.46, -0.82, -0.34).applyQuaternion(_wpnQ).normalize();
+      if (boltPalmDown) {
+        // Palm-down charging-handle / HK-slap hook approaching from left-above (clears top rail & avoids chest-fold sleeve twist!)
+        _vTmpA.set(-0.76, -0.22, 0.61).applyQuaternion(_wpnQ).normalize();
+        _vTmpB.set(-0.32, -0.92, -0.22).applyQuaternion(_wpnQ).normalize();
+      } else {
+        // Right-side bolt knob sweep (Remington 700 / Benelli M4)
+        _vTmpA.set(-0.84, -0.10, 0.53).applyQuaternion(_wpnQ).normalize();
+        _vTmpB.set(-0.46, -0.84, -0.28).applyQuaternion(_wpnQ).normalize();
+      }
       _palmFwdW.lerp(_vTmpA, boltBasisW).normalize();
       _palmOutW.lerp(_vTmpB, boltBasisW).normalize();
+      effPalmFwdRatio = THREE.MathUtils.lerp(effPalmFwdRatio, 0.54, boltBasisW);
+      effPalmThickness = THREE.MathUtils.lerp(effPalmThickness, 0.022, boltBasisW);
     }
 
     _wristTargetW
       .copy(_auxTargetW)
-      .addScaledVector(_palmFwdW, -leftPalmLen * 0.48)
-      .addScaledVector(_palmOutW, -0.022);
+      .addScaledVector(_palmFwdW, -leftPalmLen * effPalmFwdRatio)
+      .addScaledVector(_palmOutW, -effPalmThickness);
     clampTargetToArmReach(_lShoulderW, _wristTargetW, safeLeftArmReach);
 
     _poleW
       .copy(_lShoulderW)
-      .addScaledVector(_leftW, 0.34)
-      .addScaledVector(_upW, -0.44)
-      .addScaledVector(_fwdW, -0.04);
+      .addScaledVector(_leftW, THREE.MathUtils.lerp(0.36, 0.42, boltBasisW))
+      .addScaledVector(_upW, THREE.MathUtils.lerp(-0.44, -0.62, boltBasisW))
+      .addScaledVector(_fwdW, THREE.MathUtils.lerp(-0.02, 0.02, boltBasisW));
 
     solveTwoBoneIK(
       actor.leftArmBone,
@@ -2219,46 +2633,76 @@ export function solveFullWeaponPoseAndGrips(
       0.50,
       0
     );
-    setHandWorldBasis(actor.leftHandBone, _palmFwdW, _palmOutW, 1.0);
-  } else if (offHandWeight > 0.02) {
-    activeWeaponObj.updateMatrixWorld(true);
-    _auxTargetW
-      .set(spec.auxGripLocal[0], spec.auxGripLocal[1], spec.auxGripLocal[2])
-      .applyMatrix4(activeWeaponObj.matrixWorld);
+    applyForearmTwistSplitAndHandBasis(actor.leftForeArmBone, actor.leftHandBone, _palmFwdW, _palmOutW, 1.0, 0.72);
 
-    _palmFwdW
-      .set(spec.auxHand.palmFwd[0], spec.auxHand.palmFwd[1], spec.auxHand.palmFwd[2])
-      .applyQuaternion(_wpnQ)
-      .normalize();
-    _palmOutW
-      .set(spec.auxHand.palmOut[0], spec.auxHand.palmOut[1], spec.auxHand.palmOut[2])
-      .applyQuaternion(_wpnQ)
-      .normalize();
+    // Show pooled 12ga red shotgun shell resting visibly ON/ABOVE pinched LeftHand thumb+index tips (rp 0.46..0.78)
+    if (reloadShellMesh) {
+      const showShell = rp >= 0.46 && rp <= 0.78;
+      reloadShellMesh.visible = showShell;
+      if (showShell) {
+        actor.leftHandBone.updateMatrixWorld(true);
+        _actualWristW.setFromMatrixPosition(actor.leftHandBone.matrixWorld);
+        _basisY.copy(_palmFwdW).normalize();
+        _basisZ.copy(_palmOutW).addScaledVector(_basisY, -_palmOutW.dot(_basisY)).normalize();
+        _lPinchBasisX.crossVectors(_basisY, _basisZ).normalize();
+        // Exact measured shell_pinch_left fingertip pinch (-0.33 X = +X_wpn left/camera side, +0.92 Y, +0.43 Z + 8mm clear above skin!)
+        _actualPalmW
+          .copy(_actualWristW)
+          .addScaledVector(_lPinchBasisX, -0.33 * leftPalmLen)
+          .addScaledVector(_basisY, 0.92 * leftPalmLen)
+          .addScaledVector(_basisZ, 0.43 * leftPalmLen + 0.008);
+        _propAimDir.copy(_wpnFwdW).normalize();
+        _propQuat.setFromUnitVectors(_propAxisZ, _propAimDir);
+        _propInvM.copy(activeWeaponObj.matrixWorld).invert();
+        _propTargetM.compose(_actualPalmW, _propQuat, _oneScale).premultiply(_propInvM);
+        _propTargetM.decompose(_propPos, _propQuat, _propScale);
+        reloadShellMesh.position.copy(_propPos);
+        reloadShellMesh.quaternion.copy(_propQuat);
+      }
+    }
+  } else {
+    const idleShell = activeWeaponObj.getObjectByName('reloadShell');
+    if (idleShell && idleShell.visible) idleShell.visible = false;
+    if (offHandWeight > 0.02) {
+      activeWeaponObj.updateMatrixWorld(true);
+      _auxTargetW
+        .set(spec.auxGripLocal[0], spec.auxGripLocal[1], spec.auxGripLocal[2])
+        .applyMatrix4(activeWeaponObj.matrixWorld);
 
-    _wristTargetW
-      .copy(_auxTargetW)
-      .addScaledVector(_palmFwdW, -leftPalmLen * spec.auxHand.palmFwdRatio)
-      .addScaledVector(_palmOutW, -spec.auxHand.palmThickness);
-    clampTargetToArmReach(_lShoulderW, _wristTargetW, safeLeftArmReach);
+      _palmFwdW
+        .set(spec.auxHand.palmFwd[0], spec.auxHand.palmFwd[1], spec.auxHand.palmFwd[2])
+        .applyQuaternion(_wpnQ)
+        .normalize();
+      _palmOutW
+        .set(spec.auxHand.palmOut[0], spec.auxHand.palmOut[1], spec.auxHand.palmOut[2])
+        .applyQuaternion(_wpnQ)
+        .normalize();
 
-    // Support elbow pole: natural DOWN & OUT-LEFT (never pointing straight into camera lens!)
-    _poleW
-      .copy(_lShoulderW)
-      .addScaledVector(_leftW, isPistolMode ? 0.34 : 0.30)
-      .addScaledVector(_upW, isPistolMode ? -0.42 : -0.54)
-      .addScaledVector(_fwdW, isPistolMode ? 0.10 : -0.04);
+      _wristTargetW
+        .copy(_auxTargetW)
+        .addScaledVector(_palmFwdW, -leftPalmLen * spec.auxHand.palmFwdRatio)
+        .addScaledVector(_palmOutW, -spec.auxHand.palmThickness);
+      clampTargetToArmReach(_lShoulderW, _wristTargetW, safeLeftArmReach);
 
-    solveTwoBoneIK(
-      actor.leftArmBone,
-      actor.leftForeArmBone,
-      actor.leftHandBone,
-      _wristTargetW,
-      _poleW,
-      offHandWeight,
-      0.52,
-      0
-    );
-    setHandWorldBasis(actor.leftHandBone, _palmFwdW, _palmOutW, offHandWeight);
+      // Support elbow pole: natural DOWN & OUT-LEFT (never pointing straight into camera lens!)
+      _poleW
+        .copy(_lShoulderW)
+        .addScaledVector(_leftW, isPistolMode ? 0.34 : 0.30)
+        .addScaledVector(_upW, isPistolMode ? -0.42 : -0.54)
+        .addScaledVector(_fwdW, isPistolMode ? 0.10 : -0.04);
+
+      solveTwoBoneIK(
+        actor.leftArmBone,
+        actor.leftForeArmBone,
+        actor.leftHandBone,
+        _wristTargetW,
+        _poleW,
+        offHandWeight,
+        0.52,
+        0
+      );
+      setHandWorldBasis(actor.leftHandBone, _palmFwdW, _palmOutW, offHandWeight);
+    }
   }
 
   // 3g. Apply ALL 30 articulated finger bones (15 Main Hand + 15 Auxiliary Hand) + live trigger curl/discipline!
@@ -2266,22 +2710,25 @@ export function solveFullWeaponPoseAndGrips(
   if (!loco?.skipFingers) {
     applyHandFingerPreset(rig.rightHand, spec.mainFingers, 1.0);
     if (isFirearmReload || sprintCarry >= 0.25 || holsterBlend > 0.04) {
-      // Trigger discipline: straighten right Index1-3 cleanly along receiver/frame outside trigger guard
-      applyChainCurl(rig.rightHand.index, 6, 8, 4, 1.0);
+      applyTriggerDisciplineIndex(rig, 1.0);
     } else if (loco?.isFiring) {
-      // Crisp trigger pull onto trigger shoe on live fire
-      const idx1 = isPistolMode ? 40 : 44;
-      const idx2 = isPistolMode ? 62 : 68;
-      const idx3 = isPistolMode ? 40 : 44;
+      const idx1 = isPistolMode ? 38 : 40;
+      const idx2 = isPistolMode ? 60 : 66;
+      const idx3 = isPistolMode ? 40 : 42;
       applyChainCurl(rig.rightHand.index, idx1, idx2, idx3, 1.0);
     }
     if (isFirearmReload) {
-      const leftPreset: FingerPresetId =
-        rp < 0.44 || (rp >= 0.56 && rp < 0.80)
-          ? 'foregrip_cclamp_left'
-          : rp >= 0.94
-            ? spec.auxFingers
-            : 'forend_cup_left';
+      const leftPreset: FingerPresetId = !reloadHasMag
+        ? rp < 0.82
+          ? 'shell_pinch_left'
+          : spec.auxFingers
+        : rp < 0.80
+          ? isPistolMode
+            ? 'pistol_mag_pinch_left'
+            : 'mag_grip_left'
+          : rp < 0.94
+            ? 'bolt_rack_hook_left'
+            : spec.auxFingers;
       applyHandFingerPreset(rig.leftHand, leftPreset, 1.0);
     } else if (offHandWeight > 0.02) {
       applyHandFingerPreset(rig.leftHand, spec.auxFingers, offHandWeight);
@@ -2293,13 +2740,14 @@ export function solveFullWeaponPoseAndGrips(
 
 /**
  * Releases both hands cleanly out of firing-grip posture during Pose 07 barrier vaults when
- * the weapon is slung onto `Spine2`: LeftHand plants flat down-forward on the barrier top while
- * RightHand trails behind/outside the vest, with relaxed open fingers on both hands. Zero allocations.
+ * the weapon is slung onto `Spine2`: LeftHand runs 2-bone IK to plant flat palm-down on the
+ * barrier top while RightHand trails behind/outside the vest. Zero allocations.
  */
 export function applyVaultHandsAndFingers(
   actor: RiggedActorInstance,
   wristWeight: number,
-  skipFingers = false
+  skipFingers = false,
+  vaultP = 0.5
 ): void {
   const rig = actor.weaponRig;
   if (wristWeight > 0.001 && (actor.leftHandBone || actor.rightHandBone)) {
@@ -2309,12 +2757,55 @@ export function applyVaultHandsAndFingers(
     _upW.set(0, 1, 0).applyQuaternion(_rootWorldQ).normalize();
     _fwdW.set(0, 0, 1).applyQuaternion(_rootWorldQ).normalize();
 
+    if (actor.leftArmBone && actor.leftForeArmBone && actor.leftHandBone && rig) {
+      const scale = Math.max(0.4, actor.baseScale || 1.0);
+      const safeLeftReach = rig.safeLeftArmReachUnscaled * scale;
+      _lShoulderW.setFromMatrixPosition(actor.leftArmBone.matrixWorld);
+      if (actor.rightArmBone) {
+        _rShoulderW.setFromMatrixPosition(actor.rightArmBone.matrixWorld);
+        _midShoulderW.addVectors(_lShoulderW, _rShoulderW).multiplyScalar(0.5);
+      } else {
+        _midShoulderW.copy(_lShoulderW);
+      }
+      const hipsY = actor.hipsBone
+        ? actor.hipsBone.matrixWorld.elements[13]
+        : _lShoulderW.y - 0.42 * scale;
+      // Smooth barrier-plant weight across vault apex (vaultP ∈ [0.18..0.72])
+      const plantW =
+        wristWeight *
+        THREE.MathUtils.smoothstep(vaultP, 0.08, 0.22) *
+        (1 - THREE.MathUtils.smoothstep(vaultP, 0.68, 0.88));
+      if (plantW > 0.01) {
+        _wristTargetW
+          .copy(_midShoulderW)
+          .addScaledVector(_fwdW, 0.36 * scale)
+          .addScaledVector(_leftW, 0.14 * scale);
+        _wristTargetW.y = hipsY + 0.02 * scale;
+        clampTargetToArmReach(_lShoulderW, _wristTargetW, safeLeftReach);
+        _poleW
+          .copy(_lShoulderW)
+          .addScaledVector(_leftW, 0.36)
+          .addScaledVector(_upW, 0.08)
+          .addScaledVector(_fwdW, -0.18);
+        solveTwoBoneIK(
+          actor.leftArmBone,
+          actor.leftForeArmBone,
+          actor.leftHandBone,
+          _wristTargetW,
+          _poleW,
+          plantW,
+          0.35,
+          0
+        );
+      }
+    }
+
     if (actor.leftHandBone) {
       _palmFwdW
         .set(0, 0, 0)
-        .addScaledVector(_leftW, 0.12)
-        .addScaledVector(_upW, -0.52)
-        .addScaledVector(_fwdW, 0.85)
+        .addScaledVector(_leftW, 0.08)
+        .addScaledVector(_upW, -0.14)
+        .addScaledVector(_fwdW, 0.98)
         .normalize();
       _palmOutW.copy(_upW).negate();
       setHandWorldBasis(actor.leftHandBone, _palmFwdW, _palmOutW, wristWeight);
@@ -2333,7 +2824,433 @@ export function applyVaultHandsAndFingers(
   }
 
   if (rig && !skipFingers) {
-    applyHandFingerPreset(rig.leftHand, 'relaxed_open_left', 1.0);
+    applyHandFingerPreset(rig.leftHand, 'vault_palm_flat_left', 1.0);
     applyHandFingerPreset(rig.rightHand, 'relaxed_open_right', 1.0);
+  }
+}
+
+/**
+ * Pose 11 Kneeling Field Auto-Injector IK + Thumb-Plunge Finger Solver:
+ * Drives RightHand needle tip flush onto the outer left thigh/brace area with a +3.5cm plunge impulse
+ * during healP ∈ [0.35..0.65], while LeftHand cradles the injection site cleanly. Zero allocations.
+ */
+export function solveHealInjectorPose(
+  actor: RiggedActorInstance,
+  healP: number,
+  skipFingers = false
+): void {
+  const rig = actor.weaponRig;
+  if (!actor.rightArmBone || !actor.rightForeArmBone || !actor.rightHandBone) return;
+
+  const scale = Math.max(0.4, actor.baseScale || 1.0);
+  const env = Math.sin(THREE.MathUtils.clamp(healP, 0, 1) * Math.PI);
+  if (env <= 0.01) return;
+  const plunge =
+    healP > 0.35 && healP < 0.65 ? Math.sin(((healP - 0.35) / 0.30) * Math.PI) : 0;
+
+  actor.root.updateMatrixWorld(true);
+  actor.root.getWorldQuaternion(_rootWorldQ);
+  _leftW.set(1, 0, 0).applyQuaternion(_rootWorldQ).normalize();
+  _rightW.copy(_leftW).negate();
+  _upW.set(0, 1, 0).applyQuaternion(_rootWorldQ).normalize();
+  _fwdW.set(0, 0, 1).applyQuaternion(_rootWorldQ).normalize();
+
+  _rShoulderW.setFromMatrixPosition(actor.rightArmBone.matrixWorld);
+  const hasLeftLeg = Boolean(actor.leftUpLegBone && actor.leftLegBone);
+  if (actor.leftUpLegBone) {
+    _vTmpA.setFromMatrixPosition(actor.leftUpLegBone.matrixWorld);
+  } else {
+    _vTmpA.copy(_rShoulderW).addScaledVector(_leftW, 0.24 * scale).addScaledVector(_upW, -0.34 * scale);
+  }
+  if (hasLeftLeg && actor.leftLegBone) {
+    _vTmpB.setFromMatrixPosition(actor.leftLegBone.matrixWorld);
+    // Mid-thigh outer injection target computed directly along live LeftUpLeg -> LeftLeg bone!
+    _targetGripW.lerpVectors(_vTmpA, _vTmpB, 0.44)
+      .addScaledVector(_upW, (0.072 - plunge * 0.022) * scale)
+      .addScaledVector(_rightW, (0.015 + plunge * 0.012) * scale);
+  } else {
+    _targetGripW
+      .copy(_vTmpA)
+      .addScaledVector(_leftW, (0.045 - plunge * 0.035) * scale)
+      .addScaledVector(_fwdW, 0.22 * scale)
+      .addScaledVector(_upW, (0.14 - plunge * 0.028) * scale);
+  }
+
+  // Left hand rests palm-down naturally on the left knee/thigh top surface (zero floating hand in mid-air!)
+  if (actor.leftArmBone && actor.leftForeArmBone && actor.leftHandBone && rig) {
+    const safeLeftReach = rig.safeLeftArmReachUnscaled * scale;
+    const leftPalmLen = rig.leftHand.palmLenUnscaled * scale;
+    _lShoulderW.setFromMatrixPosition(actor.leftArmBone.matrixWorld);
+    if (hasLeftLeg && actor.leftLegBone) {
+      _vTmpC.lerpVectors(_vTmpA, _vTmpB, 0.80)
+        .addScaledVector(_upW, 0.068 * scale)
+        .addScaledVector(_leftW, 0.012 * scale);
+    } else {
+      _vTmpC
+        .copy(_targetGripW)
+        .addScaledVector(_leftW, 0.11 * scale)
+        .addScaledVector(_fwdW, 0.08 * scale)
+        .addScaledVector(_upW, 0.02 * scale);
+    }
+    _palmFwdW.copy(_fwdW).multiplyScalar(0.86).addScaledVector(_upW, -0.34).addScaledVector(_leftW, 0.38).normalize();
+    _palmOutW.copy(_upW).multiplyScalar(-0.92).addScaledVector(_fwdW, -0.34).addScaledVector(_rightW, 0.18).normalize();
+    _wristTargetW
+      .copy(_vTmpC)
+      .addScaledVector(_palmFwdW, -leftPalmLen * 0.50)
+      .addScaledVector(_palmOutW, -0.014 * scale);
+    clampTargetToArmReach(_lShoulderW, _wristTargetW, safeLeftReach);
+    _poleW
+      .copy(_lShoulderW)
+      .addScaledVector(_leftW, 0.40)
+      .addScaledVector(_upW, -0.22)
+      .addScaledVector(_fwdW, -0.08);
+    solveTwoBoneIK(
+      actor.leftArmBone,
+      actor.leftForeArmBone,
+      actor.leftHandBone,
+      _wristTargetW,
+      _poleW,
+      env,
+      0.38,
+      0
+    );
+    applyForearmTwistSplitAndHandBasis(actor.leftForeArmBone, actor.leftHandBone, _palmFwdW, _palmOutW, env, 0.72);
+  }
+
+  // RightHand orthonormal basis derived from INJECTOR_SOCKET_QUAT (X_hand = orange cap UP, -X_hand = needle DOWN into thigh!)
+  const rightPalmY = rig ? Math.min(0.068, Math.max(0.044, rig.rightHand.palmLenUnscaled * 0.56)) * scale : 0.052 * scale;
+  const safeRightReach = rig ? rig.safeRightArmReachUnscaled * scale : 0.52 * scale;
+
+  // _vTmpD = +X_hand (orange plunger cap pointing UP & slightly back-right toward operator thumb/eye)
+  _vTmpD.copy(_upW).multiplyScalar(0.90).addScaledVector(_rightW, 0.28).addScaledVector(_fwdW, -0.32).normalize();
+  // _palmFwdW = +Y_hand (wrist -> curled knuckles wrapping forward-left across inner palm barrel)
+  _palmFwdW.copy(_fwdW).multiplyScalar(0.76).addScaledVector(_leftW, 0.56).addScaledVector(_upW, 0.32);
+  _palmFwdW.addScaledVector(_vTmpD, -_palmFwdW.dot(_vTmpD)).normalize();
+  // _palmOutW = +Z_hand = X_hand x Y_hand (palm normal facing inward into barrel!)
+  _palmOutW.crossVectors(_vTmpD, _palmFwdW).normalize();
+
+  // Seat needle_tip [-0.116, rightPalmY, 0.026] right onto thigh surface _targetGripW!
+  _wristTargetW
+    .copy(_targetGripW)
+    .addScaledVector(_vTmpD, 0.116)
+    .addScaledVector(_palmFwdW, -rightPalmY)
+    .addScaledVector(_palmOutW, -0.026);
+  clampTargetToArmReach(_rShoulderW, _wristTargetW, safeRightReach);
+
+  _poleW
+    .copy(_rShoulderW)
+    .addScaledVector(_rightW, 0.42)
+    .addScaledVector(_upW, -0.20)
+    .addScaledVector(_fwdW, 0.06);
+  solveTwoBoneIK(
+    actor.rightArmBone,
+    actor.rightForeArmBone,
+    actor.rightHandBone,
+    _wristTargetW,
+    _poleW,
+    env,
+    -0.38,
+    0
+  );
+  applyForearmTwistSplitAndHandBasis(actor.rightForeArmBone, actor.rightHandBone, _palmFwdW, _palmOutW, env, 0.72);
+
+  if (rig && !skipFingers) {
+    applyHandFingerPreset(rig.rightHand, 'injector_grip_right', env);
+    if (plunge > 0.01 && rig.rightHand.thumb.b1) {
+      const p = FINGER_PRESETS.injector_grip_right;
+      applyThumbPose(
+        rig.rightHand.thumb,
+        [p.thumb1[0] + plunge * 12, p.thumb1[1], p.thumb1[2] + plunge * 8],
+        p.thumb2X + plunge * 10,
+        p.thumb3X + plunge * 8,
+        1.0
+      );
+    }
+    applyHandFingerPreset(rig.leftHand, 'relaxed_open_left', env);
+  }
+}
+
+/**
+ * Sets hand world bases & finger curl presets during 2-handed firearm melee bash/heavy smash
+ * (where AssetLoader bypasses `solveFullWeaponPoseAndGrips`). Zero allocations.
+ */
+export function applyMeleeTwoHandGrip(
+  actor: RiggedActorInstance,
+  activeWeaponObj: THREE.Object3D,
+  skipFingers = false
+): void {
+  const rig = actor.weaponRig;
+  const spec = WEAPON_GRIP_SPECS[activeWeaponObj.name];
+  if (!rig || !spec) return;
+  activeWeaponObj.updateWorldMatrix(true, false);
+  activeWeaponObj.getWorldQuaternion(_wpnQ);
+
+  if (actor.rightHandBone) {
+    _palmFwdW
+      .set(spec.mainHand.palmFwd[0], spec.mainHand.palmFwd[1], spec.mainHand.palmFwd[2])
+      .applyQuaternion(_wpnQ)
+      .normalize();
+    _palmOutW
+      .set(spec.mainHand.palmOut[0], spec.mainHand.palmOut[1], spec.mainHand.palmOut[2])
+      .applyQuaternion(_wpnQ)
+      .normalize();
+    setHandWorldBasis(actor.rightHandBone, _palmFwdW, _palmOutW, 1.0);
+  }
+  if (actor.leftHandBone) {
+    _palmFwdW
+      .set(spec.auxHand.palmFwd[0], spec.auxHand.palmFwd[1], spec.auxHand.palmFwd[2])
+      .applyQuaternion(_wpnQ)
+      .normalize();
+    _palmOutW
+      .set(spec.auxHand.palmOut[0], spec.auxHand.palmOut[1], spec.auxHand.palmOut[2])
+      .applyQuaternion(_wpnQ)
+      .normalize();
+    setHandWorldBasis(actor.leftHandBone, _palmFwdW, _palmOutW, 1.0);
+  }
+  if (!skipFingers) {
+    applyHandFingerPreset(rig.rightHand, spec.mainFingers, 1.0);
+    applyChainCurl(rig.rightHand.index, 40, 62, 38, 1.0);
+    applyHandFingerPreset(rig.leftHand, spec.auxFingers, 1.0);
+  }
+}
+
+/**
+ * Deterministic 2-bone IK idle/ready carry solver for Clara's barbed crowbar (holds straight handle end
+ * cleanly with the curved J-hook rising upright-forward and zero Human_Idle wrist roll drift). Zero allocations.
+ */
+export function solveCrowbarIdlePose(actor: RiggedActorInstance, skipFingers = false): void {
+  const rig = actor.weaponRig;
+  if (!actor.rightArmBone || !actor.rightForeArmBone || !actor.rightHandBone || !rig) return;
+  const scale = Math.max(0.4, actor.baseScale || 1.0);
+  const safeRightReach = rig.safeRightArmReachUnscaled * scale;
+  const safeLeftReach = rig.safeLeftArmReachUnscaled * scale;
+
+  actor.root.updateMatrixWorld(true);
+  actor.root.getWorldQuaternion(_rootWorldQ);
+  _leftW.set(1, 0, 0).applyQuaternion(_rootWorldQ).normalize();
+  _rightW.copy(_leftW).negate();
+  _upW.set(0, 1, 0).applyQuaternion(_rootWorldQ).normalize();
+  _fwdW.set(0, 0, 1).applyQuaternion(_rootWorldQ).normalize();
+  _rShoulderW.setFromMatrixPosition(actor.rightArmBone.matrixWorld);
+
+  _wristTargetW
+    .copy(_rShoulderW)
+    .addScaledVector(_rightW, 0.08 * scale)
+    .addScaledVector(_upW, -0.22 * scale)
+    .addScaledVector(_fwdW, 0.30 * scale);
+  clampTargetToArmReach(_rShoulderW, _wristTargetW, safeRightReach);
+  _poleW
+    .copy(_rShoulderW)
+    .addScaledVector(_rightW, 0.42)
+    .addScaledVector(_upW, -0.44)
+    .addScaledVector(_fwdW, -0.06);
+  solveTwoBoneIK(actor.rightArmBone, actor.rightForeArmBone, actor.rightHandBone, _wristTargetW, _poleW, 1.0, -0.36, 0);
+
+  // Thumb +X_hand points UP (+Y_actor) so crowbar -Z J-hook rises cleanly upright-forward!
+  _palmFwdW.copy(_fwdW).multiplyScalar(0.985).addScaledVector(_upW, 0.14).addScaledVector(_leftW, -0.08).normalize();
+  _palmOutW.copy(_leftW).multiplyScalar(0.98).addScaledVector(_upW, 0.10).addScaledVector(_fwdW, 0.08).normalize();
+  applyForearmTwistSplitAndHandBasis(actor.rightForeArmBone, actor.rightHandBone, _palmFwdW, _palmOutW, 1.0, 0.72);
+
+  if (actor.leftArmBone && actor.leftForeArmBone && actor.leftHandBone) {
+    _lShoulderW.setFromMatrixPosition(actor.leftArmBone.matrixWorld);
+    _wristTargetW
+      .copy(_lShoulderW)
+      .addScaledVector(_leftW, 0.09 * scale)
+      .addScaledVector(_upW, -0.40 * scale)
+      .addScaledVector(_fwdW, 0.12 * scale);
+    clampTargetToArmReach(_lShoulderW, _wristTargetW, safeLeftReach);
+    _poleW
+      .copy(_lShoulderW)
+      .addScaledVector(_leftW, 0.36)
+      .addScaledVector(_upW, -0.40)
+      .addScaledVector(_fwdW, -0.14);
+    solveTwoBoneIK(actor.leftArmBone, actor.leftForeArmBone, actor.leftHandBone, _wristTargetW, _poleW, 1.0, 0.30, 0);
+    _palmFwdW.copy(_upW).multiplyScalar(-0.88).addScaledVector(_fwdW, 0.46).normalize();
+    _palmOutW.copy(_rightW);
+    applyForearmTwistSplitAndHandBasis(actor.leftForeArmBone, actor.leftHandBone, _palmFwdW, _palmOutW, 1.0, 0.72);
+  }
+
+  if (!skipFingers) {
+    applyHandFingerPreset(rig.rightHand, 'crowbar_fist_right', 1.0);
+    applyHandFingerPreset(rig.leftHand, 'relaxed_open_left', 1.0);
+  }
+}
+
+/**
+ * Deterministic 2-bone IK melee solver for Clara's barbed crowbar (light horizontal chop &
+ * heavy wide-right diagonal smash): guarantees BOTH elbows & wrists stay strictly outside and
+ * clear of the head/face/nose corridor across the entire sweep p in [0..1]. Zero allocations.
+ */
+export function solveCrowbarMeleePose(
+  actor: RiggedActorInstance,
+  meleeSwing: number,
+  heavySmash: number,
+  skipFingers = false
+): void {
+  const rig = actor.weaponRig;
+  if (!actor.rightArmBone || !actor.rightForeArmBone || !actor.rightHandBone || !rig) return;
+  const scale = Math.max(0.4, actor.baseScale || 1.0);
+  const safeRightReach = rig.safeRightArmReachUnscaled * scale;
+  const safeLeftReach = rig.safeLeftArmReachUnscaled * scale;
+
+  actor.root.updateMatrixWorld(true);
+  actor.root.getWorldQuaternion(_rootWorldQ);
+  _rootInvQ.copy(_rootWorldQ).invert();
+  _leftW.set(1, 0, 0).applyQuaternion(_rootWorldQ).normalize();
+  _rightW.copy(_leftW).negate();
+  _upW.set(0, 1, 0).applyQuaternion(_rootWorldQ).normalize();
+  _fwdW.set(0, 0, 1).applyQuaternion(_rootWorldQ).normalize();
+
+  if (heavySmash > 0.001) {
+    const p = THREE.MathUtils.clamp(heavySmash, 0, 1);
+    let rX = 0.08;
+    let rY = -0.22;
+    let rZ = 0.30;
+    let spineYaw = 0;
+    let spinePitch = 0;
+    let poleUp = -0.36;
+    let pfUp = 0.14;
+    let pfFwd = 0.98;
+    let pfRight = 0.08;
+
+    if (p < 0.30) {
+      // Phase 1: Wide high-right windup (strictly outside right shoulder/ear, zero arm over face!)
+      const w = THREE.MathUtils.smoothstep(p, 0.0, 0.30);
+      rX = THREE.MathUtils.lerp(0.08, 0.24, w);
+      rY = THREE.MathUtils.lerp(-0.22, 0.14, w);
+      rZ = THREE.MathUtils.lerp(0.30, 0.14, w);
+      spineYaw = THREE.MathUtils.lerp(0.0, -0.22, w);
+      spinePitch = THREE.MathUtils.lerp(0.0, -0.06, w);
+      poleUp = THREE.MathUtils.lerp(-0.38, -0.14, w);
+      pfUp = THREE.MathUtils.lerp(0.14, 0.48, w);
+      pfFwd = THREE.MathUtils.lerp(0.98, 0.84, w);
+      pfRight = THREE.MathUtils.lerp(0.08, 0.22, w);
+    } else if (p < 0.56) {
+      // Phase 2: Diagonal forward-down strike sweep (p=0.48 sits cleanly below chin/nose & forward-right!)
+      const s = THREE.MathUtils.smoothstep(p, 0.30, 0.56);
+      rX = THREE.MathUtils.lerp(0.24, 0.08, s);
+      rY = THREE.MathUtils.lerp(0.14, -0.16, s);
+      rZ = THREE.MathUtils.lerp(0.14, 0.38, s);
+      spineYaw = THREE.MathUtils.lerp(-0.22, 0.22, s);
+      spinePitch = THREE.MathUtils.lerp(-0.06, 0.14, s);
+      poleUp = THREE.MathUtils.lerp(-0.14, -0.38, s);
+      pfUp = THREE.MathUtils.lerp(0.48, -0.34, s);
+      pfFwd = THREE.MathUtils.lerp(0.84, 0.92, s);
+      pfRight = THREE.MathUtils.lerp(0.22, 0.08, s);
+    } else if (p < 0.78) {
+      // Phase 3: Low forward follow-through
+      const f = THREE.MathUtils.smoothstep(p, 0.56, 0.78);
+      rX = THREE.MathUtils.lerp(0.08, -0.02, f);
+      rY = THREE.MathUtils.lerp(-0.16, -0.26, f);
+      rZ = THREE.MathUtils.lerp(0.38, 0.36, f);
+      spineYaw = THREE.MathUtils.lerp(0.22, 0.28, f);
+      spinePitch = THREE.MathUtils.lerp(0.14, 0.18, f);
+      poleUp = -0.42;
+      pfUp = THREE.MathUtils.lerp(-0.34, -0.44, f);
+      pfFwd = THREE.MathUtils.lerp(0.92, 0.88, f);
+      pfRight = THREE.MathUtils.lerp(0.08, -0.10, f);
+    } else {
+      // Phase 4: Smooth recovery to ready idle
+      const r = THREE.MathUtils.smoothstep(p, 0.78, 1.0);
+      rX = THREE.MathUtils.lerp(-0.02, 0.08, r);
+      rY = THREE.MathUtils.lerp(-0.26, -0.22, r);
+      rZ = THREE.MathUtils.lerp(0.36, 0.30, r);
+      spineYaw = THREE.MathUtils.lerp(0.28, 0.0, r);
+      spinePitch = THREE.MathUtils.lerp(0.18, 0.0, r);
+      poleUp = THREE.MathUtils.lerp(-0.42, -0.38, r);
+      pfUp = THREE.MathUtils.lerp(-0.44, 0.14, r);
+      pfFwd = THREE.MathUtils.lerp(0.88, 0.98, r);
+      pfRight = THREE.MathUtils.lerp(-0.10, 0.08, r);
+    }
+
+    alignSpineAndHeadYaw(actor, spineYaw, 0.0, spinePitch, 0.0);
+    actor.root.updateMatrixWorld(true);
+    _rShoulderW.setFromMatrixPosition(actor.rightArmBone.matrixWorld);
+
+    _wristTargetW
+      .copy(_rShoulderW)
+      .addScaledVector(_rightW, rX * scale)
+      .addScaledVector(_upW, rY * scale)
+      .addScaledVector(_fwdW, rZ * scale);
+    clampTargetToArmReach(_rShoulderW, _wristTargetW, safeRightReach);
+
+    // Elbow pole strictly OUT-RIGHT & BELOW shoulder plane (eliminates elbow-across-face completely!)
+    _poleW
+      .copy(_rShoulderW)
+      .addScaledVector(_rightW, 0.52)
+      .addScaledVector(_upW, poleUp)
+      .addScaledVector(_fwdW, -0.06);
+    solveTwoBoneIK(actor.rightArmBone, actor.rightForeArmBone, actor.rightHandBone, _wristTargetW, _poleW, 1.0, -0.40, 0);
+
+    _palmFwdW.copy(_fwdW).multiplyScalar(pfFwd).addScaledVector(_upW, pfUp).addScaledVector(_rightW, pfRight).normalize();
+    _palmOutW.copy(_leftW).multiplyScalar(0.94).addScaledVector(_upW, pfUp * 0.28).normalize();
+    applyForearmTwistSplitAndHandBasis(actor.rightForeArmBone, actor.rightHandBone, _palmFwdW, _palmOutW, 1.0, 0.72);
+
+    // Athletic left-arm guard / counter-balance brace at mid-chest/left-waist (zero floating hand near right wrist!)
+    if (actor.leftArmBone && actor.leftForeArmBone && actor.leftHandBone) {
+      _lShoulderW.setFromMatrixPosition(actor.leftArmBone.matrixWorld);
+      const guardEnv = Math.sin(p * Math.PI);
+      _wristTargetW
+        .copy(_lShoulderW)
+        .addScaledVector(_leftW, THREE.MathUtils.lerp(0.09, 0.16, guardEnv) * scale)
+        .addScaledVector(_upW, THREE.MathUtils.lerp(-0.40, -0.24, guardEnv) * scale)
+        .addScaledVector(_fwdW, THREE.MathUtils.lerp(0.12, 0.24, guardEnv) * scale);
+      clampTargetToArmReach(_lShoulderW, _wristTargetW, safeLeftReach);
+      _poleW
+        .copy(_lShoulderW)
+        .addScaledVector(_leftW, 0.40)
+        .addScaledVector(_upW, -0.34)
+        .addScaledVector(_fwdW, -0.10);
+      solveTwoBoneIK(actor.leftArmBone, actor.leftForeArmBone, actor.leftHandBone, _wristTargetW, _poleW, 1.0, 0.36, 0);
+      _palmFwdW.copy(_fwdW).multiplyScalar(0.84).addScaledVector(_upW, -0.36).addScaledVector(_rightW, 0.38).normalize();
+      _palmOutW.copy(_rightW).multiplyScalar(0.86).addScaledVector(_upW, -0.46).normalize();
+      applyForearmTwistSplitAndHandBasis(actor.leftForeArmBone, actor.leftHandBone, _palmFwdW, _palmOutW, 1.0, 0.72);
+    }
+  } else if (meleeSwing > 0.001) {
+    const k = THREE.MathUtils.clamp(meleeSwing, 0, 1);
+    const spineYaw = THREE.MathUtils.lerp(-0.20, 0.26, k);
+    alignSpineAndHeadYaw(actor, spineYaw, 0.0, 0.08 * Math.sin(k * Math.PI), 0.0);
+    actor.root.updateMatrixWorld(true);
+    _rShoulderW.setFromMatrixPosition(actor.rightArmBone.matrixWorld);
+
+    _wristTargetW
+      .copy(_rShoulderW)
+      .addScaledVector(_rightW, THREE.MathUtils.lerp(0.24, -0.02, k) * scale)
+      .addScaledVector(_upW, THREE.MathUtils.lerp(-0.04, -0.22, k) * scale)
+      .addScaledVector(_fwdW, (0.30 + Math.sin(k * Math.PI) * 0.12) * scale);
+    clampTargetToArmReach(_rShoulderW, _wristTargetW, safeRightReach);
+    _poleW
+      .copy(_rShoulderW)
+      .addScaledVector(_rightW, 0.50)
+      .addScaledVector(_upW, -0.34)
+      .addScaledVector(_fwdW, -0.06);
+    solveTwoBoneIK(actor.rightArmBone, actor.rightForeArmBone, actor.rightHandBone, _wristTargetW, _poleW, 1.0, -0.40, 0);
+    _palmFwdW.copy(_fwdW).multiplyScalar(0.90).addScaledVector(_leftW, THREE.MathUtils.lerp(-0.34, 0.36, k)).normalize();
+    _palmOutW.copy(_leftW).multiplyScalar(0.92).addScaledVector(_upW, -0.34).normalize();
+    applyForearmTwistSplitAndHandBasis(actor.rightForeArmBone, actor.rightHandBone, _palmFwdW, _palmOutW, 1.0, 0.72);
+
+    if (actor.leftArmBone && actor.leftForeArmBone && actor.leftHandBone) {
+      _lShoulderW.setFromMatrixPosition(actor.leftArmBone.matrixWorld);
+      _wristTargetW
+        .copy(_lShoulderW)
+        .addScaledVector(_leftW, 0.16 * scale)
+        .addScaledVector(_upW, -0.26 * scale)
+        .addScaledVector(_fwdW, 0.20 * scale);
+      clampTargetToArmReach(_lShoulderW, _wristTargetW, safeLeftReach);
+      _poleW
+        .copy(_lShoulderW)
+        .addScaledVector(_leftW, 0.40)
+        .addScaledVector(_upW, -0.34)
+        .addScaledVector(_fwdW, -0.10);
+      solveTwoBoneIK(actor.leftArmBone, actor.leftForeArmBone, actor.leftHandBone, _wristTargetW, _poleW, 1.0, 0.34, 0);
+      _palmFwdW.copy(_fwdW).multiplyScalar(0.84).addScaledVector(_upW, -0.40).normalize();
+      _palmOutW.copy(_rightW);
+      applyForearmTwistSplitAndHandBasis(actor.leftForeArmBone, actor.leftHandBone, _palmFwdW, _palmOutW, 1.0, 0.72);
+    }
+  }
+
+  if (!skipFingers) {
+    applyHandFingerPreset(rig.rightHand, 'crowbar_fist_right', 1.0);
+    applyHandFingerPreset(rig.leftHand, heavySmash > 0.001 || meleeSwing > 0.001 ? 'mag_grip_left' : 'relaxed_open_left', 1.0);
   }
 }

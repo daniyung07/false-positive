@@ -525,7 +525,7 @@ interface TacticalSmokePuffLayout {
 const CHEM_PUFFS_PER_CLOUD = 5;
 const MAX_CHEM_CLOUDS = 8;
 const DUST_MOTE_COUNT = 48;
-const MAX_CONTACT_SHADOWS = 32;
+const MAX_CONTACT_SHADOWS = 64;
 const MAX_THROWN_GRENADES = 10;
 const GRENADE_GRAVITY = 14.5;
 const GRENADE_RESTITUTION = 0.42;
@@ -663,6 +663,8 @@ export class VFXPool {
   public muzzleLight: THREE.PointLight;
   private muzzleLightLife = 0;
   public flareLight: THREE.PointLight;
+  private combatLightBudget = 0;
+  private combatLightsAttached = false;
 
   private readonly _dummy = new THREE.Object3D();
   private readonly _up = new THREE.Vector3(0, 1, 0);
@@ -814,11 +816,14 @@ export class VFXPool {
       polygonOffsetUnits: -3,
       side: THREE.DoubleSide
     });
-    this.decalMesh = this.registerInstancedPool(decalGeom, decalMat, 60);
-    for (let i = 0; i < 60; i++) {
+    const decalCapacity = this.isMobile ? 64 : 256;
+    this.decalMesh = this.registerInstancedPool(decalGeom, decalMat, decalCapacity);
+    for (let i = 0; i < decalCapacity; i++) {
       this.decals.push({ active: false, life: 0 });
       this.decalMesh.setMatrixAt(i, this._zeroMatrix);
     }
+    this.maxActiveDecals = Math.min(this.maxActiveDecals, decalCapacity);
+    this.decalMesh.count = this.maxActiveDecals;
 
     // 6. Realistic Corrosive Bio-Acid Pools (12 instances; dark charred stain + wet toxic olive-emerald core)
     const acidGeom = new THREE.PlaneGeometry(2.45, 2.45);
@@ -1119,9 +1124,13 @@ export class VFXPool {
     if (this.isMobile) {
       this.muzzleLight.visible = false;
       this.flareLight.visible = false;
+      this.combatLightBudget = 0;
+      this.combatLightsAttached = false;
     } else {
       scene.add(this.muzzleLight);
       scene.add(this.flareLight);
+      this.combatLightBudget = 2;
+      this.combatLightsAttached = true;
     }
   }
 
@@ -1244,6 +1253,7 @@ export class VFXPool {
   public applyThermalPreset(maxDecals: number, enableFogParticles: boolean): void {
     const clamped = Math.max(1, Math.min(this.decals.length, Math.floor(maxDecals)));
     this.maxActiveDecals = clamped;
+    this.decalMesh.count = clamped;
     if (this.decalCursor >= clamped) {
       this.decalCursor = 0;
     }
@@ -1270,6 +1280,42 @@ export class VFXPool {
   }
 
   /**
+   * Live-updates combat non-shadow PointLight budget (`0` Low/Mobile, `2` Medium/High/Ultra desktop).
+   * Toggles `.visible` strictly on budget change (never per frame!) to avoid mid-combat WebGL2 recompiles.
+   */
+  public setDynamicLightBudget(maxCombatLights: number): void {
+    const allowed = this.isMobile ? 0 : Math.max(0, Math.min(2, Math.floor(maxCombatLights)));
+    if (allowed === this.combatLightBudget) return;
+    this.combatLightBudget = allowed;
+
+    if (!this.isMobile && allowed > 0 && !this.combatLightsAttached) {
+      this.scene.add(this.muzzleLight);
+      this.scene.add(this.flareLight);
+      this.combatLightsAttached = true;
+    }
+
+    const muzzleOn = allowed >= 1;
+    const flareOn = allowed >= 2;
+    this.muzzleLight.visible = muzzleOn;
+    if (!muzzleOn) {
+      this.muzzleLight.intensity = 0;
+      this.muzzleLightLife = 0;
+    }
+    this.flareLight.visible = flareOn;
+    if (!flareOn) {
+      this.flareLight.intensity = 0;
+    }
+  }
+
+  /**
+   * Returns the count of currently enabled combat PointLights (`0..2`).
+   */
+  public getActiveLightCount(): number {
+    if (!this.combatLightsAttached) return 0;
+    return (this.muzzleLight.visible ? 1 : 0) + (this.flareLight.visible ? 1 : 0);
+  }
+
+  /**
    * Triggers the shared non-shadow muzzle flash PointLight (desktop) with a guaranteed decay timer
    * so FPS shots never leave stuck floating orange lights in midair.
    */
@@ -1279,7 +1325,7 @@ export class VFXPool {
     intensity = 9.5,
     duration = 0.05
   ): void {
-    if (this.isMobile) return;
+    if (this.isMobile || this.combatLightBudget < 1) return;
     this.muzzleLight.position.copy(pos);
     this.muzzleLight.color.setHex(colorHex);
     this.muzzleLight.intensity = intensity;
@@ -2233,10 +2279,11 @@ export class VFXPool {
     if (shellDirty) this.shellsMesh.instanceMatrix.needsUpdate = true;
     this.shellsMesh.visible = shellActive > 0;
 
-    // 6. Bullet impact decals timeout
+    // 6. Bullet impact decals timeout (bounded strictly to active tier decal cap!)
     let decalDirty = false;
     let decalActive = 0;
-    for (let i = 0; i < this.decals.length; i++) {
+    const decalLimit = Math.min(this.maxActiveDecals, this.decals.length);
+    for (let i = 0; i < decalLimit; i++) {
       const d = this.decals[i];
       if (!d.active) continue;
       d.life -= dt;
@@ -2436,8 +2483,8 @@ export class VFXPool {
     this.flareMesh.visible = flareActive > 0;
     this.flareGlowMesh.visible = flareActive > 0;
 
-    // Priority dynamic light (desktop only — mobile uses flareGlowMesh with NUM_POINT_LIGHTS=0!)
-    if (!this.isMobile) {
+    // Priority dynamic light (desktop only when combatLightBudget >= 2 — Low/Mobile uses flareGlowMesh with NUM_POINT_LIGHTS=0!)
+    if (!this.isMobile && this.combatLightBudget >= 2) {
       const chosenLight = primaryLightFlare ?? trapLightFlare;
       if (chosenLight) {
         this.flareLight.position.set(chosenLight.pos.x, chosenLight.pos.y + 0.6, chosenLight.pos.z);
@@ -2451,6 +2498,8 @@ export class VFXPool {
       } else {
         this.flareLight.intensity = 0;
       }
+    } else if (this.flareLight.intensity > 0) {
+      this.flareLight.intensity = 0;
     }
 
     // 9. Expanding Tactical Shockwave Rings

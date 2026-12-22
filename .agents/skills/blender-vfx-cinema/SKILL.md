@@ -5,6 +5,8 @@ description: Procedural gunfire, tracers, bullet impacts, sparks, occludable las
 
 # Blender 5.3.1 Procedural Combat VFX, Three.js Translation & Cinema Stability
 
+> **Nano Banana First (Mandatory — User Rule 2026-12-22):** Before designing, modeling, re-texturing, lighting, scripting VFX/audio visuals, rigging, building UI screens, or expanding biomes/terrains, **ALWAYS call Nano Banana (`generate_image`) first** to produce a grounded visual reference image matching the target aesthetic. Use Nano Banana outputs strictly as (a) visual design/pose/layout references and (b) 2D film-matte backdrops for sky, flat facades, and far skylines — **NEVER** project 2D images onto curved 3D foreground meshes.
+
 > Synthesizes `@nocluse1` (`CcM-cqrx2_c`) native procedural VFX (zero fluid simulations, zero paid add-ons) with FALSE POSITIVE's Blender 5.3.1 `AgX` / EEVEE Next / Cycles cinema guardrails and `ObjectPool.ts` (`<= 100` DC) real-time engine equivalents.
 > Historical Dec 11–17 15-shot (`S01`–`S15`) cinema incident logs are archived in [`references/cinema-lessons-archive.md`](./references/cinema-lessons-archive.md).
 

@@ -5,6 +5,8 @@ description: Always-On UHD rendering optimization, real-Android WebGL2 highp + P
 
 # Three.js Always-On UHD & Real-Android Performance Runbook
 
+> **Nano Banana First (Mandatory — User Rule 2026-12-22):** Before designing, modeling, re-texturing, lighting, scripting VFX/audio visuals, rigging, building UI screens, or expanding biomes/terrains, **ALWAYS call Nano Banana (`generate_image`) first** to produce a grounded visual reference image matching the target aesthetic. Use Nano Banana outputs strictly as (a) visual design/pose/layout references and (b) 2D film-matte backdrops for sky, flat facades, and far skylines — **NEVER** project 2D images onto curved 3D foreground meshes.
+
 > **Non-Negotiable Philosophy:** FALSE POSITIVE (`< 100 MB`) is **ALWAYS UHD**. Never add `ULTRA-LITE`, `COOL`, or material/shadow-stripping fallback modes. Achieve smooth 45/60 FPS strictly through real rendering engineering.
 
 ---
@@ -40,4 +42,5 @@ description: Always-On UHD rendering optimization, real-Android WebGL2 highp + P
 
 1. Run `npm run typecheck && npm run build` (strictly `0` errors).
 2. Capture Playwright Desktop (`1280×720`) + Mobile (`844×390`) proofs using `--enable-unsafe-swiftshader --disable-gpu-compositing --use-gl=angle --use-angle=swiftshader` and `setCaptureMode(true)`. Confirm `0` console/page errors, `<= 100` DC, and inspect EVERY PNG via `view_file`.
+   - **Batch Chromium Sessions to Prevent SwiftShader OOM/Swap Thrash:** Never run 10+ multi-tier/multi-viewport captures inside one long-lived Chromium `gpu-process` — SwiftShader retains compiled LLVM JIT shaders until `browser.close()`. Split heavy QA suites into 2–3 sequential single-Chromium batches (strictly 1 browser alive at a time, e.g. `Ultra/Night` → `Live Tier Round-Trip` → `Mobile`), and parallelize non-CPU checks (SHA256, static audits, PNG `view_file` inspection) rather than rerunning full builds.
 3. Build signed release APK via `bash scripts/build-apk.sh` (keystore `/home/antigravity/.android/false-positive-release.jks`), then verify: `exact_parity` with `dist/`, `apksigner` v2/v3 pass, `zipalign` pass, `ZIP_STORED` media, and offline Android `844×390` Playwright smoke + `view_file` before uploading to Google Drive (`1gRkW1eADHb09tyYayf5zr7wLThXlorvM`).

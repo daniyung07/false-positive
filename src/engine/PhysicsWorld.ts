@@ -79,6 +79,8 @@ type BVHBufferGeometry = THREE.BufferGeometry & {
 
 export class PhysicsWorld {
   private static readonly MAX_SMOKE_CLOUDS = 8;
+  private static readonly SPATIAL_CELL_M = 24.0;
+  private static readonly SPATIAL_HASH_THRESHOLD = 64;
 
   public world!: RAPIER.World;
   public playerBody!: RAPIER.RigidBody;
@@ -87,9 +89,21 @@ export class PhysicsWorld {
   public staticBoxes: StaticBoxCollider[] = [];
 
   private readonly _internalBoxes: InternalStaticBox[] = [];
+  private readonly _spatialGrid = new Map<number, number[]>();
+  private _queryIndices = new Int32Array(256);
+  private _queryStampArr = new Int32Array(512);
+  private _queryStamp = 1;
   private readonly _rapierColliders: Array<RAPIER.Collider | null> = [];
   private readonly _bvhWorldSpheres: THREE.Sphere[] = [];
   private _groundCollider: RAPIER.Collider | null = null;
+  private _heightfieldData: {
+    nrows: number;
+    ncols: number;
+    heights: Float32Array;
+    scale: { x: number; y: number; z: number };
+    centerX: number;
+    centerZ: number;
+  } | null = null;
   private _rapierInitialized = false;
   private _rapierStepAccum = 0;
   private _playerStance: PlayerStance = 'stand';
@@ -175,12 +189,47 @@ export class PhysicsWorld {
       this.world.removeCollider(this._groundCollider, false);
       this._groundCollider = null;
     }
+    if (this._heightfieldData) {
+      const d = this._heightfieldData;
+      const hfDesc = RAPIER.ColliderDesc.heightfield(
+        d.nrows,
+        d.ncols,
+        d.heights,
+        d.scale
+      ).setTranslation(d.centerX, 0, d.centerZ);
+      this._groundCollider = this.world.createCollider(hfDesc);
+      return;
+    }
     const halfW = Math.max(100, (this._bounds.maxX - this._bounds.minX) * 0.65);
     const halfD = Math.max(80, (this._bounds.maxZ - this._bounds.minZ) * 0.65);
     const centerX = (this._bounds.minX + this._bounds.maxX) * 0.5;
     const centerZ = (this._bounds.minZ + this._bounds.maxZ) * 0.5;
     const groundDesc = RAPIER.ColliderDesc.cuboid(halfW, 0.5, halfD).setTranslation(centerX, -0.5, centerZ);
     this._groundCollider = this.world.createCollider(groundDesc);
+  }
+
+  /**
+   * Installs a column-major Rapier heightfield collider replacing the flat ground cuboid.
+   * Note: in `@dimforge/rapier3d-compat`, `row` indexes local Z and `col` indexes local X:
+   * `heights[row + col * (nrows + 1)]`.
+   */
+  public setHeightfieldCollider(data: {
+    nrows: number;
+    ncols: number;
+    heights: Float32Array;
+    scale: { x: number; y: number; z: number };
+    centerX: number;
+    centerZ: number;
+  }): void {
+    this._heightfieldData = {
+      nrows: data.nrows,
+      ncols: data.ncols,
+      heights: new Float32Array(data.heights),
+      scale: { x: data.scale.x, y: data.scale.y, z: data.scale.z },
+      centerX: data.centerX,
+      centerZ: data.centerZ
+    };
+    this._rebuildGroundCollider();
   }
 
   /** Sets active arena horizontal clamp bounds (replaces hardcoded Sector 7 limits). */
@@ -312,7 +361,75 @@ export class PhysicsWorld {
     this._internalBoxes.push(entry);
     this.staticBoxes.push(entry);
     this._rapierColliders.push(this._createRapierBoxCollider(entry));
+    if (idx >= this._queryStampArr.length) {
+      this._queryStampArr = new Int32Array(this._queryStampArr.length * 2);
+      this._queryStamp = 1;
+    }
+    if (idx >= this._queryIndices.length && this._queryIndices.length < 4096) {
+      this._queryIndices = new Int32Array(Math.min(4096, this._queryIndices.length * 2));
+    }
+    this._insertBoxIntoSpatialGrid(idx, entry);
     return idx;
+  }
+
+  private _insertBoxIntoSpatialGrid(idx: number, b: InternalStaticBox): void {
+    const inv = 1 / PhysicsWorld.SPATIAL_CELL_M;
+    const minCx = Math.floor((b.cx - b._broadHx) * inv);
+    const maxCx = Math.floor((b.cx + b._broadHx) * inv);
+    const minCz = Math.floor((b.cz - b._broadHz) * inv);
+    const maxCz = Math.floor((b.cz + b._broadHz) * inv);
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cz = minCz; cz <= maxCz; cz++) {
+        const key = ((cx + 512) << 12) | ((cz + 512) & 0xfff);
+        let cell = this._spatialGrid.get(key);
+        if (!cell) {
+          cell = [];
+          this._spatialGrid.set(key, cell);
+        }
+        cell.push(idx);
+      }
+    }
+  }
+
+  /**
+   * Zero-allocation 2D spatial hash broadphase query returning the count of unique candidate
+   * static box indices written into `this._queryIndices`.
+   */
+  private _querySpatialBoxes(x: number, z: number, radius: number): number {
+    let stamp = this._queryStamp + 1;
+    if (stamp >= 0x3fffffff) {
+      this._queryStampArr.fill(0);
+      stamp = 1;
+    }
+    this._queryStamp = stamp;
+
+    const inv = 1 / PhysicsWorld.SPATIAL_CELL_M;
+    const minCx = Math.floor((x - radius) * inv);
+    const maxCx = Math.floor((x + radius) * inv);
+    const minCz = Math.floor((z - radius) * inv);
+    const maxCz = Math.floor((z + radius) * inv);
+
+    let count = 0;
+    const stamps = this._queryStampArr;
+    const out = this._queryIndices;
+    const maxOut = out.length;
+
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cz = minCz; cz <= maxCz; cz++) {
+        const cell = this._spatialGrid.get(((cx + 512) << 12) | ((cz + 512) & 0xfff));
+        if (!cell) continue;
+        for (let k = 0; k < cell.length; k++) {
+          const idx = cell[k];
+          if (stamps[idx] !== stamp) {
+            stamps[idx] = stamp;
+            if (count < maxOut) {
+              out[count++] = idx;
+            }
+          }
+        }
+      }
+    }
+    return count;
   }
 
   /** Alias for addStaticBox supporting rotated OBB colliders via `yaw`. */
@@ -393,7 +510,12 @@ export class PhysicsWorld {
     const pz = pos.z;
     const py = pos.y;
 
-    for (let i = 0; i < this._internalBoxes.length; i++) {
+    const useSpatial = this._internalBoxes.length > PhysicsWorld.SPATIAL_HASH_THRESHOLD;
+    const iterCount = useSpatial ? this._querySpatialBoxes(px, pz, radius + 0.25) : this._internalBoxes.length;
+    const queryIdx = this._queryIndices;
+
+    for (let qi = 0; qi < iterCount; qi++) {
+      const i = useSpatial ? queryIdx[qi] : qi;
       const b = this._internalBoxes[i];
       if (b.disabled || !b.isWaistHigh) continue;
       if (py > b.cy + b.hy + 0.35 || py + 1.85 < b.cy - b.hy) continue;
@@ -476,7 +598,12 @@ export class PhysicsWorld {
 
     const rSq = radius * radius;
     const boxes = this._internalBoxes;
-    for (let i = 0; i < boxes.length; i++) {
+    const useSpatial = boxes.length > PhysicsWorld.SPATIAL_HASH_THRESHOLD;
+    const iterCount = useSpatial ? this._querySpatialBoxes(x, z, radius + 0.25) : boxes.length;
+    const queryIdx = this._queryIndices;
+
+    for (let qi = 0; qi < iterCount; qi++) {
+      const i = useSpatial ? queryIdx[qi] : qi;
       const b = boxes[i];
       if (b.disabled) continue;
       if (ignoreWaistHigh && b.isWaistHigh) continue;
@@ -543,10 +670,14 @@ export class PhysicsWorld {
     const rSq = radius * radius;
     const boxes = this._internalBoxes;
     const boxCount = boxes.length;
+    const useSpatial = boxCount > PhysicsWorld.SPATIAL_HASH_THRESHOLD;
+    const queryIdx = this._queryIndices;
 
     for (let pass = 0; pass < 3; pass++) {
       let anySolidHit = false;
-      for (let i = 0; i < boxCount; i++) {
+      const iterCount = useSpatial ? this._querySpatialBoxes(nx, nz, radius + 0.6) : boxCount;
+      for (let qi = 0; qi < iterCount; qi++) {
+        const i = useSpatial ? queryIdx[qi] : qi;
         const b = boxes[i];
         if (b.disabled) continue;
         // Standing above elevated platform / watchtower OR walking/crouching/crawling cleanly beneath overhead bridge/catwalk
@@ -1361,8 +1492,12 @@ export class PhysicsWorld {
     this._bvhWorldSpheres.length = 0;
     this.staticBoxes.length = 0;
     this._internalBoxes.length = 0;
+    this._spatialGrid.clear();
+    this._queryStamp = 1;
+    this._queryStampArr.fill(0);
     this._rapierColliders.length = 0;
     this._groundCollider = null;
+    this._heightfieldData = null;
     this._rapierStepAccum = 0;
     this._playerStance = 'stand';
     this._playerStanceHeightM = 1.82;
@@ -1392,8 +1527,12 @@ export class PhysicsWorld {
     this._bvhWorldSpheres.length = 0;
     this.staticBoxes.length = 0;
     this._internalBoxes.length = 0;
+    this._spatialGrid.clear();
+    this._queryStamp = 1;
+    this._queryStampArr.fill(0);
     this._rapierColliders.length = 0;
     this._groundCollider = null;
+    this._heightfieldData = null;
     this._rapierStepAccum = 0;
     this._hasPlayerPos = false;
     this.playerBody = undefined!;

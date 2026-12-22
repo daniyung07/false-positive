@@ -9,10 +9,11 @@ Whenever any scene, frame, character, weapon, or prop is rendered in the workspa
 
 ## Mandatory Visual Inspection Gates
 
-1. **Film-Matte vs. Foreground 3D Boundary (Hard Rule):**
-   - **Foreground 3D Characters, Arms/Gloves, Weapons, Vehicles & Close Props:** Must use clean 3D quad/smooth topology + proper UV-mapped PBR materials (`roughness`, `metalness`, **OpenGL `+Y` normal map**, AO). Flag and reject blocky primitive mannequins, procedural `BoxGeometry` backpacks/wrist tubes, faceted cylinders, or **2D Nano Banana image projections snapped onto curved 3D meshes** (causes wheel-arch/pillar seam tears).
+1. **Film-Matte vs. Foreground 3D Boundary & Zero Low-Poly Gate (Hard Rule):**
+   - **Foreground 3D Characters, Arms/Gloves, Weapons, Vehicles, Buildings, Rocks & Trees/Foliage:** Must use clean 3D quad/smooth topology + proper UV-mapped PBR materials (`roughness`, `metalness`, **OpenGL `+Y` normal map**, AO). Flag and reject blocky primitive mannequins, procedural `BoxGeometry` backpacks/wrist tubes, faceted cylinders, bare untextured box sheds, **stacked `ConeGeometry`/icosphere/pyramid low-poly trees or shrubs** (require **alpha-cutout PBR branch-card bough clusters** `alphaTest: 0.45` with feathered needle silhouettes + curved bark trunks, `InstancedMesh`-batched for `<= 100` DC), or **2D Nano Banana image projections snapped onto curved 3D meshes** (causes wheel-arch/pillar seam tears).
    - **Film-Mode Backdrops Only:** Approve 2D Nano Banana matte imagery strictly on **sky backdrops, flat architectural building walls/facades, and far distant skyline/city views** (and Blender `Film → Transparent` + `Shadow Catcher` + `Compositor Alpha Over` for video/reference renders — never `.glb` runtime assets).
 2. **Rigged Character Viewport Audit (Solid + X-Ray):**
+   - **Stage 1 Gate (Unclothed Base Body First):** For any newly built or re-rigged character, inspect the **naked anatomical base body** in Solid + X-Ray Viewport (`Front`, `Ultra-Zoomed Fingers`, `Side`) BEFORE adding clothing or armor — confirm clean shoulder/hip/knee/finger loops and zero weight-paint distortion on stride/crouch test poses first.
    - Never trust beauty/EEVEE renders alone to approve character rigs. Inspect every rigged GLB in Blender **Solid + X-Ray Octahedral Viewport** (`Front` full wingspan, `Ultra-Zoomed Fingers`, `Side` profile) verifying `HeadTop_End` crown leaf bone, centered finger bones inside sculpted fingers, flat `Z = 0.000 m` combat boots, and `docs/pose_bone_specs/` measured arm/leg lengths.
    - If a specific pose fails (wrong bend, floating stock, finger clip), **regenerate that pose's bone reference with Nano Banana** and remap directly — never blind-tweak Euler guesses.
 3. **FPP & TPP Weapon-Handling Audit:**

@@ -1,7 +1,19 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { detectMobileDevice } from '../config/thermalPresets';
 import type { WeaponId } from '../config/weapons';
 import type { AssetLoader } from '../engine/AssetLoader';
+import {
+  FINGER_PRESETS,
+  applyChainCurl,
+  applyHandFingerPreset,
+  applyThumbPose,
+  buildHandFingerRigs,
+  type FingerAnglesDeg,
+  type FingerPresetId,
+  type HandFingerRig
+} from '../animation/WeaponGripSolver';
 
 export interface SurvivorFpsAppearance {
   sleeveHex: number;
@@ -521,26 +533,48 @@ function mergeAndDispose(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return merged;
 }
 
-function mergeTaggedHands(parts: TaggedHandPart[]): {
+function mergeTaggedHands(
+  parts: TaggedHandPart[],
+  splitGroups = false
+): {
   geometry: THREE.BufferGeometry;
   roles: Uint8Array;
   shades: Float32Array;
 } {
+  const ordered = splitGroups
+    ? [...parts].sort((a, b) => {
+        const ga = a.role === 0 ? 0 : a.role === 3 ? 2 : 1;
+        const gb = b.role === 0 ? 0 : b.role === 3 ? 2 : 1;
+        return ga - gb;
+      })
+    : parts;
+
   let totalVerts = 0;
-  for (let i = 0; i < parts.length; i++) {
-    totalVerts += parts[i].geom.getAttribute('position').count;
+  for (let i = 0; i < ordered.length; i++) {
+    totalVerts += ordered[i].geom.getAttribute('position').count;
   }
   const roles = new Uint8Array(totalVerts);
   const shades = new Float32Array(totalVerts);
   const geoms: THREE.BufferGeometry[] = [];
+  const groupCounts = [0, 0, 0];
   let cursor = 0;
-  for (let i = 0; i < parts.length; i++) {
-    const g = parts[i].geom;
-    const role = parts[i].role;
+  for (let i = 0; i < ordered.length; i++) {
+    const g = ordered[i].geom;
+    const role = ordered[i].role;
     const count = g.getAttribute('position').count;
-    // Remap V UVs cleanly into dual-zone PBR atlas (0.03..0.47 = matte ripstop sleeve/cuff; 0.53..0.97 = tactile semi-gloss glove/knuckle!)
     const uvAttr = g.getAttribute('uv') as THREE.BufferAttribute | undefined;
-    if (uvAttr) {
+    if (splitGroups) {
+      const matIdx = role === 0 ? 0 : role === 3 ? 2 : 1;
+      groupCounts[matIdx] += count;
+      if (uvAttr) {
+        const tile = matIdx === 1 ? 3.2 : matIdx === 2 ? 4.0 : 2.8;
+        for (let vi = 0; vi < count; vi++) {
+          uvAttr.setXY(vi, uvAttr.getX(vi) * tile, uvAttr.getY(vi) * tile);
+        }
+        uvAttr.needsUpdate = true;
+      }
+    } else if (uvAttr) {
+      // Mobile: remap V UVs cleanly into dual-zone PBR atlas (0.03..0.47 = sleeve/cuff; 0.53..0.97 = glove/knuckle)
       const isGloveZone = role === 0 || role === 3;
       const vBase = isGloveZone ? 0.53 : 0.03;
       for (let vi = 0; vi < count; vi++) {
@@ -552,11 +586,20 @@ function mergeTaggedHands(parts: TaggedHandPart[]): {
       uvAttr.needsUpdate = true;
     }
     roles.fill(role, cursor, cursor + count);
-    shades.fill(parts[i].shade ?? 1.0, cursor, cursor + count);
+    shades.fill(ordered[i].shade ?? 1.0, cursor, cursor + count);
     cursor += count;
     geoms.push(g);
   }
   const geometry = mergeAndDispose(geoms);
+  if (splitGroups) {
+    let gStart = 0;
+    for (let mi = 0; mi < 3; mi++) {
+      if (groupCounts[mi] > 0) {
+        geometry.addGroup(gStart, groupCounts[mi], mi);
+        gStart += groupCounts[mi];
+      }
+    }
+  }
   return { geometry, roles, shades };
 }
 
@@ -820,12 +863,15 @@ function createSniperMilDotTexture(): THREE.CanvasTexture {
  * Generates a tileable 512×512 brushed anodized-aluminum / parkerized-steel / tactical polymer
  * diffuse + roughness + matching tangent-space normal map so close-up FPP firearms catch rich tactile micro-highlights!
  */
-function createGunmetalPBRMaps(): {
+function createGunmetalPBRMaps(
+  isMobile: boolean,
+  maxAnisotropy: number
+): {
   map: THREE.CanvasTexture;
   normalMap: THREE.CanvasTexture;
   roughnessMap: THREE.CanvasTexture;
 } {
-  const S = 512;
+  const S = isMobile ? 512 : 1024;
   const height = new Float32Array(S * S);
 
   let seed = 13791;
@@ -855,10 +901,11 @@ function createGunmetalPBRMaps(): {
   }
 
   // Stamp subtle fine CNC edge-wear micro-scratches & parkerized stipple
-  for (let i = 0; i < 64; i++) {
+  const scratchCount = isMobile ? 64 : 160;
+  for (let i = 0; i < scratchCount; i++) {
     const sy = Math.floor(rand() * S);
     const sx = Math.floor(rand() * S);
-    const len = 18 + Math.floor(rand() * 88);
+    const len = 18 + Math.floor(rand() * (isMobile ? 88 : 160));
     const dir = rand() > 0.5 ? 1 : -1;
     const delta = (rand() > 0.35 ? 1 : -1) * (0.14 + rand() * 0.12);
     for (let k = 0; k < len; k++) {
@@ -868,7 +915,6 @@ function createGunmetalPBRMaps(): {
     }
   }
 
-  // 1) 512×512 Diffuse Map (bright neutral range so vertexColors tint accurately without muddying!)
   const diffCanvas = document.createElement('canvas');
   diffCanvas.width = S;
   diffCanvas.height = S;
@@ -876,7 +922,6 @@ function createGunmetalPBRMaps(): {
   const diffImg = diffCtx.createImageData(S, S);
   const diffData = diffImg.data;
 
-  // 2) 512×512 Tangent-Space Normal Map (seamless central-difference Sobel of heightfield!)
   const normCanvas = document.createElement('canvas');
   normCanvas.width = S;
   normCanvas.height = S;
@@ -884,7 +929,7 @@ function createGunmetalPBRMaps(): {
   const normImg = normCtx.createImageData(S, S);
   const normData = normImg.data;
 
-  const strength = 2.6;
+  const strength = isMobile ? 2.6 : 3.2;
   for (let y = 0; y < S; y++) {
     const ym = (y + S - 1) & (S - 1);
     const yp = (y + 1) & (S - 1);
@@ -894,14 +939,12 @@ function createGunmetalPBRMaps(): {
       const h = height[y * S + x];
       const o = (y * S + x) * 4;
 
-      // Diffuse luminance 188..244 with subtle cool-steel micro-tint
       const lum = Math.floor(188 + h * 56);
       diffData[o] = lum;
       diffData[o + 1] = Math.min(255, lum + 2);
       diffData[o + 2] = Math.min(255, lum + 5);
       diffData[o + 3] = 255;
 
-      // Seamless normal gradient
       const dx = (height[y * S + xp] - height[y * S + xm]) * strength;
       const dy = (height[yp * S + x] - height[ym * S + x]) * strength;
       const invLen = 1 / Math.hypot(dx, dy, 1.0);
@@ -914,8 +957,7 @@ function createGunmetalPBRMaps(): {
   diffCtx.putImageData(diffImg, 0, 0);
   normCtx.putImageData(normImg, 0, 0);
 
-  // 3) 256×256 Roughness Map (compact VRAM; maps high brushed ridges to crisp 0.42 sheen & pits to 0.68 matte!)
-  const RS = 256;
+  const RS = isMobile ? 256 : S;
   const roughCanvas = document.createElement('canvas');
   roughCanvas.width = RS;
   roughCanvas.height = RS;
@@ -923,17 +965,15 @@ function createGunmetalPBRMaps(): {
   const roughImg = roughCtx.createImageData(RS, RS);
   const roughData = roughImg.data;
   for (let y = 0; y < RS; y++) {
-    const sy = y * 2;
     for (let x = 0; x < RS; x++) {
-      const sx = x * 2;
-      const hAvg =
-        (height[sy * S + sx] +
-          height[sy * S + sx + 1] +
-          height[(sy + 1) * S + sx] +
-          height[(sy + 1) * S + sx + 1]) *
-        0.25;
-      // High machined ridges = smoother specular (0.40); recessed micro-pits = rougher matte (0.68)
-      const rVal = Math.floor(THREE.MathUtils.clamp(0.68 - hAvg * 0.28, 0.38, 0.72) * 255);
+      const hAvg = isMobile
+        ? (height[y * 2 * S + x * 2] +
+            height[y * 2 * S + x * 2 + 1] +
+            height[(y * 2 + 1) * S + x * 2] +
+            height[(y * 2 + 1) * S + x * 2 + 1]) *
+          0.25
+        : height[y * S + x];
+      const rVal = Math.floor(THREE.MathUtils.clamp(0.66 - hAvg * 0.34, 0.28, 0.70) * 255);
       const o = (y * RS + x) * 4;
       roughData[o] = rVal;
       roughData[o + 1] = rVal;
@@ -947,35 +987,174 @@ function createGunmetalPBRMaps(): {
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(3, 3);
-  map.anisotropy = 4;
+  map.anisotropy = maxAnisotropy;
   map.colorSpace = THREE.SRGBColorSpace;
 
   const normalMap = new THREE.CanvasTexture(normCanvas);
   normalMap.wrapS = THREE.RepeatWrapping;
   normalMap.wrapT = THREE.RepeatWrapping;
   normalMap.repeat.set(3, 3);
-  normalMap.anisotropy = 4;
+  normalMap.anisotropy = maxAnisotropy;
   normalMap.colorSpace = THREE.NoColorSpace;
 
   const roughnessMap = new THREE.CanvasTexture(roughCanvas);
   roughnessMap.wrapS = THREE.RepeatWrapping;
   roughnessMap.wrapT = THREE.RepeatWrapping;
   roughnessMap.repeat.set(3, 3);
+  roughnessMap.anisotropy = maxAnisotropy;
+  roughnessMap.colorSpace = THREE.NoColorSpace;
+
+  return { map, normalMap, roughnessMap };
+}
+
+type HandZoneMapSet = {
+  map: THREE.CanvasTexture;
+  normalMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+};
+
+/**
+ * Generates dedicated 1024×1024 tileable PBR maps for desktop FPP hands:
+ * - 'glove': pebbled synthetic leather/nitrile micro-grain (roughness 0.42..0.64)
+ * - 'sleeve': woven ballistic ripstop twill with grid reinforcement threads (roughness 0.82..0.95)
+ * - 'knuckle': molded twill carbon-kevlar weave armor (roughness 0.22..0.38)
+ */
+function createDesktopHandZoneMaps(kind: 'glove' | 'sleeve' | 'knuckle', maxAnisotropy: number): HandZoneMapSet {
+  const S = 1024;
+  const height = new Float32Array(S * S);
+  const rough = new Float32Array(S * S);
+
+  let seed = kind === 'glove' ? 81911 : kind === 'sleeve' ? 52189 : 99371;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      let hVal = 0.5;
+      let rVal = 0.6;
+      if (kind === 'glove') {
+        // Organic pebbled leather/nitrile pores + subtle palm seam stipple
+        const p1 = Math.sin(x * 0.21 + Math.sin(y * 0.11) * 2.1) * 0.22;
+        const p2 = Math.cos(y * 0.23 + Math.cos(x * 0.10) * 1.9) * 0.22;
+        const micro = Math.sin((x + y) * 0.65) * 0.06;
+        const pore = (rand() - 0.5) * 0.20;
+        hVal = THREE.MathUtils.clamp(0.48 + p1 * p2 * 1.4 + micro + pore, 0, 1);
+        rVal = THREE.MathUtils.clamp(0.64 - hVal * 0.22, 0.42, 0.66);
+      } else if (kind === 'sleeve') {
+        // Tight woven ballistic ripstop twill + raised ripstop grid every 32px
+        const cellX = (x >> 3) & 1;
+        const cellY = (y >> 3) & 1;
+        const lx = (x & 7) / 8;
+        const ly = (y & 7) / 8;
+        const warp = Math.sin(lx * Math.PI);
+        const weft = Math.sin(ly * Math.PI);
+        const weave = (cellX ^ cellY) ? warp * 0.54 + weft * 0.14 : weft * 0.54 + warp * 0.14;
+        const ripX = (x & 31) <= 1 ? 0.22 : 0;
+        const ripY = (y & 31) <= 1 ? 0.22 : 0;
+        const fuzz = (rand() - 0.5) * 0.12;
+        hVal = THREE.MathUtils.clamp(0.22 + weave + Math.max(ripX, ripY) + fuzz, 0, 1);
+        rVal = THREE.MathUtils.clamp(0.95 - hVal * 0.13, 0.82, 0.96);
+      } else {
+        // 2x2 twill carbon-kevlar weave armor with subtle micro-scratches
+        const phase = ((x >> 3) + (y >> 3)) & 3;
+        const u = (x & 7) / 8;
+        const v = (y & 7) / 8;
+        const strand = phase < 2 ? Math.sin(u * Math.PI) : Math.sin(v * Math.PI);
+        const sheenBand = phase < 2 ? 0.16 : -0.06;
+        const grain = (rand() - 0.5) * 0.08;
+        hVal = THREE.MathUtils.clamp(0.32 + strand * 0.52 + sheenBand + grain, 0, 1);
+        rVal = THREE.MathUtils.clamp(0.38 - strand * 0.16, 0.20, 0.42);
+      }
+      height[y * S + x] = hVal;
+      rough[y * S + x] = rVal;
+    }
+  }
+
+  const diffCanvas = document.createElement('canvas');
+  diffCanvas.width = S;
+  diffCanvas.height = S;
+  const diffCtx = diffCanvas.getContext('2d')!;
+  const diffImg = diffCtx.createImageData(S, S);
+  const diffData = diffImg.data;
+
+  const normCanvas = document.createElement('canvas');
+  normCanvas.width = S;
+  normCanvas.height = S;
+  const normCtx = normCanvas.getContext('2d')!;
+  const normImg = normCtx.createImageData(S, S);
+  const normData = normImg.data;
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = S;
+  roughCanvas.height = S;
+  const roughCtx = roughCanvas.getContext('2d')!;
+  const roughImg = roughCtx.createImageData(S, S);
+  const roughData = roughImg.data;
+
+  const strength = kind === 'glove' ? 3.4 : kind === 'sleeve' ? 3.1 : 3.6;
+  const baseLum = kind === 'glove' ? 176 : kind === 'sleeve' ? 192 : 162;
+  const lumSpan = kind === 'knuckle' ? 76 : 56;
+  for (let y = 0; y < S; y++) {
+    const ym = (y + S - 1) & (S - 1);
+    const yp = (y + 1) & (S - 1);
+    for (let x = 0; x < S; x++) {
+      const xm = (x + S - 1) & (S - 1);
+      const xp = (x + 1) & (S - 1);
+      const h = height[y * S + x];
+      const o = (y * S + x) * 4;
+
+      const lum = Math.min(255, Math.floor(baseLum + h * lumSpan));
+      diffData[o] = lum;
+      diffData[o + 1] = Math.min(255, lum + (kind === 'knuckle' ? 2 : 1));
+      diffData[o + 2] = Math.min(255, lum + (kind === 'knuckle' ? 5 : 2));
+      diffData[o + 3] = 255;
+
+      const dx = (height[y * S + xp] - height[y * S + xm]) * strength;
+      const dy = (height[yp * S + x] - height[ym * S + x]) * strength;
+      const invLen = 1 / Math.hypot(dx, dy, 1.0);
+      normData[o] = Math.floor((-dx * invLen * 0.5 + 0.5) * 255);
+      normData[o + 1] = Math.floor((-dy * invLen * 0.5 + 0.5) * 255);
+      normData[o + 2] = Math.floor((invLen * 0.5 + 0.5) * 255);
+      normData[o + 3] = 255;
+
+      const rv = Math.floor(rough[y * S + x] * 255);
+      roughData[o] = rv;
+      roughData[o + 1] = rv;
+      roughData[o + 2] = rv;
+      roughData[o + 3] = 255;
+    }
+  }
+  diffCtx.putImageData(diffImg, 0, 0);
+  normCtx.putImageData(normImg, 0, 0);
+  roughCtx.putImageData(roughImg, 0, 0);
+
+  const map = new THREE.CanvasTexture(diffCanvas);
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = maxAnisotropy;
+  map.colorSpace = THREE.SRGBColorSpace;
+
+  const normalMap = new THREE.CanvasTexture(normCanvas);
+  normalMap.wrapS = THREE.RepeatWrapping;
+  normalMap.wrapT = THREE.RepeatWrapping;
+  normalMap.anisotropy = maxAnisotropy;
+  normalMap.colorSpace = THREE.NoColorSpace;
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.anisotropy = maxAnisotropy;
   roughnessMap.colorSpace = THREE.NoColorSpace;
 
   return { map, normalMap, roughnessMap };
 }
 
 /**
- * Generates a dual-zone 256×512 PBR atlas for FPP arms/hands (0 extra draw calls!):
- * - Lower V half [0.0..0.5]: Matte woven ballistic ripstop sleeve/cuff fabric (roughness 0.86..0.95)
- * - Upper V half [0.5..1.0]: Pebbled synthetic leather/nitrile tactical glove & molded carbon-kevlar knuckle weave (roughness 0.36..0.56)
+ * Generates a dual-zone 256×512 PBR atlas for mobile FPP arms/hands (0 extra draw calls!).
  */
-function createFabricPBRMaps(): {
-  map: THREE.CanvasTexture;
-  normalMap: THREE.CanvasTexture;
-  roughnessMap: THREE.CanvasTexture;
-} {
+function createFabricPBRMaps(): HandZoneMapSet {
   const W = 256;
   const H = 512;
   const halfH = H >> 1;
@@ -989,22 +1168,17 @@ function createFabricPBRMaps(): {
   };
 
   for (let y = 0; y < H; y++) {
-    // Remember Canvas y=0 maps to UV v=1 (top) in Three.js flipY=true!
-    // So y < halfH -> UV v in [0.5..1.0] (GLOVE / KNUCKLE ZONE), y >= halfH -> UV v in [0.0..0.5] (SLEEVE / CUFF ZONE)!
     const isGloveHalf = y < halfH;
     for (let x = 0; x < W; x++) {
       if (isGloveHalf) {
-        // Fine micro-pebbled tactical leather/nitrile + carbon-weave micro-diamond grip relief
         const p1 = Math.sin(x * 0.78 + Math.sin(y * 0.42) * 1.6) * 0.24;
         const p2 = Math.cos(y * 0.84 + Math.cos(x * 0.38) * 1.4) * 0.24;
         const diag = ((x + y) & 7) === 0 || ((x - y) & 7) === 0 ? 0.14 : 0;
         const stipple = (rand() - 0.5) * 0.22;
         const hVal = THREE.MathUtils.clamp(0.46 + p1 * p2 + diag + stipple, 0, 1);
         height[y * W + x] = hVal;
-        // Semi-matte tactile leather/carbon specular contrast (0.36..0.56)
         rough[y * W + x] = THREE.MathUtils.clamp(0.56 - hVal * 0.2, 0.36, 0.58);
       } else {
-        // Woven ballistic twill/ripstop sleeve fabric + reinforced grid threads every 16px
         const ly = y - halfH;
         const cellX = (x >> 2) & 1;
         const cellY = (ly >> 2) & 1;
@@ -1017,7 +1191,6 @@ function createFabricPBRMaps(): {
         const grain = (rand() - 0.5) * 0.14;
         const hVal = THREE.MathUtils.clamp(0.24 + weave + ripThread + grain, 0, 1);
         height[y * W + x] = hVal;
-        // Matte woven cloth (0.85..0.95)
         rough[y * W + x] = THREE.MathUtils.clamp(0.95 - hVal * 0.1, 0.84, 0.96);
       }
     }
@@ -1085,18 +1258,19 @@ function createFabricPBRMaps(): {
   const map = new THREE.CanvasTexture(diffCanvas);
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.ClampToEdgeWrapping;
-  map.anisotropy = 4;
+  map.anisotropy = 1;
   map.colorSpace = THREE.SRGBColorSpace;
 
   const normalMap = new THREE.CanvasTexture(normCanvas);
   normalMap.wrapS = THREE.RepeatWrapping;
   normalMap.wrapT = THREE.ClampToEdgeWrapping;
-  normalMap.anisotropy = 4;
+  normalMap.anisotropy = 1;
   normalMap.colorSpace = THREE.NoColorSpace;
 
   const roughnessMap = new THREE.CanvasTexture(roughCanvas);
   roughnessMap.wrapS = THREE.RepeatWrapping;
   roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
+  roughnessMap.anisotropy = 1;
   roughnessMap.colorSpace = THREE.NoColorSpace;
 
   return { map, normalMap, roughnessMap };
@@ -1106,17 +1280,21 @@ let cachedFlashTex: THREE.CanvasTexture | null = null;
 let cachedHoloTex: THREE.CanvasTexture | null = null;
 let cachedMicroDotTex: THREE.CanvasTexture | null = null;
 let cachedMilDotTex: THREE.CanvasTexture | null = null;
-let cachedGunmetalMaps: {
-  map: THREE.CanvasTexture;
-  normalMap: THREE.CanvasTexture;
-  roughnessMap: THREE.CanvasTexture;
-} | null = null;
-let cachedFabricMaps: {
-  map: THREE.CanvasTexture;
-  normalMap: THREE.CanvasTexture;
-  roughnessMap: THREE.CanvasTexture;
-} | null = null;
+let cachedGunmetalMaps: HandZoneMapSet | null = null;
+let cachedFabricMaps: HandZoneMapSet | null = null;
+let cachedDesktopGloveMaps: HandZoneMapSet | null = null;
+let cachedDesktopSleeveMaps: HandZoneMapSet | null = null;
+let cachedDesktopKnuckleMaps: HandZoneMapSet | null = null;
 let activeViewmodelRigCount = 0;
+
+function disposeMapSet(set: HandZoneMapSet | null): null {
+  if (set) {
+    set.map.dispose();
+    set.normalMap.dispose();
+    set.roughnessMap.dispose();
+  }
+  return null;
+}
 
 /**
  * Disposes all cached procedural FPP viewmodel CanvasTextures cleanly on game/player teardown (0 VRAM leaks).
@@ -1139,25 +1317,1416 @@ export function disposeViewmodelProceduralTextures(): void {
     cachedMilDotTex.dispose();
     cachedMilDotTex = null;
   }
-  if (cachedGunmetalMaps) {
-    cachedGunmetalMaps.map.dispose();
-    cachedGunmetalMaps.normalMap.dispose();
-    cachedGunmetalMaps.roughnessMap.dispose();
-    cachedGunmetalMaps = null;
+  cachedGunmetalMaps = disposeMapSet(cachedGunmetalMaps);
+  cachedFabricMaps = disposeMapSet(cachedFabricMaps);
+  cachedDesktopGloveMaps = disposeMapSet(cachedDesktopGloveMaps);
+  cachedDesktopSleeveMaps = disposeMapSet(cachedDesktopSleeveMaps);
+  cachedDesktopKnuckleMaps = disposeMapSet(cachedDesktopKnuckleMaps);
+  for (const tex of _normalizedFppAlbedoCache.values()) {
+    tex.dispose();
   }
-  if (cachedFabricMaps) {
-    cachedFabricMaps.map.dispose();
-    cachedFabricMaps.normalMap.dispose();
-    cachedFabricMaps.roughnessMap.dispose();
-    cachedFabricMaps = null;
+  _normalizedFppAlbedoCache.clear();
+}
+
+// ============================================================================
+// Articulated FPP Quad-Hand Rig Controller (`fpp_hands_master.glb`, 52j / 16,080t)
+// Merged into 4 SkinnedMeshes (Glove, Sleeve, Cuff, KnuckleArmor) = 4 DC total!
+// ============================================================================
+const _normalizedFppAlbedoCache = new Map<string, THREE.CanvasTexture>();
+const _fppForeLen = 0.2755;
+const _fppPalmOffset = 0.072; // Measured fpp_hands_master.glb *Hand wrist -> palm center along bone +Y
+const _fppDeg2Rad = Math.PI / 180;
+
+// Module-level zero-allocation scratch math objects (NEVER allocate inside rAF update!)
+const _fppMat = new THREE.Matrix4();
+const _fppPalm = new THREE.Vector3();
+const _fppWrist = new THREE.Vector3();
+const _fppElbow = new THREE.Vector3();
+const _fppPalmFwd = new THREE.Vector3();
+const _fppPalmOut = new THREE.Vector3();
+const _fppForeDir = new THREE.Vector3();
+const _fppForePos = new THREE.Vector3();
+const _fppBx = new THREE.Vector3();
+const _fppBy = new THREE.Vector3();
+const _fppBz = new THREE.Vector3();
+const _fppBasisM = new THREE.Matrix4();
+const _fppForeQ = new THREE.Quaternion();
+const _fppHandQ = new THREE.Quaternion();
+const _fppTmpQ = new THREE.Quaternion();
+const _fppTmpEuler = new THREE.Euler(0, 0, 0, 'XYZ');
+const _fppTmpScale = new THREE.Vector3(1, 1, 1);
+const _fppHiddenPos = new THREE.Vector3(0, -2.5, -2.5);
+const _fppZeroScale = new THREE.Vector3(0.0001, 0.0001, 0.0001);
+
+interface FppArmPoseSpec {
+  /** Desired palm center in anchor local space (+Y = bone fwd, +Z = palm face normal) */
+  palm: readonly [number, number, number];
+  elbow: readonly [number, number, number];
+  palmFwd: readonly [number, number, number];
+  palmOut: readonly [number, number, number];
+}
+
+interface FppWeaponHandLayout {
+  right: FppArmPoseSpec;
+  left: FppArmPoseSpec | null;
+  rightFingers: FingerPresetId;
+  leftFingers: FingerPresetId;
+  /** Magazine body palm grab target in weaponGroup local space when magazine is at rest */
+  magPalm: readonly [number, number, number] | null;
+  /** Charging handle / slide rack left-hand palm target in weaponGroup local space */
+  rackPalm: readonly [number, number, number] | null;
+  rackFwd?: readonly [number, number, number];
+  rackOut?: readonly [number, number, number];
+}
+
+// All palm positions derived mathematically from weapon GLB bounds + ViewmodelBuilder offsets:
+// Weapon space (parent fpsViewmodelAnchor rotY = PI): +X = cam LEFT, +Y = cam UP, +Z = cam FORWARD.
+// fpp_hands_master.glb bone axes: +Y = wrist->knuckle, +Z = palm inner face, Right +X = thumb, Left -X = thumb.
+// NOTE: fpp_hands_master.glb Thumb1 rest quaternion already contains ~55 deg palm/side opposition,
+// so FPP overrides thumb/finger presets locally without affecting TPP WeaponGripSolver.ts!
+const FPP_FINGER_PRESETS: Partial<Record<FingerPresetId, FingerAnglesDeg>> = {
+  // Marcus (M4A1), Elena/Jax (Benelli M4), Talia (MP5A3): snug pistol-grip wrap + forward-tucked thumb (zero hollow loop!)
+  rifle_main_right: {
+    index: [44, 62, 36],
+    middle: [72, 88, 58],
+    ring: [76, 90, 60],
+    pinky: [78, 88, 58],
+    thumb1: [-25, -25, -10],
+    thumb2X: 20,
+    thumb3X: 14
+  },
+  // Clara (9mm Tactical Pistol) / Glock17: authentic thumbs-forward high-tang wrap (right thumb crosses diagonally below hammer onto left thumb base)
+  pistol_main_right: {
+    index: [50, 70, 44],
+    middle: [64, 78, 50],
+    ring: [66, 78, 50],
+    pinky: [68, 76, 48],
+    thumb1: [10, 6, -48],
+    thumb2X: 10,
+    thumb3X: 6
+  },
+  // Pistol support hand: thumbs-forward parallel cleanly OUTSIDE left slide/frame (zero slide penetration or puffy lobe)
+  pistol_thumbs_fwd_left: {
+    index: [66, 82, 54],
+    middle: [70, 84, 56],
+    ring: [72, 84, 54],
+    pinky: [70, 80, 52],
+    thumb1: [-46, -24, 4],
+    thumb2X: 6,
+    thumb3X: 4
+  },
+  // MP5A3 front handguard cup (fingers wrapped snugly under handguard, thumb forward along left wall!)
+  foregrip_cclamp_left: {
+    index: [50, 64, 42],
+    middle: [56, 70, 46],
+    ring: [58, 72, 46],
+    pinky: [56, 68, 44],
+    thumb1: [-30, 25, 15],
+    thumb2X: 14,
+    thumb3X: 10
+  },
+  // Auto-injector grip: tight cylindrical wrap around r=14mm barrel + thumb folded cleanly over front knuckles
+  injector_grip_right: {
+    index: [82, 94, 62],
+    middle: [84, 96, 64],
+    ring: [86, 94, 62],
+    pinky: [84, 92, 60],
+    thumb1: [-70, -35, -5],
+    thumb2X: 52,
+    thumb3X: 42
+  },
+  // Compound Bow riser grip: tight wrap around riser + relaxed forward thumb away from arrow flight path
+  bow_riser_left: {
+    index: [54, 68, 44],
+    middle: [60, 74, 48],
+    ring: [62, 74, 48],
+    pinky: [60, 70, 46],
+    thumb1: [-45, -15, 0],
+    thumb2X: 24,
+    thumb3X: 10
+  },
+  // Compound Bow draw hand: 3-finger Mediterranean archery hook + thumb tucked high-inward (zero dangling downward!)
+  bow_string_draw_right: {
+    index: [48, 82, 62],
+    middle: [50, 84, 62],
+    ring: [52, 82, 60],
+    pinky: [74, 82, 56],
+    thumb1: [-45, 45, 15],
+    thumb2X: 36,
+    thumb3X: 24
+  },
+  // Compound Bow low-ready carry
+  bow_ready_right: {
+    index: [34, 48, 32],
+    middle: [40, 54, 36],
+    ring: [44, 56, 36],
+    pinky: [48, 56, 36],
+    thumb1: [-45, 30, 10],
+    thumb2X: 28,
+    thumb3X: 16
+  },
+  // Knife & Crowbar tight closed fist: zero air gap around shaft + thumb folded tightly across front knuckles!
+  crowbar_fist_right: {
+    index: [88, 102, 70],
+    middle: [90, 104, 72],
+    ring: [92, 102, 70],
+    pinky: [90, 100, 68],
+    thumb1: [-70, -25, -5],
+    thumb2X: 60,
+    thumb3X: 48
+  },
+  // M67 Frag Grenade hold: snug body cradle + thumb wrapped tightly across spoon/collar!
+  grenade_hold_right: {
+    index: [58, 70, 44],
+    middle: [60, 74, 46],
+    ring: [62, 74, 46],
+    pinky: [60, 70, 44],
+    thumb1: [-10, -25, 0],
+    thumb2X: 32,
+    thumb3X: 24
+  },
+  // Natural relaxed cupped off-hand guard (replaces rigid splayed 3-up crab-claw in fpp_08/10/11!)
+  relaxed_open_left: {
+    index: [38, 50, 32],
+    middle: [44, 56, 36],
+    ring: [50, 62, 40],
+    pinky: [56, 66, 42],
+    thumb1: [-45, -15, 0],
+    thumb2X: 36,
+    thumb3X: 10
   }
+};
+
+// Dedicated left-hand index hook for M67 grenade safety pull-ring (ref_grenade_grip_single)
+const FPP_GRENADE_PIN_HOOK_LEFT: FingerAnglesDeg = {
+  index: [44, 72, 52],
+  middle: [64, 80, 52],
+  ring: [68, 82, 52],
+  pinky: [70, 82, 50],
+  thumb1: [-12, -26, -24],
+  thumb2X: 16,
+  thumb3X: 10
+};
+
+function applyFppHandPreset(handRig: HandFingerRig, presetId: FingerPresetId, weight = 1.0): void {
+  const ov = FPP_FINGER_PRESETS[presetId];
+  if (!ov) {
+    applyHandFingerPreset(handRig, presetId, weight);
+    return;
+  }
+  applyChainCurl(handRig.index, ov.index[0], ov.index[1], ov.index[2], weight);
+  applyChainCurl(handRig.middle, ov.middle[0], ov.middle[1], ov.middle[2], weight);
+  applyChainCurl(handRig.ring, ov.ring[0], ov.ring[1], ov.ring[2], weight);
+  applyChainCurl(handRig.pinky, ov.pinky[0], ov.pinky[1], ov.pinky[2], weight);
+  applyThumbPose(handRig.thumb, ov.thumb1, ov.thumb2X, ov.thumb3X, weight);
+}
+
+function applyFppAnglesDirect(handRig: HandFingerRig, p: FingerAnglesDeg, weight = 1.0): void {
+  applyChainCurl(handRig.index, p.index[0], p.index[1], p.index[2], weight);
+  applyChainCurl(handRig.middle, p.middle[0], p.middle[1], p.middle[2], weight);
+  applyChainCurl(handRig.ring, p.ring[0], p.ring[1], p.ring[2], weight);
+  applyChainCurl(handRig.pinky, p.pinky[0], p.pinky[1], p.pinky[2], weight);
+  applyThumbPose(handRig.thumb, p.thumb1, p.thumb2X, p.thumb3X, weight);
+}
+
+function applyBlendedFppHandPresets(
+  handRig: HandFingerRig,
+  presetA: FingerPresetId,
+  presetB: FingerPresetId,
+  t: number
+): void {
+  const a = FPP_FINGER_PRESETS[presetA] ?? FINGER_PRESETS[presetA];
+  const b = FPP_FINGER_PRESETS[presetB] ?? FINGER_PRESETS[presetB];
+  const lerp = THREE.MathUtils.lerp;
+  applyChainCurl(handRig.index, lerp(a.index[0], b.index[0], t), lerp(a.index[1], b.index[1], t), lerp(a.index[2], b.index[2], t), 1.0);
+  applyChainCurl(handRig.middle, lerp(a.middle[0], b.middle[0], t), lerp(a.middle[1], b.middle[1], t), lerp(a.middle[2], b.middle[2], t), 1.0);
+  applyChainCurl(handRig.ring, lerp(a.ring[0], b.ring[0], t), lerp(a.ring[1], b.ring[1], t), lerp(a.ring[2], b.ring[2], t), 1.0);
+  applyChainCurl(handRig.pinky, lerp(a.pinky[0], b.pinky[0], t), lerp(a.pinky[1], b.pinky[1], t), lerp(a.pinky[2], b.pinky[2], t), 1.0);
+  applyThumbPose(
+    handRig.thumb,
+    [lerp(a.thumb1[0], b.thumb1[0], t), lerp(a.thumb1[1], b.thumb1[1], t), lerp(a.thumb1[2], b.thumb1[2], t)],
+    lerp(a.thumb2X, b.thumb2X, t),
+    lerp(a.thumb3X, b.thumb3X, t),
+    1.0
+  );
 }
 
 /**
- * Builds a draw-call-budgeted AAA First-Person Weapon Viewmodel (`<= 5 DC` steady-state across ALL weapons!):
+ * Smoothly extrudes the open rear cuff boundary loop of `FPP_Sleeve_Left/Right` backward along `-Y_ForeArm`
+ * by `extLen` (m) on the cloned geometry so every FPP forearm enters seamlessly from off-screen bottom-left /
+ * bottom-right with ZERO floating truncated sleeve cones (0 extra draw calls, 0 GLB edits, RepeatWrapping UVs!).
+ */
+function extendSleeveGeometry(
+  geom: THREE.BufferGeometry,
+  skeleton: THREE.Skeleton,
+  bindMatrix: THREE.Matrix4,
+  side: 'Left' | 'Right',
+  extLen = 0.44
+): THREE.BufferGeometry {
+  const posAttr = geom.getAttribute('position') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined;
+  const norAttr = geom.getAttribute('normal') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined;
+  const uvAttr = geom.getAttribute('uv') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined;
+  const idxAttr = geom.getIndex();
+  if (!posAttr || !idxAttr) return geom;
+
+  const faIdx = skeleton.bones.findIndex((b) => b.name.endsWith(`${side}ForeArm`));
+  if (faIdx < 0 || faIdx >= skeleton.boneInverses.length) return geom;
+
+  const meshToFA = new THREE.Matrix4().copy(skeleton.boneInverses[faIdx]).multiply(bindMatrix);
+  const faToMesh = new THREE.Matrix4().copy(meshToFA).invert();
+
+  const tmpV = new THREE.Vector3();
+  const vCount = posAttr.count;
+  const faY = new Float32Array(vCount);
+  const faX = new Float32Array(vCount);
+  const faZ = new Float32Array(vCount);
+  for (let i = 0; i < vCount; i++) {
+    tmpV.fromBufferAttribute(posAttr, i).applyMatrix4(meshToFA);
+    faX[i] = tmpV.x;
+    faY[i] = tmpV.y;
+    faZ[i] = tmpV.z;
+  }
+
+  // Count undirected edges & keep directed winding (a->b) + adjacent triangle dv/dy for seamless UV tiling
+  const edgeCount = new Map<string, number>();
+  const dirEdges: Array<[number, number, number]> = [];
+  const edgeKey = (a: number, b: number) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+  for (let t = 0; t < idxAttr.count; t += 3) {
+    const i0 = idxAttr.getX(t);
+    const i1 = idxAttr.getX(t + 1);
+    const i2 = idxAttr.getX(t + 2);
+    const tri: Array<[number, number, number]> = [
+      [i0, i1, i2],
+      [i1, i2, i0],
+      [i2, i0, i1]
+    ];
+    for (const [a, b, opp] of tri) {
+      const k = edgeKey(a, b);
+      edgeCount.set(k, (edgeCount.get(k) || 0) + 1);
+      dirEdges.push([a, b, opp]);
+    }
+  }
+
+  const rearEdges: Array<[number, number, number]> = [];
+  const rearVertSet = new Set<number>();
+  for (const [a, b, opp] of dirEdges) {
+    if (edgeCount.get(edgeKey(a, b)) !== 1) continue;
+    const midY = 0.5 * (faY[a] + faY[b]);
+    if (midY < 0.056 && Math.abs(faY[a] - faY[b]) < 0.008) {
+      rearEdges.push([a, b, opp]);
+      rearVertSet.add(a);
+      rearVertSet.add(b);
+    }
+  }
+  if (rearEdges.length === 0) return geom;
+
+  // Estimate loop centroid in ForeArm XZ plane + UV dv/dy scale along sleeve axis
+  let cx = 0;
+  let cz = 0;
+  for (const vi of rearVertSet) {
+    cx += faX[vi];
+    cz += faZ[vi];
+  }
+  cx /= rearVertSet.size;
+  cz /= rearVertSet.size;
+
+  let dvdySum = 0;
+  let dvdyWeight = 0;
+  if (uvAttr) {
+    for (const [a, b, opp] of rearEdges) {
+      const midY = 0.5 * (faY[a] + faY[b]);
+      const dy = faY[opp] - midY;
+      if (Math.abs(dy) > 0.002) {
+        const midV = 0.5 * (uvAttr.getY(a) + uvAttr.getY(b));
+        const dv = uvAttr.getY(opp) - midV;
+        dvdySum += (dv / dy) * Math.abs(dy);
+        dvdyWeight += Math.abs(dy);
+      }
+    }
+  }
+  const dvdy = dvdyWeight > 1e-5 ? THREE.MathUtils.clamp(dvdySum / dvdyWeight, -12, 12) : -4.5;
+
+  const ringDists = [0.09, 0.21, 0.33, extLen];
+  const ringFlares = [1.03, 1.07, 1.11, 1.14];
+  const rearVerts = Array.from(rearVertSet);
+  const newVertCount = vCount + rearVerts.length * ringDists.length;
+  const newTriCount = idxAttr.count + rearEdges.length * ringDists.length * 6;
+
+  const cloneAttr = (
+    attr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute
+  ): THREE.BufferAttribute => {
+    const itemSize = attr.itemSize;
+    const isInterleaved = (attr as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute === true;
+    const src = isInterleaved
+      ? ((attr as THREE.InterleavedBufferAttribute).data.array as ArrayLike<number>)
+      : ((attr as THREE.BufferAttribute).array as ArrayLike<number>);
+    const SrcArray = src.constructor as new (len: number) => THREE.TypedArray;
+    const arr = new SrcArray(newVertCount * itemSize);
+    const copyCount = Math.min(vCount, attr.count, newVertCount);
+    if (isInterleaved) {
+      const il = attr as THREE.InterleavedBufferAttribute;
+      const stride = il.data.stride;
+      const offset = il.offset;
+      for (let i = 0; i < copyCount; i++) {
+        const srcBase = i * stride + offset;
+        const dstBase = i * itemSize;
+        for (let k = 0; k < itemSize; k++) {
+          arr[dstBase + k] = src[srcBase + k];
+        }
+      }
+    } else {
+      const plainArr = (attr as THREE.BufferAttribute).array;
+      const copyElems = Math.min(copyCount * itemSize, plainArr.length, arr.length);
+      arr.set(
+        (copyElems === plainArr.length ? plainArr : plainArr.subarray(0, copyElems)) as ArrayLike<number>,
+        0
+      );
+    }
+    const outAttr = new THREE.BufferAttribute(arr, itemSize, attr.normalized);
+    if ('gpuType' in attr && attr.gpuType !== undefined) {
+      outAttr.gpuType = attr.gpuType;
+    }
+    return outAttr;
+  };
+
+  const tanAttr = geom.getAttribute('tangent') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined;
+  const siAttr = geom.getAttribute('skinIndex') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined;
+  const swAttr = geom.getAttribute('skinWeight') as THREE.BufferAttribute | THREE.InterleavedBufferAttribute | undefined;
+
+  const newPos = cloneAttr(posAttr);
+  const newNor = norAttr ? cloneAttr(norAttr) : null;
+  const newUv = uvAttr ? cloneAttr(uvAttr) : null;
+  const newTan = tanAttr ? cloneAttr(tanAttr) : null;
+  const newSi = siAttr ? cloneAttr(siAttr) : null;
+  const newSw = swAttr ? cloneAttr(swAttr) : null;
+  const tmpN = new THREE.Vector3();
+
+  const ringIndexMap: Array<Map<number, number>> = [];
+  let cursor = vCount;
+  for (let r = 0; r < ringDists.length; r++) {
+    const dist = ringDists[r];
+    const flare = ringFlares[r];
+    const map = new Map<number, number>();
+    for (const srcIdx of rearVerts) {
+      const dst = cursor++;
+      map.set(srcIdx, dst);
+      const rx = faX[srcIdx] - cx;
+      const rz = faZ[srcIdx] - cz;
+      const px = cx + rx * flare;
+      const py = faY[srcIdx] - dist;
+      const pz = cz + rz * flare;
+      tmpV.set(px, py, pz).applyMatrix4(faToMesh);
+      newPos.setXYZ(dst, tmpV.x, tmpV.y, tmpV.z);
+      if (newNor) {
+        const rLen = Math.hypot(rx, rz) || 1;
+        tmpN.set(rx / rLen, 0, rz / rLen).transformDirection(faToMesh).normalize();
+        newNor.setXYZ(dst, tmpN.x, tmpN.y, tmpN.z);
+      }
+      if (newUv && uvAttr) newUv.setXY(dst, uvAttr.getX(srcIdx), uvAttr.getY(srcIdx) - dvdy * dist);
+      if (newTan && tanAttr) newTan.setXYZW(dst, tanAttr.getX(srcIdx), tanAttr.getY(srcIdx), tanAttr.getZ(srcIdx), tanAttr.getW(srcIdx));
+      if (newSi && siAttr) newSi.setXYZW(dst, siAttr.getX(srcIdx), siAttr.getY(srcIdx), siAttr.getZ(srcIdx), siAttr.getW(srcIdx));
+      if (newSw && swAttr) newSw.setXYZW(dst, swAttr.getX(srcIdx), swAttr.getY(srcIdx), swAttr.getZ(srcIdx), swAttr.getW(srcIdx));
+    }
+    ringIndexMap.push(map);
+  }
+
+  const newIdx = new Uint32Array(newTriCount);
+  for (let i = 0; i < idxAttr.count; i++) newIdx[i] = idxAttr.getX(i);
+  let ic = idxAttr.count;
+  for (let r = 0; r < ringDists.length; r++) {
+    const curMap = ringIndexMap[r];
+    const prevMap = r > 0 ? ringIndexMap[r - 1] : null;
+    for (const [a, b] of rearEdges) {
+      const p0 = prevMap ? prevMap.get(a)! : a;
+      const p1 = prevMap ? prevMap.get(b)! : b;
+      const n0 = curMap.get(a)!;
+      const n1 = curMap.get(b)!;
+      // Guarantee outward CCW winding radially away from sleeve axis (cx, cz) regardless of source hem side
+      const ux = faX[b] - faX[a];
+      const uz = faZ[b] - faZ[a];
+      const radX = 0.5 * (faX[a] + faX[b]) - cx;
+      const radZ = 0.5 * (faZ[a] + faZ[b]) - cz;
+      // Candidate (p1, p0, n0): cross((p0-p1), (n0-p1)) = (-ux,0,-uz) x (-ux,-dist,-uz) = (-dist*uz, 0, +dist*ux)
+      const dotOut = -uz * radX + ux * radZ;
+      if (dotOut >= 0) {
+        newIdx[ic++] = p1;
+        newIdx[ic++] = p0;
+        newIdx[ic++] = n0;
+        newIdx[ic++] = p1;
+        newIdx[ic++] = n0;
+        newIdx[ic++] = n1;
+      } else {
+        newIdx[ic++] = p0;
+        newIdx[ic++] = p1;
+        newIdx[ic++] = n1;
+        newIdx[ic++] = p0;
+        newIdx[ic++] = n1;
+        newIdx[ic++] = n0;
+      }
+    }
+  }
+
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', newPos);
+  if (newNor) out.setAttribute('normal', newNor);
+  if (newUv) out.setAttribute('uv', newUv);
+  if (newTan) out.setAttribute('tangent', newTan);
+  if (newSi) out.setAttribute('skinIndex', newSi);
+  if (newSw) out.setAttribute('skinWeight', newSw);
+  out.setIndex(new THREE.BufferAttribute(newIdx, 1));
+  out.computeBoundingBox();
+  out.computeBoundingSphere();
+  return out;
+}
+
+/** Smooth beveled rounded-rectangle optic hood (EOTech EXPS3) centered at (0,0,0), open along +Z/-Z! */
+function makeRoundedOpticHood(
+  outerW: number,
+  outerH: number,
+  outerR: number,
+  innerW: number,
+  innerH: number,
+  innerR: number,
+  depth: number,
+  bevel = 0.0014
+): THREE.BufferGeometry {
+  const pushRoundedRect = (p: THREE.Shape | THREE.Path, w: number, h: number, r: number, ccw: boolean) => {
+    const hw = w * 0.5;
+    const hh = h * 0.5;
+    const rad = Math.min(r, hw * 0.9, hh * 0.9);
+    if (ccw) {
+      p.moveTo(-hw + rad, -hh);
+      p.lineTo(hw - rad, -hh);
+      p.absarc(hw - rad, -hh + rad, rad, -Math.PI * 0.5, 0, false);
+      p.lineTo(hw, hh - rad);
+      p.absarc(hw - rad, hh - rad, rad, 0, Math.PI * 0.5, false);
+      p.lineTo(-hw + rad, hh);
+      p.absarc(-hw + rad, hh - rad, rad, Math.PI * 0.5, Math.PI, false);
+      p.lineTo(-hw, -hh + rad);
+      p.absarc(-hw + rad, -hh + rad, rad, Math.PI, Math.PI * 1.5, false);
+    } else {
+      p.moveTo(-hw + rad, -hh);
+      p.absarc(-hw + rad, -hh + rad, rad, -Math.PI * 0.5, -Math.PI, true);
+      p.lineTo(-hw, hh - rad);
+      p.absarc(-hw + rad, hh - rad, rad, Math.PI, Math.PI * 0.5, true);
+      p.lineTo(hw - rad, hh);
+      p.absarc(hw - rad, hh - rad, rad, Math.PI * 0.5, 0, true);
+      p.lineTo(hw, -hh + rad);
+      p.absarc(hw - rad, -hh + rad, rad, 0, -Math.PI * 0.5, true);
+    }
+  };
+  const shape = new THREE.Shape();
+  pushRoundedRect(shape, outerW, outerH, outerR, true);
+  const hole = new THREE.Path();
+  pushRoundedRect(hole, innerW, innerH, innerR, false);
+  shape.holes.push(hole);
+  const extrudeLen = Math.max(0.004, depth - bevel * 2);
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: extrudeLen,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 3,
+    curveSegments: 10
+  });
+  geom.translate(0, 0, -extrudeLen * 0.5);
+  return geom;
+}
+
+/** Smooth circular-arched Micro-Reflex / RMR optic housing centered at (0,0,0), zero jagged facets! */
+function makeArchedReflexHood(
+  outerR: number,
+  innerR: number,
+  baseDrop: number,
+  depth: number,
+  bevel = 0.0012
+): THREE.BufferGeometry {
+  const segs = 28;
+  const shape = new THREE.Shape();
+  shape.moveTo(-outerR, -baseDrop);
+  shape.lineTo(outerR, -baseDrop);
+  for (let i = 0; i <= segs; i++) {
+    const a = (i / segs) * Math.PI;
+    shape.lineTo(Math.cos(a) * outerR, Math.sin(a) * outerR);
+  }
+  shape.closePath();
+
+  const hole = new THREE.Path();
+  const innerFloor = -baseDrop + (outerR - innerR) * 1.15;
+  hole.moveTo(-innerR, innerFloor);
+  for (let i = segs; i >= 0; i--) {
+    const a = (i / segs) * Math.PI;
+    hole.lineTo(Math.cos(a) * innerR, Math.sin(a) * innerR);
+  }
+  hole.lineTo(innerR, innerFloor);
+  hole.closePath();
+  shape.holes.push(hole);
+
+  const extrudeLen = Math.max(0.004, depth - bevel * 2);
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: extrudeLen,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 3,
+    curveSegments: 16
+  });
+  geom.translate(0, 0, -extrudeLen * 0.5);
+  return geom;
+}
+
+const FPP_PALM_LAYOUTS: Record<WeaponId, FppWeaponHandLayout> = {
+  m4a1: {
+    // m4a1.glb shifted (0, -0.046, 0.03): grip y[-0.182..-0.063] z[-0.115..-0.035], handguard z[0.20..0.40] y[-0.023..0.056],
+    // mag center (0.004, -0.132, 0.124), T-charging handle left wing (0.024, 0.052, -0.095)
+    right: { palm: [-0.012, -0.098, -0.068], elbow: [-0.215, -0.345, -0.365], palmFwd: [0.06, 0.24, 0.969], palmOut: [0.98, 0.0, -0.18] },
+    left: { palm: [0.018, -0.028, 0.278], elbow: [0.305, -0.340, -0.095], palmFwd: [-0.26, 0.22, 0.940], palmOut: [-0.46, 0.88, -0.12] },
+    rightFingers: 'rifle_main_right',
+    leftFingers: 'forend_cup_left',
+    magPalm: [0.024, -0.134, 0.116],
+    rackPalm: [0.034, 0.056, -0.092],
+    rackFwd: [-0.58, 0.18, 0.79],
+    rackOut: [-0.30, -0.94, 0.12]
+  },
+  benelli_m4: {
+    right: { palm: [-0.014, -0.092, -0.072], elbow: [-0.185, -0.335, -0.375], palmFwd: [0.04, 0.12, 0.992], palmOut: [0.99, 0.0, -0.12] },
+    left: { palm: [0.014, -0.036, 0.278], elbow: [0.275, -0.340, -0.085], palmFwd: [-0.34, 0.16, 0.927], palmOut: [-0.26, 0.96, -0.08] },
+    rightFingers: 'rifle_main_right',
+    leftFingers: 'forend_cup_left',
+    magPalm: [0.016, -0.072, 0.105],
+    rackPalm: [0.028, 0.034, -0.035],
+    rackFwd: [-0.55, 0.15, 0.82],
+    rackOut: [-0.35, -0.93, 0.08]
+  },
+  mp5a3: {
+    // mp5a3.glb shifted (0, -0.066, 0.065): rear grip z[-0.10..-0.06] y[-0.156..-0.087],
+    // handguard z[0.12..0.22] x[-0.027..0.026], receiver z[-0.02..0.12] x[-0.029..0.028]
+    right: { palm: [-0.012, -0.096, -0.058], elbow: [-0.210, -0.335, -0.345], palmFwd: [0.06, 0.22, 0.974], palmOut: [0.98, 0.0, -0.16] },
+    left: { palm: [0.008, -0.044, 0.180], elbow: [0.275, -0.320, -0.095], palmFwd: [-0.20, 0.18, 0.963], palmOut: [-0.36, 0.92, -0.12] },
+    rightFingers: 'rifle_main_right',
+    leftFingers: 'foregrip_cclamp_left',
+    magPalm: [0.024, -0.125, -0.046],
+    rackPalm: [0.036, 0.022, 0.038],
+    rackFwd: [-0.50, 0.14, 0.85],
+    rackOut: [-0.62, -0.78, 0.08]
+  },
+  vector_45: {
+    right: { palm: [-0.012, -0.076, -0.022], elbow: [-0.180, -0.325, -0.335], palmFwd: [0.04, 0.12, 0.992], palmOut: [0.99, 0.0, -0.10] },
+    left: { palm: [0.014, -0.048, 0.178], elbow: [0.255, -0.330, -0.135], palmFwd: [-0.30, 0.14, 0.943], palmOut: [-0.28, 0.96, -0.06] },
+    rightFingers: 'rifle_main_right',
+    leftFingers: 'forend_cup_left',
+    magPalm: [0.022, -0.105, 0.048],
+    rackPalm: [0.032, 0.024, 0.035],
+    rackFwd: [-0.52, 0.16, 0.84],
+    rackOut: [-0.48, -0.87, 0.08]
+  },
+  remington_700: {
+    right: { palm: [-0.014, -0.090, -0.056], elbow: [-0.185, -0.335, -0.365], palmFwd: [0.04, 0.12, 0.992], palmOut: [0.99, 0.0, -0.10] },
+    left: { palm: [0.014, -0.042, 0.278], elbow: [0.275, -0.340, -0.085], palmFwd: [-0.34, 0.16, 0.927], palmOut: [-0.26, 0.96, -0.08] },
+    rightFingers: 'rifle_main_right',
+    leftFingers: 'forend_cup_left',
+    magPalm: [0.020, -0.092, 0.068],
+    rackPalm: [-0.034, 0.034, -0.015],
+    rackFwd: [0.40, 0.12, 0.91],
+    rackOut: [0.55, -0.82, -0.14]
+  },
+  glock17_sup: {
+    right: { palm: [-0.024, -0.074, -0.026], elbow: [-0.310, -0.285, -0.275], palmFwd: [0.08, 0.22, 0.972], palmOut: [0.95, 0.14, -0.26] },
+    left: { palm: [0.027, -0.052, 0.012], elbow: [0.320, -0.280, -0.250], palmFwd: [-0.14, 0.22, 0.965], palmOut: [-0.92, 0.34, -0.18] },
+    rightFingers: 'pistol_main_right',
+    leftFingers: 'pistol_thumbs_fwd_left',
+    magPalm: [0.018, -0.095, -0.014],
+    rackPalm: [0.022, 0.042, -0.022],
+    rackFwd: [-0.35, 0.12, 0.93],
+    rackOut: [-0.88, -0.45, 0.12]
+  },
+  tactical_pistol: {
+    // tactical_pistol.glb shifted (0, -0.039, 0): grip y[-0.105..-0.015] z[-0.055..0.022], slide top y=0.0294 x[-0.014..0.017]
+    // Authentic thumbs-forward wrap: right thumb sweeps diagonally across upper grip tang onto left thumb base; left thumb runs forward cleanly outside left slide!
+    right: { palm: [-0.024, -0.078, -0.026], elbow: [-0.315, -0.285, -0.275], palmFwd: [0.08, 0.22, 0.972], palmOut: [0.95, 0.14, -0.26] },
+    left: { palm: [0.027, -0.056, 0.012], elbow: [0.320, -0.280, -0.250], palmFwd: [-0.14, 0.22, 0.965], palmOut: [-0.92, 0.34, -0.18] },
+    rightFingers: 'pistol_main_right',
+    leftFingers: 'pistol_thumbs_fwd_left',
+    magPalm: [0.018, -0.098, -0.016],
+    rackPalm: [0.022, 0.032, -0.020],
+    rackFwd: [-0.35, 0.12, 0.93],
+    rackOut: [-0.88, -0.45, 0.12]
+  },
+  compound_bow: {
+    // bowGlbScale=0.84, CANT=-0.2967, pivot=(0.068,0.021,0.038); riser grip world=(0.034,-0.014,0.038)
+    right: { palm: [-0.018, -0.006, -0.010], elbow: [-0.320, -0.200, -0.320], palmFwd: [0.16, 0.08, 0.984], palmOut: [0.97, -0.08, -0.18] },
+    left: { palm: [0.042, -0.038, 0.034], elbow: [0.325, -0.325, -0.235], palmFwd: [-0.14, 0.14, 0.980], palmOut: [-0.96, 0.18, -0.18] },
+    rightFingers: 'bow_string_draw_right',
+    leftFingers: 'bow_riser_left',
+    magPalm: null,
+    rackPalm: null
+  },
+  barbed_crowbar: {
+    // Oriented so -Z J-hook claw points UP-FORWARD-LEFT, +Z straight handle sits at grip (0, -0.040, 0)
+    right: { palm: [-0.010, -0.042, 0.002], elbow: [-0.250, -0.315, -0.285], palmFwd: [0.22, 0.34, 0.914], palmOut: [0.95, -0.10, -0.22] },
+    left: { palm: [0.225, -0.155, 0.065], elbow: [0.365, -0.345, -0.215], palmFwd: [-0.32, 0.10, 0.942], palmOut: [-0.90, -0.34, 0.24] },
+    rightFingers: 'crowbar_fist_right',
+    leftFingers: 'relaxed_open_left',
+    magPalm: null,
+    rackPalm: null
+  }
+};
+
+// Knife handle centered at (0, -0.002, -0.044), blade runs straight forward along +Z (rotated diagonally left-up during slash!)
+const FPP_KNIFE_RIGHT: FppArmPoseSpec = {
+  palm: [-0.010, -0.004, -0.044],
+  elbow: [-0.240, -0.285, -0.305],
+  palmFwd: [0.14, 0.22, 0.965],
+  palmOut: [0.96, -0.08, -0.18]
+};
+const FPP_KNIFE_LEFT_GUARD: FppArmPoseSpec = {
+  palm: [0.235, -0.150, 0.060],
+  elbow: [0.375, -0.335, -0.215],
+  palmFwd: [-0.30, 0.12, 0.946],
+  palmOut: [-0.90, -0.34, 0.22]
+};
+// Heal auto-injector barrel centered at (0.0, 0.0, 0.0), orange plunger cap at y=+0.072; lowered natural left brace
+const FPP_HEAL_RIGHT: FppArmPoseSpec = {
+  palm: [-0.008, -0.004, 0.004],
+  elbow: [-0.215, -0.285, -0.315],
+  palmFwd: [0.20, 0.56, 0.804],
+  palmOut: [0.94, -0.22, -0.16]
+};
+const FPP_HEAL_LEFT: FppArmPoseSpec = {
+  palm: [0.165, -0.118, 0.042],
+  elbow: [0.325, -0.325, -0.245],
+  palmFwd: [-0.36, 0.14, 0.922],
+  palmOut: [-0.88, -0.32, 0.26]
+};
+// Frag grenade body centered at (0.0, 0.008, 0.015), pull-ring at (+0.035, +0.056, +0.015)
+const FPP_GRENADE_RIGHT: FppArmPoseSpec = {
+  palm: [-0.012, 0.004, 0.008],
+  elbow: [-0.235, -0.295, -0.295],
+  palmFwd: [0.16, 0.34, 0.926],
+  palmOut: [0.96, -0.14, -0.18]
+};
+// Left index finger curls directly onto steel pull-ring (+0.035, +0.056, +0.015)!
+const FPP_GRENADE_LEFT_PIN: FppArmPoseSpec = {
+  palm: [0.109, 0.046, 0.013],
+  elbow: [0.305, -0.285, -0.235],
+  palmFwd: [-0.36, 0.38, 0.852],
+  palmOut: [-0.86, -0.42, 0.28]
+};
+
+function resolveHeroHandScale(sleeveHex: number, gloveHex: number): number {
+  if (sleeveHex === 0xd8d5ce && gloveHex === 0x6b6352) return 0.83; // Clara (slim)
+  if (sleeveHex === 0xe6edf2 && gloveHex === 0x1a686e) return 0.85; // Talia (slim)
+  if (sleeveHex === 0x2b2320 && gloveHex === 0x383430) return 0.86; // Elena (slim)
+  if (sleeveHex === 0x1a1e24 && gloveHex === 0x2c3138) return 0.94; // Leo
+  if (sleeveHex === 0x4b525c && gloveHex === 0x35312c) return 1.05; // Jax (heavy)
+  return 1.0; // Marcus baseline
+}
+
+/**
+ * Normalizes a dark baked albedo texture into a cached 512×512 grayscale weave/grain map (mean ~0.86)
+ * ONCE off the frame loop so per-hero tints (white hazmat, teal nitrile, orange/amber cuffs) stay vivid
+ * on BOTH WebGL2 and WebGPURenderer without shader hacks or crushing Marcus's textures.
+ */
+function getNormalizedFppAlbedo(
+  matName: string,
+  origMap: THREE.Texture | null,
+  maxAniso: number
+): THREE.CanvasTexture | null {
+  if (!origMap || !origMap.image || typeof document === 'undefined') return null;
+  const cacheKey = origMap.uuid || matName;
+  const cached = _normalizedFppAlbedoCache.get(cacheKey);
+  if (cached) return cached;
+  try {
+    const size = 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(origMap.image as CanvasImageSource, 0, 0, size, size);
+    const imgData = ctx.getImageData(0, 0, size, size);
+    const data = imgData.data;
+    let sum = 0;
+    const pxCount = size * size;
+    for (let i = 0; i < data.length; i += 4) {
+      sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+    }
+    const mean = Math.max(12, sum / Math.max(1, pxCount));
+    const gain = THREE.MathUtils.clamp(218 / mean, 1.0, 5.5);
+    for (let i = 0; i < data.length; i += 4) {
+      const lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      const v = Math.min(255, Math.max(0, Math.round(lum * gain)));
+      data[i] = v;
+      data[i + 1] = v;
+      data[i + 2] = v;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = origMap.flipY;
+    tex.wrapS = origMap.wrapS;
+    tex.wrapT = origMap.wrapT;
+    tex.repeat.copy(origMap.repeat);
+    tex.offset.copy(origMap.offset);
+    tex.center.copy(origMap.center);
+    tex.rotation = origMap.rotation;
+    tex.anisotropy = maxAniso;
+    tex.needsUpdate = true;
+    _normalizedFppAlbedoCache.set(cacheKey, tex);
+    return tex;
+  } catch {
+    return null;
+  }
+}
+
+interface FppHandsController {
+  root: THREE.Group;
+  setAppearance: (sleeveHex: number, gloveHex: number, cuffHex: number) => void;
+  update: (params: {
+    weaponGroup: THREE.Group;
+    knifeGroup: THREE.Group;
+    healGroup: THREE.Group;
+    grenadeThrowGroup: THREE.Group;
+    magazine: THREE.Object3D | null;
+    magDropY: number;
+    magDropZ: number;
+    reloadRack: number;
+    isKnifeActive: boolean;
+    isHealActive: boolean;
+    healProgress: number;
+    isGrenadeActive: boolean;
+    grenadeProgress: number;
+    isHeavyMelee: boolean;
+    isSprinting: boolean;
+    isAds: boolean;
+    adsBlend: number;
+    kickZ: number;
+    reloadRatio: number;
+    lhOffX: number;
+    lhOffY: number;
+    lhOffZ: number;
+    bowDrawRightPosX: number;
+    bowDrawRightPosY: number;
+    bowDrawRightPosZ: number;
+    bowCharge: number;
+    holsterClamped: number;
+  }) => void;
+  dispose: () => void;
+}
+
+function findBoneBySuffix(root: THREE.Object3D, suffix: string): THREE.Bone | null {
+  let found: THREE.Bone | null = null;
+  root.traverse((obj) => {
+    if (!found && (obj as THREE.Bone).isBone && obj.name.endsWith(suffix)) {
+      found = obj as THREE.Bone;
+    }
+  });
+  return found;
+}
+
+function createFppHandsController(
+  masterScene: THREE.Group,
+  weaponId: WeaponId,
+  isMobile: boolean,
+  maxAniso: number,
+  initialSleeve: number,
+  initialGlove: number,
+  initialCuff: number
+): FppHandsController | null {
+  const cloned = SkeletonUtils.clone(masterScene) as THREE.Group;
+  cloned.name = `fpp_hands_rig_${weaponId}`;
+
+  const leftArm = findBoneBySuffix(cloned, 'LeftArm');
+  const leftForeArm = findBoneBySuffix(cloned, 'LeftForeArm');
+  const leftHand = findBoneBySuffix(cloned, 'LeftHand');
+  const rightArm = findBoneBySuffix(cloned, 'RightArm');
+  const rightForeArm = findBoneBySuffix(cloned, 'RightForeArm');
+  const rightHand = findBoneBySuffix(cloned, 'RightHand');
+  if (!leftArm || !leftForeArm || !leftHand || !rightArm || !rightForeArm || !rightHand) {
+    return null;
+  }
+
+  const fingerRigs: { leftHand: HandFingerRig; rightHand: HandFingerRig } = buildHandFingerRigs(cloned);
+
+  // Merge 17 SkinnedMesh primitives into 4 SkinnedMeshes grouped by material (4 DC total, 0 skinning loss!)
+  const matGroups = new Map<string, THREE.SkinnedMesh[]>();
+  cloned.traverse((obj) => {
+    const sm = obj as THREE.SkinnedMesh;
+    if (!sm.isSkinnedMesh) return;
+    const mat = Array.isArray(sm.material) ? sm.material[0] : sm.material;
+    const key = mat?.name || 'Mat_Hand_Glove';
+    let list = matGroups.get(key);
+    if (!list) {
+      list = [];
+      matGroups.set(key, list);
+    }
+    list.push(sm);
+  });
+
+  const zoneMats = new Map<string, { mat: THREE.MeshStandardMaterial; origMap: THREE.Texture | null }>();
+  const mergedGeoms: THREE.BufferGeometry[] = [];
+  const mergedContainer = new THREE.Group();
+  mergedContainer.name = 'fpp_hands_merged_meshes';
+  cloned.add(mergedContainer);
+
+  for (const [matName, meshes] of matGroups.entries()) {
+    const src = meshes[0];
+    const srcMat = (Array.isArray(src.material) ? src.material[0] : src.material) as THREE.MeshStandardMaterial;
+    let clonedMat: THREE.MeshStandardMaterial;
+    // Preserve MeshStandardMaterial downgrade on mobile WebGL2 while keeping full MeshPhysicalMaterial on desktop!
+    if (isMobile && (srcMat as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial) {
+      clonedMat = new THREE.MeshStandardMaterial({
+        name: matName,
+        color: srcMat.color.clone(),
+        map: srcMat.map ?? null,
+        normalMap: srcMat.normalMap ?? null,
+        normalScale: srcMat.normalScale.clone(),
+        roughnessMap: srcMat.roughnessMap ?? null,
+        roughness: srcMat.roughness,
+        metalnessMap: srcMat.metalnessMap ?? null,
+        metalness: srcMat.metalness,
+        aoMap: srcMat.aoMap ?? null,
+        aoMapIntensity: srcMat.aoMapIntensity,
+        envMapIntensity: srcMat.envMapIntensity,
+        side: srcMat.side
+      });
+    } else {
+      clonedMat = srcMat.clone();
+      clonedMat.name = matName;
+    }
+    clonedMat.userData.sharedMaterial = false;
+    if (clonedMat.map) clonedMat.map.anisotropy = maxAniso;
+    if (clonedMat.normalMap) clonedMat.normalMap.anisotropy = maxAniso;
+    if (clonedMat.roughnessMap) clonedMat.roughnessMap.anisotropy = maxAniso;
+    if (clonedMat.metalnessMap) clonedMat.metalnessMap.anisotropy = maxAniso;
+    if (clonedMat.aoMap) clonedMat.aoMap.anisotropy = maxAniso;
+    zoneMats.set(matName, { mat: clonedMat, origMap: srcMat.map ?? null });
+
+    let merged: THREE.BufferGeometry | null = null;
+    if (meshes.length > 1) {
+      const copies = meshes.map((m) => {
+        if (matName === 'Mat_FPP_Sleeve' && m.name.includes('Left')) {
+          return extendSleeveGeometry(m.geometry, m.skeleton, m.bindMatrix, 'Left', 0.44);
+        }
+        if (matName === 'Mat_FPP_Sleeve' && m.name.includes('Right')) {
+          return extendSleeveGeometry(m.geometry, m.skeleton, m.bindMatrix, 'Right', 0.44);
+        }
+        return m.geometry.clone();
+      });
+      merged = mergeGeometries(copies, false);
+      for (const c of copies) c.dispose();
+    }
+    if (merged) {
+      mergedGeoms.push(merged);
+      const mergedSm = new THREE.SkinnedMesh(merged, clonedMat);
+      mergedSm.name = `fpp_merged_${matName}`;
+      mergedSm.bindMode = src.bindMode;
+      mergedSm.bind(src.skeleton, src.bindMatrix.clone());
+      mergedSm.frustumCulled = false;
+      mergedSm.castShadow = false;
+      mergedSm.receiveShadow = false;
+      mergedContainer.add(mergedSm);
+      for (const old of meshes) {
+        old.parent?.remove(old);
+      }
+    } else {
+      for (const old of meshes) {
+        old.material = clonedMat;
+        old.frustumCulled = false;
+        old.castShadow = false;
+        old.receiveShadow = false;
+      }
+    }
+  }
+
+  // Cache static inverse parent matrices once at identity root so per-frame arm placement is 0-alloc & camera-independent
+  cloned.position.set(0, 0, 0);
+  cloned.rotation.set(0, 0, 0);
+  cloned.scale.set(1, 1, 1);
+  cloned.updateMatrixWorld(true);
+  const lArmInvM = leftArm.matrixWorld.clone().invert();
+  const rArmInvM = rightArm.matrixWorld.clone().invert();
+  const lArmInvQ = new THREE.Quaternion();
+  const rArmInvQ = new THREE.Quaternion();
+  leftArm.getWorldQuaternion(lArmInvQ).invert();
+  rightArm.getWorldQuaternion(rArmInvQ).invert();
+
+  let handScale = 1.0;
+
+  const applyArmPoseFromPalmAnchor = (
+    foreArm: THREE.Bone,
+    hand: THREE.Bone,
+    armInvM: THREE.Matrix4,
+    armInvQ: THREE.Quaternion,
+    anchorMat: THREE.Matrix4,
+    palmX: number,
+    palmY: number,
+    palmZ: number,
+    elbowX: number,
+    elbowY: number,
+    elbowZ: number,
+    pFwdX: number,
+    pFwdY: number,
+    pFwdZ: number,
+    pOutX: number,
+    pOutY: number,
+    pOutZ: number
+  ) => {
+    _fppPalm.set(palmX, palmY, palmZ).applyMatrix4(anchorMat);
+    _fppElbow.set(elbowX, elbowY, elbowZ).applyMatrix4(anchorMat);
+    _fppPalmFwd.set(pFwdX, pFwdY, pFwdZ).transformDirection(anchorMat);
+    _fppPalmOut.set(pOutX, pOutY, pOutZ).transformDirection(anchorMat);
+
+    // Orthonormal hand basis (+Y = wrist->knuckle, +Z = palm inner face normal, +X = Y × Z)
+    _fppBy.copy(_fppPalmFwd).normalize();
+    const proj = _fppPalmOut.dot(_fppBy);
+    _fppBz.copy(_fppPalmOut).addScaledVector(_fppBy, -proj);
+    if (_fppBz.lengthSq() < 1e-6) _fppBz.set(0, 1, 0);
+    _fppBz.normalize();
+    _fppBx.crossVectors(_fppBy, _fppBz).normalize();
+    _fppBasisM.makeBasis(_fppBx, _fppBy, _fppBz);
+    _fppHandQ.setFromRotationMatrix(_fppBasisM);
+
+    // Exact wrist position offset backward from palm center by measured 0.072m * handScale along bone +Y!
+    _fppWrist.copy(_fppPalm).addScaledVector(_fppBy, -_fppPalmOffset * handScale);
+
+    // Forearm basis (+Y_fore points elbow -> wrist, +Z aligned to palm normal to prevent wrist cuff twist)
+    _fppForeDir.subVectors(_fppWrist, _fppElbow);
+    if (_fppForeDir.lengthSq() < 1e-6) _fppForeDir.set(0, 0, 1);
+    _fppForeDir.normalize();
+    _fppForePos.copy(_fppWrist).addScaledVector(_fppForeDir, -_fppForeLen * handScale);
+
+    _fppBy.copy(_fppForeDir);
+    const fProj = _fppBz.dot(_fppBy);
+    _fppBz.addScaledVector(_fppBy, -fProj);
+    if (_fppBz.lengthSq() < 1e-6) _fppBz.set(0, 1, 0);
+    _fppBz.normalize();
+    _fppBx.crossVectors(_fppBy, _fppBz).normalize();
+    _fppBasisM.makeBasis(_fppBx, _fppBy, _fppBz);
+    _fppForeQ.setFromRotationMatrix(_fppBasisM);
+
+    // Transform forearm TRS into static parent *Arm local space (0 heap allocs!)
+    foreArm.position.copy(_fppForePos).applyMatrix4(armInvM);
+    foreArm.quaternion.copy(armInvQ).multiply(_fppForeQ);
+    _fppTmpScale.setScalar(handScale);
+    foreArm.scale.copy(_fppTmpScale);
+    // Relative hand orientation preserves exact world wrist orientation regardless of forearm angle
+    hand.quaternion.copy(_fppForeQ).invert().multiply(_fppHandQ);
+  };
+
+  const hideArm = (foreArm: THREE.Bone, armInvM: THREE.Matrix4) => {
+    foreArm.position.copy(_fppHiddenPos).applyMatrix4(armInvM);
+    foreArm.scale.copy(_fppZeroScale);
+  };
+
+  const setAppearance = (sleeveHex: number, gloveHex: number, cuffHex: number) => {
+    handScale = resolveHeroHandScale(sleeveHex, gloveHex);
+    const sleeveZone = zoneMats.get('Mat_FPP_Sleeve');
+    if (sleeveZone) {
+      if (sleeveHex === 0x2a3946 && sleeveZone.origMap) {
+        sleeveZone.mat.map = sleeveZone.origMap;
+        sleeveZone.mat.color.setHex(0xffffff);
+      } else {
+        const norm = getNormalizedFppAlbedo('Mat_FPP_Sleeve', sleeveZone.origMap, maxAniso);
+        sleeveZone.mat.map = norm;
+        sleeveZone.mat.color.setHex(sleeveHex);
+      }
+      sleeveZone.mat.needsUpdate = true;
+    }
+    const gloveZone = zoneMats.get('Mat_Hand_Glove');
+    if (gloveZone) {
+      const gm = gloveZone.mat as THREE.MeshStandardMaterial & { clearcoat?: number; clearcoatRoughness?: number };
+      if (gloveHex === 0x252a30 && gloveZone.origMap) {
+        gloveZone.mat.map = gloveZone.origMap;
+        gloveZone.mat.color.setHex(0xffffff);
+      } else {
+        const norm = getNormalizedFppAlbedo('Mat_Hand_Glove', gloveZone.origMap, maxAniso);
+        gloveZone.mat.map = norm;
+        // Clara's 0x6b6352 blows out to chalky light gray after 4.68x albedo normalization; deepen to matte dark olive-charcoal leather!
+        gloveZone.mat.color.setHex(gloveHex === 0x6b6352 ? 0x3a3731 : gloveHex);
+      }
+      if (gloveHex === 0x1a686e) {
+        // Subtle matte-teal surgical nitrile gloss for Talia (keep MeshStandardMaterial on mobile!)
+        gloveZone.mat.roughness = isMobile ? 0.52 : 0.44;
+        gloveZone.mat.normalScale.set(0.68, 0.68);
+        gloveZone.mat.aoMapIntensity = 1.0;
+        gloveZone.mat.envMapIntensity = 1.0;
+        if ('clearcoat' in gm) gm.clearcoat = 0.05;
+      } else if (gloveHex === 0x6b6352) {
+        gloveZone.mat.roughness = 1.0;
+        gloveZone.mat.normalScale.set(0.92, 0.92);
+        gloveZone.mat.aoMapIntensity = 1.25;
+        gloveZone.mat.envMapIntensity = 0.50;
+        if ('clearcoat' in gm) gm.clearcoat = 0.0;
+      } else {
+        gloveZone.mat.roughness = 1.0;
+        gloveZone.mat.normalScale.set(0.68, 0.68);
+        gloveZone.mat.aoMapIntensity = 1.0;
+        gloveZone.mat.envMapIntensity = 1.0;
+        if ('clearcoat' in gm) gm.clearcoat = 0.05;
+      }
+      gloveZone.mat.needsUpdate = true;
+    }
+    const cuffZone = zoneMats.get('Mat_Hand_Cuff');
+    if (cuffZone) {
+      if ((cuffHex === 0x4b5743 || cuffHex === 0x22262c) && cuffZone.origMap) {
+        cuffZone.mat.map = cuffZone.origMap;
+        cuffZone.mat.color.setHex(0xffffff);
+      } else {
+        const norm = getNormalizedFppAlbedo('Mat_Hand_Cuff', cuffZone.origMap, maxAniso);
+        cuffZone.mat.map = norm;
+        cuffZone.mat.color.setHex(cuffHex === 0x9e9585 ? 0x454139 : cuffHex);
+      }
+      if (cuffHex === 0x9e9585) {
+        cuffZone.mat.normalScale.set(0.95, 0.95);
+        cuffZone.mat.envMapIntensity = 0.58;
+      } else {
+        cuffZone.mat.normalScale.set(0.75, 0.75);
+        cuffZone.mat.envMapIntensity = 1.0;
+      }
+      cuffZone.mat.needsUpdate = true;
+    }
+  };
+
+  setAppearance(initialSleeve, initialGlove, initialCuff);
+  const layout = FPP_PALM_LAYOUTS[weaponId];
+  const isPistol = weaponId === 'glock17_sup' || weaponId === 'tactical_pistol';
+  const isBow = weaponId === 'compound_bow';
+  const isCrowbar = weaponId === 'barbed_crowbar';
+
+  const applyDisciplineR = () => {
+    const idx = fingerRigs.rightHand.index;
+    if (idx.b1) {
+      _fppTmpEuler.set(18 * _fppDeg2Rad, 0, -4 * _fppDeg2Rad, 'XYZ');
+      _fppTmpQ.setFromEuler(_fppTmpEuler);
+      idx.b1.quaternion.copy(idx.neutral1).multiply(_fppTmpQ);
+    }
+    if (idx.b2) {
+      _fppTmpEuler.set(22 * _fppDeg2Rad, 0, 0, 'XYZ');
+      _fppTmpQ.setFromEuler(_fppTmpEuler);
+      idx.b2.quaternion.copy(idx.neutral2).multiply(_fppTmpQ);
+    }
+    if (idx.b3) {
+      _fppTmpEuler.set(12 * _fppDeg2Rad, 0, 0, 'XYZ');
+      _fppTmpQ.setFromEuler(_fppTmpEuler);
+      idx.b3.quaternion.copy(idx.neutral3).multiply(_fppTmpQ);
+    }
+  };
+
+  const update: FppHandsController['update'] = (s) => {
+    if (s.holsterClamped >= 0.92 && !s.isKnifeActive && !s.isHealActive && !s.isGrenadeActive) {
+      cloned.visible = false;
+      return;
+    }
+    cloned.visible = true;
+
+    if (s.isHealActive) {
+      s.healGroup.updateMatrix();
+      _fppMat.copy(s.healGroup.matrix);
+      const plunge = s.healProgress > 0.32 && s.healProgress < 0.68 ? Math.sin(((s.healProgress - 0.32) / 0.36) * Math.PI) : 0;
+      applyArmPoseFromPalmAnchor(
+        rightForeArm, rightHand, rArmInvM, rArmInvQ, _fppMat,
+        FPP_HEAL_RIGHT.palm[0], FPP_HEAL_RIGHT.palm[1] - plunge * 0.014, FPP_HEAL_RIGHT.palm[2],
+        FPP_HEAL_RIGHT.elbow[0], FPP_HEAL_RIGHT.elbow[1], FPP_HEAL_RIGHT.elbow[2],
+        FPP_HEAL_RIGHT.palmFwd[0], FPP_HEAL_RIGHT.palmFwd[1], FPP_HEAL_RIGHT.palmFwd[2],
+        FPP_HEAL_RIGHT.palmOut[0], FPP_HEAL_RIGHT.palmOut[1], FPP_HEAL_RIGHT.palmOut[2]
+      );
+      applyArmPoseFromPalmAnchor(
+        leftForeArm, leftHand, lArmInvM, lArmInvQ, _fppMat,
+        FPP_HEAL_LEFT.palm[0], FPP_HEAL_LEFT.palm[1], FPP_HEAL_LEFT.palm[2],
+        FPP_HEAL_LEFT.elbow[0], FPP_HEAL_LEFT.elbow[1], FPP_HEAL_LEFT.elbow[2],
+        FPP_HEAL_LEFT.palmFwd[0], FPP_HEAL_LEFT.palmFwd[1], FPP_HEAL_LEFT.palmFwd[2],
+        FPP_HEAL_LEFT.palmOut[0], FPP_HEAL_LEFT.palmOut[1], FPP_HEAL_LEFT.palmOut[2]
+      );
+      applyFppHandPreset(fingerRigs.rightHand, 'injector_grip_right', 1.0);
+      if (plunge > 0.01) {
+        const tp = FPP_FINGER_PRESETS.injector_grip_right ?? FINGER_PRESETS.injector_grip_right;
+        applyThumbPose(
+          fingerRigs.rightHand.thumb,
+          [tp.thumb1[0] + plunge * 4, tp.thumb1[1], tp.thumb1[2] + plunge * 4],
+          tp.thumb2X + plunge * 8,
+          tp.thumb3X + plunge * 6,
+          1.0
+        );
+      }
+      applyFppHandPreset(fingerRigs.leftHand, 'relaxed_open_left', 1.0);
+      return;
+    }
+
+    if (s.isGrenadeActive) {
+      s.grenadeThrowGroup.updateMatrix();
+      _fppMat.copy(s.grenadeThrowGroup.matrix);
+      applyArmPoseFromPalmAnchor(
+        rightForeArm, rightHand, rArmInvM, rArmInvQ, _fppMat,
+        FPP_GRENADE_RIGHT.palm[0], FPP_GRENADE_RIGHT.palm[1], FPP_GRENADE_RIGHT.palm[2],
+        FPP_GRENADE_RIGHT.elbow[0], FPP_GRENADE_RIGHT.elbow[1], FPP_GRENADE_RIGHT.elbow[2],
+        FPP_GRENADE_RIGHT.palmFwd[0], FPP_GRENADE_RIGHT.palmFwd[1], FPP_GRENADE_RIGHT.palmFwd[2],
+        FPP_GRENADE_RIGHT.palmOut[0], FPP_GRENADE_RIGHT.palmOut[1], FPP_GRENADE_RIGHT.palmOut[2]
+      );
+      applyFppHandPreset(
+        fingerRigs.rightHand,
+        s.grenadeProgress < 0.50 ? 'grenade_hold_right' : 'relaxed_open_right',
+        1.0
+      );
+      if (s.grenadeProgress < 0.48) {
+        const pullOut = s.grenadeProgress > 0.38 ? smootherstep01((s.grenadeProgress - 0.38) / 0.10) : 0;
+        applyArmPoseFromPalmAnchor(
+          leftForeArm, leftHand, lArmInvM, lArmInvQ, _fppMat,
+          FPP_GRENADE_LEFT_PIN.palm[0] + pullOut * 0.05,
+          FPP_GRENADE_LEFT_PIN.palm[1] - pullOut * 0.02,
+          FPP_GRENADE_LEFT_PIN.palm[2],
+          FPP_GRENADE_LEFT_PIN.elbow[0], FPP_GRENADE_LEFT_PIN.elbow[1], FPP_GRENADE_LEFT_PIN.elbow[2],
+          FPP_GRENADE_LEFT_PIN.palmFwd[0], FPP_GRENADE_LEFT_PIN.palmFwd[1], FPP_GRENADE_LEFT_PIN.palmFwd[2],
+          FPP_GRENADE_LEFT_PIN.palmOut[0], FPP_GRENADE_LEFT_PIN.palmOut[1], FPP_GRENADE_LEFT_PIN.palmOut[2]
+        );
+        applyFppAnglesDirect(fingerRigs.leftHand, FPP_GRENADE_PIN_HOOK_LEFT, 1.0);
+      } else {
+        hideArm(leftForeArm, lArmInvM);
+      }
+      return;
+    }
+
+    if (s.isKnifeActive) {
+      s.knifeGroup.updateMatrix();
+      _fppMat.copy(s.knifeGroup.matrix);
+      applyArmPoseFromPalmAnchor(
+        rightForeArm, rightHand, rArmInvM, rArmInvQ, _fppMat,
+        FPP_KNIFE_RIGHT.palm[0], FPP_KNIFE_RIGHT.palm[1], FPP_KNIFE_RIGHT.palm[2],
+        FPP_KNIFE_RIGHT.elbow[0], FPP_KNIFE_RIGHT.elbow[1], FPP_KNIFE_RIGHT.elbow[2],
+        FPP_KNIFE_RIGHT.palmFwd[0], FPP_KNIFE_RIGHT.palmFwd[1], FPP_KNIFE_RIGHT.palmFwd[2],
+        FPP_KNIFE_RIGHT.palmOut[0], FPP_KNIFE_RIGHT.palmOut[1], FPP_KNIFE_RIGHT.palmOut[2]
+      );
+      applyArmPoseFromPalmAnchor(
+        leftForeArm, leftHand, lArmInvM, lArmInvQ, _fppMat,
+        FPP_KNIFE_LEFT_GUARD.palm[0], FPP_KNIFE_LEFT_GUARD.palm[1], FPP_KNIFE_LEFT_GUARD.palm[2],
+        FPP_KNIFE_LEFT_GUARD.elbow[0], FPP_KNIFE_LEFT_GUARD.elbow[1], FPP_KNIFE_LEFT_GUARD.elbow[2],
+        FPP_KNIFE_LEFT_GUARD.palmFwd[0], FPP_KNIFE_LEFT_GUARD.palmFwd[1], FPP_KNIFE_LEFT_GUARD.palmFwd[2],
+        FPP_KNIFE_LEFT_GUARD.palmOut[0], FPP_KNIFE_LEFT_GUARD.palmOut[1], FPP_KNIFE_LEFT_GUARD.palmOut[2]
+      );
+      applyFppHandPreset(fingerRigs.rightHand, 'crowbar_fist_right', 1.0);
+      applyFppHandPreset(fingerRigs.leftHand, 'relaxed_open_left', 1.0);
+      return;
+    }
+
+    // Active Weapon Mode (Rifle/SMG/Shotgun/Sniper/Pistol/Bow/Crowbar)
+    s.weaponGroup.updateMatrix();
+    _fppMat.copy(s.weaponGroup.matrix);
+
+    if (isBow) {
+      const rw = layout.right;
+      const idleAdsTuck = s.adsBlend * (1.0 - s.bowCharge);
+      applyArmPoseFromPalmAnchor(
+        rightForeArm, rightHand, rArmInvM, rArmInvQ, _fppMat,
+        s.bowDrawRightPosX + rw.palm[0] - 0.095 * idleAdsTuck,
+        s.bowDrawRightPosY + rw.palm[1] - 0.052 * idleAdsTuck,
+        s.bowDrawRightPosZ + rw.palm[2] + 0.018 * idleAdsTuck,
+        rw.elbow[0] + Math.min(0, s.bowDrawRightPosX) * 0.45 - 0.08 * s.adsBlend,
+        rw.elbow[1] - 0.09 * s.adsBlend,
+        rw.elbow[2] + (s.bowDrawRightPosZ + 0.058) * 0.55 + 0.04 * s.adsBlend,
+        rw.palmFwd[0], rw.palmFwd[1], rw.palmFwd[2],
+        rw.palmOut[0], rw.palmOut[1], rw.palmOut[2]
+      );
+      if (layout.left) {
+        applyArmPoseFromPalmAnchor(
+          leftForeArm, leftHand, lArmInvM, lArmInvQ, _fppMat,
+          layout.left.palm[0], layout.left.palm[1], layout.left.palm[2],
+          layout.left.elbow[0], layout.left.elbow[1], layout.left.elbow[2],
+          layout.left.palmFwd[0], layout.left.palmFwd[1], layout.left.palmFwd[2],
+          layout.left.palmOut[0], layout.left.palmOut[1], layout.left.palmOut[2]
+        );
+      }
+      applyFppHandPreset(fingerRigs.leftHand, 'bow_riser_left', 1.0);
+      if (s.bowCharge < 0.08 && s.kickZ > 0.002) {
+        applyFppHandPreset(fingerRigs.rightHand, 'bow_release_right', 1.0);
+      } else {
+        applyBlendedFppHandPresets(fingerRigs.rightHand, 'bow_ready_right', 'bow_string_draw_right', s.bowCharge);
+      }
+      return;
+    }
+
+    const rw = layout.right;
+    applyArmPoseFromPalmAnchor(
+      rightForeArm, rightHand, rArmInvM, rArmInvQ, _fppMat,
+      rw.palm[0], rw.palm[1], rw.palm[2],
+      rw.elbow[0], rw.elbow[1], rw.elbow[2],
+      rw.palmFwd[0], rw.palmFwd[1], rw.palmFwd[2],
+      rw.palmOut[0], rw.palmOut[1], rw.palmOut[2]
+    );
+    applyFppHandPreset(fingerRigs.rightHand, layout.rightFingers, 1.0);
+    if (!isCrowbar) {
+      if (s.reloadRatio > 0 || s.isSprinting) {
+        applyDisciplineR();
+      } else if (s.kickZ > 0.004) {
+        applyChainCurl(fingerRigs.rightHand.index, isPistol ? 38 : 40, isPistol ? 60 : 66, isPistol ? 40 : 42, 1.0);
+      } else if (s.isAds) {
+        if (isPistol) {
+          applyChainCurl(fingerRigs.rightHand.index, 58, 76, 48, 1.0);
+        } else {
+          applyChainCurl(fingerRigs.rightHand.index, 28, 46, 24, 1.0);
+        }
+      }
+    }
+
+    if (layout.left) {
+      const lw = layout.left;
+      let px = lw.palm[0];
+      let py = lw.palm[1];
+      let pz = lw.palm[2];
+      let ex = lw.elbow[0];
+      let ey = lw.elbow[1];
+      let ez = lw.elbow[2];
+      let fx = lw.palmFwd[0];
+      let fy = lw.palmFwd[1];
+      let fz = lw.palmFwd[2];
+      let ox = lw.palmOut[0];
+      let oy = lw.palmOut[1];
+      let oz = lw.palmOut[2];
+      let leftPreset: FingerPresetId = layout.leftFingers;
+
+      if (isCrowbar) {
+        if (s.isHeavyMelee) {
+          // Two-handed heavy overhead smash gripping shaft below right hand
+          px = -0.012;
+          py = -0.105;
+          pz = -0.018;
+          ex = 0.225;
+          ey = -0.295;
+          ez = -0.225;
+          fx = -0.24;
+          fy = 0.30;
+          fz = 0.92;
+          ox = -0.94;
+          oy = -0.12;
+          oz = -0.22;
+          leftPreset = 'mag_grip_left';
+        }
+      } else if (s.reloadRatio > 0) {
+        if (weaponId === 'benelli_m4') {
+          px = lw.palm[0] + s.lhOffX;
+          py = lw.palm[1] + s.lhOffY;
+          pz = lw.palm[2] + s.lhOffZ;
+          ex = lw.elbow[0] + s.lhOffX * 0.45;
+          ey = lw.elbow[1] + s.lhOffY * 0.25;
+          ez = lw.elbow[2] + s.lhOffZ * 0.35;
+          leftPreset = s.reloadRatio > 0.16 && s.reloadRatio < 0.82 ? 'shell_pinch_left' : layout.leftFingers;
+        } else if (layout.magPalm && layout.rackPalm) {
+          const m = layout.magPalm;
+          const rk = layout.rackPalm;
+          const rkF = layout.rackFwd ?? lw.palmFwd;
+          const rkO = layout.rackOut ?? lw.palmOut;
+          const mgF0 = -0.16, mgF1 = 0.22, mgF2 = 0.96;
+          const mgO0 = -0.95, mgO1 = 0.14, mgO2 = -0.20;
+          const liveMagX = s.magazine ? s.magazine.position.x : 0;
+          const liveMagY = s.magazine ? s.magazine.position.y : 0;
+          const liveMagZ = s.magazine ? s.magazine.position.z : 0;
+
+          if (s.reloadRatio > 0.84) {
+            // Smooth reach from idle forend -> seated magazine body
+            const u = smootherstep01((1.0 - s.reloadRatio) / 0.16);
+            px = THREE.MathUtils.lerp(lw.palm[0], m[0], u);
+            py = THREE.MathUtils.lerp(lw.palm[1], m[1], u);
+            pz = THREE.MathUtils.lerp(lw.palm[2], m[2], u);
+            ex = THREE.MathUtils.lerp(lw.elbow[0], 0.240, u);
+            ey = THREE.MathUtils.lerp(lw.elbow[1], -0.320, u);
+            ez = THREE.MathUtils.lerp(lw.elbow[2], -0.145, u);
+            fx = THREE.MathUtils.lerp(lw.palmFwd[0], mgF0, u);
+            fy = THREE.MathUtils.lerp(lw.palmFwd[1], mgF1, u);
+            fz = THREE.MathUtils.lerp(lw.palmFwd[2], mgF2, u);
+            ox = THREE.MathUtils.lerp(lw.palmOut[0], mgO0, u);
+            oy = THREE.MathUtils.lerp(lw.palmOut[1], mgO1, u);
+            oz = THREE.MathUtils.lerp(lw.palmOut[2], mgO2, u);
+            leftPreset = u > 0.45 ? (isPistol ? 'pistol_mag_pinch_left' : 'mag_grip_left') : layout.leftFingers;
+          } else if (s.reloadRatio > 0.24) {
+            // LOCK left palm directly onto the live moving Magazine mesh during drop & fresh insert!
+            const p = 1.0 - s.reloadRatio;
+            const followY = p >= 0.44 && p < 0.56 ? s.magDropY : liveMagY;
+            const followZ = p >= 0.44 && p < 0.56 ? s.magDropZ : liveMagZ;
+            px = m[0] + liveMagX;
+            py = m[1] + followY;
+            pz = m[2] + followZ;
+            ex = 0.240;
+            ey = -0.320 + followY * 0.45;
+            ez = -0.145 + followZ * 0.35;
+            fx = mgF0; fy = mgF1; fz = mgF2;
+            ox = mgO0; oy = mgO1; oz = mgO2;
+            leftPreset = isPistol ? 'pistol_mag_pinch_left' : 'mag_grip_left';
+          } else if (s.reloadRatio > 0.16) {
+            // Smooth C1 arc UP from seated magwell -> T-charging handle / slide rack!
+            const u = smootherstep01((0.24 - s.reloadRatio) / 0.08);
+            px = THREE.MathUtils.lerp(m[0], rk[0], u);
+            py = THREE.MathUtils.lerp(m[1], rk[1], u);
+            pz = THREE.MathUtils.lerp(m[2], rk[2] - s.reloadRack, u);
+            ex = THREE.MathUtils.lerp(0.240, 0.245, u);
+            ey = THREE.MathUtils.lerp(-0.320, -0.215, u);
+            ez = THREE.MathUtils.lerp(-0.145, -0.265, u);
+            fx = THREE.MathUtils.lerp(mgF0, rkF[0], u);
+            fy = THREE.MathUtils.lerp(mgF1, rkF[1], u);
+            fz = THREE.MathUtils.lerp(mgF2, rkF[2], u);
+            ox = THREE.MathUtils.lerp(mgO0, rkO[0], u);
+            oy = THREE.MathUtils.lerp(mgO1, rkO[1], u);
+            oz = THREE.MathUtils.lerp(mgO2, rkO[2], u);
+            leftPreset = 'bolt_rack_hook_left';
+          } else if (s.reloadRatio > 0.08) {
+            // Hold & pull T-charging handle / bolt rearward cleanly!
+            px = rk[0];
+            py = rk[1];
+            pz = rk[2] - s.reloadRack;
+            ex = 0.245;
+            ey = -0.215;
+            ez = -0.265;
+            fx = rkF[0]; fy = rkF[1]; fz = rkF[2];
+            ox = rkO[0]; oy = rkO[1]; oz = rkO[2];
+            leftPreset = 'bolt_rack_hook_left';
+          } else {
+            // Smooth return from T-charging handle -> idle handguard grip
+            const u = smootherstep01((0.08 - s.reloadRatio) / 0.08);
+            px = THREE.MathUtils.lerp(rk[0], lw.palm[0], u);
+            py = THREE.MathUtils.lerp(rk[1], lw.palm[1], u);
+            pz = THREE.MathUtils.lerp(rk[2] - s.reloadRack, lw.palm[2], u);
+            ex = THREE.MathUtils.lerp(0.245, lw.elbow[0], u);
+            ey = THREE.MathUtils.lerp(-0.215, lw.elbow[1], u);
+            ez = THREE.MathUtils.lerp(-0.265, lw.elbow[2], u);
+            fx = THREE.MathUtils.lerp(rkF[0], lw.palmFwd[0], u);
+            fy = THREE.MathUtils.lerp(rkF[1], lw.palmFwd[1], u);
+            fz = THREE.MathUtils.lerp(rkF[2], lw.palmFwd[2], u);
+            ox = THREE.MathUtils.lerp(rkO[0], lw.palmOut[0], u);
+            oy = THREE.MathUtils.lerp(rkO[1], lw.palmOut[1], u);
+            oz = THREE.MathUtils.lerp(rkO[2], lw.palmOut[2], u);
+            leftPreset = u > 0.5 ? layout.leftFingers : 'bolt_rack_hook_left';
+          }
+        }
+      }
+
+      applyArmPoseFromPalmAnchor(
+        leftForeArm, leftHand, lArmInvM, lArmInvQ, _fppMat,
+        px, py, pz,
+        ex, ey, ez,
+        fx, fy, fz,
+        ox, oy, oz
+      );
+      applyFppHandPreset(fingerRigs.leftHand, leftPreset, 1.0);
+    } else {
+      hideArm(leftForeArm, lArmInvM);
+    }
+  };
+
+  const dispose = () => {
+    cloned.parent?.remove(cloned);
+    for (const g of mergedGeoms) g.dispose();
+    for (const entry of zoneMats.values()) {
+      entry.mat.dispose();
+    }
+    zoneMats.clear();
+  };
+
+  return { root: cloned, setAppearance, update, dispose };
+}
+
+/**
+ * Builds a draw-call-budgeted AAA First-Person Weapon Viewmodel:
  * - Mounts real cached weapon GLBs (`assets/models/weapons/${weaponId}.glb`) when available, with seamless procedural fallback
- * - Dual-zone PBR sleeve/cuff/glove/carbon-knuckle micro-normal & roughness contrast (0 extra draw calls!)
- * - Compound Bow 3D braided bowstring mesh + sculpted right archery draw hand
+ * - Desktop: 3 distinct 1024px MeshPhysicalMaterial hand zones (glove, ripstop sleeve w/ sheen, carbon-kevlar knuckle clearcoat) + maxAnisotropy
+ * - Mobile: single dual-zone 256×512 PBR MeshStandardMaterial (0 extra draw calls)
  * - Exact NDC `(0.000, 0.000)` ADS sight calibration, upward recoil kick, C1-continuous reloads, & holster/grenade motion!
  */
 export function buildDetailedFpsViewmodel(
@@ -1167,12 +2736,20 @@ export function buildDetailedFpsViewmodel(
   cuffColorHex?: number,
   assets?: AssetLoader
 ): FpsWeaponRig {
+  const isMobile = detectMobileDevice();
+  const maxAniso = isMobile ? 1 : (assets?.getMaxAnisotropy?.() ?? 1);
   if (!cachedFlashTex) cachedFlashTex = createStarFlashTexture();
   if (!cachedHoloTex) cachedHoloTex = createHoloReticleTexture();
   if (!cachedMicroDotTex) cachedMicroDotTex = createMicroRedDotTexture();
   if (!cachedMilDotTex) cachedMilDotTex = createSniperMilDotTexture();
-  if (!cachedGunmetalMaps) cachedGunmetalMaps = createGunmetalPBRMaps();
-  if (!cachedFabricMaps) cachedFabricMaps = createFabricPBRMaps();
+  if (!cachedGunmetalMaps) cachedGunmetalMaps = createGunmetalPBRMaps(isMobile, maxAniso);
+  if (isMobile) {
+    if (!cachedFabricMaps) cachedFabricMaps = createFabricPBRMaps();
+  } else {
+    if (!cachedDesktopGloveMaps) cachedDesktopGloveMaps = createDesktopHandZoneMaps('glove', maxAniso);
+    if (!cachedDesktopSleeveMaps) cachedDesktopSleeveMaps = createDesktopHandZoneMaps('sleeve', maxAniso);
+    if (!cachedDesktopKnuckleMaps) cachedDesktopKnuckleMaps = createDesktopHandZoneMaps('knuckle', maxAniso);
+  }
   activeViewmodelRigCount++;
 
   const glbWeaponModel =
@@ -1206,27 +2783,86 @@ export function buildDetailedFpsViewmodel(
   const FLETCH_CYAN = 0x38d8ff;
   const LENS_TINT = 0x2b6e90;
 
-  // 2 opaque PBR materials total (1 weapon/optics, 1 dual-zone sleeve+glove+knuckle!) -> ZERO extra draw calls!
-  const weaponMat = new THREE.MeshStandardMaterial({
-    map: cachedGunmetalMaps.map,
-    normalMap: cachedGunmetalMaps.normalMap,
-    normalScale: new THREE.Vector2(0.45, 0.45),
-    roughnessMap: cachedGunmetalMaps.roughnessMap,
-    color: 0xffffff,
-    vertexColors: true,
-    roughness: 1.0,
-    metalness: 0.58
-  });
-  const handsMat = new THREE.MeshStandardMaterial({
-    map: cachedFabricMaps.map,
-    normalMap: cachedFabricMaps.normalMap,
-    normalScale: new THREE.Vector2(0.68, 0.68),
-    roughnessMap: cachedFabricMaps.roughnessMap,
-    color: 0xffffff,
-    vertexColors: true,
-    roughness: 1.0,
-    metalness: 0.1
-  });
+  const weaponMat: THREE.MeshStandardMaterial = isMobile
+    ? new THREE.MeshStandardMaterial({
+        map: cachedGunmetalMaps.map,
+        normalMap: cachedGunmetalMaps.normalMap,
+        normalScale: new THREE.Vector2(0.45, 0.45),
+        roughnessMap: cachedGunmetalMaps.roughnessMap,
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 1.0,
+        metalness: 0.58
+      })
+    : new THREE.MeshPhysicalMaterial({
+        map: cachedGunmetalMaps.map,
+        normalMap: cachedGunmetalMaps.normalMap,
+        normalScale: new THREE.Vector2(0.62, 0.62),
+        roughnessMap: cachedGunmetalMaps.roughnessMap,
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 1.0,
+        metalness: 0.72,
+        specularIntensity: 0.92,
+        clearcoat: 0.08,
+        clearcoatRoughness: 0.42
+      });
+
+  const splitHandGroups = !isMobile;
+  const handsMat: THREE.Material | THREE.Material[] = isMobile
+    ? new THREE.MeshStandardMaterial({
+        map: cachedFabricMaps!.map,
+        normalMap: cachedFabricMaps!.normalMap,
+        normalScale: new THREE.Vector2(0.68, 0.68),
+        roughnessMap: cachedFabricMaps!.roughnessMap,
+        color: 0xffffff,
+        vertexColors: true,
+        roughness: 1.0,
+        metalness: 0.1
+      })
+    : [
+        // 0: Matte pebbled leather / nitrile tactical glove
+        new THREE.MeshPhysicalMaterial({
+          map: cachedDesktopGloveMaps!.map,
+          normalMap: cachedDesktopGloveMaps!.normalMap,
+          normalScale: new THREE.Vector2(0.75, 0.75),
+          roughnessMap: cachedDesktopGloveMaps!.roughnessMap,
+          color: 0xffffff,
+          vertexColors: true,
+          roughness: 1.0,
+          metalness: 0.04,
+          specularIntensity: 0.65,
+          clearcoat: 0.14,
+          clearcoatRoughness: 0.52
+        }),
+        // 1: Woven ballistic ripstop sleeve + cuff
+        new THREE.MeshPhysicalMaterial({
+          map: cachedDesktopSleeveMaps!.map,
+          normalMap: cachedDesktopSleeveMaps!.normalMap,
+          normalScale: new THREE.Vector2(0.78, 0.78),
+          roughnessMap: cachedDesktopSleeveMaps!.roughnessMap,
+          color: 0xffffff,
+          vertexColors: true,
+          roughness: 1.0,
+          metalness: 0.02,
+          sheen: 0.18,
+          sheenRoughness: 0.88,
+          sheenColor: new THREE.Color(sleeveColorHex).multiplyScalar(0.55).lerp(new THREE.Color(0x3a463f), 0.45)
+        }),
+        // 2: Molded twill carbon-kevlar knuckle armor
+        new THREE.MeshPhysicalMaterial({
+          map: cachedDesktopKnuckleMaps!.map,
+          normalMap: cachedDesktopKnuckleMaps!.normalMap,
+          normalScale: new THREE.Vector2(0.85, 0.85),
+          roughnessMap: cachedDesktopKnuckleMaps!.roughnessMap,
+          color: 0xffffff,
+          vertexColors: true,
+          roughness: 1.0,
+          metalness: 0.35,
+          clearcoat: 0.72,
+          clearcoatRoughness: 0.22
+        })
+      ];
 
   const staticWeaponParts: THREE.BufferGeometry[] = [];
   const staticHandsParts: TaggedHandPart[] = [];
@@ -1474,9 +3110,12 @@ export function buildDetailedFpsViewmodel(
   let bowLowerCamY = -0.43;
   let bowLowerCamZ = -0.067;
   // Exact arrow rest / nock vector for Compound Bow
-  const bowNockBaseX = 0.044;
-  const bowNockBaseY = 0.024;
-  const bowNockBaseZ = -0.068;
+  let bowNockBaseX = 0.044;
+  let bowNockBaseY = 0.024;
+  let bowNockBaseZ = -0.068;
+  let bowRestX = 0.044;
+  let bowRestY = 0.028;
+  let bowRestZ = 0.072;
   const bowArrowDir = new THREE.Vector3(-0.04, 0.025, 1).normalize();
 
   if (weaponId === 'm4a1') {
@@ -1484,7 +3123,8 @@ export function buildDetailedFpsViewmodel(
     // M4A1 SOPMOD CARBINE — Real GLB when cached + Sculpted Procedural Fallback,
     // Crisp Beveled EOTech EXPS3 Holographic Sight & Aligned Muzzle Marker!
     // =========================================================================
-    opticY = hasGlbWeapon ? 0.088 : 0.094;
+    // Lower-1/3 cowitness above m4a1.glb front sight post (y=0.0967): red dot at 0.122 clears post by ~25.3mm!
+    opticY = hasGlbWeapon ? 0.122 : 0.094;
     opticZ = 0.015;
     sightLocalX = 0;
     sightLocalY = opticY;
@@ -1493,11 +3133,11 @@ export function buildDetailedFpsViewmodel(
     sightAnchorLocalX = sightLocalX;
     sightAnchorLocalY = sightLocalY;
     sightAnchorLocalZ = sightLocalZ;
-    // Magnified 34° FPP optic distance: D=0.320m -> EOTech frames crisply at ~18.4%-20.4% screen height!
-    adsZ = -0.305;
-    hipX = 0.21;
-    hipY = -0.2;
-    hipZ = -0.45;
+    // Clear SOPMOD receiver/charging handle cleanly past near=0.08m clip plane & match ref_m4a1_fpp_ads framing!
+    adsZ = hasGlbWeapon ? -0.275 : -0.305;
+    hipX = 0.155;
+    hipY = -0.145;
+    hipZ = -0.495;
     muzzleX = hasGlbWeapon ? 0.002 : 0;
     muzzleZ = hasGlbWeapon ? 0.615 : 0.67;
     muzzleY = 0.018;
@@ -1515,13 +3155,28 @@ export function buildDetailedFpsViewmodel(
       magazine = glbWeaponModel.getObjectByName('Magazine') ?? null;
       slideOrBolt = glbWeaponModel.getObjectByName('Bolt') ?? null;
       slideBaseZ = slideOrBolt ? slideOrBolt.position.z : 0;
-      // Slim open EOTech EXPS3 holographic sight + Picatinny QD clamp seated DEAD-FLUSH on SOPMOD flat-top rail (y = 0.063m)!
+      // Sleek beveled rounded-arch EOTech EXPS3 hood + flush QD riser pedestal down to flat-top rail (y = 0.054m)
+      const hoodOuterW = 0.046;
+      const hoodOuterH = 0.040;
+      const hoodInnerW = 0.035;
+      const hoodInnerH = 0.029;
+      const hoodBottomY = opticY - hoodOuterH * 0.5;
+      const railTopY = 0.054;
+      const riserH = Math.max(0.014, hoodBottomY - railTopY + 0.004);
+      const riserMidY = railTopY + riserH * 0.5 - 0.002;
       staticWeaponParts.push(
-        xf(makeChamferedBox(0.030, 0.007, hd + 0.004, 0.0018), 0, opticY - innerHalfH - 0.010, opticZ, 0, 0, 0, DARK_STEEL),
-        xf(makeChamferedBox(hw + 0.004, 0.008, hd, 0.002), 0, opticY - innerHalfH - 0.004, opticZ, 0, 0, 0, MATTE_BLACK),
-        xf(makeChamferedBox(wall, hh, hd, 0.0012), -hw * 0.5, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
-        xf(makeChamferedBox(wall, hh, hd, 0.0012), hw * 0.5, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
-        xf(makeChamferedBox(hw + wall, wall, hd, 0.0012), 0, opticY + hh * 0.5, opticZ, 0, 0, 0, MATTE_BLACK)
+        // Solid lower-1/3 QD riser pedestal + clamp base flush on Picatinny rail
+        xf(makeChamferedBox(0.034, riserH, hd + 0.008, 0.0025), 0, riserMidY, opticZ, 0, 0, 0, DARK_STEEL),
+        xf(makeChamferedBox(hw + 0.005, 0.011, hd + 0.006, 0.0028), 0, hoodBottomY + 0.001, opticZ, 0, 0, 0, MATTE_BLACK),
+        // Front transverse battery compartment cylinder & rear button bezel (ref_m4a1_fpp_ads silhouette)
+        xf(new THREE.CylinderGeometry(0.0078, 0.0078, hw + 0.008, 18), 0, hoodBottomY + 0.001, opticZ + hd * 0.50, 0, 0, Math.PI / 2, DARK_STEEL),
+        xf(makeChamferedBox(0.006, 0.007, 0.009, 0.0012), -0.009, hoodBottomY + 0.002, opticZ - hd * 0.51, 0, 0, 0, STEEL),
+        xf(makeChamferedBox(0.006, 0.007, 0.009, 0.0012), 0.009, hoodBottomY + 0.002, opticZ - hd * 0.51, 0, 0, 0, STEEL),
+        xf(new THREE.CylinderGeometry(0.0038, 0.0038, 0.006, 12), 0, hoodBottomY + 0.004, opticZ - hd * 0.51, Math.PI / 2, 0, 0, STEEL),
+        // Smooth beveled rounded-rectangle protective EOTech hood (0 extra DC!)
+        xf(makeRoundedOpticHood(hoodOuterW, hoodOuterH, 0.009, hoodInnerW, hoodInnerH, 0.0055, hd, 0.0016), 0, opticY, opticZ, 0, 0, 0, MATTE_BLACK),
+        // Subtle inner machined frame step catching rim light
+        xf(makeRoundedOpticHood(hoodInnerW + 0.004, hoodInnerH + 0.004, 0.0065, hoodInnerW - 0.0005, hoodInnerH - 0.0005, 0.005, hd * 0.25, 0.0006), 0, opticY, opticZ - hd * 0.30, 0, 0, 0, DARK_STEEL)
       );
     } else {
       staticWeaponParts.push(
@@ -1695,8 +3350,8 @@ export function buildDetailedFpsViewmodel(
       weaponGroup.add(slideOrBolt);
     }
 
-    magDropDirY = -0.24;
-    magDropDirZ = 0.025;
+    magDropDirY = -0.14;
+    magDropDirZ = 0.012;
 
     const holoMat = new THREE.MeshBasicMaterial({
       map: cachedHoloTex,
@@ -1706,7 +3361,10 @@ export function buildDetailedFpsViewmodel(
       depthWrite: false,
       side: THREE.DoubleSide
     });
-    reticleMesh = new THREE.Mesh(new THREE.PlaneGeometry(hw * 0.88, innerHalfH * 1.94), holoMat);
+    reticleMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(hasGlbWeapon ? 0.031 : hw * 0.88, hasGlbWeapon ? 0.025 : innerHalfH * 1.94),
+      holoMat
+    );
     reticleMesh.position.set(0, opticY, opticZ);
     reticleMesh.rotation.y = Math.PI;
     reticleMesh.castShadow = false;
@@ -1915,10 +3573,10 @@ export function buildDetailedFpsViewmodel(
   } else if (weaponId === 'mp5a3') {
     // =========================================================================
     // HK MP5A3 SMG — Real GLB when cached + Sculpted Procedural Fallback,
-    // Reticle Centered Inside Built-In GLB Reflex Sight & Physical Mag/Bolt!
+    // Reticle Centered Inside Smooth Beveled Micro-Reflex Housing & Physical Mag/Bolt!
     // =========================================================================
-    opticY = hasGlbWeapon ? 0.062 : 0.076;
-    opticZ = hasGlbWeapon ? -0.005 : 0.015;
+    opticY = hasGlbWeapon ? 0.082 : 0.076;
+    opticZ = hasGlbWeapon ? -0.012 : 0.015;
     sightLocalX = 0;
     sightLocalY = opticY;
     sightLocalZ = opticZ;
@@ -1926,18 +3584,57 @@ export function buildDetailedFpsViewmodel(
     sightAnchorLocalX = sightLocalX;
     sightAnchorLocalY = sightLocalY;
     sightAnchorLocalZ = sightLocalZ;
-    adsZ = -0.225;
-    hipX = 0.2;
-    hipY = -0.19;
-    hipZ = -0.42;
+    adsZ = hasGlbWeapon ? -0.235 : -0.225;
+    hipX = 0.16;
+    hipY = -0.155;
+    hipZ = -0.43;
     muzzleX = 0;
     muzzleZ = hasGlbWeapon ? 0.46 : 0.47;
     muzzleY = hasGlbWeapon ? 0.022 : 0.006;
 
     if (hasGlbWeapon && glbWeaponModel) {
-      // mp5a3.glb already includes an integrated reflex sight hood (gy ≈ 0.128, gz ≈ -0.070) — zero duplicate floating optic!
+      // mp5a3.glb's integrated low-poly reflex hood (182 tris, rawY > 0.118, rawZ ∈ [-0.125..-0.045]) has jagged
+      // asymmetric rims once the lens panes are stripped. Remove the entire low-poly hood on a cloned geometry
+      // and seat a smooth beveled circular-arched Micro-Reflex housing flush onto the receiver top (y = 0.0518)!
       glbWeaponModel.name = 'fps_glb_mp5a3';
       glbWeaponModel.position.set(0, -0.066, 0.065);
+      const mp5Body = glbWeaponModel.getObjectByName('weapon_mp5a3') as THREE.Mesh | undefined;
+      if (mp5Body && mp5Body.isMesh && mp5Body.geometry?.index) {
+        const gClone = mp5Body.geometry.clone();
+        const posAttr = gClone.getAttribute('position');
+        const idxArr = gClone.index!.array;
+        const kept: number[] = [];
+        for (let t = 0; t < idxArr.length; t += 3) {
+          const i0 = idxArr[t];
+          const i1 = idxArr[t + 1];
+          const i2 = idxArr[t + 2];
+          const y0 = posAttr.getY(i0);
+          const y1 = posAttr.getY(i1);
+          const y2 = posAttr.getY(i2);
+          const my = (y0 + y1 + y2) / 3;
+          const maxY = Math.max(y0, y1, y2);
+          const mz = (posAttr.getZ(i0) + posAttr.getZ(i1) + posAttr.getZ(i2)) / 3;
+          const isLegacyHoodTri = (my > 0.118 || maxY > 0.1142) && mz > -0.128 && mz < -0.045;
+          if (!isLegacyHoodTri) {
+            kept.push(i0, i1, i2);
+          }
+        }
+        if (kept.length < idxArr.length) {
+          gClone.setIndex(kept);
+          gClone.userData.sharedGeometry = false;
+          mp5Body.geometry = gClone;
+          mp5Body.userData.sharedGeometry = false;
+        } else {
+          gClone.dispose();
+        }
+      }
+      // Flush low-profile claw mount adapter + smooth circular-arch beveled Micro-Reflex housing (0 extra DC!)
+      staticWeaponParts.push(
+        xf(makeChamferedBox(0.036, 0.016, 0.072, 0.0025), 0, 0.056, opticZ - 0.004, 0, 0, 0, DARK_STEEL),
+        xf(makeChamferedBox(0.040, 0.008, 0.042, 0.002), 0, opticY - 0.0185, opticZ, 0, 0, 0, MATTE_BLACK),
+        xf(new THREE.CylinderGeometry(0.0045, 0.0045, 0.006, 16), -0.020, opticY - 0.018, opticZ + 0.004, 0, 0, Math.PI / 2, STEEL),
+        xf(makeArchedReflexHood(0.021, 0.0162, 0.0165, 0.032, 0.0014), 0, opticY, opticZ, 0, 0, 0, MATTE_BLACK)
+      );
       weaponGroup.add(glbWeaponModel);
       magazine = glbWeaponModel.getObjectByName('Magazine') ?? null;
       slideOrBolt = glbWeaponModel.getObjectByName('Bolt') ?? null;
@@ -2048,7 +3745,7 @@ export function buildDetailedFpsViewmodel(
       weaponGroup.add(slideOrBolt);
     }
 
-    magDropDirY = -0.22;
+    magDropDirY = -0.14;
     magDropDirZ = hasGlbWeapon ? -0.018 : 0.055;
 
     const microDotMat = new THREE.MeshBasicMaterial({
@@ -2262,7 +3959,7 @@ export function buildDetailedFpsViewmodel(
     sightLocalX = 0;
     sightLocalY = opticY;
     sightLocalZ = hasGlbWeapon ? 0.165 : 0.1285;
-    adsZ = -0.27;
+    adsZ = -0.38;
     hipX = 0.19;
     hipY = -0.18;
     hipZ = -0.39;
@@ -2282,11 +3979,23 @@ export function buildDetailedFpsViewmodel(
       sightAnchorLocalY = opticY;
       sightAnchorLocalZ = sightLocalZ;
 
-      // Suppressor-height 3-Dot Glowing Green Tritium Sights cleanly above GLB slide & suppressor!
+      // Suppressor-height steel sight blades seated firmly into GLB slide top (y=0.0370 after -0.008 shift)
+      // so the 3 glowing green tritium dots never float in mid-air (0 extra draw calls via staticWeaponParts)!
+      staticWeaponParts.push(
+        // Rear dovetail base + left/right notched blades flanking rear tritium dots at (x=±0.0074, y=0.044, z=-0.038)
+        xf(makeChamferedBox(0.0215, 0.0055, 0.011, 0.001), 0, 0.0365, -0.0315, 0, 0, 0, MATTE_BLACK),
+        xf(makeChamferedBox(0.0058, 0.0108, 0.010, 0.0009), 0.0074, 0.0418, -0.0315, 0, 0, 0, MATTE_BLACK),
+        xf(makeChamferedBox(0.0058, 0.0108, 0.010, 0.0009), -0.0074, 0.0418, -0.0315, 0, 0, 0, MATTE_BLACK),
+        // Front suppressor-height steel post blade seated behind/under front tritium dot at (0, 0.044, sightLocalZ)
+        xf(makeChamferedBox(0.0068, 0.0040, 0.012, 0.0008), 0, 0.0362, sightLocalZ + 0.0065, 0, 0, 0, MATTE_BLACK),
+        xf(makeChamferedBox(0.0044, 0.0118, 0.010, 0.0007), 0, 0.0416, sightLocalZ + 0.0065, 0, 0, 0, MATTE_BLACK)
+      );
+
+      // Suppressor-height 3-Dot Glowing Green Tritium Sights seated flush on the rear/front sight blades!
       const tritiumGeom = mergeAndDispose([
-        xf(new THREE.SphereGeometry(0.00145, 14, 10), 0.0074, opticY, -0.038, 0, 0, 0, 0x38ff88),
-        xf(new THREE.SphereGeometry(0.00145, 14, 10), -0.0074, opticY, -0.038, 0, 0, 0, 0x38ff88),
-        xf(new THREE.SphereGeometry(0.00175, 14, 10), 0.0, opticY, sightLocalZ, 0, 0, 0, 0x66ffaa)
+        xf(new THREE.SphereGeometry(0.00145, 14, 10), 0.0074, opticY, -0.0372, 0, 0, 0, 0x38ff88),
+        xf(new THREE.SphereGeometry(0.00145, 14, 10), -0.0074, opticY, -0.0372, 0, 0, 0, 0x38ff88),
+        xf(new THREE.SphereGeometry(0.00175, 14, 10), 0.0, opticY, sightLocalZ + 0.0010, 0, 0, 0, 0x66ffaa)
       ]);
       const tritiumMesh = new THREE.Mesh(tritiumGeom, new THREE.MeshBasicMaterial({ vertexColors: true }));
       tritiumMesh.castShadow = false;
@@ -2589,14 +4298,14 @@ export function buildDetailedFpsViewmodel(
     // 9MM TACTICAL SERVICE PISTOL — Real GLB when cached + Sculpted Procedural
     // Fallback, 3-Dot High-Visibility Tritium Iron Sights & Role-3 Knuckles!
     // =========================================================================
-    opticY = 0.0365;
+    opticY = 0.0275;
     opticZ = -0.03;
     sightLocalX = 0;
     sightLocalY = opticY;
     sightLocalZ = hasGlbWeapon ? 0.155 : 0.13;
-    adsZ = -0.265;
-    hipX = 0.19;
-    hipY = -0.18;
+    adsZ = -0.39;
+    hipX = 0.17;
+    hipY = -0.16;
     hipZ = -0.38;
     muzzleX = 0;
     muzzleZ = 0.175;
@@ -2607,6 +4316,24 @@ export function buildDetailedFpsViewmodel(
     if (hasGlbWeapon && glbWeaponModel) {
       glbWeaponModel.name = 'fps_glb_tactical_pistol';
       glbWeaponModel.position.set(0, -0.039, 0.0);
+      glbWeaponModel.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (!mesh.isMesh || !mesh.material) return;
+        const src = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+        const std = src as THREE.MeshStandardMaterial;
+        if (std.name === 'service_pistol') {
+          const cloned = std.clone();
+          cloned.userData.sharedMaterial = false;
+          // service_pistol_arm_1k has low green roughness (~0.41) and high blue metalness (~0.69) which smears sky reflections on the backstrap; keep map/normalMap/aoMap intact!
+          cloned.roughnessMap = null;
+          cloned.metalnessMap = null;
+          cloned.roughness = 0.72;
+          cloned.metalness = 0.24;
+          cloned.envMapIntensity = 0.30;
+          cloned.color.setHex(0x8a8e94);
+          mesh.material = cloned;
+        }
+      });
       weaponGroup.add(glbWeaponModel);
       magazine = glbWeaponModel.getObjectByName('Magazine') ?? null;
       slideOrBolt = glbWeaponModel.getObjectByName('Slide') ?? null;
@@ -2616,10 +4343,16 @@ export function buildDetailedFpsViewmodel(
       sightAnchorLocalY = opticY;
       sightAnchorLocalZ = sightLocalZ;
 
+      // Ground tiny rear/front sight blades flush onto GLB slide (0.016..0.026) so tritium dots never float in air
+      staticWeaponParts.push(
+        xf(makeChamferedBox(0.0042, 0.0095, 0.007, 0.0008), 0.0068, 0.0245, -0.038, 0, 0, 0, MATTE_BLACK),
+        xf(makeChamferedBox(0.0042, 0.0095, 0.007, 0.0008), -0.0068, 0.0245, -0.038, 0, 0, 0, MATTE_BLACK),
+        xf(makeChamferedBox(0.0036, 0.0145, 0.009, 0.0008), 0.0, 0.0218, sightLocalZ, 0, 0, 0, MATTE_BLACK)
+      );
       const tacTritiumGeom = mergeAndDispose([
-        xf(new THREE.SphereGeometry(0.00145, 14, 10), 0.0074, opticY, -0.038, 0, 0, 0, 0x3ea86c),
-        xf(new THREE.SphereGeometry(0.00145, 14, 10), -0.0074, opticY, -0.038, 0, 0, 0, 0x3ea86c),
-        xf(new THREE.SphereGeometry(0.00175, 14, 10), 0.0, opticY, sightLocalZ, 0, 0, 0, 0x6ad68f)
+        xf(new THREE.SphereGeometry(0.00145, 14, 10), 0.0068, opticY, -0.0415, 0, 0, 0, 0x3ea86c),
+        xf(new THREE.SphereGeometry(0.00145, 14, 10), -0.0068, opticY, -0.0415, 0, 0, 0, 0x3ea86c),
+        xf(new THREE.SphereGeometry(0.00175, 14, 10), 0.0, opticY, sightLocalZ - 0.0045, 0, 0, 0, 0x6ad68f)
       ]);
       const tacTritiumMesh = new THREE.Mesh(tacTritiumGeom, new THREE.MeshBasicMaterial({ vertexColors: true }));
       tacTritiumMesh.castShadow = false;
@@ -2752,9 +4485,9 @@ export function buildDetailedFpsViewmodel(
     sightAnchorLocalX = sightLocalX;
     sightAnchorLocalY = sightLocalY;
     sightAnchorLocalZ = sightLocalZ;
-    hipX = 0.25;
-    hipY = -0.25;
-    hipZ = -0.39;
+    hipX = 0.15;
+    hipY = -0.13;
+    hipZ = -0.49;
     adsZ = -0.34;
     muzzleX = 0;
     muzzleZ = 0.32;
@@ -2807,11 +4540,12 @@ export function buildDetailedFpsViewmodel(
     const WIRE_BRIGHT = 0x828b96;
 
     if (hasGlbWeapon && glbWeaponModel) {
-      // barbed_crowbar.glb extends along +Z [-0.08..+0.58]; pitch it upright matching cbQuat (+Y->+Z by -PI/2 + 0.62 = -0.95 rad)
+      // M2B-2A verified barbed_crowbar.glb: -Z [-0.080..0.003] = curved J-hook claw, +Z [0.044..0.580] = shaft+chisel,
+      // grip anchor = (0, 0.037, 0.440). Orient -Z UP-FORWARD-LEFT, hook curving forward (+Z_w/+X_w), grip dead-on (0,-0.040,0)!
       glbWeaponModel.name = 'fps_glb_barbed_crowbar';
       glbWeaponModel.rotation.order = 'YXZ';
-      glbWeaponModel.rotation.set(-0.95, 0.18, -0.12);
-      glbWeaponModel.position.set(0, -0.06, -0.03);
+      glbWeaponModel.rotation.set(1.2525, -2.6779, 0.1426);
+      glbWeaponModel.position.set(0.0724, 0.3664, 0.1566);
       weaponGroup.add(glbWeaponModel);
     } else {
       staticWeaponParts.push(
@@ -2936,7 +4670,7 @@ export function buildDetailedFpsViewmodel(
       0.4,
       crowbarHeavyLeftParts
     );
-    const mergedHeavyLeft = mergeTaggedHands(crowbarHeavyLeftParts);
+    const mergedHeavyLeft = mergeTaggedHands(crowbarHeavyLeftParts, splitHandGroups);
     crowbarHeavyLeftRoles = mergedHeavyLeft.roles;
     crowbarHeavyLeftShades = mergedHeavyLeft.shades;
     crowbarHeavyLeftArmMesh = new THREE.Mesh(mergedHeavyLeft.geometry, handsMat);
@@ -2958,11 +4692,11 @@ export function buildDetailedFpsViewmodel(
     sightAnchorLocalX = sightLocalX;
     sightAnchorLocalY = sightLocalY;
     sightAnchorLocalZ = sightLocalZ;
-    // Magnified 30° FPP bow optic distance: D=0.430m -> sight ring frames at ~19.1%-21.0% screen height + zero full-draw clipping!
-    adsZ = -0.355;
-    hipX = 0.24;
-    hipY = -0.205;
-    hipZ = -0.45;
+    // Magnified 24.6°-30° FPP bow optic distance: keeps articulated draw hand & bowstring framed cleanly without occluding center-left viewport!
+    adsZ = -0.64;
+    hipX = 0.045;
+    hipY = -0.045;
+    hipZ = -0.60;
     muzzleX = 0;
     muzzleZ = 0.58;
     muzzleY = 0.038;
@@ -2998,14 +4732,14 @@ export function buildDetailedFpsViewmodel(
 
     const bowGlbScale = 0.84;
     const upperCamPos = camToWorld(
-      hasGlbWeapon ? -0.025 * bowGlbScale : 0,
-      hasGlbWeapon ? 0.415 * bowGlbScale : 0.43,
-      hasGlbWeapon ? -0.135 * bowGlbScale : -0.105
+      hasGlbWeapon ? -0.0296 * bowGlbScale : 0,
+      hasGlbWeapon ? 0.4051 * bowGlbScale : 0.43,
+      hasGlbWeapon ? -0.115 * bowGlbScale : -0.105
     );
     const lowerCamPos = camToWorld(
-      hasGlbWeapon ? -0.025 * bowGlbScale : 0,
-      hasGlbWeapon ? -0.415 * bowGlbScale : -0.43,
-      hasGlbWeapon ? -0.135 * bowGlbScale : -0.105
+      hasGlbWeapon ? -0.0296 * bowGlbScale : 0,
+      hasGlbWeapon ? -0.4001 * bowGlbScale : -0.43,
+      hasGlbWeapon ? -0.115 * bowGlbScale : -0.105
     );
     bowUpperCamX = upperCamPos[0];
     bowUpperCamY = upperCamPos[1];
@@ -3013,6 +4747,17 @@ export function buildDetailedFpsViewmodel(
     bowLowerCamX = lowerCamPos[0];
     bowLowerCamY = lowerCamPos[1];
     bowLowerCamZ = lowerCamPos[2];
+    // Seat resting arrow nock dead-on the exact midpoint of the cam-to-cam bowstring!
+    bowNockBaseX = 0.5 * (bowUpperCamX + bowLowerCamX);
+    bowNockBaseY = 0.5 * (bowUpperCamY + bowLowerCamY);
+    bowNockBaseZ = 0.5 * (bowUpperCamZ + bowLowerCamZ);
+    const restPos = camToWorld(hasGlbWeapon ? -0.028 * bowGlbScale : 0, 0.01 * bowGlbScale, 0.04 * bowGlbScale);
+    bowRestX = restPos[0];
+    bowRestY = restPos[1];
+    bowRestZ = restPos[2];
+    bowArrowDir
+      .set(restPos[0] - bowNockBaseX, restPos[1] - bowNockBaseY, restPos[2] - bowNockBaseZ)
+      .normalize();
 
     if (hasGlbWeapon && glbWeaponModel) {
       glbWeaponModel.name = 'fps_glb_compound_bow';
@@ -3245,7 +4990,7 @@ export function buildDetailedFpsViewmodel(
       0.4,
       bowRightParts
     );
-    const mergedBowRight = mergeTaggedHands(bowRightParts);
+    const mergedBowRight = mergeTaggedHands(bowRightParts, splitHandGroups);
     bowDrawRightRoles = mergedBowRight.roles;
     bowDrawRightShades = mergedBowRight.shades;
     bowDrawRightHandMesh = new THREE.Mesh(mergedBowRight.geometry, handsMat);
@@ -3267,7 +5012,7 @@ export function buildDetailedFpsViewmodel(
   let staticHandsRoles: Uint8Array | null = null;
   let staticHandsShades: Float32Array | null = null;
   if (staticHandsParts.length) {
-    const mergedHands = mergeTaggedHands(staticHandsParts);
+    const mergedHands = mergeTaggedHands(staticHandsParts, splitHandGroups);
     staticHandsRoles = mergedHands.roles;
     staticHandsShades = mergedHands.shades;
     staticHandsMesh = new THREE.Mesh(mergedHands.geometry, handsMat);
@@ -3280,7 +5025,7 @@ export function buildDetailedFpsViewmodel(
   let leftSupportHandRoles: Uint8Array | null = null;
   let leftSupportHandShades: Float32Array | null = null;
   if (leftSupportHandParts.length) {
-    const mergedLeftHand = mergeTaggedHands(leftSupportHandParts);
+    const mergedLeftHand = mergeTaggedHands(leftSupportHandParts, splitHandGroups);
     leftSupportHandRoles = mergedLeftHand.roles;
     leftSupportHandShades = mergedLeftHand.shades;
     leftSupportHandMesh = new THREE.Mesh(mergedLeftHand.geometry, handsMat);
@@ -3342,7 +5087,7 @@ export function buildDetailedFpsViewmodel(
     0.44,
     knifeHandParts
   );
-  const mergedKnifeArm = mergeTaggedHands(knifeHandParts);
+  const mergedKnifeArm = mergeTaggedHands(knifeHandParts, splitHandGroups);
   const knifeArmMesh = new THREE.Mesh(mergedKnifeArm.geometry, handsMat);
   knifeArmMesh.castShadow = false;
   knifeArmMesh.receiveShadow = false;
@@ -3357,34 +5102,39 @@ export function buildDetailedFpsViewmodel(
   healGroup.visible = false;
 
   const healPropGeom = mergeAndDispose([
+    // Tactical olive-drab auto-injector lower/mid barrel + flared clinical-white collar + vivid orange plunger cap!
     xf(
       makeLathePart(
         [
-          [0.004, -0.068],
-          [0.0052, -0.052],
-          [0.0082, -0.044],
-          [0.0082, -0.012],
-          [0.0112, -0.008],
-          [0.0112, 0.042],
-          [0.0124, 0.046],
-          [0.0124, 0.058],
-          [0.0092, 0.062],
-          [0.0004, 0.062]
+          [0.0028, -0.088],
+          [0.0046, -0.068],
+          [0.0095, -0.056],
+          [0.0138, -0.048],
+          [0.0138, 0.048],
+          [0.0155, 0.052],
+          [0.0155, 0.062],
+          [0.0110, 0.064],
+          [0.0004, 0.064]
         ],
-        18
+        20
       ),
-      0.025,
-      -0.01,
-      0.02,
-      0.22,
       0,
-      0.34,
-      STEEL
+      0,
+      0,
+      0,
+      0,
+      0,
+      0x586647
     ),
-    xf(new THREE.CylinderGeometry(0.0116, 0.0116, 0.014, 16), 0.014, 0.018, 0.026, 0.22, 0, 0.34, 0xb88628),
-    xf(new THREE.CylinderGeometry(0.0096, 0.0096, 0.024, 14), 0.022, -0.002, 0.022, 0.22, 0, 0.34, 0x9c7b3e),
-    xf(new THREE.CylinderGeometry(0.0072, 0.0072, 0.016, 14), 0.004, 0.044, 0.032, 0.22, 0, 0.34, 0x8e2c26),
-    xf(new THREE.CylinderGeometry(0.0022, 0.0036, 0.026, 12), 0.042, -0.058, 0.008, 0.22, 0, 0.34, KNIFE_EDGE)
+    // Crisp white clinical sleeve & instruction band above grip fingers
+    xf(new THREE.CylinderGeometry(0.0143, 0.0143, 0.042, 18), 0, 0.028, 0, 0, 0, 0, 0xd8dce0),
+    // Bio-gel status stripe (high contrast vs dark gloves)
+    xf(new THREE.CylinderGeometry(0.0146, 0.0146, 0.009, 18), 0, 0.012, 0, 0, 0, 0, 0x38b878),
+    // Bright orange thumb-safety actuator cap clearly visible above curled right fist
+    xf(new THREE.CylinderGeometry(0.0152, 0.0160, 0.022, 18), 0, 0.066, 0, 0, 0, 0, 0xe8641e),
+    xf(new THREE.CylinderGeometry(0.0126, 0.0146, 0.008, 18), 0, 0.079, 0, 0, 0, 0, 0xf27d32),
+    // Brushed steel sterile needle shroud at bottom tip
+    xf(new THREE.CylinderGeometry(0.0034, 0.0052, 0.026, 14), 0, -0.078, 0, 0, 0, 0, KNIFE_EDGE)
   ]);
   const healPropMesh = new THREE.Mesh(healPropGeom, weaponMat);
   healPropMesh.castShadow = false;
@@ -3403,7 +5153,7 @@ export function buildDetailedFpsViewmodel(
   ];
   pushAlignedArmChain(-0.002, -0.008, -0.014, -0.15, -0.27, -0.34, 0.027, 0.03, 0.046, 0.029, 0.041, 0.4, healArmParts);
   pushAlignedArmChain(0.068, -0.088, -0.012, 0.24, -0.26, -0.28, 0.028, 0.031, 0.048, 0.03, 0.042, 0.39, healArmParts);
-  const mergedHealArm = mergeTaggedHands(healArmParts);
+  const mergedHealArm = mergeTaggedHands(healArmParts, splitHandGroups);
   const healArmMesh = new THREE.Mesh(mergedHealArm.geometry, handsMat);
   healArmMesh.castShadow = false;
   healArmMesh.receiveShadow = false;
@@ -3418,9 +5168,15 @@ export function buildDetailedFpsViewmodel(
   grenadeThrowGroup.visible = false;
 
   const grenadePropGeom = mergeAndDispose([
-    xf(new THREE.SphereGeometry(0.034, 12, 10), 0.004, 0.014, 0.02, 0, 0, 0, OD_CHASSIS, 0.88, 1.24, 0.88),
-    xf(new THREE.CylinderGeometry(0.011, 0.013, 0.022, 12), 0.004, 0.055, 0.02, 0, 0, 0, STEEL),
-    xf(makeChamferedBox(0.009, 0.044, 0.014, 0.002), -0.022, 0.028, 0.02, 0, 0, 0.22, DARK_STEEL)
+    // M67 olive frag body + metallic fuze neck + yellow HE ring + curved steel safety spoon + bright +X pull-ring
+    xf(new THREE.SphereGeometry(0.032, 16, 12), 0.0, 0.008, 0.015, 0, 0, 0, 0x4d5a3b, 0.94, 1.12, 0.94),
+    xf(new THREE.TorusGeometry(0.030, 0.0028, 6, 18), 0.0, 0.018, 0.015, Math.PI / 2, 0, 0, 0xc8a432),
+    xf(new THREE.CylinderGeometry(0.0115, 0.0135, 0.024, 14), 0.0, 0.049, 0.015, 0, 0, 0, STEEL),
+    xf(makeChamferedBox(0.020, 0.010, 0.016, 0.002), 0.0, 0.061, 0.015, 0, 0, 0, DARK_STEEL),
+    xf(makeChamferedBox(0.008, 0.056, 0.014, 0.002), -0.024, 0.028, 0.015, 0, 0, 0.24, STEEL),
+    // Safety pin & pull-ring clearly exposed on +X (screen left) for left-hand pinch!
+    xf(new THREE.CylinderGeometry(0.0022, 0.0022, 0.026, 8), 0.012, 0.056, 0.015, 0, 0, Math.PI / 2, KNIFE_EDGE),
+    xf(new THREE.TorusGeometry(0.0135, 0.0022, 8, 18), 0.035, 0.056, 0.015, 0, 0.25, 0, KNIFE_EDGE)
   ]);
   const grenadePropMesh = new THREE.Mesh(grenadePropGeom, weaponMat);
   grenadePropMesh.castShadow = false;
@@ -3436,7 +5192,7 @@ export function buildDetailedFpsViewmodel(
     { geom: xf(new THREE.CapsuleGeometry(0.0082, 0.028, 6, 12), -0.006, 0.026, 0.002, 0.35, 0, -0.28, 0xffffff), role: 0, shade: 0.92 }
   ];
   pushAlignedArmChain(-0.02, -0.028, -0.016, -0.18, -0.28, -0.34, 0.027, 0.03, 0.046, 0.029, 0.041, 0.4, grenadeHandParts);
-  const mergedGrenadeHand = mergeTaggedHands(grenadeHandParts);
+  const mergedGrenadeHand = mergeTaggedHands(grenadeHandParts, splitHandGroups);
   const grenadeHandMesh = new THREE.Mesh(mergedGrenadeHand.geometry, handsMat);
   grenadeHandMesh.castShadow = false;
   grenadeHandMesh.receiveShadow = false;
@@ -3473,6 +5229,9 @@ export function buildDetailedFpsViewmodel(
         _tmpCuffColor.setHex(curSleeveHex).multiplyScalar(0.55);
         curCuffHex = _tmpCuffColor.getHex();
       }
+    }
+    if (fppHands) {
+      fppHands.setAppearance(curSleeveHex, curGloveHex, curCuffHex);
     }
     if (staticHandsMesh && staticHandsRoles && staticHandsShades) {
       paintHandRoles(staticHandsMesh.geometry, staticHandsRoles, staticHandsShades, curSleeveHex, curGloveHex, curCuffHex);
@@ -3518,7 +5277,81 @@ export function buildDetailedFpsViewmodel(
       curCuffHex
     );
   };
+  let fppHands: FppHandsController | null = null;
+  let lastBowDrawRightX = bowNockBaseX;
+  let lastBowDrawRightY = bowNockBaseY;
+  let lastBowDrawRightZ = bowNockBaseZ;
+  let rigDisposedRef = false;
+  const _fppUpdateState = {
+    weaponGroup,
+    knifeGroup,
+    healGroup,
+    grenadeThrowGroup,
+    magazine: null as THREE.Object3D | null,
+    magDropY: 0,
+    magDropZ: 0,
+    reloadRack: 0,
+    isKnifeActive: false,
+    isHealActive: false,
+    healProgress: 0,
+    isGrenadeActive: false,
+    grenadeProgress: 0,
+    isHeavyMelee: false,
+    isSprinting: false,
+    isAds: false,
+    adsBlend: 0,
+    kickZ: 0,
+    reloadRatio: 0,
+    lhOffX: 0,
+    lhOffY: 0,
+    lhOffZ: 0,
+    bowDrawRightPosX: bowNockBaseX,
+    bowDrawRightPosY: bowNockBaseY,
+    bowDrawRightPosZ: bowNockBaseZ,
+    bowCharge: 0,
+    holsterClamped: 0
+  };
+  const hideProceduralHandsForFpp = () => {
+    if (staticHandsMesh) staticHandsMesh.visible = false;
+    if (leftSupportHandMesh) leftSupportHandMesh.visible = false;
+    if (crowbarHeavyLeftArmMesh) crowbarHeavyLeftArmMesh.visible = false;
+    if (bowDrawRightHandMesh) bowDrawRightHandMesh.visible = false;
+    knifeArmMesh.visible = false;
+    healArmMesh.visible = false;
+    grenadeHandMesh.visible = false;
+  };
+  const attachFppHands = (masterScene: THREE.Group) => {
+    if (rigDisposedRef || fppHands) return;
+    const ctrl = createFppHandsController(
+      masterScene,
+      weaponId,
+      isMobile,
+      maxAniso,
+      curSleeveHex,
+      curGloveHex,
+      curCuffHex
+    );
+    if (!ctrl) return;
+    fppHands = ctrl;
+    root.add(ctrl.root);
+    hideProceduralHandsForFpp();
+  };
   setAppearance(sleeveColorHex, gloveColorHex, cuffColorHex);
+  const cachedFppMaster = assets?.getFppHandsMaster?.() ?? null;
+  if (cachedFppMaster) {
+    attachFppHands(cachedFppMaster);
+  } else if (assets?.ensureFppHandsLoaded) {
+    void assets
+      .ensureFppHandsLoaded()
+      .then((master) => {
+        if (master && !rigDisposedRef) {
+          attachFppHands(master);
+        }
+      })
+      .catch((err) => {
+        console.warn('[ViewmodelBuilder] FPP hands load failed:', err);
+      });
+  }
 
   // Muzzle, ejection port & exact 3D red-dot / sight-center anchors
   const muzzle = new THREE.Object3D();
@@ -3615,13 +5448,13 @@ export function buildDetailedFpsViewmodel(
     const ease = raise * raise * (3 - 2 * raise);
     const plunge = p > 0.32 && p < 0.68 ? Math.sin(((p - 0.32) / 0.36) * Math.PI) : 0;
 
-    const camX = THREE.MathUtils.lerp(0.14, 0.03, ease) - plunge * 0.015;
-    const camY = THREE.MathUtils.lerp(-0.34, -0.13, ease) - plunge * 0.025;
-    const camZ = THREE.MathUtils.lerp(-0.32, -0.38, ease) - plunge * 0.02;
+    const camX = THREE.MathUtils.lerp(0.16, 0.075, ease) - plunge * 0.012;
+    const camY = THREE.MathUtils.lerp(-0.28, -0.115, ease) - plunge * 0.022;
+    const camZ = THREE.MathUtils.lerp(-0.32, -0.36, ease) - plunge * 0.016;
 
     healGroup.position.set(baseX - camX, camY - baseY, baseZ - camZ);
-    healGroup.rotation.set(plunge * 0.14, 0.08 * ease, -0.06 * ease);
-    healPropMesh.position.set(0, -plunge * 0.018, 0);
+    healGroup.rotation.set(0.12 * ease + plunge * 0.14, 0.18 * ease, 0.22 * ease);
+    healPropMesh.position.set(0, -plunge * 0.014, 0);
   };
 
   const triggerHealInjector = (progress: number) => {
@@ -3693,6 +5526,11 @@ export function buildDetailedFpsViewmodel(
   const disposeRig = () => {
     if (rigDisposed) return;
     rigDisposed = true;
+    rigDisposedRef = true;
+    if (fppHands) {
+      fppHands.dispose();
+      fppHands = null;
+    }
     root.traverse((obj) => {
       const m = obj as THREE.Mesh;
       if (m.geometry && !m.userData?.sharedGeometry && !m.geometry.userData?.sharedGeometry) {
@@ -3812,9 +5650,11 @@ export function buildDetailedFpsViewmodel(
         if (Math.abs(currentBowCharge - effectiveTarget) < 0.0004) {
           currentBowCharge = effectiveTarget;
         }
-        const pull = currentBowCharge * 0.22;
-        const liveNockX = bowNockBaseX - bowArrowDir.x * pull;
-        const liveNockY = bowNockBaseY - bowArrowDir.y * pull;
+        const pull = currentBowCharge * THREE.MathUtils.lerp(0.22, 0.145, adsBlend);
+        const drawShiftX = -currentBowCharge * THREE.MathUtils.lerp(0.115, 0.105, adsBlend);
+        const drawShiftY = -currentBowCharge * THREE.MathUtils.lerp(0.024, 0.036, adsBlend);
+        const liveNockX = bowNockBaseX - bowArrowDir.x * pull + drawShiftX;
+        const liveNockY = bowNockBaseY - bowArrowDir.y * pull + drawShiftY;
         const liveNockZ = bowNockBaseZ - bowArrowDir.z * pull;
 
         if (bowStringMesh) {
@@ -3841,22 +5681,33 @@ export function buildDetailedFpsViewmodel(
               bowNockBaseY - lift * 0.24,
               bowNockBaseZ - lift * 0.18
             );
+            const dx = bowRestX - bowNockBaseX;
+            const dy = bowRestY - bowNockBaseY;
+            const dz = bowRestZ - bowNockBaseZ;
+            const len = Math.hypot(dx, dy, dz) || 1;
+            bowArrowMesh.rotation.set(-Math.asin(THREE.MathUtils.clamp(dy / len, -1, 1)), Math.atan2(dx, dz), 0);
           } else {
             bowArrowMesh.visible = bowHasArrow;
             bowArrowMesh.position.set(liveNockX, liveNockY, liveNockZ);
+            const dx = bowRestX - liveNockX;
+            const dy = bowRestY - liveNockY;
+            const dz = bowRestZ - liveNockZ;
+            const len = Math.hypot(dx, dy, dz) || 1;
+            bowArrowMesh.rotation.set(-Math.asin(THREE.MathUtils.clamp(dy / len, -1, 1)), Math.atan2(dx, dz), 0);
           }
         }
-        if (bowDrawRightHandMesh) {
-          if (reloadRatio > 0) {
-            const lift = smootherstep01(reloadRatio);
-            bowDrawRightHandMesh.position.set(
-              bowNockBaseX - lift * 0.14,
-              bowNockBaseY - lift * 0.24,
-              bowNockBaseZ - lift * 0.18
-            );
-          } else {
-            bowDrawRightHandMesh.position.set(liveNockX, liveNockY, liveNockZ);
-          }
+        if (reloadRatio > 0) {
+          const lift = smootherstep01(reloadRatio);
+          lastBowDrawRightX = bowNockBaseX - lift * 0.14;
+          lastBowDrawRightY = bowNockBaseY - lift * 0.24;
+          lastBowDrawRightZ = bowNockBaseZ - lift * 0.18;
+        } else {
+          lastBowDrawRightX = liveNockX;
+          lastBowDrawRightY = liveNockY;
+          lastBowDrawRightZ = liveNockZ;
+        }
+        if (bowDrawRightHandMesh && !fppHands) {
+          bowDrawRightHandMesh.position.set(lastBowDrawRightX, lastBowDrawRightY, lastBowDrawRightZ);
         }
       }
 
@@ -3941,10 +5792,10 @@ export function buildDetailedFpsViewmodel(
             reloadRatio > 0.18 && reloadRatio < 0.3
               ? (0.5 - 0.5 * Math.cos(((reloadRatio - 0.18) / 0.12) * Math.PI * 2)) * 0.02
               : 0;
-          reloadRotZ = 0.62 * env;
-          reloadRotX = -0.14 * env + seatBump * 2.5;
-          reloadDipY = 0.042 * env + seatBump;
-          reloadPushX = -0.042 * env;
+          reloadRotZ = 0.50 * env;
+          reloadRotX = -0.10 * env + seatBump * 2.5;
+          reloadDipY = 0.055 * env + seatBump;
+          reloadPushX = -0.028 * env;
           const toMagZ = weaponId === 'vector_45' ? -0.09 : weaponId === 'mp5a3' ? -0.14 : -0.19;
           if (reloadRatio > 0.82) {
             // Forend (0,0,0) -> Magwell (0, -0.036, toMagZ), rot (0, -0.22)
@@ -4047,7 +5898,7 @@ export function buildDetailedFpsViewmodel(
         if (weaponId === 'barbed_crowbar') {
           knifeGroup.visible = false;
           if (crowbarHeavyLeftArmMesh) {
-            crowbarHeavyLeftArmMesh.visible = isHeavyMelee;
+            crowbarHeavyLeftArmMesh.visible = !fppHands && isHeavyMelee;
           }
 
           let camX = baseX;
@@ -4131,21 +5982,21 @@ export function buildDetailedFpsViewmodel(
           meleeRotX = 0.68 * dipEnv;
 
           knifeGroup.visible = true;
-          const slashT = Math.min(1, p * 1.25);
-          const ease = 1 - Math.pow(1 - slashT, 2.2);
+          const slashT = Math.min(1, p * 1.15);
+          const ease = 1 - Math.pow(1 - slashT, 2.0);
           const camX = isHeavyMelee
-            ? THREE.MathUtils.lerp(0.12, -0.22, ease)
-            : THREE.MathUtils.lerp(0.34, -0.34, ease);
+            ? THREE.MathUtils.lerp(0.20, 0.04, ease)
+            : THREE.MathUtils.lerp(0.22, 0.05, ease);
           const camY = isHeavyMelee
-            ? THREE.MathUtils.lerp(0.2, -0.26, ease)
-            : THREE.MathUtils.lerp(0.08, -0.22, ease) + Math.sin(ease * Math.PI) * 0.045;
-          const camZ = -0.32 - Math.sin(ease * Math.PI) * (isHeavyMelee ? 0.12 : 0.095);
+            ? THREE.MathUtils.lerp(0.02, -0.16, ease)
+            : THREE.MathUtils.lerp(-0.08, -0.15, ease) + Math.sin(ease * Math.PI) * 0.025;
+          const camZ = -0.40 - Math.sin(ease * Math.PI) * (isHeavyMelee ? 0.08 : 0.06);
 
           knifeGroup.position.set(baseX - camX, camY - baseY, baseZ - camZ);
           knifeGroup.rotation.set(
-            THREE.MathUtils.lerp(isHeavyMelee ? -0.58 : -0.22, isHeavyMelee ? 0.65 : 0.36, ease),
-            THREE.MathUtils.lerp(isHeavyMelee ? 0.32 : 0.72, -0.82, ease),
-            THREE.MathUtils.lerp(isHeavyMelee ? -0.45 : -0.92, 0.68, ease)
+            THREE.MathUtils.lerp(isHeavyMelee ? -0.34 : -0.22, isHeavyMelee ? 0.16 : 0.10, ease),
+            THREE.MathUtils.lerp(isHeavyMelee ? 1.12 : 1.18, isHeavyMelee ? 0.78 : 0.85, ease),
+            THREE.MathUtils.lerp(isHeavyMelee ? -0.30 : -0.26, isHeavyMelee ? 0.16 : 0.12, ease)
           );
         }
       } else {
@@ -4162,8 +6013,8 @@ export function buildDetailedFpsViewmodel(
       let healDipRotX = 0;
       if (healActive) {
         const healEnv = Math.sin(healProgress * Math.PI);
-        healDipY = -0.36 * healEnv;
-        healDipRotX = 0.62 * healEnv;
+        healDipY = -0.38 * healEnv;
+        healDipRotX = 0.64 * healEnv;
         healGroup.visible = true;
         applyHealGroupPose(healProgress);
       } else if (healGroup.visible) {
@@ -4183,8 +6034,8 @@ export function buildDetailedFpsViewmodel(
       let grenadeDipRotX = 0;
       if (gProg > 0.005 && gProg < 0.995 && !healActive && meleeSlashTimer <= 0) {
         const gEnv = Math.sin(gProg * Math.PI);
-        grenadeDipY = -0.3 * gEnv;
-        grenadeDipRotX = 0.56 * gEnv;
+        grenadeDipY = -0.44 * gEnv;
+        grenadeDipRotX = 0.68 * gEnv;
 
         const baseX = THREE.MathUtils.lerp(hipOffset.x, adsOffset.x, adsBlend);
         const baseY = THREE.MathUtils.lerp(hipOffset.y, adsOffset.y, adsBlend);
@@ -4196,18 +6047,18 @@ export function buildDetailedFpsViewmodel(
         let gRotZ = 0;
         if (gProg < 0.4) {
           const k = smootherstep01(gProg / 0.4);
-          camX = THREE.MathUtils.lerp(0.28, 0.16, k);
-          camY = THREE.MathUtils.lerp(-0.34, -0.06, k);
-          camZ = THREE.MathUtils.lerp(-0.28, -0.36, k);
-          gRotX = -0.32 * k;
-          gRotZ = -0.18 * k;
+          camX = THREE.MathUtils.lerp(0.18, 0.08, k);
+          camY = THREE.MathUtils.lerp(-0.24, -0.09, k);
+          camZ = THREE.MathUtils.lerp(-0.32, -0.36, k);
+          gRotX = -0.14 * k;
+          gRotZ = -0.08 * k;
         } else if (gProg < 0.78) {
           const k = smootherstep01((gProg - 0.4) / 0.38);
-          camX = THREE.MathUtils.lerp(0.16, 0.04, k);
-          camY = THREE.MathUtils.lerp(-0.06, -0.14, k) + Math.sin(k * Math.PI) * 0.07;
+          camX = THREE.MathUtils.lerp(0.08, 0.04, k);
+          camY = THREE.MathUtils.lerp(-0.09, -0.14, k) + Math.sin(k * Math.PI) * 0.07;
           camZ = THREE.MathUtils.lerp(-0.36, -0.52, Math.sin(k * Math.PI * 0.85));
-          gRotX = THREE.MathUtils.lerp(-0.32, 0.58, k);
-          gRotZ = THREE.MathUtils.lerp(-0.18, 0.24, k);
+          gRotX = THREE.MathUtils.lerp(-0.14, 0.58, k);
+          gRotZ = THREE.MathUtils.lerp(-0.08, 0.24, k);
         } else {
           const k = smootherstep01((gProg - 0.78) / 0.22);
           camX = THREE.MathUtils.lerp(0.04, 0.28, k);
@@ -4269,6 +6120,33 @@ export function buildDetailedFpsViewmodel(
         (-currentSprintCant * 0.65 + swayLagX * 1.4) * hipRotFactor + meleeRotY,
         reloadRotZ + holsterRotZ + (-currentSprintCant * 0.35 - swayLagX * 1.2) * hipRotFactor + meleeRotZ
       );
+
+      if (fppHands) {
+        _fppUpdateState.magazine = magazine;
+        _fppUpdateState.magDropY = magDropDirY * 1.15;
+        _fppUpdateState.magDropZ = magDropDirZ * 1.15;
+        _fppUpdateState.reloadRack = reloadRack;
+        _fppUpdateState.isKnifeActive = knifeGroup.visible;
+        _fppUpdateState.isHealActive = healActive && healGroup.visible;
+        _fppUpdateState.healProgress = healProgress;
+        _fppUpdateState.isGrenadeActive = grenadeThrowGroup.visible && !healActive && meleeSlashTimer <= 0;
+        _fppUpdateState.grenadeProgress = gProg;
+        _fppUpdateState.isHeavyMelee = meleeSlashTimer > 0 && isHeavyMelee;
+        _fppUpdateState.isSprinting = isSprinting && moveRatio > 0.35 && !isAds && adsBlend < 0.15;
+        _fppUpdateState.isAds = adsBlend > 0.55;
+        _fppUpdateState.adsBlend = adsBlend;
+        _fppUpdateState.kickZ = kickZ;
+        _fppUpdateState.reloadRatio = reloadRatio;
+        _fppUpdateState.lhOffX = lhOffX;
+        _fppUpdateState.lhOffY = lhOffY;
+        _fppUpdateState.lhOffZ = lhOffZ;
+        _fppUpdateState.bowDrawRightPosX = lastBowDrawRightX;
+        _fppUpdateState.bowDrawRightPosY = lastBowDrawRightY;
+        _fppUpdateState.bowDrawRightPosZ = lastBowDrawRightZ;
+        _fppUpdateState.bowCharge = currentBowCharge;
+        _fppUpdateState.holsterClamped = hClamped;
+        fppHands.update(_fppUpdateState);
+      }
     }
   };
 

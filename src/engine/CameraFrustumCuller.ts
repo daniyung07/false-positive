@@ -19,6 +19,8 @@ interface CulledInstancedEntry {
   isSkyline: boolean;
   /** Cached last visible count to avoid redundant GPU buffer uploads when unchanged. */
   lastVisibleCount: number;
+  /** Last snapshotted SkyDome layout version (`mesh.userData.skylineLayoutVersion ?? 0`). */
+  lastSkylineLayoutVersion: number;
 }
 
 const SHADOW_KEEP_RADIUS = 36.0;
@@ -94,6 +96,174 @@ export class CameraFrustumCuller {
       }
     }
     return added;
+  }
+
+  /**
+   * Refreshes cached matrices & world-space bounding spheres for registered skyline InstancedMeshes in place
+   * after live `SkyDome.setWorldRadius()` updates (also registers any newly provided skyline meshes).
+   */
+  public refreshSkylineMeshes(meshes?: readonly THREE.InstancedMesh[]): void {
+    const targets: THREE.InstancedMesh[] = [];
+    if (meshes && meshes.length > 0) {
+      for (let i = 0; i < meshes.length; i++) {
+        const im = meshes[i];
+        if (im) targets.push(im);
+      }
+    } else {
+      for (let i = 0; i < this.entries.length; i++) {
+        if (this.entries[i].isSkyline) {
+          targets.push(this.entries[i].mesh);
+        }
+      }
+    }
+
+    for (let t = 0; t < targets.length; t++) {
+      const mesh = targets[t];
+      let entry: CulledInstancedEntry | null = null;
+      for (let eIdx = 0; eIdx < this.entries.length; eIdx++) {
+        if (this.entries[eIdx].mesh === mesh) {
+          entry = this.entries[eIdx];
+          break;
+        }
+      }
+      if (!entry) {
+        if (mesh.count >= 2) {
+          mesh.updateMatrixWorld(true);
+          this.registerMesh(mesh, true);
+        }
+        continue;
+      }
+
+      const meshLayoutVersion =
+        typeof mesh.userData?.skylineLayoutVersion === 'number' ? mesh.userData.skylineLayoutVersion : 0;
+      // Never re-snapshot when SkyDome skipped re-layout (no-op setWorldRadius) or when the mesh is still
+      // frustum-compacted (`mesh.count < entry.originalCount`), which would overwrite unseen slots permanently.
+      if (meshLayoutVersion === entry.lastSkylineLayoutVersion || mesh.count < entry.originalCount) {
+        continue;
+      }
+
+      const geom = mesh.geometry;
+      if (!geom.boundingSphere) {
+        geom.computeBoundingSphere();
+      }
+      const localSphere = geom.boundingSphere;
+      if (!localSphere) continue;
+
+      const srcMatArr = mesh.instanceMatrix.array as Float32Array;
+      const maxSlots = Math.floor(srcMatArr.length / 16);
+      const origCount = Math.min(maxSlots, Math.max(mesh.count, entry.originalCount));
+      if (origCount < 1) continue;
+
+      if (entry.rawMatrices.length !== origCount * 16) {
+        entry.rawMatrices = new Float32Array(origCount * 16);
+      }
+      entry.rawMatrices.set(srcMatArr.subarray(0, origCount * 16));
+      entry.originalCount = origCount;
+
+      const srcColArr = mesh.instanceColor ? (mesh.instanceColor.array as Float32Array) : null;
+      if (srcColArr) {
+        if (!entry.rawColors || entry.rawColors.length !== origCount * 3) {
+          entry.rawColors = new Float32Array(origCount * 3);
+        }
+        entry.rawColors.set(srcColArr.subarray(0, origCount * 3));
+      } else {
+        entry.rawColors = null;
+      }
+
+      let activeCount = 0;
+      for (let i = 0; i < origCount; i++) {
+        const o = i * 16;
+        const sxSq =
+          entry.rawMatrices[o] * entry.rawMatrices[o] +
+          entry.rawMatrices[o + 1] * entry.rawMatrices[o + 1] +
+          entry.rawMatrices[o + 2] * entry.rawMatrices[o + 2];
+        const sySq =
+          entry.rawMatrices[o + 4] * entry.rawMatrices[o + 4] +
+          entry.rawMatrices[o + 5] * entry.rawMatrices[o + 5] +
+          entry.rawMatrices[o + 6] * entry.rawMatrices[o + 6];
+        const szSq =
+          entry.rawMatrices[o + 8] * entry.rawMatrices[o + 8] +
+          entry.rawMatrices[o + 9] * entry.rawMatrices[o + 9] +
+          entry.rawMatrices[o + 10] * entry.rawMatrices[o + 10];
+        if (sxSq > 1e-8 || sySq > 1e-8 || szSq > 1e-8) {
+          activeCount++;
+        }
+      }
+
+      if (entry.matrices.length !== activeCount * 16) {
+        entry.matrices = new Float32Array(activeCount * 16);
+      }
+      if (entry.spheres.length !== activeCount * 4) {
+        entry.spheres = new Float32Array(activeCount * 4);
+      }
+      if (entry.rawColors) {
+        if (!entry.colors || entry.colors.length !== activeCount * 3) {
+          entry.colors = new Float32Array(activeCount * 3);
+        }
+      } else {
+        entry.colors = null;
+      }
+
+      mesh.updateMatrixWorld(true);
+      const meshWorld = mesh.matrixWorld;
+      const baseRadius = localSphere.radius;
+      const safetyMargin = 4.0;
+      let k = 0;
+
+      for (let i = 0; i < origCount; i++) {
+        const o = i * 16;
+        const sxSq =
+          entry.rawMatrices[o] * entry.rawMatrices[o] +
+          entry.rawMatrices[o + 1] * entry.rawMatrices[o + 1] +
+          entry.rawMatrices[o + 2] * entry.rawMatrices[o + 2];
+        const sySq =
+          entry.rawMatrices[o + 4] * entry.rawMatrices[o + 4] +
+          entry.rawMatrices[o + 5] * entry.rawMatrices[o + 5] +
+          entry.rawMatrices[o + 6] * entry.rawMatrices[o + 6];
+        const szSq =
+          entry.rawMatrices[o + 8] * entry.rawMatrices[o + 8] +
+          entry.rawMatrices[o + 9] * entry.rawMatrices[o + 9] +
+          entry.rawMatrices[o + 10] * entry.rawMatrices[o + 10];
+        if (!(sxSq > 1e-8 || sySq > 1e-8 || szSq > 1e-8)) continue;
+
+        const dstOff = k * 16;
+        for (let j = 0; j < 16; j++) {
+          entry.matrices[dstOff + j] = entry.rawMatrices[o + j];
+        }
+        if (entry.colors && entry.rawColors) {
+          const cSrc = i * 3;
+          const cDst = k * 3;
+          entry.colors[cDst] = entry.rawColors[cSrc];
+          entry.colors[cDst + 1] = entry.rawColors[cSrc + 1];
+          entry.colors[cDst + 2] = entry.rawColors[cSrc + 2];
+        }
+
+        this._tmpMat.fromArray(entry.matrices, dstOff);
+        this._worldMat.multiplyMatrices(meshWorld, this._tmpMat);
+        this._tmpCenter.copy(localSphere.center).applyMatrix4(this._worldMat);
+
+        const e = this._worldMat.elements;
+        const wx = Math.hypot(e[0], e[1], e[2]);
+        const wy = Math.hypot(e[4], e[5], e[6]);
+        const wz = Math.hypot(e[8], e[9], e[10]);
+        const maxScale = Math.max(wx, wy, wz);
+
+        const sOff = k * 4;
+        entry.spheres[sOff] = this._tmpCenter.x;
+        entry.spheres[sOff + 1] = this._tmpCenter.y;
+        entry.spheres[sOff + 2] = this._tmpCenter.z;
+        entry.spheres[sOff + 3] = baseRadius * maxScale + safetyMargin;
+        k++;
+      }
+
+      entry.activeCount = activeCount;
+      entry.lastVisibleCount = -1;
+      entry.lastSkylineLayoutVersion = meshLayoutVersion;
+      mesh.count = origCount;
+    }
+
+    this.lastCamX = Number.NaN;
+    this.dirty = true;
   }
 
   private registerMesh(mesh: THREE.InstancedMesh, isSkyline: boolean): boolean {
@@ -188,7 +358,9 @@ export class CameraFrustumCuller {
       rawMatrices,
       rawColors,
       isSkyline,
-      lastVisibleCount: -1
+      lastVisibleCount: -1,
+      lastSkylineLayoutVersion:
+        typeof mesh.userData?.skylineLayoutVersion === 'number' ? mesh.userData.skylineLayoutVersion : 0
     });
     this.dirty = true;
     return true;

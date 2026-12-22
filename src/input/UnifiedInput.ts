@@ -142,6 +142,7 @@ export class UnifiedInput {
   private pendingSmokeTapRelease = false;
   private onPointerUnlockCallback: (() => void) | null = null;
   private suppressNextPointerUnlock = false;
+  private pointerLockGraceMoves = 0;
 
   public readonly state: UnifiedInputState = {
     moveX: 0,
@@ -385,6 +386,13 @@ export class UnifiedInput {
         this.mouseNdcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       }
       if (document.pointerLockElement === this.canvas) {
+        if (this.pointerLockGraceMoves > 0) {
+          this.pointerLockGraceMoves--;
+          return;
+        }
+        if (Math.abs(e.movementX) > 280 || Math.abs(e.movementY) > 280) {
+          return;
+        }
         this.mouseDeltaX += e.movementX;
         this.mouseDeltaY += e.movementY;
         this.activeDevice = 'kbm';
@@ -431,6 +439,11 @@ export class UnifiedInput {
         }
       } else if (this.pointerLocked) {
         this.suppressNextPointerUnlock = false;
+        this.mouseDeltaX = 0;
+        this.mouseDeltaY = 0;
+        if (!wasLocked) {
+          this.pointerLockGraceMoves = 2;
+        }
       }
     });
 

@@ -107,7 +107,36 @@ export type VoiceClipId =
   | 'announcer_frenzy'
   | 'announcer_boss_wave'
   | 'announcer_overdrive'
-  | 'announcer_flashpoint';
+  | 'announcer_flashpoint'
+  // 10. 28 Open-World, 6-Biome, UH-60 & Mode Gritty Callouts (VO v3 — Gemini 3.8 TTS)
+  | 'ow_lz_alpha'
+  | 'ow_lz_echo'
+  | 'ow_lz_valkyrie'
+  | 'ow_lz_apex'
+  | 'ow_lz_bravo'
+  | 'ow_lz_whiskey'
+  | 'heli_boarding'
+  | 'heli_in_flight'
+  | 'heli_hot_lz'
+  | 'heli_skip_fastrope'
+  | 'ow_contract_start'
+  | 'ow_contract_clear'
+  | 'ow_horde_roam'
+  | 'ow_night_fall'
+  | 'mode_open_world_start'
+  | 'mode_story_brief'
+  | 'mode_warzone_start'
+  | 'mode_warzone_flashpoint_hot'
+  | 'mode_warzone_contested'
+  | 'mode_blackout_start'
+  | 'mode_blackout_breaker_up'
+  | 'mode_blackout_stalker'
+  | 'mode_heist_start'
+  | 'mode_heist_drive_pulled'
+  | 'mode_heist_hvt_down'
+  | 'mode_overdrive_start'
+  | 'mode_overdrive_mutator'
+  | 'mode_overdrive_exfil_open';
 
 export interface VoiceManifestEntry {
   url: string;
@@ -130,8 +159,8 @@ export interface VoiceManifestEntry {
 }
 
 /**
- * Complete typed manifest of all 93 studio-mastered expressive multi-clause
- * Microsoft Edge Neural TTS MP3 voice clips across 11 distinct character voices
+ * Complete typed manifest of all 122 studio-mastered gritty
+ * Gemini 3.8 TTS MP3 voice clips across 11 distinct character voices
  * (6 immune survivors + Aegis PA/Announcer + Dr. Voss + EVAC-09 Pilot + Dual Purge
  * Corps Troopers + Commander Vance "The Warden"), including 4 bespoke Halo-style
  * animated cutscene performances & Sektor-9 Cold-Vault FP-01 radio beats.
@@ -143,42 +172,42 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
   cutscene_breach_voss: {
     url: 'assets/audio/vo/cutscene_breach_voss.mp3',
     filter: 'radio',
-    gain: 1.04,
+    gain: 1.05,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: "Hey — stay low, stay low! You're not infected — it's a false positive! Morgue doors just blew — weapons up, move!"
+    neuralVoice: "Puck",
+    text: "Hey! Down — stay low, stay low! Don't shoot, you're clean — it's a false positive! Morgue blast doors just blew wide open — weapons up, get off that floor now!"
   },
   cutscene_convoy_voss: {
     url: 'assets/audio/vo/cutscene_convoy_voss.mp3',
     filter: 'radio',
-    gain: 1.04,
+    gain: 1.05,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: "Gate's green — don't look back! Blow that fuel barrel and punch into Sector Seven — go, go!"
+    neuralVoice: "Puck",
+    text: "East Gate's green — stop looking back! Shoot that red fuel barrel, blow their barricade, and punch hard into Sector Seven! Go, go, move!"
   },
   cutscene_foundry_warden: {
     url: 'assets/audio/vo/cutscene_foundry_warden.mp3',
     filter: 'intercom',
     gain: 1.12,
     actor: 'warden',
-    neuralVoice: 'en-US-ChristopherNeural',
-    text: 'Still breathing... impressive. Welcome to Sektor-Nine. Purge Squad — burn everything that moves!'
+    neuralVoice: "Algenib",
+    text: "Still crawling... stubborn rat. Welcome to Sektor-Nine. Purge Squad — lock the cranes, light the furnaces, and burn every single thing that breathes."
   },
   cutscene_skyhook_pilot: {
     url: 'assets/audio/vo/cutscene_skyhook_pilot.mp3',
     filter: 'radio',
     gain: 1.08,
     actor: 'pilot',
-    neuralVoice: 'en-US-BrianMultilingualNeural',
-    text: "The whole pad's blowing — don't stop running! I'm banking low, cargo ramp's open — Jump! Jump now — I got you!"
+    neuralVoice: "Enceladus",
+    text: "Whole pad's going up — don't stop running! I'm skimming the flames, cargo ramp's wide open — jump! Damn it, jump now — I got you!"
   },
   cutscene_rescue_clara: {
     url: 'assets/audio/vo/cutscene_rescue_clara.mp3',
     filter: 'radio',
     gain: 1.05,
     actor: 'clara',
-    neuralVoice: 'en-CA-ClaraNeural',
-    text: "Thanks for cracking Car-Zero-Seven! Vance sealed the cure registry inside Sektor-Nine — I'll meet you at the foundry!"
+    neuralVoice: "Leda",
+    text: "Crowbar held — thanks for cracking Car Zero-Seven! Vance dragged the cure registry straight down into Sektor-Nine. Reload fast — I'll meet you at the foundry!"
   },
 
   // =========================================================================
@@ -187,146 +216,146 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
   marcus_ch1: {
     url: 'assets/audio/vo/marcus_ch1.mp3',
     filter: 'room',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'marcus',
-    neuralVoice: 'en-US-EricNeural',
-    text: 'Sealed in Ward Five on a rigged scan... my own platoon wants me buried. Alright, Vance — watch me break out!'
+    neuralVoice: "Fenrir",
+    text: "Locked in Ward Five on a rigged blood scan... my own platoon left me to rot. Alright, Vance — pray this concrete holds me."
   },
   marcus_ch2: {
     url: 'assets/audio/vo/marcus_ch2.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'marcus',
-    neuralVoice: 'en-US-EricNeural',
-    text: "Sector Seven... Vance's private kill box. Let the horde crack his perimeter — I'm taking that relay!"
+    neuralVoice: "Fenrir",
+    text: "Sector Seven... Vance's private meat grinder. Good — let the horde chew his wire first. I'm taking that relay by force."
   },
   marcus_ch3: {
     url: 'assets/audio/vo/marcus_ch3.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'marcus',
-    neuralVoice: 'en-US-EricNeural',
-    text: 'Sektor-Nine... where Vance buried the truth. Two jammers left — then I settle this face to face!'
+    neuralVoice: "Fenrir",
+    text: "Sektor-Nine Foundry... steel, ash, and every body Vance buried. Two jammers left — then I settle this muzzle to muzzle."
   },
   elena_ch1: {
     url: 'assets/audio/vo/elena_ch1.mp3',
     filter: 'room',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'elena',
-    neuralVoice: 'en-GB-SoniaNeural',
-    text: 'My own brother vented Ward Five to bury me... Big mistake, Vance — Nurse Console first, then I tear your walls down!'
+    neuralVoice: "Kore",
+    text: "My own brother vented Ward Five to erase me... bad call, Vance. Nurse Console first — then I tear your fortress down brick by brick."
   },
   elena_ch2: {
     url: 'assets/audio/vo/elena_ch2.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'elena',
-    neuralVoice: 'en-GB-SoniaNeural',
-    text: "Sector Seven runs on my containment code. I'll fry his relay, grab the drive — and burn straight through his rail lane!"
+    neuralVoice: "Kore",
+    text: "These rail yard locks still run on my cipher. Fry his scanner relay, rip the drive out — and punch straight through his kill lane."
   },
   elena_ch3: {
     url: 'assets/audio/vo/elena_ch3.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'elena',
-    neuralVoice: 'en-GB-SoniaNeural',
-    text: "Those catwalk jammers carry my brother's cipher. No more walls to hide behind — I'm ending this on the pad!"
+    neuralVoice: "Kore",
+    text: "Those foundry jammers carry my brother's dirty signature. No bulkheads left to hide behind, Vance — I'm ending you on that crane pad."
   },
   leo_ch1: {
     url: 'assets/audio/vo/leo_ch1.mp3',
     filter: 'room',
-    gain: 1.0,
+    gain: 1.02,
     actor: 'leo',
-    neuralVoice: 'en-ZA-LukeNeural',
-    text: 'Flagged Stage-Two and left in the dark... Good. My arrows strike first.'
+    neuralVoice: "Orus",
+    text: "Tagged Stage-Two and dumped in the dark with the dead... big mistake. Quiet breath. Broadhead flies first."
   },
   leo_ch2: {
     url: 'assets/audio/vo/leo_ch2.mp3',
     filter: 'clean',
-    gain: 1.0,
+    gain: 1.02,
     actor: 'leo',
-    neuralVoice: 'en-ZA-LukeNeural',
-    text: 'Snipers on the towers... packs in the depot. Kill the relay, take the drive — vanish like smoke.'
+    neuralVoice: "Orus",
+    text: "Rifles on the steel towers... rabid packs in the freight lanes. Cut the relay, pull the drive — fade back into the smoke."
   },
   leo_ch3: {
     url: 'assets/audio/vo/leo_ch3.mp3',
     filter: 'clean',
-    gain: 1.0,
+    gain: 1.02,
     actor: 'leo',
-    neuralVoice: 'en-ZA-LukeNeural',
-    text: 'High steel, roaring turbines, nowhere to hide... good thing ghosts own the high ground.'
+    neuralVoice: "Orus",
+    text: "High iron, howling turbines, nowhere for a coward to hide... good thing ghosts own the catwalks."
   },
   talia_ch1: {
     url: 'assets/audio/vo/talia_ch1.mp3',
     filter: 'room',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'talia',
-    neuralVoice: 'en-US-AvaMultilingualNeural',
-    text: "Wait — no! That reading's immunity, not necrosis! Hack the Nurse Console — I'm not letting this cure die in Ward Five!"
+    neuralVoice: "Aoede",
+    text: "Wait — no, look at the platelets! That's immunity, not necrosis! Breach the Nurse Console — I won't let them burn the only cure in Ward Five!"
   },
   talia_ch2: {
     url: 'assets/audio/vo/talia_ch2.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'talia',
-    neuralVoice: 'en-US-AvaMultilingualNeural',
-    text: 'Voss hid the Bio-Drive in Freight Depot — kill their scanner relay and pull that drive intact!'
+    neuralVoice: "Aoede",
+    text: "Voss stashed the raw Bio-Drive in the Freight Depot — kill their scanner relay and pull that blood ledger out intact!"
   },
   talia_ch3: {
     url: 'assets/audio/vo/talia_ch3.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'talia',
-    neuralVoice: 'en-US-AvaMultilingualNeural',
-    text: 'This foundry built Specimen-Zero... Smash both jammers so Evac-Zero-Nine extracts the cure before dawn!'
+    neuralVoice: "Aoede",
+    text: "Sektor-Nine's ovens cooked Specimen-Zero... smash both jammers so Evac-Zero-Nine gets this cure airborne before the firebombing!"
   },
   jax_ch1: {
     url: 'assets/audio/vo/jax_ch1.mp3',
     filter: 'room',
     gain: 1.06,
     actor: 'jax',
-    neuralVoice: 'en-NG-AbeoNeural',
-    text: "Ha! Welded me in with heavy plates and a shotgun?! Bad mistake — I'm blowing that East Gate off its hinges!"
+    neuralVoice: "Charon",
+    text: "Hah! Welded me inside with ceramic plates and a twelve-gauge?! Dumbest order Vance ever signed — I'm blowing that East Gate off the hinges!"
   },
   jax_ch2: {
     url: 'assets/audio/vo/jax_ch2.mp3',
     filter: 'clean',
     gain: 1.06,
     actor: 'jax',
-    neuralVoice: 'en-NG-AbeoNeural',
-    text: "Purge barricades and rabid packs?! Drop a flare right between 'em — and bulldoze that switchyard!"
+    neuralVoice: "Charon",
+    text: "Purge sandbags and screaming packs?! Pitch a road flare right between 'em — then bulldoze the whole damn switchyard!"
   },
   jax_ch3: {
     url: 'assets/audio/vo/jax_ch3.mp3',
     filter: 'clean',
     gain: 1.06,
     actor: 'jax',
-    neuralVoice: 'en-NG-AbeoNeural',
-    text: "Fuel drums, steel catwalks, and Vance on the pad... Let's rip those jammers down loud!"
+    neuralVoice: "Charon",
+    text: "Fuel drums, rotting steel, and Vance waiting up on that pad... hell yes. Let's tear those jammers down loud!"
   },
   clara_ch1: {
     url: 'assets/audio/vo/clara_ch1.mp3',
     filter: 'room',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'clara',
-    neuralVoice: 'en-CA-ClaraNeural',
-    text: "These ward manifests are doctored — our antibodies aren't necrosis! Crack the Nurse Console, grab the truth — and burn straight out of Ward Five!"
+    neuralVoice: "Leda",
+    text: "These manifests are butchered — our antibodies aren't necrosis! Rip the Nurse Console open, take the proof, and shoot our way out of Ward Five!"
   },
   clara_ch2: {
     url: 'assets/audio/vo/clara_ch2.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'clara',
-    neuralVoice: 'en-CA-ClaraNeural',
-    text: "Armored railcars, locked towers, and Voss's encrypted drive in the depot... Fry their scanner relay — we're pulling that rail manifest alive!"
+    neuralVoice: "Leda",
+    text: "Armored boxcars, sniper towers, and Voss's drive buried in the depot... burn their scanner relay — we pull that manifest alive."
   },
   clara_ch3: {
     url: 'assets/audio/vo/clara_ch3.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'clara',
-    neuralVoice: 'en-CA-ClaraNeural',
-    text: "Sektor-Nine's cold-vault holds Catalyst Formula Zero-One... Smash both catwalk jammers — and settle Directive Nine with Vance!"
+    neuralVoice: "Leda",
+    text: "Sektor-Nine's cold-vault holds Catalyst Formula Zero-One. Break both catwalk jammers — then I cut Directive Nine right out of Vance."
   },
 
   // =========================================================================
@@ -335,50 +364,50 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
   marcus_stake: {
     url: 'assets/audio/vo/marcus_stake.mp3',
     filter: 'clean',
-    gain: 1.0,
+    gain: 1.02,
     actor: 'marcus',
-    neuralVoice: 'en-US-EricNeural',
-    text: "My own Aegis squad's got kill orders on my tag. Not dying for Vance's lie — stay sharp!"
+    neuralVoice: "Fenrir",
+    text: "My own squad carries kill orders on my dog tags. I'm not bleeding out in the mud for Vance's lie — watch the flanks!"
   },
   elena_stake: {
     url: 'assets/audio/vo/elena_stake.mp3',
     filter: 'clean',
-    gain: 1.0,
+    gain: 1.02,
     actor: 'elena',
-    neuralVoice: 'en-GB-SoniaNeural',
-    text: "Vance overrode every containment seal himself... Nobody's coming to save me — watch those Spitter pools!"
+    neuralVoice: "Kore",
+    text: "Vance signed every seal himself... nobody's pulling us out of this ditch. Stay off the Spitter pools and keep your muzzle up!"
   },
   leo_stake: {
     url: 'assets/audio/vo/leo_stake.mp3',
     filter: 'clean',
-    gain: 1.0,
+    gain: 1.02,
     actor: 'leo',
-    neuralVoice: 'en-ZA-LukeNeural',
-    text: "Solo hunt. Stay off the open rails. Full-draw bow kills won't wake the Sprinters."
+    neuralVoice: "Orus",
+    text: "Solo hunt. Keep off the lit rails. Clean bow kills drop 'em silent — one wild shot wakes every Sprinter in the yard."
   },
   talia_stake: {
     url: 'assets/audio/vo/talia_stake.mp3',
     filter: 'clean',
-    gain: 1.0,
+    gain: 1.03,
     actor: 'talia',
-    neuralVoice: 'en-US-AvaMultilingualNeural',
-    text: 'Fourteen immune patients executed last night! My antigen surge trips their scanners — keep moving!'
+    neuralVoice: "Aoede",
+    text: "Fourteen immune patients shot in the trench last night! My flare keeps tripping their scanners — stop standing still, move!"
   },
   jax_stake: {
     url: 'assets/audio/vo/jax_stake.mp3',
     filter: 'clean',
-    gain: 1.04,
+    gain: 1.05,
     actor: 'jax',
-    neuralVoice: 'en-NG-AbeoNeural',
-    text: 'Solo breach! Eyes on those Purge perches — toss a flare under their sandbags and watch the fireworks!'
+    neuralVoice: "Charon",
+    text: "No backup, no mercy! Clock those Purge perches — chuck a flare beneath their sandbags and let the dead do the breaching!"
   },
   clara_stake: {
     url: 'assets/audio/vo/clara_stake.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'clara',
-    neuralVoice: 'en-CA-ClaraNeural',
-    text: 'Vance incinerated the clinical registry to bury Formula Zero-One. Triage stims primed — crowbar up, keep breathing!'
+    neuralVoice: "Leda",
+    text: "Vance torched the clinical registry to bury Formula Zero-One. Triage stims hot — crowbar out, eyes forward, keep breathing!"
   },
 
   // =========================================================================
@@ -387,133 +416,133 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
   marcus_killstreak: {
     url: 'assets/audio/vo/marcus_killstreak.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'marcus',
-    neuralVoice: 'en-US-EricNeural',
-    text: 'Five down! Keep pushing!'
+    neuralVoice: "Fenrir",
+    text: "Five down! Reload — keep pushing that line!"
   },
   marcus_boss: {
     url: 'assets/audio/vo/marcus_boss.mp3',
     filter: 'clean',
-    gain: 1.04,
+    gain: 1.05,
     actor: 'marcus',
-    neuralVoice: 'en-US-EricNeural',
-    text: 'Vance! Specimen-Zero — come get some!'
+    neuralVoice: "Fenrir",
+    text: "Vance! Specimen-Zero! Right here — come get some!"
   },
   marcus_lowhp: {
     url: 'assets/audio/vo/marcus_lowhp.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'marcus',
-    neuralVoice: 'en-US-EricNeural',
-    text: "Argh — armor's cracked! Stay up!"
+    neuralVoice: "Fenrir",
+    text: "Gah — plates cracked! Get to cover, stay on your feet!"
   },
   marcus_breach: {
     url: 'assets/audio/vo/marcus_breach.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'marcus',
-    neuralVoice: 'en-US-EricNeural',
-    text: "Gate's hot! Punch through — move!"
+    neuralVoice: "Fenrir",
+    text: "Gate's open! Hard push — punch through now!"
   },
 
   elena_killstreak: {
     url: 'assets/audio/vo/elena_killstreak.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'elena',
-    neuralVoice: 'en-GB-SoniaNeural',
-    text: 'Clean sweep! Next!'
+    neuralVoice: "Kore",
+    text: "Five dropped! Keep the corridor bleeding — next!"
   },
   elena_boss: {
     url: 'assets/audio/vo/elena_boss.mp3',
     filter: 'clean',
-    gain: 1.04,
+    gain: 1.05,
     actor: 'elena',
-    neuralVoice: 'en-GB-SoniaNeural',
-    text: 'Vance! You locked the wrong sister in here!'
+    neuralVoice: "Kore",
+    text: "Hey Vance! You locked the wrong damn sister in here!"
   },
   elena_lowhp: {
     url: 'assets/audio/vo/elena_lowhp.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'elena',
-    neuralVoice: 'en-GB-SoniaNeural',
-    text: "Mask seal's slipping — need cover now!"
+    neuralVoice: "Kore",
+    text: "Mask seal's tearing — I'm hit! Need hard cover now!"
   },
   elena_breach: {
     url: 'assets/audio/vo/elena_breach.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'elena',
-    neuralVoice: 'en-GB-SoniaNeural',
-    text: 'Blast doors open! Push east!'
+    neuralVoice: "Kore",
+    text: "Blast doors broke! Push east before they seal it!"
   },
 
   leo_killstreak: {
     url: 'assets/audio/vo/leo_killstreak.mp3',
     filter: 'clean',
-    gain: 1.0,
+    gain: 1.02,
     actor: 'leo',
-    neuralVoice: 'en-ZA-LukeNeural',
-    text: 'Quiet drop. Stay down.'
+    neuralVoice: "Orus",
+    text: "Five silent drops. Stay in the mud."
   },
   leo_boss: {
     url: 'assets/audio/vo/leo_boss.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.04,
     actor: 'leo',
-    neuralVoice: 'en-ZA-LukeNeural',
-    text: 'Big target... bigger blind spot.'
+    neuralVoice: "Orus",
+    text: "Huge monster... bigger throat to split."
   },
   leo_lowhp: {
     url: 'assets/audio/vo/leo_lowhp.mp3',
     filter: 'clean',
-    gain: 1.0,
+    gain: 1.02,
     actor: 'leo',
-    neuralVoice: 'en-ZA-LukeNeural',
-    text: 'Bleeding hard... back to shadow.'
+    neuralVoice: "Orus",
+    text: "Torn open — bleeding bad... fall back into darkness."
   },
   leo_breach: {
     url: 'assets/audio/vo/leo_breach.mp3',
     filter: 'clean',
-    gain: 1.0,
+    gain: 1.02,
     actor: 'leo',
-    neuralVoice: 'en-ZA-LukeNeural',
-    text: "Gate's clear. Slipping through."
+    neuralVoice: "Orus",
+    text: "Door's cracked. Moving low — slip straight through."
   },
 
   talia_killstreak: {
     url: 'assets/audio/vo/talia_killstreak.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'talia',
-    neuralVoice: 'en-US-AvaMultilingualNeural',
-    text: 'Hostiles down! Pulse steady!'
+    neuralVoice: "Aoede",
+    text: "All five down! Don't freeze — keep breathing, keep shooting!"
   },
   talia_boss: {
     url: 'assets/audio/vo/talia_boss.mp3',
     filter: 'clean',
-    gain: 1.04,
+    gain: 1.05,
     actor: 'talia',
-    neuralVoice: 'en-US-AvaMultilingualNeural',
-    text: 'Apex bio-signature — hit the weak tissue!'
+    neuralVoice: "Aoede",
+    text: "Apex bio-mass incoming — shred the exposed tissue!"
   },
   talia_lowhp: {
     url: 'assets/audio/vo/talia_lowhp.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'talia',
-    neuralVoice: 'en-US-AvaMultilingualNeural',
-    text: 'Antigen spiking — need a trauma patch now!'
+    neuralVoice: "Aoede",
+    text: "Vision's blurring — antigen spiking! Need a trauma patch now!"
   },
   talia_breach: {
     url: 'assets/audio/vo/talia_breach.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'talia',
-    neuralVoice: 'en-US-AvaMultilingualNeural',
-    text: 'Lockdown broken! Get the cure out!'
+    neuralVoice: "Aoede",
+    text: "Lockdown broke! Grab the drive and run!"
   },
 
   jax_killstreak: {
@@ -521,65 +550,65 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
     filter: 'clean',
     gain: 1.06,
     actor: 'jax',
-    neuralVoice: 'en-NG-AbeoNeural',
-    text: "Ha! That's how Rhino clears a room!"
+    neuralVoice: "Charon",
+    text: "Hah! That's how Rhino clears a damn hallway!"
   },
   jax_boss: {
     url: 'assets/audio/vo/jax_boss.mp3',
     filter: 'clean',
     gain: 1.06,
     actor: 'jax',
-    neuralVoice: 'en-NG-AbeoNeural',
-    text: 'Bring the big boys! More armor to crack!'
+    neuralVoice: "Charon",
+    text: "Send the big uglies! Just more bone to crack!"
   },
   jax_lowhp: {
     url: 'assets/audio/vo/jax_lowhp.mp3',
     filter: 'clean',
     gain: 1.05,
     actor: 'jax',
-    neuralVoice: 'en-NG-AbeoNeural',
-    text: 'Plates busted — still standing!'
+    neuralVoice: "Charon",
+    text: "Armor's shredded — ain't dropped me yet!"
   },
   jax_breach: {
     url: 'assets/audio/vo/jax_breach.mp3',
     filter: 'clean',
     gain: 1.06,
     actor: 'jax',
-    neuralVoice: 'en-NG-AbeoNeural',
-    text: "Blast gate's wide open — charge!"
+    neuralVoice: "Charon",
+    text: "Blast gate's wide open — stomp 'em flat!"
   },
 
   clara_killstreak: {
     url: 'assets/audio/vo/clara_killstreak.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'clara',
-    neuralVoice: 'en-CA-ClaraNeural',
-    text: 'Five cleared! Stay surgical!'
+    neuralVoice: "Leda",
+    text: "Five down — clean cuts! Keep moving!"
   },
   clara_boss: {
     url: 'assets/audio/vo/clara_boss.mp3',
     filter: 'clean',
-    gain: 1.04,
+    gain: 1.05,
     actor: 'clara',
-    neuralVoice: 'en-CA-ClaraNeural',
-    text: 'Vance! Specimen-Zero — your false positive stops here!'
+    neuralVoice: "Leda",
+    text: "Vance! Specimen-Zero — your butchered lie dies right here!"
   },
   clara_lowhp: {
     url: 'assets/audio/vo/clara_lowhp.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'clara',
-    neuralVoice: 'en-CA-ClaraNeural',
-    text: 'Vitals dropping — priming Catalyst triage!'
+    neuralVoice: "Leda",
+    text: "Pulse crashing — slamming Catalyst triage now!"
   },
   clara_breach: {
     url: 'assets/audio/vo/clara_breach.mp3',
     filter: 'clean',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'clara',
-    neuralVoice: 'en-CA-ClaraNeural',
-    text: "Gate unlocked! Keep moving — don't drop the sample!"
+    neuralVoice: "Leda",
+    text: "Door's blown! Guard that sample and move!"
   },
 
   // =========================================================================
@@ -588,90 +617,90 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
   voss_log1: {
     url: 'assets/audio/vo/voss_log1.mp3',
     filter: 'radio',
-    gain: 0.98,
+    gain: 1.0,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: 'Log one — Kestrel Command knows immunity is real! Our blood kills the pathogen cold — they sealed Ward Five to bury us!'
+    neuralVoice: "Puck",
+    text: "Log one — Kestrel Command knows immunity is real! Our blood kills the virus cold — they locked Ward Five to put a bullet in every witness!"
   },
   voss_log2: {
     url: 'assets/audio/vo/voss_log2.mp3',
     filter: 'radio',
-    gain: 0.98,
+    gain: 1.0,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: 'Log two — that forearm flare trips Stage-Two scanners, yet brain scans stay clean! Every execution here was a false positive!'
+    neuralVoice: "Puck",
+    text: "Log two — that capillary flare trips Stage-Two scanners, yet brain tissue stays spotless! Every execution down here was a damned false positive!"
   },
   voss_log3: {
     url: 'assets/audio/vo/voss_log3.mp3',
     filter: 'radio',
-    gain: 0.98,
+    gain: 1.0,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: "Log three — Specimen-Zero wasn't a lab spill! Aegis shipped it alive by rail straight out of Sektor-Nine!"
+    neuralVoice: "Puck",
+    text: "Log three — Specimen-Zero wasn't a lab leak! Aegis crated it alive and ran it by armored rail straight out of Sektor-Nine!"
   },
   voss_log4: {
     url: 'assets/audio/vo/voss_log4.mp3',
     filter: 'radio',
-    gain: 0.98,
+    gain: 1.0,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: 'Log four — check the morgue override! Vance signed sterilization orders forty minutes before containment ever failed!'
+    neuralVoice: "Puck",
+    text: "Log four — pull the morgue override log! Vance signed sterilization forty minutes before a single bulkhead even failed!"
   },
   voss_log5: {
     url: 'assets/audio/vo/voss_log5.mp3',
     filter: 'radio',
-    gain: 0.98,
+    gain: 1.0,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: "Log five — dawn firebombing's already armed! Hit the Sektor-Nine uplink and broadcast my ledger before everything burns!"
+    neuralVoice: "Puck",
+    text: "Log five — dawn firebombing's already armed on the ridge! Hit the Sektor-Nine uplink and dump my ledger across every band before we turn to ash!"
   },
   voss_log6: {
     url: 'assets/audio/vo/voss_log6.mp3',
     filter: 'radio',
-    gain: 0.98,
+    gain: 1.0,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: "Final transmission — never surrender to an Aegis clean-team! Throw flares into their lanes — let the swarms break Vance's line, and survive!"
+    neuralVoice: "Puck",
+    text: "Final transmission — never kneel to an Aegis clean-team! Toss flares into their firing lanes, let the swarms break Vance's line — and stay alive!"
   },
   voss_ch1: {
     url: 'assets/audio/vo/voss_ch1.mp3',
     filter: 'radio',
-    gain: 1.0,
+    gain: 1.02,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: "Hey — can you hear me?! Listen — you're not infected! It's a false positive! Hack the Nurse Console, blow the East Gate — move!"
+    neuralVoice: "Puck",
+    text: "Hey — can you hear me?! Listen — you're not turning! It's a false positive! Hack the Nurse Console, blow the East Gate, and haul out!"
   },
   voss_ch2: {
     url: 'assets/audio/vo/voss_ch2.mp3',
     filter: 'radio',
-    gain: 1.0,
+    gain: 1.02,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: 'Purge and the horde are tearing Sector Seven apart! Use the crossfire — fry the Yellow Zone relay and pull my Bio-Drive!'
+    neuralVoice: "Puck",
+    text: "Purge and the horde are tearing Sector Seven to shreds! Use the crossfire — fry the Yellow Zone relay and pull my Bio-Drive out!"
   },
   voss_ch3: {
     url: 'assets/audio/vo/voss_ch3.mp3',
     filter: 'radio',
-    gain: 1.0,
+    gain: 1.02,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: "Carrier wave locked! Hold that helipad thirty-five seconds — my ledger's flooding every open band!"
+    neuralVoice: "Puck",
+    text: "Carrier wave locked! Hold that crane helipad thirty-five seconds — my ledger's flooding every open frequency on the coast!"
   },
   voss_vault_open: {
     url: 'assets/audio/vo/voss_vault_open.mp3',
     filter: 'radio',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: 'Both jammers are slag — the Cold-Vault Safe in South Security is unlocked! Crack that vault and grab Catalyst Formula Zero-One before EVAC-09 drops!'
+    neuralVoice: "Puck",
+    text: "Both jammers are slag — South Security's Cold-Vault just popped! Grab Catalyst Formula Zero-One before Evac-Zero-Nine drops in!"
   },
   voss_fp01_secured: {
     url: 'assets/audio/vo/voss_fp01_secured.mp3',
     filter: 'radio',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: "Formula Zero-One is in your hands — humanity's real cure! Sprint to the East Crane Helipad and light that extraction flare — now!"
+    neuralVoice: "Puck",
+    text: "You've got Formula Zero-One — the real cure! Sprint straight for East Crane Pad and pop that extraction flare right now!"
   },
 
   // =========================================================================
@@ -682,48 +711,48 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
     filter: 'radio',
     gain: 1.08,
     actor: 'warden',
-    neuralVoice: 'en-US-ChristopherNeural',
-    text: 'Directive Nine... terminate on sight! No witnesses leave alive!'
+    neuralVoice: "Algenib",
+    text: "Directive Nine is live... execute on sight! No immune rats crawl out of New Meridian alive!"
   },
   warden_overheat: {
     url: 'assets/audio/vo/warden_overheat.mp3',
     filter: 'radio',
     gain: 1.08,
     actor: 'warden',
-    neuralVoice: 'en-US-ChristopherNeural',
-    text: 'Armor breached — popping smoke! Hold your firing lanes!'
+    neuralVoice: "Algenib",
+    text: "Plate's cracked — popping smoke! Purge Squad, lock those firing lanes before I shoot you myself!"
   },
   warden_reinforce: {
     url: 'assets/audio/vo/warden_reinforce.mp3',
     filter: 'radio',
     gain: 1.08,
     actor: 'warden',
-    neuralVoice: 'en-US-ChristopherNeural',
-    text: 'Containment is absolute. Purge Squad — converge and erase that target!'
+    neuralVoice: "Algenib",
+    text: "Containment is absolute. Every squad — collapse on that beacon and erase that target!"
   },
   warden_hijack_w5: {
     url: 'assets/audio/vo/warden_hijack_w5.mp3',
     filter: 'intercom',
     gain: 1.1,
     actor: 'warden',
-    neuralVoice: 'en-US-ChristopherNeural',
-    text: 'Triage failed, carrier... Purge Squad — breach Ward Five! Leave zero ash standing!'
+    neuralVoice: "Algenib",
+    text: "Triage failed, carrier... Purge Squad, breach Ward Five! Leave nothing breathing in the hallway!"
   },
   warden_hijack_s7: {
     url: 'assets/audio/vo/warden_hijack_s7.mp3',
     filter: 'radio',
     gain: 1.1,
     actor: 'warden',
-    neuralVoice: 'en-US-ChristopherNeural',
-    text: 'Every tower in Sector Seven is locked on your heartbeat. Nowhere left to run!'
+    neuralVoice: "Algenib",
+    text: "Every sniper tower in Sector Seven is sighted on your pulse. Keep running — makes my riflemen smile."
   },
   warden_final_taunt: {
     url: 'assets/audio/vo/warden_final_taunt.mp3',
     filter: 'radio',
     gain: 1.1,
     actor: 'warden',
-    neuralVoice: 'en-US-ChristopherNeural',
-    text: 'One jammer left? Come up to my crane pad — and die under the sky!'
+    neuralVoice: "Algenib",
+    text: "One jammer left? Drag yourself up to my crane pad — and bleed out beneath the floodlights!"
   },
 
   // =========================================================================
@@ -732,50 +761,50 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
   aegis_ch1: {
     url: 'assets/audio/vo/aegis_ch1.mp3',
     filter: 'intercom',
-    gain: 0.98,
+    gain: 1.0,
     actor: 'aegis',
-    neuralVoice: 'en-US-AriaNeural',
-    text: 'Warning. Stage-Two flare detected. Directive Nine engaged — sealing Ward Five bulkheads.'
+    neuralVoice: "Gacrux",
+    text: "Warning. Stage-Two flare confirmed. Directive Nine active — sealing Ward Five bulkheads for sterilization."
   },
   aegis_ch2: {
     url: 'assets/audio/vo/aegis_ch2.mp3',
     filter: 'radio',
-    gain: 0.96,
+    gain: 0.98,
     actor: 'purge',
-    neuralVoice: 'en-US-SteffanNeural',
-    text: 'Sweep-Two alert! Ward Five fugitive in Sector Seven — lock down the East Spur!'
+    neuralVoice: "Umbriel",
+    text: "Sweep-Two alert! Ward Five runner just crossed into Sector Seven — seal the East Spur and shoot to kill!"
   },
   aegis_ch3: {
     url: 'assets/audio/vo/aegis_ch3.mp3',
     filter: 'intercom',
     gain: 1.08,
     actor: 'warden',
-    neuralVoice: 'en-US-ChristopherNeural',
-    text: 'No carrier leaves Sektor-Nine alive. Hold both jammers till dawn firebombing!'
+    neuralVoice: "Algenib",
+    text: "Zero survivors leave Sektor-Nine. Hold both jammers until dawn firebombing wipes this port clean."
   },
   aegis_scanner_alert: {
     url: 'assets/audio/vo/aegis_scanner_alert.mp3',
     filter: 'intercom',
-    gain: 0.98,
+    gain: 1.0,
     actor: 'aegis',
-    neuralVoice: 'en-US-AriaNeural',
-    text: 'Alert — positive Stage-Two bio-signature. Sterilization team dispatched.'
+    neuralVoice: "Gacrux",
+    text: "Alert. Positive Stage-Two bio-signature. Armed sterilization team dispatched to sector."
   },
   aegis_gate_open: {
     url: 'assets/audio/vo/aegis_gate_open.mp3',
     filter: 'intercom',
-    gain: 0.98,
+    gain: 1.0,
     actor: 'aegis',
-    neuralVoice: 'en-US-AriaNeural',
-    text: 'Override accepted. East Transit Blast Gate unlocked — proceed immediately.'
+    neuralVoice: "Gacrux",
+    text: "Security override accepted. East Transit Blast Gate unlocked. Clear the threshold immediately."
   },
   aegis_blackout: {
     url: 'assets/audio/vo/aegis_blackout.mp3',
     filter: 'intercom',
-    gain: 1.0,
+    gain: 1.02,
     actor: 'aegis',
-    neuralVoice: 'en-US-AriaNeural',
-    text: 'Critical failure — sector power grid offline. Stalker containment breached — restore all three breakers.'
+    neuralVoice: "Gacrux",
+    text: "Critical failure. Sector power grid offline. Stalker cages breached. Restore all three breakers immediately."
   },
 
   // =========================================================================
@@ -784,42 +813,42 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
   pilot_inbound: {
     url: 'assets/audio/vo/pilot_inbound.mp3',
     filter: 'radio',
-    gain: 1.02,
+    gain: 1.04,
     actor: 'pilot',
-    neuralVoice: 'en-US-BrianMultilingualNeural',
-    text: "Evac-Zero-Nine sees your flare! Diving through smelter smoke now — hold forty-five seconds, I'm coming in hot!"
+    neuralVoice: "Enceladus",
+    text: "Evac-Zero-Nine has eyes on your smoke! Banking hard through smelter ash — hold forty-five seconds, coming in hot!"
   },
   pilot_touchdown: {
     url: 'assets/audio/vo/pilot_touchdown.mp3',
     filter: 'radio',
-    gain: 1.04,
+    gain: 1.06,
     actor: 'pilot',
-    neuralVoice: 'en-US-BrianMultilingualNeural',
-    text: "Skids down on East Crane Pad — door's wide open! Sprint for the bird — move!"
+    neuralVoice: "Enceladus",
+    text: "Skids down on East Crane Pad — door gun's hot, ramp is open! Sprint for the bird, move, move!"
   },
   ending_cold: {
     url: 'assets/audio/vo/ending_cold.mp3',
     filter: 'radio',
-    gain: 1.02,
+    gain: 1.04,
     actor: 'pilot',
-    neuralVoice: 'en-US-BrianMultilingualNeural',
-    text: "Hang on — pulling hard! Wheels up out of Sektor-Nine! You beat the firestorm — we're clear!"
+    neuralVoice: "Enceladus",
+    text: "Strap in — pulling full collective! Wheels clear of Sektor-Nine! You beat the firestorm... we're out of that hell!"
   },
   ending_truth: {
     url: 'assets/audio/vo/ending_truth.mp3',
     filter: 'radio',
-    gain: 1.02,
+    gain: 1.04,
     actor: 'voss',
-    neuralVoice: 'en-GB-RyanNeural',
-    text: "One hundred percent — it's out! My immunity ledger just hit every global frequency! Directive Nine is dead!"
+    neuralVoice: "Puck",
+    text: "One hundred percent — it broke out! My immunity ledger just slammed every global channel! Directive Nine is dead in the water!"
   },
   ending_scorched: {
     url: 'assets/audio/vo/ending_scorched.mp3',
     filter: 'radio',
-    gain: 1.02,
+    gain: 1.04,
     actor: 'pilot',
-    neuralVoice: 'en-US-BrianMultilingualNeural',
-    text: "Vance and Specimen-Zero — both down in the ash! Directive Nine's finished for good — welcome aboard Evac-Zero-Nine!"
+    neuralVoice: "Enceladus",
+    text: "Vance and Specimen-Zero — both burning in the ash below! Directive Nine ends tonight. Welcome aboard Evac-Zero-Nine!"
   },
 
   // =========================================================================
@@ -828,66 +857,66 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
   purge_spot_player: {
     url: 'assets/audio/vo/purge_spot_player.mp3',
     filter: 'radio',
-    gain: 0.92,
+    gain: 0.96,
     actor: 'purge',
-    neuralVoice: 'en-US-SteffanNeural',
-    text: 'Contact! Positive carrier in the open — open fire!'
+    neuralVoice: "Umbriel",
+    text: "Contact! Carrier in the open — light 'em up!"
   },
   purge_spot_player_2: {
     url: 'assets/audio/vo/purge_spot_player_2.mp3',
     filter: 'radio',
-    gain: 0.92,
+    gain: 0.96,
     actor: 'purge',
-    neuralVoice: 'en-IE-ConnorNeural',
-    text: 'Visual on the escapee! Weapons free — light them up!'
+    neuralVoice: "Iapetus",
+    text: "Eyes on the runner! Weapons free — put 'em down!"
   },
   purge_spot_infected: {
     url: 'assets/audio/vo/purge_spot_infected.mp3',
     filter: 'radio',
-    gain: 0.92,
+    gain: 0.96,
     actor: 'purge',
-    neuralVoice: 'en-US-SteffanNeural',
-    text: 'Infected swarm on our flank — burn them down!'
+    neuralVoice: "Umbriel",
+    text: "Swarm on our flank — burn those dead down!"
   },
   purge_spot_infected_2: {
     url: 'assets/audio/vo/purge_spot_infected_2.mp3',
     filter: 'radio',
-    gain: 0.92,
+    gain: 0.96,
     actor: 'purge',
-    neuralVoice: 'en-IE-ConnorNeural',
-    text: 'Bio-hostiles breaching the wire — hold the barricade!'
+    neuralVoice: "Iapetus",
+    text: "Dead heads breaching the wire — hold that sandbag line!"
   },
   purge_flank: {
     url: 'assets/audio/vo/purge_flank.mp3',
     filter: 'radio',
-    gain: 0.9,
+    gain: 0.94,
     actor: 'purge',
-    neuralVoice: 'en-US-SteffanNeural',
-    text: 'Bounding up, flanking target — keep them pinned!'
+    neuralVoice: "Umbriel",
+    text: "Bounding hard — flanking right, keep 'em pinned!"
   },
   purge_flank_2: {
     url: 'assets/audio/vo/purge_flank_2.mp3',
     filter: 'radio',
-    gain: 0.9,
+    gain: 0.94,
     actor: 'purge',
-    neuralVoice: 'en-IE-ConnorNeural',
-    text: 'Moving wide left — suppress that corner now!'
+    neuralVoice: "Iapetus",
+    text: "Pushing wide left — suppress that corner right now!"
   },
   purge_reload: {
     url: 'assets/audio/vo/purge_reload.mp3',
     filter: 'radio',
-    gain: 0.9,
+    gain: 0.94,
     actor: 'purge',
-    neuralVoice: 'en-US-SteffanNeural',
-    text: 'Dry! Swapping mag, cover me!'
+    neuralVoice: "Umbriel",
+    text: "Bolt locked dry! Swapping mag — cover me!"
   },
   purge_man_down: {
     url: 'assets/audio/vo/purge_man_down.mp3',
     filter: 'radio',
-    gain: 0.94,
+    gain: 0.96,
     actor: 'purge',
-    neuralVoice: 'en-IE-ConnorNeural',
-    text: 'Trooper down! Return fire, push forward!'
+    neuralVoice: "Iapetus",
+    text: "Trooper down! Return fire — crush that angle!"
   },
 
   // =========================================================================
@@ -898,40 +927,268 @@ export const VOICE_MANIFEST: Record<VoiceClipId, VoiceManifestEntry> = {
     filter: 'intercom',
     gain: 1.0,
     actor: 'aegis',
-    neuralVoice: 'en-US-AriaNeural',
-    text: 'Wave cleared — reload fast, next assault inbound!'
+    neuralVoice: "Gacrux",
+    text: "Wave cleared. Reload and patch up — next assault breaches in seconds."
   },
   announcer_frenzy: {
     url: 'assets/audio/vo/announcer_frenzy.mp3',
     filter: 'intercom',
-    gain: 1.02,
+    gain: 1.03,
     actor: 'aegis',
-    neuralVoice: 'en-US-AriaNeural',
-    text: 'Danger — Rabid Sprinter frenzy unleashed!'
+    neuralVoice: "Gacrux",
+    text: "Danger. Rabid Sprinter frenzy unleashed. Brace perimeter."
   },
   announcer_boss_wave: {
     url: 'assets/audio/vo/announcer_boss_wave.mp3',
     filter: 'intercom',
-    gain: 1.04,
+    gain: 1.05,
     actor: 'aegis',
-    neuralVoice: 'en-US-AriaNeural',
-    text: 'Critical alert — apex boss signatures converging!'
+    neuralVoice: "Gacrux",
+    text: "Critical alert. Apex bio-mass signatures converging on your position."
   },
   announcer_overdrive: {
     url: 'assets/audio/vo/announcer_overdrive.mp3',
     filter: 'intercom',
     gain: 1.0,
     actor: 'aegis',
-    neuralVoice: 'en-US-AriaNeural',
-    text: 'Overdrive engaged — press the attack!'
+    neuralVoice: "Gacrux",
+    text: "Overdrive live. Safeties off — press the slaughter."
   },
   announcer_flashpoint: {
     url: 'assets/audio/vo/announcer_flashpoint.mp3',
     filter: 'intercom',
     gain: 1.02,
     actor: 'aegis',
-    neuralVoice: 'en-US-AriaNeural',
-    text: 'Flashpoint live — hold the zone for heavy drops!'
+    neuralVoice: "Gacrux",
+    text: "Flashpoint active. Take and hold that zone for heavy ordnance."
+  },
+
+  // =========================================================================
+  // 10. 28 Open-World, 6-Biome, UH-60 & Mode Gritty Callouts (VO v3)
+  // =========================================================================
+  ow_lz_alpha: {
+    url: 'assets/audio/vo/ow_lz_alpha.mp3',
+    filter: 'radio',
+    gain: 1.04,
+    actor: 'pilot',
+    neuralVoice: "Enceladus",
+    text: "Touching LZ Alpha — Command FOB Vanguard, forty-eight meters above the rot. Gear up, dead zone starts at the razor wire."
+  },
+  ow_lz_echo: {
+    url: 'assets/audio/vo/ow_lz_echo.mp3',
+    filter: 'radio',
+    gain: 1.04,
+    actor: 'pilot',
+    neuralVoice: "Enceladus",
+    text: "LZ Echo — Northern Timber Camp! Watch the tree line, packs stalk those logging sheds at dusk. Boots down!"
+  },
+  ow_lz_valkyrie: {
+    url: 'assets/audio/vo/ow_lz_valkyrie.mp3',
+    filter: 'radio',
+    gain: 1.04,
+    actor: 'pilot',
+    neuralVoice: "Enceladus",
+    text: "LZ Valkyrie — Flooded River Valley! Steel spans are slick and crawling with Spitters — stay tight on the bridge deck!"
+  },
+  ow_lz_apex: {
+    url: 'assets/audio/vo/ow_lz_apex.mp3',
+    filter: 'radio',
+    gain: 1.04,
+    actor: 'pilot',
+    neuralVoice: "Enceladus",
+    text: "LZ Apex — Ward Five Hospital! That's the morgue that tried to bury you — watch the corridors and check your corners!"
+  },
+  ow_lz_bravo: {
+    url: 'assets/audio/vo/ow_lz_bravo.mp3',
+    filter: 'radio',
+    gain: 1.04,
+    actor: 'pilot',
+    neuralVoice: "Enceladus",
+    text: "LZ Bravo — Sector Seven Rail Yard! Purge snipers own the switchyard towers — keep low behind the armored boxcars!"
+  },
+  ow_lz_whiskey: {
+    url: 'assets/audio/vo/ow_lz_whiskey.mp3',
+    filter: 'radio',
+    gain: 1.04,
+    actor: 'pilot',
+    neuralVoice: "Enceladus",
+    text: "LZ Whiskey — Sektor-Nine Coastal Port! Smelters are hot, cranes are rigged — Vance owns every yard of steel down there!"
+  },
+  heli_boarding: {
+    url: 'assets/audio/vo/heli_boarding.mp3',
+    filter: 'radio',
+    gain: 1.05,
+    actor: 'pilot',
+    neuralVoice: "Enceladus",
+    text: "Ramp's down, turbine's screaming — strap in hard! Lock your rifle before I yank us off this dirt!"
+  },
+  heli_in_flight: {
+    url: 'assets/audio/vo/heli_in_flight.mp3',
+    filter: 'radio',
+    gain: 1.03,
+    actor: 'pilot',
+    neuralVoice: "Enceladus",
+    text: "En route over New Meridian — crossing dead valley now. Stay on the minigun till we hit marker smoke."
+  },
+  heli_hot_lz: {
+    url: 'assets/audio/vo/heli_hot_lz.mp3',
+    filter: 'radio',
+    gain: 1.07,
+    actor: 'pilot',
+    neuralVoice: "Enceladus",
+    text: "Taking fire, taking fire — LZ is red hot! Sparks off the belly — clear those roofs right now or we eat dirt!"
+  },
+  heli_skip_fastrope: {
+    url: 'assets/audio/vo/heli_skip_fastrope.mp3',
+    filter: 'radio',
+    gain: 1.06,
+    actor: 'pilot',
+    neuralVoice: "Enceladus",
+    text: "No time to flare — kicking fast-ropes! Drop, drop, drop! Clear my skids — moving out!"
+  },
+  ow_contract_start: {
+    url: 'assets/audio/vo/ow_contract_start.mp3',
+    filter: 'radio',
+    gain: 1.02,
+    actor: 'voss',
+    neuralVoice: "Puck",
+    text: "Live contract on your map — hit that marker hard before Purge scrubs the site clean! Get in, grab the Intel, stay sharp!"
+  },
+  ow_contract_clear: {
+    url: 'assets/audio/vo/ow_contract_clear.mp3',
+    filter: 'radio',
+    gain: 1.02,
+    actor: 'voss',
+    neuralVoice: "Puck",
+    text: "Target locked and scrubbed — clean work! Bank that supply drop fast before the noise drags half the sector onto your boots!"
+  },
+  ow_horde_roam: {
+    url: 'assets/audio/vo/ow_horde_roam.mp3',
+    filter: 'radio',
+    gain: 0.98,
+    actor: 'purge',
+    neuralVoice: "Iapetus",
+    text: "All squads — massive roving horde crossing the flood road! They're tearing through our checkpoints — stay off open asphalt!"
+  },
+  ow_night_fall: {
+    url: 'assets/audio/vo/ow_night_fall.mp3',
+    filter: 'intercom',
+    gain: 1.02,
+    actor: 'aegis',
+    neuralVoice: "Gacrux",
+    text: "Advisory. Solar dusk confirmed across New Meridian. Thermal activity spiking. Stalker packs leaving cover."
+  },
+  mode_open_world_start: {
+    url: 'assets/audio/vo/mode_open_world_start.mp3',
+    filter: 'radio',
+    gain: 1.03,
+    actor: 'voss',
+    neuralVoice: "Puck",
+    text: "Seven hundred meters of dead ground — six biomes, Vance's patrols, and roaming packs. Own FOB Vanguard, run the contracts, and bleed Directive Nine dry!"
+  },
+  mode_story_brief: {
+    url: 'assets/audio/vo/mode_story_brief.mp3',
+    filter: 'radio',
+    gain: 1.02,
+    actor: 'voss',
+    neuralVoice: "Puck",
+    text: "Ward Five morgue, Sector Seven rails, Sektor-Nine foundry — three sectors to tear Vance's lie apart. Stay alive and pull Formula Zero-One home."
+  },
+  mode_warzone_start: {
+    url: 'assets/audio/vo/mode_warzone_start.mp3',
+    filter: 'radio',
+    gain: 1.08,
+    actor: 'warden',
+    neuralVoice: "Algenib",
+    text: "Warzone live! Purge Squad, dead swarms, one filthy carrier caught between 'em — kill everything holding a trigger!"
+  },
+  mode_warzone_flashpoint_hot: {
+    url: 'assets/audio/vo/mode_warzone_flashpoint_hot.mp3',
+    filter: 'radio',
+    gain: 0.98,
+    actor: 'purge',
+    neuralVoice: "Umbriel",
+    text: "Flashpoint's lit up! Carrier's dropping flare smoke on our ridge — converge hard and drown 'em in lead!"
+  },
+  mode_warzone_contested: {
+    url: 'assets/audio/vo/mode_warzone_contested.mp3',
+    filter: 'intercom',
+    gain: 1.02,
+    actor: 'aegis',
+    neuralVoice: "Gacrux",
+    text: "Zone contested. Hostile forces inside the capture perimeter. Clear the ring to secure resupply."
+  },
+  mode_blackout_start: {
+    url: 'assets/audio/vo/mode_blackout_start.mp3',
+    filter: 'intercom',
+    gain: 1.02,
+    actor: 'aegis',
+    neuralVoice: "Gacrux",
+    text: "Blackout confirmed. Grid dead across all sectors. Lights failed — Stalkers hunt by sound. Find three breakers now."
+  },
+  mode_blackout_breaker_up: {
+    url: 'assets/audio/vo/mode_blackout_breaker_up.mp3',
+    filter: 'radio',
+    gain: 1.02,
+    actor: 'voss',
+    neuralVoice: "Puck",
+    text: "Breaker's hot — power surging back down the grid! Don't celebrate, that clang just called every blind killer in the dark!"
+  },
+  mode_blackout_stalker: {
+    url: 'assets/audio/vo/mode_blackout_stalker.mp3',
+    filter: 'radio',
+    gain: 1.04,
+    actor: 'voss',
+    neuralVoice: "Puck",
+    text: "Kill the beam — stop moving! Stalker pack's right behind you in the dark! Light 'em up before they rip your throat out!"
+  },
+  mode_heist_start: {
+    url: 'assets/audio/vo/mode_heist_start.mp3',
+    filter: 'radio',
+    gain: 1.03,
+    actor: 'voss',
+    neuralVoice: "Puck",
+    text: "Purge locked our cure data in armed vaults across the theater. Crack the terminals, drop the officer, pull the hard drive — zero hesitation!"
+  },
+  mode_heist_drive_pulled: {
+    url: 'assets/audio/vo/mode_heist_drive_pulled.mp3',
+    filter: 'radio',
+    gain: 1.04,
+    actor: 'voss',
+    neuralVoice: "Puck",
+    text: "Drive's in your rig! Alarm just tripped every gun tower on the map — sprint hard, don't let them pry that drive off your corpse!"
+  },
+  mode_heist_hvt_down: {
+    url: 'assets/audio/vo/mode_heist_hvt_down.mp3',
+    filter: 'radio',
+    gain: 0.98,
+    actor: 'purge',
+    neuralVoice: "Iapetus",
+    text: "Commander down! HVT flatlined — carrier's got the cipher! Lock every exit gate right now!"
+  },
+  mode_overdrive_start: {
+    url: 'assets/audio/vo/mode_overdrive_start.mp3',
+    filter: 'intercom',
+    gain: 1.03,
+    actor: 'aegis',
+    neuralVoice: "Gacrux",
+    text: "Overdrive protocol online. Escalating bio-storm active. Survive until extraction corridor unlocks."
+  },
+  mode_overdrive_mutator: {
+    url: 'assets/audio/vo/mode_overdrive_mutator.mp3',
+    filter: 'radio',
+    gain: 1.09,
+    actor: 'warden',
+    neuralVoice: "Algenib",
+    text: "Too slow, rat. Mutator spike injected — faster claws, thicker meat, zero air. Let's see your pulse survive this round!"
+  },
+  mode_overdrive_exfil_open: {
+    url: 'assets/audio/vo/mode_overdrive_exfil_open.mp3',
+    filter: 'radio',
+    gain: 1.06,
+    actor: 'pilot',
+    neuralVoice: "Enceladus",
+    text: "Exfil lane's green — I'm dropping in fast through the ash! Break contact, sprint the smoke, get your boots off this ground!"
   }
 };
 

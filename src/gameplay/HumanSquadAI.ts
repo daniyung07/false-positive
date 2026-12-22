@@ -137,10 +137,12 @@ export class HumanSquadManager {
   private factions: FactionMatrix;
   private nav: NavMeshManager;
   private readonly isMobileDevice = detectMobileDevice();
+  private crowdCastShadow = !this.isMobileDevice;
   private animLodFrame = 0;
   private _physics: PhysicsWorld | null = null;
   private _lastTimeSec = 0;
   private idCounter = 0;
+  private spawnGeneration = 0;
   private coverNodes: TacticalCoverNode[] = [];
 
   // Squad tactical coordinator blackboard & flush-out grenade tracker (zero heap allocations)
@@ -200,10 +202,84 @@ export class HumanSquadManager {
     this.nav = nav;
   }
 
+  private maxActiveCap: number = HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS;
+
   public get activeCount(): number {
     let n = 0;
     for (let i = 0; i < this.agents.length; i++) if (this.agents[i].alive) n++;
     return n;
+  }
+
+  /**
+   * Updates the active Purge Corps cap cleanly at runtime across Low/Medium/High/Ultra tiers (1..14).
+   */
+  public setMaxActiveCap(cap: number): void {
+    this.maxActiveCap = Math.max(1, Math.min(HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS, Math.floor(cap)));
+  }
+
+  public getMaxActiveCap(): number {
+    return this.maxActiveCap;
+  }
+
+  /**
+   * Marks emissive/glass/hidden meshes once at spawn (before occlusion culling toggles visibility) so tier toggles leave them unshadowed.
+   */
+  private markHumanNonShadowMeshes(rigged: RiggedActorInstance): void {
+    rigged.root.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const n = obj.name;
+      if (
+        !obj.visible ||
+        n === 'purge_visor_accent' ||
+        n === 'watchman_laser_beam' ||
+        n === 'ballistic_shield_viewport_glass'
+      ) {
+        obj.userData.neverCastShadow = true;
+      }
+    });
+  }
+
+  private isInsideWeaponGroup(obj: THREE.Object3D, stopRoot: THREE.Object3D): boolean {
+    let cur: THREE.Object3D | null = obj;
+    while (cur && cur !== stopRoot) {
+      if (cur.name.startsWith('weapon_')) return true;
+      cur = cur.parent;
+    }
+    return false;
+  }
+
+  private applyHumanShadowCasting(
+    rigged: RiggedActorInstance,
+    bodyCastShadow: boolean,
+    weaponCastShadow: boolean
+  ): void {
+    rigged.root.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      if (obj.userData.neverCastShadow) {
+        obj.castShadow = false;
+        return;
+      }
+      // Keep tiny visor frames & multi-submesh weapons unshadowed whenever crowd shadows are disabled
+      if (obj.name === 'purge_visor_frame' || this.isInsideWeaponGroup(obj, rigged.root)) {
+        obj.castShadow = weaponCastShadow;
+        return;
+      }
+      obj.castShadow = bodyCastShadow;
+    });
+  }
+
+  /**
+   * Live-toggles shadow casting on non-boss Purge troopers across quality tiers (bosses ALWAYS cast body shadows).
+   * Always traverses active agents so attached gear/visors/weapons stay synchronized even when the flag is unchanged.
+   */
+  public setCrowdShadowCasting(enabled: boolean): void {
+    const next = !this.isMobileDevice && Boolean(enabled);
+    this.crowdCastShadow = next;
+    for (let i = 0; i < this.agents.length; i++) {
+      const h = this.agents[i];
+      if (!h.rigged) continue;
+      this.applyHumanShadowCasting(h.rigged, h.spec.isBoss ? true : next, next);
+    }
   }
 
   /**
@@ -218,27 +294,31 @@ export class HumanSquadManager {
     pos: THREE.Vector3,
     isPerchedSniper = false
   ): Promise<HumanAgent | null> {
-    if (this.activeCount >= HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS) {
+    if (this.activeCount >= this.maxActiveCap) {
       return null;
     }
 
+    const gen = this.spawnGeneration;
     const spec = HUMAN_SPECS[classId];
     const gltf = await this.assets.loadGLTF(spec.modelUrl);
+    if (gen !== this.spawnGeneration) return null;
 
-    if (this.activeCount >= HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS) {
+    if (this.activeCount >= this.maxActiveCap) {
       return null;
     }
 
     const rigged = this.assets.instantiateRiggedActor(gltf, {
       tint: spec.armorTint,
       scale: spec.scale,
-      castShadow: Boolean(spec.isBoss),
+      castShadow: this.crowdCastShadow || Boolean(spec.isBoss),
       archetype: 'human',
-      preserveOriginalTextures: spec.id === 'warden',
-      stripTinySubmeshes: !spec.isBoss,
+      preserveOriginalTextures: spec.id === 'warden' || !this.isMobileDevice,
+      stripTinySubmeshes: this.isMobileDevice && !spec.isBoss,
       modelUrl: spec.modelUrl
     });
     const deco = this.assets.decorateHumanEnemy(rigged, spec);
+    this.markHumanNonShadowMeshes(rigged);
+    this.applyHumanShadowCasting(rigged, this.crowdCastShadow || Boolean(spec.isBoss), this.crowdCastShadow);
     rigged.root.position.copy(pos);
     rigged.root.rotation.y = Math.PI;
     // Immediately advance mixer & pose by 1 frame so freshly spawned troopers NEVER stand in T-pose on frame 0 or in cutscenes!
@@ -654,7 +734,7 @@ export class HumanSquadManager {
 
     const classes: HumanClassId[] = ['trooper', 'breacher'];
     for (let r = 0; r < classes.length; r++) {
-      if (this.activeCount + r >= HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS) break;
+      if (this.activeCount + r >= this.maxActiveCap) break;
       const side = r === 0 ? -1 : 1;
       let bestX = THREE.MathUtils.clamp(warden.position.x + side * 6.5, minX, maxX);
       let bestZ = THREE.MathUtils.clamp(warden.position.z + 4.5, minZ, maxZ);
@@ -3046,6 +3126,7 @@ export class HumanSquadManager {
   }
 
   public clearAll(): void {
+    this.spawnGeneration++;
     for (let i = this.agents.length - 1; i >= 0; i--) {
       this.removeAgentAt(i);
     }
@@ -3060,8 +3141,31 @@ export class HumanSquadManager {
     this.squadTactics.grenadeCooldown = 4.0;
   }
 
+  /**
+   * Recycles non-boss Purge troopers further than `maxDistM` from the player (Open World encounter streaming).
+   */
+  public recycleBeyondDistance(px: number, pz: number, maxDistM: number): number {
+    const maxSq = maxDistM * maxDistM;
+    let recycled = 0;
+    for (let i = this.agents.length - 1; i >= 0; i--) {
+      const a = this.agents[i];
+      if (!a.alive || a.spec.isBoss) continue;
+      const dx = a.position.x - px;
+      const dz = a.position.z - pz;
+      if (dx * dx + dz * dz > maxSq) {
+        this.removeAgentAt(i);
+        recycled++;
+      }
+    }
+    return recycled;
+  }
+
   private removeAgentAt(idx: number): void {
     const a = this.agents[idx];
+    a.alive = false;
+    a.actor.alive = false;
+    a.deathReported = true;
+    a.rigged.mixer.stopAllAction();
     this.invalidateNavCache(a.id);
     this.factions.unregisterActor(a.actor);
     if (a.laserLine) {

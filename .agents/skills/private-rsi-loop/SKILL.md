@@ -5,6 +5,8 @@ description: Project-local Recursive Self-Improvement (RSI) engineering protocol
 
 # Private Local Recursive Self-Improvement (RSI) Loop
 
+> **Nano Banana First (Mandatory — User Rule 2026-12-22):** Before designing, modeling, re-texturing, lighting, scripting VFX/audio visuals, rigging, building UI screens, or expanding biomes/terrains, **ALWAYS call Nano Banana (`generate_image`) first** to produce a grounded visual reference image matching the target aesthetic. Use Nano Banana outputs strictly as (a) visual design/pose/layout references and (b) 2D film-matte backdrops for sky, flat facades, and far skylines — **NEVER** project 2D images onto curved 3D foreground meshes.
+
 > **Option A Privacy Rule:** `.agents/rsi/` and `scripts/rsi/` are gitignored and stay **100% local** in this workspace. Never stage or push private RSI scorecards or run receipts to public GitHub.
 
 ---

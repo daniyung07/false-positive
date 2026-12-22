@@ -6,6 +6,7 @@ import type { AudioManager, ZombieVocalKind } from '../engine/AudioManager';
 import type { NavMeshManager } from '../engine/NavMeshManager';
 import type { VFXPool } from '../engine/ObjectPool';
 import type { PhysicsWorld } from '../engine/PhysicsWorld';
+import { isInsideFlatDistrict } from '../world/TerrainHeightfield';
 import type { CombatActor, FactionMatrix } from './FactionMatrix';
 
 const PACK_FLANK_ANGLES: readonly number[] = [0, 0.72, -0.72, 1.42, -1.42, 2.22, -2.22, 2.85];
@@ -115,9 +116,11 @@ export class ZombieManager {
   private factions: FactionMatrix;
   private nav: NavMeshManager;
   private readonly isMobileDevice = detectMobileDevice();
+  private crowdCastShadow = !this.isMobileDevice;
   private animLodFrame = 0;
   private _physics: PhysicsWorld | null = null;
   private idCounter = 0;
+  private spawnGeneration = 0;
   private elapsedSec = 0;
 
   // O(N) zero-allocation spatial hash buffers for horde crowd separation
@@ -178,10 +181,56 @@ export class ZombieManager {
     this.nav = nav;
   }
 
+  private maxActiveCap: number = HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES;
+
   public get activeCount(): number {
     let n = 0;
     for (let i = 0; i < this.agents.length; i++) if (this.agents[i].alive) n++;
     return n;
+  }
+
+  /**
+   * Updates the active infected cap cleanly at runtime across Low/Medium/High/Ultra tiers (1..42).
+   */
+  public setMaxActiveCap(cap: number): void {
+    this.maxActiveCap = Math.max(1, Math.min(HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES, Math.floor(cap)));
+  }
+
+  public getMaxActiveCap(): number {
+    return this.maxActiveCap;
+  }
+
+  /**
+   * Marks tiny emissive/hidden submeshes (captured at spawn before occlusion culling) so tier toggles never enable shadows on them.
+   */
+  private markZombieNonShadowMeshes(rigged: RiggedActorInstance): void {
+    rigged.root.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      if (obj.name === 'stalker_eyes' || !obj.visible) {
+        obj.userData.neverCastShadow = true;
+      }
+    });
+  }
+
+  private applyZombieShadowCasting(rigged: RiggedActorInstance, enabled: boolean): void {
+    rigged.root.traverse((obj) => {
+      if (!(obj as THREE.Mesh).isMesh) return;
+      obj.castShadow = obj.userData.neverCastShadow ? false : enabled;
+    });
+  }
+
+  /**
+   * Live-toggles shadow casting on non-boss infected across quality tiers (bosses ALWAYS cast shadows).
+   * Always traverses active agents so newly attached gear/props stay synchronized even when the flag is unchanged.
+   */
+  public setCrowdShadowCasting(enabled: boolean): void {
+    const next = !this.isMobileDevice && Boolean(enabled);
+    this.crowdCastShadow = next;
+    for (let i = 0; i < this.agents.length; i++) {
+      const z = this.agents[i];
+      if (!z.rigged) continue;
+      this.applyZombieShadowCasting(z.rigged, z.spec.isBoss ? true : next);
+    }
   }
 
   /**
@@ -199,10 +248,10 @@ export class ZombieManager {
 
   /**
    * Recycles the most distant non-boss infected (preferring Shamblers) so Specimen-0 Phase 2 summons
-   * or boss spawns NEVER silently drop when pool is at HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES (18).
+   * or boss spawns NEVER silently drop when pool is at active tier cap (`this.maxActiveCap`).
    */
   public freePoolSlotsForSummon(needed: number, nearPos: THREE.Vector3): void {
-    let toFree = this.activeCount + needed - HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES;
+    let toFree = this.activeCount + needed - this.maxActiveCap;
     while (toFree > 0) {
       let victimIdx = -1;
       let bestScore = -1;
@@ -225,12 +274,31 @@ export class ZombieManager {
     }
   }
 
+  /**
+   * Recycles non-boss infected further than `maxDistM` from the player (Open World encounter streaming).
+   */
+  public recycleBeyondDistance(px: number, pz: number, maxDistM: number): number {
+    const maxSq = maxDistM * maxDistM;
+    let recycled = 0;
+    for (let i = this.agents.length - 1; i >= 0; i--) {
+      const a = this.agents[i];
+      if (!a.alive || a.spec.isBoss) continue;
+      const dx = a.position.x - px;
+      const dz = a.position.z - pz;
+      if (dx * dx + dz * dz > maxSq) {
+        this.removeAgentAt(i);
+        recycled++;
+      }
+    }
+    return recycled;
+  }
+
   public async spawn(
     category: ZombieCategoryId,
     pos: THREE.Vector3,
     forceRecycleIfFull = false
   ): Promise<ZombieAgent | null> {
-    if (this.activeCount >= HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES) {
+    if (this.activeCount >= this.maxActiveCap) {
       if (category === 'specimen0' || forceRecycleIfFull) {
         this.freePoolSlotsForSummon(1, pos);
       } else {
@@ -238,11 +306,13 @@ export class ZombieManager {
       }
     }
 
+    const gen = this.spawnGeneration;
     const spec = ZOMBIE_SPECS[category];
     const gltf = await this.assets.loadGLTF(spec.modelUrl);
+    if (gen !== this.spawnGeneration) return null;
 
     // Re-check pool cap after async GLTF yield
-    if (this.activeCount >= HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES) {
+    if (this.activeCount >= this.maxActiveCap) {
       if (category === 'specimen0' || forceRecycleIfFull) {
         this.freePoolSlotsForSummon(1, pos);
       } else {
@@ -259,13 +329,15 @@ export class ZombieManager {
       emissive: 0x000000,
       emissiveIntensity: 0.0,
       scale: spec.scale,
-      castShadow: Boolean(spec.isBoss),
+      castShadow: this.crowdCastShadow || Boolean(spec.isBoss),
       isZombie: true,
       archetype,
-      stripTinySubmeshes: !spec.isBoss,
+      stripTinySubmeshes: this.isMobileDevice && !spec.isBoss,
       modelUrl: spec.modelUrl
     });
     this.assets.decorateZombie(rigged, spec);
+    this.markZombieNonShadowMeshes(rigged);
+    this.applyZombieShadowCasting(rigged, this.crowdCastShadow || Boolean(spec.isBoss));
     rigged.root.position.copy(pos);
     rigged.root.rotation.y = spawnYaw;
     // Immediately advance mixer by 1 frame so freshly spawned infected NEVER stand in T-pose on frame 0 or in cutscenes!
@@ -1888,7 +1960,12 @@ export class ZombieManager {
     const centerZ = (bnd.minZ + bnd.maxZ) * 0.5;
     const rad = a.actor.radius + 0.3;
 
-    if (a.position.y > 2.0) {
+    const isLargeOpenWorld = bnd.maxX - bnd.minX > 300;
+    const isElevatedCatwalk = isLargeOpenWorld
+      ? a.position.y > 2.0 && isInsideFlatDistrict(a.position.x, a.position.z)
+      : a.position.y > 2.0;
+
+    if (isElevatedCatwalk) {
       // Elevated catwalk/mezzanine spawn: keep initial prowl local (±9m) so it patrols deck cleanly or uses ramps
       for (let tries = 0; tries < 8; tries++) {
         const spanZ = tries < 4 ? 7.0 : 18.0;
@@ -1951,7 +2028,10 @@ export class ZombieManager {
     const centerX = (bnd.minX + bnd.maxX) * 0.5;
     const centerZ = (bnd.minZ + bnd.maxZ) * 0.5;
     const rad = a.actor.radius + 0.3;
-    const elevated = a.position.y > 2.0;
+    const isLargeOpenWorld = bnd.maxX - bnd.minX > 300;
+    const elevated = isLargeOpenWorld
+      ? a.position.y > 2.0 && isInsideFlatDistrict(a.position.x, a.position.z)
+      : a.position.y > 2.0;
 
     if (!elevated) {
       // Determine hub target: nearest recent acoustic stimulus within 50m -> nearest hostile faction hub within 50m -> arena center
@@ -2458,6 +2538,7 @@ export class ZombieManager {
   }
 
   public clearAll(): void {
+    this.spawnGeneration++;
     for (let i = this.agents.length - 1; i >= 0; i--) {
       this.removeAgentAt(i);
     }
@@ -2465,6 +2546,10 @@ export class ZombieManager {
 
   private removeAgentAt(idx: number): void {
     const a = this.agents[idx];
+    a.alive = false;
+    a.actor.alive = false;
+    a.deathReported = true;
+    a.rigged.mixer.stopAllAction();
     this.invalidateNavCache(a.id);
     this.factions.unregisterActor(a.actor);
     this.scene.remove(a.rigged.root);

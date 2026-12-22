@@ -10,8 +10,13 @@ import {
 } from '../config/buffs';
 import { isSurvivorUnlocked, SURVIVORS, type SurvivorId } from '../config/characters';
 import {
+  detectMobileDevice,
   getDefaultThermalPresetId,
   getThermalPreset,
+  normalizeFpsCap,
+  THERMAL_PRESET_ORDER,
+  type FpsCapOption,
+  type ThermalPreset,
   type ThermalPresetId
 } from '../config/thermalPresets';
 import { WEAPONS } from '../config/weapons';
@@ -39,7 +44,7 @@ export interface GameModeMeta {
   title: string;
   shortTitle: string;
   badge: string;
-  badgeKind: 'story' | 'roam' | 'waves' | 'blackout' | 'extract';
+  badgeKind: 'openworld' | 'story' | 'roam' | 'waves' | 'blackout' | 'extract';
   tagline: string;
   desc: string;
   accentColor: string;
@@ -47,6 +52,7 @@ export interface GameModeMeta {
 }
 
 const GAME_MODE_ORDER: readonly ActiveGameModeId[] = [
+  'open_world',
   'story_campaign',
   'endless_siege',
   'crossfire_sandbox',
@@ -55,6 +61,7 @@ const GAME_MODE_ORDER: readonly ActiveGameModeId[] = [
 ] as const;
 
 const GAME_MODE_BADGE_KIND: Record<ActiveGameModeId, GameModeMeta['badgeKind']> = {
+  open_world: 'openworld',
   story_campaign: 'story',
   endless_siege: 'waves',
   crossfire_sandbox: 'roam',
@@ -90,7 +97,7 @@ export interface DamageRadarMarker {
   kind: DamageMarkerKind;
 }
 
-export type WaypointKind = 'terminal' | 'drive' | 'gate' | 'lz' | 'boss';
+export type WaypointKind = 'terminal' | 'drive' | 'gate' | 'lz' | 'boss' | 'waypoint';
 
 export interface WorldWaypointData {
   screenX: number;
@@ -110,7 +117,7 @@ export interface CommsLogEntry {
 
 export interface CinematicOverlayState {
   active: boolean;
-  kind?: 'chapter_intro' | 'gate_transit' | 'ending_flyout';
+  kind?: 'chapter_intro' | 'gate_transit' | 'ending_flyout' | 'heli_transit';
   eyebrow: string;
   title: string;
   subtitle?: string;
@@ -183,7 +190,7 @@ export interface HUDCallbacks {
   onSkipCinematic?: () => void;
   onInteractClick?: () => void;
   onOpenHudEditor?: (open: boolean) => void;
-  onSetFpsCap?: (fps: 45 | 60) => void;
+  onSetFpsCap?: (fps: FpsCapOption) => void;
 }
 
 type DeployNavSection = 'survivor' | 'arena' | 'mode' | 'buffs' | 'modules';
@@ -244,6 +251,10 @@ interface ExtendedDirectorViewHUDFields {
   activeEndingMode?: string;
   helipadPos?: { x: number; z: number };
   arenaName?: string;
+  poisDiscovered?: number;
+  poisTotal?: number;
+  contractsDone?: number;
+  contractsTotal?: number;
 }
 
 interface ExtendedDirectorHUDFields {
@@ -264,6 +275,12 @@ const ARENA_SHORT_TITLES: Record<
   ArenaId,
   { title: string; sub: string; fullLabel: string; plainTip: string }
 > = {
+  new_meridian: {
+    title: 'NEW MERIDIAN',
+    sub: 'OPEN WORLD · 760m × 600m',
+    fullLabel: 'NEW MERIDIAN · OPEN WORLD',
+    plainTip: 'New Meridian · 760m × 600m 6-biome theater (FOB Vanguard, Timber Camp, River Valley, Ward 5, Sector 7, Sektor-9) with UH-60 Transit'
+  },
   ward5: {
     title: 'WARD 5',
     sub: 'HOSPITAL',
@@ -306,6 +323,8 @@ export class GameHUD {
   private readonly startGamepadPill: HTMLElement | null;
   private startGateParallaxMove: ((e: PointerEvent) => void) | null = null;
   private startGateParallaxLeave: (() => void) | null = null;
+  private pauseParallaxMove: ((e: PointerEvent) => void) | null = null;
+  private pauseParallaxLeave: (() => void) | null = null;
   private readonly deployMenu: HTMLElement;
   private readonly hudEl: HTMLElement;
   private readonly pauseModal: HTMLElement;
@@ -374,8 +393,12 @@ export class GameHUD {
   private readonly btnLightingToggle: HTMLElement | null;
   private readonly btnPauseLighting: HTMLElement | null;
   private readonly btnThermalQuick: HTMLElement | null;
+  private readonly btnQualityCards: Record<ThermalPresetId, HTMLElement | null>;
+  private readonly uhdGraphicsSub: HTMLElement | null;
   private readonly btnFps45: HTMLElement | null;
   private readonly btnFps60: HTMLElement | null;
+  private readonly btnFps120: HTMLElement | null;
+  private readonly btnFpsMax: HTMLElement | null;
   private readonly btnTouchAuto: HTMLElement | null;
   private readonly btnTouchOn: HTMLElement | null;
   private readonly btnTouchOff: HTMLElement | null;
@@ -388,6 +411,8 @@ export class GameHUD {
   private readonly btnCamTps: HTMLElement | null;
   private readonly btnCamFps: HTMLElement | null;
   private readonly tcCamLabel: HTMLElement | null;
+  private readonly tcQualityBtn: HTMLElement | null;
+  private readonly tcQualityLabel: HTMLElement | null;
 
   // Cached pause telemetry, sliders & comms log
   private readonly cntZombies: HTMLElement;
@@ -395,6 +420,7 @@ export class GameHUD {
   private readonly cntCrossfire: HTMLElement;
   private readonly statFps: HTMLElement;
   private readonly statDc: HTMLElement;
+  private readonly statDcBudget: HTMLElement | null;
   private readonly statBackend: HTMLElement;
   private readonly statPreset: HTMLElement;
   private readonly pauseDeviceTag: HTMLElement;
@@ -479,16 +505,18 @@ export class GameHUD {
   private readonly debriefSummary: HTMLElement;
   private readonly debriefStats: HTMLElement;
 
-  // Dynamic state (STORY CAMPAIGN is the default mode on boot!)
+  // Dynamic state (NEW MERIDIAN OPEN WORLD is the default flagship experience on boot!)
   private currentScreen: 'start' | 'deploy' | 'playing' | 'paused' = 'start';
   private currentCameraMode: CameraModeId = 'tps';
   private selectedSurvivor: SurvivorId = 'marcus';
-  private selectedArena: ArenaId = 'sector7';
-  private selectedMode: GameModeId = 'story_campaign';
+  private selectedArena: ArenaId = 'new_meridian';
+  private selectedMode: GameModeId = 'open_world';
   private gearBuffs: GearBuffSelection = loadGearBuffs();
   private nightLighting = false;
+  private readonly isMobileHud = detectMobileDevice();
   private currentPreset: ThermalPresetId = getDefaultThermalPresetId();
-  private currentFpsCap: 45 | 60 = 60;
+  private currentPresetMeta: ThermalPreset = getThermalPreset(getDefaultThermalPresetId(), detectMobileDevice());
+  private currentFpsCap: FpsCapOption = 60;
   private storyOptionsExpanded = false;
   private radioSubtitlesEnabled = false;
   private voiceEnabled = true;
@@ -496,15 +524,23 @@ export class GameHUD {
   private aimAssistLevel: AimAssistLevel = 'standard';
   private radioTimer = 0;
   private pickupToastTimer = 0;
+  private activeToastKind: 'ammo' | 'medkit' | 'supply' | 'warn' | 'tactical' = 'tactical';
+  private pendingToastText = '';
+  private pendingToastKind: 'ammo' | 'medkit' | 'supply' | 'warn' | 'tactical' = 'tactical';
+  private pendingToastDur = 2.2;
   private zoneBannerTimer = 0;
+  private zoneBannerGen = 0;
   private zoneBannerFallbackTimeout: number | null = null;
   private milestoneBannerTimer = 0;
+  private milestoneBannerGen = 0;
   private milestoneBannerFallbackTimeout: number | null = null;
+  private hudBuffsTimer = 0;
   private commsArchive: CommsLogEntry[] = [];
   private commsLogDirty = false;
   private lastInputRef: UnifiedInput | null = null;
   private lastInteractTouchMs = 0;
   private lastInteractFireMs = -9999;
+  private lastQualityTapMs = -9999;
 
   // Opening 1080p pre-rendered video & cinematic dirty caches
   private openingVideoActive = false;
@@ -648,6 +684,7 @@ export class GameHUD {
   // Pause telemetry dirty cache
   private lastFpsStr = '';
   private lastDc = -1;
+  private lastDcBudget = -1;
   private lastBackendStr = '';
   private lastPresetStr = '';
   private lastDeviceTag = '';
@@ -740,8 +777,17 @@ export class GameHUD {
     this.btnLightingToggle = document.getElementById('btn-lighting-toggle');
     this.btnPauseLighting = document.getElementById('btn-pause-lighting');
     this.btnThermalQuick = document.getElementById('btn-thermal-quick');
+    this.btnQualityCards = {
+      low: document.getElementById('btn-quality-low'),
+      medium: document.getElementById('btn-quality-medium'),
+      high: document.getElementById('btn-quality-high'),
+      ultra: document.getElementById('btn-quality-ultra')
+    };
+    this.uhdGraphicsSub = document.getElementById('uhd-graphics-sub');
     this.btnFps45 = document.getElementById('btn-fps-45');
     this.btnFps60 = document.getElementById('btn-fps-60');
+    this.btnFps120 = document.getElementById('btn-fps-120');
+    this.btnFpsMax = document.getElementById('btn-fps-max');
     this.btnTouchAuto = document.getElementById('btn-touch-auto');
     this.btnTouchOn = document.getElementById('btn-touch-on');
     this.btnTouchOff = document.getElementById('btn-touch-off');
@@ -754,12 +800,15 @@ export class GameHUD {
     this.btnCamTps = document.getElementById('btn-cam-tps');
     this.btnCamFps = document.getElementById('btn-cam-fps');
     this.tcCamLabel = document.getElementById('tc-cam-label');
+    this.tcQualityBtn = document.getElementById('tc-quality');
+    this.tcQualityLabel = document.getElementById('tc-quality-label');
 
     this.cntZombies = document.getElementById('cnt-zombies')!;
     this.cntHumans = document.getElementById('cnt-humans')!;
     this.cntCrossfire = document.getElementById('cnt-crossfire')!;
     this.statFps = document.getElementById('stat-fps')!;
     this.statDc = document.getElementById('stat-dc')!;
+    this.statDcBudget = document.getElementById('stat-dc-budget');
     this.statBackend = document.getElementById('stat-backend')!;
     this.statPreset = document.getElementById('stat-preset')!;
     this.pauseDeviceTag = document.getElementById('pause-device-tag')!;
@@ -989,6 +1038,48 @@ export class GameHUD {
     this.startGate.style.removeProperty('--py');
   }
 
+  private initPauseModalParallax(): void {
+    this.teardownPauseModalParallax();
+    if (this.currentScreen !== 'paused' || typeof window === 'undefined') return;
+    if (typeof window.matchMedia === 'function') {
+      if (
+        window.matchMedia('(pointer: coarse)').matches ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        !window.matchMedia('(hover: hover) and (pointer: fine)').matches
+      ) {
+        return;
+      }
+    }
+    this.pauseParallaxMove = (e: PointerEvent) => {
+      if (this.currentScreen !== 'paused' || e.pointerType === 'touch') return;
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 720;
+      const nx = Math.max(-1, Math.min(1, (e.clientX / vw - 0.5) * 2));
+      const ny = Math.max(-1, Math.min(1, (e.clientY / vh - 0.5) * 2));
+      this.pauseModal.style.setProperty('--px', nx.toFixed(3));
+      this.pauseModal.style.setProperty('--py', ny.toFixed(3));
+    };
+    this.pauseParallaxLeave = () => {
+      this.pauseModal.style.setProperty('--px', '0');
+      this.pauseModal.style.setProperty('--py', '0');
+    };
+    this.pauseModal.addEventListener('pointermove', this.pauseParallaxMove, { passive: true });
+    this.pauseModal.addEventListener('pointerleave', this.pauseParallaxLeave, { passive: true });
+  }
+
+  private teardownPauseModalParallax(): void {
+    if (this.pauseParallaxMove) {
+      this.pauseModal.removeEventListener('pointermove', this.pauseParallaxMove);
+      this.pauseParallaxMove = null;
+    }
+    if (this.pauseParallaxLeave) {
+      this.pauseModal.removeEventListener('pointerleave', this.pauseParallaxLeave);
+      this.pauseParallaxLeave = null;
+    }
+    this.pauseModal.style.removeProperty('--px');
+    this.pauseModal.style.removeProperty('--py');
+  }
+
   private bindStaticButtons(): void {
     const unlock = () => this.cb.onAudioUnlockStart();
     document.getElementById('btn-audio-start')?.addEventListener('click', (e) => {
@@ -1078,18 +1169,31 @@ export class GameHUD {
     this.btnPauseLighting?.addEventListener('click', () => this.cb.onToggleLighting());
 
     this.btnThermalQuick?.addEventListener('click', () => {
-      const nextFps: 45 | 60 = this.currentFpsCap <= 48 ? 60 : 45;
-      this.setFpsCapUI(nextFps);
-      this.cb.onSetFpsCap?.(nextFps);
+      const idx = THERMAL_PRESET_ORDER.indexOf(this.currentPreset);
+      const next = THERMAL_PRESET_ORDER[(idx + 1) % THERMAL_PRESET_ORDER.length];
+      this.cb.onSetThermalPreset(next);
     });
-    this.btnFps45?.addEventListener('click', () => {
-      this.setFpsCapUI(45);
-      this.cb.onSetFpsCap?.(45);
-    });
-    this.btnFps60?.addEventListener('click', () => {
-      this.setFpsCapUI(60);
-      this.cb.onSetFpsCap?.(60);
-    });
+
+    for (let i = 0; i < THERMAL_PRESET_ORDER.length; i++) {
+      const tier = THERMAL_PRESET_ORDER[i];
+      this.btnQualityCards[tier]?.addEventListener('click', () => {
+        this.cb.onSetThermalPreset(tier);
+      });
+    }
+
+    const fpsButtons: ReadonlyArray<[HTMLElement | null, FpsCapOption]> = [
+      [this.btnFps45, 45],
+      [this.btnFps60, 60],
+      [this.btnFps120, 120],
+      [this.btnFpsMax, 240]
+    ];
+    for (let i = 0; i < fpsButtons.length; i++) {
+      const [btn, fpsOpt] = fpsButtons[i];
+      btn?.addEventListener('click', () => {
+        this.setFpsCapUI(fpsOpt);
+        this.cb.onSetFpsCap?.(fpsOpt);
+      });
+    }
 
     this.btnTouchAuto?.addEventListener('click', () => this.cb.onSetTouchMode('auto'));
     this.btnTouchOn?.addEventListener('click', () => this.cb.onSetTouchMode('on'));
@@ -1141,6 +1245,25 @@ export class GameHUD {
       this.setCameraModeUI(next);
       this.cb.onSetCameraMode(next);
     });
+    const handleQualityCycle = (e: Event, isTouch: boolean) => {
+      if (this.hudEditor.isOpen) return;
+      const now = performance.now();
+      if (isTouch) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.lastQualityTapMs = now;
+      } else if (now - this.lastQualityTapMs < 420) {
+        return;
+      }
+      const idx = THERMAL_PRESET_ORDER.indexOf(this.currentPreset);
+      const next = THERMAL_PRESET_ORDER[(idx + 1) % THERMAL_PRESET_ORDER.length];
+      const nextMeta = getThermalPreset(next, this.isMobileHud);
+      this.cb.onSetThermalPreset(next);
+      this.showStatusToast(`QUALITY: ${nextMeta.shortLabel.toUpperCase()}`, 'tactical', 1.6);
+    };
+    this.tcQualityBtn?.addEventListener('touchstart', (e) => handleQualityCycle(e, true), { passive: false });
+    this.tcQualityBtn?.addEventListener('click', (e) => handleQualityCycle(e, false));
+    window.addEventListener('resize', () => this.syncQualityPillLabel());
     document.getElementById('tc-fullscreen')?.addEventListener('click', () => {
       if (this.hudEditor.isOpen) return;
       if (document.fullscreenElement) {
@@ -1971,10 +2094,13 @@ export class GameHUD {
   }
 
   /**
-   * Displays the sleek top-center Named District Location Banner for 2.8s when entering a new map area.
+   * Displays the sleek top-center Named District Location Banner for 2.5s when entering a new map area.
+   * Single-slot policy: never stacks over an active milestone banner or toast.
    */
   public showZoneBanner(name: string, subtitle?: string, accentColor?: string): void {
     if (!this.zoneBannerEl || !name.trim()) return;
+    if (this.milestoneBannerTimer > 0) return;
+    this.hidePickupToast();
     if (this.zoneBannerNameEl) this.zoneBannerNameEl.textContent = name.trim();
     if (this.zoneBannerSubEl) {
       const sub = (subtitle ?? '').trim();
@@ -1986,46 +2112,73 @@ export class GameHUD {
     }
     this.zoneBannerEl.classList.add('visible');
     this.hudEl.classList.add('has-zone-banner');
-    this.zoneBannerTimer = 2.8;
+    this.zoneBannerTimer = 2.5;
 
+    const zoneGen = ++this.zoneBannerGen;
     if (this.zoneBannerFallbackTimeout !== null) {
       window.clearTimeout(this.zoneBannerFallbackTimeout);
     }
     this.zoneBannerFallbackTimeout = window.setTimeout(() => {
-      if (this.zoneBannerTimer <= 0.05) {
-        this.zoneBannerEl?.classList.remove('visible');
-        this.hudEl.classList.remove('has-zone-banner');
+      if (this.zoneBannerGen === zoneGen) {
+        this.hideZoneBanner();
       }
       this.zoneBannerFallbackTimeout = null;
-    }, 3100);
+    }, 2800);
+  }
+
+  public hideZoneBanner(): void {
+    this.zoneBannerGen++;
+    this.zoneBannerTimer = 0;
+    if (this.zoneBannerFallbackTimeout !== null) {
+      window.clearTimeout(this.zoneBannerFallbackTimeout);
+      this.zoneBannerFallbackTimeout = null;
+    }
+    this.zoneBannerEl?.classList.remove('visible');
+    this.hudEl.classList.remove('has-zone-banner');
   }
 
   /**
-   * Displays a dramatic Halo-style upper-center translucent Checkpoint / Next-Level Milestone Banner
-   * for 3.2s (e.g. `showMilestoneBanner('NEXT LEVEL UNLOCKED', 'ENTER EAST AMBULANCE GATE → SECTOR 7', '#34d399')`).
+   * Displays a concise upper-center Checkpoint / Event Milestone Banner for 2.6s.
+   * Single-slot policy: clears any active zone banner and active toast immediately (zero stacking).
    */
   public showMilestoneBanner(eyebrow: string, title: string, accent = '#34d399'): void {
     if (!this.milestoneBannerEl || (!eyebrow.trim() && !title.trim())) return;
+    this.hideZoneBanner();
+    // Stash any currently showing toast so it plays cleanly AFTER this milestone fades instead of stacking
+    if (
+      this.pickupToastTimer > 0 &&
+      this.pickupToastEl &&
+      this.pickupToastEl.classList.contains('visible') &&
+      !this.pendingToastText
+    ) {
+      this.pendingToastText = this.pickupToastEl.textContent ?? '';
+      this.pendingToastKind = this.activeToastKind;
+      this.pendingToastDur = Math.min(2.4, Math.max(1.2, this.pickupToastTimer));
+    }
+    this.pickupToastTimer = 0;
+    this.pickupToastEl?.classList.remove('visible');
+
     if (this.milestoneEyebrowEl) this.milestoneEyebrowEl.textContent = eyebrow.trim();
     if (this.milestoneTitleEl) this.milestoneTitleEl.textContent = title.trim();
     this.milestoneBannerEl.style.setProperty('--ms-accent', accent || '#34d399');
     this.milestoneBannerEl.classList.add('visible');
     this.hudEl.classList.add('has-milestone-banner');
-    this.milestoneBannerTimer = 3.2;
+    this.milestoneBannerTimer = 2.6;
 
+    const milestoneGen = ++this.milestoneBannerGen;
     if (this.milestoneBannerFallbackTimeout !== null) {
       window.clearTimeout(this.milestoneBannerFallbackTimeout);
     }
     this.milestoneBannerFallbackTimeout = window.setTimeout(() => {
-      if (this.milestoneBannerTimer <= 0.05) {
-        this.milestoneBannerEl?.classList.remove('visible');
-        this.hudEl.classList.remove('has-milestone-banner');
+      if (this.milestoneBannerGen === milestoneGen) {
+        this.hideMilestoneBanner();
       }
       this.milestoneBannerFallbackTimeout = null;
-    }, 3500);
+    }, 2900);
   }
 
   public hideMilestoneBanner(): void {
+    this.milestoneBannerGen++;
     this.milestoneBannerTimer = 0;
     if (this.milestoneBannerFallbackTimeout !== null) {
       window.clearTimeout(this.milestoneBannerFallbackTimeout);
@@ -2117,18 +2270,40 @@ export class GameHUD {
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;
     const touchActive = document.body.classList.contains('touch-active');
-    const wpHalfW = touchActive ? 78 : 102;
+    const isCompactPhone = touchActive && vw <= 740;
+    const wpHalfW = touchActive ? (isCompactPhone ? 46 : 78) : 102;
     const minX = touchActive
-      ? Math.max(Math.min(vw * 0.25, 186) + wpHalfW, 250)
+      ? Math.max(Math.round(vw * 0.2) + (isCompactPhone ? 78 : wpHalfW), 232)
       : wpHalfW + 14;
-    const maxX = Math.max(
-      minX + 16,
-      vw - (touchActive ? Math.max(vw * 0.34, 286) : wpHalfW + 14)
-    );
-    const minY = touchActive ? 78 : 72;
-    const maxY = Math.max(minY + 16, vh - (touchActive ? 206 : 162));
-    const cx = Math.max(minX, Math.min(maxX, vw * 0.5));
-    const cy = Math.max(minY, Math.min(maxY, vh * 0.5));
+    const rightMargin = touchActive
+      ? isCompactPhone
+        ? Math.round(vw * 0.37)
+        : Math.max(Math.round(vw * 0.34), 286)
+      : wpHalfW + 14;
+    const maxX = Math.max(minX + 48, vw - rightMargin);
+    const hasZoneBanner = this.hudEl.classList.contains('has-zone-banner');
+    const hasMilestoneBanner = this.hudEl.classList.contains('has-milestone-banner');
+    const hasPickupToast = this.pickupToastTimer > 0;
+    const minY = touchActive
+      ? hasMilestoneBanner
+        ? isCompactPhone
+          ? 126
+          : 108
+        : hasZoneBanner
+          ? isCompactPhone
+            ? 114
+            : 100
+          : hasPickupToast
+            ? isCompactPhone
+              ? 118
+              : 96
+            : 82
+      : hasMilestoneBanner || hasZoneBanner
+        ? 92
+        : 72;
+    const maxY = Math.max(minY + 48, vh - (touchActive ? 154 : 162));
+    const cx = (minX + maxX) * 0.5;
+    const cy = (minY + maxY) * 0.5;
 
     let vx = sx - cx;
     let vy = sy - cy;
@@ -2151,6 +2326,22 @@ export class GameHUD {
       const t = Math.max(0, Math.min(tx, ty));
       finalX = Math.max(minX, Math.min(maxX, cx + vx * t));
       finalY = Math.max(minY, Math.min(maxY, cy + vy * t));
+    }
+
+    // Compact 667x375 top-right #hud-core-bar clearance guard (never collide with vitals/weapon card)
+    if (isCompactPhone && finalX + wpHalfW > 449 && finalY - 26 < 124) {
+      finalY = Math.min(maxY, Math.max(finalY, 150));
+    }
+
+    // Desktop top-left circular #minimap-wrap clearance guard (keep waypoint & upward chevron clear below minimap)
+    if (!touchActive) {
+      const isCompact = vw <= 740 && vh <= 440;
+      const isNarrow = vw <= 960 || vh <= 500;
+      const minimapRight = isCompact ? 76 : isNarrow ? 86 : 132;
+      const minimapBottom = isCompact ? 75 : isNarrow ? 84 : 130;
+      if (finalX - wpHalfW < minimapRight + 10 && finalY - 42 < minimapBottom + 8) {
+        finalY = Math.min(maxY, Math.max(finalY, minimapBottom + 50));
+      }
     }
 
     const px = Math.round(finalX);
@@ -2418,6 +2609,11 @@ export class GameHUD {
     this.deployMenu.classList.toggle('visible', screen === 'deploy');
     this.hudEl.classList.toggle('visible', screen === 'playing' || screen === 'paused');
     this.pauseModal.classList.toggle('visible', screen === 'paused');
+    if (screen === 'paused') {
+      this.initPauseModalParallax();
+    } else {
+      this.teardownPauseModalParallax();
+    }
     if (screen === 'deploy') {
       this.refreshSurvivorUnlockUI();
     }
@@ -2428,6 +2624,10 @@ export class GameHUD {
       this.setScopeVignette(0);
       this.setLowAmmoHintVisible(false);
       this.hidePickupToast();
+      this.hideZoneBanner();
+      this.pendingToastText = '';
+      this.hudBuffsTimer = 0;
+      this.hudBuffs?.classList.add('auto-hidden');
       if (this.lastMedalVisible) {
         this.lastMedalVisible = false;
         this.hudMedalPop?.classList.remove('visible');
@@ -2445,32 +2645,139 @@ export class GameHUD {
       // Force telemetry refresh on opening pause
       this.lastFpsStr = '';
       this.lastDc = -1;
+      this.lastDcBudget = -1;
       this.lastCntZ = -1;
       this.lastCntH = -1;
       this.lastCnt3w = -1;
     }
   }
 
-  public setPresetUI(preset: ThermalPresetId | string): void {
-    const presetMeta = getThermalPreset(preset);
+  private syncQualityPillLabel(): void {
+    if (!this.tcQualityLabel) return;
+    const compact = typeof window !== 'undefined' && window.innerWidth <= 960;
+    const id = this.currentPreset;
+    if (compact) {
+      this.tcQualityLabel.textContent =
+        id === 'low' ? 'LOW' : id === 'medium' ? 'MED' : id === 'high' ? 'HI' : 'ULT';
+    } else {
+      this.tcQualityLabel.textContent = this.currentPresetMeta.shortLabel;
+    }
+  }
+
+  private syncThermalQuickButton(): void {
+    if (!this.btnThermalQuick) return;
+    const fpsLabel = this.currentFpsCap >= 240 ? 'MAX' : `${this.currentFpsCap} FPS`;
+    this.btnThermalQuick.textContent = `${this.currentPresetMeta.shortLabel} · ${fpsLabel}`;
+    this.btnThermalQuick.classList.toggle('active', this.currentPreset === 'ultra' || this.currentPreset === 'high');
+    this.btnThermalQuick.title = `Graphics: ${this.currentPresetMeta.label} (${fpsLabel}) — click to cycle Low / Medium / High / Ultra`;
+  }
+
+  public setPresetUI(preset: ThermalPresetId | string, resolved?: ThermalPreset): void {
+    const presetMeta = resolved ?? getThermalPreset(preset, this.isMobileHud);
     this.currentPreset = presetMeta.id;
-    const presetStr = `UHD ${presetMeta.maxDpr.toFixed(2)}×`;
+    this.currentPresetMeta = presetMeta;
+
+    for (let i = 0; i < THERMAL_PRESET_ORDER.length; i++) {
+      const tid = THERMAL_PRESET_ORDER[i];
+      const btn = this.btnQualityCards[tid];
+      if (!btn) continue;
+      const active = tid === presetMeta.id;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-checked', active ? 'true' : 'false');
+    }
+
+    if (this.uhdGraphicsSub) {
+      const shdw = presetMeta.staticShadowCache
+        ? `${presetMeta.shadowMapSize}px Cached`
+        : `${presetMeta.shadowMapSize}px PCF`;
+      const bloom = presetMeta.postFxEnabled ? 'HDR Bloom' : 'No Bloom';
+      const coat = presetMeta.wetClearcoatScale > 0 ? 'Wet Coat' : 'Wet PBR';
+      this.uhdGraphicsSub.textContent = `${presetMeta.maxDpr.toFixed(2)}× DPR · ${presetMeta.hdriTier.toUpperCase()} IBL · ${shdw} · ${bloom} · ${coat}`;
+    }
+
+    if (this.tcQualityBtn) {
+      this.tcQualityBtn.classList.remove('tier-low', 'tier-medium', 'tier-high', 'tier-ultra');
+      this.tcQualityBtn.classList.add(`tier-${presetMeta.id}`);
+      this.tcQualityBtn.title = `Graphics Quality: ${presetMeta.label} (Click to cycle Low / Medium / High / Ultra)`;
+    }
+    this.syncQualityPillLabel();
+
+    const presetStr = `${presetMeta.shortLabel} ${presetMeta.maxDpr.toFixed(2)}×`;
     this.lastPresetStr = presetStr;
     this.statPreset.textContent = presetStr;
-    this.setFpsCapUI(this.currentFpsCap);
+
+    const dcBudget = this.isMobileHud ? 100 : presetMeta.maxDrawCallsBudget;
+    this.lastDcBudget = dcBudget;
+    if (this.statDcBudget) {
+      this.statDcBudget.textContent = `/${dcBudget}`;
+    }
+
+    this.syncThermalQuickButton();
   }
 
   public setFpsCapUI(fps: number): void {
-    const is45 = fps <= 48;
-    this.currentFpsCap = is45 ? 45 : 60;
-    this.btnFps45?.classList.toggle('active', is45);
-    this.btnFps60?.classList.toggle('active', !is45);
-    if (this.btnThermalQuick) {
-      this.btnThermalQuick.textContent = is45 ? 'UHD · 45 FPS' : 'UHD · 60 FPS';
-      this.btnThermalQuick.classList.toggle('active', is45);
-      this.btnThermalQuick.title = is45
-        ? 'UHD Graphics (45 FPS cap) — click to switch to 60 FPS'
-        : 'UHD Graphics (60 FPS cap) — click to switch to 45 FPS';
+    const normalized = normalizeFpsCap(fps, this.isMobileHud);
+    this.currentFpsCap = normalized;
+    this.btnFps45?.classList.toggle('active', normalized === 45);
+    this.btnFps60?.classList.toggle('active', normalized === 60);
+    this.btnFps120?.classList.toggle('active', normalized === 120);
+    this.btnFpsMax?.classList.toggle('active', normalized >= 240);
+    this.syncThermalQuickButton();
+  }
+
+  public syncPauseTelemetry(
+    stats: RendererStats,
+    zombieCount: number,
+    humanCount: number,
+    crossfireKills: number,
+    activeDevice: InputDeviceKind
+  ): void {
+    if (zombieCount !== this.lastCntZ) {
+      this.lastCntZ = zombieCount;
+      this.cntZombies.textContent = String(zombieCount);
+    }
+    if (humanCount !== this.lastCntH) {
+      this.lastCntH = humanCount;
+      this.cntHumans.textContent = String(humanCount);
+    }
+    if (crossfireKills !== this.lastCnt3w) {
+      this.lastCnt3w = crossfireKills;
+      this.cntCrossfire.textContent = String(crossfireKills);
+    }
+    const fpsStr = `${stats.fps} (${stats.workTimeMs.toFixed(1)}ms)`;
+    if (fpsStr !== this.lastFpsStr) {
+      this.lastFpsStr = fpsStr;
+      this.statFps.textContent = fpsStr;
+    }
+    const dcBudget = stats.isMobileDevice
+      ? 100
+      : stats.maxDrawCallsBudget || this.currentPresetMeta.maxDrawCallsBudget || 100;
+    if (dcBudget !== this.lastDcBudget) {
+      this.lastDcBudget = dcBudget;
+      if (this.statDcBudget) {
+        this.statDcBudget.textContent = `/${dcBudget}`;
+      }
+      this.lastDc = -1;
+    }
+    if (stats.drawCalls !== this.lastDc) {
+      this.lastDc = stats.drawCalls;
+      this.statDc.textContent = String(stats.drawCalls);
+      this.statDc.className = stats.drawCalls <= dcBudget ? 'ok' : 'warn';
+    }
+    const backendStr = stats.backend.startsWith('WebGPU') ? 'WebGPU' : 'WebGL2';
+    if (backendStr !== this.lastBackendStr) {
+      this.lastBackendStr = backendStr;
+      this.statBackend.textContent = backendStr;
+    }
+    const presetStr = `${this.currentPresetMeta.shortLabel} ${stats.effectiveDpr.toFixed(2)}×`;
+    if (presetStr !== this.lastPresetStr) {
+      this.lastPresetStr = presetStr;
+      this.statPreset.textContent = presetStr;
+    }
+    const devTag = activeDevice.toUpperCase();
+    if (devTag !== this.lastDeviceTag) {
+      this.lastDeviceTag = devTag;
+      this.pauseDeviceTag.textContent = devTag;
     }
   }
 
@@ -2589,9 +2896,17 @@ export class GameHUD {
     if (!this.pickupToastEl) return;
     const trimmed = text.trim();
     if (!trimmed) return;
+    const clampedDur = Math.min(2.6, Math.max(0.6, durationSec));
+    if (this.milestoneBannerTimer > 0 || this.zoneBannerTimer > 0) {
+      this.pendingToastText = trimmed;
+      this.pendingToastKind = kind;
+      this.pendingToastDur = clampedDur;
+      return;
+    }
     this.pickupToastEl.textContent = trimmed;
     this.pickupToastEl.className = `pickup-toast kind-${kind} visible`;
-    this.pickupToastTimer = Math.max(0.6, durationSec);
+    this.activeToastKind = kind;
+    this.pickupToastTimer = clampedDur;
   }
 
   public showStatusToast(
@@ -3030,17 +3345,32 @@ export class GameHUD {
     if (this.zoneBannerTimer > 0) {
       this.zoneBannerTimer -= dt;
       if (this.zoneBannerTimer <= 0) {
-        this.zoneBannerTimer = 0;
-        this.zoneBannerEl?.classList.remove('visible');
-        this.hudEl.classList.remove('has-zone-banner');
+        this.hideZoneBanner();
       }
     }
     if (this.milestoneBannerTimer > 0) {
       this.milestoneBannerTimer -= dt;
       if (this.milestoneBannerTimer <= 0) {
-        this.milestoneBannerTimer = 0;
-        this.milestoneBannerEl?.classList.remove('visible');
-        this.hudEl.classList.remove('has-milestone-banner');
+        this.hideMilestoneBanner();
+      }
+    }
+    if (
+      this.pendingToastText &&
+      this.milestoneBannerTimer <= 0 &&
+      this.zoneBannerTimer <= 0 &&
+      this.pickupToastTimer <= 0
+    ) {
+      const nextText = this.pendingToastText;
+      const nextKind = this.pendingToastKind;
+      const nextDur = this.pendingToastDur;
+      this.pendingToastText = '';
+      this.showPickupToast(nextText, nextKind, nextDur);
+    }
+    if (this.hudBuffsTimer > 0) {
+      this.hudBuffsTimer -= dt;
+      if (this.hudBuffsTimer <= 0) {
+        this.hudBuffsTimer = 0;
+        this.hudBuffs?.classList.add('auto-hidden');
       }
     }
 
@@ -3058,6 +3388,8 @@ export class GameHUD {
         ? `UPLINK ${Math.ceil(uplinkTimer)}s`
         : v.extractionActive
         ? `EVAC ${Math.ceil(v.extractionTimer)}s`
+        : v.mode === 'open_world'
+        ? `CONTRACTS ${v.contractsDone ?? 0}/${v.contractsTotal ?? 4} · POIs ${v.poisDiscovered ?? 1}/${v.poisTotal ?? 7}`
         : v.mode === 'endless_siege'
         ? `WAVE ${v.wave}`
         : v.mode === 'crossfire_sandbox'
@@ -3191,6 +3523,7 @@ export class GameHUD {
       lzPos &&
         (v.extractionActive ||
           uplinkActive ||
+          (modeStr === 'open_world' && (v.contractsDone ?? 0) >= 2) ||
           ((modeStr === 'scavenge_extraction' || modeStr === 'story_escape' || modeStr === 'story_campaign') &&
             v.bioDrivesTotal > 0 &&
             v.bioDrivesCollected >= v.bioDrivesTotal))
@@ -3261,44 +3594,11 @@ export class GameHUD {
     if (stats.presetId !== this.currentPreset) {
       this.setPresetUI(stats.presetId);
     }
+    if (stats.fpsCap !== this.currentFpsCap) {
+      this.setFpsCapUI(stats.fpsCap);
+    }
     if (this.currentScreen === 'paused') {
-      if (zombies.activeCount !== this.lastCntZ) {
-        this.lastCntZ = zombies.activeCount;
-        this.cntZombies.textContent = String(zombies.activeCount);
-      }
-      if (humans.activeCount !== this.lastCntH) {
-        this.lastCntH = humans.activeCount;
-        this.cntHumans.textContent = String(humans.activeCount);
-      }
-      if (factions.crossfireKills !== this.lastCnt3w) {
-        this.lastCnt3w = factions.crossfireKills;
-        this.cntCrossfire.textContent = String(factions.crossfireKills);
-      }
-      const fpsStr = `${stats.fps} (${stats.workTimeMs.toFixed(1)}ms)`;
-      if (fpsStr !== this.lastFpsStr) {
-        this.lastFpsStr = fpsStr;
-        this.statFps.textContent = fpsStr;
-      }
-      if (stats.drawCalls !== this.lastDc) {
-        this.lastDc = stats.drawCalls;
-        this.statDc.textContent = String(stats.drawCalls);
-        this.statDc.className = stats.drawCalls <= 100 ? 'ok' : 'warn';
-      }
-      const backendStr = stats.backend.startsWith('WebGPU') ? 'WebGPU' : 'WebGL2';
-      if (backendStr !== this.lastBackendStr) {
-        this.lastBackendStr = backendStr;
-        this.statBackend.textContent = backendStr;
-      }
-      const presetStr = `UHD ${stats.effectiveDpr}×`;
-      if (presetStr !== this.lastPresetStr) {
-        this.lastPresetStr = presetStr;
-        this.statPreset.textContent = presetStr;
-      }
-      const devTag = input.activeDevice.toUpperCase();
-      if (devTag !== this.lastDeviceTag) {
-        this.lastDeviceTag = devTag;
-        this.pauseDeviceTag.textContent = devTag;
-      }
+      this.syncPauseTelemetry(stats, zombies.activeCount, humans.activeCount, factions.crossfireKills, input.activeDevice);
     }
 
     if (input.activeDevice !== this.lastControlsDevice) {
@@ -3310,12 +3610,14 @@ export class GameHUD {
       const stowKey = isTouch ? 'STOW' : isKbm ? 'H' : 'D↓';
       const fragKey = isTouch ? 'FRAG' : isKbm ? 'G' : isPs ? 'L1' : 'LB';
       const smokeKey = isTouch ? 'SMOKE' : isKbm ? 'B' : 'D→';
+      const mapKey = isTouch ? 'MAP' : isKbm ? 'M' : 'VIEW';
       const extraStance = isKbm
         ? '<span><kbd>Z</kbd> Prone</span><span><kbd>Alt/X</kbd> Roll</span><span><kbd>Hold F</kbd> Smash</span>'
         : isTouch
         ? '<span><kbd>Hold CROUCH</kbd> Prone</span><span><kbd>2×CROUCH</kbd> Roll</span><span><kbd>Hold KNIFE</kbd> Smash</span>'
         : '<span><kbd>Hold B</kbd> Prone</span><span><kbd>2×B</kbd> Roll</span><span><kbd>Hold RB</kbd> Smash</span>';
       this.hudControlsBar.innerHTML =
+        `<span><kbd>${mapKey}</kbd> World Map</span>` +
         `<span><kbd>${p.fire}</kbd> Fire</span>` +
         `<span><kbd>${p.ads}</kbd> Scope</span>` +
         `<span><kbd>${p.interact}</kbd> Interact</span>` +
@@ -3440,10 +3742,6 @@ export class GameHUD {
       const pulseOn = player.tacticalPulseTimer > 0;
       const catalystOn = (pExt.catalystTriageTimer ?? 0) > 0;
       const nvgOn = Boolean(player.nvgActive || pExt.elenaNvgActive);
-      const extMagOn = Boolean(player.gearBuffs?.ext_mag);
-      const scopeOn = Boolean(player.gearBuffs?.tac_scope);
-      const armorStockOn = Boolean(player.gearBuffs?.armor_stock);
-      const tacGripOn = Boolean(player.gearBuffs?.tac_grip);
       const ocRaw = Math.max(v.overclockLevel ?? 0, player.weaponOverclockLevel ?? 0);
       const ocLevel = ocRaw >= 2 ? 2 : ocRaw >= 1 ? 1 : 0;
 
@@ -3471,10 +3769,6 @@ export class GameHUD {
         (biochemOn ? 4 : 0) |
         (pulseOn ? 8 : 0) |
         (nvgOn ? 16 : 0) |
-        (extMagOn ? 32 : 0) |
-        (scopeOn ? 64 : 0) |
-        (armorStockOn ? 128 : 0) |
-        (tacGripOn ? 256 : 0) |
         ((ocLevel & 3) << 9) |
         (catalystOn ? 2048 : 0);
 
@@ -3502,11 +3796,14 @@ export class GameHUD {
         if (catalystOn) html += '<span class="buff-pill buff-catalyst">CATALYST TRIAGE</span>';
         if (pulseOn) html += '<span class="buff-pill buff-pulse">TACTICAL PULSE</span>';
         if (nvgOn) html += '<span class="buff-pill buff-nvg">NVG VISOR</span>';
-        if (extMagOn) html += '<span class="buff-pill buff-gear buff-gear-mag">EXT MAG</span>';
-        if (scopeOn) html += '<span class="buff-pill buff-gear buff-gear-scope">SCOPE</span>';
-        if (armorStockOn) html += '<span class="buff-pill buff-gear buff-gear-armor">ARMOR+</span>';
-        if (tacGripOn) html += '<span class="buff-pill buff-gear buff-gear-grip">GRIP</span>';
         this.hudBuffs.innerHTML = html;
+        if (html) {
+          this.hudBuffsTimer = puSecInt > 0 ? Math.min(3.0, puSecInt) : 2.6;
+          this.hudBuffs.classList.remove('auto-hidden');
+        } else {
+          this.hudBuffsTimer = 0;
+          this.hudBuffs.classList.add('auto-hidden');
+        }
       }
     }
 
@@ -3839,94 +4136,15 @@ export class GameHUD {
     }
   }
 
-  private updateBossBars(bosses: CombatActor[]): void {
-    if (!this.bossBarsWrap || this.bossSlots.length === 0) return;
-
-    const count = Math.min(this.bossSlots.length, bosses.length);
-    const hasAny = count > 0;
-    if (hasAny !== this.lastBossContainerVisible) {
-      this.lastBossContainerVisible = hasAny;
-      this.bossBarsWrap.style.display = hasAny ? 'flex' : 'none';
+  private updateBossBars(_bosses: CombatActor[]): void {
+    // Boss health bars intentionally hidden in gameplay for a clean modern survival-shooter HUD.
+    if (this.bossBarsWrap && this.lastBossContainerVisible) {
+      this.lastBossContainerVisible = false;
+      this.bossBarsWrap.style.display = 'none';
     }
-    if (count !== this.lastBossCount) {
-      this.lastBossCount = count;
-      this.hudEl.classList.toggle('has-boss-1', count === 1);
-      this.hudEl.classList.toggle('has-boss-2', count >= 2);
-    }
-    if (!hasAny) return;
-
-    for (let i = 0; i < this.bossSlots.length; i++) {
-      const slot = this.bossSlots[i];
-      if (i >= count) {
-        if (slot.visible) {
-          slot.visible = false;
-          slot.card.style.display = 'none';
-        }
-        continue;
-      }
-
-      const b = bosses[i];
-      if (!slot.visible) {
-        slot.visible = true;
-        slot.card.style.display = 'block';
-      }
-
-      const isWarden = b.faction === 'PURGE_CORPS';
-      if (isWarden !== slot.lastWarden) {
-        slot.lastWarden = isWarden;
-        slot.card.classList.toggle('warden', isWarden);
-        slot.fill.classList.toggle('warden', isWarden);
-      }
-
-      const displayName = isWarden
-        ? 'COMMANDER VANCE — THE WARDEN'
-        : b.name.toUpperCase().includes('SPECIMEN')
-        ? 'SPECIMEN-0'
-        : b.name.toUpperCase();
-      if (displayName !== slot.lastName) {
-        slot.lastName = displayName;
-        slot.name.textContent = displayName;
-      }
-
-      const statusUpper = (b.bossStatusLabel ?? '').toUpperCase();
-      const ventsExposed =
-        isWarden &&
-        (statusUpper.includes('VENT') ||
-          statusUpper.includes('OVERHEAT') ||
-          (b.weakspotMultiplier !== undefined && b.weakspotMultiplier >= 2.0));
-      const isPhase2 = !isWarden && (b.bossPhase === 2 || statusUpper.includes('PHASE'));
-
-      let badgeText = '';
-      let badgeCls = 'boss-badge';
-      if (ventsExposed) {
-        badgeText = 'VENTS EXPOSED';
-        badgeCls = 'boss-badge vents';
-      } else if (isPhase2) {
-        badgeText = 'PHASE II — APEX';
-        badgeCls = 'boss-badge phase2';
-      } else if (statusUpper.length > 0) {
-        badgeText = statusUpper;
-        badgeCls = 'boss-badge status';
-      }
-
-      if (badgeText !== slot.lastBadge || badgeCls !== slot.lastBadgeClass) {
-        slot.lastBadge = badgeText;
-        slot.lastBadgeClass = badgeCls;
-        slot.badge.textContent = badgeText;
-        slot.badge.className = badgeCls;
-        slot.badge.style.display = badgeText ? 'inline-block' : 'none';
-      }
-
-      const pct = Math.round(Math.max(0, Math.min(100, (b.hp / Math.max(1, b.maxHp)) * 100)));
-      if (pct !== slot.lastPct) {
-        slot.lastPct = pct;
-        slot.fill.style.width = `${pct}%`;
-      }
-      const hpTxt = `${pct}%`;
-      if (hpTxt !== slot.lastHpTxt) {
-        slot.lastHpTxt = hpTxt;
-        slot.hpTxt.textContent = hpTxt;
-      }
+    if (this.lastBossCount !== 0) {
+      this.lastBossCount = 0;
+      this.hudEl.classList.remove('has-boss-1', 'has-boss-2');
     }
   }
 

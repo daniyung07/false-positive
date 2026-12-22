@@ -22,6 +22,7 @@ import { Spring3D } from '../animation/SecondarySpringSolver';
 import { getReloadCheckpoints, type ReloadCheckpointFractions } from '../animation/WeaponGripSolver';
 import type { AudioManager, FootstepSurface } from '../engine/AudioManager';
 import type { VFXPool } from '../engine/ObjectPool';
+import { isInsideFlatDistrict, isOnBridgeDeck, THEATER_LZS } from '../world/TerrainHeightfield';
 import type {
   CoverProbeResult,
   PhysicsWorld,
@@ -214,6 +215,7 @@ export class PlayerController {
 
   private activeWeaponWorldModel: THREE.Group | null = null;
   private injectorWorldModel: THREE.Group | null = null;
+  private weaponCastShadow = false;
   private activeWeaponFpsRig: FpsWeaponRig | null = null;
   private loadSurvivorGen = 0;
   public freeLookActive = false;
@@ -1447,7 +1449,7 @@ export class PlayerController {
     if (spawnPos) {
       this.position.copy(spawnPos);
       if (this.activeArena) {
-        this.position.y = Math.max(spawnPos.y, this.activeArena.getGroundHeight(spawnPos.x, spawnPos.z));
+        this.position.y = this.activeArena.getGroundHeight(spawnPos.x, spawnPos.z);
       }
       if (this.rigged) {
         this.rigged.root.position.copy(this.position);
@@ -1534,6 +1536,26 @@ export class PlayerController {
     }
   }
 
+  /**
+   * Toggles shadow casting on attached TPP weapon/injector meshes (defaults to false since the player body already casts the full silhouette shadow).
+   */
+  public setWeaponShadowCasting(enabled: boolean): void {
+    this.weaponCastShadow = Boolean(enabled);
+    this.applyWeaponShadowCasting(this.activeWeaponWorldModel);
+    this.applyWeaponShadowCasting(this.injectorWorldModel);
+  }
+
+  private applyWeaponShadowCasting(obj: THREE.Object3D | null): void {
+    if (!obj) return;
+    obj.traverse((child) => {
+      if (!(child as THREE.Mesh).isMesh) return;
+      if (child.userData.origWeaponCastShadow === undefined) {
+        child.userData.origWeaponCastShadow = child.castShadow;
+      }
+      child.castShadow = this.weaponCastShadow && Boolean(child.userData.origWeaponCastShadow);
+    });
+  }
+
   private equipWeaponMeshes(weaponId: WeaponId): void {
     if (this.activeWeaponWorldModel && this.activeWeaponWorldModel.parent) {
       this.activeWeaponWorldModel.parent.remove(this.activeWeaponWorldModel);
@@ -1542,10 +1564,12 @@ export class PlayerController {
     const prevFpsRig = this.activeWeaponFpsRig;
 
     this.activeWeaponWorldModel = this.assets.buildWeaponModel(weaponId);
+    this.applyWeaponShadowCasting(this.activeWeaponWorldModel);
     if (this.rigged?.weaponSocket) {
       this.rigged.weaponSocket.add(this.activeWeaponWorldModel);
       if (!this.injectorWorldModel) {
         this.injectorWorldModel = this.assets.buildWeaponModel('trauma_injector');
+        this.applyWeaponShadowCasting(this.injectorWorldModel);
         this.injectorWorldModel.visible = false;
       }
       if (this.injectorWorldModel.parent !== this.rigged.weaponSocket) {
@@ -2711,7 +2735,7 @@ export class PlayerController {
       rawGroundY - preMoveY > MAX_STEP_UP
         ? preGroundY <= preMoveY + MAX_STEP_UP
           ? preGroundY
-          : Math.min(preMoveY, 0)
+          : preMoveY
         : rawGroundY;
     const vaultFloorY = this._vaultInfo.vaulting ? Math.max(groundY, this._vaultInfo.vaultHeight) : groundY;
 
@@ -3628,6 +3652,24 @@ export class PlayerController {
   }
 
   private resolveFootstepSurface(arena?: ArenaData): FootstepSurface {
+    if (arena?.id === 'new_meridian') {
+      const x = this.position.x;
+      const z = this.position.z;
+      if (isOnBridgeDeck(x, z)) return 'metal';
+      if (isInsideFlatDistrict(x, z)) {
+        if (x < -120 && Math.abs(z) < 55) return 'tile';
+        if (x > 118 && this.position.y > 0.7) return 'metal';
+        if (Math.abs(x) < 48 && Math.abs(z) < 18) return 'gravel';
+        return 'asphalt';
+      }
+      for (let i = 0; i < 3; i++) {
+        const lz = THEATER_LZS[i];
+        const dx = x - lz.x;
+        const dz = z - lz.z;
+        if (dx * dx + dz * dz < 100) return 'asphalt';
+      }
+      return 'gravel';
+    }
     if (arena?.id === 'ward5') return 'tile';
     if (arena?.id === 'sektor9') {
       return this.position.y > 0.7 ? 'metal' : 'asphalt';
@@ -4329,8 +4371,8 @@ export class PlayerController {
       const showWorldFlash = p === 0 && wSpec.muzzleFlash && this.cameraCtrl.mode !== 'fps';
       this.vfx.spawnTracer(this._muzzlePos, this._endPoint, wSpec.tracerColor, showWorldFlash);
       if (p === 0 && wSpec.muzzleFlash && this.cameraCtrl.mode === 'fps') {
-        // Fixed stuck FPS muzzle light: always trigger with guaranteed decay duration!
-        this.vfx.triggerMuzzleLight(this._muzzlePos, 0xffbc58, 8.5, 0.05);
+        // Fixed stuck FPS muzzle light: always trigger with guaranteed decay duration (restrained realistic intensity)!
+        this.vfx.triggerMuzzleLight(this._muzzlePos, 0xffb352, 4.6, 0.045);
       }
 
       const falloffMult = computeFalloffMultiplier(wSpec, bestDist);

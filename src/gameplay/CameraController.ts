@@ -119,6 +119,14 @@ export class CameraController {
     this.perspCamera.add(this.fpsViewmodelAnchor);
   }
 
+  /** Adjusts the perspective camera far clip plane cleanly (e.g. 660m for Open World vs 320m for compact arenas). */
+  public setFarPlane(farM: number): void {
+    const clamped = Math.max(240, farM);
+    if (Math.abs(this.perspCamera.far - clamped) < 1e-2) return;
+    this.perspCamera.far = clamped;
+    this.perspCamera.updateProjectionMatrix();
+  }
+
   /** Smoothed camera yaw. Assigning directly snaps both yaw and targetYaw (for deploy/teleport/reset). */
   public get yaw(): number {
     return this._yaw;

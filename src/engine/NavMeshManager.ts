@@ -8,7 +8,7 @@ import {
   type DefaultQueryFilter,
   type NavMesh
 } from 'navcat';
-import { generateSoloNavMesh } from 'navcat/blocks';
+import { generateSoloNavMesh, generateTiledNavMesh } from 'navcat/blocks';
 import { getPositionsAndIndices } from 'navcat/three';
 import type { NavOffMeshLink } from '../world/ArenaTypes';
 
@@ -51,7 +51,7 @@ export class NavMeshManager {
   public offMeshLinkCount = 0;
   public buildTimeMs = 0;
 
-  private readonly _halfExtents: [number, number, number] = [3.5, 2.2, 3.5];
+  private readonly _halfExtents: [number, number, number] = [3.5, 4.5, 3.5];
   private readonly _walkOnlyFilter: DefaultQueryFilter;
   private readonly _vaultCapableFilter: DefaultQueryFilter;
   private readonly _pathCache = new Map<string | number, CachedWaypointEntry>();
@@ -77,34 +77,74 @@ export class NavMeshManager {
     const t0 = performance.now();
     try {
       const [positions, indices] = getPositionsAndIndices(walkableAndObstacleMeshes);
-      const cellSize = 0.65;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      for (let i = 0; i < positions.length; i += 3) {
+        const px = positions[i];
+        const pz = positions[i + 2];
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (pz < minZ) minZ = pz;
+        if (pz > maxZ) maxZ = pz;
+      }
+      const horizSpan = Math.max(maxX - minX, maxZ - minZ);
+      const isLargeOpenWorld = Number.isFinite(horizSpan) && horizSpan > 210;
+
+      const cellSize = horizSpan > 520 ? 1.2 : isLargeOpenWorld ? 0.9 : 0.65;
       const cellHeight = 0.3;
       const walkableRadiusWorld = 0.55;
       const walkableClimbWorld = 0.55;
       const walkableHeightWorld = 2.0;
 
-      const result = generateSoloNavMesh(
-        { positions, indices },
-        {
-          cellSize,
-          cellHeight,
-          walkableRadiusWorld,
-          walkableRadiusVoxels: Math.ceil(walkableRadiusWorld / cellSize),
-          walkableClimbWorld,
-          walkableClimbVoxels: Math.ceil(walkableClimbWorld / cellHeight),
-          walkableHeightWorld,
-          walkableHeightVoxels: Math.ceil(walkableHeightWorld / cellHeight),
-          walkableSlopeAngleDegrees: 42,
-          borderSize: 0,
-          minRegionArea: 8,
-          mergeRegionArea: 20,
-          maxSimplificationError: 1.3,
-          maxEdgeLength: 14,
-          maxVerticesPerPoly: 6,
-          detailSampleDistance: 6,
-          detailSampleMaxError: 1
-        }
-      );
+      const result = isLargeOpenWorld
+        ? generateTiledNavMesh(
+            { positions, indices },
+            {
+              cellSize,
+              cellHeight,
+              tileSizeVoxels: 40,
+              tileSizeWorld: 40 * cellSize,
+              walkableRadiusWorld,
+              walkableRadiusVoxels: Math.ceil(walkableRadiusWorld / cellSize),
+              walkableClimbWorld,
+              walkableClimbVoxels: Math.ceil(walkableClimbWorld / cellHeight),
+              walkableHeightWorld,
+              walkableHeightVoxels: Math.ceil(walkableHeightWorld / cellHeight),
+              walkableSlopeAngleDegrees: 42,
+              borderSize: 3,
+              minRegionArea: 8,
+              mergeRegionArea: 20,
+              maxSimplificationError: 1.4,
+              maxEdgeLength: 14,
+              maxVerticesPerPoly: 6,
+              detailSampleDistance: 6,
+              detailSampleMaxError: 1
+            }
+          )
+        : generateSoloNavMesh(
+            { positions, indices },
+            {
+              cellSize,
+              cellHeight,
+              walkableRadiusWorld,
+              walkableRadiusVoxels: Math.ceil(walkableRadiusWorld / cellSize),
+              walkableClimbWorld,
+              walkableClimbVoxels: Math.ceil(walkableClimbWorld / cellHeight),
+              walkableHeightWorld,
+              walkableHeightVoxels: Math.ceil(walkableHeightWorld / cellHeight),
+              walkableSlopeAngleDegrees: 42,
+              borderSize: 0,
+              minRegionArea: 8,
+              mergeRegionArea: 20,
+              maxSimplificationError: 1.3,
+              maxEdgeLength: 14,
+              maxVerticesPerPoly: 6,
+              detailSampleDistance: 6,
+              detailSampleMaxError: 1
+            }
+          );
 
       this.navMesh = result.navMesh;
 

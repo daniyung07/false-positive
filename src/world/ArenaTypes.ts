@@ -1,8 +1,10 @@
 import type * as THREE from 'three';
+import type { WorldStreamer } from '../engine/WorldStreamer';
 
-export type ArenaId = 'sector7' | 'ward5' | 'sektor9';
+export type ArenaId = 'new_meridian' | 'sector7' | 'ward5' | 'sektor9';
 
 export type GameModeId =
+  | 'open_world'
   | 'story_campaign'
   | 'blackout_containment'
   | 'crossfire_sandbox'
@@ -177,6 +179,29 @@ export interface ArenaChopper {
   tailRotor: THREE.Object3D;
   spotlightCone: THREE.Mesh;
   strobeMat: THREE.MeshBasicMaterial;
+  cabinLight?: THREE.PointLight;
+}
+
+export interface OpenWorldPOI {
+  id: string;
+  name: string;
+  subtitle: string;
+  kind: 'safehouse' | 'contract' | 'landmark' | 'helipad';
+  position: THREE.Vector3;
+  radius: number;
+  accentColor: string;
+  districtId: string;
+  discovered: boolean;
+  completed: boolean;
+  terminalId?: string;
+}
+
+export interface ArenaTheaterLzMeta {
+  id: string;
+  code: string;
+  name: string;
+  biome: string;
+  pos: THREE.Vector3;
 }
 
 export interface ArenaData {
@@ -207,11 +232,35 @@ export interface ArenaData {
   chopper: ArenaChopper;
   beaconMeshes: THREE.Mesh[];
   getGroundHeight: (x: number, z: number) => number;
-  update: (dt: number, elapsed: number, isNight: boolean) => void;
+  update: (dt: number, elapsed: number, isNight: boolean, playerX?: number, playerZ?: number) => void;
   updateVisuals: (timeSec: number, chopperAltitude: number, extractionActive: boolean) => void;
   damageDestructible: (id: string, dmg: number) => { destroyed: boolean; prop: DestructibleProp } | null;
   shatterLight: (id: string) => boolean;
   dispose: () => void;
+  /** Live-adjusts the active non-shadow world PointLight budget (`0` on Low/Mobile). */
+  setLightBudget?: (maxWorldLights: number) => void;
+  /** Returns the current count of visible non-shadow world PointLights in this arena. */
+  getActiveLightCount?: () => number;
+  /** True for seamless multi-district open-world maps (`new_meridian`). */
+  isOpenWorld?: boolean;
+  /** Optional district streamer for Always-On UHD open-world culling (<= 100 DC). */
+  worldStreamer?: WorldStreamer;
+  /** Discoverable open-world POIs, safehouses, and side contracts. */
+  pois?: OpenWorldPOI[];
+  /** Additional district extraction helipad coordinates in open-world mode. */
+  secondaryHelipads?: THREE.Vector3[];
+  /** Optional 6-LZ metadata for open-world theater map & UH-60 transit. */
+  theaterLzs?: ArenaTheaterLzMeta[];
+  /** Optional flight-route pairs between theater LZ IDs. */
+  flightRoutes?: ReadonlyArray<[string, string]>;
+  /** Optional continuous water elevation (`-1.35m` in open-world theater). */
+  waterLevelY?: number;
+  /** Optional deterministic topographic base map baker for Minimap/Full World Map. */
+  bakeMapBaseLayer?: (
+    width: number,
+    height: number,
+    bounds: { minX: number; maxX: number; minZ: number; maxZ: number }
+  ) => ImageData;
 }
 
 export type ActiveGameModeId = Exclude<GameModeId, 'story_escape'>;
@@ -228,6 +277,17 @@ export interface GameModeIdentity {
 }
 
 export const GAME_MODE_IDENTITIES: Record<ActiveGameModeId, GameModeIdentity> = {
+  open_world: {
+    id: 'open_world',
+    title: 'Open World',
+    shortTitle: 'OPEN WORLD',
+    badge: '6 BIOMES',
+    tagline: '760m × 600m Quarantine Theater · 6 Biomes · UH-60 LZ Transit',
+    description:
+      'Seamless mountain-to-coast quarantine theater spanning Command FOB Vanguard, Northern Timber Camp, Flooded River Valley & Bridges, Ward 5 Hospital, Sector 7 Rail Yard, and Sektor-9 Coastal Foundry. Complete contracts in any order and fly UH-60 Black Hawk transit across all 6 landing zones.',
+    accentColor: '#22d3ee',
+    recommendedArena: 'new_meridian'
+  },
   story_campaign: {
     id: 'story_campaign',
     title: 'Story Campaign',
@@ -286,6 +346,23 @@ export const GAME_MODE_IDENTITIES: Record<ActiveGameModeId, GameModeIdentity> = 
 };
 
 export const ARENA_CATALOG: readonly ArenaMeta[] = [
+  {
+    id: 'new_meridian',
+    name: 'NEW MERIDIAN: QUARANTINE THEATER',
+    subtitle: '6-Biome Open World · FOB Ridge ↔ River Valley ↔ Coastal Port',
+    description:
+      'Full 760m × 600m mountain-to-coast quarantine theater with rolling terrain, winding river & steel suspension bridges, pine-covered Command FOB Vanguard, Northern Timber Camp, Flooded Highway Village, Ward 5 Hospital, Sector 7 Rail Yard, Sektor-9 Coastal Foundry, and live UH-60 Helicopter Transit across 6 LZs.',
+    defaultNight: false,
+    accentColor: '#22d3ee',
+    sizeLabel: '760m × 600m',
+    recommendedMode: 'open_world',
+    signatureModeTitle: 'Open World',
+    signatureModeDesc:
+      'Deploy on foot or fly UH-60 Black Hawk transit across 6 Landing Zones, navigate winding dirt switchbacks and river bridges, restock at Safehouses, clear contracts in any order, and open the Topographic Theater Map (M).',
+    chapterIndex: 1,
+    chapterTitle: 'Open World — New Meridian Quarantine Theater',
+    nextArenaId: null
+  },
   {
     id: 'ward5',
     name: 'WARD 5: QUARANTINE HOSPITAL',

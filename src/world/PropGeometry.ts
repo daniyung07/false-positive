@@ -2502,6 +2502,63 @@ function paintCleanUH60HullTexture(canvas: HTMLCanvasElement): void {
   }
 }
 
+/** Generates a soft radial-feathered dark olive-gunmetal 4-blade rotor motion-blur texture (ZERO bright rim ring!). */
+function createTailRotorBlurTexture(): THREE.CanvasTexture {
+  const S = 256;
+  const c = document.createElement('canvas');
+  c.width = S;
+  c.height = S;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(S, S);
+  const d = img.data;
+  const half = S * 0.5;
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const dx = (x + 0.5 - half) / half;
+      const dy = (y + 0.5 - half) / half;
+      const r = Math.hypot(dx, dy);
+      if (r >= 0.98 || r < 0.08) continue;
+      const ang = Math.atan2(dy, dx);
+      // Feathered 4-blade azimuthal blur streaks fading smoothly to 0 at outer rim (zero rim ring!)
+      const lobe = 0.5 + 0.5 * Math.cos(ang * 4.0);
+      const trail = Math.pow(0.5 + 0.5 * Math.cos(ang * 4.0 + 0.42), 2.2);
+      const innerFade = r < 0.22 ? (r - 0.08) / 0.14 : 1.0;
+      const outerFade = r > 0.54 ? Math.pow(Math.max(0, (0.98 - r) / 0.44), 1.6) : 1.0;
+      const radialEnv = innerFade * outerFade;
+      const radialStreak = 0.84 + 0.16 * Math.sin(r * 46.0 + ang * 2.0);
+      const alpha = Math.min(0.56, radialEnv * (0.12 + 0.34 * Math.pow(lobe, 1.5) + 0.16 * trail) * radialStreak);
+      const shade = 0.86 + 0.24 * lobe;
+      const idx = (y * S + x) * 4;
+      d[idx] = Math.round(68 * shade);
+      d[idx + 1] = Math.round(76 * shade);
+      d[idx + 2] = Math.round(62 * shade);
+      d[idx + 3] = Math.round(alpha * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
+ * Toggles the UH-60 cabin PointLight visibility strictly on tier switches (`0` on Low & Mobile).
+ */
+export function setChopperCabinLightBudget(
+  chopper: ArenaChopper | null | undefined,
+  maxWorldLights: number
+): void {
+  const light = chopper?.cabinLight;
+  if (!light) return;
+  const allow = !detectMobileDevice() && maxWorldLights > 0;
+  light.visible = allow;
+  light.intensity = allow ? 0.9 : 0.0;
+}
+
 export function buildDetailedUH60Helicopter(options: DetailedUH60Options): ArenaChopper {
   const { name, bodyMat, useNodeMaterials, trackGeom, trackMat, trackTex, assets, accentColorHex = 0xd8a832 } = options;
 
@@ -2512,6 +2569,9 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
   if (glbChopper) {
     const g = new THREE.Group();
     g.name = name;
+    // Single clean feathered dark olive-gunmetal rotor blur texture shared across main & tail discs (0 halo rings!)
+    const rawRotorBlurTex = createTailRotorBlurTexture();
+    const sharedRotorBlurTex = trackTex ? trackTex(rawRotorBlurTex) : rawRotorBlurTex;
     glbChopper.traverse((obj) => {
       const m = obj as THREE.Mesh;
       if (m.isMesh) {
@@ -2526,6 +2586,33 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
             std.opacity = 0.45;
             std.roughness = 0.06;
             std.envMapIntensity = 1.15;
+          } else if (obj.name.includes('BlurDisc')) {
+            std.map = sharedRotorBlurTex;
+            std.color.setHex(0xffffff);
+            std.transparent = true;
+            std.depthWrite = false;
+            std.opacity = 0.85;
+            std.roughness = 0.72;
+            std.metalness = 0.05;
+            std.envMapIntensity = 0.22;
+            std.side = THREE.DoubleSide;
+            std.needsUpdate = true;
+          } else if (obj.name.includes('TailRotor')) {
+            // uh60_blackhawk.glb bakes ~0.05 charcoal COLOR_0 onto TailRotor_Blades; disable vertexColors so olive-gunmetal shows!
+            std.vertexColors = false;
+            std.color.setHex(0x586250);
+            std.roughness = 0.58;
+            std.metalness = 0.28;
+            std.envMapIntensity = 0.62;
+            std.needsUpdate = true;
+          } else if (obj.name.includes('MainRotor')) {
+            // Disable ~0.047 charcoal COLOR_0 baked onto MainRotor_Blades so both rotors read as olive-gunmetal metal
+            std.vertexColors = false;
+            std.color.setHex(0x4d5648);
+            std.roughness = 0.60;
+            std.metalness = 0.26;
+            std.envMapIntensity = 0.54;
+            std.needsUpdate = true;
           } else if (obj.name.includes('Airframe')) {
             std.envMapIntensity = 0.72;
           }
@@ -2534,15 +2621,44 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
     });
     g.add(glbChopper);
 
+    let cabinLight: THREE.PointLight | undefined;
     if (!detectMobileDevice()) {
-      const cabinLight = new THREE.PointLight(0xff9e3c, 16.0, 6.0, 1.4);
-      cabinLight.position.set(0.0, 1.85, -0.35);
+      // Positioned low inside aft doorway with restrained intensity so zero orange glint hits the top mast
+      cabinLight = new THREE.PointLight(0xffb86c, 0.9, 2.8, 2.0);
+      cabinLight.position.set(0.0, 1.15, -0.45);
       cabinLight.castShadow = false;
+      cabinLight.name = 'UH60_CabinLight';
       g.add(cabinLight);
     }
 
     const mainRotor = glbChopper.getObjectByName('MainRotor') ?? new THREE.Group();
     const tailRotor = glbChopper.getObjectByName('TailRotor') ?? new THREE.Group();
+
+    // Attach soft radial-feathered spinning tail rotor blur disc (0 castShadow, YZ plane, no outer halo ring!)
+    if (tailRotor.parent) {
+      const tailBlurGeom = trackGeom(new THREE.CircleGeometry(1.56, 32));
+      tailBlurGeom.rotateY(Math.PI * 0.5);
+      const tailBlurMat = trackMat(
+        new THREE.MeshStandardMaterial({
+          map: sharedRotorBlurTex,
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false,
+          roughness: 0.72,
+          metalness: 0.05,
+          side: THREE.DoubleSide
+        })
+      );
+      tailBlurMat.envMapIntensity = 0.22;
+      const tailBlurDisc = new THREE.Mesh(tailBlurGeom, tailBlurMat);
+      tailBlurDisc.name = 'TailRotor_BlurDisc';
+      tailBlurDisc.castShadow = false;
+      tailBlurDisc.receiveShadow = false;
+      tailBlurDisc.renderOrder = 3;
+      tailRotor.add(tailBlurDisc);
+    }
+
     const strobeMat = trackMat(new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 1.0 }));
 
     const outerSpotGeom = new THREE.CylinderGeometry(0.16, 2.55, 8.5, 24, 1, true);
@@ -2556,7 +2672,7 @@ export function buildDetailedUH60Helicopter(options: DetailedUH60Options): Arena
     spotlightCone.rotation.x = -0.52;
     g.add(spotlightCone);
 
-    return { group: g, mainRotor, tailRotor, spotlightCone, strobeMat };
+    return { group: g, mainRotor, tailRotor, spotlightCone, strobeMat, cabinLight };
   }
 
   // Replace any legacy grey/text livery canvas with weathered US Army CARC Olive-Drab + wet satin PBR
@@ -3251,27 +3367,34 @@ export function extractCachedPropMesh(
   let mat: THREE.MeshStandardMaterial;
   if (rawMat && (rawMat as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial) {
     const pm = rawMat as THREE.MeshPhysicalMaterial;
-    mat = new THREE.MeshStandardMaterial({
-      name: pm.name,
-      color: pm.color.clone(),
-      map: pm.map,
-      normalMap: pm.normalMap,
-      normalScale: pm.normalScale.clone(),
-      roughnessMap: pm.roughnessMap,
-      metalnessMap: pm.metalnessMap,
-      aoMap: pm.aoMap,
-      aoMapIntensity: pm.aoMapIntensity,
-      emissive: pm.emissive.clone(),
-      emissiveMap: pm.emissiveMap,
-      emissiveIntensity: pm.emissiveIntensity,
-      roughness: pm.roughness,
-      metalness: pm.metalness,
-      transparent: pm.transparent,
-      opacity: pm.opacity,
-      alphaTest: pm.alphaTest,
-      side: pm.side,
-      vertexColors: pm.vertexColors
-    });
+    if (detectMobileDevice()) {
+      mat = new THREE.MeshStandardMaterial({
+        name: pm.name,
+        color: pm.color.clone(),
+        map: pm.map,
+        normalMap: pm.normalMap,
+        normalScale: pm.normalScale.clone(),
+        roughnessMap: pm.roughnessMap,
+        metalnessMap: pm.metalnessMap,
+        aoMap: pm.aoMap,
+        aoMapIntensity: pm.aoMapIntensity,
+        emissive: pm.emissive.clone(),
+        emissiveMap: pm.emissiveMap,
+        emissiveIntensity: pm.emissiveIntensity,
+        roughness: pm.roughness,
+        metalness: pm.metalness,
+        transparent: pm.transparent,
+        opacity: pm.opacity,
+        alphaTest: pm.alphaTest,
+        side: pm.side,
+        vertexColors: pm.vertexColors
+      });
+    } else {
+      const clonedPm = pm.clone();
+      clonedPm.sheen = 0;
+      clonedPm.sheenColor?.setHex(0x000000);
+      mat = clonedPm;
+    }
   } else {
     mat = (rawMat
       ? rawMat.clone()

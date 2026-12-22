@@ -76,7 +76,7 @@
         <div class="sg-layer-scrim"></div>
       </div>
       <div class="start-center">
-        <div id="start-badge" class="title-badge">SECTOR 7 · DIRECTIVE 9</div>
+        <div id="start-badge" class="title-badge">NEW MERIDIAN · DIRECTIVE 9</div>
         <h1 class="hero-title">FALSE POSITIVE</h1>
         <button id="btn-audio-start" class="start-cta" type="button">
           TAP OR CLICK TO START
@@ -96,7 +96,7 @@
           <button id="btn-deploy-poselab" class="btn-secondary btn-pose-lab" type="button">POSE LAB</button>
           <button id="btn-deploy-hud" class="btn-secondary btn-hud-custom" type="button">CUSTOMIZE HUD</button>
           <button id="btn-lighting-toggle" class="btn-secondary" type="button">DAY</button>
-          <button id="btn-thermal-quick" class="btn-secondary" type="button" title="UHD Graphics always enabled — toggle 60 / 45 FPS frame limiter">UHD · 60 FPS</button>
+          <button id="btn-thermal-quick" class="btn-secondary" type="button" title="Graphics Quality (Click to cycle Low / Medium / High / Ultra)">HIGH · 120 FPS</button>
         </div>
       </header>
 
@@ -149,7 +149,7 @@
       </div>
 
       <footer class="menu-footer">
-        <span class="footer-hint">E Interact · H Stow (+22% SPD) · G Frag · B Smoke · V / R3 Cam · Z Prone · Alt/X Roll · 1/2 Weapons</span>
+        <span class="footer-hint">M Map · E Interact · H Stow (+22% SPD) · G Frag · B Smoke · V / R3 Cam · Z Prone · Alt/X Roll · 1/2 Weapons</span>
         <button id="btn-deploy" class="btn-primary" type="button">DEPLOY ▶</button>
       </footer>
     </section>
@@ -158,7 +158,7 @@
     <section id="hud" aria-label="Combat HUD">
       <!-- Top-Left: Radar Minimap + Match Objective Pill + Killfeed -->
       <div class="hud-top-left">
-        <div id="minimap-wrap" class="minimap-wrap" data-hud-label="RADAR MINIMAP">
+        <div id="minimap-wrap" class="minimap-wrap" data-hud-label="RADAR MINIMAP" role="button" tabindex="0" aria-label="Open Full Tactical World Map" title="Full Tactical World Map (M)">
           <canvas id="minimap-canvas" width="128" height="128"></canvas>
         </div>
         <div class="top-meta-col">
@@ -249,13 +249,19 @@
         </div>
       </div>
 
-      <!-- Top-Right: Competitive Quick Nav (Front Free-Orbit View, 2-Mode TPP/FPP Camera Toggle, Fullscreen, Settings/Pause) -->
+      <!-- Top-Right: Competitive Quick Nav (Tactical Map, Front Free-Orbit View, 2-Mode TPP/FPP Camera Toggle, Fullscreen, Settings/Pause) -->
       <div class="hud-top-right">
+        <button id="tc-map" class="nav-pill nav-map-pill" type="button" aria-label="Open Full Tactical World Map" title="Full Tactical World Map (M)">
+          <span id="tc-map-label">MAP</span>
+        </button>
         <button id="tc-orbit" class="nav-pill nav-orbit-pill" type="button" aria-label="Toggle Front Free-Orbit Camera" title="Free 360° Front View (O)">
           <span id="tc-orbit-label">ORBIT</span>
         </button>
         <button id="tc-cam" class="nav-pill nav-cam-pill" type="button" aria-label="Toggle Camera Perspective">
           <span id="tc-cam-label">TPP</span>
+        </button>
+        <button id="tc-quality" class="nav-pill nav-quality-pill tier-high" type="button" aria-label="Cycle Graphics Quality Tier" title="Graphics Quality (Click to cycle Low / Medium / High / Ultra)">
+          <span id="tc-quality-label">HIGH</span>
         </button>
         <button id="tc-fullscreen" class="nav-pill" type="button" aria-label="Fullscreen">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -675,61 +681,98 @@
 
     <!-- Pause, Camera, UHD Graphics, Aiming, Custom HUD & Comms Archive Modal -->
     <div id="pause-modal" role="dialog" aria-label="Pause and Settings">
+      <div class="modal-parallax-scrim" aria-hidden="true"></div>
       <div class="modal-card modal-settings-card">
         <div class="modal-head">
-          <h2 class="modal-title">SETTINGS</h2>
-          <span id="pause-device-tag" class="mono-tag">TOUCH</span>
+          <div class="modal-title-group">
+            <h2 class="modal-title">SETTINGS</h2>
+          </div>
+          <div class="modal-head-right">
+            <span id="pause-device-tag" class="mono-tag">TOUCH</span>
+          </div>
         </div>
 
         <div class="modal-scroll-body">
           <div class="telemetry-strip">
-            <span><strong id="stat-fps">60</strong> FPS</span>
-            <span>DC <strong id="stat-dc" class="ok">0</strong>/100</span>
-            <span id="stat-backend">WebGPU</span>
-            <span id="stat-preset">UHD 1.50×</span>
-            <span>INF <strong id="cnt-zombies">0</strong> · PRG <strong id="cnt-humans">0</strong> · 3W <strong id="cnt-crossfire">0</strong></span>
+            <span class="tele-item"><strong id="stat-fps">60</strong> FPS</span>
+            <span class="tele-sep" aria-hidden="true">·</span>
+            <span class="tele-item"><strong id="stat-dc" class="ok">0</strong><span id="stat-dc-budget">/100</span> DC</span>
+            <span class="tele-sep" aria-hidden="true">·</span>
+            <span class="tele-item" id="stat-backend">WebGPU</span>
+            <span class="tele-sep" aria-hidden="true">·</span>
+            <span class="tele-item" id="stat-preset">HIGH 1.50×</span>
+            <span class="tele-sep" aria-hidden="true">·</span>
+            <span class="tele-item">INF <strong id="cnt-zombies">0</strong> · PRG <strong id="cnt-humans">0</strong> · 3W <strong id="cnt-crossfire">0</strong></span>
           </div>
 
           <div class="settings-grid">
             <div class="settings-col">
-              <div class="section-label">CAMERA PERSPECTIVE</div>
-              <div class="cam-mode-row">
-                <button id="btn-cam-tps" class="btn-secondary active" type="button">TPP</button>
-                <button id="btn-cam-fps" class="btn-secondary" type="button">FPP</button>
+              <div class="setting-band">
+                <div class="section-label">CAMERA</div>
+                <div class="cam-mode-row">
+                  <button id="btn-cam-tps" class="btn-secondary active" type="button">TPP</button>
+                  <button id="btn-cam-fps" class="btn-secondary" type="button">FPP</button>
+                </div>
               </div>
 
-              <div class="section-label">UHD GRAPHICS</div>
-              <div class="select-card preset-card active" role="status" aria-label="Always-on UHD Graphics Pipeline" style="cursor: default;">
-                <div class="select-card-title">UHD PBR · ALWAYS ON</div>
-                <div id="uhd-graphics-sub" class="select-card-sub">Full PBR · Crisp Shadows · IBL &amp; Atmosphere</div>
-              </div>
-              <div class="cam-mode-row" style="margin-top: 8px;" role="group" aria-label="FPS Frame Limiter">
-                <button id="btn-fps-60" class="btn-secondary active" type="button" title="Smooth 60 FPS frame limiter (full UHD quality)">60 FPS</button>
-                <button id="btn-fps-45" class="btn-secondary" type="button" title="45 FPS frame limiter (keeps full UHD PBR &amp; shadows)">45 FPS</button>
+              <div class="setting-band setting-band-stack">
+                <div class="setting-band-top">
+                  <div class="section-label">GRAPHICS QUALITY</div>
+                  <div class="preset-row preset-row-4" role="radiogroup" aria-label="Graphics Quality Tier">
+                    <button id="btn-quality-low" class="select-card preset-card tier-card-low" type="button" data-quality="low" role="radio" aria-checked="false">
+                      <div class="select-card-title">LOW</div>
+                    </button>
+                    <button id="btn-quality-medium" class="select-card preset-card tier-card-medium" type="button" data-quality="medium" role="radio" aria-checked="false">
+                      <div class="select-card-title">MEDIUM</div>
+                    </button>
+                    <button id="btn-quality-high" class="select-card preset-card tier-card-high active" type="button" data-quality="high" role="radio" aria-checked="true">
+                      <div class="select-card-title">HIGH</div>
+                    </button>
+                    <button id="btn-quality-ultra" class="select-card preset-card tier-card-ultra" type="button" data-quality="ultra" role="radio" aria-checked="false">
+                      <div class="select-card-title">ULTRA</div>
+                    </button>
+                  </div>
+                </div>
+                <div id="uhd-graphics-sub" class="quality-meta-sub">Full PBR · Grounded Shadows · 4K IBL</div>
               </div>
 
-              <div class="section-label">TOUCH CONTROLS &amp; HUD</div>
-              <div class="touch-hud-row">
-                <button id="btn-touch-auto" class="btn-secondary active" type="button">AUTO</button>
-                <button id="btn-touch-on" class="btn-secondary" type="button">ON</button>
-                <button id="btn-touch-off" class="btn-secondary" type="button">OFF</button>
-                <button id="btn-radio-subtitles" class="btn-secondary" type="button">RADIO: OFF</button>
+              <div class="setting-band">
+                <div class="section-label">FRAME LIMIT</div>
+                <div class="fps-cap-row" role="group" aria-label="FPS Frame Limiter">
+                  <button id="btn-fps-45" class="btn-secondary" type="button" data-fps="45" title="45 FPS frame limiter (keeps full PBR &amp; shadows)">45</button>
+                  <button id="btn-fps-60" class="btn-secondary active" type="button" data-fps="60" title="60 FPS frame limiter">60</button>
+                  <button id="btn-fps-120" class="btn-secondary" type="button" data-fps="120" title="120 FPS high-refresh frame limiter">120</button>
+                  <button id="btn-fps-max" class="btn-secondary" type="button" data-fps="240" title="Unlocked native display refresh (up to 240 FPS)">MAX</button>
+                </div>
               </div>
-              <button id="btn-pause-hud" class="btn-customize-hud" type="button">
-                ✦ CUSTOMIZE HUD LAYOUT (MOVE / RESIZE / PRESETS)
-              </button>
-              <button id="btn-pause-poselab" class="btn-customize-hud" type="button">
-                ◎ POSE &amp; ANIMATION LAB (360° FRONT VIEW)
-              </button>
 
-              <div class="section-label">AIMING &amp; ASSIST</div>
-              <div class="aim-assist-row">
-                <button id="btn-one-tap-ads" class="btn-secondary active" type="button">1-TAP ADS: ON</button>
-                <div class="aa-group" role="group" aria-label="Aim Assist Strength">
-                  <span class="aa-label">ASSIST</span>
-                  <button id="btn-aa-off" class="btn-secondary" type="button">OFF</button>
-                  <button id="btn-aa-std" class="btn-secondary active" type="button">STD</button>
-                  <button id="btn-aa-high" class="btn-secondary" type="button">HIGH</button>
+              <div class="setting-band">
+                <div class="section-label">TOUCH &amp; RADIO</div>
+                <div class="touch-hud-row">
+                  <button id="btn-touch-auto" class="btn-secondary active" type="button">AUTO</button>
+                  <button id="btn-touch-on" class="btn-secondary" type="button">ON</button>
+                  <button id="btn-touch-off" class="btn-secondary" type="button">OFF</button>
+                  <button id="btn-radio-subtitles" class="btn-secondary" type="button">SUBS: OFF</button>
+                </div>
+              </div>
+
+              <div class="setting-band">
+                <div class="section-label">AIMING</div>
+                <div class="aim-assist-row">
+                  <button id="btn-one-tap-ads" class="btn-secondary active" type="button">1-TAP ADS: ON</button>
+                  <div class="aa-group" role="group" aria-label="Aim Assist Strength">
+                    <span class="aa-label">ASSIST</span>
+                    <button id="btn-aa-off" class="btn-secondary" type="button">OFF</button>
+                    <button id="btn-aa-std" class="btn-secondary active" type="button">STD</button>
+                    <button id="btn-aa-high" class="btn-secondary" type="button">HIGH</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="setting-band">
+                <div class="utility-cta-row">
+                  <button id="btn-pause-hud" class="btn-customize-hud" type="button">CUSTOMIZE HUD</button>
+                  <button id="btn-pause-poselab" class="btn-customize-hud" type="button">POSE &amp; ANIM LAB</button>
                 </div>
               </div>
             </div>
@@ -737,17 +780,17 @@
             <div class="settings-col">
               <div class="section-label">SENSITIVITY &amp; AUDIO</div>
               <div class="slider-row">
-                <span>HIP SENS</span>
+                <span>HIP SENSITIVITY</span>
                 <input id="slider-sensitivity" type="range" min="0.4" max="2.2" step="0.05" value="1.0" />
                 <strong id="val-sensitivity">1.00×</strong>
               </div>
               <div class="slider-row">
-                <span>ADS SENS</span>
+                <span>ADS SENSITIVITY</span>
                 <input id="slider-ads-sensitivity" type="range" min="0.25" max="1.5" step="0.05" value="0.55" />
                 <strong id="val-ads-sensitivity">0.55×</strong>
               </div>
               <div class="slider-row">
-                <span>MASTER VOL</span>
+                <span>MASTER VOLUME</span>
                 <input id="slider-volume" type="range" min="0" max="100" step="5" value="80" />
                 <strong id="val-volume">80%</strong>
               </div>
@@ -756,12 +799,12 @@
                 <button id="btn-voice-toggle" class="btn-secondary active" type="button">VOICE: ON</button>
               </div>
               <div class="slider-row">
-                <span>DEADZONE</span>
+                <span>STICK DEADZONE</span>
                 <input id="slider-deadzone" type="range" min="0.06" max="0.28" step="0.02" value="0.14" />
                 <strong id="val-deadzone">0.14</strong>
               </div>
 
-              <div class="section-label">CROSSFIRE SANDBOX</div>
+              <div class="section-label">SANDBOX POPULATION</div>
               <div class="slider-row">
                 <span>INFECTED</span>
                 <input id="slider-zombies" type="range" min="0" max="18" value="12" />
@@ -782,7 +825,7 @@
 
           <div class="pause-buffs-section">
             <div class="section-label-row">
-              <div class="section-label">TACTICAL GEAR BUFFS</div>
+              <div class="section-label">GEAR BUFFS</div>
               <span id="pause-buffs-count" class="buff-count-tag">3/4 ON</span>
             </div>
             <div id="pause-buffs-grid" class="gear-buffs-grid pause-buffs-grid"></div>
@@ -829,6 +872,51 @@
         <div class="modal-actions">
           <button id="btn-debrief-menu" class="btn-secondary" type="button">MENU</button>
           <button id="btn-debrief-retry" class="btn-primary" type="button">REDEPLOY</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Interactive Full Tactical World Map Modal (M / Tap Radar / MAP button) -->
+    <div id="world-map-modal" role="dialog" aria-label="Full Tactical World Map" aria-modal="true">
+      <img
+        src="assets/textures/ui/theater_map_plate.jpg"
+        class="world-map-plate-bg"
+        alt=""
+        aria-hidden="true"
+        decoding="async"
+      />
+      <div class="modal-card world-map-card">
+        <div class="modal-head world-map-head">
+          <div class="world-map-title-group">
+            <h2 id="world-map-title" class="modal-title">NEW MERIDIAN · TACTICAL MAP</h2>
+            <span id="world-map-status" class="mono-tag">POIs 1/7 · CONTRACTS 0/4</span>
+          </div>
+          <button id="btn-world-map-close-x" class="btn-secondary world-map-close-x" type="button" aria-label="Close Tactical Map">✕</button>
+        </div>
+        <div class="world-map-canvas-wrap">
+          <canvas id="world-map-canvas" width="512" height="340" aria-label="Click an LZ to fly UH-60 transit, or click anywhere else to pin a custom waypoint"></canvas>
+        </div>
+        <div id="world-map-lz-bar" class="world-map-lz-bar" role="group" aria-label="UH-60 Black Hawk Fast Transit Landing Zones">
+          <button class="world-map-lz-btn" type="button" data-lz-id="lz_alpha">LZ ALPHA · FOB</button>
+          <button class="world-map-lz-btn" type="button" data-lz-id="lz_echo">LZ ECHO · TIMBER</button>
+          <button class="world-map-lz-btn" type="button" data-lz-id="lz_valkyrie">LZ VALKYRIE · RIVER</button>
+          <button class="world-map-lz-btn" type="button" data-lz-id="lz_apex">LZ APEX · WARD 5</button>
+          <button class="world-map-lz-btn" type="button" data-lz-id="lz_bravo">LZ BRAVO · RAIL</button>
+          <button class="world-map-lz-btn" type="button" data-lz-id="lz_whiskey">LZ WHISKEY · PORT</button>
+        </div>
+        <div class="world-map-footer">
+          <div class="world-map-legend">
+            <span class="wml-item"><i class="wml-dot wml-you"></i>YOU</span>
+            <span class="wml-item"><i class="wml-dot wml-safe"></i>SAFEHOUSE</span>
+            <span class="wml-item"><i class="wml-dot wml-contract"></i>CONTRACT</span>
+            <span class="wml-item"><i class="wml-dot wml-lz"></i>LZ</span>
+            <span class="wml-item"><i class="wml-dot wml-pin"></i>PIN</span>
+            <span id="world-map-pin-readout" class="wml-hint">CLICK LZ TO FLY · CLICK MAP TO PIN</span>
+          </div>
+          <div class="world-map-actions">
+            <button id="btn-world-map-clear" class="btn-secondary" type="button" disabled>CLEAR PIN</button>
+            <button id="btn-world-map-close" class="btn-primary" type="button">RESUME [M]</button>
+          </div>
         </div>
       </div>
     </div>

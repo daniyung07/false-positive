@@ -1,4 +1,22 @@
 import * as THREE from 'three';
+import { MeshPhysicalNodeMaterial } from 'three/webgpu';
+import {
+  cameraViewMatrix,
+  clamp,
+  color,
+  float,
+  max,
+  mix,
+  normalViewGeometry,
+  normalize,
+  positionWorld,
+  smoothstep,
+  texture,
+  transformDirection,
+  uniform,
+  vec2,
+  vec3
+} from 'three/tsl';
 import { detectMobileDevice } from '../config/thermalPresets';
 
 export interface ArenaPBRMaterialParams extends THREE.MeshStandardMaterialParameters {
@@ -26,8 +44,20 @@ export interface ArenaPBRMaterialParams extends THREE.MeshStandardMaterialParame
 const sharedWetnessUniforms = {
   uFpWetTime: { value: 0.0 },
   uFpWetStrength: { value: 0.75 },
-  uFpRainActive: { value: 1.0 }
+  uFpRainActive: { value: 1.0 },
+  uFpQualityWetScale: { value: 1.0 }
 };
+
+// Shared WebGPU TSL uniforms (updated alongside WebGL2 uniforms with zero shader recompile on tier switch)
+const uFpWetTimeNode = uniform(0.0);
+const uFpWetStrengthNode = uniform(0.75);
+const uFpRainActiveNode = uniform(1.0);
+const uFpClearcoatScaleNode = uniform(0.0);
+const uFpQualityWetScaleNode = uniform(1.0);
+
+let currentClearcoatScale = 0.0;
+let currentQualityWetScale = 1.0;
+const trackedPhysicalMaterials = new Set<THREE.MeshPhysicalMaterial>();
 
 /**
  * Updates shared floor wetness & rain-ripple animation uniforms once per frame (zero allocations).
@@ -36,6 +66,54 @@ export function updateArenaWetnessUniforms(timeSec: number, rainActive = 1.0, we
   sharedWetnessUniforms.uFpWetTime.value = timeSec;
   sharedWetnessUniforms.uFpRainActive.value = rainActive;
   sharedWetnessUniforms.uFpWetStrength.value = wetnessStrength;
+
+  uFpWetTimeNode.value = timeSec;
+  uFpRainActiveNode.value = rainActive;
+  uFpWetStrengthNode.value = wetnessStrength;
+}
+
+/**
+ * Live-updates desktop rainwater clearcoat scale (`0` Low/Medium -> compiles out `USE_CLEARCOAT`,
+ * `0.30` High, `0.45` Ultra) and optional wetness multiplier across all tracked wet physical arena materials.
+ * Triggers `mat.needsUpdate = true` strictly when crossing `0 <-> >0` so tier switches never stall unnecessarily.
+ */
+export function setArenaQualityUniforms(clearcoatScale: number, wetnessScale?: number): void {
+  const clampedCc = Math.max(0, Math.min(1.0, Number.isFinite(clearcoatScale) ? clearcoatScale : 0));
+  const wasActive = currentClearcoatScale > 0;
+  const nowActive = clampedCc > 0;
+  const crossedZero = wasActive !== nowActive;
+
+  currentClearcoatScale = clampedCc;
+  uFpClearcoatScaleNode.value = clampedCc;
+
+  if (wetnessScale !== undefined && Number.isFinite(wetnessScale)) {
+    currentQualityWetScale = Math.max(0, Math.min(1.5, wetnessScale));
+    sharedWetnessUniforms.uFpQualityWetScale.value = currentQualityWetScale;
+    uFpQualityWetScaleNode.value = currentQualityWetScale;
+  }
+
+  for (const mat of trackedPhysicalMaterials) {
+    mat.clearcoat = clampedCc;
+    mat.sheen = 0;
+    mat.sheenColor.setHex(0x000000);
+    if (crossedZero) {
+      mat.needsUpdate = true;
+    }
+  }
+}
+
+/**
+ * Clears tracked physical wet arena materials during arena `dispose()` to guarantee zero retained references.
+ */
+export function clearTrackedArenaMaterials(): void {
+  trackedPhysicalMaterials.clear();
+}
+
+/**
+ * Diagnostic helper returning the number of tracked desktop physical rainwater arena materials.
+ */
+export function getTrackedPhysicalMaterialCount(): number {
+  return trackedPhysicalMaterials.size;
 }
 
 const ANALYTICAL_MATTE_IBL_CHUNK = `#if defined( RE_IndirectDiffuse )
@@ -60,6 +138,7 @@ const WET_PUDDLE_HELPERS_DESKTOP_GLSL = `
 uniform highp float uFpWetTime;
 uniform float uFpWetStrength;
 uniform float uFpRainActive;
+uniform float uFpQualityWetScale;
 uniform float uFpMatWetScale;
 varying highp vec3 vFpWetWorldPos;
 varying vec3 vFpFlatUpV;
@@ -86,7 +165,7 @@ float fpPuddleMask(highp vec2 xz) {
   float n2 = fpValueNoise(xz * 0.29 - vec2(11.3, 4.7));
   float n3 = fpValueNoise(xz * 0.72 + vec2(1.9, 5.2));
   float fbm = n1 * 0.58 + n2 * 0.30 + n3 * 0.12;
-  return smoothstep(0.50, 0.67, fbm) * clamp(uFpWetStrength * uFpMatWetScale, 0.0, 1.0);
+  return smoothstep(0.50, 0.67, fbm) * clamp(uFpWetStrength * uFpQualityWetScale * uFpMatWetScale, 0.0, 1.0);
 }
 
 vec2 fpRainRippleSlope(highp vec2 xz, highp float t) {
@@ -108,7 +187,7 @@ let cachedMobilePuddleTex: THREE.DataTexture | null = null;
 
 /**
  * Generates a cached 128x128 seamlessly tileable 3-octave FBM + rain-hash DataTexture ONCE.
- * Replaces 8-hash 2-octave procedural noise on mobile with 1 hardware bilinear texture fetch
+ * Replaces 8-hash 2-octave procedural noise on mobile & WebGPU TSL with 1 hardware bilinear fetch
  * (100% identical wet storm puddles & raindrop ripples at ~75% lower fragment ALU!).
  */
 function getMobilePuddleNoiseTexture(): THREE.DataTexture {
@@ -167,6 +246,7 @@ const WET_PUDDLE_HELPERS_MOBILE_GLSL = `
 uniform highp float uFpWetTime;
 uniform float uFpWetStrength;
 uniform float uFpRainActive;
+uniform float uFpQualityWetScale;
 uniform float uFpMatWetScale;
 uniform sampler2D uFpPuddleNoiseTex;
 varying highp vec3 vFpWetWorldPos;
@@ -174,7 +254,7 @@ varying vec3 vFpFlatUpV;
 
 float fpPuddleMask(highp vec2 xz) {
   float fbm = texture2D(uFpPuddleNoiseTex, xz * 0.036 + vec2(0.17, 0.41)).r;
-  return smoothstep(0.50, 0.67, fbm) * clamp(uFpWetStrength * uFpMatWetScale, 0.0, 1.0);
+  return smoothstep(0.50, 0.67, fbm) * clamp(uFpWetStrength * uFpQualityWetScale * uFpMatWetScale, 0.0, 1.0);
 }
 
 vec2 fpRainRippleSlope(highp vec2 xz, highp float t) {
@@ -185,13 +265,16 @@ vec2 fpRainRippleSlope(highp vec2 xz, highp float t) {
 `;
 
 /**
- * Creates a static arena PBR MeshStandardMaterial that cuts redundant ARM texture fetches
+ * Creates a static arena PBR material that cuts redundant ARM texture fetches
  * from 3 fetches (aoMap + roughnessMap + metalnessMap) down to 1 single fetch per fragment
  * on WebGL2 while preserving 100% identical PBR AO, Roughness, Metalness, and Specular Occlusion.
- * Supports optional world-space storm wetness, realistic dark-wet dielectric puddles, and
- * animated raindrop ripples (`wetPuddles: true`) with zero extra draw calls.
+ * On outdoor wet surfaces (`wetPuddles: true`) on desktop, upgrades to physical rainwater clearcoat
+ * (`MeshPhysicalMaterial` WebGL2 / `MeshPhysicalNodeMaterial` WebGPU, strictly `sheen: 0`) masked
+ * cleanly to world-space puddles with zero indoor clearcoat bleed and zero opaque `discard;`.
  */
-export function createArenaPBRMaterial(params: ArenaPBRMaterialParams): THREE.MeshStandardMaterial {
+export function createArenaPBRMaterial(
+  params: ArenaPBRMaterialParams
+): THREE.MeshStandardMaterial | MeshPhysicalNodeMaterial {
   const { armMap, useNodeMaterials = false, wetPuddles = false, wetnessStrength = 0.78, ...rest } = params;
 
   if (!armMap && !wetPuddles) {
@@ -199,11 +282,67 @@ export function createArenaPBRMaterial(params: ArenaPBRMaterialParams): THREE.Me
   }
 
   if (useNodeMaterials) {
-    return new THREE.MeshStandardMaterial({
+    if (!wetPuddles) {
+      return new THREE.MeshStandardMaterial({
+        ...rest,
+        ...(armMap ? { roughnessMap: armMap, metalnessMap: armMap, aoMap: armMap } : {})
+      });
+    }
+
+    // WebGPU TSL physical rainwater clearcoat path (zero shader recompile on live tier switch!)
+    const puddleTex = getMobilePuddleNoiseTexture();
+    const roughVal = rest.roughness ?? 0.85;
+    const metalVal = rest.metalness ?? 0.0;
+    const nodeMat = new MeshPhysicalNodeMaterial({
       ...rest,
       ...(armMap ? { roughnessMap: armMap, metalnessMap: armMap, aoMap: armMap } : {}),
-      ...(wetPuddles ? { roughness: Math.min(rest.roughness ?? 0.85, 0.46), metalness: 0.04 } : {})
+      sheen: 0,
+      sheenColor: new THREE.Color(0x000000),
+      ior: 1.5,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.09
     });
+    nodeMat.userData.wetPuddles = true;
+
+    const worldXZ = positionWorld.xz;
+    const fbm = texture(puddleTex, worldXZ.mul(0.036).add(vec2(0.17, 0.41))).r;
+    const effectiveWet = clamp(
+      uFpWetStrengthNode.mul(uFpQualityWetScaleNode).mul(float(wetnessStrength)),
+      float(0.0),
+      float(1.0)
+    );
+    const fpWetPuddle = smoothstep(float(0.5), float(0.67), fbm).mul(effectiveWet);
+    const fpDamp = clamp(effectiveWet.mul(0.45), float(0.0), float(0.45));
+    const wetDarken = mix(float(1.0), float(0.46), max(fpDamp.mul(0.55), fpWetPuddle));
+
+    const baseTint = new THREE.Color(rest.color ?? 0xffffff);
+    const tintNode = color(baseTint.r, baseTint.g, baseTint.b);
+    const baseCol = rest.map ? texture(rest.map).rgb.mul(tintNode) : tintNode;
+    nodeMat.colorNode = baseCol.mul(wetDarken);
+
+    const baseRough = armMap ? texture(armMap).g.mul(float(roughVal)) : float(roughVal);
+    nodeMat.roughnessNode = mix(baseRough.mul(mix(float(1.0), float(0.8), fpDamp)), float(0.14), fpWetPuddle);
+
+    if (armMap && metalVal > 0.05) {
+      nodeMat.metalnessNode = mix(texture(armMap).b.mul(float(metalVal)), float(0.02), fpWetPuddle);
+    }
+
+    const ripSample = texture(
+      puddleTex,
+      worldXZ.mul(0.34).add(vec2(uFpWetTimeNode.mul(0.28), uFpWetTimeNode.mul(-0.21)))
+    )
+      .gb.mul(2.0)
+      .sub(1.0)
+      .mul(float(0.095).mul(uFpRainActiveNode));
+    const ripWorld = normalize(vec3(ripSample.x, float(1.0), ripSample.y));
+    const flatUpView = normalize(transformDirection(vec3(0.0, 1.0, 0.0), cameraViewMatrix));
+    const ripView = normalize(transformDirection(ripWorld, cameraViewMatrix));
+    const puddleNormalView = normalize(mix(flatUpView, ripView, float(0.9)));
+
+    nodeMat.clearcoatNode = clamp(fpWetPuddle.mul(uFpClearcoatScaleNode), float(0.0), float(1.0));
+    nodeMat.clearcoatRoughnessNode = mix(float(0.18), float(0.09), fpWetPuddle);
+    nodeMat.clearcoatNormalNode = normalize(mix(normalViewGeometry, puddleNormalView, fpWetPuddle.mul(0.96)));
+    return nodeMat;
   }
 
   // WebGL2 single-fetch ARM path: bind `roughnessMap` ONLY so Three.js allocates a single
@@ -217,18 +356,35 @@ export function createArenaPBRMaterial(params: ArenaPBRMaterialParams): THREE.Me
   const useAo = hasArm && aoIntensity > 0.001;
   // Never strip PMREM off wet reflective puddles — they NEED real sky/env specular reflections!
   const useAnalyticalMatteIbl = !wetPuddles && isMobile && roughVal >= 0.78 && metalVal <= 0.18;
+  const useDesktopPhysical = wetPuddles && !isMobile;
 
   const glParams: THREE.MeshStandardMaterialParameters = {
     ...rest,
     ...(hasArm ? { roughnessMap: armMap, metalnessMap: null, aoMap: null } : {})
   };
 
-  const mat = new THREE.MeshStandardMaterial(glParams);
+  let mat: THREE.MeshStandardMaterial;
+  if (useDesktopPhysical) {
+    const physMat = new THREE.MeshPhysicalMaterial({
+      ...glParams,
+      clearcoat: currentClearcoatScale,
+      clearcoatRoughness: 0.09,
+      ior: 1.5,
+      sheen: 0,
+      sheenColor: new THREE.Color(0x000000)
+    });
+    trackedPhysicalMaterials.add(physMat);
+    mat = physMat;
+  } else {
+    mat = new THREE.MeshStandardMaterial(glParams);
+  }
   mat.userData.singleFetchArm = hasArm;
   mat.userData.wetPuddles = wetPuddles;
 
-  const cacheKey = `fp_single_arm_v5_${hasArm ? 1 : 0}_${useMetal ? 1 : 0}_${useAo ? 1 : 0}_${useAnalyticalMatteIbl ? 1 : 0}_${wetPuddles ? 1 : 0}_${isMobile ? 1 : 0}`;
-  mat.customProgramCacheKey = () => cacheKey;
+  const baseCacheKey = `fp_single_arm_v6_${hasArm ? 1 : 0}_${useMetal ? 1 : 0}_${useAo ? 1 : 0}_${useAnalyticalMatteIbl ? 1 : 0}_${wetPuddles ? 1 : 0}_${isMobile ? 1 : 0}`;
+  mat.customProgramCacheKey = useDesktopPhysical
+    ? () => `${baseCacheKey}_cc${(mat as THREE.MeshPhysicalMaterial).clearcoat > 0 ? 1 : 0}`
+    : () => `${baseCacheKey}_cc0`;
 
   mat.onBeforeCompile = (shader) => {
     if (useAo) {
@@ -244,6 +400,7 @@ uniform float fpAoIntensity;`
       shader.uniforms.uFpWetTime = sharedWetnessUniforms.uFpWetTime;
       shader.uniforms.uFpWetStrength = sharedWetnessUniforms.uFpWetStrength;
       shader.uniforms.uFpRainActive = sharedWetnessUniforms.uFpRainActive;
+      shader.uniforms.uFpQualityWetScale = sharedWetnessUniforms.uFpQualityWetScale;
       shader.uniforms.uFpMatWetScale = { value: wetnessStrength };
       if (isMobile) {
         shader.uniforms.uFpPuddleNoiseTex = { value: getMobilePuddleNoiseTexture() };
@@ -275,7 +432,7 @@ vFpFlatUpV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);`
           '#include <color_fragment>',
           `#include <color_fragment>
 float fpWetPuddle = fpPuddleMask(vFpWetWorldPos.xz);
-float fpDamp = clamp(uFpWetStrength * uFpMatWetScale * 0.45, 0.0, 0.45);
+float fpDamp = clamp(uFpWetStrength * uFpQualityWetScale * uFpMatWetScale * 0.45, 0.0, 0.45);
 // Real porous wet concrete/asphalt darkens smoothly where wet (zero neon-blue diffuse paint!)
 diffuseColor.rgb *= mix(1.0, 0.46, max(fpDamp * 0.55, fpWetPuddle));`
         );
@@ -310,8 +467,8 @@ roughnessFactor = mix(roughnessFactor * mix(1.0, 0.80, fpDamp), 0.14, fpWetPuddl
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
+vec3 fpPuddleN = vFpFlatUpV;
 if (fpWetPuddle > 0.02) {
-  vec3 fpPuddleN = vFpFlatUpV;
   if (fpWetPuddle > 0.04 && uFpRainActive > 0.05) {
     vec2 rip = fpRainRippleSlope(vFpWetWorldPos.xz, uFpWetTime);
     vec3 ripWorld = normalize(vec3(rip.x, 1.0, rip.y));
@@ -321,6 +478,27 @@ if (fpWetPuddle > 0.02) {
   normal = normalize(mix(normal, fpPuddleN, fpWetPuddle * 0.92));
 }`
       );
+
+      if (useDesktopPhysical) {
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <clearcoat_normal_fragment_maps>',
+            `#include <clearcoat_normal_fragment_maps>
+#ifdef USE_CLEARCOAT
+if (fpWetPuddle > 0.02) {
+  clearcoatNormal = normalize(mix(clearcoatNormal, fpPuddleN, fpWetPuddle * 0.96));
+}
+#endif`
+          )
+          .replace(
+            '#include <lights_physical_fragment>',
+            `#include <lights_physical_fragment>
+#ifdef USE_CLEARCOAT
+material.clearcoat = saturate(clearcoat * fpWetPuddle);
+material.clearcoatRoughness = clamp(mix(0.18, clearcoatRoughness, fpWetPuddle), 0.045, 1.0);
+#endif`
+          );
+      }
     }
 
     if (useMetal) {
@@ -347,6 +525,9 @@ if (fpWetPuddle > 0.02) {
 #ifdef USE_ROUGHNESSMAP
 	float fpAmbientOcclusion = ( fpArm.r - 1.0 ) * fpAoIntensity + 1.0;
 	reflectedLight.indirectDiffuse *= fpAmbientOcclusion;
+	#ifdef USE_CLEARCOAT
+		clearcoatSpecularIndirect *= fpAmbientOcclusion;
+	#endif
 	#if defined( USE_ENVMAP ) && defined( STANDARD )
 		float fpDotNV = saturate( dot( geometryNormal, geometryViewDir ) );
 		reflectedLight.indirectSpecular *= computeSpecularOcclusion( fpDotNV, fpAmbientOcclusion, material.roughness );

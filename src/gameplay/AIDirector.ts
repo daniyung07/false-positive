@@ -4,8 +4,8 @@ import { unlockSurvivor } from '../config/characters';
 import type { HumanClassId, ZombieCategoryId } from '../config/enemies';
 import {
   HARD_PERF_LIMITS,
-  THERMAL_PRESETS,
   detectMobileDevice,
+  getThermalPreset,
   type ThermalPreset,
   type ThermalPresetId
 } from '../config/thermalPresets';
@@ -69,7 +69,7 @@ export interface ActiveWaypoint {
   y: number;
   z: number;
   label: string;
-  kind: 'terminal' | 'drive' | 'gate' | 'lz' | 'boss';
+  kind: 'terminal' | 'drive' | 'gate' | 'lz' | 'boss' | 'waypoint';
   color: string;
 }
 
@@ -307,6 +307,11 @@ export interface DirectorStateView {
   musicIntensity: number;
   waveMutatorName: string;
   flashpointName: string;
+  // Open-World seamless quarantine zone telemetry
+  poisDiscovered: number;
+  poisTotal: number;
+  contractsDone: number;
+  contractsTotal: number;
 }
 
 interface SharedPickupAssets {
@@ -360,6 +365,27 @@ const SANDBOX_H_TYPES: readonly HumanClassId[] = ['trooper', 'breacher', 'shield
 const BLACKOUT_Z_TYPES: readonly ZombieCategoryId[] = ['stalker', 'stalker', 'sprinter', 'shambler', 'spitter'];
 const BLACKOUT_H_TYPES: readonly HumanClassId[] = ['breacher', 'breacher', 'trooper', 'shield'];
 const UPLINK_Z_TYPES: readonly ZombieCategoryId[] = ['sprinter', 'sprinter', 'stalker', 'spitter', 'brute'];
+// Open-World 6-biome encounter bubble pools (zero per-frame allocations)
+const OW_FOB_Z: readonly ZombieCategoryId[] = ['shambler', 'sprinter', 'stalker', 'shambler'];
+const OW_FOB_H: readonly HumanClassId[] = ['trooper', 'breacher', 'trooper', 'shield'];
+const OW_TIMBER_Z: readonly ZombieCategoryId[] = ['stalker', 'sprinter', 'shambler', 'stalker', 'spitter'];
+const OW_TIMBER_H: readonly HumanClassId[] = ['trooper', 'breacher', 'trooper'];
+const OW_RIVER_Z: readonly ZombieCategoryId[] = ['shambler', 'spitter', 'sprinter', 'stalker', 'shambler'];
+const OW_RIVER_H: readonly HumanClassId[] = ['breacher', 'trooper', 'shield', 'trooper'];
+const OW_WARD5_Z: readonly ZombieCategoryId[] = ['stalker', 'shambler', 'stalker', 'sprinter', 'spitter', 'shambler'];
+const OW_WARD5_H: readonly HumanClassId[] = ['breacher', 'breacher', 'trooper', 'shield'];
+const OW_SECTOR7_Z: readonly ZombieCategoryId[] = ['sprinter', 'shambler', 'spitter', 'stalker', 'brute', 'sprinter'];
+const OW_SECTOR7_H: readonly HumanClassId[] = ['trooper', 'breacher', 'shield', 'trooper'];
+const OW_SEKTOR9_Z: readonly ZombieCategoryId[] = ['brute', 'sprinter', 'spitter', 'stalker', 'brute', 'sprinter'];
+const OW_SEKTOR9_H: readonly HumanClassId[] = ['shield', 'breacher', 'shield', 'trooper'];
+const OW_ROAD_Z: readonly ZombieCategoryId[] = ['shambler', 'sprinter', 'stalker', 'spitter'];
+const OW_ROAD_H: readonly HumanClassId[] = ['trooper', 'trooper', 'breacher', 'shield'];
+const OPEN_WORLD_SAFEHOUSE_COOLDOWN_SEC = 25.0;
+const OPEN_WORLD_BUBBLE_TICK_SEC = 2.2;
+const OPEN_WORLD_RECYCLE_DIST_M = 135.0;
+const OPEN_WORLD_SPAWN_MIN_M = 26.0;
+const OPEN_WORLD_SPAWN_MAX_M = 98.0;
+const OPEN_WORLD_EXTRACTION_CONTRACTS_REQ = 2;
 // Strict Dual-Boss Extraction / Ending Climax minion caps (8Z + 4H + Specimen-0 + Commander Vance = 14 actors max -> <= 100 DC!)
 const MAX_ACTIVE_ZOMBIES_CLIMAX = 8;
 const MAX_ACTIVE_HUMANS_CLIMAX = 4;
@@ -385,9 +411,9 @@ export class AIDirector {
   public sandboxTargetZombies = 12;
   public sandboxTargetHumans = 6;
 
-  // Thermal-preset-aware actor pool ceilings (hard-clamped <= 18 infected / <= 8 humans desktop, <= 12 / <= 6 mobile)
-  private maxActiveZombies: number = detectMobileDevice() ? 9 : HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES;
-  private maxActiveHumans: number = detectMobileDevice() ? 5 : HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS;
+  // Thermal-preset-aware actor pool ceilings (12/18/28/42 infected & 5/8/10/14 humans desktop; <= 12/6 mobile)
+  private maxActiveZombies: number = detectMobileDevice() ? 12 : HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES;
+  private maxActiveHumans: number = detectMobileDevice() ? 6 : HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS;
   private _pickupsDirty = true;
 
   public activeChapter: 1 | 2 | 3 = 1;
@@ -460,6 +486,27 @@ export class AIDirector {
   private flashpointCaptureProgress = 0;
   private flashpointPulseTimer = 0;
   private readonly _flashpointPos = new THREE.Vector3();
+
+  // Open-World seamless quarantine zone state (New Meridian: 90m encounter bubble, Safehouse, 4 Contracts, Custom Map Pin)
+  public customWaypoint: THREE.Vector3 | null = null;
+  private readonly _customWaypointBuf = new THREE.Vector3();
+  private openWorldSafehouseCooldown = 0;
+  private openWorldBubbleTimer = 0;
+  private openWorldContractsDone = 0;
+  private openWorldContractsTotal = 4;
+  private openWorldDiscoveredPois = 1;
+  private openWorldTotalPois = 7;
+  private readonly isMobileDevice = detectMobileDevice();
+  private readonly _primaryHelipadOrig = new THREE.Vector3();
+  private readonly _allHelipads: THREE.Vector3[] = [];
+  private openWorldSpawnCursor = 0;
+  private openWorldPendingPerchMask = 0;
+  private openWorldPendingZombies = 0;
+  private openWorldPendingHumans = 0;
+  private readonly _pendingSpawnX = new Float32Array(24);
+  private readonly _pendingSpawnZ = new Float32Array(24);
+  /** 0 = free, 1 = zombie, 2 = human */
+  private readonly _pendingSpawnFaction = new Uint8Array(24);
 
   // Multi-chapter finite Halo campaign, transit gate & personalized narrative state
   private storyStage2Spawned = false;
@@ -536,6 +583,7 @@ export class AIDirector {
     nextChapter: 1 | 2 | 3,
     preserveStats: boolean
   ) => void;
+  public onRequestOpenWorldMapForTransit?: () => void;
   public onPlayEndingCutscene?: (endingTitle: string, epilogue: string) => void;
 
   constructor(
@@ -555,6 +603,7 @@ export class AIDirector {
     this.audio = audio as unknown as VoiceAudioBridge;
     this.vfx = vfx;
 
+    this.syncArenaHelipadCache();
     this.activeChapter = this.chapterForArena(arena.id);
     this.view = this.createInitialView('story_campaign');
 
@@ -667,29 +716,38 @@ export class AIDirector {
   }
 
   /**
-   * Applies strict thermal preset actor pool caps (clamped <= 18 infected / <= 8 humans desktop,
-   * <= 12 / <= 6 mobile) and immediately trims excess non-boss actors if above cap.
+   * Applies strict 4-tier quality preset actor pool caps (`12/18/28/42` infected & `5/8/10/14` humans desktop;
+   * `<= 12` infected / `<= 6` humans mobile), forwards caps to ZombieAI & HumanSquadAI, and immediately trims
+   * farthest non-boss excess actors cleanly on live downgrade.
    */
   public setThermalPresetCaps(presetOrId: ThermalPreset | ThermalPresetId): void {
-    const preset = typeof presetOrId === 'string' ? THERMAL_PRESETS[presetOrId] : presetOrId;
-    if (!preset) return;
     const isMob = detectMobileDevice();
-    const zCap = isMob ? Math.min(preset.maxZombies, 9) : preset.maxZombies;
-    const hCap = isMob ? Math.min(preset.maxHumans, 5) : preset.maxHumans;
+    const preset = typeof presetOrId === 'string' ? getThermalPreset(presetOrId, isMob) : presetOrId;
+    if (!preset) return;
+    const zCap = isMob ? Math.min(preset.maxZombies, 12) : preset.maxZombies;
+    const hCap = isMob ? Math.min(preset.maxHumans, 6) : preset.maxHumans;
     this.setActorPoolCaps(zCap, hCap);
   }
 
   /**
-   * Explicitly updates active actor pool limits (hard-clamped to HARD_PERF_LIMITS: 18 infected / 8 humans).
+   * Explicitly updates active actor pool limits (hard-clamped to HARD_PERF_LIMITS: 42 infected / 14 humans).
    */
   public setActorPoolCaps(maxZombies: number, maxHumans: number): void {
     this.maxActiveZombies = Math.max(1, Math.min(HARD_PERF_LIMITS.MAX_ACTIVE_ZOMBIES, Math.floor(maxZombies)));
     this.maxActiveHumans = Math.max(1, Math.min(HARD_PERF_LIMITS.MAX_ACTIVE_HUMANS, Math.floor(maxHumans)));
+    this.zombies.setMaxActiveCap(this.effectiveMaxZombies);
+    this.humans.setMaxActiveCap(this.effectiveMaxHumans);
     this.sandboxTargetZombies = Math.min(this.sandboxTargetZombies, this.effectiveMaxZombies);
     this.sandboxTargetHumans = Math.min(this.sandboxTargetHumans, this.effectiveMaxHumans);
     const focus = this.lastPlayerRef?.position ?? this.arena.playerSpawn;
     if (this.zombies.activeCount > this.effectiveMaxZombies || this.humans.activeCount > this.effectiveMaxHumans) {
-      this.enforceClimaxMinionCaps(focus, this.effectiveMaxZombies, this.effectiveMaxHumans);
+      const aliveBossZ = Math.max(0, this.zombies.activeCount - this.countNonBossZombies());
+      const aliveBossH = Math.max(0, this.humans.activeCount - this.countNonBossHumans());
+      this.enforceClimaxMinionCaps(
+        focus,
+        Math.max(0, this.effectiveMaxZombies - aliveBossZ),
+        Math.max(0, this.effectiveMaxHumans - aliveBossH)
+      );
     }
   }
 
@@ -718,6 +776,14 @@ export class AIDirector {
     const ch = this.chapterForArena(this.arena.id);
     const chData = this.getChapterData(ch);
     const termCount = this.arena.terminals?.length ?? 0;
+    const poiList = this.arena.pois;
+    let initDiscovered = 0;
+    if (poiList) {
+      for (let i = 0; i < poiList.length; i++) {
+        if (poiList[i].discovered) initDiscovered++;
+      }
+    }
+    const contractsTotal = this.countOpenWorldContractTerminals();
     return {
       mode,
       phase: 'BUILD_UP',
@@ -770,7 +836,11 @@ export class AIDirector {
       activePowerUpSec: 0,
       musicIntensity: 0.15,
       waveMutatorName: '',
-      flashpointName: ''
+      flashpointName: '',
+      poisDiscovered: initDiscovered,
+      poisTotal: poiList?.length ?? 0,
+      contractsDone: 0,
+      contractsTotal
     };
   }
 
@@ -778,8 +848,270 @@ export class AIDirector {
     this.physics = physics;
   }
 
+  private syncArenaHelipadCache(): void {
+    this._primaryHelipadOrig.copy(this.arena.helipadCenter);
+    this._allHelipads.length = 0;
+    this._allHelipads.push(this._primaryHelipadOrig);
+    const sec = this.arena.secondaryHelipads;
+    if (sec) {
+      for (let i = 0; i < sec.length; i++) {
+        this._allHelipads.push(sec[i]);
+      }
+    }
+  }
+
+  private countOpenWorldContractTerminals(): number {
+    const terms = this.arena.terminals;
+    if (!terms) return 0;
+    let count = 0;
+    for (let i = 0; i < terms.length; i++) {
+      if (terms[i].id !== 'safehouse_mercy') count++;
+    }
+    return count;
+  }
+
+  private findNearestHelipad(pos: THREE.Vector3): THREE.Vector3 {
+    const pads = this._allHelipads;
+    if (pads.length === 0) return this.arena.helipadCenter;
+    let best = pads[0];
+    let bestDistSq = Infinity;
+    for (let i = 0; i < pads.length; i++) {
+      const p = pads[i];
+      const dx = p.x - pos.x;
+      const dz = p.z - pos.z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  public setCustomWaypoint(x: number, z: number): THREE.Vector3 {
+    const cx = this.clampX(x);
+    const cz = this.clampZ(z);
+    const cy = this.arena.getGroundHeight(cx, cz);
+    this._customWaypointBuf.set(cx, cy, cz);
+    this.customWaypoint = this._customWaypointBuf;
+    this.audio.playPickup();
+    return this._customWaypointBuf;
+  }
+
+  public clearCustomWaypoint(): void {
+    this.customWaypoint = null;
+  }
+
+  private syncOpenWorldObjectiveView(): void {
+    const cDone = this.openWorldContractsDone;
+    const cTotal = Math.max(1, this.openWorldContractsTotal);
+    const pDisc = this.openWorldDiscoveredPois;
+    const pTotal = this.openWorldTotalPois;
+    this.view.contractsDone = cDone;
+    this.view.contractsTotal = this.openWorldContractsTotal;
+    this.view.poisDiscovered = pDisc;
+    this.view.poisTotal = pTotal;
+    if (this.view.extractionActive) return;
+
+    this.view.objectiveProgress = THREE.MathUtils.clamp(cDone / cTotal, 0, 1);
+    if (cDone >= OPEN_WORLD_EXTRACTION_CONTRACTS_REQ) {
+      this.view.objectiveTitle = 'NEW MERIDIAN — EXTRACTION UNLOCKED';
+      this.view.objectiveText = `CONTRACTS ${cDone}/${this.openWorldContractsTotal} · POIs ${pDisc}/${pTotal}`;
+      this.view.objectiveDetail =
+        'EVAC-09 cleared for landing at ANY of the 3 district helipads (Ward 5, Sector 7, Sektor-9) — or keep finishing contracts and exploring!';
+    } else {
+      this.view.objectiveTitle = 'NEW MERIDIAN — OPEN WORLD';
+      this.view.objectiveText = `CONTRACTS ${cDone}/${this.openWorldContractsTotal} · POIs ${pDisc}/${pTotal}`;
+      this.view.objectiveDetail =
+        'Explore Ward 5, Sector 7 & Sektor-9. Restock at Mercy St. Safehouse, complete 2+ contracts to unlock EVAC-09 at any district LZ, or press M / tap Radar for Full Map.';
+    }
+  }
+
+  private clearPendingSpawnReservations(): void {
+    this._pendingSpawnFaction.fill(0);
+  }
+
+  private reservePendingSpawn(x: number, z: number, faction: 'zombie' | 'human'): number {
+    const code = faction === 'zombie' ? 1 : 2;
+    for (let i = 0; i < this._pendingSpawnFaction.length; i++) {
+      if (this._pendingSpawnFaction[i] === 0) {
+        this._pendingSpawnX[i] = x;
+        this._pendingSpawnZ[i] = z;
+        this._pendingSpawnFaction[i] = code;
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  private releasePendingSpawn(slot: number, gen: number): void {
+    if (slot >= 0 && slot < this._pendingSpawnFaction.length && gen === this.runGeneration) {
+      this._pendingSpawnFaction[slot] = 0;
+    }
+  }
+
+  private hasPendingSpawnConflict(
+    x: number,
+    z: number,
+    faction: 'zombie' | 'human',
+    sameMinSq: number,
+    oppMinSq: number
+  ): boolean {
+    const ownCode = faction === 'zombie' ? 1 : 2;
+    for (let i = 0; i < this._pendingSpawnFaction.length; i++) {
+      const f = this._pendingSpawnFaction[i];
+      if (f === 0) continue;
+      const dx = x - this._pendingSpawnX[i];
+      const dz = z - this._pendingSpawnZ[i];
+      const minSq = f === ownCode ? sameMinSq : oppMinSq;
+      if (dx * dx + dz * dz < minSq) return true;
+    }
+    return false;
+  }
+
+  private isOpenWorldSpawnExcluded(x: number, z: number): boolean {
+    if (this.arena.id !== 'new_meridian') return false;
+    // Mercy St. Safehouse bay
+    if (x >= -96 && x <= -72 && z >= 44 && z <= 64) return true;
+    // LZ ALPHA (Command FOB Vanguard) helipad radius 22m
+    const fdx = x - -145;
+    const fdz = z - -278;
+    return fdx * fdx + fdz * fdz < 22 * 22;
+  }
+
+  private isValidOpenWorldSpawn(
+    x: number,
+    y: number,
+    z: number,
+    originX: number,
+    originZ: number,
+    minDistSq: number,
+    maxDistSq: number,
+    faction: 'zombie' | 'human'
+  ): boolean {
+    const odx = x - originX;
+    const odz = z - originZ;
+    const oDistSq = odx * odx + odz * odz;
+    if (oDistSq < minDistSq || oDistSq > maxDistSq) return false;
+
+    // Never spawn hostiles inside Mercy St. Safehouse bay or on LZ ALPHA FOB helipad
+    if (this.isOpenWorldSpawnExcluded(x, z)) {
+      return false;
+    }
+
+    // Reject underwater river/estuary/flooded-dip spawns (bridge decks sit +3.8..+4.2m above water)
+    // and steep cliff/ridge slopes (> 0.7 |dy/dx|+|dy/dz|)
+    if (this.arena.id === 'new_meridian') {
+      const waterY = this.arena.waterLevelY ?? -1.35;
+      if (y < waterY + 0.15) return false;
+      const slope =
+        Math.abs(this.arena.getGroundHeight(x + 1, z) - this.arena.getGroundHeight(x - 1, z)) * 0.5 +
+        Math.abs(this.arena.getGroundHeight(x, z + 1) - this.arena.getGroundHeight(x, z - 1)) * 0.5;
+      if (slope > 0.7) return false;
+    }
+
+    if (this.isSpawnBlocked(x, y, z, 0.72)) return false;
+
+    // Mortal-Enemies Purity: maintain >= 14m separation from alive & pending opposite-faction actors (dSq >= 196)
+    const oppMinSq = 14.0 * 14.0;
+    const sameMinSq = 2.2 * 2.2;
+    const zList = this.zombies.agents;
+    const hList = this.humans.agents;
+    if (faction === 'zombie') {
+      for (let i = 0; i < hList.length; i++) {
+        const h = hList[i];
+        if (!h.alive) continue;
+        const dx = x - h.position.x;
+        const dz = z - h.position.z;
+        if (dx * dx + dz * dz < oppMinSq) return false;
+      }
+      for (let i = 0; i < zList.length; i++) {
+        const zA = zList[i];
+        if (!zA.alive) continue;
+        const dx = x - zA.position.x;
+        const dz = z - zA.position.z;
+        if (dx * dx + dz * dz < sameMinSq) return false;
+      }
+    } else {
+      for (let i = 0; i < zList.length; i++) {
+        const zA = zList[i];
+        if (!zA.alive) continue;
+        const dx = x - zA.position.x;
+        const dz = z - zA.position.z;
+        if (dx * dx + dz * dz < oppMinSq) return false;
+      }
+      for (let i = 0; i < hList.length; i++) {
+        const h = hList[i];
+        if (!h.alive) continue;
+        const dx = x - h.position.x;
+        const dz = z - h.position.z;
+        if (dx * dx + dz * dz < sameMinSq) return false;
+      }
+    }
+    if (this.hasPendingSpawnConflict(x, z, faction, sameMinSq, oppMinSq)) return false;
+    return true;
+  }
+
   /**
-   * Swaps the active ArenaData cleanly when switching between Sector 7, Ward 5 Hospital, and Sektor-9 Factory,
+   * Zero-allocation Open-World bubble spawn sampler: writes into `this._spawnPos` and returns it (or null).
+   * Guarantees distance strictly within `[minDistM, maxDistM]`, unobstructed nav ground, Safehouse bay exclusion,
+   * and >= 14m opposite-faction separation for Mortal-Enemies Purity.
+   */
+  private sampleOpenWorldBubbleSpawn(
+    originX: number,
+    originZ: number,
+    faction: 'zombie' | 'human',
+    minDistM = OPEN_WORLD_SPAWN_MIN_M,
+    maxDistM = OPEN_WORLD_SPAWN_MAX_M
+  ): THREE.Vector3 | null {
+    const minDistSq = minDistM * minDistM;
+    const maxDistSq = maxDistM * maxDistM;
+    const list = faction === 'zombie' ? this.arena.zombieSpawns : this.arena.humanSpawns;
+
+    if (list.length > 0) {
+      const start = this.openWorldSpawnCursor % list.length;
+      for (let i = 0; i < list.length; i++) {
+        const idx = (start + i) % list.length;
+        const base = list[idx];
+        const bdx = base.x - originX;
+        const bdz = base.z - originZ;
+        const bdSq = bdx * bdx + bdz * bdz;
+        if (bdSq < (minDistM - 6) * (minDistM - 6) || bdSq > (maxDistM + 6) * (maxDistM + 6)) {
+          continue;
+        }
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const jx = attempt === 0 ? 0 : (Math.random() - 0.5) * 6.5;
+          const jz = attempt === 0 ? 0 : (Math.random() - 0.5) * 6.5;
+          const x = this.clampX(base.x + jx);
+          const z = this.clampZ(base.z + jz);
+          const y = this.arena.getGroundHeight(x, z);
+          if (this.isValidOpenWorldSpawn(x, y, z, originX, originZ, minDistSq, maxDistSq, faction)) {
+            this.openWorldSpawnCursor = (idx + 1) % list.length;
+            this._spawnPos.set(x, y, z);
+            return this._spawnPos;
+          }
+        }
+      }
+    }
+
+    // Radial fallback around (originX, originZ) strictly inside [minDistM, maxDistM]
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const ang = (attempt / 16) * Math.PI * 2 + Math.random() * 0.4;
+      const dist = minDistM + Math.random() * Math.max(4, maxDistM - minDistM);
+      const x = this.clampX(originX + Math.cos(ang) * dist);
+      const z = this.clampZ(originZ + Math.sin(ang) * dist);
+      const y = this.arena.getGroundHeight(x, z);
+      if (this.isValidOpenWorldSpawn(x, y, z, originX, originZ, minDistSq, maxDistSq, faction)) {
+        this._spawnPos.set(x, y, z);
+        return this._spawnPos;
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Swaps the active ArenaData cleanly when switching between New Meridian, Sector 7, Ward 5 Hospital, and Sektor-9 Factory,
    * flushing pooled pickups & loot tracking so zero pickups leak across arena swaps!
    */
   public setArena(arena: ArenaData): void {
@@ -788,13 +1120,19 @@ export class AIDirector {
     this.hvtAgentIds.clear();
     this.setConvoyBeaconVisible(false);
     this.arena = arena;
+    this.syncArenaHelipadCache();
     this.currentZone = null;
+    this.customWaypoint = null;
+    this.openWorldContractsTotal = this.countOpenWorldContractTerminals();
+    this.openWorldTotalPois = arena.pois?.length ?? 0;
     this.view.arenaId = arena.id;
     this.view.arenaName = arena.name;
     this.view.helipadPos.copy(arena.helipadCenter);
     this.view.terminalsTotal = arena.terminals?.length ?? 0;
     this.view.terminalsActivated = 0;
     this.view.transitGateUnlocked = Boolean(arena.transitGate?.unlocked);
+    this.view.poisTotal = this.openWorldTotalPois;
+    this.view.contractsTotal = this.openWorldContractsTotal;
   }
 
   /**
@@ -1443,6 +1781,12 @@ export class AIDirector {
         [-50.5, 3.5], // West Loading Bay right ahead of spawn
         [-5.0, 0.0]   // Central Turbine Hall directly under overhead crane
       ];
+    } else if (this.arena.id === 'new_meridian') {
+      coords = [
+        [-88.0, 52.0], // Mercy St. Safehouse Armory bay (clear of safehouse_mercy terminal at -84, 54)
+        [4.0, 4.0],    // Sector 7 central Meridian Blvd grade crossing
+        [152.0, 4.0]   // Sektor-9 Foundry central smelting floor
+      ];
     } else {
       coords = [
         [this.clampX(this.arena.playerSpawn.x + 3.5), this.clampZ(this.arena.playerSpawn.z + 2.5)],
@@ -1520,6 +1864,20 @@ export class AIDirector {
     this.flashpointRotateTimer = 5.0;
     this.flashpointCaptureProgress = 0;
     this.flashpointPulseTimer = 0;
+    this.customWaypoint = null;
+    this.openWorldSafehouseCooldown = 0;
+    this.openWorldBubbleTimer = 0;
+    this.openWorldContractsDone = 0;
+    this.openWorldContractsTotal = this.countOpenWorldContractTerminals();
+    this.openWorldDiscoveredPois = 0;
+    this.openWorldTotalPois = this.arena.pois?.length ?? 0;
+    this.openWorldSpawnCursor = 0;
+    this.openWorldPendingPerchMask = 0;
+    this.openWorldPendingZombies = 0;
+    this.openWorldPendingHumans = 0;
+    this.clearPendingSpawnReservations();
+    // Restore original primary helipad coordinates in-place (preserving OpenWorldBuilder.updateVisuals closure!)
+    this.arena.helipadCenter.copy(this._primaryHelipadOrig);
     if (this.view) {
       this.view.activeRadioMessage = null;
       this.view.comboMultiplier = 1;
@@ -1532,6 +1890,11 @@ export class AIDirector {
       this.view.musicIntensity = 0.15;
       this.view.waveMutatorName = '';
       this.view.flashpointName = '';
+      this.view.helipadPos.copy(this._primaryHelipadOrig);
+      this.view.poisDiscovered = 0;
+      this.view.poisTotal = this.openWorldTotalPois;
+      this.view.contractsDone = 0;
+      this.view.contractsTotal = this.openWorldContractsTotal;
     }
     this.audio.setMusicIntensity?.(0.15);
     this.spawnTimer = 0.8;
@@ -1576,6 +1939,20 @@ export class AIDirector {
   }
 
   private formatTerminalAction(term: ArenaTerminal): string {
+    switch (term.id) {
+      case 'safehouse_mercy':
+        return 'RESTOCK & HEAL · MERCY SAFEHOUSE';
+      case 'contract_ward5':
+        return 'PURGE WARD 5 TRIAGE MAINFRAME';
+      case 'contract_pileup':
+        return 'RECOVER HIGHWAY BIO-DRIVE';
+      case 'contract_checkpoint':
+        return 'SABOTAGE CHECKPOINT JAMMER';
+      case 'contract_relay':
+        return 'HACK SIGNAL RELAY TOWER';
+      default:
+        break;
+    }
     const verb =
       term.kind === 'breaker'
         ? 'FLIP'
@@ -1589,6 +1966,16 @@ export class AIDirector {
 
   private getShortTerminalWaypointLabel(term: ArenaTerminal): string {
     switch (term.id) {
+      case 'safehouse_mercy':
+        return 'MERCY SAFEHOUSE';
+      case 'contract_ward5':
+        return 'CONTRACT: WARD 5';
+      case 'contract_pileup':
+        return 'CONTRACT: PILEUP';
+      case 'contract_checkpoint':
+        return 'CONTRACT: CHECKPOINT';
+      case 'contract_relay':
+        return 'CONTRACT: SIGNAL RELAY';
       case 'ward5_nurse_terminal':
         return 'HACK NURSE CONSOLE';
       case 'ward5_morgue_breaker':
@@ -1684,6 +2071,56 @@ export class AIDirector {
    */
   public getActiveWaypoint(playerPos: THREE.Vector3): ActiveWaypoint | null {
     if (this.view.victory || this.endingCutscenePlaying) return null;
+
+    // 0. Open World (New Meridian) — Priority 1: Custom Waypoint Pin, P2: Active Extraction LZ, P3: Nearest Contract, P4: Nearest Helipad
+    if (this.mode === 'open_world') {
+      if (this.customWaypoint) {
+        const cw = this.customWaypoint;
+        return this.setActiveWaypoint(cw.x, cw.y + 1.4, cw.z, 'WAYPOINT PIN', 'waypoint', '#facc15');
+      }
+      if (this.view.extractionActive) {
+        const hc = this.arena.helipadCenter;
+        if (this.view.extractionTimer <= 0) {
+          return this.setActiveWaypoint(hc.x, hc.y + 1.4, hc.z, 'BOARD EVAC-09', 'lz', '#34d399');
+        }
+        return this.setActiveWaypoint(hc.x, hc.y + 1.4, hc.z, 'DEFEND HELIPAD LZ', 'lz', '#f59e0b');
+      }
+      const terms = this.arena.terminals;
+      let bestContract: ArenaTerminal | null = null;
+      let bestDistSq = Infinity;
+      if (terms) {
+        for (let i = 0; i < terms.length; i++) {
+          const t = terms[i];
+          if (t.activated || t.id === 'safehouse_mercy') continue;
+          const dx = t.position.x - playerPos.x;
+          const dz = t.position.z - playerPos.z;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            bestContract = t;
+          }
+        }
+      }
+      if (bestContract) {
+        return this.setActiveWaypoint(
+          bestContract.position.x,
+          bestContract.position.y + 1.4,
+          bestContract.position.z,
+          this.getShortTerminalWaypointLabel(bestContract),
+          'terminal',
+          '#38bdf8'
+        );
+      }
+      const nearestPad = this.findNearestHelipad(playerPos);
+      return this.setActiveWaypoint(
+        nearestPad.x,
+        nearestPad.y + 1.4,
+        nearestPad.z,
+        'IGNITE EXTRACTION FLARE',
+        'lz',
+        '#34d399'
+      );
+    }
 
     // 1. Scorched Earth — track remaining Apex Boss directly!
     if (this.view.activeEndingMode === 'scorched_earth') {
@@ -1988,7 +2425,10 @@ export class AIDirector {
     }
 
     if (this.isReadyForExtractionClimax()) {
-      const hc = this.arena.helipadCenter;
+      const hc =
+        this.mode === 'open_world'
+          ? this.findNearestHelipad(playerPos)
+          : this.arena.helipadCenter;
       const dy = Math.abs(hc.y - playerPos.y);
       if (dy <= 3.6) {
         const dx = hc.x - playerPos.x;
@@ -2004,6 +2444,30 @@ export class AIDirector {
           this._nearbyPrompt.distance = Math.sqrt(dSq);
           return this._nearbyPrompt;
         }
+      }
+    } else if (this.mode === 'open_world' && !this.view.extractionActive) {
+      const lzs = this.arena.theaterLzs;
+      const padCount = lzs && lzs.length > 0 ? lzs.length : this._allHelipads.length;
+      let bestDistSq = 13.5 * 13.5;
+      let foundLz = false;
+      for (let i = 0; i < padCount; i++) {
+        const pad = lzs && lzs.length > 0 ? lzs[i].pos : this._allHelipads[i];
+        const dy = Math.abs(pad.y - playerPos.y);
+        if (dy > 4.2) continue;
+        const dx = pad.x - playerPos.x;
+        const dz = pad.z - playerPos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq <= bestDistSq) {
+          bestDistSq = dSq;
+          foundLz = true;
+        }
+      }
+      if (foundLz) {
+        this._nearbyPrompt.id = 'heli_transit_board';
+        this._nearbyPrompt.label = 'BOARD UH-60 TRANSIT';
+        this._nearbyPrompt.kind = 'terminal';
+        this._nearbyPrompt.distance = Math.sqrt(bestDistSq);
+        return this._nearbyPrompt;
       }
     }
 
@@ -2151,9 +2615,19 @@ export class AIDirector {
       return true;
     }
 
+    if (prompt.id === 'heli_transit_board') {
+      this.onRequestOpenWorldMapForTransit?.();
+      return true;
+    }
+
     if (prompt.id === 'helipad_flare') {
       const targetPlayer = player ?? this.lastPlayerRef;
       if (targetPlayer && this.isReadyForExtractionClimax()) {
+        if (this.mode === 'open_world') {
+          const nearestPad = this.findNearestHelipad(playerPos);
+          this.arena.helipadCenter.copy(nearestPad);
+          this.view.helipadPos.copy(nearestPad);
+        }
         this.triggerExtractionClimax(targetPlayer);
         return true;
       }
@@ -2165,7 +2639,7 @@ export class AIDirector {
     for (let i = 0; i < terms.length; i++) {
       const term = terms[i];
       if (term.id === prompt.id && !term.activated) {
-        this.activateTerminal(term);
+        this.activateTerminal(term, player ?? this.lastPlayerRef ?? undefined);
         return true;
       }
     }
@@ -2338,7 +2812,107 @@ export class AIDirector {
     }, 350);
   }
 
-  private activateTerminal(term: ArenaTerminal): void {
+  private handleOpenWorldTerminal(term: ArenaTerminal, player?: PlayerController | null): void {
+    const targetPlayer = player ?? this.lastPlayerRef;
+    const pBridge = targetPlayer as PlayerCombatBridge | null;
+
+    if (term.id === 'safehouse_mercy') {
+      if (this.openWorldSafehouseCooldown > 0) return;
+      this.openWorldSafehouseCooldown = OPEN_WORLD_SAFEHOUSE_COOLDOWN_SEC;
+      term.setActivated(true);
+      if (targetPlayer) {
+        targetPlayer.hp = targetPlayer.maxHp;
+        targetPlayer.actor.hp = targetPlayer.maxHp;
+        targetPlayer.armor = targetPlayer.maxArmor;
+        pBridge?.topUpAmmoToMin?.(1.0);
+        pBridge?.grantAmmoPack?.(1.0, false);
+        pBridge?.refillGrenades?.(targetPlayer.maxFragCount, targetPlayer.maxSmokeCount);
+        targetPlayer.onStatusToast?.('MERCY SAFEHOUSE — FULL HP, ARMOR, AMMO & GRENADES (+150 PTS)');
+      }
+      this.view.score += 150;
+      this.audio.playPickup();
+      this.vfx.spawnShockwaveRing(term.position, 8.5, 0x22d3ee, 0.72);
+      this.vfx.spawnBurst(term.position, 0x22d3ee, 14, 4.6, 0.95);
+      this.fireMilestoneBanner(
+        'MERCY ST. SAFEHOUSE',
+        'FULL HP · ARMOR · AMMO & GRENADES RESTOCKED (+150)',
+        '#22d3ee'
+      );
+      const pois = this.arena.pois;
+      if (pois) {
+        for (let i = 0; i < pois.length; i++) {
+          if (pois[i].terminalId === 'safehouse_mercy' && !pois[i].discovered) {
+            pois[i].discovered = true;
+            this.openWorldDiscoveredPois++;
+            this.syncOpenWorldObjectiveView();
+          }
+        }
+      }
+      return;
+    }
+
+    // Open-World Side Contracts (completable in any order!)
+    term.setActivated(true);
+    this.openWorldContractsDone++;
+    this.view.contractsDone = this.openWorldContractsDone;
+    this.view.terminalsActivated = this.openWorldContractsDone;
+    this.view.score += 650;
+
+    this.audio.playPickup();
+    this.audio.playBioScannerAlert(term.position);
+    this.vfx.spawnShockwaveRing(term.position, 8.2, 0x34d399, 0.72);
+    this.factions.emitSound(term.position, 44, 1.4, 'PLAYER_IMMUNE', false);
+
+    // Drop pooled Combat Power-Up nearby (0 extra draw calls!)
+    const puPos = this.sampleClearRadialSpawn(term.position.x, term.position.z, 2.4, 0.7);
+    this.spawnPowerUpDrop(puPos);
+
+    // Mark matching POI discovered + completed
+    const pois = this.arena.pois;
+    if (pois) {
+      for (let i = 0; i < pois.length; i++) {
+        const poi = pois[i];
+        if (poi.terminalId === term.id) {
+          if (!poi.discovered) {
+            poi.discovered = true;
+            this.openWorldDiscoveredPois++;
+          }
+          poi.completed = true;
+          break;
+        }
+      }
+    }
+
+    this.syncOpenWorldObjectiveView();
+
+    if (this.openWorldContractsDone === OPEN_WORLD_EXTRACTION_CONTRACTS_REQ) {
+      this.fireMilestoneBanner(
+        'EXTRACTION UNLOCKED',
+        '2+ CONTRACTS DONE · ANY DISTRICT LZ ACTIVE · POWER-UP DROPPED',
+        '#34d399'
+      );
+      this.emitRadio(
+        '[AEGIS INTERCOM] Priority contracts threshold met! EVAC-09 extraction beacons online at Ward 5, Sector 7, and Sektor-9 Helipads — ignite a flare at any LZ or keep clearing New Meridian!',
+        'AEGIS INTERCOM',
+        true,
+        true,
+        'aegis_gate_open'
+      );
+    } else {
+      this.fireMilestoneBanner(
+        `CONTRACT COMPLETE (${this.openWorldContractsDone}/${this.openWorldContractsTotal})`,
+        `${this.getShortTerminalWaypointLabel(term)} · +650 SCORE · POWER-UP DROPPED`,
+        '#22d3ee'
+      );
+    }
+  }
+
+  private activateTerminal(term: ArenaTerminal, player?: PlayerController): void {
+    if (this.mode === 'open_world') {
+      this.handleOpenWorldTerminal(term, player ?? this.lastPlayerRef);
+      return;
+    }
+
     term.setActivated(true);
     const activeCount = this.countActivatedTerminals();
     this.view.terminalsActivated = activeCount;
@@ -2521,7 +3095,9 @@ export class AIDirector {
     // Chapter 3 (Sektor-9): Stage 1 Disable BOTH Catwalk Signal Jammers -> Stage 2 Ignite Helipad Flare -> Stage 3 Boss Finale!
     if (term.id === 's9_crane_power') {
       this.view.score += 50;
-      const dropPos = new THREE.Vector3(this.arena.helipadCenter.x - 4, 0, this.arena.helipadCenter.z + 3);
+      const dx = this.arena.helipadCenter.x - 4;
+      const dz = this.arena.helipadCenter.z + 3;
+      const dropPos = new THREE.Vector3(dx, this.arena.getGroundHeight(dx, dz), dz);
       this.createPickup('supply', dropPos, `s9_gen_supply_${++this.waveSupplyCounter}`);
       this.spawnPowerUpDrop(dropPos);
       this.fireMilestoneBanner('GENERATOR ONLINE', 'EMERGENCY SUPPLY & POWER-UP DROPPED BY LZ', '#38bdf8');
@@ -2776,6 +3352,9 @@ export class AIDirector {
 
   private isReadyForExtractionClimax(): boolean {
     if (this.view.extractionActive) return false;
+    if (this.mode === 'open_world') {
+      return this.openWorldContractsDone >= OPEN_WORLD_EXTRACTION_CONTRACTS_REQ;
+    }
     if (this.mode === 'endless_siege' && this.exfilWindowActive) {
       return true;
     }
@@ -2914,7 +3493,10 @@ export class AIDirector {
     // Spawn collectible Ghost Broadcast Radio Logs if module enabled
     if (
       this.modules.mod_ghost_broadcast &&
-      (this.isStoryCampaignMode() || mode === 'scavenge_extraction' || mode === 'blackout_containment')
+      (this.isStoryCampaignMode() ||
+        mode === 'scavenge_extraction' ||
+        mode === 'blackout_containment' ||
+        mode === 'open_world')
     ) {
       const logCount = Math.min(
         this.arena.radioLogPoints.length,
@@ -2925,8 +3507,8 @@ export class AIDirector {
       }
     }
 
-    // Non-story modes place Perimeter Watchman snipers automatically; Story Campaign manages exact finite chapter squads!
-    if (!this.isStoryCampaignMode()) {
+    // Non-story modes place Perimeter Watchman snipers automatically; Story Campaign & Open World manage dynamic squads!
+    if (!this.isStoryCampaignMode() && mode !== 'open_world') {
       const maxPerches = mode === 'endless_siege' || mode === 'blackout_containment' ? 1 : 2;
       const perchCount = Math.min(maxPerches, this.arena.watchtowerPerches.length);
       for (let p = 0; p < perchCount; p++) {
@@ -2939,7 +3521,74 @@ export class AIDirector {
 
     if (gen !== this.runGeneration) return;
 
-    if (mode === 'endless_siege') {
+    if (mode === 'open_world') {
+      const pois = this.arena.pois;
+      let discoveredCount = 0;
+      if (pois) {
+        for (let i = 0; i < pois.length; i++) {
+          pois[i].discovered = pois[i].id === 'poi_safehouse_mercy';
+          pois[i].completed = false;
+          if (pois[i].discovered) discoveredCount++;
+        }
+      }
+      this.openWorldDiscoveredPois = discoveredCount;
+      this.openWorldTotalPois = pois?.length ?? 0;
+      this.openWorldContractsDone = 0;
+      this.openWorldContractsTotal = this.countOpenWorldContractTerminals();
+      this.openWorldSafehouseCooldown = 0;
+      this.openWorldBubbleTimer = OPEN_WORLD_BUBBLE_TICK_SEC;
+      this.view.extractionTotal = EXTRACTION_DURATION_SEC;
+      this.view.extractionTimer = EXTRACTION_DURATION_SEC;
+      this.syncOpenWorldObjectiveView();
+
+      this.fireMilestoneBanner(
+        'NEW MERIDIAN QUARANTINE ZONE',
+        `OPEN WORLD · ${this.openWorldContractsTotal} CONTRACTS · ${this.openWorldTotalPois} POIs · PRESS M FOR MAP`,
+        '#22d3ee'
+      );
+
+      // Spawn initial separated 26m..98m living encounter bubble around playerSpawn (Mortal-Enemies Purity!)
+      // Scales proportionally with active quality tier cap (`Low: 6Z/3H`, `Med: 8Z/4H`, `High: 12Z/5H`, `Ultra: 18Z/7H`; mobile `<= 5Z/3H`)
+      const spX = this.arena.playerSpawn.x;
+      const spZ = this.arena.playerSpawn.z;
+      const initZ = this.isMobileDevice
+        ? Math.min(5, this.effectiveMaxZombies)
+        : Math.min(this.effectiveMaxZombies, Math.max(6, Math.round(this.effectiveMaxZombies * 0.42)));
+      const initH = this.isMobileDevice
+        ? Math.min(3, this.effectiveMaxHumans)
+        : Math.min(this.effectiveMaxHumans, Math.max(3, Math.round(this.effectiveMaxHumans * 0.5)));
+      for (let i = 0; i < initZ; i++) {
+        if (gen !== this.runGeneration || this.zombies.activeCount >= this.effectiveMaxZombies) return;
+        const pos = this.sampleOpenWorldBubbleSpawn(spX, spZ, 'zombie', OPEN_WORLD_SPAWN_MIN_M, OPEN_WORLD_SPAWN_MAX_M);
+        if (!pos) continue;
+        const zKind = OW_WARD5_Z[i % OW_WARD5_Z.length];
+        const slot = this.reservePendingSpawn(pos.x, pos.z, 'zombie');
+        try {
+          await this.zombies.spawn(zKind, pos.clone());
+        } finally {
+          this.releasePendingSpawn(slot, gen);
+        }
+      }
+      for (let i = 0; i < initH; i++) {
+        if (gen !== this.runGeneration || this.humans.activeCount >= this.effectiveMaxHumans) return;
+        const pos = this.sampleOpenWorldBubbleSpawn(spX, spZ, 'human', OPEN_WORLD_SPAWN_MIN_M, OPEN_WORLD_SPAWN_MAX_M);
+        if (!pos) continue;
+        const hKind = OW_ROAD_H[i % OW_ROAD_H.length];
+        const slot = this.reservePendingSpawn(pos.x, pos.z, 'human');
+        try {
+          await this.humans.spawn(hKind, pos.clone(), false);
+        } finally {
+          this.releasePendingSpawn(slot, gen);
+        }
+      }
+
+      if (gen === this.runGeneration) {
+        // Emit twin crossfire acoustic cues down Meridian Blvd / Ward 5 Courtyard so Infected & Purge visibly clash!
+        this._clashMid.set(spX - 18, this.arena.getGroundHeight(spX - 18, spZ - 10), spZ - 10);
+        this.factions.emitSound(this._clashMid, 58, 1.6, 'INFECTED', false);
+        this.factions.emitSound(this._clashMid, 58, 1.6, 'PURGE_CORPS', false);
+      }
+    } else if (mode === 'endless_siege') {
       const mut1 = this.getWaveMutator(1);
       this.view.waveMutatorName = mut1.name;
       this.view.objectiveTitle = `SURVIVAL OVERDRIVE — W1 · ${mut1.name}`;
@@ -3634,6 +4283,15 @@ export class AIDirector {
       );
       this.emitRadio(act3.radioCue, 'EVAC-09 PILOT · RADIO', true, true, 'pilot_inbound');
       this.scheduleSurvivorCallout('boss', 3400);
+    } else if (this.mode === 'open_world') {
+      const act3 = storyData.coreSpine[2];
+      this.view.objectiveTitle = 'NEW MERIDIAN EXTRACTION — HOLD LZ';
+      this.view.objectiveDetail =
+        'EVAC-09 inbound to your active district helipad! Hold the perimeter against converging Specimen-0 & Commander Vance!';
+      this.view.objectiveText = `EVAC HOLD ${holdDur}s`;
+      this.fireMilestoneBanner('EXTRACTION FLARE LIT', `HOLD ACTIVE DISTRICT LZ FOR ${holdDur} SECONDS`, '#f59e0b');
+      this.emitRadio(act3.radioCue, 'EVAC-09 PILOT · RADIO', true, true, 'pilot_inbound');
+      this.scheduleSurvivorCallout('boss', 3400);
     } else {
       const act3 = storyData.coreSpine[2];
       this.view.objectiveTitle = 'EXTRACTION HEIST — HOLD LZ';
@@ -3646,22 +4304,49 @@ export class AIDirector {
     this.view.objectiveProgress = 0;
 
     const gen = this.runGeneration;
+    const hc = this.arena.helipadCenter;
     if (!this.bossSpawned && this.zombies.activeCount < this.effectiveMaxZombies) {
       this.bossSpawned = true;
-      void this.zombies.spawn('specimen0', this.pickSafeZombieSpawn(0, 5).clone(), true).then((ag) => {
-        if (gen !== this.runGeneration) return;
-        if (ag) this.finaleSpecimenSpawned = true;
-      });
+      const zBossPos =
+        this.mode === 'open_world'
+          ? (
+              this.sampleOpenWorldBubbleSpawn(hc.x, hc.z, 'zombie', 28, 72) ??
+              this.sampleClearRadialSpawn(hc.x, hc.z, 34, 0.6)
+            ).clone()
+          : this.pickSafeZombieSpawn(0, 5).clone();
+      const zBossSlot = this.reservePendingSpawn(zBossPos.x, zBossPos.z, 'zombie');
+      void this.zombies
+        .spawn('specimen0', zBossPos, true)
+        .then((ag) => {
+          if (gen !== this.runGeneration) return;
+          if (ag) this.finaleSpecimenSpawned = true;
+        })
+        .finally(() => {
+          this.releasePendingSpawn(zBossSlot, gen);
+        });
     } else if (this.isBossAlive('specimen0')) {
       this.finaleSpecimenSpawned = true;
     }
 
     if (!this.wardenSpawned && this.humans.activeCount < this.effectiveMaxHumans) {
       this.wardenSpawned = true;
-      void this.humans.spawn('warden', this.pickSafeHumanSpawn(0, 5).clone(), false).then((ag) => {
-        if (gen !== this.runGeneration) return;
-        if (ag) this.finaleWardenSpawned = true;
-      });
+      const hBossPos =
+        this.mode === 'open_world'
+          ? (
+              this.sampleOpenWorldBubbleSpawn(hc.x, hc.z, 'human', 28, 72) ??
+              this.sampleClearRadialSpawn(hc.x, hc.z, 34, 3.7)
+            ).clone()
+          : this.pickSafeHumanSpawn(0, 5).clone();
+      const hBossSlot = this.reservePendingSpawn(hBossPos.x, hBossPos.z, 'human');
+      void this.humans
+        .spawn('warden', hBossPos, false)
+        .then((ag) => {
+          if (gen !== this.runGeneration) return;
+          if (ag) this.finaleWardenSpawned = true;
+        })
+        .finally(() => {
+          this.releasePendingSpawn(hBossSlot, gen);
+        });
     } else if (this.isBossAlive('warden')) {
       this.finaleWardenSpawned = true;
     }
@@ -4470,6 +5155,106 @@ export class AIDirector {
           void this.humans.spawn(hPick, this.pickSafeHumanSpawn(undefined, 5).clone(), false);
         }
       }
+    } else if (this.mode === 'open_world') {
+      // 1. Mercy St. Safehouse 25s reusable cooldown tick -> re-enables cyan orb & interact prompt
+      if (this.openWorldSafehouseCooldown > 0) {
+        this.openWorldSafehouseCooldown = Math.max(0, this.openWorldSafehouseCooldown - dt);
+        if (this.openWorldSafehouseCooldown <= 0) {
+          this.getTerminalById('safehouse_mercy')?.setActivated(false);
+        }
+      }
+
+      // 2. Custom Waypoint Pin auto-clear within 8m horizontal distance (zero heap alloc)
+      if (this.customWaypoint) {
+        const wdx = player.position.x - this.customWaypoint.x;
+        const wdz = player.position.z - this.customWaypoint.z;
+        if (wdx * wdx + wdz * wdz <= 64.0) {
+          this.customWaypoint = null;
+          this.audio.playPickup();
+          player.onStatusToast?.('WAYPOINT REACHED');
+        }
+      }
+
+      // 3. Discoverable Open-World POIs (zero-alloc scan)
+      const pois = this.arena.pois;
+      if (pois) {
+        for (let i = 0; i < pois.length; i++) {
+          const poi = pois[i];
+          if (poi.discovered) continue;
+          const pdx = player.position.x - poi.position.x;
+          const pdz = player.position.z - poi.position.z;
+          if (pdx * pdx + pdz * pdz <= poi.radius * poi.radius) {
+            poi.discovered = true;
+            this.openWorldDiscoveredPois++;
+            this.view.score += 250;
+            this.audio.playPickup();
+            this.fireMilestoneBanner(
+              'ZONE DISCOVERED (+250)',
+              poi.name,
+              poi.accentColor
+            );
+            this.syncOpenWorldObjectiveView();
+          }
+        }
+      }
+
+      // 4. Multi-LZ extraction waypoint tracking (extraction flare requires explicit [E] activation so LZs remain usable for UH-60 transit!)
+      if (this.isReadyForExtractionClimax()) {
+        const nearestPad = this.findNearestHelipad(player.position);
+        this.view.helipadPos.copy(nearestPad);
+      }
+
+      // 5. Living 90m Encounter Bubble (every 2.2s: recycle > 135m, spawn district-flavored 26m..98m packs!)
+      this.openWorldBubbleTimer -= dt;
+      if (this.openWorldBubbleTimer <= 0) {
+        this.openWorldBubbleTimer = OPEN_WORLD_BUBBLE_TICK_SEC;
+        this.tickOpenWorldEncounterBubble(player);
+      }
+
+      // 6. Periodic 3-way faction clash acoustic stimulus so Infected & Purge visibly engage near player
+      this.crossfireClashTimer -= dt;
+      if (this.crossfireClashTimer <= 0) {
+        this.crossfireClashTimer = 10.0;
+        let zx = 0;
+        let zz = 0;
+        let zc = 0;
+        let hx = 0;
+        let hz = 0;
+        let hcCount = 0;
+        const px = player.position.x;
+        const pz = player.position.z;
+        const zList = this.zombies.agents;
+        for (let i = 0; i < zList.length; i++) {
+          const z = zList[i];
+          if (!z.alive) continue;
+          const dx = z.position.x - px;
+          const dz = z.position.z - pz;
+          if (dx * dx + dz * dz <= 85 * 85) {
+            zx += z.position.x;
+            zz += z.position.z;
+            zc++;
+          }
+        }
+        const hList = this.humans.agents;
+        for (let i = 0; i < hList.length; i++) {
+          const h = hList[i];
+          if (!h.alive) continue;
+          const dx = h.position.x - px;
+          const dz = h.position.z - pz;
+          if (dx * dx + dz * dz <= 85 * 85) {
+            hx += h.position.x;
+            hz += h.position.z;
+            hcCount++;
+          }
+        }
+        if (zc > 0 && hcCount > 0) {
+          const mx = (zx / zc + hx / hcCount) * 0.5;
+          const mz = (zz / zc + hz / hcCount) * 0.5;
+          this._clashMid.set(mx, this.arena.getGroundHeight(mx, mz), mz);
+          this.factions.emitSound(this._clashMid, 64, 1.5, 'INFECTED', false);
+          this.factions.emitSound(this._clashMid, 64, 1.5, 'PURGE_CORPS', false);
+        }
+      }
     } else if (this.isStoryCampaignMode()) {
       // TRUE HALO-STYLE FINITE STORY CAMPAIGN:
       // ZERO endless timed respawns! Only step-on/interact Helipad Flare trigger when ready for Stage 3 Finale!
@@ -4586,7 +5371,9 @@ export class AIDirector {
           this.finaleCountdownBannerFired = true;
           this.fireMilestoneBanner('EVAC-09 TOUCHDOWN', 'STEP ONTO HELIPAD LZ TO EXTRACT', '#34d399');
           this.emitRadio(
-            '[EVAC-09 PILOT · RADIO] Skids down on East Crane Helipad! Get to the LZ now!',
+            this.mode === 'open_world'
+              ? '[EVAC-09 PILOT · RADIO] Skids down on the extraction LZ! Get aboard now!'
+              : '[EVAC-09 PILOT · RADIO] Skids down on East Crane Helipad! Get to the LZ now!',
             'EVAC-09 PILOT · RADIO',
             true,
             true,
@@ -4604,6 +5391,12 @@ export class AIDirector {
               'SURVIVAL OVERDRIVE EXFILTRATED',
               `${player.profile.callsign} cleared ${wavesCleared} mutator waves and exfiltrated ${this.arena.name} aboard EVAC-09 with ${this.view.score} pts!`,
               'EXFIL COMPLETE'
+            );
+          } else if (this.mode === 'open_world') {
+            this.finalizeVictory(
+              'NEW MERIDIAN EXTRACTION COMPLETE',
+              `${player.profile.callsign} completed ${this.openWorldContractsDone}/${this.openWorldContractsTotal} contracts and discovered ${this.openWorldDiscoveredPois}/${this.openWorldTotalPois} POIs in New Meridian (${this.view.score} pts)!`,
+              'NEW MERIDIAN EXTRACTED'
             );
           } else if (this.mode === 'blackout_containment') {
             this.finalizeVictory(
@@ -4730,6 +5523,160 @@ export class AIDirector {
     this.audio.setMusicIntensity?.(this.view.musicIntensity);
 
     this.arena.updateVisuals(timeSec, this.view.chopperAltitude, this.view.extractionActive);
+  }
+
+  /**
+   * 90m living open-world encounter bubble (invoked every 2.2s):
+   * Recycles non-boss actors beyond 135m, spawns district-flavored replacements strictly within 26m..98m
+   * with >= 14m Mortal-Enemies separation and strict mobile/desktop caps.
+   */
+  private tickOpenWorldEncounterBubble(player: PlayerController): void {
+    const px = player.position.x;
+    const pz = player.position.z;
+
+    this.zombies.recycleBeyondDistance(px, pz, OPEN_WORLD_RECYCLE_DIST_M);
+    this.humans.recycleBeyondDistance(px, pz, OPEN_WORLD_RECYCLE_DIST_M);
+
+    const ambientZ = this.isMobileDevice
+      ? Math.min(8, this.effectiveMaxZombies)
+      : Math.min(this.effectiveMaxZombies, Math.max(8, Math.round(this.effectiveMaxZombies * 0.65)));
+    const ambientH = this.isMobileDevice
+      ? Math.min(4, this.effectiveMaxHumans)
+      : Math.min(this.effectiveMaxHumans, Math.max(4, Math.round(this.effectiveMaxHumans * 0.65)));
+    const climaxZ = this.isMobileDevice
+      ? Math.min(MAX_ACTIVE_ZOMBIES_CLIMAX, this.effectiveMaxZombies)
+      : Math.min(this.effectiveMaxZombies, Math.max(MAX_ACTIVE_ZOMBIES_CLIMAX, Math.round(this.effectiveMaxZombies * 0.55)));
+    const climaxH = this.isMobileDevice
+      ? Math.min(MAX_ACTIVE_HUMANS_CLIMAX, this.effectiveMaxHumans)
+      : Math.min(this.effectiveMaxHumans, Math.max(MAX_ACTIVE_HUMANS_CLIMAX, Math.round(this.effectiveMaxHumans * 0.55)));
+    const zTarget = this.view.extractionActive ? climaxZ : ambientZ;
+    const hTarget = this.view.extractionActive ? climaxH : ambientH;
+
+    // Select 6-biome encounter pools by player XZ (keeping Infected & Purge mutually hostile and >=14m apart)
+    let zPool = OW_ROAD_Z;
+    let hPool = OW_ROAD_H;
+    if (pz < -180) {
+      if (px < 20) {
+        zPool = OW_FOB_Z;
+        hPool = OW_FOB_H;
+      } else {
+        zPool = OW_TIMBER_Z;
+        hPool = OW_TIMBER_H;
+      }
+    } else if (pz < -112) {
+      zPool = OW_RIVER_Z;
+      hPool = OW_RIVER_H;
+    } else if (pz <= 118) {
+      if (px < -84) {
+        zPool = OW_WARD5_Z;
+        hPool = OW_WARD5_H;
+      } else if (px <= 84) {
+        zPool = OW_SECTOR7_Z;
+        hPool = OW_SECTOR7_H;
+      } else {
+        zPool = OW_SEKTOR9_Z;
+        hPool = OW_SEKTOR9_H;
+      }
+    }
+
+    // Spawn Infected per 2.2s tick within 26m..98m (2/tick on Low/Med/Mobile, 3/tick on High/Ultra)
+    let zActive = this.zombies.activeCount + this.openWorldPendingZombies;
+    let zNonBoss = this.countNonBossZombies() + this.openWorldPendingZombies;
+    const zPerTick = !this.isMobileDevice && this.effectiveMaxZombies >= 24 ? 3 : 2;
+    const gen = this.runGeneration;
+    for (let s = 0; s < zPerTick && zNonBoss < zTarget && zActive < this.effectiveMaxZombies; s++) {
+      const pos = this.sampleOpenWorldBubbleSpawn(px, pz, 'zombie', OPEN_WORLD_SPAWN_MIN_M, OPEN_WORLD_SPAWN_MAX_M);
+      if (!pos) break;
+      const zKind = zPool[Math.floor(Math.random() * zPool.length)];
+      const zSlot = this.reservePendingSpawn(pos.x, pos.z, 'zombie');
+      zActive++;
+      zNonBoss++;
+      this.openWorldPendingZombies++;
+      void this.zombies.spawn(zKind, pos.clone()).finally(() => {
+        this.releasePendingSpawn(zSlot, gen);
+        if (gen === this.runGeneration) {
+          this.openWorldPendingZombies = Math.max(0, this.openWorldPendingZombies - 1);
+        }
+      });
+    }
+
+    // Spawn up to 1 Purge Corps trooper (or unoccupied nearby watchtower sniper within 32m..94m) per 2.2s tick
+    const hNonBoss = this.countNonBossHumans() + this.openWorldPendingHumans;
+    const hActive = this.humans.activeCount + this.openWorldPendingHumans;
+    if (hNonBoss < hTarget && hActive < this.effectiveMaxHumans) {
+      let spawnedPerch = false;
+      const perches = this.arena.watchtowerPerches;
+      if (perches && perches.length > 0) {
+        const oppMinSq = 14.0 * 14.0;
+        const hList = this.humans.agents;
+        const zList = this.zombies.agents;
+        for (let p = 0; p < perches.length; p++) {
+          const perchBit = 1 << p;
+          if ((this.openWorldPendingPerchMask & perchBit) !== 0) continue;
+          const perch = perches[p];
+          if (this.isOpenWorldSpawnExcluded(perch.x, perch.z)) continue;
+          const pdx = perch.x - px;
+          const pdz = perch.z - pz;
+          const pdSq = pdx * pdx + pdz * pdz;
+          if (pdSq < 32 * 32 || pdSq > 94 * 94) continue;
+          let blocked = false;
+          for (let i = 0; i < hList.length; i++) {
+            const h = hList[i];
+            if (!h.alive) continue;
+            const ddx = h.position.x - perch.x;
+            const ddz = h.position.z - perch.z;
+            if (ddx * ddx + ddz * ddz <= 64) {
+              blocked = true;
+              break;
+            }
+          }
+          if (!blocked) {
+            // Mortal-Enemies Purity: never perch a Watchman within 14m of any alive Infected
+            for (let i = 0; i < zList.length; i++) {
+              const zA = zList[i];
+              if (!zA.alive) continue;
+              const ddx = zA.position.x - perch.x;
+              const ddz = zA.position.z - perch.z;
+              if (ddx * ddx + ddz * ddz < oppMinSq) {
+                blocked = true;
+                break;
+              }
+            }
+          }
+          if (!blocked && this.hasPendingSpawnConflict(perch.x, perch.z, 'human', 64, oppMinSq)) {
+            blocked = true;
+          }
+          if (!blocked) {
+            const perchSlot = this.reservePendingSpawn(perch.x, perch.z, 'human');
+            this.openWorldPendingPerchMask |= perchBit;
+            this.openWorldPendingHumans++;
+            void this.humans.spawn('watchman', perch.clone(), true).finally(() => {
+              this.releasePendingSpawn(perchSlot, gen);
+              if (gen === this.runGeneration) {
+                this.openWorldPendingPerchMask &= ~perchBit;
+                this.openWorldPendingHumans = Math.max(0, this.openWorldPendingHumans - 1);
+              }
+            });
+            spawnedPerch = true;
+            break;
+          }
+        }
+      }
+      if (!spawnedPerch) {
+        const pos = this.sampleOpenWorldBubbleSpawn(px, pz, 'human', OPEN_WORLD_SPAWN_MIN_M, OPEN_WORLD_SPAWN_MAX_M);
+        if (pos) {
+          const hKind = hPool[Math.floor(Math.random() * hPool.length)];
+          const hSlot = this.reservePendingSpawn(pos.x, pos.z, 'human');
+          this.openWorldPendingHumans++;
+          void this.humans.spawn(hKind, pos.clone(), false).finally(() => {
+            this.releasePendingSpawn(hSlot, gen);
+            if (gen === this.runGeneration) {
+              this.openWorldPendingHumans = Math.max(0, this.openWorldPendingHumans - 1);
+            }
+          });
+        }
+      }
+    }
   }
 
   private getOrCreateSharedAssets(): SharedPickupAssets {

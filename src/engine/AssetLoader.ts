@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { WebGPURenderer } from 'three/webgpu';
@@ -11,13 +12,18 @@ import { detectMobileDevice } from '../config/thermalPresets';
 import { solveGroundFootIK, solveTwoBoneIK, type FootIKOutput } from '../animation/TwoBoneIK';
 import { LayeredAnimController, type LowerLocoSlot, type UpperActionSlot } from '../animation/LayeredAnimController';
 import {
+  WEAPON_RELOAD_ANCHORS,
+  applyMeleeTwoHandGrip,
   applyTriggerDisciplineIndex,
   applyVaultHandsAndFingers,
   buildActorWeaponRig,
   restorePreAimFingers,
   setWeaponSocketManifest,
   snapshotPreAimFingers,
+  solveCrowbarIdlePose,
+  solveCrowbarMeleePose,
   solveFullWeaponPoseAndGrips,
+  solveHealInjectorPose,
   updateDynamicCompoundBowMesh,
   type ActorWeaponRig
 } from '../animation/WeaponGripSolver';
@@ -42,6 +48,7 @@ export type ActorActionName =
 
 export const SHARED_ANIM_PACK_URL = 'assets/models/mixamo_anims_shared.glb';
 export const AAA_ANIM_PACK_URL = 'assets/models/anims_aaa_v2.glb';
+export const FPP_HANDS_URL = 'assets/models/fpp_hands_master.glb';
 export const WEAPON_SOCKETS_URL = 'assets/models/weapon_sockets.json';
 
 export interface WeaponSocketManifest {
@@ -60,6 +67,9 @@ export interface WeaponSocketManifest {
       hand?: 'right' | 'left';
       pos?: [number, number, number];
       quat?: [number, number, number, number];
+      eulerXYZ?: [number, number, number];
+      mainGripLocalPos?: [number, number, number];
+      restNockLocalPos?: [number, number, number];
       foregripLocalPos?: [number, number, number];
       ejectionPortLocalPos?: [number, number, number];
       muzzleLocalPos?: [number, number, number];
@@ -98,9 +108,19 @@ const FIREARM_SOCKET_ROT = new THREE.Euler().setFromQuaternion(FIREARM_SOCKET_QU
 /** Clean 1:1 world-meter RightHand socket offset for pistols (Glock-17 / 9mm Tactical) */
 const GLOCK_SOCKET_POS = new THREE.Vector3(0.048, 0.072, 0.008);
 
-/** Clean 1:1 world-meter RightHand palm grip offset for Clara's Barbed-Wire Crowbar */
-const CROWBAR_SOCKET_POS = new THREE.Vector3(0.036, 0.088, 0.012);
-const CROWBAR_SOCKET_ROT = new THREE.Euler(-1.12, -0.06, -1.62, 'XYZ');
+/** Clean 1:1 world-meter RightHand palm grip for Clara's Barbed-Wire Crowbar: straight handle [0,0.037,0.440] in palm, curved J-hook (-Z) rising upright-forward. */
+const CROWBAR_SOCKET_POS = new THREE.Vector3(0.4012, 0.2405, 0.0220);
+const CROWBAR_SOCKET_ROT = new THREE.Euler(1.57080, -1.22373, -1.57080, 'XYZ');
+
+/** Clean 1:1 world-meter RightHand palm socket for Field Auto-Injector: olive grip [0,0,-0.018] inside palm, orange cap (-Z) on thumb (+X), needle (+Z) exiting pinky (-X). */
+const INJECTOR_SOCKET_POS = new THREE.Vector3(-0.018, 0.052, 0.026);
+const INJECTOR_SOCKET_QUAT = new THREE.Quaternion(0, -Math.SQRT1_2, 0, Math.SQRT1_2);
+
+/** Lazily cached TPP held frag grenade prop per actor (0 extra DC when hidden, zero interface changes). */
+const _tppGrenadeProps = new WeakMap<RiggedActorInstance, THREE.Object3D>();
+const _tppGrenadeQuat = new THREE.Quaternion()
+  .setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI * 0.5)
+  .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (210 * Math.PI) / 180));
 
 /** Right firing-notch pistol offset for Ballistic Shield Enforcer (clears shield edge & viewport glass cleanly) */
 const SHIELD_GLOCK_SOCKET_POS = new THREE.Vector3(0.075, 0.125, 0.019);
@@ -559,7 +579,8 @@ function slingWeaponToSpine2(
   actor: RiggedActorInstance,
   invScale: number,
   isBow: boolean,
-  isPistol: boolean
+  isPistol: boolean,
+  weaponName = ''
 ): void {
   if (!actor.weaponSocket || !actor.spine2Bone) return;
   if (actor.weaponSocket.parent !== actor.spine2Bone) {
@@ -570,8 +591,13 @@ function slingWeaponToSpine2(
     actor.weaponSocket.position.set(-0.14 * invScale, -0.22 * invScale, -0.06 * invScale);
     actor.weaponSocket.rotation.set(1.42, 0.12, 0.18, 'XYZ');
   } else if (isBow) {
-    actor.weaponSocket.position.set(0.02 * invScale, 0.08 * invScale, -0.18 * invScale);
-    actor.weaponSocket.rotation.set(0.08, Math.PI * 0.5, 0.62, 'XYZ');
+    // Compound bow slung behind left back, angled clear of Leo's diagonal quiver cylinder (+4.3cm), bowstring (+6.2cm), arrows (+12.2cm) & body (+17.9cm)
+    actor.weaponSocket.position.set(0.16 * invScale, 0.04 * invScale, -0.32 * invScale);
+    actor.weaponSocket.rotation.set(0.0, Math.PI * 0.5, 0.18, 'XYZ');
+  } else if (weaponName === 'weapon_mp5a3') {
+    // MP5A3 slung flat sideways against rear plate carrier so curved mag clears OliveVest (+4.2cm Z / +5.7cm 3D) & straps (+11.8cm)
+    actor.weaponSocket.position.set(-0.01 * invScale, 0.02 * invScale, -0.21 * invScale);
+    actor.weaponSocket.rotation.set(-Math.PI * 0.5, -0.42, -Math.PI * 0.5, 'XYZ');
   } else {
     actor.weaponSocket.position.set(-0.04 * invScale, 0.01 * invScale, -0.205 * invScale);
     actor.weaponSocket.rotation.set(-1.64, -0.24, 0.44, 'XYZ');
@@ -790,10 +816,154 @@ function makeWorldLathePart(
   return new THREE.LatheGeometry(pts, segments);
 }
 
+const ALL_PBR_TEX_SLOTS = [
+  'map',
+  'normalMap',
+  'roughnessMap',
+  'metalnessMap',
+  'aoMap',
+  'emissiveMap',
+  'alphaMap',
+  'clearcoatMap',
+  'clearcoatNormalMap',
+  'clearcoatRoughnessMap',
+  'sheenColorMap',
+  'sheenRoughnessMap',
+  'specularIntensityMap',
+  'specularColorMap',
+  'iridescenceMap',
+  'iridescenceThicknessMap',
+  'transmissionMap',
+  'thicknessMap',
+  'anisotropyMap',
+  'bumpMap',
+  'diffuseRoughnessMap',
+  'displacementMap',
+  'lightMap'
+] as const;
+
+interface LiveAnisoGlContext {
+  gl: WebGLRenderingContext | WebGL2RenderingContext;
+  ext: { TEXTURE_MAX_ANISOTROPY_EXT: number };
+  properties: { get: (obj: object) => { __webglTexture?: WebGLTexture; __currentAnisotropy?: number } | undefined };
+  seen: Set<WebGLTexture>;
+}
+
+function applyAnisotropyToTexture(
+  tex: THREE.Texture | null | undefined,
+  targetAniso: number,
+  liveGl?: LiveAnisoGlContext | null
+): void {
+  if (!tex || tex.anisotropy === targetAniso) return;
+  tex.anisotropy = targetAniso;
+  // NEVER set `tex.needsUpdate = true` on already-uploaded textures just to change anisotropy:
+  // Three.js r187 includes `anisotropy` in `getTextureCacheKey`, so `needsUpdate = true` reallocates
+  // a brand-new WebGLTexture and re-uploads 1.8 GB of 4K bitmaps + regenerates mipmaps over IPC!
+  // Instead, update GL_TEXTURE_MAX_ANISOTROPY_EXT in-place on the existing WebGLTexture handle (<0.2ms, 0 bytes uploaded).
+  const texTagged = tex as THREE.Texture & {
+    isCubeTexture?: boolean;
+    isData3DTexture?: boolean;
+    isDataArrayTexture?: boolean;
+  };
+  if (
+    liveGl &&
+    tex.image &&
+    tex.version > 0 &&
+    !texTagged.isCubeTexture &&
+    !texTagged.isData3DTexture &&
+    !texTagged.isDataArrayTexture
+  ) {
+    const props = liveGl.properties.get(tex);
+    const glTex = props?.__webglTexture;
+    if (glTex && !liveGl.seen.has(glTex)) {
+      liveGl.seen.add(glTex);
+      liveGl.gl.bindTexture(liveGl.gl.TEXTURE_2D, glTex);
+      liveGl.gl.texParameterf(liveGl.gl.TEXTURE_2D, liveGl.ext.TEXTURE_MAX_ANISOTROPY_EXT, targetAniso);
+      if (props) props.__currentAnisotropy = targetAniso;
+    }
+  }
+}
+
+function applyAnisotropyToMaterial(
+  mat: THREE.Material | null | undefined,
+  targetAniso: number,
+  liveGl?: LiveAnisoGlContext | null
+): void {
+  if (!mat) return;
+  const rec = mat as unknown as Record<string, THREE.Texture | null | undefined>;
+  for (let i = 0; i < ALL_PBR_TEX_SLOTS.length; i++) {
+    applyAnisotropyToTexture(rec[ALL_PBR_TEX_SLOTS[i]], targetAniso, liveGl);
+  }
+}
+
+function applyAnisotropyToScene(
+  root: THREE.Object3D,
+  targetAniso: number,
+  liveGl?: LiveAnisoGlContext | null
+): void {
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.material) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (let i = 0; i < mats.length; i++) {
+      applyAnisotropyToMaterial(mats[i], targetAniso, liveGl);
+    }
+  });
+}
+
+interface AoFallbackTracker {
+  bySourceTex: WeakMap<THREE.Texture, THREE.Texture>;
+  disposables: Set<THREE.Texture>;
+}
+
+function syncAoMapChannel(
+  geom: THREE.BufferGeometry | null | undefined,
+  mat: THREE.Material | null | undefined,
+  tracker?: AoFallbackTracker
+): void {
+  if (!geom || !mat) return;
+  const std = mat as THREE.MeshStandardMaterial;
+  const orig = std.aoMap;
+  if (!orig) return;
+  const ch = orig.channel ?? 0;
+  // Preserve explicit glTF occlusionTexture.texCoord === 0 (never force 0 -> 1 just because uv1 exists!).
+  if (ch === 0) return;
+  const uvAttrName = `uv${ch}`;
+  if (geom.getAttribute(uvAttrName)) return;
+  // Referenced uv channel is absent on this mesh: assign a cloned Texture header with channel=0
+  // without mutating `orig.channel` (prevents clobbering sibling meshes sharing `orig`!).
+  let fallback = tracker?.bySourceTex.get(orig);
+  if (fallback && tracker && !tracker.disposables.has(fallback)) {
+    fallback = undefined;
+  }
+  if (!fallback) {
+    fallback = orig.clone();
+    fallback.channel = 0;
+    // LESSONS_LEARNED tex.version=0 rule: avoid marking unloaded textures ready via clone()'s needsUpdate=true.
+    if (!orig.image || orig.version === 0) {
+      fallback.version = 0;
+    }
+    tracker?.bySourceTex.set(orig, fallback);
+    tracker?.disposables.add(fallback);
+  }
+  std.aoMap = fallback;
+}
+
+function disposeMaterialTextures(mat: THREE.Material, disposedTex?: Set<THREE.Texture>): void {
+  const rec = mat as unknown as Record<string, THREE.Texture | null | undefined>;
+  for (let i = 0; i < ALL_PBR_TEX_SLOTS.length; i++) {
+    const tx = rec[ALL_PBR_TEX_SLOTS[i]];
+    if (tx && (!disposedTex || !disposedTex.has(tx))) {
+      disposedTex?.add(tx);
+      tx.dispose();
+    }
+  }
+}
+
 /**
  * Dequantizes a SkinnedMesh BufferGeometry into plain Float32/Uint16 attributes with optional
- * vertex-space transform and skeleton bone index remapping so two same-material SkinnedMeshes
- * (e.g. `marcus_swat.glb` Soldier_head_1 helmet + Soldier_body) merge losslessly into 1 draw call!
+ * vertex-space transform and skeleton bone index remapping while preserving `uv1`, `uv2`, `color`,
+ * and `tangent` so merged characters keep AO maps, vertex colors, and MikkTSpace tangents!
  */
 function dequantizeSkinnedGeometry(
   srcGeom: THREE.BufferGeometry,
@@ -801,7 +971,7 @@ function dequantizeSkinnedGeometry(
   skinRemap: Int32Array | null
 ): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
-  const attrNames = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'] as const;
+  const attrNames = ['position', 'normal', 'uv', 'uv1', 'uv2', 'color', 'tangent', 'skinIndex', 'skinWeight'] as const;
   for (let ai = 0; ai < attrNames.length; ai++) {
     const name = attrNames[ai];
     const attr = srcGeom.getAttribute(name);
@@ -810,10 +980,28 @@ function dequantizeSkinnedGeometry(
     const count = attr.count;
     if (name === 'skinIndex') {
       const out = new Uint16Array(count * itemSize);
+      let warnedOob = false;
       for (let i = 0; i < count; i++) {
         for (let k = 0; k < itemSize; k++) {
           const raw = Math.round(attr.getComponent(i, k));
-          out[i * itemSize + k] = skinRemap ? skinRemap[raw] : raw;
+          if (skinRemap) {
+            if (raw < 0 || raw >= skinRemap.length) {
+              if (!warnedOob) {
+                warnedOob = true;
+                console.warn(`[AssetLoader] Out-of-bounds skinIndex ${raw} (len ${skinRemap.length}); clamping to 0.`);
+              }
+              out[i * itemSize + k] = 0;
+            } else {
+              const mapped = skinRemap[raw];
+              out[i * itemSize + k] = mapped >= 0 ? mapped : 0;
+            }
+          } else {
+            if (raw < 0 && !warnedOob) {
+              warnedOob = true;
+              console.warn(`[AssetLoader] Negative skinIndex ${raw}; clamping to 0.`);
+            }
+            out[i * itemSize + k] = raw >= 0 ? raw : 0;
+          }
         }
       }
       g.setAttribute(name, new THREE.BufferAttribute(out, itemSize));
@@ -836,30 +1024,50 @@ function dequantizeSkinnedGeometry(
     g.setIndex(new THREE.BufferAttribute(outIdx, 1));
   }
   if (transformMat) {
+    // BufferGeometry.applyMatrix4() already transforms tangent.xyz via transformDirection();
+    // only flip tangent.w handedness when the transform mirrors (determinant < 0).
     g.applyMatrix4(transformMat);
+    const tan = g.getAttribute('tangent');
+    if (tan && tan.itemSize === 4 && transformMat.determinant() < 0) {
+      for (let i = 0; i < tan.count; i++) {
+        tan.setW(i, -tan.getW(i));
+      }
+      tan.needsUpdate = true;
+    }
   }
   return g;
 }
 
+function getSkinnedAttrSignature(geom: THREE.BufferGeometry): string {
+  const parts: string[] = [geom.index ? 'idx:1' : 'idx:0'];
+  const check = ['normal', 'uv', 'uv1', 'uv2', 'color', 'tangent', 'skinIndex', 'skinWeight'] as const;
+  for (let i = 0; i < check.length; i++) {
+    const a = geom.getAttribute(check[i]);
+    if (a) parts.push(`${check[i]}:${a.itemSize}`);
+  }
+  return parts.join('|');
+}
+
 /**
- * Merges same-material non-visor SkinnedMeshes within a cached GLTF template scene ONCE on load
- * (e.g. merges `marcus_swat.glb`'s `Soldier_head_1` helmet into `Soldier_body` -> -1 DC per Marcus & Purge Trooper!).
+ * Merges same-material non-visor SkinnedMeshes with matching vertex-attribute signatures
+ * within a cached GLTF template scene ONCE on load (never drops uv1/uv2/color/tangent!).
  */
 function mergeSameMaterialSkinnedMeshes(scene: THREE.Object3D): void {
   try {
     scene.updateMatrixWorld(true);
-    const byMat = new Map<THREE.Material, THREE.SkinnedMesh[]>();
+    const byMatAndAttr = new Map<string, THREE.SkinnedMesh[]>();
     scene.traverse((obj) => {
       if (!(obj as THREE.SkinnedMesh).isSkinnedMesh) return;
       const sm = obj as THREE.SkinnedMesh;
       if (sm.name.toLowerCase().includes('visor')) return;
       if (Array.isArray(sm.material) || !sm.skeleton) return;
-      const list = byMat.get(sm.material) ?? [];
+      const groupKey = `${sm.material.uuid}__${getSkinnedAttrSignature(sm.geometry)}`;
+      const list = byMatAndAttr.get(groupKey) ?? [];
       list.push(sm);
-      byMat.set(sm.material, list);
+      byMatAndAttr.set(groupKey, list);
     });
 
-    for (const group of byMat.values()) {
+    for (const group of byMatAndAttr.values()) {
       if (group.length < 2) continue;
       // Pick the largest mesh (most bones / triangles) as primary host
       group.sort((a, b) => b.skeleton.bones.length - a.skeleton.bones.length);
@@ -926,11 +1134,15 @@ function mergeSameMaterialSkinnedMeshes(scene: THREE.Object3D): void {
   }
 }
 
-function createWeaponSurfaceTextures(): {
+function createWeaponSurfaceTextures(
+  isMobile: boolean,
+  maxAnisotropy: number
+): {
   map: THREE.CanvasTexture;
   normalMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
 } {
-  const S = 256;
+  const S = isMobile ? 256 : 1024;
   const height = new Float32Array(S * S);
 
   let seed = 3137;
@@ -948,9 +1160,25 @@ function createWeaponSurfaceTextures(): {
       rowBias[(y + S - 1) & (S - 1)] * 0.22 + rowBias[y] * 0.56 + rowBias[(y + 1) & (S - 1)] * 0.22;
     let streak = 0;
     for (let x = 0; x < S; x++) {
-      streak = streak * 0.84 + (rand() - 0.5) * 0.24;
-      const grain = (rand() - 0.5) * 0.26;
-      height[y * S + x] = THREE.MathUtils.clamp(0.5 + smoothRow + streak + grain, 0, 1);
+      streak = streak * 0.86 + (rand() - 0.5) * 0.22;
+      const grain = (rand() - 0.5) * 0.24;
+      const machWave = Math.sin((y / S) * Math.PI * 64) * 0.03;
+      height[y * S + x] = THREE.MathUtils.clamp(0.5 + smoothRow + streak + grain + machWave, 0, 1);
+    }
+  }
+
+  // Fine brushed CNC wear scratches on desktop 1K map
+  const scratchCount = isMobile ? 16 : 96;
+  for (let i = 0; i < scratchCount; i++) {
+    const sy = Math.floor(rand() * S);
+    const sx = Math.floor(rand() * S);
+    const len = 18 + Math.floor(rand() * (S >> 3));
+    const dir = rand() > 0.5 ? 1 : -1;
+    const delta = (rand() > 0.35 ? 1 : -1) * (0.12 + rand() * 0.14);
+    for (let k = 0; k < len; k++) {
+      const px = (sx + k * dir + S) & (S - 1);
+      const idx = sy * S + px;
+      height[idx] = THREE.MathUtils.clamp(height[idx] + delta, 0, 1);
     }
   }
 
@@ -968,7 +1196,14 @@ function createWeaponSurfaceTextures(): {
   const normImg = normCtx.createImageData(S, S);
   const normData = normImg.data;
 
-  const strength = 2.4;
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = S;
+  roughCanvas.height = S;
+  const roughCtx = roughCanvas.getContext('2d')!;
+  const roughImg = roughCtx.createImageData(S, S);
+  const roughData = roughImg.data;
+
+  const strength = isMobile ? 2.4 : 3.2;
   for (let y = 0; y < S; y++) {
     const ym = (y + S - 1) & (S - 1);
     const yp = (y + 1) & (S - 1);
@@ -978,7 +1213,7 @@ function createWeaponSurfaceTextures(): {
       const h = height[y * S + x];
       const o = (y * S + x) * 4;
 
-      const lum = Math.floor(190 + h * 52);
+      const lum = Math.floor(190 + h * 54);
       diffData[o] = lum;
       diffData[o + 1] = Math.min(255, lum + 2);
       diffData[o + 2] = Math.min(255, lum + 4);
@@ -991,24 +1226,41 @@ function createWeaponSurfaceTextures(): {
       normData[o + 1] = Math.floor((-dy * invLen * 0.5 + 0.5) * 255);
       normData[o + 2] = Math.floor((invLen * 0.5 + 0.5) * 255);
       normData[o + 3] = 255;
+
+      // High brushed steel ridges = crisper specular (0.30); parkerized pits = matte (0.64)
+      const rv = Math.floor(THREE.MathUtils.clamp(0.64 - h * 0.34, 0.28, 0.68) * 255);
+      roughData[o] = rv;
+      roughData[o + 1] = rv;
+      roughData[o + 2] = rv;
+      roughData[o + 3] = 255;
     }
   }
   diffCtx.putImageData(diffImg, 0, 0);
   normCtx.putImageData(normImg, 0, 0);
+  roughCtx.putImageData(roughImg, 0, 0);
 
   const map = new THREE.CanvasTexture(diffCanvas);
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(2, 2);
+  map.anisotropy = maxAnisotropy;
   map.colorSpace = THREE.SRGBColorSpace;
 
   const normalMap = new THREE.CanvasTexture(normCanvas);
   normalMap.wrapS = THREE.RepeatWrapping;
   normalMap.wrapT = THREE.RepeatWrapping;
   normalMap.repeat.set(2, 2);
+  normalMap.anisotropy = maxAnisotropy;
   normalMap.colorSpace = THREE.NoColorSpace;
 
-  return { map, normalMap };
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(2, 2);
+  roughnessMap.anisotropy = maxAnisotropy;
+  roughnessMap.colorSpace = THREE.NoColorSpace;
+
+  return { map, normalMap, roughnessMap };
 }
 
 function basenameOf(url: string): string {
@@ -1048,11 +1300,17 @@ export class AssetLoader {
   private adaptedClipCache = new Map<string, THREE.AnimationClip>();
 
   private readonly isMobile: boolean;
+  private readonly hwMaxAnisotropy: number;
+  private maxAnisotropy: number;
   private pbrCache = new Map<string, PBRTextureSet>();
   private basePbrTexCache = new Map<string, THREE.Texture>();
   private basePbrPendingClones = new Map<string, THREE.Texture[]>();
   private weaponGeomCache = new Map<WorldWeaponModelId, THREE.BufferGeometry>();
   private tacticalTexCache = new Map<string, THREE.CanvasTexture>();
+  private readonly aoFallbackTracker: AoFallbackTracker = {
+    bySourceTex: new WeakMap<THREE.Texture, THREE.Texture>(),
+    disposables: new Set<THREE.Texture>()
+  };
 
   // Shared per-archetype materials & geometries (slashes draw calls & material state switches!)
   private archetypeMatCache = new Map<string, THREE.MeshStandardMaterial>();
@@ -1063,6 +1321,7 @@ export class AssetLoader {
 
   private weaponSurfaceTex: THREE.CanvasTexture;
   private weaponNormalTex: THREE.CanvasTexture;
+  private weaponRoughnessTex: THREE.CanvasTexture;
   private sharedWeaponMat: THREE.MeshStandardMaterial;
   private sharedLaserGeom: THREE.CylinderGeometry;
   private sharedLaserMat: THREE.MeshBasicMaterial;
@@ -1072,6 +1331,18 @@ export class AssetLoader {
 
   constructor(renderer: WebGPURenderer | THREE.WebGLRenderer) {
     this.isMobile = detectMobileDevice();
+    const r = renderer as unknown as {
+      getMaxAnisotropy?: () => number;
+      capabilities?: { getMaxAnisotropy?: () => number };
+    };
+    const reported =
+      typeof r.getMaxAnisotropy === 'function'
+        ? r.getMaxAnisotropy()
+        : typeof r.capabilities?.getMaxAnisotropy === 'function'
+          ? r.capabilities.getMaxAnisotropy()
+          : 1;
+    this.hwMaxAnisotropy = Math.min(16, Math.max(1, Math.floor(reported) || 1));
+    this.maxAnisotropy = this.isMobile ? 1 : this.hwMaxAnisotropy;
     this.cdnPrefix = (import.meta.env.VITE_ASSET_CDN_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 
     this.texLoader = new THREE.TextureLoader();
@@ -1085,18 +1356,34 @@ export class AssetLoader {
     }
     this.gltfLoader.setKTX2Loader(this.ktx2Loader);
 
-    const weaponMaps = createWeaponSurfaceTextures();
+    const weaponMaps = createWeaponSurfaceTextures(this.isMobile, this.maxAnisotropy);
     this.weaponSurfaceTex = weaponMaps.map;
     this.weaponNormalTex = weaponMaps.normalMap;
-    this.sharedWeaponMat = new THREE.MeshStandardMaterial({
-      map: this.weaponSurfaceTex,
-      normalMap: this.weaponNormalTex,
-      normalScale: new THREE.Vector2(0.42, 0.42),
-      color: 0xffffff,
-      vertexColors: true,
-      roughness: 0.44,
-      metalness: 0.62
-    });
+    this.weaponRoughnessTex = weaponMaps.roughnessMap;
+    this.sharedWeaponMat = this.isMobile
+      ? new THREE.MeshStandardMaterial({
+          map: this.weaponSurfaceTex,
+          normalMap: this.weaponNormalTex,
+          normalScale: new THREE.Vector2(0.42, 0.42),
+          roughnessMap: this.weaponRoughnessTex,
+          color: 0xffffff,
+          vertexColors: true,
+          roughness: 1.0,
+          metalness: 0.65
+        })
+      : new THREE.MeshPhysicalMaterial({
+          map: this.weaponSurfaceTex,
+          normalMap: this.weaponNormalTex,
+          normalScale: new THREE.Vector2(0.55, 0.55),
+          roughnessMap: this.weaponRoughnessTex,
+          color: 0xffffff,
+          vertexColors: true,
+          roughness: 1.0,
+          metalness: 0.72,
+          specularIntensity: 0.9,
+          clearcoat: 0.08,
+          clearcoatRoughness: 0.42
+        });
     this.sharedWeaponMat.userData.sharedMaterial = true;
 
     // Sleek 1-DC additive cylinder sniper beam (unit length along +Z [0..1] so scale.z = distance!)
@@ -1152,6 +1439,48 @@ export class AssetLoader {
         if (resp.ok) {
           this.weaponSocketManifest = (await resp.json()) as WeaponSocketManifest;
           setWeaponSocketManifest(this.weaponSocketManifest);
+          const fam = this.weaponSocketManifest?.families;
+          if (fam?.rifle_2h?.pos) {
+            FIREARM_SOCKET_POS.set(fam.rifle_2h.pos[0], fam.rifle_2h.pos[1], fam.rifle_2h.pos[2]);
+          }
+          if (fam?.rifle_2h?.quat) {
+            FIREARM_SOCKET_QUAT.set(
+              fam.rifle_2h.quat[0],
+              fam.rifle_2h.quat[1],
+              fam.rifle_2h.quat[2],
+              fam.rifle_2h.quat[3]
+            ).normalize();
+            FIREARM_SOCKET_ROT.setFromQuaternion(FIREARM_SOCKET_QUAT, 'XYZ');
+          }
+          if (fam?.pistol_2h?.pos) {
+            GLOCK_SOCKET_POS.set(fam.pistol_2h.pos[0], fam.pistol_2h.pos[1], fam.pistol_2h.pos[2]);
+          }
+          if (fam?.melee_1h?.pos) {
+            CROWBAR_SOCKET_POS.set(fam.melee_1h.pos[0], fam.melee_1h.pos[1], fam.melee_1h.pos[2]);
+          }
+          if (fam?.melee_1h?.eulerXYZ) {
+            CROWBAR_SOCKET_ROT.set(
+              fam.melee_1h.eulerXYZ[0],
+              fam.melee_1h.eulerXYZ[1],
+              fam.melee_1h.eulerXYZ[2],
+              'XYZ'
+            );
+          }
+          if (fam?.trauma_injector?.pos) {
+            INJECTOR_SOCKET_POS.set(
+              fam.trauma_injector.pos[0],
+              fam.trauma_injector.pos[1],
+              fam.trauma_injector.pos[2]
+            );
+          }
+          if (fam?.trauma_injector?.quat) {
+            INJECTOR_SOCKET_QUAT.set(
+              fam.trauma_injector.quat[0],
+              fam.trauma_injector.quat[1],
+              fam.trauma_injector.quat[2],
+              fam.trauma_injector.quat[3]
+            ).normalize();
+          }
         }
       } catch {
         // Fallback to calibrated built-in socket constants
@@ -1609,7 +1938,7 @@ export class AssetLoader {
     const img = srcMap?.image as CanvasImageSource | undefined;
     if (!img) return null;
 
-    const size = 512;
+    const size = this.isMobile ? 512 : 2048;
     const c = document.createElement('canvas');
     c.width = size;
     c.height = size;
@@ -1695,17 +2024,25 @@ export class AssetLoader {
     tex.wrapS = srcMap ? srcMap.wrapS : THREE.RepeatWrapping;
     tex.wrapT = srcMap ? srcMap.wrapT : THREE.RepeatWrapping;
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = this.isMobile ? 1 : 4;
+    tex.anisotropy = this.maxAnisotropy;
     tex.needsUpdate = true;
     this.tacticalTexCache.set(palette.id, tex);
     return tex;
   }
 
   /**
-   * Clones a GLB material into a lean MeshStandardMaterial (converting heavier MeshPhysicalMaterial
-   * created by KHR_materials_specular / clearcoat / ior extensions while preserving 100% of PBR maps).
+   * On mobile: clones a GLB material into a lean MeshStandardMaterial (saves GPU shader cost).
+   * On desktop: preserves full MeshPhysicalMaterial extensions (clearcoat, sheen, specular, IOR, iridescence)!
    */
   private cloneAsLeanStandardMaterial(origMat: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+    if (!this.isMobile) {
+      const cloned = origMat.clone();
+      if ((cloned as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial) {
+        (cloned as THREE.MeshPhysicalMaterial).sheen = 0;
+      }
+      applyAnisotropyToMaterial(cloned, this.maxAnisotropy);
+      return cloned;
+    }
     if ((origMat as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial) {
       const pm = origMat as THREE.MeshPhysicalMaterial;
       return new THREE.MeshStandardMaterial({
@@ -1742,6 +2079,7 @@ export class AssetLoader {
     if (!mat) {
       mat = this.cloneAsLeanStandardMaterial(origMat);
       configure(mat);
+      applyAnisotropyToMaterial(mat, this.maxAnisotropy);
       mat.userData.sharedMaterial = true;
       this.archetypeMatCache.set(key, mat);
     }
@@ -1753,19 +2091,37 @@ export class AssetLoader {
     colorHex: number,
     emissiveIntensity: number
   ): THREE.MeshStandardMaterial {
-    const key = `visor_${colorHex.toString(16)}_${emissiveIntensity.toFixed(2)}`;
+    const key = `visor_${this.isMobile ? 'm' : 'd'}_${colorHex.toString(16)}_${emissiveIntensity.toFixed(2)}`;
     let mat = this.visorMatCache.get(key);
     if (!mat) {
-      mat = origMat ? origMat.clone() : new THREE.MeshStandardMaterial();
-      mat.map = null;
-      mat.metalnessMap = null;
-      mat.roughnessMap = null;
-      mat.normalMap = null;
-      mat.color.setHex(colorHex);
-      mat.emissive.setHex(colorHex);
-      mat.emissiveIntensity = emissiveIntensity;
-      mat.roughness = 0.2;
-      mat.metalness = 0.72;
+      if (this.isMobile) {
+        mat = origMat ? origMat.clone() : new THREE.MeshStandardMaterial();
+        mat.map = null;
+        mat.metalnessMap = null;
+        mat.roughnessMap = null;
+        mat.normalMap = null;
+        mat.aoMap = null;
+        mat.emissiveMap = null;
+        mat.color.setHex(colorHex);
+        mat.emissive.setHex(colorHex);
+        mat.emissiveIntensity = emissiveIntensity;
+        mat.roughness = 0.2;
+        mat.metalness = 0.72;
+      } else {
+        const glassColor = new THREE.Color(colorHex).multiplyScalar(0.55);
+        mat = new THREE.MeshPhysicalMaterial({
+          color: glassColor,
+          emissive: colorHex,
+          emissiveIntensity: Math.min(emissiveIntensity, 0.72),
+          roughness: 0.08,
+          metalness: 0.28,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
+          ior: 1.54,
+          reflectivity: 0.9,
+          specularIntensity: 1.0
+        });
+      }
       mat.userData.sharedMaterial = true;
       this.visorMatCache.set(key, mat);
     }
@@ -1794,11 +2150,35 @@ export class AssetLoader {
 
   private getOrCreateAttachmentMaterial(
     key: string,
-    params: THREE.MeshStandardMaterialParameters
+    params: THREE.MeshPhysicalMaterialParameters
   ): THREE.MeshStandardMaterial {
     let mat = this.attachmentMatCache.get(key);
     if (!mat) {
-      mat = new THREE.MeshStandardMaterial(params);
+      if (this.isMobile) {
+        const stdParams: THREE.MeshStandardMaterialParameters = {
+          color: params.color,
+          vertexColors: params.vertexColors,
+          map: params.map,
+          normalMap: params.normalMap,
+          normalScale: params.normalScale,
+          roughnessMap: params.roughnessMap,
+          metalnessMap: params.metalnessMap,
+          aoMap: params.aoMap,
+          emissive: params.emissive,
+          emissiveMap: params.emissiveMap,
+          emissiveIntensity: params.emissiveIntensity,
+          roughness: params.roughness,
+          metalness: params.metalness,
+          transparent: params.transparent,
+          opacity: params.opacity,
+          depthWrite: params.depthWrite,
+          side: params.side
+        };
+        mat = new THREE.MeshStandardMaterial(stdParams);
+      } else {
+        mat = new THREE.MeshPhysicalMaterial(params);
+        applyAnisotropyToMaterial(mat, this.maxAnisotropy);
+      }
       mat.userData.sharedMaterial = true;
       this.attachmentMatCache.set(key, mat);
     }
@@ -1882,6 +2262,79 @@ export class AssetLoader {
     }
   }
 
+  public getMaxAnisotropy(): number {
+    return this.maxAnisotropy;
+  }
+
+  /**
+   * Live-updates texture anisotropy across cached PBR/weapon/tactical/GLTF textures and an optional active scene.
+   * Clamps to hardware max and 1..2 on mobile; updates WebGL2 sampler state in-place (zero pixel re-upload!).
+   */
+  public setMaxAnisotropy(cap: number, scene?: THREE.Object3D, glRenderer?: THREE.WebGLRenderer): void {
+    const maxAllowed = this.isMobile ? Math.min(2, this.hwMaxAnisotropy) : this.hwMaxAnisotropy;
+    const clamped = Math.max(1, Math.min(maxAllowed, Math.floor(cap) || 1));
+    const changed = clamped !== this.maxAnisotropy;
+    this.maxAnisotropy = clamped;
+
+    let liveGl: LiveAnisoGlContext | null = null;
+    let prevBoundTex: WebGLTexture | null = null;
+    if (glRenderer && typeof glRenderer.getContext === 'function') {
+      const gl = glRenderer.getContext();
+      const ext = glRenderer.extensions?.get?.('EXT_texture_filter_anisotropic') as
+        | { TEXTURE_MAX_ANISOTROPY_EXT: number }
+        | null
+        | undefined;
+      const props = (glRenderer as unknown as { properties?: LiveAnisoGlContext['properties'] }).properties;
+      if (gl && ext && typeof ext.TEXTURE_MAX_ANISOTROPY_EXT === 'number' && props && typeof props.get === 'function') {
+        prevBoundTex = gl.getParameter(gl.TEXTURE_BINDING_2D) as WebGLTexture | null;
+        liveGl = { gl, ext, properties: props, seen: new Set<WebGLTexture>() };
+      }
+    }
+
+    try {
+      if (changed) {
+        applyAnisotropyToTexture(this.weaponSurfaceTex, clamped, liveGl);
+        applyAnisotropyToTexture(this.weaponNormalTex, clamped, liveGl);
+        applyAnisotropyToTexture(this.weaponRoughnessTex, clamped, liveGl);
+
+        for (const tex of this.basePbrTexCache.values()) {
+          applyAnisotropyToTexture(tex, clamped, liveGl);
+        }
+        for (const set of this.pbrCache.values()) {
+          applyAnisotropyToTexture(set.diff, clamped, liveGl);
+          applyAnisotropyToTexture(set.nor, clamped, liveGl);
+          applyAnisotropyToTexture(set.arm, clamped, liveGl);
+        }
+        for (const tex of this.tacticalTexCache.values()) {
+          applyAnisotropyToTexture(tex, clamped, liveGl);
+        }
+        for (const mat of this.archetypeMatCache.values()) {
+          applyAnisotropyToMaterial(mat, clamped, liveGl);
+        }
+        for (const mat of this.hitFlashMatCache.values()) {
+          applyAnisotropyToMaterial(mat, clamped, liveGl);
+        }
+        for (const mat of this.visorMatCache.values()) {
+          applyAnisotropyToMaterial(mat, clamped, liveGl);
+        }
+        for (const mat of this.attachmentMatCache.values()) {
+          applyAnisotropyToMaterial(mat, clamped, liveGl);
+        }
+        for (const gltf of this.gltfCache.values()) {
+          applyAnisotropyToScene(gltf.scene, clamped, liveGl);
+        }
+      }
+
+      if (scene) {
+        applyAnisotropyToScene(scene, clamped, liveGl);
+      }
+    } finally {
+      if (liveGl) {
+        liveGl.gl.bindTexture(liveGl.gl.TEXTURE_2D, prevBoundTex);
+      }
+    }
+  }
+
   public resolveUrl(relativePath: string): string {
     const clean = relativePath.replace(/^\//, '');
     if (this.cdnPrefix) {
@@ -1916,6 +2369,13 @@ export class AssetLoader {
         if (isCharacterModel) {
           mergeSameMaterialSkinnedMeshes(gltf.scene);
         }
+        applyAnisotropyToScene(gltf.scene, this.maxAnisotropy);
+        gltf.scene.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (!mesh.isMesh || !mesh.material) return;
+          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          for (let i = 0; i < mats.length; i++) syncAoMapChannel(mesh.geometry, mats[i], this.aoFallbackTracker);
+        });
         this.gltfCache.set(relativePath, gltf);
         this.gltfUrlByObj.set(gltf, relativePath);
         this.gltfPending.delete(relativePath);
@@ -1969,6 +2429,8 @@ export class AssetLoader {
             const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
             for (const m of mats) {
               m.userData.sharedMaterial = true;
+              applyAnisotropyToMaterial(m, this.maxAnisotropy);
+              syncAoMapChannel(mesh.geometry, m, this.aoFallbackTracker);
             }
           }
         }
@@ -2037,6 +2499,8 @@ export class AssetLoader {
       'assets/models/weapons/purge_shield.glb',
       'assets/models/weapons/frag_grenade.glb',
       'assets/models/weapons/smoke_grenade.glb',
+      // Articulated quad FPP viewmodel arms/hands master (52j, 16,080t, 4 materials)
+      FPP_HANDS_URL,
       // Shared ruined skyline buildings & common arena cover/destructibles
       'assets/models/props/skyline_bldg_1.glb',
       'assets/models/props/concrete_barrier.glb',
@@ -2044,6 +2508,18 @@ export class AssetLoader {
       'assets/models/props/military_crate.glb'
     ];
     await Promise.all(sharedPaths.map((p) => this.tryLoadOptionalGLTF(p)));
+  }
+
+  /** Returns the cached `fpp_hands_master.glb` root scene if already loaded, else null. */
+  public getFppHandsMaster(): THREE.Group | null {
+    return this.gltfCache.get(FPP_HANDS_URL)?.scene ?? null;
+  }
+
+  /** Triggers loading `fpp_hands_master.glb` if absent and resolves with its root scene (graceful null on error). */
+  public ensureFppHandsLoaded(): Promise<THREE.Group | null> {
+    const existing = this.getFppHandsMaster();
+    if (existing) return Promise.resolve(existing);
+    return this.tryLoadOptionalGLTF(FPP_HANDS_URL).then((g) => g?.scene ?? null);
   }
 
   public async preloadArenaSetpieces(arenaId: string): Promise<void> {
@@ -2055,7 +2531,9 @@ export class AssetLoader {
         'assets/models/props/ambulance_van.glb',
         'assets/models/props/medical_trolley.glb',
         'assets/models/props/wheelchair.glb',
-        'assets/models/props/medical_box.glb'
+        'assets/models/props/medical_box.glb',
+        'assets/models/props/bio_curtain.glb',
+        'assets/models/props/quarantine_tarp.glb'
       );
     } else if (arenaId === 'sector7') {
       paths.push(
@@ -2073,6 +2551,27 @@ export class AssetLoader {
         'assets/models/props/tool_cart.glb',
         'assets/models/props/power_box.glb'
       );
+    } else if (arenaId === 'new_meridian') {
+      paths.push(
+        'assets/models/ward5_setpieces.glb',
+        'assets/models/sector7_car07.glb',
+        'assets/models/sektor9_coldvault.glb',
+        'assets/models/props/bio_curtain.glb',
+        'assets/models/props/quarantine_tarp.glb',
+        'assets/models/props/ambulance_van.glb',
+        'assets/models/props/humvee_m1009.glb',
+        'assets/models/props/covered_car.glb',
+        'assets/models/props/hospital_bed.glb',
+        'assets/models/props/medical_trolley.glb',
+        'assets/models/props/medical_box.glb',
+        'assets/models/props/shipping_container.glb',
+        'assets/models/props/generator.glb',
+        'assets/models/props/tool_cart.glb',
+        'assets/models/props/power_box.glb',
+        'assets/models/props/ammo_box.glb',
+        'assets/models/props/rubble_pile.glb',
+        'assets/models/props/flood_light.glb'
+      );
     }
     await Promise.all([this.preloadSharedModels(), ...paths.map((p) => this.tryLoadOptionalGLTF(p))]);
   }
@@ -2089,7 +2588,9 @@ export class AssetLoader {
         'assets/models/props/ambulance_van.glb',
         'assets/models/props/medical_trolley.glb',
         'assets/models/props/wheelchair.glb',
-        'assets/models/props/medical_box.glb'
+        'assets/models/props/medical_box.glb',
+        'assets/models/props/bio_curtain.glb',
+        'assets/models/props/quarantine_tarp.glb'
       ],
       sector7: [
         'assets/models/sector7_car07.glb',
@@ -2102,10 +2603,23 @@ export class AssetLoader {
         'assets/models/props/shipping_container.glb',
         'assets/models/props/tool_cart.glb',
         'assets/models/props/power_box.glb'
+      ],
+      new_meridian: [
+        'assets/models/props/rubble_pile.glb',
+        'assets/models/props/flood_light.glb'
       ]
     };
-    const keepSet = new Set<string>(arenaExclusive[keepArenaId] ?? []);
-    if (keepArenaId === 'sector7' || keepArenaId === 'sektor9') {
+    const keepSet = new Set<string>(
+      keepArenaId === 'new_meridian'
+        ? [
+            ...arenaExclusive.ward5,
+            ...arenaExclusive.sector7,
+            ...arenaExclusive.sektor9,
+            ...arenaExclusive.new_meridian
+          ]
+        : (arenaExclusive[keepArenaId] ?? [])
+    );
+    if (keepArenaId === 'sector7' || keepArenaId === 'sektor9' || keepArenaId === 'new_meridian') {
       keepSet.add('assets/models/props/generator.glb');
     }
 
@@ -2132,18 +2646,14 @@ export class AssetLoader {
         mesh.geometry?.dispose();
         const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
         for (let i = 0; i < mats.length; i++) {
-          const m = mats[i] as THREE.MeshStandardMaterial;
-          const texList = [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap, m.emissiveMap];
-          for (let t = 0; t < texList.length; t++) {
-            const tx = texList[t];
-            if (tx && !disposedTex.has(tx)) {
-              disposedTex.add(tx);
-              tx.dispose();
-            }
-          }
+          const m = mats[i];
+          disposeMaterialTextures(m, disposedTex);
           m.dispose();
         }
       });
+      for (const tex of disposedTex) {
+        this.aoFallbackTracker.disposables.delete(tex);
+      }
     }
   }
 
@@ -2153,7 +2663,7 @@ export class AssetLoader {
     if (existing) return existing;
 
     const isMobile = this.isMobile;
-    const targetAniso = isMobile ? 1 : 4;
+    const targetAniso = isMobile ? Math.min(2, this.maxAnisotropy) : this.maxAnisotropy;
 
     const configure = (url: string, isSRGB: boolean): THREE.Texture => {
       const resolvedUrl = this.resolveUrl(url);
@@ -2402,17 +2912,24 @@ export class AssetLoader {
             options.visorEmissiveIntensity ?? 1.8
           );
         } else if (options.isZombie) {
-          // Preserve each zombie GLB's genuine high-res PBR diffuse & normal maps, while clamping shiny Mixamo specular
-          // so dark-skinned Maw/Yaku/Warzombie look gritty matte horror instead of wet plastic!
-          matKey = `z_${modelFile}_${origMat?.name ?? sm.name}_${tintHex.toString(16)}`;
+          // On mobile: matte clamp hides Mixamo specular flicker.
+          // On desktop: trust PBR maps whenever roughnessMap/metalnessMap is present; apply only a
+          // gentle dielectric floor to untextured legacy Mixamo assets (e.g. Maw 0.14/0.40, Yaku/Parasite 0.30/0.40)
+          // so they read as wet organic flesh instead of chrome mirrors before M3 ships!
+          matKey = `z_${this.isMobile ? 'm' : 'd'}_${modelFile}_${origMat?.name ?? sm.name}_${tintHex.toString(16)}`;
           const configureZombie = (m: THREE.MeshStandardMaterial) => {
             m.color.setHex(tintHex);
-            if (!m.roughnessMap) {
-              m.roughness = Math.max(m.roughness ?? 0.85, 0.86);
-              m.metalness = Math.min(m.metalness ?? 0.04, 0.06);
-            } else {
-              m.roughness = Math.max(m.roughness, 0.78);
-              m.metalness = Math.min(m.metalness, 0.12);
+            if (this.isMobile) {
+              if (!m.roughnessMap) {
+                m.roughness = Math.max(m.roughness ?? 0.85, 0.86);
+                m.metalness = Math.min(m.metalness ?? 0.04, 0.06);
+              } else {
+                m.roughness = Math.max(m.roughness, 0.78);
+                m.metalness = Math.min(m.metalness, 0.12);
+              }
+            } else if (!m.roughnessMap && !m.metalnessMap) {
+              m.roughness = Math.max(m.roughness ?? 0.68, 0.56);
+              m.metalness = Math.min(m.metalness ?? 0.06, 0.12);
             }
             m.emissive.setHex(emHex);
             m.emissiveIntensity = emInt;
@@ -2426,17 +2943,30 @@ export class AssetLoader {
               })();
         } else {
           // Human rigs: Playable Survivors & authored hero/boss GLBs keep their exact GLB-authored baseColorFactor
-          // (both textured 2K PBR maps AND solid PBR sub-materials like Elena's leather boots/CBRN tanks, Leo's quiver/harness,
-          // Talia's olive vest, and Vance's burnt-orange trim/hair); Purge troopers receive dark Aegis tint.
+          // and full PBR roughness/metalness response on desktop; untextured legacy Mixamo skin/fabric stays non-mirror!
           const effTint = preserveOrig ? origMat.color.getHex() : tintHex;
-          matKey = `h_${modelFile}_${origMat?.name ?? sm.name}_${effTint.toString(16)}_${emHex.toString(16)}`;
+          matKey = `h_${this.isMobile ? 'm' : 'd'}_${modelFile}_${origMat?.name ?? sm.name}_${effTint.toString(16)}_${emHex.toString(16)}`;
           const configureHuman = (m: THREE.MeshStandardMaterial) => {
             if (!preserveOrig) {
               m.color.setHex(tintHex);
             }
-            if (!m.roughnessMap) {
-              m.roughness = Math.max(m.roughness ?? 0.75, 0.72);
-              m.metalness = Math.min(m.metalness ?? 0.1, 0.18);
+            if (this.isMobile) {
+              if (!m.roughnessMap) {
+                m.roughness = Math.max(m.roughness ?? 0.75, 0.72);
+                m.metalness = Math.min(m.metalness ?? 0.1, 0.18);
+              }
+            } else if (!m.roughnessMap && !m.metalnessMap) {
+              // Preserve authored metallic sub-parts (buckles, tanks, steel) while preventing glossy legacy Mixamo skin/suits
+              const mNameLower = `${m.name || ''} ${sm.name || ''}`.toLowerCase();
+              const isSkinOrCloth =
+                mNameLower.includes('head') ||
+                mNameLower.includes('face') ||
+                mNameLower.includes('skin') ||
+                mNameLower.includes('soldier_body');
+              m.roughness = Math.max(m.roughness ?? 0.60, isSkinOrCloth ? 0.56 : 0.36);
+              if (isSkinOrCloth) {
+                m.metalness = Math.min(m.metalness ?? 0.05, 0.10);
+              }
             }
             m.emissive.setHex(emHex);
             m.emissiveIntensity = emInt;
@@ -2450,6 +2980,7 @@ export class AssetLoader {
               })();
         }
 
+        syncAoMapChannel(sm.geometry, assignedMat, this.aoFallbackTracker);
         sm.material = assignedMat;
         baseMaterials.push(assignedMat);
         materialKeys.push(matKey);
@@ -3368,16 +3899,20 @@ export class AssetLoader {
     g.scale.set(1, 1, 1);
 
     const glbPath = weaponId !== 'trauma_injector' ? `assets/models/weapons/${weaponId}.glb` : '';
+    const castWeaponShadow = !this.isMobile;
     const glbModel = glbPath
-      ? this.instantiatePropFromCache(glbPath, undefined, { castShadow: false, receiveShadow: false })
+      ? this.instantiatePropFromCache(glbPath, undefined, {
+          castShadow: castWeaponShadow,
+          receiveShadow: castWeaponShadow
+        })
       : null;
     if (glbModel) {
       glbModel.name = `weapon_glb_${weaponId}`;
       g.add(glbModel);
     } else {
       const mesh = new THREE.Mesh(this.getMergedWeaponGeometry(weaponId), this.sharedWeaponMat);
-      mesh.castShadow = false;
-      mesh.receiveShadow = false;
+      mesh.castShadow = castWeaponShadow;
+      mesh.receiveShadow = castWeaponShadow;
       g.add(mesh);
     }
 
@@ -3447,8 +3982,8 @@ export class AssetLoader {
       const arrowGeom = mergeAndDispose(arrowParts);
       const arrowMesh = new THREE.Mesh(arrowGeom, this.sharedWeaponMat);
       arrowMesh.name = 'bowArrow';
-      arrowMesh.castShadow = false;
-      arrowMesh.receiveShadow = false;
+      arrowMesh.castShadow = castWeaponShadow;
+      arrowMesh.receiveShadow = castWeaponShadow;
       arrowMesh.position.set(BOW_REST_NOCK_X, BOW_REST_NOCK_Y, BOW_REST_NOCK_Z);
       g.add(arrowMesh);
 
@@ -3470,8 +4005,8 @@ export class AssetLoader {
       strGeom.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
       const strMesh = new THREE.Mesh(strGeom, this.sharedWeaponMat);
       strMesh.name = 'bowStringMesh';
-      strMesh.castShadow = false;
-      strMesh.receiveShadow = false;
+      strMesh.castShadow = castWeaponShadow;
+      strMesh.receiveShadow = castWeaponShadow;
       strMesh.frustumCulled = false;
       g.add(strMesh);
       updateDynamicCompoundBowMesh(g, BOW_REST_NOCK_X, BOW_REST_NOCK_Y, BOW_REST_NOCK_Z);
@@ -3495,6 +4030,20 @@ export class AssetLoader {
         foregrip.position.set(0.0, 0.024, 0.255);
       }
       g.add(foregrip);
+
+      if (weaponId === 'benelli_m4') {
+        // Lightweight pooled 12ga red hull + brass head (0 DC outside reload rp ∈ [0.46..0.78])
+        const shellGeom = mergeAndDispose([
+          xformGeom(new THREE.CylinderGeometry(0.0102, 0.0102, 0.056, 12), 0, 0, 0.008, Math.PI / 2, 0, 0, 0x9e2520),
+          xformGeom(new THREE.CylinderGeometry(0.0106, 0.0106, 0.016, 12), 0, 0, -0.024, Math.PI / 2, 0, 0, 0xc9a04c)
+        ]);
+        const shellMesh = new THREE.Mesh(shellGeom, this.sharedWeaponMat);
+        shellMesh.name = 'reloadShell';
+        shellMesh.visible = false;
+        shellMesh.castShadow = false;
+        shellMesh.receiveShadow = false;
+        g.add(shellMesh);
+      }
     }
 
     return g;
@@ -3526,32 +4075,34 @@ export class AssetLoader {
         }
         if (profile.primaryWeapon === 'tactical_pistol' || profile.primaryWeapon === 'glock17_sup') {
           actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invS);
+          actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
         } else if (profile.primaryWeapon === 'barbed_crowbar') {
           actor.weaponSocket.position.copy(CROWBAR_SOCKET_POS).multiplyScalar(invS);
+          actor.weaponSocket.rotation.copy(CROWBAR_SOCKET_ROT);
         } else {
           actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invS);
+          actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
         }
-        actor.weaponSocket.rotation.copy(FIREARM_SOCKET_ROT);
       }
     }
 
-    // Normalize body material tint to pure 0xffffff so genuine PBR textures (Talia white hazmat + teal gloves,
-    // Marcus SWAT uniform, Elena dark leather/gold breacher, Leo matte stealth, Jax urban camo, Clara Catalyst) never darken!
+    // Preserve GLB-authored baseColorFactor and PBR response on desktop (never blindly wipe m.color or clamp roughness/metalness!).
+    // On mobile: normalize textured tint to 0xffffff and apply safe matte fallback when roughnessMap is absent.
     for (let i = 0; i < actor.meshes.length; i++) {
       const sm = actor.meshes[i];
       if (!sm.visible) continue;
       const baseRef = sm.material as THREE.MeshStandardMaterial;
       if (!baseRef?.isMeshStandardMaterial) continue;
-      const matKey = `surv_pbr_${profile.id}_${sm.name}_${i}`;
+      const matKey = `surv_pbr_${this.isMobile ? 'm' : 'd'}_${profile.id}_${sm.name}_${i}`;
       const pbrMat = this.getOrCreateArchetypeMaterial(baseRef, matKey, (m) => {
-        if (m.map) {
+        if (this.isMobile && m.map) {
           m.color.setHex(0xffffff);
           if (!m.roughnessMap) {
             m.roughness = Math.max(m.roughness ?? 0.74, 0.7);
             m.metalness = Math.min(m.metalness ?? 0.1, 0.16);
           }
         }
-        // Fix Talia's Ch11_body alphaMode=BLEND export artifact causing hood forehead bleed
+        // Fix Talia's Ch11_body alphaMode=BLEND export artifact causing hood forehead bleed (removed once M2 fixes GLB!)
         if (profile.id === 'talia' && m.transparent) {
           m.alphaTest = 0.5;
           m.transparent = false;
@@ -3560,6 +4111,7 @@ export class AssetLoader {
         m.emissive.setHex(0x000000);
         m.emissiveIntensity = 0.0;
       });
+      syncAoMapChannel(sm.geometry, pbrMat, this.aoFallbackTracker);
       sm.material = pbrMat;
       actor.baseMaterials[i] = pbrMat;
       actor.materialKeys[i] = matKey;
@@ -3577,6 +4129,7 @@ export class AssetLoader {
    * - Dead-vertical steel Ballistic Shield on `hipsBone` pivot for Shield Enforcer + right-notch pistol aim
    */
   public decorateHumanEnemy(actor: RiggedActorInstance, spec: HumanSpec): HumanDecorationResult {
+    const castGearShadow = !this.isMobile;
     // 1. Apply Purge Corps class materials
     if (spec.id === 'warden') {
       // Commander Damien Vance ("The Warden"): unhelmeted scarred human head + matte slate command armor (ZERO glowing crimson visors!)
@@ -3599,37 +4152,49 @@ export class AssetLoader {
 
         if (isHeadMesh) {
           // Preserve sculpted scarred human head textures at true 0xffffff color with zero glow!
-          const matKey = `warden_head_${origMat.name || sm.name}_${i}`;
+          const matKey = `warden_head_${this.isMobile ? 'm' : 'd'}_${origMat.name || sm.name}_${i}`;
           const headMat = this.getOrCreateArchetypeMaterial(origMat, matKey, (m) => {
             m.color.setHex(0xffffff);
             if (!m.roughnessMap) {
-              m.roughness = Math.max(m.roughness ?? 0.64, 0.58);
-              m.metalness = Math.min(m.metalness ?? 0.05, 0.08);
+              if (this.isMobile) {
+                m.roughness = Math.max(m.roughness ?? 0.64, 0.58);
+                m.metalness = Math.min(m.metalness ?? 0.05, 0.08);
+              } else {
+                const isEye = smLower.includes('eye') || matNameLower.includes('eye');
+                m.roughness = isEye ? 0.14 : Math.max(m.roughness ?? 0.52, 0.42);
+                m.metalness = Math.min(m.metalness ?? 0.02, 0.06);
+              }
             }
             m.emissive.setHex(0x000000);
             m.emissiveIntensity = 0.0;
           });
+          syncAoMapChannel(sm.geometry, headMat, this.aoFallbackTracker);
           sm.material = headMat;
           actor.baseMaterials[i] = headMat;
           actor.materialKeys[i] = matKey;
         } else if (isPrebakedVanceArmor) {
           // Preserve already-baked matte slate-black, burnt-orange command trim, gaiter & hair PBR on warden_vanguard.glb
-          const matKey = `warden_armor_${origMat.name || sm.name}_${i}`;
+          const matKey = `warden_armor_${this.isMobile ? 'm' : 'd'}_${origMat.name || sm.name}_${i}`;
           const armorMat = this.getOrCreateArchetypeMaterial(origMat, matKey, (m) => {
-            if (!m.roughnessMap) {
-              m.roughness = Math.max(m.roughness ?? WARDEN_ARMOR_PALETTE.roughness, 0.56);
-              m.metalness = Math.min(m.metalness ?? WARDEN_ARMOR_PALETTE.metalness, 0.28);
+            if (!m.roughnessMap && !m.metalnessMap) {
+              if (this.isMobile) {
+                m.roughness = Math.max(m.roughness ?? WARDEN_ARMOR_PALETTE.roughness, 0.56);
+                m.metalness = Math.min(m.metalness ?? WARDEN_ARMOR_PALETTE.metalness, 0.28);
+              } else {
+                m.roughness = Math.max(m.roughness ?? WARDEN_ARMOR_PALETTE.roughness, 0.32);
+              }
             }
             m.emissive.setHex(0x000000);
             m.emissiveIntensity = 0.0;
           });
+          syncAoMapChannel(sm.geometry, armorMat, this.aoFallbackTracker);
           sm.material = armorMat;
           actor.baseMaterials[i] = armorMat;
           actor.materialKeys[i] = matKey;
         } else {
           // Fallback matte slate armor bake (never glowing crimson!)
           const bakedTex = this.getOrBakeTacticalAlbedoTexture(origMat.map ?? actor.sourceDiffuseMap, WARDEN_ARMOR_PALETTE);
-          const matKey = `warden_body_${bakedTex ? 't1' : 't0'}_${i}`;
+          const matKey = `warden_body_${this.isMobile ? 'm' : 'd'}_${bakedTex ? 't1' : 't0'}_${i}`;
           const bodyMat = this.getOrCreateArchetypeMaterial(origMat, matKey, (m) => {
             if (bakedTex) {
               m.map = bakedTex;
@@ -3642,56 +4207,125 @@ export class AssetLoader {
             m.emissive.setHex(0x000000);
             m.emissiveIntensity = 0.0;
           });
+          syncAoMapChannel(sm.geometry, bodyMat, this.aoFallbackTracker);
           sm.material = bodyMat;
           actor.baseMaterials[i] = bodyMat;
           actor.materialKeys[i] = matKey;
         }
       }
     } else {
-      // Non-boss Purge Corps troopers: dark Aegis tinting keeping realistic fabric & armor grain clearly visible!
+      // Non-boss Purge Corps troopers:
+      // On desktop, preserve real PBR skin/fabric/gear albedo without full-atlas tint multiply or full-mesh amber emissive wash!
+      const subtleFactionTint = new THREE.Color(0xffffff);
+      const specTintCol = new THREE.Color(spec.armorTint);
+      subtleFactionTint.lerp(specTintCol, spec.id === 'trooper' ? 0.14 : 0.28);
       for (let i = 0; i < actor.meshes.length; i++) {
         const sm = actor.meshes[i];
         if (!sm.visible) continue;
         const origMat = sm.material as THREE.MeshStandardMaterial;
         if (!origMat?.isMeshStandardMaterial) continue;
-        const isTrooperHead = spec.id === 'trooper' && sm.name.toLowerCase().includes('head');
-        const matKey = `purge_${spec.id}_${origMat.name || sm.name}_${spec.armorTint.toString(16)}`;
+        const smLower = sm.name.toLowerCase();
+        const isTrooperHead = spec.id === 'trooper' && smLower.includes('head');
+        const isSkinOrHead = smLower.includes('head') || smLower.includes('face') || smLower.includes('skin');
+        const matKey = `purge_${this.isMobile ? 'm' : 'd'}_${spec.id}_${origMat.name || sm.name}_${spec.armorTint.toString(16)}_${isSkinOrHead ? 'skin' : 'gear'}`;
         const purgeMat = this.getOrCreateArchetypeMaterial(origMat, matKey, (m) => {
-          m.color.setHex(spec.armorTint);
-          if (!m.roughnessMap) {
-            m.roughness = Math.max(m.roughness ?? 0.78, 0.76);
-            m.metalness = Math.min(m.metalness ?? 0.14, 0.22);
-          }
-          if (spec.id === 'trooper') {
-            // Subtle Aegis amber accent directly on goggles/armor — eliminates floating clipping visor mesh (-1 DC/trooper!)
-            m.emissive.setHex(isTrooperHead ? 0x5c3606 : 0x261704);
-            m.emissiveIntensity = isTrooperHead ? 0.22 : 0.10;
+          if (this.isMobile) {
+            m.color.setHex(spec.armorTint);
+            if (!m.roughnessMap) {
+              m.roughness = Math.max(m.roughness ?? 0.78, 0.76);
+              m.metalness = Math.min(m.metalness ?? 0.14, 0.22);
+            }
+            if (spec.id === 'trooper') {
+              m.emissive.setHex(isTrooperHead ? 0x5c3606 : 0x261704);
+              m.emissiveIntensity = isTrooperHead ? 0.22 : 0.10;
+            } else {
+              m.emissive.setHex(0x000000);
+              m.emissiveIntensity = 0.0;
+            }
           } else {
+            if (!isSkinOrHead) {
+              m.color.copy(subtleFactionTint);
+            } else {
+              m.color.setHex(0xffffff);
+            }
+            if (!m.roughnessMap && !m.metalnessMap) {
+              m.roughness = Math.max(m.roughness ?? 0.62, 0.48);
+              m.metalness = Math.min(m.metalness ?? 0.08, 0.16);
+            }
             m.emissive.setHex(0x000000);
             m.emissiveIntensity = 0.0;
           }
         });
+        syncAoMapChannel(sm.geometry, purgeMat, this.aoFallbackTracker);
         sm.material = purgeMat;
         actor.baseMaterials[i] = purgeMat;
         actor.materialKeys[i] = matKey;
       }
 
-      // Glowing Aegis tactical visor strip for Breacher / Shield / Watchman (Trooper uses built-in SWAT goggles -> 0 clip, -1 DC!)
-      if (actor.headBone && spec.id !== 'trooper') {
-        const visorGeomKey = spec.id === 'watchman' ? 'purge_visor_sniper_m' : 'purge_visor_goggle_m';
-        const visorGeom = this.getOrCreateAttachmentGeometry(visorGeomKey, () => {
+      // Contoured multi-part beveled tactical goggle visor & anodized frame for Breacher / Shield / Watchman
+      // (Trooper uses marcus_swat.glb's built-in sculpted 3D helmet goggles — avoids forehead/brow clipping!)
+      if (!this.isMobile && actor.headBone && spec.id !== 'trooper') {
+        const frameGeomKey =
+          spec.id === 'watchman' ? 'purge_visor_frame_sniper_v2' : 'purge_visor_frame_goggle_v2';
+        const lensGeomKey =
+          spec.id === 'watchman' ? 'purge_visor_lens_sniper_v2' : 'purge_visor_lens_goggle_v2';
+
+        const frameGeom = this.getOrCreateAttachmentGeometry(frameGeomKey, () => {
           if (spec.id === 'watchman') {
-            // Sleek crimson optical sniper rangefinder visor over right eye + goggle band
             return mergeAndDispose([
-              xformGeom(new THREE.BoxGeometry(0.115, 0.028, 0.022), 0, 0.105, 0.108, 0, 0, 0),
-              xformGeom(new THREE.CylinderGeometry(0.015, 0.015, 0.032, 8), -0.032, 0.105, 0.122, Math.PI / 2, 0, 0)
+              xformGeom(new RoundedBoxGeometry(0.128, 0.036, 0.026, 2, 0.006), 0, 0.105, 0.104, 0, 0, 0, 0x1a1f26),
+              xformGeom(new THREE.CylinderGeometry(0.017, 0.019, 0.036, 18), -0.032, 0.105, 0.119, Math.PI / 2, 0, 0, 0x20262f),
+              xformGeom(new THREE.CylinderGeometry(0.012, 0.013, 0.028, 16), 0.030, 0.105, 0.116, Math.PI / 2, 0, 0, 0x20262f),
+              xformGeom(new RoundedBoxGeometry(0.138, 0.010, 0.024, 2, 0.003), 0, 0.123, 0.106, 0, 0, 0, 0x12161c)
             ]);
           }
-          // Contoured glowing tactical ballistic goggle visor across eyes
-          return xformGeom(new THREE.BoxGeometry(0.125, 0.034, 0.026), 0, 0.102, 0.112, 0, 0, 0);
+          const h = 0.042;
+          const w = 0.136;
+          return mergeAndDispose([
+            xformGeom(new RoundedBoxGeometry(w, h, 0.026, 2, 0.007), 0, 0.102, 0.106, 0, 0, 0, 0x191e25),
+            // Brow guard & recessed nose bridge notch
+            xformGeom(new RoundedBoxGeometry(w + 0.010, 0.010, 0.030, 2, 0.003), 0, 0.102 + h * 0.5, 0.109, 0.12, 0, 0, 0x11151b),
+            xformGeom(new RoundedBoxGeometry(0.018, 0.014, 0.022, 2, 0.004), 0, 0.102 - h * 0.36, 0.115, 0, 0, 0, 0x11151b)
+          ]);
         });
-        const visorMat = this.getOrCreateVisorMaterial(null, spec.visorColor, 1.75);
-        const visorMesh = new THREE.Mesh(visorGeom, visorMat);
+        const frameMat = this.getOrCreateAttachmentMaterial('purge_visor_anodized_frame_v2', {
+          color: 0xffffff,
+          vertexColors: true,
+          normalMap: this.weaponNormalTex,
+          normalScale: new THREE.Vector2(0.32, 0.32),
+          roughnessMap: this.weaponRoughnessTex,
+          roughness: 1.0,
+          metalness: 0.72,
+          clearcoat: 0.15,
+          clearcoatRoughness: 0.35
+        });
+        const frameMesh = new THREE.Mesh(frameGeom, frameMat);
+        frameMesh.name = 'purge_visor_frame';
+        frameMesh.castShadow = castGearShadow;
+        frameMesh.receiveShadow = castGearShadow;
+        actor.headBone.add(frameMesh);
+
+        const lensGeom = this.getOrCreateAttachmentGeometry(lensGeomKey, () => {
+          if (spec.id === 'watchman') {
+            return mergeAndDispose([
+              xformGeom(new RoundedBoxGeometry(0.114, 0.024, 0.014, 2, 0.004), 0, 0.105, 0.113, 0, 0, 0),
+              xformGeom(new THREE.CylinderGeometry(0.0125, 0.0125, 0.008, 18), -0.032, 0.105, 0.135, Math.PI / 2, 0, 0),
+              xformGeom(new THREE.CylinderGeometry(0.009, 0.009, 0.008, 16), 0.030, 0.105, 0.128, Math.PI / 2, 0, 0)
+            ]);
+          }
+          const h = 0.030;
+          const w = 0.122;
+          return mergeAndDispose([
+            xformGeom(new RoundedBoxGeometry(w * 0.46, h, 0.016, 3, 0.005), -w * 0.25, 0.102, 0.115, 0, -0.14, 0),
+            xformGeom(new RoundedBoxGeometry(w * 0.46, h, 0.016, 3, 0.005), w * 0.25, 0.102, 0.115, 0, 0.14, 0)
+          ]);
+        });
+        const visorMat = this.getOrCreateVisorMaterial(
+          null,
+          spec.visorColor,
+          0.72
+        );
+        const visorMesh = new THREE.Mesh(lensGeom, visorMat);
         visorMesh.name = 'purge_visor_accent';
         visorMesh.castShadow = false;
         visorMesh.receiveShadow = false;
@@ -3756,8 +4390,8 @@ export class AssetLoader {
         shieldMesh = new THREE.Mesh(srcMesh.geometry, srcMesh.material);
         shieldMesh.name = 'ballistic_shield';
         shieldMesh.userData.sharedGeometry = true;
-        shieldMesh.castShadow = false;
-        shieldMesh.receiveShadow = false;
+        shieldMesh.castShadow = castGearShadow;
+        shieldMesh.receiveShadow = castGearShadow;
         shieldMesh.position.set(0, 0, 0);
         shieldMesh.rotation.set(0, 0, 0);
         shieldPivot.add(shieldMesh);
@@ -3765,53 +4399,59 @@ export class AssetLoader {
         const shieldGeom = this.getOrCreateAttachmentGeometry('purge_ballistic_shield_m_v3', () =>
           mergeAndDispose([
             // Lower ballistic steel plate below viewport (y = -0.52 .. +0.26 -> leaves real cutout window at y = 0.26..0.38!)
-            xformGeom(new THREE.BoxGeometry(0.54, 0.78, 0.046), 0, -0.13, 0, 0, 0, 0, 0x171b21),
+            xformGeom(new RoundedBoxGeometry(0.54, 0.78, 0.046, 2, 0.006), 0, -0.13, 0, 0, 0, 0, 0x171b21),
             // Upper brow ballistic plate above viewport (y = +0.38 .. +0.52)
-            xformGeom(new THREE.BoxGeometry(0.54, 0.14, 0.046), 0, 0.45, 0, 0, 0, 0, 0x171b21),
+            xformGeom(new RoundedBoxGeometry(0.54, 0.14, 0.046, 2, 0.006), 0, 0.45, 0, 0, 0, 0, 0x171b21),
             // Left & right steel cheek pillars flanking the open polycarbonate viewport slit
-            xformGeom(new THREE.BoxGeometry(0.14, 0.12, 0.046), -0.20, 0.32, 0, 0, 0, 0, 0x171b21),
-            xformGeom(new THREE.BoxGeometry(0.14, 0.12, 0.046), 0.20, 0.32, 0, 0, 0, 0, 0x171b21),
+            xformGeom(new RoundedBoxGeometry(0.14, 0.12, 0.046, 2, 0.005), -0.20, 0.32, 0, 0, 0, 0, 0x171b21),
+            xformGeom(new RoundedBoxGeometry(0.14, 0.12, 0.046, 2, 0.005), 0.20, 0.32, 0, 0, 0, 0, 0x171b21),
             // Recessed bolted steel viewport bezel bars around open window
-            xformGeom(new THREE.BoxGeometry(0.32, 0.024, 0.058), 0, 0.385, 0.004, 0, 0, 0, 0x101318),
-            xformGeom(new THREE.BoxGeometry(0.32, 0.024, 0.058), 0, 0.255, 0.004, 0, 0, 0, 0x101318),
-            xformGeom(new THREE.BoxGeometry(0.028, 0.15, 0.058), -0.146, 0.32, 0.004, 0, 0, 0, 0x101318),
-            xformGeom(new THREE.BoxGeometry(0.028, 0.15, 0.058), 0.146, 0.32, 0.004, 0, 0, 0, 0x101318),
+            xformGeom(new RoundedBoxGeometry(0.32, 0.024, 0.058, 2, 0.004), 0, 0.385, 0.004, 0, 0, 0, 0x101318),
+            xformGeom(new RoundedBoxGeometry(0.32, 0.024, 0.058, 2, 0.004), 0, 0.255, 0.004, 0, 0, 0, 0x101318),
+            xformGeom(new RoundedBoxGeometry(0.028, 0.15, 0.058, 2, 0.004), -0.146, 0.32, 0.004, 0, 0, 0, 0x101318),
+            xformGeom(new RoundedBoxGeometry(0.028, 0.15, 0.058, 2, 0.004), 0.146, 0.32, 0.004, 0, 0, 0, 0x101318),
             // Chamfered armored side wings & beveled top/bottom ballistic lips
-            xformGeom(new THREE.BoxGeometry(0.088, 0.96, 0.042), -0.292, 0, -0.026, 0, 0.38, 0, 0x1e242c),
-            xformGeom(new THREE.BoxGeometry(0.088, 0.96, 0.042), 0.292, 0, -0.026, 0, -0.38, 0, 0x1e242c),
-            xformGeom(new THREE.BoxGeometry(0.50, 0.055, 0.036), 0, 0.528, -0.012, 0.34, 0, 0, 0x20262f),
-            xformGeom(new THREE.BoxGeometry(0.50, 0.055, 0.036), 0, -0.528, -0.012, -0.34, 0, 0, 0x20262f),
+            xformGeom(new RoundedBoxGeometry(0.088, 0.96, 0.042, 2, 0.005), -0.292, 0, -0.026, 0, 0.38, 0, 0x1e242c),
+            xformGeom(new RoundedBoxGeometry(0.088, 0.96, 0.042, 2, 0.005), 0.292, 0, -0.026, 0, -0.38, 0, 0x1e242c),
+            xformGeom(new RoundedBoxGeometry(0.50, 0.055, 0.036, 2, 0.005), 0, 0.528, -0.012, 0.34, 0, 0, 0x20262f),
+            xformGeom(new RoundedBoxGeometry(0.50, 0.055, 0.036, 2, 0.005), 0, -0.528, -0.012, -0.34, 0, 0, 0x20262f),
             // High-visibility Aegis containment hazard accent bar across front
-            xformGeom(new THREE.BoxGeometry(0.44, 0.048, 0.012), 0, 0.16, 0.029, 0, 0, 0, 0xc99220),
+            xformGeom(new RoundedBoxGeometry(0.44, 0.048, 0.012, 2, 0.003), 0, 0.16, 0.029, 0, 0, 0, 0xc99220),
             // Rear horizontal forearm brace handle strictly behind back face (zero front-face bleed!)
-            xformGeom(new THREE.BoxGeometry(0.20, 0.042, 0.042), 0.04, 0.04, -0.058, 0, 0, 0, 0x222830)
+            xformGeom(new RoundedBoxGeometry(0.20, 0.042, 0.042, 2, 0.005), 0.04, 0.04, -0.058, 0, 0, 0, 0x222830)
           ])
         );
         const shieldMat = this.getOrCreateAttachmentMaterial('purge_ballistic_shield_m_v3', {
           color: 0xffffff,
           vertexColors: true,
           normalMap: this.weaponNormalTex,
-          normalScale: new THREE.Vector2(0.35, 0.35),
-          roughness: 0.48,
-          metalness: 0.62
+          normalScale: new THREE.Vector2(0.45, 0.45),
+          roughnessMap: this.weaponRoughnessTex,
+          roughness: 1.0,
+          metalness: 0.68,
+          clearcoat: 0.14,
+          clearcoatRoughness: 0.42
         });
         const shieldGlassGeom = this.getOrCreateAttachmentGeometry('purge_shield_polycarb_glass', () => {
-          const g = new THREE.BoxGeometry(0.265, 0.112, 0.016);
+          const g = new RoundedBoxGeometry(0.265, 0.112, 0.016, 2, 0.003);
           g.translate(0, 0.32, 0.004);
           return g;
         });
         const shieldGlassMat = this.getOrCreateAttachmentMaterial('purge_shield_polycarb_mat', {
           color: 0x6ea8c2,
-          roughness: 0.08,
+          roughness: 0.06,
           metalness: 0.12,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.04,
+          ior: 1.58,
           transparent: true,
           opacity: 0.34,
           depthWrite: false
         });
         shieldMesh = new THREE.Mesh(shieldGeom, shieldMat);
         shieldMesh.name = 'ballistic_shield';
-        shieldMesh.castShadow = false;
-        shieldMesh.receiveShadow = false;
+        shieldMesh.castShadow = castGearShadow;
+        shieldMesh.receiveShadow = castGearShadow;
         shieldMesh.position.set(0, 0, 0);
         shieldMesh.rotation.set(0, 0, 0);
         const glassPane = new THREE.Mesh(shieldGlassGeom, shieldGlassMat);
@@ -3821,52 +4461,75 @@ export class AssetLoader {
       }
     }
 
-    // 4. Commander Vance ("The Warden"): armored dorsal thermal radiator manifolds + subtle warm bronze core slats (<= 0.15)
+    // 4. Commander Vance ("The Warden"): beveled multi-part dorsal thermal radiator manifolds + ribbed heatsink fins & 20-seg turbine cores
     let ventMesh: THREE.Mesh | undefined;
     if (spec.isBoss && actor.spine2Bone) {
-      const housingGeom = this.getOrCreateAttachmentGeometry('warden_vent_housing_m', () =>
+      const housingGeom = this.getOrCreateAttachmentGeometry('warden_vent_housing_v2', () =>
         mergeAndDispose([
-          // Dark gunmetal armored dorsal backpack manifold + angled twin exhaust shrouds
-          xformGeom(new THREE.BoxGeometry(0.26, 0.24, 0.095), 0, 0.05, -0.155, 0, 0, 0, 0x222730),
-          xformGeom(new THREE.BoxGeometry(0.075, 0.24, 0.085), -0.145, 0.14, -0.15, -0.14, 0, 0.16, 0x2a303a),
-          xformGeom(new THREE.BoxGeometry(0.075, 0.24, 0.085), 0.145, 0.14, -0.15, -0.14, 0, -0.16, 0x2a303a),
-          // Top exhaust cap collars
-          xformGeom(new THREE.BoxGeometry(0.088, 0.028, 0.096), -0.165, 0.265, -0.168, -0.14, 0, 0.16, 0x16191f),
-          xformGeom(new THREE.BoxGeometry(0.088, 0.028, 0.096), 0.165, 0.265, -0.168, -0.14, 0, -0.16, 0x16191f)
+          // Beveled gunmetal armored dorsal backpack chassis + angled side buttress ribs
+          xformGeom(new RoundedBoxGeometry(0.255, 0.235, 0.092, 3, 0.014), 0, 0.05, -0.155, 0, 0, 0, 0x222730),
+          xformGeom(new RoundedBoxGeometry(0.185, 0.048, 0.028, 2, 0.006), 0, 0.12, -0.198, 0, 0, 0, 0x1a1e26),
+          xformGeom(new RoundedBoxGeometry(0.185, 0.048, 0.028, 2, 0.006), 0, -0.02, -0.198, 0, 0, 0, 0x1a1e26),
+          // Twin angled exhaust manifold shrouds + collar flanges + top beveled nozzles
+          xformGeom(new RoundedBoxGeometry(0.078, 0.245, 0.086, 3, 0.012), -0.145, 0.14, -0.15, -0.14, 0, 0.16, 0x2a303a),
+          xformGeom(new RoundedBoxGeometry(0.078, 0.245, 0.086, 3, 0.012), 0.145, 0.14, -0.15, -0.14, 0, -0.16, 0x2a303a),
+          xformGeom(new THREE.CylinderGeometry(0.042, 0.046, 0.032, 20), -0.165, 0.264, -0.168, -0.14, 0, 0.16, 0x16191f),
+          xformGeom(new THREE.CylinderGeometry(0.042, 0.046, 0.032, 20), 0.165, 0.264, -0.168, -0.14, 0, -0.16, 0x16191f),
+          // Heat-sink louver slats across lower radiator port
+          xformGeom(new RoundedBoxGeometry(0.17, 0.010, 0.018, 1, 0.002), 0, 0.072, -0.205, 0.25, 0, 0, 0x14171d),
+          xformGeom(new RoundedBoxGeometry(0.17, 0.010, 0.018, 1, 0.002), 0, 0.050, -0.205, 0.25, 0, 0, 0x14171d),
+          xformGeom(new RoundedBoxGeometry(0.17, 0.010, 0.018, 1, 0.002), 0, 0.028, -0.205, 0.25, 0, 0, 0x14171d)
         ])
       );
-      const housingMat = this.getOrCreateAttachmentMaterial('warden_vent_housing_m', {
+      const housingMat = this.getOrCreateAttachmentMaterial('warden_vent_housing_v2', {
         color: 0xffffff,
         vertexColors: true,
-        roughness: 0.42,
-        metalness: 0.65
+        normalMap: this.weaponNormalTex,
+        normalScale: new THREE.Vector2(0.45, 0.45),
+        roughnessMap: this.weaponRoughnessTex,
+        roughness: 1.0,
+        metalness: 0.72,
+        clearcoat: 0.12,
+        clearcoatRoughness: 0.38
       });
       const housingMesh = new THREE.Mesh(housingGeom, housingMat);
       housingMesh.name = 'warden_vent_housing';
-      housingMesh.castShadow = false;
-      housingMesh.receiveShadow = false;
+      housingMesh.castShadow = castGearShadow;
+      housingMesh.receiveShadow = castGearShadow;
       actor.spine2Bone.add(housingMesh);
 
-      const coreGeom = this.getOrCreateAttachmentGeometry('warden_vent_cores_m', () =>
+      const coreGeom = this.getOrCreateAttachmentGeometry('warden_vent_cores_v2', () =>
         mergeAndDispose([
-          // Recessed warm-bronze thermal radiator grilles inside the twin exhaust manifolds
-          xformGeom(new THREE.CylinderGeometry(0.028, 0.030, 0.20, 8), -0.148, 0.145, -0.172, -0.14, 0, 0.16),
-          xformGeom(new THREE.CylinderGeometry(0.028, 0.030, 0.20, 8), 0.148, 0.145, -0.172, -0.14, 0, -0.16),
-          xformGeom(new THREE.BoxGeometry(0.16, 0.045, 0.028), 0, 0.06, -0.205, 0, 0, 0)
+          // Smooth 20-seg recessed warm-bronze turbine exhaust cores + beveled center radiator core
+          xformGeom(new THREE.CylinderGeometry(0.028, 0.030, 0.20, 20), -0.148, 0.145, -0.172, -0.14, 0, 0.16),
+          xformGeom(new THREE.CylinderGeometry(0.028, 0.030, 0.20, 20), 0.148, 0.145, -0.172, -0.14, 0, -0.16),
+          xformGeom(new RoundedBoxGeometry(0.156, 0.044, 0.024, 2, 0.004), 0, 0.056, -0.200, 0, 0, 0)
         ])
       );
       // Dedicated per-boss warm bronze vent material (emissiveIntensity <= 0.15)
-      const coreMat = new THREE.MeshStandardMaterial({
-        color: 0x5c3e26,
-        emissive: 0x6e421c,
-        emissiveIntensity: 0.12,
-        roughness: 0.42,
-        metalness: 0.48
-      });
+      const coreMat = this.isMobile
+        ? new THREE.MeshStandardMaterial({
+            color: 0x5c3e26,
+            emissive: 0x6e421c,
+            emissiveIntensity: 0.12,
+            roughness: 0.42,
+            metalness: 0.48
+          })
+        : new THREE.MeshPhysicalMaterial({
+            color: 0x6b472b,
+            emissive: 0x6e421c,
+            emissiveIntensity: 0.12,
+            normalMap: this.weaponNormalTex,
+            normalScale: new THREE.Vector2(0.35, 0.35),
+            roughness: 0.34,
+            metalness: 0.68,
+            clearcoat: 0.22,
+            clearcoatRoughness: 0.28
+          });
       ventMesh = new THREE.Mesh(coreGeom, coreMat);
       ventMesh.name = 'warden_vents';
-      ventMesh.castShadow = false;
-      ventMesh.receiveShadow = false;
+      ventMesh.castShadow = castGearShadow;
+      ventMesh.receiveShadow = castGearShadow;
       actor.spine2Bone.add(ventMesh);
       actor.ventMesh = ventMesh;
       actor.ventCoreMesh = ventMesh;
@@ -3897,52 +4560,260 @@ export class AssetLoader {
    * - Night Stalker (`Yaku_J_Ignite`): pale-cyan predator eyes flush in eye sockets (+1 DC; `yifu` culled -> 2 DC total!)
    * - Specimen-0 Boss (`Maw_J_Laygo`): subtle glowing crimson dorsal spine weakpoint nodes for Phase-2 (+1 DC, 2 DC total!)
    */
+  private getOrCreateSpitterSacMaps(): {
+    map: THREE.CanvasTexture;
+    normalMap: THREE.CanvasTexture;
+    roughnessMap: THREE.CanvasTexture;
+  } {
+    const kMap = 'spitter_sac_vein_map_d';
+    const kNor = 'spitter_sac_vein_nor_d';
+    const kRough = 'spitter_sac_vein_rough_d';
+    const existingMap = this.tacticalTexCache.get(kMap);
+    const existingNor = this.tacticalTexCache.get(kNor);
+    const existingRough = this.tacticalTexCache.get(kRough);
+    if (existingMap && existingNor && existingRough) {
+      return { map: existingMap, normalMap: existingNor, roughnessMap: existingRough };
+    }
+
+    const S = 512;
+    const hash2 = (ix: number, iy: number, period: number, seed: number): number => {
+      const x = ((ix % period) + period) % period;
+      const y = ((iy % period) + period) % period;
+      let h = (x * 374761393 + y * 668265263 + seed * 1442695041) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+    };
+    const smooth = (t: number): number => t * t * (3 - 2 * t);
+    const noiseP = (u: number, v: number, period: number, seed: number): number => {
+      const fx = u * period;
+      const fy = v * period;
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      const tx = smooth(fx - x0);
+      const ty = smooth(fy - y0);
+      const a = hash2(x0, y0, period, seed);
+      const b = hash2(x0 + 1, y0, period, seed);
+      const c = hash2(x0, y0 + 1, period, seed);
+      const d = hash2(x0 + 1, y0 + 1, period, seed);
+      return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+    };
+    const fbmP = (u: number, v: number, basePeriod: number, seed: number): number => {
+      let sum = 0;
+      let amp = 0.5;
+      let norm = 0;
+      let p = basePeriod;
+      for (let o = 0; o < 4; o++) {
+        sum += noiseP(u, v, p, seed + o * 17) * amp;
+        norm += amp;
+        amp *= 0.5;
+        p *= 2;
+      }
+      return sum / norm;
+    };
+
+    const height = new Float32Array(S * S);
+    const veinPrimary = new Float32Array(S * S);
+    const veinSecondary = new Float32Array(S * S);
+    const tissueMottle = new Float32Array(S * S);
+
+    for (let y = 0; y < S; y++) {
+      const v = y / S;
+      for (let x = 0; x < S; x++) {
+        const u = x / S;
+        const idx = y * S + x;
+        const wx = (fbmP(u, v, 4, 11) - 0.5) * 0.16;
+        const wy = (fbmP(u + 0.37, v + 0.71, 4, 29) - 0.5) * 0.16;
+        const wu = u + wx;
+        const wv = v + wy;
+
+        const r1 = 1.0 - Math.abs(fbmP(wu, wv, 4, 53) * 2.0 - 1.0);
+        const vp = Math.pow(THREE.MathUtils.clamp(r1, 0, 1), 8.5);
+        const wu2 = wu + (noiseP(u, v, 8, 71) - 0.5) * 0.08;
+        const wv2 = wv + (noiseP(u + 0.19, v + 0.61, 8, 97) - 0.5) * 0.08;
+        const r2 = 1.0 - Math.abs(fbmP(wu2, wv2, 8, 131) * 2.0 - 1.0);
+        const vs = Math.pow(THREE.MathUtils.clamp(r2, 0, 1), 7.0);
+        const mot = fbmP(u + wx * 0.4, v + wy * 0.4, 6, 173);
+        const pore = noiseP(wu, wv, 24, 211);
+
+        veinPrimary[idx] = vp;
+        veinSecondary[idx] = vs;
+        tissueMottle[idx] = mot;
+        height[idx] = THREE.MathUtils.clamp(0.40 + mot * 0.24 + vp * 0.36 + vs * 0.18 + (pore - 0.5) * 0.08, 0, 1);
+      }
+    }
+
+    const diffCanvas = document.createElement('canvas');
+    diffCanvas.width = S;
+    diffCanvas.height = S;
+    const diffCtx = diffCanvas.getContext('2d')!;
+    const diffImg = diffCtx.createImageData(S, S);
+    const diffData = diffImg.data;
+
+    const normCanvas = document.createElement('canvas');
+    normCanvas.width = S;
+    normCanvas.height = S;
+    const normCtx = normCanvas.getContext('2d')!;
+    const normImg = normCtx.createImageData(S, S);
+    const normData = normImg.data;
+
+    const roughCanvas = document.createElement('canvas');
+    roughCanvas.width = S;
+    roughCanvas.height = S;
+    const roughCtx = roughCanvas.getContext('2d')!;
+    const roughImg = roughCtx.createImageData(S, S);
+    const roughData = roughImg.data;
+
+    const strength = 5.2;
+    for (let y = 0; y < S; y++) {
+      const ym = (y + S - 1) & (S - 1);
+      const yp = (y + 1) & (S - 1);
+      for (let x = 0; x < S; x++) {
+        const xm = (x + S - 1) & (S - 1);
+        const xp = (x + 1) & (S - 1);
+        const idx = y * S + x;
+        const o = idx * 4;
+
+        const mot = tissueMottle[idx];
+        const vp = veinPrimary[idx];
+        const vs = veinSecondary[idx];
+        const veinBlend = THREE.MathUtils.clamp(vp * 1.15 + vs * 0.62, 0, 1);
+
+        // High-value tissue tint preserves existing dark-green vertexColor lobe gradients without crushing to black
+        const tr = 188 + mot * 64;
+        const tg = 218 + mot * 36;
+        const tb = 132 + mot * 68;
+        // Dark necrotic olive-brown veins for sharp organic vascular contrast
+        const vr = 38;
+        const vg = 54;
+        const vb = 18;
+        diffData[o] = Math.floor(THREE.MathUtils.lerp(tr, vr, veinBlend));
+        diffData[o + 1] = Math.floor(THREE.MathUtils.lerp(tg, vg, veinBlend));
+        diffData[o + 2] = Math.floor(THREE.MathUtils.lerp(tb, vb, veinBlend));
+        diffData[o + 3] = 255;
+
+        // OpenGL +Y tangent-space normal (HTML Canvas row y increases downward = -V, so ny = +dy)
+        const dx = (height[y * S + xp] - height[y * S + xm]) * strength;
+        const dy = (height[yp * S + x] - height[ym * S + x]) * strength;
+        const invLen = 1 / Math.hypot(dx, dy, 1.0);
+        normData[o] = Math.floor((-dx * invLen * 0.5 + 0.5) * 255);
+        normData[o + 1] = Math.floor((dy * invLen * 0.5 + 0.5) * 255);
+        normData[o + 2] = Math.floor((invLen * 0.5 + 0.5) * 255);
+        normData[o + 3] = 255;
+
+        // Wet mucus pits (0.16) -> stretched membrane (0.28) -> fibrous raised vein ridges (0.52)
+        const rv = THREE.MathUtils.clamp(0.16 + mot * 0.16 + veinBlend * 0.24, 0.16, 0.52);
+        const rb = Math.floor(rv * 255);
+        roughData[o] = rb;
+        roughData[o + 1] = rb;
+        roughData[o + 2] = rb;
+        roughData[o + 3] = 255;
+      }
+    }
+    diffCtx.putImageData(diffImg, 0, 0);
+    normCtx.putImageData(normImg, 0, 0);
+    roughCtx.putImageData(roughImg, 0, 0);
+
+    const map = new THREE.CanvasTexture(diffCanvas);
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(2, 2);
+    map.anisotropy = this.maxAnisotropy;
+    map.colorSpace = THREE.SRGBColorSpace;
+
+    const normalMap = new THREE.CanvasTexture(normCanvas);
+    normalMap.wrapS = THREE.RepeatWrapping;
+    normalMap.wrapT = THREE.RepeatWrapping;
+    normalMap.repeat.set(2, 2);
+    normalMap.anisotropy = this.maxAnisotropy;
+    normalMap.colorSpace = THREE.NoColorSpace;
+
+    const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+    roughnessMap.wrapS = THREE.RepeatWrapping;
+    roughnessMap.wrapT = THREE.RepeatWrapping;
+    roughnessMap.repeat.set(2, 2);
+    roughnessMap.anisotropy = this.maxAnisotropy;
+    roughnessMap.colorSpace = THREE.NoColorSpace;
+
+    this.tacticalTexCache.set(kMap, map);
+    this.tacticalTexCache.set(kNor, normalMap);
+    this.tacticalTexCache.set(kRough, roughnessMap);
+    return { map, normalMap, roughnessMap };
+  }
+
   public decorateZombie(actor: RiggedActorInstance, spec: ZombieSpec): void {
     if (spec.id === 'shambler' || spec.id === 'sprinter' || spec.id === 'brute') {
       return;
     }
+    const castNodeShadow = !this.isMobile;
 
     if (spec.id === 'spitter' && actor.spine2Bone) {
-      // Rich toxic-green corrosive acid sac tucked cleanly into Parasite_L_Starkie's split ribcage maw (no ACES white-out!)
-      const geom = this.getOrCreateAttachmentGeometry('zombie_spitter_sac_v2', () =>
+      // Smooth organic wet-bio corrosive acid sac tucked cleanly into Parasite_L_Starkie's split ribcage maw
+      const segW = this.isMobile ? 10 : 24;
+      const segH = this.isMobile ? 8 : 18;
+      const geom = this.getOrCreateAttachmentGeometry(`zombie_spitter_sac_v4_${segW}`, () =>
         mergeAndDispose([
-          xformGeom(new THREE.SphereGeometry(0.082, 10, 8), 0, 0.085, 0.095, 0, 0, 0, 0x5ac422),
-          xformGeom(new THREE.SphereGeometry(0.056, 8, 6), -0.052, 0.055, 0.088, 0, 0, 0, 0x429c16),
-          xformGeom(new THREE.SphereGeometry(0.056, 8, 6), 0.052, 0.055, 0.088, 0, 0, 0, 0x429c16),
-          xformGeom(new THREE.SphereGeometry(0.048, 8, 6), 0, 0.165, 0.112, 0, 0, 0, 0x78d832)
+          xformGeom(new THREE.SphereGeometry(0.082, segW, segH), 0, 0.085, 0.095, 0.14, 0, 0, 0x357a16, 1.02, 1.12, 0.94),
+          xformGeom(new THREE.SphereGeometry(0.056, segW, segH), -0.052, 0.055, 0.088, 0.1, 0, -0.25, 0x24560e, 0.96, 1.08, 0.92),
+          xformGeom(new THREE.SphereGeometry(0.056, segW, segH), 0.052, 0.055, 0.088, 0.1, 0, 0.25, 0x24560e, 0.96, 1.08, 0.92),
+          xformGeom(new THREE.SphereGeometry(0.048, segW, segH), 0, 0.165, 0.112, -0.1, 0, 0, 0x4b9c1f, 0.92, 1.05, 0.92)
         ])
       );
-      const mat = this.getOrCreateAttachmentMaterial('zombie_spitter_sac_v2', {
-        color: 0xffffff,
-        vertexColors: true,
-        emissive: 0x3da814,
-        emissiveIntensity: 0.50,
-        roughness: 0.28,
-        metalness: 0.04
-      });
+      const desktopMaps = this.isMobile ? null : this.getOrCreateSpitterSacMaps();
+      const mat = this.getOrCreateAttachmentMaterial(
+        `zombie_spitter_sac_v5_${this.isMobile ? 'm' : 'd'}`,
+        this.isMobile
+          ? {
+              color: 0xffffff,
+              vertexColors: true,
+              emissive: 0x22680e,
+              emissiveIntensity: 0.50,
+              roughness: 0.28,
+              metalness: 0.04
+            }
+          : {
+              color: 0xffffff,
+              vertexColors: true,
+              map: desktopMaps!.map,
+              normalMap: desktopMaps!.normalMap,
+              normalScale: new THREE.Vector2(0.85, 0.85),
+              roughnessMap: desktopMaps!.roughnessMap,
+              roughness: 1.0,
+              metalness: 0.04,
+              clearcoat: 0.78,
+              clearcoatRoughness: 0.14,
+              ior: 1.44,
+              emissive: 0x1e580d,
+              emissiveIntensity: 0.12
+            }
+      );
       const mesh = new THREE.Mesh(geom, mat);
       mesh.name = 'spitter_acid_sac';
-      mesh.castShadow = false;
-      mesh.receiveShadow = false;
+      mesh.castShadow = castNodeShadow;
+      mesh.receiveShadow = castNodeShadow;
       actor.spine2Bone.add(mesh);
       return;
     }
 
     if (spec.id === 'stalker' && actor.headBone) {
-      // Pale-cyan predator eye pinpoints tucked cleanly inside Yaku_J_Ignite's eye sockets
-      const geom = this.getOrCreateAttachmentGeometry('zombie_stalker_eyes_v3', () =>
+      // Smooth wet corneal cyan predator eyes tucked cleanly inside Yaku_J_Ignite's eye sockets
+      const segW = this.isMobile ? 6 : 20;
+      const segH = this.isMobile ? 6 : 16;
+      const geom = this.getOrCreateAttachmentGeometry(`zombie_stalker_eyes_v4_${segW}`, () =>
         mergeAndDispose([
-          xformGeom(new THREE.SphereGeometry(0.014, 6, 6), -0.031, 0.052, 0.148, 0, 0, 0, 0x8ce8ff),
-          xformGeom(new THREE.SphereGeometry(0.014, 6, 6), 0.031, 0.052, 0.148, 0, 0, 0, 0x8ce8ff)
+          xformGeom(new THREE.SphereGeometry(0.014, segW, segH), -0.031, 0.052, 0.148, 0, 0, 0, 0x8ce8ff),
+          xformGeom(new THREE.SphereGeometry(0.014, segW, segH), 0.031, 0.052, 0.148, 0, 0, 0, 0x8ce8ff)
         ])
       );
-      const mat = this.getOrCreateAttachmentMaterial('zombie_stalker_eyes_m', {
+      const mat = this.getOrCreateAttachmentMaterial(`zombie_stalker_eyes_v4_${this.isMobile ? 'm' : 'd'}`, {
         color: 0xffffff,
         vertexColors: true,
         emissive: 0x58d4ff,
-        emissiveIntensity: 1.6,
-        roughness: 0.25,
-        metalness: 0.05
+        emissiveIntensity: this.isMobile ? 1.6 : 1.2,
+        roughness: this.isMobile ? 0.25 : 0.08,
+        metalness: 0.04,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        ior: 1.46
       });
       const mesh = new THREE.Mesh(geom, mat);
       mesh.name = 'stalker_eyes';
@@ -3953,28 +4824,33 @@ export class AssetLoader {
     }
 
     if (spec.id === 'specimen0' && actor.spine2Bone) {
-      // Subtle glowing crimson bio-luminescent dorsal spine nodes along Maw_J_Laygo's back (ignite bright in Phase-2!)
-      const geom = this.getOrCreateAttachmentGeometry('zombie_specimen0_nodes_m', () =>
+      // Smooth bioluminescent wet-bio dorsal spine nodules along Maw_J_Laygo's back (ignite bright in Phase-2!)
+      const segW = this.isMobile ? 10 : 22;
+      const segH = this.isMobile ? 8 : 16;
+      const geom = this.getOrCreateAttachmentGeometry(`zombie_specimen0_nodes_v3_${segW}`, () =>
         mergeAndDispose([
-          xformGeom(new THREE.SphereGeometry(0.072, 10, 8), 0, 0.16, -0.17, 0, 0, 0, 0xff3b28),
-          xformGeom(new THREE.SphereGeometry(0.058, 8, 6), -0.085, 0.12, -0.155, 0, 0, 0, 0xd82228),
-          xformGeom(new THREE.SphereGeometry(0.058, 8, 6), 0.085, 0.12, -0.155, 0, 0, 0, 0xd82228),
-          xformGeom(new THREE.SphereGeometry(0.056, 8, 6), 0, 0.04, -0.175, 0, 0, 0, 0xff3b28),
-          xformGeom(new THREE.SphereGeometry(0.046, 8, 6), 0, -0.06, -0.165, 0, 0, 0, 0xd82228)
+          xformGeom(new THREE.SphereGeometry(0.072, segW, segH), 0, 0.16, -0.17, 0.16, 0, 0, 0xb8281c, 0.94, 1.16, 0.88),
+          xformGeom(new THREE.SphereGeometry(0.058, segW, segH), -0.085, 0.12, -0.155, 0.1, 0, 0.24, 0x8c161b, 0.92, 1.12, 0.86),
+          xformGeom(new THREE.SphereGeometry(0.058, segW, segH), 0.085, 0.12, -0.155, 0.1, 0, -0.24, 0x8c161b, 0.92, 1.12, 0.86),
+          xformGeom(new THREE.SphereGeometry(0.056, segW, segH), 0, 0.04, -0.175, 0.08, 0, 0, 0xb8281c, 0.92, 1.14, 0.88),
+          xformGeom(new THREE.SphereGeometry(0.046, segW, segH), 0, -0.06, -0.165, 0, 0, 0, 0x8c161b, 0.92, 1.12, 0.88)
         ])
       );
-      const mat = this.getOrCreateAttachmentMaterial('zombie_specimen0_nodes_m', {
+      const mat = this.getOrCreateAttachmentMaterial(`zombie_specimen0_nodes_v3_${this.isMobile ? 'm' : 'd'}`, {
         color: 0xffffff,
         vertexColors: true,
-        emissive: 0x9c161c,
-        emissiveIntensity: 0.85,
-        roughness: 0.32,
-        metalness: 0.08
+        emissive: 0x781016,
+        emissiveIntensity: this.isMobile ? 0.85 : 0.36,
+        roughness: this.isMobile ? 0.32 : 0.20,
+        metalness: 0.06,
+        clearcoat: 0.95,
+        clearcoatRoughness: 0.12,
+        ior: 1.44
       });
       const mesh = new THREE.Mesh(geom, mat);
       mesh.name = 'specimen0_dorsal_nodes';
-      mesh.castShadow = false;
-      mesh.receiveShadow = false;
+      mesh.castShadow = castNodeShadow;
+      mesh.receiveShadow = castNodeShadow;
       actor.spine2Bone.add(mesh);
     }
   }
@@ -4477,6 +5353,18 @@ export class AssetLoader {
             applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 0.52 * lungeScale, 0, 0);
           }
         }
+      } else if (isMeleeWeapon) {
+        // Arm IK, elbow poles & torso coil are solved deterministically in solveCrowbarMeleePose(); keep only subtle lower-body lunge here!
+        const lungeScale =
+          heavySmash >= 0.30 && heavySmash < 0.56
+            ? THREE.MathUtils.smoothstep(heavySmash, 0.30, 0.56)
+            : heavySmash >= 0.56
+              ? 1 - THREE.MathUtils.smoothstep(heavySmash, 0.56, 1.0)
+              : 0;
+        if (lungeScale > 0.01 && airborneBlend < 0.2 && slideBlend < 0.2) {
+          applyActorSpaceBoneRot(actor.root, actor.rightUpLegBone, -0.32 * lungeScale, 0, 0);
+          applyActorSpaceBoneRot(actor.root, actor.rightLegBone, 0.50 * lungeScale, 0, 0);
+        }
       } else {
         let armRx = 0;
         let rightRy = 0;
@@ -4534,12 +5422,9 @@ export class AssetLoader {
         }
       }
     } else if (!suppressAimOffsets && meleeSwing > 0.001) {
-      // Pose 09: Light Melee Swing (diagonal crowbar sweep or two-handed rifle-butt bash)
+      // Pose 09: Light Melee Swing (crowbar arms solved cleanly in solveCrowbarMeleePose!)
       if (isMeleeWeapon) {
-        applyActorSpaceBoneRot(actor.root, actor.spine2Bone, 0.18 * meleeSwing, 0.48 * meleeSwing, 0);
-        applyActorSpaceBoneRot(actor.root, actor.rightArmBone, -0.92 * meleeSwing, 0.62 * meleeSwing, -0.44 * meleeSwing);
-        applyActorSpaceBoneRot(actor.root, actor.rightForeArmBone, -0.42 * meleeSwing, 0.22 * meleeSwing, 0);
-        applyActorSpaceBoneRot(actor.root, actor.leftArmBone, 0.18 * meleeSwing, 0.12 * meleeSwing, -0.35 * meleeSwing);
+        // Delegated to solveCrowbarMeleePose() below (prevents double-stacking elbow over face!)
       } else if (isBow || isPistol) {
         applyActorSpaceBoneRot(actor.root, actor.spine2Bone, meleeSwing * 0.16, meleeSwing * 0.38, 0);
         applyActorSpaceBoneRot(actor.root, actor.rightArmBone, -meleeSwing * 0.38, meleeSwing * 0.42, 0);
@@ -4551,11 +5436,7 @@ export class AssetLoader {
         setActorSpaceBoneTargetDir(actor.root, actor.rightForeArmBone, actor.rightHandBone, 0.48, 0.44, 0.76, meleeSwing);
       }
     } else if (!suppressAimOffsets && isMeleeWeapon && !isReloading && !isHolsterOrThrow) {
-      // Pose 01/02/03: Natural one-handed Barbed-Wire Crowbar carry (left arm relaxed at side, right hand ready forward!)
-      setActorSpaceBoneTargetDir(actor.root, actor.rightArmBone, actor.rightForeArmBone, -0.18, -0.78, 0.58);
-      setActorSpaceBoneTargetDir(actor.root, actor.rightForeArmBone, actor.rightHandBone, 0.08, 0.28, 0.95);
-      setActorSpaceBoneTargetDir(actor.root, actor.leftArmBone, actor.leftForeArmBone, 0.22, -0.94, 0.22);
-      setActorSpaceBoneTargetDir(actor.root, actor.leftForeArmBone, actor.leftHandBone, 0.06, -0.82, 0.56);
+      // Pose 01/02/03: Delegated to deterministic solveCrowbarIdlePose() below for exact wrist roll & J-hook orientation!
     }
 
     // Shield Enforcer: keep left arm/forearm/gloved hand gripping cleanly behind the rear shield brace across idle/walk/run/reload,
@@ -4609,6 +5490,7 @@ export class AssetLoader {
       }
     } else if (
       isBow &&
+      !canUseFullGripSolver &&
       !suppressAimOffsets &&
       !isReloading &&
       actor.currentActionName !== 'bow' &&
@@ -4627,6 +5509,81 @@ export class AssetLoader {
       actor.weaponSocket.scale.set(invScale, invScale, invScale);
       if (activeWeaponObj) {
         activeWeaponObj.scale.set(1, 1, 1);
+      }
+
+      // Physical TPP Magazine Removal & Replacement + Bolt/Slide Rack updated BEFORE solveFullWeaponPoseAndGrips
+      // so LeftHand locks directly to the exact same-frame `tppMag.matrixWorld` (<= 1.5cm flush contact, 0-frame lag)!
+      if (activeWeaponObj) {
+        const tppMag = activeWeaponObj.getObjectByName('Magazine');
+        const tppBolt = activeWeaponObj.getObjectByName('Bolt') ?? activeWeaponObj.getObjectByName('Slide');
+        const rp = loco?.reloadProgress ? THREE.MathUtils.clamp(loco.reloadProgress, 0, 1) : 0;
+        const reloadAnchor = WEAPON_RELOAD_ANCHORS[activeWeaponObj.name];
+        if (tppMag && (!reloadAnchor || reloadAnchor.hasMag)) {
+          if (isReloading && rp > 0.005 && rp < 0.995) {
+            const dropY = reloadAnchor ? reloadAnchor.dropY : isPistol ? -0.105 : -0.24;
+            const dropZ = reloadAnchor ? reloadAnchor.dropZ : isPistol ? -0.028 : 0.02;
+            const pivX = reloadAnchor ? reloadAnchor.magBaseLocal[0] : 0.0;
+            const pivY = reloadAnchor ? reloadAnchor.magBaseLocal[1] : isPistol ? -0.048 : -0.095;
+            const pivZ = reloadAnchor ? reloadAnchor.magBaseLocal[2] : isPistol ? -0.016 : 0.094;
+            let t = 0;
+            let rx = 0;
+            let rz = 0;
+            if (rp < 0.16) {
+              tppMag.visible = true;
+              tppMag.position.set(0, 0, 0);
+              tppMag.rotation.set(0, 0, 0);
+            } else if (rp < 0.44) {
+              const u = (rp - 0.16) / 0.28;
+              t = u * u * (3 - 2 * u);
+              rx = -t * (isPistol ? 0.08 : 0.20);
+              rz = t * (isPistol ? 0.05 : 0.10);
+              tppMag.visible = true;
+              tppMag.rotation.set(rx, 0, rz);
+              _ikTargetW.set(pivX, pivY, pivZ).applyQuaternion(tppMag.quaternion);
+              tppMag.position.set(
+                pivX - _ikTargetW.x,
+                t * dropY + (pivY - _ikTargetW.y),
+                t * dropZ + (pivZ - _ikTargetW.z)
+              );
+            } else if (rp < 0.56) {
+              tppMag.visible = false;
+              tppMag.position.set(0, dropY, dropZ);
+              tppMag.rotation.set(0, 0, 0);
+            } else if (rp < 0.80) {
+              const u = (rp - 0.56) / 0.24;
+              const s = u * u * (3 - 2 * u);
+              t = 1 - s;
+              rx = -t * (isPistol ? 0.06 : 0.16);
+              rz = t * (isPistol ? 0.04 : 0.07);
+              tppMag.visible = true;
+              tppMag.rotation.set(rx, 0, rz);
+              _ikTargetW.set(pivX, pivY, pivZ).applyQuaternion(tppMag.quaternion);
+              tppMag.position.set(
+                pivX - _ikTargetW.x,
+                t * dropY + (pivY - _ikTargetW.y),
+                t * dropZ + (pivZ - _ikTargetW.z)
+              );
+            } else {
+              tppMag.visible = true;
+              tppMag.position.set(0, 0, 0);
+              tppMag.rotation.set(0, 0, 0);
+            }
+          } else {
+            tppMag.visible = true;
+            tppMag.position.set(0, 0, 0);
+            tppMag.rotation.set(0, 0, 0);
+          }
+          tppMag.updateMatrixWorld(false);
+        }
+        if (tppBolt) {
+          let rackZ = 0;
+          if (isReloading && rp > 0.80 && rp < 0.96) {
+            const u = (rp - 0.80) / 0.16;
+            rackZ = -(0.5 - 0.5 * Math.cos(u * Math.PI * 2)) * 0.042;
+          }
+          tppBolt.position.z = rackZ;
+          tppBolt.updateMatrixWorld(false);
+        }
       }
 
       const keepTwoHandMeleeGrip = isTwoHandFirearm && (meleeSwing > 0.001 || heavySmash > 0.001);
@@ -4650,18 +5607,64 @@ export class AssetLoader {
           ? solveFullWeaponPoseAndGrips(actor, activeWeaponObj, p, wKickZ, wKickPitch, offHandWeight, loco)
           : false;
 
+      // TPP held grenade prop (lazily instantiated from cached frag_grenade.glb, 0 DC when hidden!)
+      if (actor.rightHandBone) {
+        const showTppGrenade = grenadeThrow > 0.01 && grenadeThrow < 0.52;
+        let gProp = _tppGrenadeProps.get(actor);
+        if (showTppGrenade && !gProp) {
+          gProp = this.instantiatePropFromCache('assets/models/weapons/frag_grenade.glb', undefined, {
+            castShadow: !this.isMobile,
+            receiveShadow: !this.isMobile
+          }) ?? undefined;
+          if (gProp) {
+            gProp.name = 'tppGrenadeProp';
+            actor.rightHandBone.add(gProp);
+            _tppGrenadeProps.set(actor, gProp);
+          }
+        }
+        if (gProp) {
+          gProp.visible = showTppGrenade;
+          if (showTppGrenade) {
+            const palmY = actor.weaponRig
+              ? Math.min(0.068, Math.max(0.044, actor.weaponRig.rightHand.palmLenUnscaled * 0.56))
+              : 0.052;
+            gProp.scale.set(invScale, invScale, invScale);
+            gProp.position.set(0.0, palmY + 0.008 * invScale, 0.040 * invScale);
+            gProp.quaternion.copy(_tppGrenadeQuat);
+          }
+        }
+      }
+
       const slingForVaultOrHeal = Boolean(
         actor.spine2Bone && !actor.hasShield && !isInjector && (vaultP > 0.005 || healP > 0.005)
       );
 
-      if (slingForVaultOrHeal) {
-        slingWeaponToSpine2(actor, invScale, isBow, isPistol);
+      if (slingForVaultOrHeal || (healP > 0.005 && isInjector)) {
+        if (slingForVaultOrHeal) {
+          slingWeaponToSpine2(actor, invScale, isBow, isPistol, weaponName);
+        }
         if (vaultP > 0.005) {
           const vaultWristW =
             THREE.MathUtils.smoothstep(vaultP, 0.0, 0.14) * (1 - THREE.MathUtils.smoothstep(vaultP, 0.86, 1.0));
-          applyVaultHandsAndFingers(actor, vaultWristW, Boolean(loco?.skipFingers));
+          applyVaultHandsAndFingers(actor, vaultWristW, Boolean(loco?.skipFingers), vaultP);
+        } else if (healP > 0.005) {
+          if (isInjector && actor.rightHandBone) {
+            if (actor.weaponSocket.parent !== actor.rightHandBone) {
+              actor.rightHandBone.add(actor.weaponSocket);
+            }
+            const palmY = actor.weaponRig
+              ? Math.min(0.068, Math.max(0.044, actor.weaponRig.rightHand.palmLenUnscaled * 0.56))
+              : INJECTOR_SOCKET_POS.y;
+            actor.weaponSocket.position.set(
+              INJECTOR_SOCKET_POS.x * invScale,
+              palmY,
+              INJECTOR_SOCKET_POS.z * invScale
+            );
+            actor.weaponSocket.quaternion.copy(INJECTOR_SOCKET_QUAT);
+          }
+          solveHealInjectorPose(actor, healP, Boolean(loco?.skipFingers));
         }
-      } else if (!solvedByFullGrip && holsterBlend < 0.48) {
+      } else if (!solvedByFullGrip && holsterBlend < 0.48 && grenadeThrow <= 0.01) {
         if (isBow) {
           if (actor.weaponSocket.parent !== actor.leftHandBone) {
             actor.leftHandBone.add(actor.weaponSocket);
@@ -4688,16 +5691,31 @@ export class AssetLoader {
           } else if (isPistol) {
             actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invScale);
             actor.weaponSocket.quaternion.copy(FIREARM_SOCKET_QUAT);
-          } else if (isMeleeWeapon || isInjector) {
+          } else if (isMeleeWeapon) {
             actor.weaponSocket.position.copy(CROWBAR_SOCKET_POS).multiplyScalar(invScale);
-            if (isMeleeWeapon) {
-              actor.weaponSocket.rotation.copy(CROWBAR_SOCKET_ROT);
-            } else {
-              actor.weaponSocket.quaternion.copy(FIREARM_SOCKET_QUAT);
-            }
+            actor.weaponSocket.rotation.copy(CROWBAR_SOCKET_ROT);
+          } else if (isInjector) {
+            const palmY = actor.weaponRig
+              ? Math.min(0.068, Math.max(0.044, actor.weaponRig.rightHand.palmLenUnscaled * 0.56))
+              : INJECTOR_SOCKET_POS.y;
+            actor.weaponSocket.position.set(
+              INJECTOR_SOCKET_POS.x * invScale,
+              palmY,
+              INJECTOR_SOCKET_POS.z * invScale
+            );
+            actor.weaponSocket.quaternion.copy(INJECTOR_SOCKET_QUAT);
           } else {
             actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
             actor.weaponSocket.quaternion.copy(FIREARM_SOCKET_QUAT);
+          }
+
+          // Deterministic 2-bone IK solver for barbed crowbar idle carry, light sweep & heavy smash
+          if (!suppressAimOffsets && isMeleeWeapon) {
+            if (meleeSwing > 0.001 || heavySmash > 0.001) {
+              solveCrowbarMeleePose(actor, meleeSwing, heavySmash, Boolean(loco?.skipFingers));
+            } else if (!isReloading) {
+              solveCrowbarIdlePose(actor, Boolean(loco?.skipFingers));
+            }
           }
 
           // Keep firearms dead level forward in prone (suppressAimOffsets skips WeaponGripSolver when proneBlend > 0.2)
@@ -4800,63 +5818,11 @@ export class AssetLoader {
                 0.55,
                 0
               );
+              if (keepTwoHandMeleeGrip) {
+                applyMeleeTwoHandGrip(actor, activeWeaponObj, Boolean(loco?.skipFingers));
+              }
             }
           }
-        }
-      }
-
-      // Physical TPP Magazine Removal & Replacement + Bolt/Slide Rack during reload!
-      if (activeWeaponObj) {
-        const tppMag = activeWeaponObj.getObjectByName('Magazine');
-        const tppBolt = activeWeaponObj.getObjectByName('Bolt') ?? activeWeaponObj.getObjectByName('Slide');
-        const rp = loco?.reloadProgress ? THREE.MathUtils.clamp(loco.reloadProgress, 0, 1) : 0;
-        if (tppMag) {
-          if (isReloading && rp > 0.005 && rp < 0.995) {
-            const dropY = isPistol ? -0.15 : -0.24;
-            const dropZ = isPistol ? -0.032 : 0.02;
-            if (rp < 0.16) {
-              tppMag.visible = true;
-              tppMag.position.set(0, 0, 0);
-              tppMag.rotation.set(0, 0, 0);
-            } else if (rp < 0.44) {
-              // Phase 2: Old empty magazine visibly pulled straight out of magwell!
-              const u = (rp - 0.16) / 0.28;
-              const t = u * u * (3 - 2 * u);
-              tppMag.visible = true;
-              tppMag.position.set(0, t * dropY, t * dropZ);
-              tppMag.rotation.set(-t * (isPistol ? 0.14 : 0.24), 0, t * 0.12);
-            } else if (rp < 0.56) {
-              // Phase 3: Empty magwell nadir — old mag discarded while hand draws fresh mag from pouch!
-              tppMag.visible = false;
-              tppMag.position.set(0, dropY, dropZ);
-              tppMag.rotation.set(0, 0, 0);
-            } else if (rp < 0.80) {
-              // Phase 4: Fresh magazine rises cleanly into magwell with tactile lip seat!
-              const u = (rp - 0.56) / 0.24;
-              const s = u * u * (3 - 2 * u);
-              const t = 1 - s;
-              tppMag.visible = true;
-              tppMag.position.set(0, t * dropY, t * dropZ);
-              tppMag.rotation.set(-t * (isPistol ? 0.12 : 0.18), 0, t * 0.08);
-            } else {
-              // Phase 5: Fresh magazine locked flush inside magwell!
-              tppMag.visible = true;
-              tppMag.position.set(0, 0, 0);
-              tppMag.rotation.set(0, 0, 0);
-            }
-          } else {
-            tppMag.visible = true;
-            tppMag.position.set(0, 0, 0);
-            tppMag.rotation.set(0, 0, 0);
-          }
-        }
-        if (tppBolt) {
-          let rackZ = 0;
-          if (isReloading && rp > 0.80 && rp < 0.96) {
-            const u = (rp - 0.80) / 0.16;
-            rackZ = -(0.5 - 0.5 * Math.cos(u * Math.PI * 2)) * 0.042;
-          }
-          tppBolt.position.z = rackZ;
         }
       }
     }
@@ -4890,13 +5856,19 @@ export class AssetLoader {
       if (weaponId === 'glock17_sup' || weaponId === 'tactical_pistol') {
         actor.weaponSocket.position.copy(GLOCK_SOCKET_POS).multiplyScalar(invScale);
         actor.weaponSocket.quaternion.copy(FIREARM_SOCKET_QUAT);
-      } else if (weaponId === 'barbed_crowbar' || weaponId === 'trauma_injector') {
+      } else if (weaponId === 'barbed_crowbar') {
         actor.weaponSocket.position.copy(CROWBAR_SOCKET_POS).multiplyScalar(invScale);
-        if (weaponId === 'barbed_crowbar') {
-          actor.weaponSocket.rotation.copy(CROWBAR_SOCKET_ROT);
-        } else {
-          actor.weaponSocket.quaternion.copy(FIREARM_SOCKET_QUAT);
-        }
+        actor.weaponSocket.rotation.copy(CROWBAR_SOCKET_ROT);
+      } else if (weaponId === 'trauma_injector') {
+        const palmY = actor.weaponRig
+          ? Math.min(0.068, Math.max(0.044, actor.weaponRig.rightHand.palmLenUnscaled * 0.56))
+          : INJECTOR_SOCKET_POS.y;
+        actor.weaponSocket.position.set(
+          INJECTOR_SOCKET_POS.x * invScale,
+          palmY,
+          INJECTOR_SOCKET_POS.z * invScale
+        );
+        actor.weaponSocket.quaternion.copy(INJECTOR_SOCKET_QUAT);
       } else {
         actor.weaponSocket.position.copy(FIREARM_SOCKET_POS).multiplyScalar(invScale);
         actor.weaponSocket.quaternion.copy(FIREARM_SOCKET_QUAT);
@@ -5112,6 +6084,11 @@ export class AssetLoader {
     }
     this.tacticalTexCache.clear();
 
+    for (const tex of this.aoFallbackTracker.disposables) {
+      tex.dispose();
+    }
+    this.aoFallbackTracker.disposables.clear();
+
     for (const set of this.pbrCache.values()) {
       set.diff.dispose();
       set.nor.dispose();
@@ -5124,6 +6101,7 @@ export class AssetLoader {
     this.basePbrTexCache.clear();
     this.basePbrPendingClones.clear();
 
+    const disposedTex = new Set<THREE.Texture>();
     for (const gltf of this.gltfCache.values()) {
       gltf.scene.traverse((child) => {
         const mesh = child as THREE.Mesh;
@@ -5133,13 +6111,7 @@ export class AssetLoader {
         if (mesh.material) {
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           for (const m of mats) {
-            const std = m as THREE.MeshStandardMaterial;
-            std.map?.dispose();
-            std.normalMap?.dispose();
-            std.roughnessMap?.dispose();
-            std.metalnessMap?.dispose();
-            std.aoMap?.dispose();
-            std.emissiveMap?.dispose();
+            disposeMaterialTextures(m, disposedTex);
             m.dispose();
           }
         }
@@ -5152,6 +6124,7 @@ export class AssetLoader {
     this.sharedLaserMat.dispose();
     this.weaponSurfaceTex.dispose();
     this.weaponNormalTex.dispose();
+    this.weaponRoughnessTex.dispose();
     this.ktx2Loader.dispose();
   }
 }

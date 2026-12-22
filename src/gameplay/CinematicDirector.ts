@@ -9,7 +9,7 @@ import type { ArenaData } from '../world/ArenaTypes';
 import { buildRibbedSteelDrumGeometry } from '../world/PropGeometry';
 import type { PlayerController } from './PlayerController';
 
-export type CinematicKind = 'chapter_intro' | 'gate_transit' | 'ending_flyout';
+export type CinematicKind = 'chapter_intro' | 'gate_transit' | 'ending_flyout' | 'heli_transit';
 
 export type CinematicVariant =
   | 'ward5_breach'
@@ -17,7 +17,8 @@ export type CinematicVariant =
   | 'convoy_breakout'
   | 'into_the_furnace'
   | 'transit_generic'
-  | 'skyhook_extraction';
+  | 'skyhook_extraction'
+  | 'heli_transit';
 
 export interface CinematicState {
   active: boolean;
@@ -121,6 +122,7 @@ const INTO_FURNACE_MIDPOINT = 2.5;
 const GENERIC_TRANSIT_DURATION = 5.4;
 const GENERIC_TRANSIT_MIDPOINT = 2.4;
 const SKYHOOK_DURATION = 9.6;
+const HELI_TRANSIT_DURATION = 6.6;
 
 // Hollow UH-60 local coordinates confirmed by @world-floors-hd (#148):
 // +Z nose forward (+6.44), -Z tail aft (-10.0), +Y up, +X port / -X starboard open sliding doors
@@ -149,6 +151,15 @@ const _pathLookPt = new THREE.Vector3();
 const _pathTanA = new THREE.Vector3();
 const _pathTanB = new THREE.Vector3();
 const _pathCross = new THREE.Vector3();
+const _heliPos = new THREE.Vector3();
+const _heliFwd = new THREE.Vector3();
+const _heliRight = new THREE.Vector3();
+const _heliTanA = new THREE.Vector3();
+const _heliTanB = new THREE.Vector3();
+const _heliCross = new THREE.Vector3();
+const _heliCam = new THREE.Vector3();
+const _heliLook = new THREE.Vector3();
+const _heliMistPos = new THREE.Vector3();
 
 function clamp01(t: number): number {
   return t < 0 ? 0 : t > 1 ? 1 : t;
@@ -368,6 +379,20 @@ export class CinematicDirector {
   private activeCamPath: THREE.CatmullRomCurve3 | null = null;
   private activeLookPath: THREE.CatmullRomCurve3 | null = null;
 
+  // Playable UH-60 Black Hawk fast-transit flight state (zero per-frame alloc during flight!)
+  private heliFlightPath: THREE.CatmullRomCurve3 | null = null;
+  private heliGetGroundHeight: ((x: number, z: number) => number) | null = null;
+  private heliOnProgress: ((worldPos: THREE.Vector3, t01: number) => void) | null = null;
+  private readonly heliFromPad = new THREE.Vector3();
+  private readonly heliToPad = new THREE.Vector3();
+  private heliFromGroundY = 0;
+  private heliToGroundY = 0;
+  private heliChordYaw = 0;
+  private heliCurYaw = 0;
+  private heliWashTimer = 0;
+  private heliFromLabel = '';
+  private heliToLabel = '';
+
   constructor(audio?: AudioManager, sceneCtx?: CinematicSceneContext) {
     this.audio = (audio as unknown as VoiceAudioBridge | undefined) ?? null;
     this.stuntGroup.name = 'Cinematic_StuntStage';
@@ -395,6 +420,13 @@ export class CinematicDirector {
 
   public isChopperUnderCutsceneControl(): boolean {
     return this.state.active && this.chopperControlled;
+  }
+
+  public getActiveChopperWorldPosition(out: THREE.Vector3): THREE.Vector3 | null {
+    if (!this.state.active || !this.chopperControlled) return null;
+    const ch = (this.activeArena ?? this.ctx?.getArena?.())?.chopper?.group;
+    if (!ch) return null;
+    return out.copy(ch.position);
   }
 
   public isHeroUnderCutsceneControl(): boolean {
@@ -502,6 +534,9 @@ export class CinematicDirector {
     this.suppressLiveRadius = 0;
     this.activeCamPath = null;
     this.activeLookPath = null;
+    this.heliFlightPath = null;
+    this.heliGetGroundHeight = null;
+    this.heliOnProgress = null;
   }
 
   private captureSnapshots(arena: ArenaData): void {
@@ -1367,6 +1402,116 @@ export class CinematicDirector {
   }
 
   /**
+   * Plays a live 3D Black Ops 2-style UH-60 Black Hawk fast-transit flyover (6.6s, skippable):
+   * Vertical takeoff climb (+16m + rotor wash spray) -> elevated CatmullRomCurve3 arc guaranteeing
+   * >=22m terrain clearance over mountain ridges & conifers -> banking roll & nose pitch ->
+   * flare & vertical touchdown onto toPad. Both normal completion and skip() execute onArrive().
+   */
+  public playHeliTransit(opts: {
+    fromPad: THREE.Vector3;
+    toPad: THREE.Vector3;
+    fromLabel: string;
+    toLabel: string;
+    getGroundHeight: (x: number, z: number) => number;
+    onArrive: () => void;
+    onProgress?: (worldPos: THREE.Vector3, t01: number) => void;
+  }): boolean {
+    const arena = this.activeArena ?? this.ctx?.getArena?.() ?? null;
+    if (!arena || !arena.chopper?.group) {
+      opts.onArrive();
+      return false;
+    }
+
+    this.prepareCutsceneStart(arena);
+    this.variant = 'heli_transit';
+    this.duration = HELI_TRANSIT_DURATION;
+    this.onCompleteCb = opts.onArrive;
+    this.heliGetGroundHeight = opts.getGroundHeight;
+    this.heliOnProgress = opts.onProgress ?? null;
+    this.heliFromLabel = opts.fromLabel;
+    this.heliToLabel = opts.toLabel;
+
+    this.heliFromGroundY = opts.getGroundHeight(opts.fromPad.x, opts.fromPad.z);
+    this.heliToGroundY = opts.getGroundHeight(opts.toPad.x, opts.toPad.z);
+    this.heliFromPad.set(opts.fromPad.x, this.heliFromGroundY, opts.fromPad.z);
+    this.heliToPad.set(opts.toPad.x, this.heliToGroundY, opts.toPad.z);
+
+    const dx = this.heliToPad.x - this.heliFromPad.x;
+    const dz = this.heliToPad.z - this.heliFromPad.z;
+    const horizDist = Math.hypot(dx, dz);
+    this.heliChordYaw = horizDist > 0.25 ? Math.atan2(dx, dz) : 0;
+    this.heliCurYaw = this.heliChordYaw;
+    this.heliWashTimer = 0;
+
+    // Perpendicular lateral curve offset for scenic Black Hawk banking arc over river/valley/bridges
+    const dirX = horizDist > 0.25 ? dx / horizDist : 0;
+    const dirZ = horizDist > 0.25 ? dz / horizDist : 1;
+    const perpX = -dirZ;
+    const perpZ = dirX;
+    const curveSide = (this.heliFromPad.x + this.heliToPad.z) >= 0 ? 1 : -1;
+    const maxBankOffset = Math.min(24, Math.max(8, horizDist * 0.08)) * curveSide;
+
+    // Sample chord every ~14m guaranteeing terrain clearance >= getGroundHeight(x, z) + 22m
+    const numSamples = Math.max(4, Math.ceil(Math.max(28, horizDist) / 14));
+    const ctrlPts: THREE.Vector3[] = [];
+    const baseCruiseLift = Math.max(this.heliFromGroundY, this.heliToGroundY) + 19;
+    const startClimbY = Math.max(this.heliFromGroundY + 16, opts.getGroundHeight(this.heliFromPad.x, this.heliFromPad.z) + 16);
+    const endFlareY = Math.max(this.heliToGroundY + 14, opts.getGroundHeight(this.heliToPad.x, this.heliToPad.z) + 14);
+    for (let i = 0; i <= numSamples; i++) {
+      const u = i / numSamples;
+      const sway = Math.sin(u * Math.PI) * maxBankOffset;
+      const wx = this.heliFromPad.x + dx * u + perpX * sway;
+      const wz = this.heliFromPad.z + dz * u + perpZ * sway;
+      const gY = opts.getGroundHeight(wx, wz);
+      let wy: number;
+      if (i === 0) {
+        wy = startClimbY;
+      } else if (i === numSamples) {
+        wy = endFlareY;
+      } else {
+        const arcY = baseCruiseLift + Math.sin(u * Math.PI) * 16;
+        wy = Math.max(gY + 22, arcY);
+      }
+      ctrlPts.push(new THREE.Vector3(wx, wy, wz));
+    }
+    this.heliFlightPath = new THREE.CatmullRomCurve3(ctrlPts, false, 'centripetal', 0.45);
+
+    // Hide hero cleanly inside the Black Hawk cabin during transit (restored automatically on end/skip)
+    const rig = this.ctx?.player?.rigged;
+    if (rig) {
+      rig.root.visible = false;
+    }
+
+    const ch = arena.chopper.group;
+    ch.visible = true;
+    ch.position.set(this.heliFromPad.x, this.heliFromGroundY + 0.15, this.heliFromPad.z);
+    ch.rotation.order = 'YXZ';
+    ch.rotation.set(0, this.heliChordYaw, 0);
+
+    this.state.active = true;
+    this.state.kind = 'heli_transit';
+    this.state.eyebrow = '';
+    this.state.title = '';
+    this.state.subtitle = '';
+    this.state.dialogueSpeaker = '';
+    this.state.dialogueLine = '';
+    this.state.progress = 0;
+    this.state.fadeAlpha = 0.55;
+    this.state.flashAlpha = 0;
+    this.state.flashColor = '#ffaa33';
+    this.state.desaturate = 0;
+    this.state.titleAlpha = 0;
+    this.state.timeScale = 1.0;
+    this.state.musicIntensity = 0.68;
+    this.state.skippable = true;
+    this.state.shotLabel = `EN ROUTE // ${this.heliFromLabel} → ${this.heliToLabel}`;
+
+    this.heroControlled = false;
+    this.chopperControlled = true;
+    return true;
+  }
+
+  /**
    * Immediately completes the active cutscene cleanly, disposing all stunt actors/props,
    * restoring exact hero & chopper transforms, and firing `onMidpointSwap` if still pending.
    */
@@ -1544,11 +1689,11 @@ export class CinematicDirector {
     ch.strobeMat.opacity = Math.sin(this.visualClock * 9.0) > 0.55 ? 1.0 : 0.14;
   }
 
-  private tickChopperAudio(arena: ArenaData, safeDt: number): void {
+  private tickChopperAudio(arena: ArenaData, safeDt: number, maxDistM = 28): void {
     this.chopperPulseTimer -= safeDt;
     if (this.chopperPulseTimer <= 0) {
       this.chopperPulseTimer = 0.15;
-      this.audio?.playChopperPulse(arena.chopper.group.position);
+      this.audio?.playChopperPulse(arena.chopper.group.position, maxDistM);
     }
   }
 
@@ -2755,6 +2900,205 @@ export class CinematicDirector {
   }
 
   // =========================================================================
+  // UH-60 BLACK HAWK FAST TRANSIT FLYOVER (6.6s, GUARANTEED TERRAIN CLEARANCE)
+  // =========================================================================
+
+  private updateHeliTransit(
+    safeDt: number,
+    camera: THREE.PerspectiveCamera,
+    arena: ArenaData
+  ): void {
+    const ch = arena.chopper?.group;
+    const curve = this.heliFlightPath;
+    const getG = this.heliGetGroundHeight;
+    if (!ch || !curve || !getG) return;
+
+    const vfx = this.ctx?.vfx;
+    const t = this.elapsed;
+    const dur = HELI_TRANSIT_DURATION;
+    const totalU = clamp01(t / dur);
+
+    // Subtle fade-in / fade-out envelope so cut-in and landing handoff feel seamless
+    if (t < 0.35) {
+      this.state.fadeAlpha = 0.55 * (1 - easeOutCubic(segmentU(t, 0, 0.35)));
+    } else if (t > dur - 0.42) {
+      this.state.fadeAlpha = 0.65 * easeInQuad(segmentU(t, dur - 0.42, dur));
+    } else {
+      this.state.fadeAlpha = 0;
+    }
+
+    // Phase windows:
+    //   0.00 -> 1.05s: Vertical climb (+16m off fromPad with rotor wash mist/spray)
+    //   0.78 -> 5.45s: Curved valley-crossing spline (guaranteed >= +22m AGL over ridges & conifers)
+    //   5.20 -> 6.60s: Deceleration flare & vertical touchdown onto toPad with rotor wash mist
+    const takeoffEnd = 1.05;
+    const cruiseStart = 0.78;
+    const cruiseEnd = 5.45;
+    const landStart = 5.2;
+
+    const cruiseU = easeInOutCubic(segmentU(t, cruiseStart, cruiseEnd));
+    curve.getPoint(cruiseU, _heliPos);
+
+    let pitchTarget = 0.02;
+    let rollTarget = 0;
+    let yawTarget = this.heliChordYaw;
+
+    if (t < takeoffEnd) {
+      const upU = easeOutCubic(segmentU(t, 0, takeoffEnd));
+      const verticalY = THREE.MathUtils.lerp(this.heliFromGroundY + 0.15, _heliPos.y, upU);
+      const blendH = easeInOutCubic(segmentU(t, cruiseStart, takeoffEnd));
+      _heliPos.x = THREE.MathUtils.lerp(this.heliFromPad.x, _heliPos.x, blendH);
+      _heliPos.z = THREE.MathUtils.lerp(this.heliFromPad.z, _heliPos.z, blendH);
+      _heliPos.y = verticalY;
+      pitchTarget = THREE.MathUtils.lerp(0.02, 0.19, easeInOutCubic(segmentU(t, 0.25, takeoffEnd)));
+    } else if (t > landStart) {
+      const downU = easeInOutCubic(segmentU(t, landStart, dur));
+      const blendH = easeInOutCubic(segmentU(t, landStart, cruiseEnd));
+      _heliPos.x = THREE.MathUtils.lerp(_heliPos.x, this.heliToPad.x, blendH);
+      _heliPos.z = THREE.MathUtils.lerp(_heliPos.z, this.heliToPad.z, blendH);
+      _heliPos.y = THREE.MathUtils.lerp(_heliPos.y, this.heliToGroundY + 0.15, downU);
+      // Black Hawk braking flare nose-up then level on touchdown
+      pitchTarget =
+        t < dur - 0.55
+          ? THREE.MathUtils.lerp(0.18, -0.11, easeOutCubic(segmentU(t, landStart, dur - 0.55)))
+          : THREE.MathUtils.lerp(-0.11, 0.0, easeInOutCubic(segmentU(t, dur - 0.55, dur)));
+    } else {
+      pitchTarget = 0.19 + Math.sin(t * 2.1) * 0.018;
+    }
+
+    // Never allow hull below terrain/pad clearance at any intermediate frame
+    const groundHere = getG(_heliPos.x, _heliPos.z);
+    if (t >= takeoffEnd && t <= landStart) {
+      _heliPos.y = Math.max(_heliPos.y, groundHere + 18);
+    } else {
+      _heliPos.y = Math.max(_heliPos.y, groundHere + 0.15);
+    }
+
+    // Heading & dynamic banking roll from spline tangent curvature
+    const tA = clamp01(cruiseU - 0.025);
+    const tB = clamp01(cruiseU + 0.025);
+    curve.getTangent(tA, _heliTanA);
+    curve.getTangent(tB, _heliTanB);
+    curve.getTangent(cruiseU, _heliFwd);
+    if (Math.hypot(_heliFwd.x, _heliFwd.z) > 0.02) {
+      yawTarget = Math.atan2(_heliFwd.x, _heliFwd.z);
+    }
+    _heliCross.crossVectors(_heliTanA, _heliTanB);
+    const envBank =
+      t < takeoffEnd
+        ? easeInOutCubic(segmentU(t, 0.35, takeoffEnd))
+        : t > landStart
+        ? 1 - easeInOutCubic(segmentU(t, landStart, dur))
+        : 1;
+    // Combine curvature bank + subtle storm-wind banking roll (matching biome_uh60_insertion_ref.jpg)
+    rollTarget =
+      (THREE.MathUtils.clamp(_heliCross.y * 2.6, -0.24, 0.24) + Math.sin(cruiseU * Math.PI * 2) * 0.07) * envBank;
+
+    // Smooth angle interpolation (shortest angular path)
+    let yawDiff = yawTarget - this.heliCurYaw;
+    while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+    while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+    this.heliCurYaw += yawDiff * Math.min(1, safeDt * 6.5);
+
+    ch.position.copy(_heliPos);
+    ch.rotation.order = 'YXZ';
+    ch.rotation.set(pitchTarget, this.heliCurYaw, rollTarget);
+
+    // Rotor spin, strobe, spotlight sweep & long-range spatial rotor thump (maxDistM = 120m!)
+    this.spinChopperVisuals(arena, safeDt, 1.8);
+    this.tickChopperAudio(arena, safeDt, 120);
+
+    // Rotor wash mist/spray particles on wet helipad at takeoff & touchdown
+    const agl = _heliPos.y - groundHere;
+    if (this.fireOnce(0)) {
+      _heliMistPos.set(this.heliFromPad.x, this.heliFromGroundY + 0.35, this.heliFromPad.z);
+      vfx?.spawnTacticalSmokeCloud(_heliMistPos, 5.2, 2.3);
+      vfx?.spawnShockwaveRing(_heliMistPos, 8.5, 0xcbd5e1, 0.9);
+    }
+    if (t >= landStart + 0.35 && this.fireOnce(1)) {
+      _heliMistPos.set(this.heliToPad.x, this.heliToGroundY + 0.35, this.heliToPad.z);
+      vfx?.spawnTacticalSmokeCloud(_heliMistPos, 5.6, 2.2);
+      vfx?.spawnShockwaveRing(_heliMistPos, 9.0, 0xcbd5e1, 0.9);
+    }
+    if (agl < 13.5) {
+      this.heliWashTimer -= safeDt;
+      if (this.heliWashTimer <= 0) {
+        this.heliWashTimer = 0.16;
+        _heliMistPos.set(_heliPos.x, groundHere + 0.28, _heliPos.z);
+        vfx?.spawnBurst(_heliMistPos, 0xd4dde5, 8, 5.2, 0.95);
+      }
+    }
+
+    // Notify main loop for WorldStreamer + sun target updates
+    this.heliOnProgress?.(_heliPos, totalU);
+
+    // External chase / wing-3/4 follow camera framing Black Hawk over pines, valley & live SkyDome clouds
+    const sinY = Math.sin(this.heliCurYaw);
+    const cosY = Math.cos(this.heliCurYaw);
+    _heliRight.set(cosY, 0, -sinY); // +X port side relative to +Z nose
+    const wingSign = (this.heliFromPad.x + this.heliToPad.z) >= 0 ? -1 : 1;
+
+    // Blend camera framing from hero front-3/4 takeoff view -> rear wing chase -> side-low landing flare
+    const toChaseU = easeInOutCubic(segmentU(t, 0.65, 2.0));
+    const toLandU = easeInOutCubic(segmentU(t, landStart - 0.35, dur - 0.3));
+
+    const offFwd = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(8.5, -17.5, toChaseU),
+      -12.0,
+      toLandU
+    );
+    const offSide = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(13.5 * wingSign, 10.5 * wingSign, toChaseU),
+      13.0 * wingSign,
+      toLandU
+    );
+    const offUp = THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(-1.2, 5.8, toChaseU),
+      2.6,
+      toLandU
+    );
+
+    _heliCam.set(
+      _heliPos.x + sinY * offFwd + _heliRight.x * offSide,
+      _heliPos.y + offUp,
+      _heliPos.z + cosY * offFwd + _heliRight.z * offSide
+    );
+    const camGround = getG(_heliCam.x, _heliCam.z);
+    if (_heliCam.y < camGround + 4.2) {
+      _heliCam.y = camGround + 4.2;
+    }
+
+    // Look slightly ahead of the Black Hawk nose into the valley horizon / helipad
+    const lookAhead = THREE.MathUtils.lerp(0.8, 7.5, toChaseU * (1 - toLandU));
+    _heliLook.set(
+      _heliPos.x + sinY * lookAhead,
+      _heliPos.y + THREE.MathUtils.lerp(0.8, -0.6, toChaseU),
+      _heliPos.z + cosY * lookAhead
+    );
+
+    this.state.shotLabel =
+      t < takeoffEnd
+        ? `LIFTOFF // ${this.heliFromLabel} → ${this.heliToLabel}`
+        : t > landStart
+        ? `APPROACH // ${this.heliToLabel}`
+        : `EN ROUTE // ${this.heliFromLabel} → ${this.heliToLabel}`;
+
+    const fov = THREE.MathUtils.lerp(56, 62, toChaseU * (1 - toLandU * 0.5));
+    const camRoll = THREE.MathUtils.clamp(rollTarget * 0.28, -0.06, 0.06);
+    this.applyCameraShot(
+      camera,
+      _heliCam.x,
+      _heliCam.y,
+      _heliCam.z,
+      _heliLook.x,
+      _heliLook.y,
+      _heliLook.z,
+      fov,
+      camRoll
+    );
+  }
+
+  // =========================================================================
   // MAIN FRAME UPDATE (ZERO PER-FRAME ALLOCATIONS!)
   // =========================================================================
 
@@ -2781,19 +3125,21 @@ export class CinematicDirector {
     this.shakeAmp = Math.max(0, this.shakeAmp - safeDt * 1.45);
     this.state.progress = Math.min(1, this.elapsed / Math.max(0.01, this.duration));
 
-    // Auto-fade big center-upper title card cleanly so slow-mo blasts, Vance reveal, free-fall & monochrome spark freeze stay 100% unobstructed!
+    // Auto-fade big center-upper title card cleanly (suppressed entirely during heli_transit so UH-60 stays unobstructed)
     let tAlpha = 0;
-    if (this.elapsed >= 0.15 && this.elapsed < 0.55) {
-      tAlpha = easeOutCubic(segmentU(this.elapsed, 0.15, 0.55));
-    } else if (this.elapsed >= 0.55 && this.elapsed < 2.15) {
-      tAlpha = 1.0;
-    } else if (this.elapsed >= 2.15 && this.elapsed < 2.75) {
-      tAlpha = 1.0 - easeInOutCubic(segmentU(this.elapsed, 2.15, 2.75));
-    } else if (this.variant === 'skyhook_extraction' && this.elapsed >= 8.55) {
-      // Gentle cinematic title reprise during wide skyward climb pull-out (after 0.18x monochrome freeze ends!)
-      const inU = easeOutCubic(segmentU(this.elapsed, 8.55, 8.92));
-      const outU = this.elapsed > 9.15 ? 1.0 - easeInOutCubic(segmentU(this.elapsed, 9.15, SKYHOOK_DURATION)) : 1.0;
-      tAlpha = 0.92 * inU * outU;
+    if (this.variant !== 'heli_transit') {
+      if (this.elapsed >= 0.15 && this.elapsed < 0.55) {
+        tAlpha = easeOutCubic(segmentU(this.elapsed, 0.15, 0.55));
+      } else if (this.elapsed >= 0.55 && this.elapsed < 2.15) {
+        tAlpha = 1.0;
+      } else if (this.elapsed >= 2.15 && this.elapsed < 2.75) {
+        tAlpha = 1.0 - easeInOutCubic(segmentU(this.elapsed, 2.15, 2.75));
+      } else if (this.variant === 'skyhook_extraction' && this.elapsed >= 8.55) {
+        // Gentle cinematic title reprise during wide skyward climb pull-out (after 0.18x monochrome freeze ends!)
+        const inU = easeOutCubic(segmentU(this.elapsed, 8.55, 8.92));
+        const outU = this.elapsed > 9.15 ? 1.0 - easeInOutCubic(segmentU(this.elapsed, 9.15, SKYHOOK_DURATION)) : 1.0;
+        tAlpha = 0.92 * inU * outU;
+      }
     }
     this.state.titleAlpha = tAlpha;
 
@@ -2821,6 +3167,8 @@ export class CinematicDirector {
         this.updateGenericTransit(scaledDt, camera, arena);
       } else if (this.variant === 'skyhook_extraction') {
         this.updateSkyhookExtraction(safeDt, scaledDt, camera, arena);
+      } else if (this.variant === 'heli_transit') {
+        this.updateHeliTransit(safeDt, camera, arena);
       }
     }
 

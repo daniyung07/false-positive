@@ -25,7 +25,17 @@ export type PoseLabPoseId =
   | 'heal'
   | 'melee';
 
-export type PoseLabAngleId = 'front' | 'three_quarter' | 'side_r' | 'side_l' | 'back' | 'feet' | 'hands';
+export type PoseLabAngleId =
+  | 'front'
+  | 'three_quarter'
+  | 'side_r'
+  | 'side_l'
+  | 'back'
+  | 'feet'
+  | 'hands'
+  | 'face'
+  | 'chest'
+  | 'gear';
 
 interface PoseDef {
   id: PoseLabPoseId;
@@ -73,7 +83,10 @@ const ANGLE_PRESETS: Record<PoseLabAngleId, { yaw: number; pitch: number; dist: 
   side_l: { yaw: -Math.PI * 0.5, pitch: 0.04, dist: 3.9, targetY: 0.7 },
   back: { yaw: Math.PI, pitch: 0.06, dist: 4.2, targetY: 0.74 },
   feet: { yaw: 0.52, pitch: 0.06, dist: 2.05, targetY: 0.22 },
-  hands: { yaw: 0.72, pitch: 0.12, dist: 1.72, targetY: 1.18 }
+  hands: { yaw: 0.72, pitch: 0.12, dist: 1.72, targetY: 1.18 },
+  face: { yaw: 0.22, pitch: 0.04, dist: 1.0, targetY: 1.56 },
+  chest: { yaw: 0.28, pitch: 0.06, dist: 1.52, targetY: 1.24 },
+  gear: { yaw: 2.68, pitch: 0.08, dist: 1.82, targetY: 1.18 }
 };
 
 export interface PoseLabCallbacks {
@@ -82,7 +95,7 @@ export interface PoseLabCallbacks {
 }
 
 /**
- * Interactive full-screen 3D Pose & Animation Lab reusing the live WebGL renderer,
+ * Interactive full-screen 3D Pose & Animation Lab reusing the live WebGL/WebGPU renderer,
  * hero GLB, LayeredAnimController, and applyTacticalAimPose() pipeline so every
  * angle, foot contact, knee bend, elbow, and finger grip matches real gameplay 1:1.
  */
@@ -100,9 +113,14 @@ export class PoseLab {
   private targetY = ANGLE_PRESETS.front.targetY;
   private targetZ = 0;
   private phaseSec = 0;
+  private progressOverride: number | null = null;
   private lastPose: PoseLabPoseId = 'idle';
   private lastVaultP = 1;
   private lastRigged: RiggedActorInstance | null = null;
+  private injectorWorldModel: THREE.Group | null = null;
+  private ownsInjectorModel = false;
+  private readonly healHiddenWeapons: THREE.Object3D[] = [];
+  private readonly _macroTmp = new THREE.Vector3();
 
   private readonly overlayEl: HTMLElement | null;
   private readonly stageEl: HTMLElement | null;
@@ -152,6 +170,28 @@ export class PoseLab {
       btn.addEventListener('click', () => this.setAngle(id));
     });
 
+    // Dynamically append FACE / CHEST / GEAR macro buttons into existing angle row (avoids touching index.html!)
+    const firstAngleBtn = this.angleBtns.get('hands') ?? this.angleBtns.values().next().value;
+    const angleRow = firstAngleBtn?.parentElement;
+    if (firstAngleBtn && angleRow) {
+      const extraAngles: ReadonlyArray<readonly [PoseLabAngleId, string]> = [
+        ['face', 'FACE'],
+        ['chest', 'CHEST'],
+        ['gear', 'GEAR']
+      ];
+      for (const [aid, label] of extraAngles) {
+        if (this.angleBtns.has(aid)) continue;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = firstAngleBtn.className.replace(/\bactive\b/g, '').trim();
+        b.dataset.plAngle = aid;
+        b.textContent = label;
+        b.addEventListener('click', () => this.setAngle(aid));
+        angleRow.appendChild(b);
+        this.angleBtns.set(aid, b);
+      }
+    }
+
     this.overlayEl?.querySelectorAll<HTMLButtonElement>('[data-pl-speed]').forEach((btn) => {
       const sp = Number(btn.dataset.plSpeed);
       this.speedBtns.set(sp, btn);
@@ -198,7 +238,7 @@ export class PoseLab {
         'wheel',
         (e: WheelEvent) => {
           e.preventDefault();
-          this.orbitDist = THREE.MathUtils.clamp(this.orbitDist + e.deltaY * 0.0025, 1.05, 5.2);
+          this.orbitDist = THREE.MathUtils.clamp(this.orbitDist + e.deltaY * 0.0025, 0.65, 5.2);
         },
         { passive: false }
       );
@@ -284,6 +324,10 @@ export class PoseLab {
     this.syncHighlights();
   }
 
+  public setProgressOverride(p: number | null): void {
+    this.progressOverride = p === null ? null : THREE.MathUtils.clamp(p, 0, 1);
+  }
+
   public syncHero(id: SurvivorId): void {
     this.currentHero = id;
     this.syncHighlights();
@@ -296,6 +340,46 @@ export class PoseLab {
     this.speedBtns.forEach((b, k) => b.classList.toggle('active', Math.abs(k - this.timeScale) < 0.01));
   }
 
+  public updateShowcaseCamera(
+    rigged: RiggedActorInstance | null,
+    origin: THREE.Vector3,
+    cam: THREE.PerspectiveCamera
+  ): void {
+    if (Math.abs(cam.fov - 38) > 0.01) {
+      cam.fov = 38;
+      cam.updateProjectionMatrix();
+    }
+    let tx = origin.x;
+    let ty = origin.y + this.targetY;
+    let tz = origin.z + this.targetZ;
+
+    if (rigged && (this.currentAngle === 'face' || this.currentAngle === 'chest' || this.currentAngle === 'gear')) {
+      rigged.root.updateMatrixWorld(true);
+      const anchorBone = this.currentAngle === 'face' ? rigged.headBone : rigged.spine2Bone;
+      if (anchorBone) {
+        anchorBone.getWorldPosition(this._macroTmp);
+        tx = this._macroTmp.x;
+        ty = this._macroTmp.y + (this.currentAngle === 'face' ? 0.08 : 0.04);
+        tz = this._macroTmp.z;
+      } else {
+        const sc = rigged.baseScale || 1.0;
+        ty = origin.y + ANGLE_PRESETS[this.currentAngle].targetY * sc;
+      }
+    }
+
+    const effDist =
+      rigged && rigged.baseScale > 1.08 && (this.currentAngle === 'front' || this.currentAngle === 'three_quarter' || this.currentAngle === 'back')
+        ? this.orbitDist * Math.min(1.3, rigged.baseScale)
+        : this.orbitDist;
+    const cosP = Math.cos(this.orbitPitch);
+    const sinP = Math.sin(this.orbitPitch);
+    const cx = tx + Math.sin(this.orbitYaw) * cosP * effDist;
+    const cy = ty + sinP * effDist;
+    const cz = tz + Math.cos(this.orbitYaw) * cosP * effDist;
+    cam.position.set(cx, Math.max(origin.y + 0.14, cy), cz);
+    cam.lookAt(tx, ty, tz);
+  }
+
   public updatePoseAndCamera(
     dt: number,
     rigged: RiggedActorInstance | null,
@@ -304,11 +388,11 @@ export class PoseLab {
     assets: AssetLoader
   ): void {
     const def = POSE_MAP.get(this.currentPose) ?? POSE_DEFS[0];
-    if (this.playing && dt > 0) {
+    if (this.playing && dt > 0 && this.progressOverride === null) {
       this.phaseSec += dt * this.timeScale;
     }
-    const animDt = this.playing ? Math.max(0.0001, dt * this.timeScale) : 0;
-    const p = (this.phaseSec % def.loopSec) / def.loopSec;
+    const animDt = this.playing && this.progressOverride === null ? Math.max(0.0001, dt * this.timeScale) : 0;
+    const p = this.progressOverride !== null ? this.progressOverride : (this.phaseSec % def.loopSec) / def.loopSec;
 
     if (rigged) {
       rigged.root.visible = true;
@@ -319,6 +403,22 @@ export class PoseLab {
       assets.restorePreAimPose(rigged);
       const actorChanged = this.lastRigged !== rigged;
       const poseChanged = this.lastPose !== this.currentPose;
+      if (actorChanged) {
+        if (this.healHiddenWeapons.length > 0) {
+          for (let hi = 0; hi < this.healHiddenWeapons.length; hi++) {
+            this.healHiddenWeapons[hi].visible = true;
+          }
+          this.healHiddenWeapons.length = 0;
+        }
+        if (this.injectorWorldModel) {
+          if (this.ownsInjectorModel) {
+            this.injectorWorldModel.parent?.remove(this.injectorWorldModel);
+            assets.disposeObjectHierarchy(this.injectorWorldModel);
+          }
+          this.injectorWorldModel = null;
+          this.ownsInjectorModel = false;
+        }
+      }
       if (actorChanged || poseChanged) {
         rigged.layeredAnim?.revive();
       }
@@ -328,9 +428,51 @@ export class PoseLab {
       }
       this.lastPose = this.currentPose;
       this.lastVaultP = p;
-      if (def.reloading && animDt > 0 && p < 0.06) {
+      if (def.reloading && (actorChanged || poseChanged || (animDt > 0 && p < 0.06))) {
         rigged.layeredAnim?.triggerUpperOneShot('reload', 1.0);
       }
+
+      // Mount trauma auto-injector during Pose 11 HEAL (reuse PlayerController's instance to avoid duplicates!)
+      if (rigged.weaponSocket) {
+        if (this.currentPose === 'heal') {
+          if (!this.injectorWorldModel) {
+            const existingInj = rigged.weaponSocket.getObjectByName('weapon_trauma_injector') as THREE.Group | undefined;
+            if (existingInj) {
+              this.injectorWorldModel = existingInj;
+              this.ownsInjectorModel = false;
+            } else {
+              this.injectorWorldModel = assets.buildWeaponModel('trauma_injector');
+              this.ownsInjectorModel = true;
+            }
+          }
+          if (this.injectorWorldModel.parent !== rigged.weaponSocket) {
+            rigged.weaponSocket.add(this.injectorWorldModel);
+          }
+          const sc = rigged.weaponSocket.children;
+          for (let ci = 0; ci < sc.length; ci++) {
+            const ch = sc[ci];
+            if (ch !== this.injectorWorldModel && ch.visible) {
+              ch.visible = false;
+              this.healHiddenWeapons.push(ch);
+            }
+          }
+          this.injectorWorldModel.visible = true;
+          if (actorChanged || poseChanged) {
+            assets.syncWeaponSocket(rigged, 'trauma_injector');
+          }
+        } else {
+          if (this.injectorWorldModel) {
+            this.injectorWorldModel.visible = false;
+          }
+          if (this.healHiddenWeapons.length > 0) {
+            for (let hi = 0; hi < this.healHiddenWeapons.length; hi++) {
+              this.healHiddenWeapons[hi].visible = true;
+            }
+            this.healHiddenWeapons.length = 0;
+          }
+        }
+      }
+
       rigged.layeredAnim?.update(
         animDt > 0 ? animDt : 0.016,
         def.speed,
@@ -359,6 +501,12 @@ export class PoseLab {
           }
         }
         if (!equippedWeaponName) equippedWeaponName = sockChildren[0].name;
+      }
+
+      // Restore proper weapon socket orientation on exit from heal pose
+      if (poseChanged && this.currentPose !== 'heal' && equippedWeaponName.startsWith('weapon_')) {
+        const wId = equippedWeaponName.slice('weapon_'.length) as Parameters<AssetLoader['syncWeaponSocket']>[1];
+        assets.syncWeaponSocket(rigged, wId);
       }
 
       // Reset reusable scratch pose struct (zero allocations!)
@@ -410,20 +558,6 @@ export class PoseLab {
       }
     }
 
-    // Orbit camera around hero on turntableOrigin
-    if (Math.abs(cam.fov - 38) > 0.01) {
-      cam.fov = 38;
-      cam.updateProjectionMatrix();
-    }
-    const cosP = Math.cos(this.orbitPitch);
-    const sinP = Math.sin(this.orbitPitch);
-    const tx = origin.x;
-    const ty = origin.y + this.targetY;
-    const tz = origin.z + this.targetZ;
-    const cx = tx + Math.sin(this.orbitYaw) * cosP * this.orbitDist;
-    const cy = ty + sinP * this.orbitDist;
-    const cz = tz + Math.cos(this.orbitYaw) * cosP * this.orbitDist;
-    cam.position.set(cx, Math.max(origin.y + 0.14, cy), cz);
-    cam.lookAt(tx, ty, tz);
+    this.updateShowcaseCamera(rigged, origin, cam);
   }
 }

@@ -5,6 +5,8 @@ description: Use when setting up Blender Film -> Transparent 2D-over-3D plate co
 
 # Film-Mode Matte Backdrops & Blender `Film → Transparent` Workflow
 
+> **Nano Banana First (Mandatory — User Rule 2026-12-22):** Before designing, modeling, re-texturing, lighting, scripting VFX/audio visuals, rigging, building UI screens, or expanding biomes/terrains, **ALWAYS call Nano Banana (`generate_image`) first** to produce a grounded visual reference image matching the target aesthetic. Use Nano Banana outputs strictly as (a) visual design/pose/layout references and (b) 2D film-matte backdrops for sky, flat facades, and far skylines — **NEVER** project 2D images onto curved 3D foreground meshes.
+
 > **Hard Boundary:** 2D Nano Banana matte imagery is strictly for **"film mode / filmography" backdrops** — **NEVER** snap or project 2D ortho sheets onto curved foreground 3D meshes (characters, heads/limbs, ambulances, Humvees, weapons, tactical gear), which causes wheel-arch, A-pillar, and ear/cheek seam tearing.
 > For multi-plane (`z-scene + z-mid + z-near`) 2.5D Start/Title screens & prompt patterns adapted from [`google-gemini/demolab`](https://github.com/google-gemini/demolab/tree/main/skills/nano-banana-parallax), read [`references/nano-banana-parallax-recipes.md`](./references/nano-banana-parallax-recipes.md).
 

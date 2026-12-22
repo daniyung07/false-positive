@@ -5,6 +5,8 @@ description: Afterlight and gemini-4-demo-vanilla-3D inspired offline multi-boun
 
 # Offline Baked Multi-Bounce GI Lightmaps (`+0` Runtime Draw Calls)
 
+> **Nano Banana First (Mandatory — User Rule 2026-12-22):** Before designing, modeling, re-texturing, lighting, scripting VFX/audio visuals, rigging, building UI screens, or expanding biomes/terrains, **ALWAYS call Nano Banana (`generate_image`) first** to produce a grounded visual reference image matching the target aesthetic. Use Nano Banana outputs strictly as (a) visual design/pose/layout references and (b) 2D film-matte backdrops for sky, flat facades, and far skylines — **NEVER** project 2D images onto curved 3D foreground meshes.
+
 > Mirrors the core architectural lesson from *GPT-6.3 Astra `Afterlight`* (`NL99FVm9n4Y`) and Google's `gemini-4-demo-vanilla-3D`: achieve rich indirect light bounce and deep crevice AO on mobile GPUs **with zero real-time GI overhead** by baking multi-bounce GI offline in Blender 5.3.1 Cycles onto UV2 (`uv1`) lightmap atlases, paired with shader-weathered materials and cheap volumetric shafts.
 
 ---
