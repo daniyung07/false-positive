@@ -1,0 +1,480 @@
+{
+  "poses": {
+    "T-Pose": {
+      "passed": true,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": -0.0,
+      "boot_r_z_min_m": 0.0,
+      "collar_poke_verts": 0,
+      "hips_z_m": 1.0306,
+      "crotch_min_z_m": 0.7721,
+      "crotch_dz_vs_rest_m": 0.0001,
+      "worst_rigid_drift_mm": 0.0008,
+      "rigid_drift_mm": {
+        "Helmet_Shell": 0.0001,
+        "Belt_Duty_Main": 0.0001,
+        "Holster_Kydex_Shell_R": 0.0006,
+        "Kneepad_Shell_L": 0.0008,
+        "Kneepad_Shell_R": 0.0007
+      },
+      "worst_p99_edge_stretch": 1.026,
+      "edge_stretch": {
+        "Marcus_HeadFaceNeck": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Shirt_Knit_Torso": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Shirt_Sleeve_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Shirt_Sleeve_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Bandage_Gauze_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Marcus_Glove_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Marcus_Glove_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Pants_MainShell": {
+          "max_ratio": 2.228,
+          "p99_ratio": 1.026,
+          "min_ratio": 0.646
+        },
+        "Kneepad_Gusset_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Kneepad_Gusset_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        }
+      },
+      "wrist_gap_mm": {
+        "glove_L": 5.29,
+        "glove_R": 5.29,
+        "forearm_L": 7.26,
+        "forearm_R": 7.26
+      },
+      "finger_curl_mm": {}
+    },
+    "Combat Idle": {
+      "passed": true,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": 0.02965,
+      "boot_r_z_min_m": -0.0,
+      "collar_poke_verts": 0,
+      "hips_z_m": 1.0936,
+      "crotch_min_z_m": 0.8364,
+      "crotch_dz_vs_rest_m": 0.0013,
+      "worst_rigid_drift_mm": 0.0034,
+      "rigid_drift_mm": {
+        "Helmet_Shell": 0.0008,
+        "Belt_Duty_Main": 0.0001,
+        "Holster_Kydex_Shell_R": 0.0013,
+        "Kneepad_Shell_L": 0.0013,
+        "Kneepad_Shell_R": 0.0034
+      },
+      "worst_p99_edge_stretch": 2.004,
+      "edge_stretch": {
+        "Marcus_HeadFaceNeck": {
+          "max_ratio": 2.538,
+          "p99_ratio": 1.173,
+          "min_ratio": 0.319
+        },
+        "Shirt_Knit_Torso": {
+          "max_ratio": 2.307,
+          "p99_ratio": 1.238,
+          "min_ratio": 0.309
+        },
+        "Shirt_Sleeve_L": {
+          "max_ratio": 2.996,
+          "p99_ratio": 1.727,
+          "min_ratio": 0.211
+        },
+        "Shirt_Sleeve_R": {
+          "max_ratio": 2.89,
+          "p99_ratio": 1.733,
+          "min_ratio": 0.106
+        },
+        "Bandage_Gauze_L": {
+          "max_ratio": 1.624,
+          "p99_ratio": 1.187,
+          "min_ratio": 0.742
+        },
+        "Marcus_Glove_L": {
+          "max_ratio": 2.193,
+          "p99_ratio": 1.502,
+          "min_ratio": 0.23
+        },
+        "Marcus_Glove_R": {
+          "max_ratio": 3.559,
+          "p99_ratio": 2.004,
+          "min_ratio": 0.071
+        },
+        "Pants_MainShell": {
+          "max_ratio": 5.627,
+          "p99_ratio": 1.205,
+          "min_ratio": 0.381
+        },
+        "Kneepad_Gusset_L": {
+          "max_ratio": 1.53,
+          "p99_ratio": 1.444,
+          "min_ratio": 0.641
+        },
+        "Kneepad_Gusset_R": {
+          "max_ratio": 1.444,
+          "p99_ratio": 1.368,
+          "min_ratio": 0.66
+        }
+      },
+      "wrist_gap_mm": {
+        "glove_L": 5.26,
+        "glove_R": 5.24,
+        "forearm_L": 7.26,
+        "forearm_R": 7.26
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 62.49,
+        "Left_Index": 40.68,
+        "Left_Middle": 61.11,
+        "Left_Ring": 71.71,
+        "Left_Pinky": 56.26,
+        "Right_Thumb": 109.42,
+        "Right_Index": 76.23,
+        "Right_Middle": 132.84,
+        "Right_Ring": 127.21,
+        "Right_Pinky": 84.92
+      }
+    },
+    "Deep Crouch": {
+      "passed": true,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": 0.00028,
+      "boot_r_z_min_m": -0.0,
+      "collar_poke_verts": 0,
+      "hips_z_m": 0.9372,
+      "crotch_min_z_m": 0.674,
+      "crotch_dz_vs_rest_m": -0.0046,
+      "worst_rigid_drift_mm": 0.0032,
+      "rigid_drift_mm": {
+        "Helmet_Shell": 0.0004,
+        "Belt_Duty_Main": 0.0002,
+        "Holster_Kydex_Shell_R": 0.0032,
+        "Kneepad_Shell_L": 0.0011,
+        "Kneepad_Shell_R": 0.0025
+      },
+      "worst_p99_edge_stretch": 2.049,
+      "edge_stretch": {
+        "Marcus_HeadFaceNeck": {
+          "max_ratio": 2.377,
+          "p99_ratio": 1.102,
+          "min_ratio": 0.318
+        },
+        "Shirt_Knit_Torso": {
+          "max_ratio": 2.155,
+          "p99_ratio": 1.272,
+          "min_ratio": 0.288
+        },
+        "Shirt_Sleeve_L": {
+          "max_ratio": 3.254,
+          "p99_ratio": 1.747,
+          "min_ratio": 0.118
+        },
+        "Shirt_Sleeve_R": {
+          "max_ratio": 3.176,
+          "p99_ratio": 1.78,
+          "min_ratio": 0.096
+        },
+        "Bandage_Gauze_L": {
+          "max_ratio": 1.722,
+          "p99_ratio": 1.244,
+          "min_ratio": 0.681
+        },
+        "Marcus_Glove_L": {
+          "max_ratio": 2.866,
+          "p99_ratio": 1.89,
+          "min_ratio": 0.144
+        },
+        "Marcus_Glove_R": {
+          "max_ratio": 3.559,
+          "p99_ratio": 2.049,
+          "min_ratio": 0.071
+        },
+        "Pants_MainShell": {
+          "max_ratio": 10.157,
+          "p99_ratio": 1.597,
+          "min_ratio": 0.341
+        },
+        "Kneepad_Gusset_L": {
+          "max_ratio": 1.936,
+          "p99_ratio": 1.797,
+          "min_ratio": 0.434
+        },
+        "Kneepad_Gusset_R": {
+          "max_ratio": 1.913,
+          "p99_ratio": 1.772,
+          "min_ratio": 0.363
+        }
+      },
+      "wrist_gap_mm": {
+        "glove_L": 5.25,
+        "glove_R": 5.24,
+        "forearm_L": 7.26,
+        "forearm_R": 7.26
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 88.59,
+        "Left_Index": 96.03,
+        "Left_Middle": 117.66,
+        "Left_Ring": 115.61,
+        "Left_Pinky": 79.25,
+        "Right_Thumb": 109.42,
+        "Right_Index": 76.23,
+        "Right_Middle": 132.84,
+        "Right_Ring": 127.21,
+        "Right_Pinky": 84.92
+      },
+      "stance_check": {
+        "left_hip_x_m": 0.1236,
+        "left_knee_x_m": 0.2363,
+        "left_foot_xy_m": [
+          0.2754,
+          -0.1074
+        ],
+        "left_toe_xy_m": [
+          0.3027,
+          -0.262
+        ],
+        "right_hip_x_m": -0.1083,
+        "right_knee_x_m": -0.2185,
+        "right_foot_xy_m": [
+          -0.1591,
+          0.267
+        ],
+        "right_toe_xy_m": [
+          -0.2423,
+          0.1339
+        ],
+        "spread_x_m": 0.4345,
+        "stagger_y_m": 0.3744,
+        "left_knee_minus_foot_x_m": -0.0391,
+        "right_knee_minus_foot_x_m": -0.0594,
+        "boot_outsole_heel_toe_z": {
+          "L": {
+            "toe_min_z_m": 0.00028,
+            "heel_min_z_m": 0.00028
+          },
+          "R": {
+            "toe_min_z_m": 0.0,
+            "heel_min_z_m": -0.0
+          }
+        },
+        "head_world_fwd": [
+          -0.0,
+          -0.999,
+          -0.0436
+        ]
+      }
+    },
+    "Stride": {
+      "passed": false,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": -0.0,
+      "boot_r_z_min_m": 0.34733,
+      "collar_poke_verts": 0,
+      "hips_z_m": 0.9802,
+      "crotch_min_z_m": 0.7344,
+      "crotch_dz_vs_rest_m": 0.0129,
+      "worst_rigid_drift_mm": 0.0044,
+      "rigid_drift_mm": {
+        "Helmet_Shell": 0.0004,
+        "Belt_Duty_Main": 0.0003,
+        "Holster_Kydex_Shell_R": 0.0044,
+        "Kneepad_Shell_L": 0.0019,
+        "Kneepad_Shell_R": 0.0024
+      },
+      "worst_p99_edge_stretch": 2.515,
+      "edge_stretch": {
+        "Marcus_HeadFaceNeck": {
+          "max_ratio": 2.914,
+          "p99_ratio": 1.213,
+          "min_ratio": 0.315
+        },
+        "Shirt_Knit_Torso": {
+          "max_ratio": 2.513,
+          "p99_ratio": 1.349,
+          "min_ratio": 0.447
+        },
+        "Shirt_Sleeve_L": {
+          "max_ratio": 4.692,
+          "p99_ratio": 2.515,
+          "min_ratio": 0.069
+        },
+        "Shirt_Sleeve_R": {
+          "max_ratio": 3.643,
+          "p99_ratio": 1.913,
+          "min_ratio": 0.049
+        },
+        "Bandage_Gauze_L": {
+          "max_ratio": 1.628,
+          "p99_ratio": 1.17,
+          "min_ratio": 0.719
+        },
+        "Marcus_Glove_L": {
+          "max_ratio": 2.164,
+          "p99_ratio": 1.484,
+          "min_ratio": 0.23
+        },
+        "Marcus_Glove_R": {
+          "max_ratio": 3.559,
+          "p99_ratio": 1.987,
+          "min_ratio": 0.071
+        },
+        "Pants_MainShell": {
+          "max_ratio": 14.497,
+          "p99_ratio": 1.6,
+          "min_ratio": 0.102
+        },
+        "Kneepad_Gusset_L": {
+          "max_ratio": 1.574,
+          "p99_ratio": 1.482,
+          "min_ratio": 0.615
+        },
+        "Kneepad_Gusset_R": {
+          "max_ratio": 2.033,
+          "p99_ratio": 1.878,
+          "min_ratio": 0.303
+        }
+      },
+      "wrist_gap_mm": {
+        "glove_L": 5.26,
+        "glove_R": 5.24,
+        "forearm_L": 7.26,
+        "forearm_R": 7.26
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 62.49,
+        "Left_Index": 40.68,
+        "Left_Middle": 61.11,
+        "Left_Ring": 71.71,
+        "Left_Pinky": 56.26,
+        "Right_Thumb": 109.42,
+        "Right_Index": 76.23,
+        "Right_Middle": 132.84,
+        "Right_Ring": 127.21,
+        "Right_Pinky": 84.92
+      }
+    },
+    "Rifle ADS": {
+      "passed": true,
+      "boot_z_min_m": 0.0,
+      "boot_l_z_min_m": 0.00889,
+      "boot_r_z_min_m": 0.0,
+      "collar_poke_verts": 0,
+      "hips_z_m": 1.0501,
+      "crotch_min_z_m": 0.794,
+      "crotch_dz_vs_rest_m": 0.0025,
+      "worst_rigid_drift_mm": 0.0037,
+      "rigid_drift_mm": {
+        "Helmet_Shell": 0.0004,
+        "Belt_Duty_Main": 0.0001,
+        "Holster_Kydex_Shell_R": 0.0021,
+        "Kneepad_Shell_L": 0.001,
+        "Kneepad_Shell_R": 0.0037
+      },
+      "worst_p99_edge_stretch": 2.018,
+      "edge_stretch": {
+        "Marcus_HeadFaceNeck": {
+          "max_ratio": 2.416,
+          "p99_ratio": 1.145,
+          "min_ratio": 0.435
+        },
+        "Shirt_Knit_Torso": {
+          "max_ratio": 2.112,
+          "p99_ratio": 1.374,
+          "min_ratio": 0.393
+        },
+        "Shirt_Sleeve_L": {
+          "max_ratio": 2.509,
+          "p99_ratio": 1.811,
+          "min_ratio": 0.054
+        },
+        "Shirt_Sleeve_R": {
+          "max_ratio": 3.124,
+          "p99_ratio": 1.765,
+          "min_ratio": 0.027
+        },
+        "Bandage_Gauze_L": {
+          "max_ratio": 1.82,
+          "p99_ratio": 1.283,
+          "min_ratio": 0.654
+        },
+        "Marcus_Glove_L": {
+          "max_ratio": 2.899,
+          "p99_ratio": 2.001,
+          "min_ratio": 0.144
+        },
+        "Marcus_Glove_R": {
+          "max_ratio": 3.559,
+          "p99_ratio": 2.018,
+          "min_ratio": 0.071
+        },
+        "Pants_MainShell": {
+          "max_ratio": 7.217,
+          "p99_ratio": 1.291,
+          "min_ratio": 0.217
+        },
+        "Kneepad_Gusset_L": {
+          "max_ratio": 1.573,
+          "p99_ratio": 1.482,
+          "min_ratio": 0.615
+        },
+        "Kneepad_Gusset_R": {
+          "max_ratio": 1.359,
+          "p99_ratio": 1.296,
+          "min_ratio": 0.721
+        }
+      },
+      "wrist_gap_mm": {
+        "glove_L": 5.25,
+        "glove_R": 5.25,
+        "forearm_L": 7.26,
+        "forearm_R": 7.26
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 88.59,
+        "Left_Index": 96.03,
+        "Left_Middle": 117.66,
+        "Left_Ring": 115.61,
+        "Left_Pinky": 79.25,
+        "Right_Thumb": 109.42,
+        "Right_Index": 76.23,
+        "Right_Middle": 132.84,
+        "Right_Ring": 127.21,
+        "Right_Pinky": 84.92
+      }
+    }
+  },
+  "all_passed": false
+}

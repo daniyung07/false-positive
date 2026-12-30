@@ -1,0 +1,608 @@
+{
+  "gates": {
+    "5_temporal_flicker": {
+      "pass": true,
+      "skipped": "no_video"
+    },
+    "6_upscale_roundtrip": {
+      "pass": true,
+      "skipped": "need_both_video_and_native_still"
+    },
+    "9_normal_hygiene": {
+      "pass": true,
+      "normals": [
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_bandage_bloodiedgauze_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            233.5
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_belt_cordurawebbing_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.6,
+            127.5,
+            250.5
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_black_rubber_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.6,
+            127.6,
+            254.9
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_lace_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            126.0,
+            127.5,
+            232.1
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_metal_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.6,
+            128.0,
+            255.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_midsole_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            225.2
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_nylon_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            128.4,
+            128.7,
+            246.5
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_rubber_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            225.2
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_stitch_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.6,
+            127.6,
+            255.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_suede_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            238.6
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_chincup_leather_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.6,
+            254.9
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_chinstrap_webbing_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            128.0,
+            128.0,
+            255.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_cufflining_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.1,
+            127.9,
+            244.9
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_knitcharcoal_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            128.4,
+            127.5,
+            241.2
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_ripstopblue_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.0,
+            128.0,
+            244.5
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_ripstopplain_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.0,
+            128.0,
+            244.5
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_ripstopseam_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.0,
+            128.0,
+            244.5
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_velcroloop_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            250.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_comtac_olive_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.6,
+            127.6,
+            255.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_cordura_navy_1000d_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            242.3
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_cordura_trim_navy_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            239.8
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_elastic_strap_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            128.0,
+            128.0,
+            255.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_foam_black_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.6,
+            127.5,
+            244.8
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_forearm_weatheredskin_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            253.7
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_knucklearmor_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            251.6
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_leather_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            245.1
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_palmgrip_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            227.9
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_shell_baked_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.7,
+            127.7,
+            248.1
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_tpr_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            250.5
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_goggle_frame_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.6,
+            127.6,
+            255.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_gunmetal_hardware_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.6,
+            128.0,
+            255.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_hardware_black_anodized_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            253.9
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_hardware_cobraanodized_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            254.6
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_hardware_polymerblack_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            247.3
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_helmet_slate_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.6,
+            254.9
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_helmet_velcroloop_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.6,
+            127.5,
+            253.7
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_holster_elasticstrap_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.7,
+            127.5,
+            245.7
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_holster_kydexblack_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            246.4
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_gusset_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            253.6
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_hardware_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            254.2
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_shell_baked_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.7,
+            127.7,
+            254.3
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_strap_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            253.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_mag_polymer_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            253.9
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_marcus_headskin_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.9,
+            127.9,
+            254.6
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_molle_webbing_navy_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            239.8
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_hardware_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            254.1
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_reinforced_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.3,
+            127.8,
+            241.9
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_ripstop_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.3,
+            127.8,
+            242.4
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_stitch_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            249.7
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_patch_fireteamzero_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.7,
+            127.7,
+            253.7
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_patch_id_olive_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.6,
+            252.4
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pouch_navycordura_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            242.2
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pouch_olivecordura_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            241.6
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_rail_polymer_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.6,
+            127.6,
+            255.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_vest_velcroloop_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            254.3
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_webbing_black_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            239.8
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_webbing_blacknylon_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.6,
+            127.5,
+            250.5
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_zipper_gunmetal_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.6,
+            128.0,
+            255.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_zipper_tape_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.6,
+            127.6,
+            255.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        }
+      ]
+    }
+  },
+  "all_passed": true
+}

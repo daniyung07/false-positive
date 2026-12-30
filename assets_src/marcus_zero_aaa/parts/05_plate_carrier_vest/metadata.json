@@ -1,0 +1,107 @@
+{
+  "asset": "Sgt. Marcus 'Zero' Cole \u2014 Plate Carrier Vest (PART_PLATE_CARRIER_VEST)",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/parts/05_plate_carrier_vest/plate_carrier_vest.blend",
+  "collection": "PART_PLATE_CARRIER_VEST",
+  "blender_version": "5.3.1",
+  "object_count": 114,
+  "total_verts": 23128,
+  "total_polys": 21032,
+  "bbox_min_m": [
+    -0.233,
+    -0.1951,
+    1.1318
+  ],
+  "bbox_max_m": [
+    0.2112,
+    0.2444,
+    1.638
+  ],
+  "clearances_to_base_body_mm": {
+    "front_plate_bag_min_mm": 7.13,
+    "rear_plate_bag_min_mm": 4.6,
+    "cummerbund_L_min_mm": 4.26,
+    "cummerbund_R_min_mm": 4.26,
+    "shoulder_pad_L_min_mm": 1.27,
+    "shoulder_pad_R_min_mm": 0.92,
+    "whip_antenna_left_min_mm": 8.72,
+    "coiled_cable_left_min_mm": 16.19
+  },
+  "side_loadout": {
+    "gp_pouch_right_center_m": [
+      -0.1932,
+      0.002,
+      1.218
+    ],
+    "radio_left_center_m": [
+      0.1863,
+      -0.044,
+      1.262
+    ],
+    "antenna_base_m": [
+      0.1823,
+      -0.025,
+      1.334
+    ],
+    "antenna_tip_m": [
+      0.16,
+      0.112,
+      1.635
+    ]
+  },
+  "rear_pack": {
+    "z_span_m": [
+      1.152,
+      1.466
+    ],
+    "width_m": 0.228,
+    "max_y_m": 0.2147,
+    "grab_handle_top_z_m": 1.5
+  },
+  "asymmetry_verified": {
+    "left_pos_x": [
+      "PTT square box + rubber button",
+      "headset wire lead",
+      "coiled comms cable",
+      "PRC-152 radio + pouch",
+      "whip antenna Z=1.635m"
+    ],
+    "right_neg_x": [
+      "olive embroidered ID patch",
+      "twin-bar black polymer clip",
+      "right mag pouch charcoal Velcro pad",
+      "compact zippered GP pouch"
+    ]
+  },
+  "materials": [
+    "Mat_Cordura_Navy_1000D",
+    "Mat_Cordura_Trim_Navy",
+    "Mat_Hardware_Black_Anodized",
+    "Mat_MOLLE_Webbing_Navy",
+    "Mat_Mag_Polymer",
+    "Mat_Patch_ID_Olive",
+    "Mat_Radio_PRC152",
+    "Mat_Rubber_Black",
+    "Mat_Stitch_Navy",
+    "Mat_Velcro_Loop",
+    "Mat_Webbing_Black"
+  ],
+  "textures": [
+    "cordura_1000d_albedo.png",
+    "cordura_1000d_normal.png",
+    "cordura_1000d_roughness.png",
+    "hardware_black_roughness.png",
+    "molle_webbing_albedo.png",
+    "molle_webbing_normal.png",
+    "patch_id_albedo.png",
+    "patch_id_normal.png",
+    "pmag_polymer_normal.png",
+    "pmag_polymer_roughness.png",
+    "velcro_loop_albedo.png",
+    "velcro_loop_normal.png"
+  ],
+  "hard_laws": {
+    "sheen_weight": 0.0,
+    "min_roughness_floor": 0.35,
+    "removed_4x_apis": false
+  }
+}

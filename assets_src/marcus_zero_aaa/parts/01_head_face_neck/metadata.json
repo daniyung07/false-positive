@@ -1,0 +1,234 @@
+{
+  "part": "01_head_face_neck",
+  "collection": "PART_HEAD_FACE_NECK",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/parts/01_head_face_neck/head_face_neck.blend",
+  "blender_version": "5.3.1",
+  "source_base_body": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/parts/00_base_body/base_body.blend",
+  "coordinate_frame": {
+    "forward": "-Y",
+    "back": "+Y",
+    "left": "+X",
+    "right": "-X",
+    "up": "+Z"
+  },
+  "head_bounds_m": {
+    "min": [
+      -0.11541,
+      -0.15959,
+      1.508
+    ],
+    "max": [
+      0.11831,
+      0.09668,
+      1.85064
+    ]
+  },
+  "landmarks_m": {
+    "crown": [
+      0.0,
+      -0.04128,
+      1.85064
+    ],
+    "glabella": [
+      0.0,
+      -0.13715,
+      1.75236
+    ],
+    "brow_L": [
+      0.02685,
+      -0.14094,
+      1.74956
+    ],
+    "eye_L": [
+      0.03125,
+      -0.11288,
+      1.73459
+    ],
+    "eye_R": [
+      -0.03125,
+      -0.11288,
+      1.73459
+    ],
+    "eye_cornea_front_y": -0.12632,
+    "nose_tip": [
+      0.0,
+      -0.15959,
+      1.68944
+    ],
+    "subnasale": [
+      0.0,
+      -0.14358,
+      1.66589
+    ],
+    "mouth_mid": [
+      0.0,
+      -0.13145,
+      1.64666
+    ],
+    "chin_front": [
+      0.0,
+      -0.13865,
+      1.62434
+    ],
+    "chin_bottom": [
+      0.0,
+      -0.10289,
+      1.60439
+    ],
+    "jaw_gonion_L": [
+      0.06659,
+      -0.05728,
+      1.64622
+    ],
+    "ear_L_min": [
+      0.07501,
+      -0.03929,
+      1.68389
+    ],
+    "ear_L_max": [
+      0.09159,
+      0.00127,
+      1.74631
+    ],
+    "back_skull_max_y": [
+      0.0,
+      0.07524,
+      1.74178
+    ]
+  },
+  "comtac_earcup_clearance_note": {
+    "ear_L_z_range_m": [
+      1.68389,
+      1.74631
+    ],
+    "ear_L_max_x_m": 0.09159,
+    "target_zone_z_m": [
+      1.67,
+      1.74
+    ]
+  },
+  "helmet_crown_clearance_m": {
+    "bare_skull_crown_z": 1.85,
+    "integrated_buzz_crown_z": 1.85064,
+    "target_helmet_crown_z": 1.89
+  },
+  "collar_boundary_caps": 1,
+  "meshes": {
+    "Marcus_HeadFaceNeck": {
+      "object": "Marcus_HeadFaceNeck",
+      "verts": 4554,
+      "polys": 4578,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 5
+    },
+    "Marcus_Eyes": {
+      "object": "Marcus_Eyes",
+      "verts": 1068,
+      "polys": 1100,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Marcus_Teeth": {
+      "object": "Marcus_Teeth",
+      "verts": 3902,
+      "polys": 4112,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Marcus_Tongue": {
+      "object": "Marcus_Tongue",
+      "verts": 226,
+      "polys": 224,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Marcus_Eyebrows": {
+      "object": "Marcus_Eyebrows",
+      "verts": 960,
+      "polys": 956,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Marcus_Eyelashes": {
+      "object": "Marcus_Eyelashes",
+      "verts": 84,
+      "polys": 80,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    }
+  },
+  "textures": {
+    "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/parts/01_head_face_neck/textures/head_albedo.png",
+    "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/parts/01_head_face_neck/textures/head_normal.png",
+    "roughness": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/parts/01_head_face_neck/textures/head_roughness.png",
+    "eye": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/parts/01_head_face_neck/textures/brown_eye_marcus.png",
+    "eyebrow": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/parts/01_head_face_neck/textures/eyebrow_marcus.png",
+    "eyelash": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/parts/01_head_face_neck/textures/eyelash_marcus.png",
+    "normal_mean_rgb": [
+      127.5,
+      127.5,
+      253.5
+    ],
+    "normal_std_rgb": [
+      13.57,
+      13.59,
+      2.21
+    ],
+    "normal_b_min": 218.4,
+    "roughness_min_max_mean": [
+      0.4111,
+      0.92,
+      0.7362
+    ],
+    "active_uv_pixels": 1270956,
+    "uv_fill_pct": 30.3
+  },
+  "roughness_audit": {
+    "Mat_Marcus_Eyebrows": {
+      "roughness": 0.58,
+      "coat_roughness": 0.28
+    },
+    "Mat_Marcus_EyeCornea": {
+      "roughness": 0.045,
+      "coat_roughness": 0.045
+    },
+    "Mat_Marcus_EyeIrisSclera": {
+      "roughness": 0.22,
+      "coat_roughness": 0.18
+    },
+    "Mat_Marcus_Eyelashes": {
+      "roughness": 0.54,
+      "coat_roughness": 0.28
+    },
+    "Mat_Marcus_HeadSkin": {
+      "roughness": "LINKED(0.4111..0.9200)",
+      "coat_roughness": 0.42
+    },
+    "Mat_Marcus_Teeth": {
+      "roughness": 0.28,
+      "coat_roughness": 0.085
+    },
+    "Mat_Marcus_Tongue": {
+      "roughness": 0.42,
+      "coat_roughness": 0.11
+    }
+  }
+}

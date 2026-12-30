@@ -1,0 +1,358 @@
+{
+  "part": "03_combat_shirt_arms",
+  "collection": "PART_COMBAT_SHIRT_ARMS",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/parts/03_combat_shirt_arms/combat_shirt_arms.blend",
+  "blender_version": "5.3.1",
+  "torso_z_span_m": [
+    0.985,
+    1.576
+  ],
+  "collar_z_span_m": {
+    "front_v_apex": 1.515,
+    "back_bot": 1.562,
+    "back_top": 1.613,
+    "side_top": 1.6
+  },
+  "sleeve_x_span_m": {
+    "left": [
+      0.095,
+      0.558
+    ],
+    "right": [
+      -0.558,
+      -0.095
+    ]
+  },
+  "cuff_roll_x_span_m": {
+    "left": [
+      0.552,
+      0.594
+    ],
+    "right": [
+      -0.594,
+      -0.552
+    ],
+    "width_cm": 4.2
+  },
+  "asymmetry": {
+    "left_pos_x": {
+      "fireteam_zero_patch": "Patch_FireteamZero_L",
+      "bloodied_gauze_bandage": "Bandage_Gauze_L",
+      "bandage_x_span_m": [
+        0.63,
+        0.746
+      ],
+      "bare_gap_cuff_to_bandage_cm": 3.6
+    },
+    "right_neg_x": {
+      "fireteam_zero_patch": null,
+      "bloodied_gauze_bandage": null,
+      "bare_forearm_only": true
+    }
+  },
+  "forearms": {
+    "L": {
+      "forearm_x_span_m": [
+        0.574,
+        0.752
+      ],
+      "exposed_skin_x_span_m": [
+        0.594,
+        0.63
+      ],
+      "bandage_x_span_m": [
+        0.63,
+        0.746
+      ],
+      "bandage_turns": 11.2,
+      "bare_gap_between_cuff_and_bandage_cm": 3.6
+    },
+    "R": {
+      "forearm_x_span_m": [
+        -0.574,
+        -0.752
+      ],
+      "exposed_skin_x_span_m": [
+        -0.594,
+        -0.746
+      ]
+    }
+  },
+  "totals": {
+    "objects": 27,
+    "verts": 26397,
+    "polys": 26704
+  },
+  "mesh_stats": {
+    "Shirt_Knit_Torso": {
+      "object": "Shirt_Knit_Torso",
+      "verts": 3170,
+      "polys": 3240,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Mandarin_Collar": {
+      "object": "Shirt_Mandarin_Collar",
+      "verts": 1589,
+      "polys": 1591,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Collar_ZipTape_R": {
+      "object": "Shirt_Collar_ZipTape_R",
+      "verts": 88,
+      "polys": 92,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Collar_ZipTape_L": {
+      "object": "Shirt_Collar_ZipTape_L",
+      "verts": 88,
+      "polys": 92,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_QuarterZip_Placket": {
+      "object": "Shirt_QuarterZip_Placket",
+      "verts": 64,
+      "polys": 68,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_QuarterZip_Track": {
+      "object": "Shirt_QuarterZip_Track",
+      "verts": 64,
+      "polys": 68,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Zipper_Pull": {
+      "object": "Shirt_Zipper_Pull",
+      "verts": 96,
+      "polys": 90,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Sleeve_L": {
+      "object": "Shirt_Sleeve_L",
+      "verts": 3970,
+      "polys": 4032,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Raglan_Seam_L": {
+      "object": "Shirt_Raglan_Seam_L",
+      "verts": 520,
+      "polys": 524,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Cuff_Roll_L": {
+      "object": "Shirt_Cuff_Roll_L",
+      "verts": 1600,
+      "polys": 1600,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Pocket_Bag_L": {
+      "object": "Shirt_Pocket_Bag_L",
+      "verts": 560,
+      "polys": 558,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Pocket_Flap_L": {
+      "object": "Shirt_Pocket_Flap_L",
+      "verts": 361,
+      "polys": 371,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Pocket_VelcroTop_L": {
+      "object": "Shirt_Pocket_VelcroTop_L",
+      "verts": 264,
+      "polys": 262,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Pocket_VelcroMain_L": {
+      "object": "Shirt_Pocket_VelcroMain_L",
+      "verts": 376,
+      "polys": 374,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Pocket_ZipPiping_L": {
+      "object": "Shirt_Pocket_ZipPiping_L",
+      "verts": 80,
+      "polys": 84,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Patch_FireteamZero_L": {
+      "object": "Patch_FireteamZero_L",
+      "verts": 544,
+      "polys": 542,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Forearm_Bare_L": {
+      "object": "Forearm_Bare_L",
+      "verts": 1202,
+      "polys": 1240,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Bandage_Gauze_L": {
+      "object": "Bandage_Gauze_L",
+      "verts": 2828,
+      "polys": 2831,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Sleeve_R": {
+      "object": "Shirt_Sleeve_R",
+      "verts": 3970,
+      "polys": 4032,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Raglan_Seam_R": {
+      "object": "Shirt_Raglan_Seam_R",
+      "verts": 520,
+      "polys": 524,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Cuff_Roll_R": {
+      "object": "Shirt_Cuff_Roll_R",
+      "verts": 1600,
+      "polys": 1600,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Pocket_Bag_R": {
+      "object": "Shirt_Pocket_Bag_R",
+      "verts": 560,
+      "polys": 558,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Pocket_Flap_R": {
+      "object": "Shirt_Pocket_Flap_R",
+      "verts": 361,
+      "polys": 371,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Pocket_VelcroTop_R": {
+      "object": "Shirt_Pocket_VelcroTop_R",
+      "verts": 264,
+      "polys": 262,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Pocket_VelcroMain_R": {
+      "object": "Shirt_Pocket_VelcroMain_R",
+      "verts": 376,
+      "polys": 374,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Shirt_Pocket_ZipPiping_R": {
+      "object": "Shirt_Pocket_ZipPiping_R",
+      "verts": 80,
+      "polys": 84,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    },
+    "Forearm_Bare_R": {
+      "object": "Forearm_Bare_R",
+      "verts": 1202,
+      "polys": 1240,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "ngons_gt4": 0
+    }
+  }
+}

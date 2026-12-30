@@ -39,5 +39,5 @@
 
 ## 4. Process, Blender 5.3.1 & Verification
 
-- [2026-12-17] **Rule (BLENDER 5.3.1 VM):** `/home/antigravity/tools/blender5/blender` w/ `nice -n 10`, **1 heavy proc max**; `AgX`/`None`, `transparent_max_bounces>=6`, `emission_sampling="NONE"`; chunk EEVEE `<=16f`, `os._exit(0)`, `m["_fp_*"]=True`, `orphans_purge`, `PIL` via `python3`, `view_file` every proof.
+- [2026-12-17] **Rule (BLENDER 5.3.1 VM):** `/home/antigravity/tools/blender5/blender` w/ `nice -n 10`, **1 heavy proc max**; `AgX`/`None`, `max_bounces>=8`, `transparent_max_bounces>=16` (layered brow/hair cards), `emission_sampling="NONE"`; chunk EEVEE `<=16f`, `os._exit(0)`, `m["_fp_*"]=True`, `orphans_purge`, `PIL` via `python3`, `view_file` every proof.
 - [2026-12-12] **Rule (DRIVE/COLAB):** Poll Drive via `check_drive_comments.py`; keep `scratch/colab/` CLI & `cycles.device="CPU"`.

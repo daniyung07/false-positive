@@ -1,0 +1,767 @@
+{
+  "part": "PART_HELMET_GOGGLES_COMMS",
+  "version": "4.0",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/parts/02_helmet_goggles_comms/helmet_goggles_comms.blend",
+  "blender_version": "5.3.1",
+  "coordinate_frame": {
+    "forward": "-Y",
+    "back": "+Y",
+    "left": "+X",
+    "right": "-X",
+    "up": "+Z"
+  },
+  "bounds_m": {
+    "min": [
+      -0.13843,
+      -0.18426,
+      1.60923
+    ],
+    "max": [
+      0.13842,
+      0.12195,
+      1.8914
+    ]
+  },
+  "helmet_outer_crown_z_m": 1.8914,
+  "boom_mic_side": "LEFT (+X) ONLY",
+  "boom_mic_min_clearance_to_face_m": 0.01311,
+  "object_count": 48,
+  "total_verts": 16982,
+  "total_polys": 16810,
+  "materials_used": [
+    "Mat_Black_Rubber",
+    "Mat_ChinCup_Leather",
+    "Mat_Chinstrap_Webbing",
+    "Mat_ComTac_Olive",
+    "Mat_Elastic_Strap",
+    "Mat_Foam_Black",
+    "Mat_Goggle_Frame",
+    "Mat_Goggle_Lens",
+    "Mat_Gunmetal_Hardware",
+    "Mat_Helmet_Slate",
+    "Mat_Rail_Polymer",
+    "Mat_Velcro_Loop"
+  ],
+  "objects": {
+    "Helmet_Shell": {
+      "object": "Helmet_Shell",
+      "verts": 2882,
+      "polys": 2952,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Helmet_Slate"
+      ]
+    },
+    "Helmet_Rim_Trim": {
+      "object": "Helmet_Rim_Trim",
+      "verts": 576,
+      "polys": 576,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Black_Rubber"
+      ]
+    },
+    "Helmet_Interior_Pads": {
+      "object": "Helmet_Interior_Pads",
+      "verts": 462,
+      "polys": 488,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Foam_Black"
+      ]
+    },
+    "Helmet_Velcro_Panels": {
+      "object": "Helmet_Velcro_Panels",
+      "verts": 874,
+      "polys": 868,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Velcro_Loop"
+      ]
+    },
+    "Helmet_ARC_Rails": {
+      "object": "Helmet_ARC_Rails",
+      "verts": 1608,
+      "polys": 1536,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Rail_Polymer"
+      ]
+    },
+    "Helmet_Hardware_Bolts": {
+      "object": "Helmet_Hardware_Bolts",
+      "verts": 144,
+      "polys": 88,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Gunmetal_Hardware"
+      ]
+    },
+    "Goggles_Frame": {
+      "object": "Goggles_Frame",
+      "verts": 896,
+      "polys": 896,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Goggle_Frame"
+      ]
+    },
+    "Goggles_StrapLugs": {
+      "object": "Goggles_StrapLugs",
+      "verts": 64,
+      "polys": 36,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Goggle_Frame"
+      ]
+    },
+    "Goggles_Vents": {
+      "object": "Goggles_Vents",
+      "verts": 120,
+      "polys": 130,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Goggle_Frame"
+      ]
+    },
+    "Goggles_Foam": {
+      "object": "Goggles_Foam",
+      "verts": 512,
+      "polys": 512,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Foam_Black"
+      ]
+    },
+    "Goggles_InnerRecess": {
+      "object": "Goggles_InnerRecess",
+      "verts": 1066,
+      "polys": 1064,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Foam_Black"
+      ]
+    },
+    "Goggles_Lens": {
+      "object": "Goggles_Lens",
+      "verts": 1666,
+      "polys": 1664,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Goggle_Lens"
+      ]
+    },
+    "Goggles_Strap": {
+      "object": "Goggles_Strap",
+      "verts": 776,
+      "polys": 770,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Elastic_Strap"
+      ]
+    },
+    "ComTac_Mount_L": {
+      "object": "ComTac_Mount_L",
+      "verts": 108,
+      "polys": 72,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Rail_Polymer"
+      ]
+    },
+    "ComTac_Screw_L": {
+      "object": "ComTac_Screw_L",
+      "verts": 36,
+      "polys": 22,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Gunmetal_Hardware"
+      ]
+    },
+    "ComTac_Earcup_L": {
+      "object": "ComTac_Earcup_L",
+      "verts": 162,
+      "polys": 192,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_ComTac_Olive"
+      ]
+    },
+    "ComTac_HousingDetails_L": {
+      "object": "ComTac_HousingDetails_L",
+      "verts": 96,
+      "polys": 100,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_ComTac_Olive"
+      ]
+    },
+    "ComTac_Btns_L": {
+      "object": "ComTac_Btns_L",
+      "verts": 64,
+      "polys": 60,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Black_Rubber"
+      ]
+    },
+    "ComTac_EarPad_L": {
+      "object": "ComTac_EarPad_L",
+      "verts": 336,
+      "polys": 336,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Black_Rubber"
+      ]
+    },
+    "ComTac_WireArms_L": {
+      "object": "ComTac_WireArms_L",
+      "verts": 500,
+      "polys": 484,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Gunmetal_Hardware"
+      ]
+    },
+    "ComTac_Clip_L_F": {
+      "object": "ComTac_Clip_L_F",
+      "verts": 32,
+      "polys": 30,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Rail_Polymer"
+      ]
+    },
+    "ComTac_Clip_L_B": {
+      "object": "ComTac_Clip_L_B",
+      "verts": 32,
+      "polys": 30,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Rail_Polymer"
+      ]
+    },
+    "ComTac_Stub_L": {
+      "object": "ComTac_Stub_L",
+      "verts": 20,
+      "polys": 12,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Rail_Polymer"
+      ]
+    },
+    "ComTac_Mount_R": {
+      "object": "ComTac_Mount_R",
+      "verts": 108,
+      "polys": 72,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Rail_Polymer"
+      ]
+    },
+    "ComTac_Screw_R": {
+      "object": "ComTac_Screw_R",
+      "verts": 36,
+      "polys": 22,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Gunmetal_Hardware"
+      ]
+    },
+    "ComTac_Earcup_R": {
+      "object": "ComTac_Earcup_R",
+      "verts": 162,
+      "polys": 192,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_ComTac_Olive"
+      ]
+    },
+    "ComTac_HousingDetails_R": {
+      "object": "ComTac_HousingDetails_R",
+      "verts": 96,
+      "polys": 100,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_ComTac_Olive"
+      ]
+    },
+    "ComTac_Btns_R": {
+      "object": "ComTac_Btns_R",
+      "verts": 64,
+      "polys": 60,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Black_Rubber"
+      ]
+    },
+    "ComTac_EarPad_R": {
+      "object": "ComTac_EarPad_R",
+      "verts": 336,
+      "polys": 336,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Black_Rubber"
+      ]
+    },
+    "ComTac_WireArms_R": {
+      "object": "ComTac_WireArms_R",
+      "verts": 500,
+      "polys": 484,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Gunmetal_Hardware"
+      ]
+    },
+    "ComTac_Clip_R_F": {
+      "object": "ComTac_Clip_R_F",
+      "verts": 32,
+      "polys": 30,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Rail_Polymer"
+      ]
+    },
+    "ComTac_Clip_R_B": {
+      "object": "ComTac_Clip_R_B",
+      "verts": 32,
+      "polys": 30,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Rail_Polymer"
+      ]
+    },
+    "ComTac_Stub_R": {
+      "object": "ComTac_Stub_R",
+      "verts": 20,
+      "polys": 12,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Rail_Polymer"
+      ]
+    },
+    "BoomMic_Pivot_L": {
+      "object": "BoomMic_Pivot_L",
+      "verts": 224,
+      "polys": 210,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Rail_Polymer"
+      ]
+    },
+    "BoomMic_Arm_L": {
+      "object": "BoomMic_Arm_L",
+      "verts": 300,
+      "polys": 290,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Black_Rubber"
+      ]
+    },
+    "BoomMic_Windscreen_L": {
+      "object": "BoomMic_Windscreen_L",
+      "verts": 178,
+      "polys": 192,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Foam_Black"
+      ]
+    },
+    "Nape_Cradle": {
+      "object": "Nape_Cradle",
+      "verts": 184,
+      "polys": 178,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Rail_Polymer"
+      ]
+    },
+    "Nape_Ratchet_Dial": {
+      "object": "Nape_Ratchet_Dial",
+      "verts": 114,
+      "polys": 130,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Rail_Polymer"
+      ]
+    },
+    "Chinstrap_Front_L": {
+      "object": "Chinstrap_Front_L",
+      "verts": 56,
+      "polys": 50,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Chinstrap_Webbing"
+      ]
+    },
+    "Chinstrap_Buckles": {
+      "object": "Chinstrap_Buckles",
+      "verts": 480,
+      "polys": 520,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Rail_Polymer"
+      ]
+    },
+    "Chinstrap_Rear_L": {
+      "object": "Chinstrap_Rear_L",
+      "verts": 136,
+      "polys": 130,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Chinstrap_Webbing"
+      ]
+    },
+    "Nape_InnerStrap_L": {
+      "object": "Nape_InnerStrap_L",
+      "verts": 24,
+      "polys": 18,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Chinstrap_Webbing"
+      ]
+    },
+    "Chinstrap_Front_R": {
+      "object": "Chinstrap_Front_R",
+      "verts": 56,
+      "polys": 50,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Chinstrap_Webbing"
+      ]
+    },
+    "Chinstrap_Rear_R": {
+      "object": "Chinstrap_Rear_R",
+      "verts": 136,
+      "polys": 130,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Chinstrap_Webbing"
+      ]
+    },
+    "Nape_InnerStrap_R": {
+      "object": "Nape_InnerStrap_R",
+      "verts": 24,
+      "polys": 18,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Chinstrap_Webbing"
+      ]
+    },
+    "Chinstrap_Lower_L": {
+      "object": "Chinstrap_Lower_L",
+      "verts": 80,
+      "polys": 74,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Chinstrap_Webbing"
+      ]
+    },
+    "Chinstrap_Lower_R": {
+      "object": "Chinstrap_Lower_R",
+      "verts": 80,
+      "polys": 74,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Chinstrap_Webbing"
+      ]
+    },
+    "Chinstrap_ChinCup": {
+      "object": "Chinstrap_ChinCup",
+      "verts": 492,
+      "polys": 490,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_ChinCup_Leather"
+      ]
+    }
+  }
+}

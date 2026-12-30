@@ -1,0 +1,1677 @@
+{
+  "01_head_face_neck": {
+    "Mat_Marcus_Eyebrows": {
+      "nodes": [
+        "TEX_IMAGE(eyebrow_marcus.png)"
+      ],
+      "inputs": {
+        "Base Color": "LINK:TEX_IMAGE:Color",
+        "Metallic": 0.0,
+        "Roughness": 0.58,
+        "IOR": 1.5,
+        "Alpha": "LINK:TEX_IMAGE:Alpha",
+        "Sheen Weight": 0.12,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.28,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Marcus_EyeIrisSclera": {
+      "nodes": [
+        "TEX_IMAGE(brown_eye_marcus.png)"
+      ],
+      "inputs": {
+        "Base Color": "LINK:TEX_IMAGE:Color",
+        "Metallic": 0.0,
+        "Roughness": 0.22,
+        "IOR": 1.4,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.18,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.05
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Marcus_Eyelashes": {
+      "nodes": [
+        "TEX_IMAGE(eyelash_marcus.png)"
+      ],
+      "inputs": {
+        "Base Color": "LINK:TEX_IMAGE:Color",
+        "Metallic": 0.0,
+        "Roughness": 0.54,
+        "IOR": 1.5,
+        "Alpha": "LINK:TEX_IMAGE:Alpha",
+        "Sheen Weight": 0.12,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.28,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Marcus_HeadSkin": {
+      "nodes": [
+        "TEX_IMAGE(head_albedo.png)",
+        "TEX_IMAGE(head_roughness.png)",
+        "TEX_IMAGE(head_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:TEX_IMAGE:Color",
+        "Metallic": 0.0,
+        "Roughness": "LINK:TEX_IMAGE:Color",
+        "IOR": 1.4,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.015,
+        "Coat Roughness": 0.42,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.12
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Marcus_Teeth": {
+      "nodes": [],
+      "inputs": {
+        "Base Color": [
+          0.76,
+          0.72,
+          0.62,
+          1.0
+        ],
+        "Metallic": 0.0,
+        "Roughness": 0.28,
+        "IOR": 1.54,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.35,
+        "Coat Roughness": 0.085,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.14
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Marcus_Tongue": {
+      "nodes": [],
+      "inputs": {
+        "Base Color": [
+          0.34,
+          0.11,
+          0.11,
+          1.0
+        ],
+        "Metallic": 0.0,
+        "Roughness": 0.42,
+        "IOR": 1.38,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.22,
+        "Coat Roughness": 0.11,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.25
+      },
+      "blend": "DITHERED"
+    }
+  },
+  "02_helmet_goggles_comms": {
+    "Mat_Black_Rubber": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_NOISE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.02,
+        "Coat Roughness": 0.32,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_ChinCup_Leather": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_NOISE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.05,
+        "Coat Roughness": 0.32,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Chinstrap_Webbing": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_WAVE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.06,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_ComTac_Olive": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_NOISE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.04,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.06,
+        "Coat Roughness": 0.32,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Elastic_Strap": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_WAVE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.06,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Foam_Black": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_VORONOI()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": 0.94,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Goggle_Frame": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_NOISE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.02,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.08,
+        "Coat Roughness": 0.32,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Goggle_Lens": {
+      "nodes": [],
+      "inputs": {
+        "Base Color": [
+          0.0232,
+          0.0307,
+          0.0395,
+          1.0
+        ],
+        "Metallic": 0.0,
+        "Roughness": 0.085,
+        "IOR": 1.49,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.48,
+        "Coat Roughness": 0.068,
+        "Transmission Weight": 0.64,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Gunmetal_Hardware": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_NOISE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.88,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Helmet_Slate": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_VORONOI()",
+        "TEX_NOISE()",
+        "TEX_NOISE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.06,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.06,
+        "Coat Roughness": 0.36,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Rail_Polymer": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_NOISE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.08,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.06,
+        "Coat Roughness": 0.32,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Velcro_Loop": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_VORONOI()",
+        "TEX_NOISE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": 0.96,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.04,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    }
+  },
+  "03_combat_shirt_arms": {
+    "Mat_Bandage_BloodiedGauze": {
+      "nodes": [
+        "TEX_IMAGE(gauze_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(gauze_roughness.png)",
+        "TEX_IMAGE(gauze_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.1,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_CombatShirt_CuffLining": {
+      "nodes": [
+        "TEX_IMAGE(cuff_lining_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(ripstop_roughness.png)",
+        "TEX_IMAGE(ripstop_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.16,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_CombatShirt_KnitCharcoal": {
+      "nodes": [
+        "TEX_IMAGE(knit_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(knit_roughness.png)",
+        "TEX_IMAGE(knit_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.14,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_CombatShirt_RipstopBlue": {
+      "nodes": [
+        "TEX_IMAGE(ripstop_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(ripstop_roughness.png)",
+        "TEX_IMAGE(ripstop_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.1,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_CombatShirt_RipstopSeam": {
+      "nodes": [
+        "TEX_IMAGE(ripstop_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(ripstop_roughness.png)",
+        "TEX_IMAGE(ripstop_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.08,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_CombatShirt_VelcroLoop": {
+      "nodes": [
+        "TEX_IMAGE(velcro_loop_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(velcro_loop_roughness.png)",
+        "TEX_IMAGE(velcro_loop_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.04,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Forearm_WeatheredSkin": {
+      "nodes": [
+        "TEX_IMAGE(forearm_skin_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(forearm_skin_roughness.png)",
+        "TEX_IMAGE(forearm_skin_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.02,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.26
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Patch_FireteamZero": {
+      "nodes": [
+        "TEX_IMAGE(patch_zero_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(patch_zero_roughness.png)",
+        "TEX_IMAGE(patch_zero_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.08,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Zipper_Gunmetal": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_NOISE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.82,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Zipper_Tape": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_NOISE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.02,
+        "Coat Roughness": 0.32,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    }
+  },
+  "04_hands_gloves": {
+    "Mat_Glove_InnerLining": {
+      "nodes": [],
+      "inputs": {
+        "Base Color": [
+          0.008,
+          0.009,
+          0.009,
+          1.0
+        ],
+        "Metallic": 0.0,
+        "Roughness": 0.9,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Glove_KnuckleArmor": {
+      "nodes": [
+        "TEX_IMAGE(glove_armor_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(glove_armor_roughness.png)",
+        "TEX_IMAGE(glove_armor_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.04,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.08,
+        "Coat Roughness": 0.42,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Glove_Leather": {
+      "nodes": [
+        "TEX_IMAGE(glove_leather_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(glove_leather_roughness.png)",
+        "TEX_IMAGE(glove_leather_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.01,
+        "Coat Weight": 0.03,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Glove_PalmGrip": {
+      "nodes": [
+        "TEX_IMAGE(glove_palm_grip_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(glove_palm_grip_roughness.png)",
+        "TEX_IMAGE(glove_palm_grip_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.01,
+        "Coat Weight": 0.02,
+        "Coat Roughness": 0.48,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Glove_Shell": {
+      "nodes": [
+        "TEX_IMAGE(glove_fabric_albedo.png)",
+        "TEX_IMAGE(glove_fabric_roughness.png)",
+        "TEX_IMAGE(glove_fabric_normal.png)",
+        "TEX_IMAGE(glove_leather_albedo.png)",
+        "TEX_IMAGE(glove_leather_roughness.png)",
+        "TEX_IMAGE(glove_leather_normal.png)",
+        "TEX_IMAGE(glove_palm_grip_albedo.png)",
+        "TEX_IMAGE(glove_palm_grip_roughness.png)",
+        "TEX_IMAGE(glove_palm_grip_normal.png)",
+        "ATTRIBUTE(glove_masks)",
+        "AMBIENT_OCCLUSION()",
+        "NORMAL_MAP()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.03,
+        "Coat Weight": 0.02,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Glove_Stitch": {
+      "nodes": [],
+      "inputs": {
+        "Base Color": [
+          0.032,
+          0.033,
+          0.031,
+          1.0
+        ],
+        "Metallic": 0.0,
+        "Roughness": 0.82,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Glove_TPR": {
+      "nodes": [
+        "TEX_IMAGE(glove_tpr_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(glove_tpr_roughness.png)",
+        "TEX_IMAGE(glove_tpr_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.03,
+        "Coat Roughness": 0.48,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Glove_VelcroLoop": {
+      "nodes": [],
+      "inputs": {
+        "Base Color": [
+          0.011,
+          0.012,
+          0.011,
+          1.0
+        ],
+        "Metallic": 0.0,
+        "Roughness": 0.94,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    }
+  },
+  "05_plate_carrier_vest": {
+    "Mat_Cordura_Navy_1000D": {
+      "nodes": [
+        "TEX_IMAGE(cordura_1000d_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(cordura_1000d_roughness.png)",
+        "TEX_IMAGE(cordura_1000d_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:TEX_IMAGE:Color",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Cordura_Trim_Navy": {
+      "nodes": [
+        "TEX_IMAGE(molle_webbing_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(molle_webbing_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": 0.78,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Hardware_Black_Anodized": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(hardware_black_roughness.png)",
+        "TEX_IMAGE(pmag_polymer_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.35,
+        "Roughness": "LINK:TEX_IMAGE:Color",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Mag_Polymer": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(pmag_polymer_roughness.png)",
+        "TEX_IMAGE(pmag_polymer_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.06,
+        "Roughness": "LINK:TEX_IMAGE:Color",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_MOLLE_Webbing_Navy": {
+      "nodes": [
+        "TEX_IMAGE(molle_webbing_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(molle_webbing_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": 0.76,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Patch_ID_Olive": {
+      "nodes": [
+        "TEX_IMAGE(patch_id_albedo.png)",
+        "TEX_IMAGE(patch_id_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:TEX_IMAGE:Color",
+        "Metallic": 0.0,
+        "Roughness": 0.84,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Radio_PRC152": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(hardware_black_roughness.png)"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.28,
+        "Roughness": "LINK:TEX_IMAGE:Color",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Rubber_Black": {
+      "nodes": [],
+      "inputs": {
+        "Base Color": [
+          0.02,
+          0.021,
+          0.023,
+          1.0
+        ],
+        "Metallic": 0.0,
+        "Roughness": 0.52,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Stitch_Navy": {
+      "nodes": [],
+      "inputs": {
+        "Base Color": [
+          0.048,
+          0.058,
+          0.082,
+          1.0
+        ],
+        "Metallic": 0.0,
+        "Roughness": 0.84,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Velcro_Loop": {
+      "nodes": [
+        "TEX_IMAGE(velcro_loop_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(velcro_loop_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": 0.88,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Webbing_Black": {
+      "nodes": [
+        "TEX_IMAGE(molle_webbing_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": [
+          0.022,
+          0.024,
+          0.028,
+          1.0
+        ],
+        "Metallic": 0.0,
+        "Roughness": 0.74,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    }
+  },
+  "06_belt_holster_pouches": {
+    "Mat_Belt_CorduraWebbing": {
+      "nodes": [
+        "TEX_IMAGE(cordura_belt_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(cordura_belt_roughness.png)",
+        "TEX_IMAGE(cordura_belt_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.04,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Belt_StitchThread": {
+      "nodes": [],
+      "inputs": {
+        "Base Color": [
+          0.0395,
+          0.0467,
+          0.063,
+          1.0
+        ],
+        "Metallic": 0.0,
+        "Roughness": 0.82,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.32,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Hardware_CobraAnodized": {
+      "nodes": [
+        "TEX_IMAGE(anodized_black_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(anodized_black_roughness.png)",
+        "TEX_IMAGE(anodized_black_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.76,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.08,
+        "Coat Roughness": 0.25,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Hardware_PolymerBlack": {
+      "nodes": [
+        "TEX_IMAGE(hardware_polymer_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(hardware_polymer_roughness.png)",
+        "TEX_IMAGE(hardware_polymer_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.05,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.06,
+        "Coat Roughness": 0.34,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Holster_ElasticStrap": {
+      "nodes": [
+        "TEX_IMAGE(elastic_strap_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(elastic_strap_roughness.png)",
+        "TEX_IMAGE(elastic_strap_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.05,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Holster_KydexBlack": {
+      "nodes": [
+        "TEX_IMAGE(kydex_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(kydex_roughness.png)",
+        "TEX_IMAGE(kydex_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.04,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.11,
+        "Coat Roughness": 0.28,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Pouch_NavyCordura": {
+      "nodes": [
+        "TEX_IMAGE(navy_pouch_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(navy_pouch_roughness.png)",
+        "TEX_IMAGE(navy_pouch_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.05,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Pouch_OliveCordura": {
+      "nodes": [
+        "TEX_IMAGE(olive_pouch_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(olive_pouch_roughness.png)",
+        "TEX_IMAGE(olive_pouch_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.06,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Webbing_BlackNylon": {
+      "nodes": [
+        "TEX_IMAGE(cordura_belt_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(cordura_belt_roughness.png)",
+        "TEX_IMAGE(cordura_belt_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.04,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    }
+  },
+  "07_combat_pants_legs": {
+    "Mat_Pants_Hardware": {
+      "nodes": [
+        "TEX_IMAGE(pants_hardware_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(pants_hardware_roughness.png)",
+        "TEX_IMAGE(pants_hardware_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.78,
+        "Roughness": "LINK:CLAMP:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Pants_PocketCavity": {
+      "nodes": [],
+      "inputs": {
+        "Base Color": [
+          0.01,
+          0.013,
+          0.018,
+          1.0
+        ],
+        "Metallic": 0.0,
+        "Roughness": 0.94,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Pants_Reinforced": {
+      "nodes": [
+        "TEX_IMAGE(ripstop_reinforced_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(ripstop_reinforced_roughness.png)",
+        "TEX_IMAGE(ripstop_reinforced_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:HUE_SAT:Color",
+        "Metallic": 0.0,
+        "Roughness": "LINK:CLAMP:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Pants_Ripstop": {
+      "nodes": [
+        "TEX_IMAGE(ripstop_pants_albedo.png)",
+        "ATTRIBUTE(pants_wear)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(ripstop_pants_roughness.png)",
+        "TEX_IMAGE(ripstop_pants_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:HUE_SAT:Color",
+        "Metallic": 0.0,
+        "Roughness": "LINK:CLAMP:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Pants_Stitch": {
+      "nodes": [
+        "TEX_IMAGE(stitch_thread_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(stitch_thread_roughness.png)",
+        "TEX_IMAGE(stitch_thread_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:HUE_SAT:Color",
+        "Metallic": 0.0,
+        "Roughness": "LINK:CLAMP:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    }
+  },
+  "08_kneepads_straps": {
+    "Mat_Knee_Gusset": {
+      "nodes": [
+        "TEX_IMAGE(kneepad_gusset_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(kneepad_gusset_roughness.png)",
+        "TEX_IMAGE(kneepad_gusset_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:CLAMP:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Knee_Hardware": {
+      "nodes": [
+        "TEX_IMAGE(kneepad_hardware_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(kneepad_hardware_roughness.png)",
+        "TEX_IMAGE(kneepad_hardware_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.06,
+        "Roughness": "LINK:CLAMP:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.06,
+        "Coat Roughness": 0.36,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Knee_Piping": {
+      "nodes": [],
+      "inputs": {
+        "Base Color": [
+          0.015,
+          0.019,
+          0.024,
+          1.0
+        ],
+        "Metallic": 0.0,
+        "Roughness": 0.78,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.38,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Knee_Shell": {
+      "nodes": [
+        "TEX_IMAGE(kneepad_shell_albedo.png)",
+        "ATTRIBUTE(wear_mask)",
+        "TEX_NOISE()",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(kneepad_shell_roughness.png)",
+        "TEX_IMAGE(kneepad_shell_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.04,
+        "Roughness": "LINK:CLAMP:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.05,
+        "Coat Roughness": 0.4,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Knee_Stitch": {
+      "nodes": [],
+      "inputs": {
+        "Base Color": [
+          0.068,
+          0.075,
+          0.084,
+          1.0
+        ],
+        "Metallic": 0.0,
+        "Roughness": 0.8,
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.38,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Knee_Strap": {
+      "nodes": [
+        "TEX_IMAGE(kneepad_strap_albedo.png)",
+        "AMBIENT_OCCLUSION()",
+        "TEX_IMAGE(kneepad_strap_roughness.png)",
+        "TEX_IMAGE(kneepad_strap_normal.png)",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:CLAMP:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    }
+  },
+  "09_combat_boots": {
+    "Mat_Boot_Lace": {
+      "nodes": [
+        "TEX_IMAGE(boot_lace_albedo.png)",
+        "TEX_IMAGE(boot_lace_roughness.png)",
+        "TEX_IMAGE(boot_lace_normal.png)",
+        "TEX_NOISE()",
+        "AMBIENT_OCCLUSION()",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MATH:Value",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Boot_Metal": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_NOISE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.9,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Boot_Midsole": {
+      "nodes": [
+        "TEX_IMAGE(boot_rubber_albedo.png)",
+        "TEX_IMAGE(boot_rubber_roughness.png)",
+        "TEX_IMAGE(boot_rubber_normal.png)",
+        "TEX_NOISE()",
+        "AMBIENT_OCCLUSION()",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MATH:Value",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Boot_Nylon": {
+      "nodes": [
+        "TEX_IMAGE(boot_nylon_albedo.png)",
+        "TEX_IMAGE(boot_nylon_roughness.png)",
+        "TEX_IMAGE(boot_nylon_normal.png)",
+        "TEX_NOISE()",
+        "AMBIENT_OCCLUSION()",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MATH:Value",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Boot_Rubber": {
+      "nodes": [
+        "TEX_IMAGE(boot_rubber_albedo.png)",
+        "TEX_IMAGE(boot_rubber_roughness.png)",
+        "TEX_IMAGE(boot_rubber_normal.png)",
+        "TEX_NOISE()",
+        "AMBIENT_OCCLUSION()",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MATH:Value",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Boot_Stitch": {
+      "nodes": [
+        "AMBIENT_OCCLUSION()",
+        "TEX_NOISE()",
+        "TEX_NOISE()",
+        "BUMP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MAP_RANGE:Result",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:BUMP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.32,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    },
+    "Mat_Boot_Suede": {
+      "nodes": [
+        "TEX_IMAGE(boot_suede_albedo.png)",
+        "TEX_IMAGE(boot_suede_roughness.png)",
+        "TEX_IMAGE(boot_suede_normal.png)",
+        "TEX_NOISE()",
+        "AMBIENT_OCCLUSION()",
+        "NORMAL_MAP()"
+      ],
+      "inputs": {
+        "Base Color": "LINK:MIX:Result",
+        "Metallic": 0.0,
+        "Roughness": "LINK:MATH:Value",
+        "IOR": 1.5,
+        "Alpha": 1.0,
+        "Normal": "LINK:NORMAL_MAP:Normal",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.03,
+        "Transmission Weight": 0.0,
+        "Subsurface Weight": 0.0
+      },
+      "blend": "DITHERED"
+    }
+  }
+}

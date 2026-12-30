@@ -19,3 +19,19 @@ android/app/src/main/assets/www/
 # Private local RSI harness & receipts (Option A: stays strictly local)
 .agents/rsi/
 scripts/rsi/
+
+# Modular 3D authoring caches/binaries (backed up to Google Drive)
+assets_src/**/*.blend
+assets_src/**/*.blend1
+assets_src/**/dist/
+assets_src/**/tools/node_modules/
+assets_src/**/previews/
+assets_src/**/textures/
+assets_src/**/renders/
+assets_src/**/refs/
+assets_src/**/__pycache__/
+assets_src/**/_self_qa*.json
+assets_src/**/_qa_*.json
+assets_src/**/_tex_*.json
+assets_src/**/self_qa*.json
+assets_src/**/textures_qa.json

@@ -1,0 +1,216 @@
+{
+  "part": "08_kneepads_straps",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/parts/08_kneepads_straps/kneepads_straps.blend",
+  "collection": "PART_KNEEPADS_STRAPS",
+  "blender_version": "5.3.1",
+  "knee_z_m": 0.5358,
+  "pants_metadata_status": "conformed_against_57_meshes_in_combat_pants_legs.blend",
+  "bounds_min_m": [
+    -0.2311,
+    -0.0693,
+    0.44418
+  ],
+  "bounds_max_m": [
+    0.23111,
+    0.12599,
+    0.63559
+  ],
+  "left": {
+    "side": "LEFT (+X)",
+    "patella_base_m": [
+      0.15957,
+      -0.03142,
+      0.5378
+    ],
+    "shell_apex_m": [
+      0.15957,
+      -0.05439,
+      0.5378
+    ],
+    "upper_strap_z_band_m": [
+      0.583,
+      0.607
+    ],
+    "lower_strap_z_band_m": [
+      0.494,
+      0.518
+    ],
+    "clearances_vs_base_body": {
+      "gusset": {
+        "min_mm": 7.72,
+        "mean_mm": 10.63,
+        "max_mm": 15.3
+      },
+      "shell": {
+        "min_mm": 7.65,
+        "mean_mm": 12.79,
+        "max_mm": 21.3
+      },
+      "strap_upper": {
+        "min_mm": 6.94,
+        "mean_mm": 14.63,
+        "max_mm": 20.39
+      },
+      "strap_lower": {
+        "min_mm": 6.72,
+        "mean_mm": 14.36,
+        "max_mm": 20.58
+      }
+    },
+    "clearances_vs_pants": {
+      "gusset": {
+        "min_mm": 0.35,
+        "mean_mm": 3.31,
+        "max_mm": 8.8
+      },
+      "shell": {
+        "min_mm": 1.57,
+        "mean_mm": 6.1,
+        "max_mm": 17.09
+      },
+      "strap_upper": {
+        "min_mm": -1.91,
+        "mean_mm": 4.08,
+        "max_mm": 11.43
+      },
+      "strap_lower": {
+        "min_mm": -0.76,
+        "mean_mm": 3.84,
+        "max_mm": 8.86
+      }
+    },
+    "objects": [
+      "Kneepad_Gusset_L",
+      "Kneepad_GussetPiping_L",
+      "Kneepad_GussetStitches_Outer_L",
+      "Kneepad_Shell_L",
+      "Kneepad_ShellCollar_L",
+      "Kneepad_GussetStitches_Collar_L",
+      "Kneepad_StrapUpper_L",
+      "Kneepad_StrapLower_L",
+      "Kneepad_Keeper_Upper_Lat_L_Loop",
+      "Kneepad_Keeper_Upper_Lat_L_Tab",
+      "Kneepad_Keeper_Upper_Lat_L_BarTack",
+      "Kneepad_Keeper_Upper_Med_L_Loop",
+      "Kneepad_Keeper_Upper_Med_L_Tab",
+      "Kneepad_Keeper_Upper_Med_L_BarTack",
+      "Kneepad_Keeper_Lower_Lat_L_Loop",
+      "Kneepad_Keeper_Lower_Lat_L_Tab",
+      "Kneepad_Keeper_Lower_Lat_L_BarTack",
+      "Kneepad_Keeper_Lower_Med_L_Loop",
+      "Kneepad_Keeper_Lower_Med_L_Tab",
+      "Kneepad_Keeper_Lower_Med_L_BarTack"
+    ]
+  },
+  "right": {
+    "side": "RIGHT (-X)",
+    "patella_base_m": [
+      -0.15942,
+      -0.03151,
+      0.5378
+    ],
+    "shell_apex_m": [
+      -0.15942,
+      -0.05449,
+      0.5378
+    ],
+    "upper_strap_z_band_m": [
+      0.583,
+      0.607
+    ],
+    "lower_strap_z_band_m": [
+      0.494,
+      0.518
+    ],
+    "clearances_vs_base_body": {
+      "gusset": {
+        "min_mm": 6.61,
+        "mean_mm": 10.71,
+        "max_mm": 15.28
+      },
+      "shell": {
+        "min_mm": 7.53,
+        "mean_mm": 12.77,
+        "max_mm": 21.25
+      },
+      "strap_upper": {
+        "min_mm": 7.08,
+        "mean_mm": 14.61,
+        "max_mm": 20.3
+      },
+      "strap_lower": {
+        "min_mm": 7.03,
+        "mean_mm": 14.42,
+        "max_mm": 20.68
+      }
+    },
+    "clearances_vs_pants": {
+      "gusset": {
+        "min_mm": 0.45,
+        "mean_mm": 3.35,
+        "max_mm": 8.82
+      },
+      "shell": {
+        "min_mm": 1.55,
+        "mean_mm": 6.12,
+        "max_mm": 17.18
+      },
+      "strap_upper": {
+        "min_mm": -2.09,
+        "mean_mm": 3.96,
+        "max_mm": 11.51
+      },
+      "strap_lower": {
+        "min_mm": -0.58,
+        "mean_mm": 3.86,
+        "max_mm": 8.9
+      }
+    },
+    "objects": [
+      "Kneepad_Gusset_R",
+      "Kneepad_GussetPiping_R",
+      "Kneepad_GussetStitches_Outer_R",
+      "Kneepad_Shell_R",
+      "Kneepad_ShellCollar_R",
+      "Kneepad_GussetStitches_Collar_R",
+      "Kneepad_StrapUpper_R",
+      "Kneepad_StrapLower_R",
+      "Kneepad_Keeper_Upper_Lat_R_Loop",
+      "Kneepad_Keeper_Upper_Lat_R_Tab",
+      "Kneepad_Keeper_Upper_Lat_R_BarTack",
+      "Kneepad_Keeper_Upper_Med_R_Loop",
+      "Kneepad_Keeper_Upper_Med_R_Tab",
+      "Kneepad_Keeper_Upper_Med_R_BarTack",
+      "Kneepad_Keeper_Lower_Lat_R_Loop",
+      "Kneepad_Keeper_Lower_Lat_R_Tab",
+      "Kneepad_Keeper_Lower_Lat_R_BarTack",
+      "Kneepad_Keeper_Lower_Med_R_Loop",
+      "Kneepad_Keeper_Lower_Med_R_Tab",
+      "Kneepad_Keeper_Lower_Med_R_BarTack"
+    ]
+  },
+  "summary": {
+    "object_count": 40,
+    "total_verts": 14208,
+    "total_polys": 13398,
+    "all_qa_passed": true
+  },
+  "textures": [
+    "kneepad_gusset_albedo.png",
+    "kneepad_gusset_normal.png",
+    "kneepad_gusset_roughness.png",
+    "kneepad_hardware_albedo.png",
+    "kneepad_hardware_normal.png",
+    "kneepad_hardware_roughness.png",
+    "kneepad_shell_albedo.png",
+    "kneepad_shell_normal.png",
+    "kneepad_shell_roughness.png",
+    "kneepad_strap_albedo.png",
+    "kneepad_strap_normal.png",
+    "kneepad_strap_roughness.png"
+  ],
+  "swatch_refs": {
+    "knee_shell_charcoal": "#2D3131",
+    "knee_gusset_black": "#232A31"
+  }
+}

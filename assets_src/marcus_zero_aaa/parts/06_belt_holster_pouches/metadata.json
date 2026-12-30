@@ -1,0 +1,335 @@
+{
+  "part": "06_belt_holster_pouches",
+  "collection": "PART_BELT_HOLSTER_POUCHES",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/parts/06_belt_holster_pouches/belt_holster_pouches.blend",
+  "blender_version": "5.3.1",
+  "coordinate_frame": {
+    "forward": "-Y",
+    "back": "+Y",
+    "left": "+X",
+    "right": "-X",
+    "up": "+Z"
+  },
+  "duty_belt": {
+    "z_span_m": [
+      1.015,
+      1.063
+    ],
+    "height_m": 0.04800000000000004,
+    "thickness_m": 0.007,
+    "body_clearance_m": 0.0135,
+    "waist_center_xy_m": [
+      0.0,
+      -0.001
+    ],
+    "front_outer_y_dist_m": 0.1372,
+    "left_outer_x_dist_m": 0.1913,
+    "polar_radii_15deg": [
+      {
+        "deg": 0,
+        "body_r_m": 0.1708,
+        "belt_inner_r_m": 0.1843,
+        "belt_outer_r_m": 0.1913
+      },
+      {
+        "deg": 15,
+        "body_r_m": 0.1617,
+        "belt_inner_r_m": 0.1752,
+        "belt_outer_r_m": 0.1822
+      },
+      {
+        "deg": 30,
+        "body_r_m": 0.1554,
+        "belt_inner_r_m": 0.1689,
+        "belt_outer_r_m": 0.1759
+      },
+      {
+        "deg": 45,
+        "body_r_m": 0.1467,
+        "belt_inner_r_m": 0.1602,
+        "belt_outer_r_m": 0.1672
+      },
+      {
+        "deg": 60,
+        "body_r_m": 0.1331,
+        "belt_inner_r_m": 0.1466,
+        "belt_outer_r_m": 0.1536
+      },
+      {
+        "deg": 75,
+        "body_r_m": 0.1186,
+        "belt_inner_r_m": 0.1321,
+        "belt_outer_r_m": 0.1391
+      },
+      {
+        "deg": 90,
+        "body_r_m": 0.1075,
+        "belt_inner_r_m": 0.121,
+        "belt_outer_r_m": 0.128
+      },
+      {
+        "deg": 105,
+        "body_r_m": 0.1186,
+        "belt_inner_r_m": 0.1321,
+        "belt_outer_r_m": 0.1391
+      },
+      {
+        "deg": 120,
+        "body_r_m": 0.1331,
+        "belt_inner_r_m": 0.1466,
+        "belt_outer_r_m": 0.1536
+      },
+      {
+        "deg": 135,
+        "body_r_m": 0.1467,
+        "belt_inner_r_m": 0.1602,
+        "belt_outer_r_m": 0.1672
+      },
+      {
+        "deg": 150,
+        "body_r_m": 0.1554,
+        "belt_inner_r_m": 0.1689,
+        "belt_outer_r_m": 0.1759
+      },
+      {
+        "deg": 165,
+        "body_r_m": 0.1617,
+        "belt_inner_r_m": 0.1752,
+        "belt_outer_r_m": 0.1822
+      },
+      {
+        "deg": 180,
+        "body_r_m": 0.1708,
+        "belt_inner_r_m": 0.1843,
+        "belt_outer_r_m": 0.1913
+      },
+      {
+        "deg": 195,
+        "body_r_m": 0.1725,
+        "belt_inner_r_m": 0.186,
+        "belt_outer_r_m": 0.193
+      },
+      {
+        "deg": 210,
+        "body_r_m": 0.1616,
+        "belt_inner_r_m": 0.1751,
+        "belt_outer_r_m": 0.1821
+      },
+      {
+        "deg": 225,
+        "body_r_m": 0.141,
+        "belt_inner_r_m": 0.1545,
+        "belt_outer_r_m": 0.1615
+      },
+      {
+        "deg": 240,
+        "body_r_m": 0.1277,
+        "belt_inner_r_m": 0.1412,
+        "belt_outer_r_m": 0.1482
+      },
+      {
+        "deg": 255,
+        "body_r_m": 0.1203,
+        "belt_inner_r_m": 0.1338,
+        "belt_outer_r_m": 0.1408
+      },
+      {
+        "deg": 270,
+        "body_r_m": 0.1167,
+        "belt_inner_r_m": 0.1302,
+        "belt_outer_r_m": 0.1372
+      },
+      {
+        "deg": 285,
+        "body_r_m": 0.1203,
+        "belt_inner_r_m": 0.1338,
+        "belt_outer_r_m": 0.1408
+      },
+      {
+        "deg": 300,
+        "body_r_m": 0.1277,
+        "belt_inner_r_m": 0.1412,
+        "belt_outer_r_m": 0.1482
+      },
+      {
+        "deg": 315,
+        "body_r_m": 0.141,
+        "belt_inner_r_m": 0.1545,
+        "belt_outer_r_m": 0.1615
+      },
+      {
+        "deg": 330,
+        "body_r_m": 0.1616,
+        "belt_inner_r_m": 0.1751,
+        "belt_outer_r_m": 0.1821
+      },
+      {
+        "deg": 345,
+        "body_r_m": 0.1725,
+        "belt_inner_r_m": 0.186,
+        "belt_outer_r_m": 0.193
+      }
+    ]
+  },
+  "cobra_buckle": {
+    "center_m": [
+      0.0,
+      -0.1349,
+      1.039
+    ],
+    "width_m": 0.072,
+    "height_m": 0.076
+  },
+  "asymmetry": {
+    "left_olive_3cell_pouch": {
+      "side": "LEFT (+X)",
+      "z_span": [
+        0.96,
+        1.072
+      ],
+      "cells": [
+        {
+          "theta_deg": -18.2,
+          "z_span": [
+            0.96,
+            1.072
+          ]
+        },
+        {
+          "theta_deg": 0.0,
+          "z_span": [
+            0.96,
+            1.072
+          ]
+        },
+        {
+          "theta_deg": 18.7,
+          "z_span": [
+            0.96,
+            1.072
+          ]
+        }
+      ]
+    },
+    "right_navy_rear_pouch": {
+      "side": "RIGHT REAR-HIP (-X, +Y)",
+      "z_span": [
+        0.97,
+        1.068
+      ],
+      "info": {
+        "theta_deg": 145.0,
+        "z_span": [
+          0.97,
+          1.066
+        ]
+      }
+    },
+    "right_kydex_holster_rig": {
+      "side": "RIGHT (-X)",
+      "holster": {
+        "mouth_center_m": [
+          -0.2474,
+          -0.0029,
+          0.8439
+        ],
+        "hollow_empty": true
+      },
+      "straps": [
+        {
+          "name": "Upper",
+          "z_center_m": 0.818,
+          "z_span_m": [
+            0.8005,
+            0.8355
+          ],
+          "thigh_center_xy_m": [
+            -0.1155,
+            -0.0013
+          ],
+          "inner_radius_min_max_m": [
+            0.0994,
+            0.1101
+          ],
+          "outer_radius_min_max_m": [
+            0.104,
+            0.1147
+          ],
+          "body_clearance_mm": 13.8
+        },
+        {
+          "name": "Lower",
+          "z_center_m": 0.736,
+          "z_span_m": [
+            0.7185,
+            0.7535
+          ],
+          "thigh_center_xy_m": [
+            -0.124,
+            0.0027
+          ],
+          "inner_radius_min_max_m": [
+            0.0948,
+            0.1056
+          ],
+          "outer_radius_min_max_m": [
+            0.0994,
+            0.1102
+          ],
+          "body_clearance_mm": 13.8
+        }
+      ]
+    },
+    "left_thigh_straps_count": 0
+  },
+  "qa": {
+    "all_passed": true,
+    "object_count": 58,
+    "total_verts": 10268,
+    "total_polys": 9494,
+    "non_manifold_edges": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "ngons_gt_12": 0,
+    "unapplied_scale": 0,
+    "unused_material_slots": 0,
+    "roughness_violations": 0,
+    "left_thigh_stray_verts": 0,
+    "min_clearance_to_base_body_mm": 4.29,
+    "belt_min_clearance_mm": 10.79,
+    "strap_min_clearance_mm": 8.84,
+    "bbox_min_m": [
+      -0.278,
+      -0.1429,
+      0.675
+    ],
+    "bbox_max_m": [
+      0.2404,
+      0.1711,
+      1.0793
+    ]
+  },
+  "textures": [
+    "anodized_black_albedo.png",
+    "anodized_black_normal.png",
+    "anodized_black_roughness.png",
+    "cordura_belt_albedo.png",
+    "cordura_belt_normal.png",
+    "cordura_belt_roughness.png",
+    "elastic_strap_albedo.png",
+    "elastic_strap_normal.png",
+    "elastic_strap_roughness.png",
+    "hardware_polymer_albedo.png",
+    "hardware_polymer_normal.png",
+    "hardware_polymer_roughness.png",
+    "kydex_albedo.png",
+    "kydex_normal.png",
+    "kydex_roughness.png",
+    "navy_pouch_albedo.png",
+    "navy_pouch_normal.png",
+    "navy_pouch_roughness.png",
+    "olive_pouch_albedo.png",
+    "olive_pouch_normal.png",
+    "olive_pouch_roughness.png"
+  ]
+}
