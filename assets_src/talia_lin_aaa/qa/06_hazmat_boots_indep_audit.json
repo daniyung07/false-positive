@@ -1,0 +1,26 @@
+{
+  "collections": {
+    "PART_HAZMAT_BOOTS": [
+      "HazmatBoot_Outsole_L",
+      "HazmatBoot_FoxingRim_L",
+      "HazmatBoot_TyvekCover_L",
+      "HazmatBoot_ElasticBand_L",
+      "HazmatBoot_SeamTape_L",
+      "HazmatBoot_Outsole_R",
+      "HazmatBoot_FoxingRim_R",
+      "HazmatBoot_TyvekCover_R",
+      "HazmatBoot_ElasticBand_R",
+      "HazmatBoot_SeamTape_R"
+    ]
+  },
+  "mesh_count": 10,
+  "total_verts": 34080,
+  "total_polys": 34152,
+  "min_z": 0.0,
+  "max_z": 0.175,
+  "x_mid": 0.0,
+  "indep_sym_err_mm": 0.0,
+  "mat_count": 5,
+  "mat_issues": [],
+  "unpacked_images": []
+}

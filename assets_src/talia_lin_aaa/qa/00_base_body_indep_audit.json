@@ -1,0 +1,84 @@
+{
+  "collections": {
+    "BASE_BODY_MESH": [
+      "Talia_BaseBody",
+      "Talia_Eyes",
+      "Talia_Teeth",
+      "Talia_Tongue"
+    ],
+    "TALIA_RIG": [
+      "TALIA_RIG"
+    ]
+  },
+  "deform_count": 53,
+  "ctrl_count": 14,
+  "missing_vs_glb": [],
+  "extra_vs_glb": [],
+  "headtop_head": [
+    0.0,
+    -0.0243,
+    1.68
+  ],
+  "headtop_tail": [
+    0.0,
+    -0.0243,
+    1.755
+  ],
+  "body_min_z": 0.03,
+  "body_max_z": 1.68,
+  "body_x_mid": 0.0,
+  "indep_mirror_err_mm": 0.0,
+  "quad_counts": {
+    "Talia_BaseBody": {
+      "verts": 13380,
+      "polys": 13378,
+      "tris": 0,
+      "quads": 13378,
+      "ngons": 0
+    },
+    "Talia_Eyes": {
+      "verts": 1068,
+      "polys": 1100,
+      "tris": 80,
+      "quads": 1020,
+      "ngons": 0
+    },
+    "Talia_Teeth": {
+      "verts": 3902,
+      "polys": 4112,
+      "tris": 552,
+      "quads": 3560,
+      "ngons": 0
+    },
+    "Talia_Tongue": {
+      "verts": 226,
+      "polys": 224,
+      "tris": 0,
+      "quads": 224,
+      "ngons": 0
+    }
+  },
+  "dq_bad": [],
+  "world_bad_lr_count": 0,
+  "world_bad_lr_sample": [],
+  "th_bad": 0,
+  "outer_delt_sh_max": 0.07,
+  "medial_trap_arm_max": 0.1752,
+  "mat_count": 5,
+  "mat_issues": [],
+  "cornea_info": {
+    "name": "Mat_Talia_EyeCornea",
+    "bc": [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ],
+    "alpha": 0.03,
+    "rough": 0.045,
+    "coat": 1.0,
+    "coat_rough": 0.045,
+    "sheen": 0.0,
+    "surface_render_method": "BLENDED"
+  }
+}

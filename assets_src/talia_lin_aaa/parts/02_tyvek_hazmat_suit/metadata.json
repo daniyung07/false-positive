@@ -1,0 +1,2145 @@
+{
+  "part": "02_tyvek_hazmat_suit",
+  "collection": "PART_TYVEK_HAZMAT_SUIT",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/parts/02_tyvek_hazmat_suit/tyvek_hazmat_suit.blend",
+  "blender_version": "5.3.1",
+  "native_tiled_uv0": {
+    "tyvek_suit_tile_m": 0.36,
+    "tyvek_seam_tile_m": 0.24,
+    "duct_tape_tile_m": 0.12,
+    "grime_color_attribute": "suit_grime",
+    "grime_channels": {
+      "R": "earthy_mud_grime_#68645B",
+      "G": "fold_seam_elastic_ao",
+      "B": "papery_fold_crest_lift"
+    }
+  },
+  "suit_shoulder_outer_top_z": 1.40209,
+  "suit_shoulder_outer_top_profile": [
+    {
+      "x_m": 0.07,
+      "top_z_m": 1.42001,
+      "crest_y_m": 0.04
+    },
+    {
+      "x_m": 0.08667,
+      "top_z_m": 1.40861,
+      "crest_y_m": 0.05
+    },
+    {
+      "x_m": 0.10333,
+      "top_z_m": 1.40072,
+      "crest_y_m": 0.05
+    },
+    {
+      "x_m": 0.12,
+      "top_z_m": 1.39805,
+      "crest_y_m": 0.03
+    },
+    {
+      "x_m": 0.13667,
+      "top_z_m": 1.39853,
+      "crest_y_m": 0.03
+    },
+    {
+      "x_m": 0.15333,
+      "top_z_m": 1.39981,
+      "crest_y_m": 0.02
+    },
+    {
+      "x_m": 0.17,
+      "top_z_m": 1.40083,
+      "crest_y_m": 0.02
+    },
+    {
+      "x_m": 0.18667,
+      "top_z_m": 1.40169,
+      "crest_y_m": 0.02
+    },
+    {
+      "x_m": 0.20333,
+      "top_z_m": 1.40209,
+      "crest_y_m": 0.02
+    },
+    {
+      "x_m": 0.22,
+      "top_z_m": 1.40179,
+      "crest_y_m": 0.02
+    }
+  ],
+  "suit_torso_outer_slices": [
+    {
+      "z_m": 0.85,
+      "front_neg_y_m": -0.09995,
+      "back_pos_y_m": 0.13316,
+      "half_depth_y_m": 0.11655,
+      "center_y_m": 0.01661,
+      "left_pos_x_m": 0.18734,
+      "right_neg_x_m": -0.18734,
+      "half_width_x_m": 0.18734
+    },
+    {
+      "z_m": 0.875,
+      "front_neg_y_m": -0.10435,
+      "back_pos_y_m": 0.1326,
+      "half_depth_y_m": 0.11848,
+      "center_y_m": 0.01412,
+      "left_pos_x_m": 0.18141,
+      "right_neg_x_m": -0.18141,
+      "half_width_x_m": 0.18141
+    },
+    {
+      "z_m": 0.9,
+      "front_neg_y_m": -0.10726,
+      "back_pos_y_m": 0.12412,
+      "half_depth_y_m": 0.11569,
+      "center_y_m": 0.00843,
+      "left_pos_x_m": 0.1747,
+      "right_neg_x_m": -0.17467,
+      "half_width_x_m": 0.17469
+    },
+    {
+      "z_m": 0.925,
+      "front_neg_y_m": -0.11161,
+      "back_pos_y_m": 0.11189,
+      "half_depth_y_m": 0.11175,
+      "center_y_m": 0.00014,
+      "left_pos_x_m": 0.16997,
+      "right_neg_x_m": -0.16991,
+      "half_width_x_m": 0.16994
+    },
+    {
+      "z_m": 0.95,
+      "front_neg_y_m": -0.11735,
+      "back_pos_y_m": 0.10075,
+      "half_depth_y_m": 0.10905,
+      "center_y_m": -0.0083,
+      "left_pos_x_m": 0.16826,
+      "right_neg_x_m": -0.16826,
+      "half_width_x_m": 0.16826
+    },
+    {
+      "z_m": 0.975,
+      "front_neg_y_m": -0.12251,
+      "back_pos_y_m": 0.09335,
+      "half_depth_y_m": 0.10793,
+      "center_y_m": -0.01458,
+      "left_pos_x_m": 0.16604,
+      "right_neg_x_m": -0.16604,
+      "half_width_x_m": 0.16604
+    },
+    {
+      "z_m": 1.0,
+      "front_neg_y_m": -0.12619,
+      "back_pos_y_m": 0.08883,
+      "half_depth_y_m": 0.10751,
+      "center_y_m": -0.01868,
+      "left_pos_x_m": 0.15795,
+      "right_neg_x_m": -0.15792,
+      "half_width_x_m": 0.15793
+    },
+    {
+      "z_m": 1.025,
+      "front_neg_y_m": -0.12821,
+      "back_pos_y_m": 0.08637,
+      "half_depth_y_m": 0.10729,
+      "center_y_m": -0.02092,
+      "left_pos_x_m": 0.15446,
+      "right_neg_x_m": -0.15446,
+      "half_width_x_m": 0.15446
+    },
+    {
+      "z_m": 1.05,
+      "front_neg_y_m": -0.12885,
+      "back_pos_y_m": 0.0874,
+      "half_depth_y_m": 0.10813,
+      "center_y_m": -0.02073,
+      "left_pos_x_m": 0.14961,
+      "right_neg_x_m": -0.14961,
+      "half_width_x_m": 0.14961
+    },
+    {
+      "z_m": 1.075,
+      "front_neg_y_m": -0.13026,
+      "back_pos_y_m": 0.09081,
+      "half_depth_y_m": 0.11053,
+      "center_y_m": -0.01973,
+      "left_pos_x_m": 0.14573,
+      "right_neg_x_m": -0.14573,
+      "half_width_x_m": 0.14573
+    },
+    {
+      "z_m": 1.1,
+      "front_neg_y_m": -0.13223,
+      "back_pos_y_m": 0.09456,
+      "half_depth_y_m": 0.1134,
+      "center_y_m": -0.01883,
+      "left_pos_x_m": 0.14472,
+      "right_neg_x_m": -0.14472,
+      "half_width_x_m": 0.14472
+    },
+    {
+      "z_m": 1.125,
+      "front_neg_y_m": -0.13432,
+      "back_pos_y_m": 0.09726,
+      "half_depth_y_m": 0.11579,
+      "center_y_m": -0.01853,
+      "left_pos_x_m": 0.15018,
+      "right_neg_x_m": -0.15018,
+      "half_width_x_m": 0.15018
+    },
+    {
+      "z_m": 1.15,
+      "front_neg_y_m": -0.13645,
+      "back_pos_y_m": 0.09866,
+      "half_depth_y_m": 0.11755,
+      "center_y_m": -0.01889,
+      "left_pos_x_m": 0.15261,
+      "right_neg_x_m": -0.15261,
+      "half_width_x_m": 0.15261
+    },
+    {
+      "z_m": 1.175,
+      "front_neg_y_m": -0.13854,
+      "back_pos_y_m": 0.09941,
+      "half_depth_y_m": 0.11898,
+      "center_y_m": -0.01957,
+      "left_pos_x_m": 0.14958,
+      "right_neg_x_m": -0.14958,
+      "half_width_x_m": 0.14958
+    },
+    {
+      "z_m": 1.2,
+      "front_neg_y_m": -0.14014,
+      "back_pos_y_m": 0.10064,
+      "half_depth_y_m": 0.12039,
+      "center_y_m": -0.01975,
+      "left_pos_x_m": 0.15114,
+      "right_neg_x_m": -0.15114,
+      "half_width_x_m": 0.15114
+    },
+    {
+      "z_m": 1.225,
+      "front_neg_y_m": -0.13903,
+      "back_pos_y_m": 0.1045,
+      "half_depth_y_m": 0.12177,
+      "center_y_m": -0.01727,
+      "left_pos_x_m": 0.16222,
+      "right_neg_x_m": -0.16222,
+      "half_width_x_m": 0.16222
+    },
+    {
+      "z_m": 1.25,
+      "front_neg_y_m": -0.1333,
+      "back_pos_y_m": 0.10994,
+      "half_depth_y_m": 0.12162,
+      "center_y_m": -0.01168,
+      "left_pos_x_m": 0.18219,
+      "right_neg_x_m": -0.18219,
+      "half_width_x_m": 0.18219
+    },
+    {
+      "z_m": 1.275,
+      "front_neg_y_m": -0.11504,
+      "back_pos_y_m": 0.11267,
+      "half_depth_y_m": 0.11385,
+      "center_y_m": -0.00118,
+      "left_pos_x_m": 0.20242,
+      "right_neg_x_m": -0.20242,
+      "half_width_x_m": 0.20242
+    },
+    {
+      "z_m": 1.3,
+      "front_neg_y_m": -0.09988,
+      "back_pos_y_m": 0.11288,
+      "half_depth_y_m": 0.10638,
+      "center_y_m": 0.0065,
+      "left_pos_x_m": 0.25496,
+      "right_neg_x_m": -0.25496,
+      "half_width_x_m": 0.25496
+    },
+    {
+      "z_m": 1.325,
+      "front_neg_y_m": -0.08654,
+      "back_pos_y_m": 0.11065,
+      "half_depth_y_m": 0.0986,
+      "center_y_m": 0.01206,
+      "left_pos_x_m": 0.15204,
+      "right_neg_x_m": -0.15204,
+      "half_width_x_m": 0.15204
+    },
+    {
+      "z_m": 1.35,
+      "front_neg_y_m": -0.07097,
+      "back_pos_y_m": 0.10725,
+      "half_depth_y_m": 0.08911,
+      "center_y_m": 0.01814,
+      "left_pos_x_m": 0.05578,
+      "right_neg_x_m": -0.05578,
+      "half_width_x_m": 0.05578
+    },
+    {
+      "z_m": 1.375,
+      "front_neg_y_m": -0.05247,
+      "back_pos_y_m": 0.09874,
+      "half_depth_y_m": 0.0756,
+      "center_y_m": 0.02313
+    },
+    {
+      "z_m": 1.4,
+      "front_neg_y_m": -0.0439,
+      "back_pos_y_m": 0.08328,
+      "half_depth_y_m": 0.06359,
+      "center_y_m": 0.01969,
+      "left_pos_x_m": 0.1032,
+      "right_neg_x_m": -0.1032,
+      "half_width_x_m": 0.1032
+    }
+  ],
+  "suit_waist_belt_slices": [
+    {
+      "z_m": 0.86,
+      "front_neg_y_m": -0.10197,
+      "back_pos_y_m": 0.13355,
+      "left_pos_x_m": 0.18512,
+      "right_neg_x_m": -0.18512,
+      "half_width_x_m": 0.18512,
+      "half_depth_y_m": 0.11776,
+      "center_y_m": 0.01579,
+      "outer_ring_xy_m": [
+        [
+          0.18456,
+          0.01579
+        ],
+        [
+          0.16935,
+          0.06116
+        ],
+        [
+          0.14118,
+          0.0973
+        ],
+        [
+          0.10624,
+          0.12203
+        ],
+        [
+          0.06781,
+          0.13323
+        ],
+        [
+          0.03129,
+          0.13255
+        ],
+        [
+          0.0,
+          0.12846
+        ],
+        [
+          -0.03129,
+          0.13255
+        ],
+        [
+          -0.06781,
+          0.13323
+        ],
+        [
+          -0.10624,
+          0.12203
+        ],
+        [
+          -0.14118,
+          0.0973
+        ],
+        [
+          -0.16935,
+          0.06116
+        ],
+        [
+          -0.18456,
+          0.01579
+        ],
+        [
+          -0.17948,
+          -0.03231
+        ],
+        [
+          -0.15547,
+          -0.07398
+        ],
+        [
+          -0.11108,
+          -0.0953
+        ],
+        [
+          -0.06479,
+          -0.09643
+        ],
+        [
+          -0.0304,
+          -0.09767
+        ],
+        [
+          -0.0,
+          -0.10197
+        ],
+        [
+          0.03045,
+          -0.09784
+        ],
+        [
+          0.06479,
+          -0.09643
+        ],
+        [
+          0.11108,
+          -0.0953
+        ],
+        [
+          0.15547,
+          -0.07398
+        ],
+        [
+          0.17948,
+          -0.03231
+        ]
+      ]
+    },
+    {
+      "z_m": 0.875,
+      "front_neg_y_m": -0.10435,
+      "back_pos_y_m": 0.1326,
+      "left_pos_x_m": 0.18141,
+      "right_neg_x_m": -0.18141,
+      "half_width_x_m": 0.18141,
+      "half_depth_y_m": 0.11848,
+      "center_y_m": 0.01412,
+      "outer_ring_xy_m": [
+        [
+          0.18071,
+          0.01412
+        ],
+        [
+          0.16617,
+          0.05865
+        ],
+        [
+          0.13946,
+          0.09464
+        ],
+        [
+          0.10567,
+          0.1198
+        ],
+        [
+          0.06802,
+          0.13194
+        ],
+        [
+          0.0314,
+          0.13129
+        ],
+        [
+          0.0,
+          0.12543
+        ],
+        [
+          -0.0314,
+          0.13129
+        ],
+        [
+          -0.06802,
+          0.13194
+        ],
+        [
+          -0.10567,
+          0.1198
+        ],
+        [
+          -0.13946,
+          0.09464
+        ],
+        [
+          -0.16617,
+          0.05865
+        ],
+        [
+          -0.18071,
+          0.01412
+        ],
+        [
+          -0.17631,
+          -0.03312
+        ],
+        [
+          -0.15244,
+          -0.07389
+        ],
+        [
+          -0.10762,
+          -0.0935
+        ],
+        [
+          -0.06339,
+          -0.09568
+        ],
+        [
+          -0.03071,
+          -0.10049
+        ],
+        [
+          -0.0,
+          -0.10435
+        ],
+        [
+          0.03065,
+          -0.10028
+        ],
+        [
+          0.06351,
+          -0.09588
+        ],
+        [
+          0.10764,
+          -0.09351
+        ],
+        [
+          0.15244,
+          -0.07389
+        ],
+        [
+          0.17631,
+          -0.03312
+        ]
+      ]
+    },
+    {
+      "z_m": 0.89,
+      "front_neg_y_m": -0.10607,
+      "back_pos_y_m": 0.12835,
+      "left_pos_x_m": 0.17731,
+      "right_neg_x_m": -0.17731,
+      "half_width_x_m": 0.17731,
+      "half_depth_y_m": 0.11721,
+      "center_y_m": 0.01114,
+      "outer_ring_xy_m": [
+        [
+          0.1777,
+          0.01114
+        ],
+        [
+          0.16235,
+          0.05464
+        ],
+        [
+          0.13671,
+          0.09007
+        ],
+        [
+          0.10387,
+          0.11501
+        ],
+        [
+          0.0671,
+          0.12736
+        ],
+        [
+          0.03117,
+          0.12748
+        ],
+        [
+          0.0,
+          0.12104
+        ],
+        [
+          -0.03117,
+          0.12748
+        ],
+        [
+          -0.0671,
+          0.12736
+        ],
+        [
+          -0.10387,
+          0.11501
+        ],
+        [
+          -0.13671,
+          0.09007
+        ],
+        [
+          -0.16235,
+          0.05464
+        ],
+        [
+          -0.1777,
+          0.01114
+        ],
+        [
+          -0.17201,
+          -0.03495
+        ],
+        [
+          -0.14683,
+          -0.07363
+        ],
+        [
+          -0.10244,
+          -0.0913
+        ],
+        [
+          -0.06221,
+          -0.09661
+        ],
+        [
+          -0.03037,
+          -0.10218
+        ],
+        [
+          -0.0,
+          -0.10607
+        ],
+        [
+          0.03037,
+          -0.10218
+        ],
+        [
+          0.06221,
+          -0.09661
+        ],
+        [
+          0.10249,
+          -0.09135
+        ],
+        [
+          0.14683,
+          -0.07363
+        ],
+        [
+          0.17201,
+          -0.03495
+        ]
+      ]
+    },
+    {
+      "z_m": 0.905,
+      "front_neg_y_m": -0.10792,
+      "back_pos_y_m": 0.12166,
+      "left_pos_x_m": 0.1736,
+      "right_neg_x_m": -0.17352,
+      "half_width_x_m": 0.17356,
+      "half_depth_y_m": 0.11479,
+      "center_y_m": 0.00687,
+      "outer_ring_xy_m": [
+        [
+          0.17395,
+          0.00687
+        ],
+        [
+          0.15968,
+          0.04966
+        ],
+        [
+          0.13415,
+          0.08433
+        ],
+        [
+          0.10167,
+          0.10854
+        ],
+        [
+          0.06556,
+          0.12044
+        ],
+        [
+          0.03053,
+          0.1208
+        ],
+        [
+          0.0,
+          0.11599
+        ],
+        [
+          -0.03054,
+          0.12087
+        ],
+        [
+          -0.06557,
+          0.12045
+        ],
+        [
+          -0.10167,
+          0.10854
+        ],
+        [
+          -0.13413,
+          0.08431
+        ],
+        [
+          -0.15977,
+          0.04969
+        ],
+        [
+          -0.17395,
+          0.00687
+        ],
+        [
+          -0.16734,
+          -0.03796
+        ],
+        [
+          -0.1404,
+          -0.07419
+        ],
+        [
+          -0.09777,
+          -0.09089
+        ],
+        [
+          -0.06081,
+          -0.09845
+        ],
+        [
+          -0.02966,
+          -0.1038
+        ],
+        [
+          -0.0,
+          -0.10792
+        ],
+        [
+          0.02966,
+          -0.1038
+        ],
+        [
+          0.06081,
+          -0.09845
+        ],
+        [
+          0.09777,
+          -0.09089
+        ],
+        [
+          0.1404,
+          -0.07419
+        ],
+        [
+          0.16732,
+          -0.03796
+        ]
+      ]
+    },
+    {
+      "z_m": 0.92,
+      "front_neg_y_m": -0.11053,
+      "back_pos_y_m": 0.1143,
+      "left_pos_x_m": 0.1707,
+      "right_neg_x_m": -0.17064,
+      "half_width_x_m": 0.17067,
+      "half_depth_y_m": 0.11241,
+      "center_y_m": 0.00189,
+      "outer_ring_xy_m": [
+        [
+          0.17055,
+          0.00189
+        ],
+        [
+          0.1584,
+          0.04433
+        ],
+        [
+          0.13363,
+          0.07904
+        ],
+        [
+          0.10046,
+          0.10235
+        ],
+        [
+          0.06425,
+          0.11317
+        ],
+        [
+          0.02994,
+          0.11362
+        ],
+        [
+          0.0,
+          0.11067
+        ],
+        [
+          -0.02996,
+          0.11371
+        ],
+        [
+          -0.06425,
+          0.11317
+        ],
+        [
+          -0.10046,
+          0.10235
+        ],
+        [
+          -0.13366,
+          0.07905
+        ],
+        [
+          -0.15834,
+          0.04431
+        ],
+        [
+          -0.17045,
+          0.00189
+        ],
+        [
+          -0.16293,
+          -0.04177
+        ],
+        [
+          -0.13458,
+          -0.07581
+        ],
+        [
+          -0.09406,
+          -0.09217
+        ],
+        [
+          -0.05928,
+          -0.10078
+        ],
+        [
+          -0.029,
+          -0.10634
+        ],
+        [
+          -0.0,
+          -0.11053
+        ],
+        [
+          0.029,
+          -0.10634
+        ],
+        [
+          0.05928,
+          -0.10078
+        ],
+        [
+          0.09406,
+          -0.09217
+        ],
+        [
+          0.13458,
+          -0.07581
+        ],
+        [
+          0.16288,
+          -0.04176
+        ]
+      ]
+    },
+    {
+      "z_m": 0.935,
+      "front_neg_y_m": -0.11385,
+      "back_pos_y_m": 0.10717,
+      "left_pos_x_m": 0.16891,
+      "right_neg_x_m": -0.16891,
+      "half_width_x_m": 0.16891,
+      "half_depth_y_m": 0.11051,
+      "center_y_m": -0.00334,
+      "outer_ring_xy_m": [
+        [
+          0.16925,
+          -0.00334
+        ],
+        [
+          0.1581,
+          0.03902
+        ],
+        [
+          0.1327,
+          0.07327
+        ],
+        [
+          0.0993,
+          0.09596
+        ],
+        [
+          0.0631,
+          0.10595
+        ],
+        [
+          0.02949,
+          0.1067
+        ],
+        [
+          0.0,
+          0.10553
+        ],
+        [
+          -0.02949,
+          0.1067
+        ],
+        [
+          -0.0631,
+          0.10595
+        ],
+        [
+          -0.0993,
+          0.09596
+        ],
+        [
+          -0.1327,
+          0.07327
+        ],
+        [
+          -0.1581,
+          0.03902
+        ],
+        [
+          -0.16925,
+          -0.00334
+        ],
+        [
+          -0.15901,
+          -0.04595
+        ],
+        [
+          -0.12947,
+          -0.07809
+        ],
+        [
+          -0.09131,
+          -0.09465
+        ],
+        [
+          -0.05821,
+          -0.10416
+        ],
+        [
+          -0.02849,
+          -0.10966
+        ],
+        [
+          -0.0,
+          -0.11385
+        ],
+        [
+          0.02849,
+          -0.10966
+        ],
+        [
+          0.05821,
+          -0.10416
+        ],
+        [
+          0.09131,
+          -0.09465
+        ],
+        [
+          0.12947,
+          -0.07809
+        ],
+        [
+          0.15901,
+          -0.04595
+        ]
+      ]
+    },
+    {
+      "z_m": 0.95,
+      "front_neg_y_m": -0.11735,
+      "back_pos_y_m": 0.10075,
+      "left_pos_x_m": 0.16826,
+      "right_neg_x_m": -0.16826,
+      "half_width_x_m": 0.16826,
+      "half_depth_y_m": 0.10905,
+      "center_y_m": -0.0083,
+      "outer_ring_xy_m": [
+        [
+          0.16827,
+          -0.0083
+        ],
+        [
+          0.15877,
+          0.03424
+        ],
+        [
+          0.13325,
+          0.06863
+        ],
+        [
+          0.09822,
+          0.08992
+        ],
+        [
+          0.06162,
+          0.09843
+        ],
+        [
+          0.02907,
+          0.10018
+        ],
+        [
+          0.0,
+          0.10075
+        ],
+        [
+          -0.02907,
+          0.10018
+        ],
+        [
+          -0.06162,
+          0.09843
+        ],
+        [
+          -0.09822,
+          0.08992
+        ],
+        [
+          -0.13325,
+          0.06863
+        ],
+        [
+          -0.15877,
+          0.03424
+        ],
+        [
+          -0.16827,
+          -0.0083
+        ],
+        [
+          -0.1559,
+          -0.05007
+        ],
+        [
+          -0.12629,
+          -0.08121
+        ],
+        [
+          -0.08948,
+          -0.09778
+        ],
+        [
+          -0.05745,
+          -0.10781
+        ],
+        [
+          -0.02807,
+          -0.11304
+        ],
+        [
+          -0.0,
+          -0.11735
+        ],
+        [
+          0.02808,
+          -0.11311
+        ],
+        [
+          0.05742,
+          -0.10776
+        ],
+        [
+          0.08948,
+          -0.09778
+        ],
+        [
+          0.12629,
+          -0.08121
+        ],
+        [
+          0.1559,
+          -0.05007
+        ]
+      ]
+    },
+    {
+      "z_m": 0.965,
+      "front_neg_y_m": -0.12058,
+      "back_pos_y_m": 0.0962,
+      "left_pos_x_m": 0.1675,
+      "right_neg_x_m": -0.1675,
+      "half_width_x_m": 0.1675,
+      "half_depth_y_m": 0.10839,
+      "center_y_m": -0.01219,
+      "outer_ring_xy_m": [
+        [
+          0.16689,
+          -0.01219
+        ],
+        [
+          0.15932,
+          0.0305
+        ],
+        [
+          0.13238,
+          0.06424
+        ],
+        [
+          0.09648,
+          0.08429
+        ],
+        [
+          0.06004,
+          0.0918
+        ],
+        [
+          0.02888,
+          0.09559
+        ],
+        [
+          0.0,
+          0.0962
+        ],
+        [
+          -0.02888,
+          0.09559
+        ],
+        [
+          -0.06004,
+          0.0918
+        ],
+        [
+          -0.09648,
+          0.08429
+        ],
+        [
+          -0.13238,
+          0.06424
+        ],
+        [
+          -0.15932,
+          0.0305
+        ],
+        [
+          -0.16689,
+          -0.01219
+        ],
+        [
+          -0.15266,
+          -0.0531
+        ],
+        [
+          -0.12434,
+          -0.08398
+        ],
+        [
+          -0.08779,
+          -0.09999
+        ],
+        [
+          -0.05683,
+          -0.11063
+        ],
+        [
+          -0.02784,
+          -0.1161
+        ],
+        [
+          -0.0,
+          -0.12058
+        ],
+        [
+          0.02781,
+          -0.116
+        ],
+        [
+          0.05685,
+          -0.11065
+        ],
+        [
+          0.0879,
+          -0.10009
+        ],
+        [
+          0.12434,
+          -0.08398
+        ],
+        [
+          0.15266,
+          -0.0531
+        ]
+      ]
+    },
+    {
+      "z_m": 0.98,
+      "front_neg_y_m": -0.12332,
+      "back_pos_y_m": 0.09213,
+      "left_pos_x_m": 0.16442,
+      "right_neg_x_m": -0.16442,
+      "half_width_x_m": 0.16442,
+      "half_depth_y_m": 0.10772,
+      "center_y_m": -0.0156,
+      "outer_ring_xy_m": [
+        [
+          0.16292,
+          -0.0156
+        ],
+        [
+          0.15746,
+          0.0266
+        ],
+        [
+          0.13066,
+          0.05984
+        ],
+        [
+          0.09654,
+          0.08095
+        ],
+        [
+          0.05976,
+          0.08791
+        ],
+        [
+          0.02901,
+          0.09267
+        ],
+        [
+          0.0,
+          0.09202
+        ],
+        [
+          -0.02899,
+          0.0926
+        ],
+        [
+          -0.05976,
+          0.08791
+        ],
+        [
+          -0.09654,
+          0.08095
+        ],
+        [
+          -0.13069,
+          0.05986
+        ],
+        [
+          -0.15746,
+          0.0266
+        ],
+        [
+          -0.16292,
+          -0.0156
+        ],
+        [
+          -0.14864,
+          -0.05542
+        ],
+        [
+          -0.1221,
+          -0.08609
+        ],
+        [
+          -0.08755,
+          -0.10315
+        ],
+        [
+          -0.05769,
+          -0.11553
+        ],
+        [
+          -0.02783,
+          -0.11947
+        ],
+        [
+          -0.0,
+          -0.12332
+        ],
+        [
+          0.02783,
+          -0.11944
+        ],
+        [
+          0.05769,
+          -0.11553
+        ],
+        [
+          0.08758,
+          -0.10318
+        ],
+        [
+          0.12208,
+          -0.08608
+        ],
+        [
+          0.14864,
+          -0.05542
+        ]
+      ]
+    }
+  ],
+  "suit_right_hip_pelican_profile": [
+    {
+      "z_m": 0.6,
+      "right_outer_min_x_m": -0.19859,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.08897,
+      "right_back_pos_y_m": 0.0838,
+      "outer_x_by_y_m": {
+        "-0.06": -0.17709,
+        "-0.03": -0.19445,
+        "+0.00": -0.19859,
+        "+0.03": -0.19303,
+        "+0.06": -0.17439
+      }
+    },
+    {
+      "z_m": 0.62,
+      "right_outer_min_x_m": -0.19966,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.09061,
+      "right_back_pos_y_m": 0.08385,
+      "outer_x_by_y_m": {
+        "-0.09": -0.13346,
+        "-0.06": -0.17999,
+        "-0.03": -0.19664,
+        "+0.00": -0.19966,
+        "+0.03": -0.19331,
+        "+0.06": -0.17167
+      }
+    },
+    {
+      "z_m": 0.64,
+      "right_outer_min_x_m": -0.19888,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.09602,
+      "right_back_pos_y_m": 0.08344,
+      "outer_x_by_y_m": {
+        "-0.09": -0.14714,
+        "-0.06": -0.18108,
+        "-0.03": -0.1958,
+        "+0.00": -0.19888,
+        "+0.03": -0.1916,
+        "+0.06": -0.16784
+      }
+    },
+    {
+      "z_m": 0.66,
+      "right_outer_min_x_m": -0.19695,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.09888,
+      "right_back_pos_y_m": 0.08268,
+      "outer_x_by_y_m": {
+        "-0.09": -0.15067,
+        "-0.06": -0.18109,
+        "-0.03": -0.19408,
+        "+0.00": -0.19695,
+        "+0.03": -0.18913,
+        "+0.06": -0.16583
+      }
+    },
+    {
+      "z_m": 0.68,
+      "right_outer_min_x_m": -0.19562,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.09917,
+      "right_back_pos_y_m": 0.08497,
+      "outer_x_by_y_m": {
+        "-0.09": -0.14795,
+        "-0.06": -0.18002,
+        "-0.03": -0.19283,
+        "+0.00": -0.19562,
+        "+0.03": -0.18817,
+        "+0.06": -0.16793
+      }
+    },
+    {
+      "z_m": 0.7,
+      "right_outer_min_x_m": -0.19628,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.10155,
+      "right_back_pos_y_m": 0.08971,
+      "outer_x_by_y_m": {
+        "-0.09": -0.14646,
+        "-0.06": -0.17891,
+        "-0.03": -0.19282,
+        "+0.00": -0.19628,
+        "+0.03": -0.19127,
+        "+0.06": -0.17472
+      }
+    },
+    {
+      "z_m": 0.72,
+      "right_outer_min_x_m": -0.20042,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.1053,
+      "right_back_pos_y_m": 0.09562,
+      "outer_x_by_y_m": {
+        "-0.09": -0.15158,
+        "-0.06": -0.1801,
+        "-0.03": -0.19572,
+        "+0.00": -0.20042,
+        "+0.03": -0.19618,
+        "+0.06": -0.17997,
+        "+0.09": -0.13672
+      }
+    },
+    {
+      "z_m": 0.74,
+      "right_outer_min_x_m": -0.20011,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.10592,
+      "right_back_pos_y_m": 0.10285,
+      "outer_x_by_y_m": {
+        "-0.09": -0.15543,
+        "-0.06": -0.18189,
+        "-0.03": -0.1951,
+        "+0.00": -0.20011,
+        "+0.03": -0.1962,
+        "+0.06": -0.18071,
+        "+0.09": -0.1447
+      }
+    },
+    {
+      "z_m": 0.76,
+      "right_outer_min_x_m": -0.19858,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.10415,
+      "right_back_pos_y_m": 0.11212,
+      "outer_x_by_y_m": {
+        "-0.09": -0.15542,
+        "-0.06": -0.18206,
+        "-0.03": -0.19432,
+        "+0.00": -0.19858,
+        "+0.03": -0.19446,
+        "+0.06": -0.17959,
+        "+0.09": -0.14991
+      }
+    },
+    {
+      "z_m": 0.78,
+      "right_outer_min_x_m": -0.19625,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.09936,
+      "right_back_pos_y_m": 0.12174,
+      "outer_x_by_y_m": {
+        "-0.09": -0.15175,
+        "-0.06": -0.18036,
+        "-0.03": -0.19246,
+        "+0.00": -0.19625,
+        "+0.03": -0.19172,
+        "+0.06": -0.17737,
+        "+0.09": -0.15107
+      }
+    },
+    {
+      "z_m": 0.8,
+      "right_outer_min_x_m": -0.19421,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.09771,
+      "right_back_pos_y_m": 0.12882,
+      "outer_x_by_y_m": {
+        "-0.09": -0.14308,
+        "-0.06": -0.17784,
+        "-0.03": -0.19053,
+        "+0.00": -0.19421,
+        "+0.03": -0.18956,
+        "+0.06": -0.17525,
+        "+0.09": -0.14945
+      }
+    },
+    {
+      "z_m": 0.82,
+      "right_outer_min_x_m": -0.19232,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.09811,
+      "right_back_pos_y_m": 0.13243,
+      "outer_x_by_y_m": {
+        "-0.09": -0.13314,
+        "-0.06": -0.17355,
+        "-0.03": -0.18764,
+        "+0.00": -0.19232,
+        "+0.03": -0.1887,
+        "+0.06": -0.17575,
+        "+0.09": -0.15168
+      }
+    },
+    {
+      "z_m": 0.84,
+      "right_outer_min_x_m": -0.18924,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.09769,
+      "right_back_pos_y_m": 0.13272,
+      "outer_x_by_y_m": {
+        "-0.09": -0.13401,
+        "-0.06": -0.16774,
+        "-0.03": -0.1836,
+        "+0.00": -0.18924,
+        "+0.03": -0.18624,
+        "+0.06": -0.17372,
+        "+0.09": -0.15123
+      }
+    },
+    {
+      "z_m": 0.86,
+      "right_outer_min_x_m": -0.18512,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.0964,
+      "right_back_pos_y_m": 0.13355,
+      "outer_x_by_y_m": {
+        "-0.09": -0.13034,
+        "-0.06": -0.16649,
+        "-0.03": -0.18006,
+        "+0.00": -0.18512,
+        "+0.03": -0.18211,
+        "+0.06": -0.16995,
+        "+0.09": -0.14822
+      }
+    },
+    {
+      "z_m": 0.88,
+      "right_outer_min_x_m": -0.1801,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.09601,
+      "right_back_pos_y_m": 0.13187,
+      "outer_x_by_y_m": {
+        "-0.09": -0.12061,
+        "-0.06": -0.16264,
+        "-0.03": -0.17612,
+        "+0.00": -0.1801,
+        "+0.03": -0.17603,
+        "+0.06": -0.16379,
+        "+0.09": -0.14182
+      }
+    },
+    {
+      "z_m": 0.9,
+      "right_outer_min_x_m": -0.17467,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.09809,
+      "right_back_pos_y_m": 0.12371,
+      "outer_x_by_y_m": {
+        "-0.09": -0.10231,
+        "-0.06": -0.15659,
+        "-0.03": -0.17118,
+        "+0.00": -0.17467,
+        "+0.03": -0.1693,
+        "+0.06": -0.15579,
+        "+0.09": -0.13089
+      }
+    },
+    {
+      "z_m": 0.92,
+      "right_outer_min_x_m": -0.17064,
+      "crest_y_at_min_x_m": 0.0,
+      "right_front_neg_y_m": -0.10061,
+      "right_back_pos_y_m": 0.11368,
+      "outer_x_by_y_m": {
+        "-0.09": -0.10191,
+        "-0.06": -0.15148,
+        "-0.03": -0.16732,
+        "+0.00": -0.17064,
+        "+0.03": -0.1643,
+        "+0.06": -0.14942,
+        "+0.09": -0.12085
+      }
+    }
+  ],
+  "wrist_tape_x_span_m": [
+    0.618,
+    0.652
+  ],
+  "wrist_tape_end_x": 0.652,
+  "sleeve_cuff_end_x": 0.656,
+  "wrist_tape_inner_r": {
+    "x_ref_m": 0.652,
+    "center_yz_m": [
+      0.01641,
+      1.34796
+    ],
+    "inner_r_min_m": 0.02187,
+    "inner_r_avg_m": 0.02542,
+    "inner_ry_m": 0.02845,
+    "inner_rz_m": 0.02342,
+    "tape_outer_r_avg_m": 0.02886
+  },
+  "calf_band_z_span_m": [
+    0.248,
+    0.262
+  ],
+  "calf_bottom_z": 0.15,
+  "calf_bottom_inner_rx": 0.04772,
+  "calf_bottom_inner_ry": 0.05534,
+  "calf_bottom_center_xy_left": [
+    0.15436,
+    0.02037
+  ],
+  "calf_lower_inner_slices_m": [
+    {
+      "z_m": 0.152,
+      "center_xy_left_m": [
+        0.15436,
+        0.02037
+      ],
+      "inner_rx_m": 0.04772,
+      "inner_ry_m": 0.05534
+    },
+    {
+      "z_m": 0.16,
+      "center_xy_left_m": [
+        0.1547,
+        0.02386
+      ],
+      "inner_rx_m": 0.04934,
+      "inner_ry_m": 0.05441
+    },
+    {
+      "z_m": 0.17,
+      "center_xy_left_m": [
+        0.15575,
+        0.02709
+      ],
+      "inner_rx_m": 0.0515,
+      "inner_ry_m": 0.05573
+    },
+    {
+      "z_m": 0.18,
+      "center_xy_left_m": [
+        0.15624,
+        0.02798
+      ],
+      "inner_rx_m": 0.0528,
+      "inner_ry_m": 0.05719
+    }
+  ],
+  "neck_collar_top_z": 1.4352,
+  "neck_collar_outer_profile": {
+    "top_z_m": 1.4352,
+    "front_top_z_m": 1.422,
+    "back_top_z_m": 1.432,
+    "outer_half_x_m": 0.09089,
+    "front_min_y_m": -0.0457,
+    "back_max_y_m": 0.07864
+  },
+  "clearances_vs_base_body_mm": {
+    "total_base_body_pen_verts": 0,
+    "total_base_body_pen_5x5_face_samples": 0,
+    "min_vert_clearance_mm": 4.045,
+    "min_5x5_face_clearance_mm": 2.717,
+    "per_object": {
+      "Talia_TyvekSuit_Body": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 4.045,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 3.029
+      },
+      "Talia_TyvekSuit_FrontPlacket": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 5.353,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 5.353
+      },
+      "Talia_TyvekSuit_FlyBarTack": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 14.076,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 14.076
+      },
+      "Talia_TyvekSuit_ChestSeam_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 17.523,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 17.286
+      },
+      "Talia_TyvekSuit_ChestSeam_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 17.523,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 17.286
+      },
+      "Talia_TyvekSuit_BackSeam": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 4.702,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 4.592
+      },
+      "Talia_TyvekSuit_RaglanFront_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 6.229,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 6.22
+      },
+      "Talia_TyvekSuit_RaglanFront_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 6.229,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 6.22
+      },
+      "Talia_TyvekSuit_RaglanBack_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 4.665,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 4.665
+      },
+      "Talia_TyvekSuit_RaglanBack_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 4.665,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 4.665
+      },
+      "Talia_TyvekSuit_SleeveSeam_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 6.703,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 6.702
+      },
+      "Talia_TyvekSuit_SleeveSeam_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 6.703,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 6.702
+      },
+      "Talia_TyvekSuit_CollarTrim": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 4.049,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 2.717
+      },
+      "Talia_TyvekSuit_LegOutseam_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 5.838,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 5.838
+      },
+      "Talia_TyvekSuit_LegOutseam_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 5.782,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 5.782
+      },
+      "Talia_WristTape_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 5.297,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 4.524
+      },
+      "Talia_WristTape_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 5.538,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 4.897
+      },
+      "Talia_CalfBand_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 6.257,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 5.503
+      },
+      "Talia_CalfBand_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 6.257,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 5.503
+      }
+    }
+  },
+  "symmetry_audit": {
+    "bbox_min_x_m": -0.656713,
+    "bbox_max_x_m": 0.656713,
+    "bbox_x_mid_m": 0.0,
+    "bands_m": {
+      "FullSuit": {
+        "min_x": -0.656713,
+        "max_x": 0.656713,
+        "mid_x": 0.0
+      },
+      "NeckCollar (Z>1.39)": {
+        "min_x": -0.119211,
+        "max_x": 0.119211,
+        "mid_x": 0.0
+      },
+      "Sleeves/Wrists (|X|>0.40)": {
+        "min_x": -0.656713,
+        "max_x": 0.656713,
+        "mid_x": 0.0
+      },
+      "Torso (Z 0.90..1.25)": {
+        "min_x": -0.180278,
+        "max_x": 0.180278,
+        "mid_x": 0.0
+      },
+      "Legs/CalfBands (Z<0.40)": {
+        "min_x": -0.219358,
+        "max_x": 0.219358,
+        "mid_x": 0.0
+      }
+    }
+  },
+  "materials_audit": {
+    "Mat_Talia_DuctTape": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.24,
+      "metallic": 0.29,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Talia_TyvekSeam": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.46,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Talia_TyvekSuit": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.46,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    }
+  },
+  "totals": {
+    "objects": 19,
+    "verts": 45170,
+    "polys": 45150,
+    "non_manifold_edges": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0
+  },
+  "mesh_stats": {
+    "Talia_TyvekSuit_Body": {
+      "verts": 36018,
+      "polys": 36024,
+      "quads": 36024,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSuit"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_FrontPlacket": {
+      "verts": 496,
+      "polys": 494,
+      "quads": 494,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSuit"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_FlyBarTack": {
+      "verts": 64,
+      "polys": 62,
+      "quads": 62,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_ChestSeam_L": {
+      "verts": 224,
+      "polys": 222,
+      "quads": 222,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_ChestSeam_R": {
+      "verts": 224,
+      "polys": 222,
+      "quads": 222,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_BackSeam": {
+      "verts": 496,
+      "polys": 494,
+      "quads": 494,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_RaglanFront_L": {
+      "verts": 176,
+      "polys": 174,
+      "quads": 174,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_RaglanFront_R": {
+      "verts": 176,
+      "polys": 174,
+      "quads": 174,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_RaglanBack_L": {
+      "verts": 176,
+      "polys": 174,
+      "quads": 174,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_RaglanBack_R": {
+      "verts": 176,
+      "polys": 174,
+      "quads": 174,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_SleeveSeam_L": {
+      "verts": 192,
+      "polys": 190,
+      "quads": 190,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_SleeveSeam_R": {
+      "verts": 192,
+      "polys": 190,
+      "quads": 190,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_CollarTrim": {
+      "verts": 288,
+      "polys": 288,
+      "quads": 288,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_LegOutseam_L": {
+      "verts": 448,
+      "polys": 446,
+      "quads": 446,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_TyvekSuit_LegOutseam_R": {
+      "verts": 448,
+      "polys": 446,
+      "quads": 446,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_WristTape_L": {
+      "verts": 1792,
+      "polys": 1792,
+      "quads": 1792,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_DuctTape"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_WristTape_R": {
+      "verts": 1792,
+      "polys": 1792,
+      "quads": 1792,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_DuctTape"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_CalfBand_L": {
+      "verts": 896,
+      "polys": 896,
+      "quads": 896,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_CalfBand_R": {
+      "verts": 896,
+      "polys": 896,
+      "quads": 896,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  }
+}

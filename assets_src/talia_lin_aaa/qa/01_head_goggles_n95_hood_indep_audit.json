@@ -1,0 +1,193 @@
+{
+  "collections": {
+    "PART_HEAD_GOGGLES_N95_HOOD": [
+      "Talia_Tongue",
+      "Talia_Teeth",
+      "Talia_Eyes",
+      "Talia_HeadFace",
+      "Talia_Eyebrows",
+      "Talia_Eyelashes",
+      "Talia_HairBangs",
+      "Talia_N95_Cup",
+      "Talia_N95_NoseClip",
+      "Talia_N95_Valve",
+      "Talia_N95_Staples",
+      "Talia_N95_Straps",
+      "Talia_SafetyGlasses_Lens",
+      "Talia_SafetyGlasses_Frame",
+      "Talia_TyvekHood"
+    ]
+  },
+  "mesh_count": 15,
+  "total_verts": 35310,
+  "total_polys": 35844,
+  "face_min_z": 1.39,
+  "face_max_z": 1.68,
+  "hood_min_z": 1.38,
+  "hood_max_z": 1.7002,
+  "mat_count": 17,
+  "mat_issues": [],
+  "mat_summary": {
+    "Mat_Talia_EyeCornea": {
+      "bc": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "alpha": 0.03,
+      "trans": 0.0,
+      "rough": 0.045,
+      "coat": 1.0,
+      "coat_rough": 0.045,
+      "sheen": 0.0,
+      "method": "BLENDED",
+      "rough_linked": false
+    },
+    "Mat_Talia_N95_Aluminum": {
+      "bc": [
+        0.4793,
+        0.5029,
+        0.5271,
+        1.0
+      ],
+      "alpha": 1.0,
+      "trans": 0.0,
+      "rough": 0.28,
+      "coat": 0.0,
+      "coat_rough": 0.35,
+      "sheen": 0.0,
+      "method": "DITHERED",
+      "rough_linked": false
+    },
+    "Mat_Talia_N95_Cup": {
+      "bc": [
+        0.8,
+        0.8,
+        0.8,
+        1.0
+      ],
+      "alpha": 1.0,
+      "trans": 0.0,
+      "rough": 0.5,
+      "coat": 0.0,
+      "coat_rough": 0.48,
+      "sheen": 0.0,
+      "method": "DITHERED",
+      "rough_linked": true
+    },
+    "Mat_Talia_N95_Valve": {
+      "bc": [
+        0.6654,
+        0.6654,
+        0.6308,
+        1.0
+      ],
+      "alpha": 1.0,
+      "trans": 0.0,
+      "rough": 0.42,
+      "coat": 0.08,
+      "coat_rough": 0.32,
+      "sheen": 0.0,
+      "method": "DITHERED",
+      "rough_linked": false
+    },
+    "Mat_Talia_N95_ValveBaffle": {
+      "bc": [
+        0.0976,
+        0.0999,
+        0.1046,
+        1.0
+      ],
+      "alpha": 1.0,
+      "trans": 0.0,
+      "rough": 0.76,
+      "coat": 0.0,
+      "coat_rough": 0.48,
+      "sheen": 0.0,
+      "method": "DITHERED",
+      "rough_linked": false
+    },
+    "Mat_Talia_N95_YellowStrap": {
+      "bc": [
+        0.8,
+        0.8,
+        0.8,
+        1.0
+      ],
+      "alpha": 1.0,
+      "trans": 0.0,
+      "rough": 0.76,
+      "coat": 0.0,
+      "coat_rough": 0.46,
+      "sheen": 0.0,
+      "method": "DITHERED",
+      "rough_linked": false
+    },
+    "Mat_Talia_SafetyGlassesFrame": {
+      "bc": [
+        0.92,
+        0.95,
+        0.99,
+        1.0
+      ],
+      "alpha": 0.19,
+      "trans": 0.96,
+      "rough": 0.048,
+      "coat": 1.0,
+      "coat_rough": 0.048,
+      "sheen": 0.0,
+      "method": "BLENDED",
+      "rough_linked": false
+    },
+    "Mat_Talia_SafetyGlassesLens": {
+      "bc": [
+        0.93,
+        0.96,
+        0.99,
+        1.0
+      ],
+      "alpha": 0.14,
+      "trans": 0.96,
+      "rough": 0.048,
+      "coat": 1.0,
+      "coat_rough": 0.048,
+      "sheen": 0.0,
+      "method": "BLENDED",
+      "rough_linked": false
+    },
+    "Mat_Talia_SafetyGlassesNosePads": {
+      "bc": [
+        0.9,
+        0.92,
+        0.94,
+        1.0
+      ],
+      "alpha": 0.28,
+      "trans": 0.78,
+      "rough": 0.24,
+      "coat": 0.15,
+      "coat_rough": 0.22,
+      "sheen": 0.0,
+      "method": "BLENDED",
+      "rough_linked": false
+    },
+    "Mat_Talia_TyvekHood": {
+      "bc": [
+        0.8,
+        0.8,
+        0.8,
+        1.0
+      ],
+      "alpha": 1.0,
+      "trans": 0.0,
+      "rough": 0.5,
+      "coat": 0.03,
+      "coat_rough": 0.46,
+      "sheen": 0.0,
+      "method": "DITHERED",
+      "rough_linked": true
+    }
+  },
+  "unpacked_images": []
+}

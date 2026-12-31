@@ -1,0 +1,21 @@
+{
+  "deform_count": 53,
+  "ctrl_count": 14,
+  "deform_matches_glb": true,
+  "mesh_count": 156,
+  "total_verts": 159044,
+  "total_polys": 160234,
+  "dq_bad": [],
+  "world_bad_lr_count": 0,
+  "pack_non_spine2_count": 0,
+  "belt_pouch_pelican_limb_bleed_count": 0,
+  "overall_strap_max_z": 1.41151,
+  "pelican_max_x": -0.20839,
+  "pouch_min_x": 0.17736,
+  "min_z": 0.0,
+  "face_max_z": 1.68,
+  "hood_max_z": 1.7002,
+  "mat_count": 40,
+  "mat_issues": [],
+  "unpacked_images": []
+}

@@ -1,0 +1,107 @@
+{
+  "olive_cordura": {
+    "normal": {
+      "mean_rgb": [
+        127.48,
+        127.52,
+        243.63
+      ],
+      "std_rgb": [
+        36.69,
+        36.69,
+        8.89
+      ]
+    },
+    "roughness": {
+      "min": 0.7924,
+      "max": 0.92,
+      "mean": 0.8381
+    },
+    "tile_m": 0.24,
+    "size": 1024
+  },
+  "olive_webbing": {
+    "normal": {
+      "mean_rgb": [
+        127.5,
+        127.5,
+        239.03
+      ],
+      "std_rgb": [
+        12.52,
+        59.53,
+        10.78
+      ]
+    },
+    "roughness": {
+      "min": 0.751,
+      "max": 0.89,
+      "mean": 0.8181
+    },
+    "tile_m": 0.16,
+    "size": 1024
+  },
+  "olive_airmesh": {
+    "normal": {
+      "mean_rgb": [
+        127.5,
+        127.5,
+        234.36
+      ],
+      "std_rgb": [
+        46.15,
+        40.29,
+        33.22
+      ]
+    },
+    "roughness": {
+      "min": 0.7864,
+      "max": 0.93,
+      "mean": 0.8333
+    },
+    "tile_m": 0.1,
+    "size": 512
+  },
+  "pelican_polymer": {
+    "normal": {
+      "mean_rgb": [
+        127.5,
+        127.5,
+        250.49
+      ],
+      "std_rgb": [
+        23.56,
+        23.67,
+        4.21
+      ]
+    },
+    "roughness": {
+      "min": 0.4383,
+      "max": 0.5945,
+      "mean": 0.4939
+    },
+    "tile_m": 0.28,
+    "size": 1024
+  },
+  "hardware_matte_black": {
+    "normal": {
+      "mean_rgb": [
+        127.5,
+        127.51,
+        250.2
+      ],
+      "std_rgb": [
+        24.36,
+        24.3,
+        4.34
+      ]
+    },
+    "roughness": {
+      "min": 0.3354,
+      "max": 0.48,
+      "mean": 0.3948
+    },
+    "tile_m": 0.1,
+    "size": 512
+  }
+}

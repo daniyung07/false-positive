@@ -1,0 +1,337 @@
+{
+  "asset": "Dr. Talia 'Doc' Lin (#04, 1.68 m) \u2014 Muddy Tyvek-Covered Hazmat Boots w/ Exposed Dead-Flat Vibram Outsoles (L/R)",
+  "collection": "PART_HAZMAT_BOOTS",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/parts/06_hazmat_boots/hazmat_boots.blend",
+  "blender_version": "5.3.1",
+  "datums_m": {
+    "sole_z": 0.0,
+    "min_z": 0.0,
+    "bare_sole_z_ref": 0.03,
+    "ankle_center_ref_L": [
+      0.14916,
+      0.0183,
+      0.10846
+    ],
+    "ankle_center_ref_R": [
+      -0.14916,
+      0.0183,
+      0.10846
+    ],
+    "outsole_height_m": 0.03,
+    "lug_depth_m": 0.0056,
+    "zero_heels": true,
+    "exposed_laces": false,
+    "stance_yaw_deg_left": 4.0,
+    "stance_yaw_deg_right": -4.0,
+    "lr_symmetry_err_mm": 0.0,
+    "ankle_collar_z": 0.175,
+    "elastic_band_z_range_m": [
+      0.157,
+      0.1735
+    ],
+    "ankle_collar_center": {
+      "left": [
+        0.155,
+        0.02488,
+        0.175
+      ],
+      "right": [
+        -0.155,
+        0.02488,
+        0.175
+      ]
+    },
+    "ankle_collar_center_L": [
+      0.155,
+      0.02488,
+      0.175
+    ],
+    "ankle_collar_center_R": [
+      -0.155,
+      0.02488,
+      0.175
+    ],
+    "ankle_outer_rx": 0.04274,
+    "ankle_outer_ry": 0.04643,
+    "ankle_top_lip_outer_rx": 0.04036,
+    "ankle_top_lip_outer_ry": 0.04415,
+    "ankle_inner_rx": 0.03713,
+    "ankle_inner_ry": 0.04103,
+    "collar_z": 0.175,
+    "collar_center_L": [
+      0.155,
+      0.02488,
+      0.175
+    ],
+    "collar_center_R": [
+      -0.155,
+      0.02488,
+      0.175
+    ],
+    "collar_outer_rx": 0.04274,
+    "collar_outer_ry": 0.04643,
+    "collar_inner_rx": 0.03713,
+    "collar_inner_ry": 0.04103,
+    "ankle_collar_slices_m": [
+      {
+        "z_m": 0.145,
+        "center_left_m": [
+          0.15441,
+          0.02241,
+          0.145
+        ],
+        "center_right_m": [
+          -0.15441,
+          0.02241,
+          0.145
+        ],
+        "outer_rx_m": 0.04493,
+        "outer_ry_m": 0.05015,
+        "inner_rx_m": 0.04061,
+        "inner_ry_m": 0.04618,
+        "outer_front_y_m": -0.02774,
+        "outer_back_y_m": 0.07256,
+        "outer_min_x_left_m": 0.10948,
+        "outer_max_x_left_m": 0.19934
+      },
+      {
+        "z_m": 0.155,
+        "center_left_m": [
+          0.15441,
+          0.02347,
+          0.155
+        ],
+        "center_right_m": [
+          -0.15441,
+          0.02347,
+          0.155
+        ],
+        "outer_rx_m": 0.04374,
+        "outer_ry_m": 0.04823,
+        "inner_rx_m": 0.03965,
+        "inner_ry_m": 0.0436,
+        "outer_front_y_m": -0.02476,
+        "outer_back_y_m": 0.07169,
+        "outer_min_x_left_m": 0.11067,
+        "outer_max_x_left_m": 0.19815
+      },
+      {
+        "z_m": 0.165,
+        "center_left_m": [
+          0.15507,
+          0.02498,
+          0.165
+        ],
+        "center_right_m": [
+          -0.15507,
+          0.02498,
+          0.165
+        ],
+        "outer_rx_m": 0.04255,
+        "outer_ry_m": 0.04619,
+        "inner_rx_m": 0.03807,
+        "inner_ry_m": 0.04176,
+        "outer_front_y_m": -0.02121,
+        "outer_back_y_m": 0.07117,
+        "outer_min_x_left_m": 0.11252,
+        "outer_max_x_left_m": 0.19762
+      },
+      {
+        "z_m": 0.175,
+        "center_left_m": [
+          0.15504,
+          0.02553,
+          0.175
+        ],
+        "center_right_m": [
+          -0.15504,
+          0.02553,
+          0.175
+        ],
+        "outer_rx_m": 0.04207,
+        "outer_ry_m": 0.04571,
+        "inner_rx_m": 0.03713,
+        "inner_ry_m": 0.04103,
+        "outer_front_y_m": -0.02018,
+        "outer_back_y_m": 0.07124,
+        "outer_min_x_left_m": 0.11296,
+        "outer_max_x_left_m": 0.19711
+      }
+    ]
+  },
+  "ankle_collar_z": 0.175,
+  "ankle_collar_center": {
+    "left": [
+      0.155,
+      0.02488,
+      0.175
+    ],
+    "right": [
+      -0.155,
+      0.02488,
+      0.175
+    ]
+  },
+  "ankle_outer_rx": 0.04274,
+  "ankle_outer_ry": 0.04643,
+  "foot_bounds": {
+    "left": {
+      "min_m": [
+        0.10347,
+        -0.1992,
+        0.0
+      ],
+      "max_m": [
+        0.22822,
+        0.09045,
+        0.175
+      ]
+    },
+    "right": {
+      "min_m": [
+        -0.22822,
+        -0.1992,
+        0.0
+      ],
+      "max_m": [
+        -0.10347,
+        0.09045,
+        0.175
+      ]
+    },
+    "combined": {
+      "min_m": [
+        -0.22822,
+        -0.1992,
+        0.0
+      ],
+      "max_m": [
+        0.22822,
+        0.09045,
+        0.175
+      ]
+    }
+  },
+  "ground_audit": {
+    "left": {
+      "min_z_m": 0.0,
+      "heel_flat_verts": 58,
+      "heel_z_max_err_m": 0.0,
+      "forefoot_flat_verts": 100,
+      "forefoot_z_max_err_m": 0.0
+    },
+    "right": {
+      "min_z_m": 0.0,
+      "heel_flat_verts": 58,
+      "heel_z_max_err_m": 0.0,
+      "forefoot_flat_verts": 100,
+      "forefoot_z_max_err_m": 0.0
+    }
+  },
+  "clearance_vs_base_body": {
+    "left_foot_verts_checked": 1103,
+    "left_bare_min_z_m": 0.03,
+    "outer_shell_poke_verts": 0,
+    "bvh_outer_poke_verts": 0,
+    "inner_below_2_5mm_verts": 0,
+    "worst_poke_mm": 0.0,
+    "min_outer_clearance_mm": 4.58,
+    "min_inner_clearance_mm": 3.5,
+    "tightest_local_pt": [
+      0.0423,
+      0.0104,
+      0.0469
+    ]
+  },
+  "counts": {
+    "objects": 10,
+    "total_verts": 34080,
+    "total_polys": 34152,
+    "non_manifold_edges": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "max_gon": 6
+  },
+  "meshes": {
+    "HazmatBoot_Outsole_L": {
+      "verts": 848,
+      "polys": 818,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 6
+    },
+    "HazmatBoot_FoxingRim_L": {
+      "verts": 824,
+      "polys": 892,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "HazmatBoot_TyvekCover_L": {
+      "verts": 12288,
+      "polys": 12288,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "HazmatBoot_ElasticBand_L": {
+      "verts": 2688,
+      "polys": 2688,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "HazmatBoot_SeamTape_L": {
+      "verts": 392,
+      "polys": 390,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "HazmatBoot_Outsole_R": {
+      "verts": 848,
+      "polys": 818,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 6
+    },
+    "HazmatBoot_FoxingRim_R": {
+      "verts": 824,
+      "polys": 892,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "HazmatBoot_TyvekCover_R": {
+      "verts": 12288,
+      "polys": 12288,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "HazmatBoot_ElasticBand_R": {
+      "verts": 2688,
+      "polys": 2688,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "HazmatBoot_SeamTape_R": {
+      "verts": 392,
+      "polys": 390,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    }
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "source_blend": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/talia_lin_master.blend",
+  "armature_name": "TALIA_RIG",
+  "deform_bone_count": 53,
+  "non_deform_bone_count": 14,
+  "has_head_top_end": true,
+  "left_finger_bone_count": 15,
+  "right_finger_bone_count": 15,
+  "landmarks_head_tail_z_m": {
+    "Hips": [
+      0.89854,
+      1.02747
+    ],
+    "Neck": [
+      1.41415,
+      1.47943
+    ],
+    "Head": [
+      1.47562,
+      1.68
+    ],
+    "HeadTop_End": [
+      1.68,
+      1.755
+    ],
+    "LeftFoot": [
+      0.10846,
+      0.06313
+    ],
+    "RightFoot": [
+      0.10846,
+      0.06313
+    ],
+    "LeftToeBase": [
+      0.06313,
+      0.06313
+    ],
+    "RightToeBase": [
+      0.06313,
+      0.06313
+    ]
+  },
+  "mesh_bounds_min_m": [
+    -0.8363,
+    -0.1992,
+    -0.0
+  ],
+  "mesh_bounds_max_m": [
+    0.8363,
+    0.31792,
+    1.7002
+  ],
+  "deform_bones": [
+    "mixamorig:Hips",
+    "mixamorig:Spine",
+    "mixamorig:Spine1",
+    "mixamorig:Spine2",
+    "mixamorig:Neck",
+    "mixamorig:Head",
+    "mixamorig:HeadTop_End",
+    "mixamorig:LeftShoulder",
+    "mixamorig:LeftArm",
+    "mixamorig:LeftForeArm",
+    "mixamorig:LeftHand",
+    "mixamorig:LeftHandIndex1",
+    "mixamorig:LeftHandIndex2",
+    "mixamorig:LeftHandIndex3",
+    "mixamorig:LeftHandMiddle1",
+    "mixamorig:LeftHandMiddle2",
+    "mixamorig:LeftHandMiddle3",
+    "mixamorig:LeftHandRing1",
+    "mixamorig:LeftHandRing2",
+    "mixamorig:LeftHandRing3",
+    "mixamorig:LeftHandPinky1",
+    "mixamorig:LeftHandPinky2",
+    "mixamorig:LeftHandPinky3",
+    "mixamorig:LeftHandThumb1",
+    "mixamorig:LeftHandThumb2",
+    "mixamorig:LeftHandThumb3",
+    "mixamorig:RightShoulder",
+    "mixamorig:RightArm",
+    "mixamorig:RightForeArm",
+    "mixamorig:RightHand",
+    "mixamorig:RightHandIndex1",
+    "mixamorig:RightHandIndex2",
+    "mixamorig:RightHandIndex3",
+    "mixamorig:RightHandMiddle1",
+    "mixamorig:RightHandMiddle2",
+    "mixamorig:RightHandMiddle3",
+    "mixamorig:RightHandRing1",
+    "mixamorig:RightHandRing2",
+    "mixamorig:RightHandRing3",
+    "mixamorig:RightHandPinky1",
+    "mixamorig:RightHandPinky2",
+    "mixamorig:RightHandPinky3",
+    "mixamorig:RightHandThumb1",
+    "mixamorig:RightHandThumb2",
+    "mixamorig:RightHandThumb3",
+    "mixamorig:LeftUpLeg",
+    "mixamorig:LeftLeg",
+    "mixamorig:LeftFoot",
+    "mixamorig:LeftToeBase",
+    "mixamorig:RightUpLeg",
+    "mixamorig:RightLeg",
+    "mixamorig:RightFoot",
+    "mixamorig:RightToeBase"
+  ]
+}

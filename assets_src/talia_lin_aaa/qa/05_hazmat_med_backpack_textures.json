@@ -1,0 +1,98 @@
+{
+  "gates": {
+    "5_temporal_flicker": {
+      "pass": true,
+      "skipped": "no_video"
+    },
+    "6_upscale_roundtrip": {
+      "pass": true,
+      "skipped": "need_both_video_and_native_still"
+    },
+    "9_normal_hygiene": {
+      "pass": true,
+      "normals": [
+        {
+          "file": "assets_src/talia_lin_aaa/parts/05_hazmat_med_backpack/textures/canister_grey_olive_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            250.1
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "assets_src/talia_lin_aaa/parts/05_hazmat_med_backpack/textures/cordura_stone_grey_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            128.9,
+            126.1,
+            242.8
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "assets_src/talia_lin_aaa/parts/05_hazmat_med_backpack/textures/cordura_stone_trim_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            239.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "assets_src/talia_lin_aaa/parts/05_hazmat_med_backpack/textures/hardware_matte_black_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            252.4
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "assets_src/talia_lin_aaa/parts/05_hazmat_med_backpack/textures/molle_olive_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            233.2
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "assets_src/talia_lin_aaa/parts/05_hazmat_med_backpack/textures/paracord_olive_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.4,
+            127.5,
+            240.9
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "assets_src/talia_lin_aaa/parts/05_hazmat_med_backpack/textures/velcro_loop_stone_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            246.9
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "assets_src/talia_lin_aaa/parts/05_hazmat_med_backpack/textures/zipper_track_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            246.4
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        }
+      ]
+    }
+  },
+  "all_passed": true
+}

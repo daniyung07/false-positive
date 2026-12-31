@@ -1,0 +1,26 @@
+{
+  "collections": {
+    "PART_HAZMAT_MED_BACKPACK": 52
+  },
+  "mesh_count": 52,
+  "total_verts": 19068,
+  "total_polys": 19500,
+  "tris": 1588,
+  "quads": 17912,
+  "ngons": 0,
+  "bounds_min": [
+    -0.1831,
+    0.07852,
+    0.94561
+  ],
+  "bounds_max": [
+    0.1831,
+    0.30192,
+    1.3966
+  ],
+  "x_mid": 0.0,
+  "indep_sym_err_mm": 11.35571,
+  "mat_count": 9,
+  "mat_issues": [],
+  "unpacked_images": []
+}

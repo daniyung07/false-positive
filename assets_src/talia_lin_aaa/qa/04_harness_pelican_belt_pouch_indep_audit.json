@@ -1,0 +1,71 @@
+{
+  "collections": {
+    "_RefTemp.001": 0,
+    "PART_HARNESS_PELICAN_BELT": 58
+  },
+  "mesh_count": 58,
+  "total_verts": 10688,
+  "total_polys": 10784,
+  "tris": 796,
+  "quads": 9988,
+  "ngons": 0,
+  "overall_strap_max_z": 1.41151,
+  "strap_max_z_le_1_414": true,
+  "top_5_strap_z": [
+    [
+      "Talia_CrossbodySling_Front",
+      1.41151
+    ],
+    [
+      "Talia_Harness_ShoulderWeb_L",
+      1.41101
+    ],
+    [
+      "Talia_Harness_ShoulderWeb_R",
+      1.41101
+    ],
+    [
+      "Talia_Harness_ShoulderPad_L",
+      1.41043
+    ],
+    [
+      "Talia_Harness_ShoulderPad_R",
+      1.41043
+    ],
+    [
+      "Talia_CrossbodySling_Rear",
+      1.39009
+    ],
+    [
+      "Talia_Harness_DRingTab_L",
+      1.37476
+    ],
+    [
+      "Talia_Harness_DRingTab_R",
+      1.37476
+    ]
+  ],
+  "pelican_bounds": [
+    -0.39027,
+    -0.1906,
+    -0.1761,
+    0.14398,
+    0.62018,
+    0.90179
+  ],
+  "pelican_strictly_right_neg_x": true,
+  "pouch_bounds": [
+    0.17779,
+    0.24613,
+    -0.0363,
+    0.0603,
+    0.85226,
+    0.97371
+  ],
+  "pouch_strictly_left_pos_x": true,
+  "sling_top_mean_x": 0.1142,
+  "sling_bot_mean_x": -0.219,
+  "mat_count": 5,
+  "mat_issues": [],
+  "unpacked_images": []
+}

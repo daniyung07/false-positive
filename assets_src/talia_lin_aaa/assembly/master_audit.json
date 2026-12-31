@@ -1,0 +1,313 @@
+{
+  "hood_skirt_remapped_verts": 3664,
+  "hood_skirt_z_dst_lo_m": 1.414,
+  "head_face_neck_tucked_verts": 200,
+  "pack_rigid_shift_m": [
+    0.0,
+    0.016,
+    0.008
+  ],
+  "left_belt_pouch_hinge_tilt_deg": 11.0,
+  "right_pelican_shift_x_m": -0.01,
+  "right_pelican_hang_tilt_deg": 9.0,
+  "fly_bar_tack_relocated": {
+    "fp_front_y_m": -0.08736,
+    "new_z_span_m": [
+      0.7525,
+      0.7577
+    ],
+    "new_y_span_m": [
+      -0.08956,
+      -0.08756
+    ]
+  },
+  "sling_clips_bridged": {
+    "Talia_CrossbodySling_FrontClip": {
+      "added_cylinders": 5
+    },
+    "Talia_CrossbodySling_RearClip": {
+      "added_cylinders": 5
+    }
+  },
+  "bvh_overlaps": {
+    "01_vs_02": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "01_vs_03": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "01_vs_04": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "01_vs_05": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "01_vs_06": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "02_vs_03": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "02_vs_04": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "02_vs_05": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "02_vs_06": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "03_vs_04": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "03_vs_05": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "03_vs_06": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "04_vs_05": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "04_vs_06": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "05_vs_06": {
+      "overlap_pairs": 0,
+      "details": {}
+    }
+  },
+  "total_bvh_overlap_pairs": 0,
+  "clearance_5x5": {
+    "01_hood_vs_02_suit": {
+      "vert_count": 2919,
+      "vert_min_mm": 4.499,
+      "vert_p05_mm": 12.692,
+      "vert_median_mm": 22.535,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 72375,
+      "face_5x5_min_mm": 4.368,
+      "face_5x5_pen_count": 0
+    },
+    "02_wrist_tapes_vs_03_gloves": {
+      "vert_count": 3584,
+      "vert_min_mm": 4.483,
+      "vert_p05_mm": 4.85,
+      "vert_median_mm": 6.336,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 89600,
+      "face_5x5_min_mm": 4.483,
+      "face_5x5_pen_count": 0
+    },
+    "02_calf_bands_vs_06_boots": {
+      "vert_count": 1792,
+      "vert_min_mm": 73.167,
+      "vert_p05_mm": 73.881,
+      "vert_median_mm": 81.43,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 44800,
+      "face_5x5_min_mm": 73.166,
+      "face_5x5_pen_count": 0
+    },
+    "04_all_vs_02_suit": {
+      "vert_count": 10908,
+      "vert_min_mm": 1.992,
+      "vert_p05_mm": 4.25,
+      "vert_median_mm": 16.715,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 253196,
+      "face_5x5_min_mm": 0.755,
+      "face_5x5_pen_count": 0
+    },
+    "04_left_pouch_vs_02_suit": {
+      "vert_count": 1004,
+      "vert_min_mm": 9.284,
+      "vert_p05_mm": 17.066,
+      "vert_median_mm": 55.625,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 23266,
+      "face_5x5_min_mm": 9.284,
+      "face_5x5_pen_count": 0
+    },
+    "04_right_pelican_vs_02_suit": {
+      "vert_count": 1756,
+      "vert_min_mm": 27.531,
+      "vert_p05_mm": 74.579,
+      "vert_median_mm": 146.078,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 37652,
+      "face_5x5_min_mm": 27.531,
+      "face_5x5_pen_count": 0
+    },
+    "05_pack_vs_02_suit": {
+      "vert_count": 19068,
+      "vert_min_mm": 20.067,
+      "vert_p05_mm": 38.396,
+      "vert_median_mm": 145.061,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 449388,
+      "face_5x5_min_mm": 19.878,
+      "face_5x5_pen_count": 0
+    },
+    "04_rear_harness_sling_vs_05_pack": {
+      "vert_count": 4920,
+      "vert_min_mm": 2.555,
+      "vert_p05_mm": 12.889,
+      "vert_median_mm": 137.493,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 116632,
+      "face_5x5_min_mm": 1.792,
+      "face_5x5_pen_count": 0
+    },
+    "05_pack_lumbar_vs_02_suit": {
+      "vert_count": 481,
+      "vert_min_mm": 21.625,
+      "vert_p05_mm": 23.212,
+      "vert_median_mm": 74.748,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 12800,
+      "face_5x5_min_mm": 20.422,
+      "face_5x5_pen_count": 0
+    }
+  },
+  "shoulder_strap_max_z_per_obj_m": {
+    "Talia_Harness_ShoulderPad_L": 1.41043,
+    "Talia_Harness_ShoulderPad_R": 1.41043,
+    "Talia_Harness_ShoulderWeb_L": 1.41101,
+    "Talia_Harness_ShoulderWeb_R": 1.41101,
+    "Talia_CrossbodySling_Front": 1.41151,
+    "Talia_CrossbodySling_Rear": 1.39009
+  },
+  "shoulder_strap_max_z_m": 1.41151,
+  "asymmetry_check": true,
+  "asymmetry_details": {
+    "pelican_max_x_m": -0.20839,
+    "pelican_strictly_right_neg_x": true,
+    "pouch_min_x_m": 0.17736,
+    "pouch_strictly_left_pos_x": true,
+    "sling_top_mean_x_m": 0.1187,
+    "sling_bot_mean_x_m": -0.1691,
+    "sling_left_to_right": true,
+    "held_weapon_meshes": [],
+    "boot_l_min_z_m": 0.0,
+    "boot_r_min_z_m": 0.0,
+    "boots_dead_flat": true
+  },
+  "global_metrics": {
+    "min_z_m": 0.0,
+    "max_z_m": 1.7002,
+    "bare_crown_z_m": 1.68,
+    "hooded_crown_z_m": 1.7002,
+    "pack_final_bounds_y_m": [
+      0.09452,
+      0.31792
+    ],
+    "pack_final_bounds_z_m": [
+      0.95361,
+      1.4046
+    ],
+    "total_visible_meshes": 156,
+    "total_verts": 159044,
+    "total_polys": 160234
+  },
+  "material_collision_suffixes": [],
+  "inverted_normals_fixed": [
+    {
+      "object": "Talia_Teeth",
+      "reversed_components": 1,
+      "old_signed_vol": -2.35e-05,
+      "new_signed_vol": 4.21e-05
+    }
+  ],
+  "material_hygiene": {
+    "sheen_zeroed": 0,
+    "rough_clamped": 0,
+    "coat_rough_clamped": 0,
+    "cornea_verified": true,
+    "safety_glasses_verified": [
+      "Mat_Talia_SafetyGlassesFrame",
+      "Mat_Talia_SafetyGlassesLens",
+      "Mat_Talia_SafetyGlassesNosePads"
+    ],
+    "blended_mats": [
+      "Mat_Talia_Eyebrows",
+      "Mat_Talia_EyeCornea",
+      "Mat_Talia_Eyelashes",
+      "Mat_Talia_HairBangs",
+      "Mat_Talia_SafetyGlassesFrame",
+      "Mat_Talia_SafetyGlassesLens",
+      "Mat_Talia_SafetyGlassesNosePads"
+    ]
+  },
+  "modifier_hygiene": {
+    "applied_weighted_normals": 0,
+    "applied_scales": 0
+  },
+  "binding": {
+    "rigid_bindings": 127,
+    "soft_transfers": 27,
+    "preserved_bindings": 2,
+    "deform_bones": 53,
+    "ctrl_bones": 14,
+    "measured_hips_z_m": 0.8985,
+    "measured_crotch_z_m": 0.6636,
+    "crotch_firewall_verts_adjusted": 1102,
+    "glove_L_fingers_driven": "15/15",
+    "glove_R_fingers_driven": "15/15",
+    "gloves_th_bad": 0,
+    "part04_spine2_count": 24,
+    "part04_hips_count": 32,
+    "part04_sling_torso_grad": [
+      "Talia_CrossbodySling_Front",
+      "Talia_CrossbodySling_Rear"
+    ],
+    "part05_spine2_count": 52,
+    "boot_sole_hinges": {
+      "HazmatBoot_Outsole_L": {
+        "toe_verts": 335,
+        "toe_y_ref": -0.11675
+      },
+      "HazmatBoot_FoxingRim_L": {
+        "toe_verts": 612,
+        "toe_y_ref": -0.11675
+      },
+      "HazmatBoot_Outsole_R": {
+        "toe_verts": 335,
+        "toe_y_ref": -0.11675
+      },
+      "HazmatBoot_FoxingRim_R": {
+        "toe_verts": 612,
+        "toe_y_ref": -0.11675
+      }
+    },
+    "unbound_meshes": 0,
+    "world_bad_lr": []
+  },
+  "world_bad_lr": [],
+  "unused_slots_removed": 0,
+  "final_material_count": 40,
+  "final_image_count": 80,
+  "collections": {
+    "PART_01_HEAD_GOGGLES_N95_HOOD": 15,
+    "PART_02_TYVEK_HAZMAT_SUIT": 19,
+    "PART_03_NITRILE_GLOVES": 2,
+    "PART_04_HARNESS_PELICAN_BELT": 58,
+    "PART_05_HAZMAT_MED_BACKPACK": 52,
+    "PART_06_HAZMAT_BOOTS": 10,
+    "TALIA_RIG": 1
+  }
+}

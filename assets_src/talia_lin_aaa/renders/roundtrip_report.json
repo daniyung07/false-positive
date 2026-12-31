@@ -1,0 +1,126 @@
+{
+  "glb_path": "/home/antigravity/daniyung07/false-positive/public/assets/models/talia_lin_aaa.glb",
+  "glb_bytes": 9781968,
+  "mesh_count": 40,
+  "armature_found": true,
+  "armature_name": "TALIA_RIG",
+  "bone_count": 53,
+  "ctrl_bone_count": 0,
+  "has_head_top_end": true,
+  "material_count": 40,
+  "image_count": 83,
+  "bounds_min_m": [
+    -0.8363,
+    -0.1992,
+    -0.0
+  ],
+  "bounds_max_m": [
+    0.8363,
+    0.31792,
+    1.7002
+  ],
+  "low_roughness_mats": [],
+  "low_coat_roughness_mats": [],
+  "nonzero_sheen_mats": [],
+  "cornea_materials": [
+    {
+      "name": "Mat_Talia_EyeCornea",
+      "base_color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "alpha": 0.03,
+      "roughness": 0.045,
+      "coat_weight": 1.0,
+      "coat_roughness": 0.045,
+      "transmission_weight": 0.0,
+      "sheen_weight": 0.0,
+      "blend_method": "BLEND",
+      "surface_render_method": "BLENDED"
+    }
+  ],
+  "safety_glasses_materials": [
+    {
+      "name": "Mat_Talia_SafetyGlassesFrame",
+      "base_color": [
+        0.92,
+        0.95,
+        0.99,
+        1.0
+      ],
+      "alpha": 0.19,
+      "roughness": 0.048,
+      "specular_ior_level": 0.5,
+      "ior": 1.5,
+      "transmission_weight": 0.96,
+      "coat_weight": 1.0,
+      "coat_roughness": 0.048,
+      "sheen_weight": 0.0,
+      "blend_method": "BLEND",
+      "surface_render_method": "BLENDED"
+    },
+    {
+      "name": "Mat_Talia_SafetyGlassesLens",
+      "base_color": [
+        0.93,
+        0.96,
+        0.99,
+        1.0
+      ],
+      "alpha": 0.14,
+      "roughness": 0.048,
+      "specular_ior_level": 0.5,
+      "ior": 1.49,
+      "transmission_weight": 0.96,
+      "coat_weight": 1.0,
+      "coat_roughness": 0.048,
+      "sheen_weight": 0.0,
+      "blend_method": "BLEND",
+      "surface_render_method": "BLENDED"
+    },
+    {
+      "name": "Mat_Talia_SafetyGlassesNosePads",
+      "base_color": [
+        0.9,
+        0.92,
+        0.94,
+        1.0
+      ],
+      "alpha": 0.28,
+      "roughness": 0.24,
+      "specular_ior_level": 0.48,
+      "ior": 1.44,
+      "transmission_weight": 0.78,
+      "coat_weight": 0.15,
+      "coat_roughness": 0.22,
+      "sheen_weight": 0.0,
+      "blend_method": "BLEND",
+      "surface_render_method": "BLENDED"
+    }
+  ],
+  "pil_diff_vs_render_01_front": {
+    "ref_image": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/renders/render_01_front.png",
+    "cmp_image": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/renders/render_12_glb_roundtrip_front.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "mean_abs_diff_255": 0.788,
+    "mean_abs_diff_norm": 0.00309,
+    "mean_abs_diff_rgb": [
+      0.7874,
+      0.7919,
+      0.7847
+    ],
+    "fg_mean_abs_diff_255": 1.9514,
+    "rmse_255": 3.4248,
+    "rmse_rgb": [
+      3.4713,
+      3.4414,
+      3.3617
+    ],
+    "max_abs_diff_255": 148
+  }
+}

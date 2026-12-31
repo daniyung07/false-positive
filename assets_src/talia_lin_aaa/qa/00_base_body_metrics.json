@@ -1,0 +1,44 @@
+{
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/parts/00_base_body/base_body.blend",
+  "blender_version": "5.3.1",
+  "gates": {
+    "1_material_slot_usage": {
+      "pass": true,
+      "unused_slots": []
+    },
+    "2_stray_render_objects": {
+      "pass": true,
+      "stray_objects": []
+    },
+    "3_topology_and_ngons": {
+      "pass": true,
+      "ngon_limit": 12,
+      "issues": []
+    },
+    "7_skin_weights_and_bounds": {
+      "pass": true,
+      "issues": []
+    },
+    "8_motion_check_velocity": {
+      "pass": true,
+      "fps": 24.0,
+      "max_slide_ms": 0.12,
+      "max_mm_per_frame_at_fps": 5.0,
+      "issues": []
+    }
+  },
+  "advisory_transmissive": {
+    "advisory_warnings": []
+  },
+  "warnings": {
+    "roughness_floor_check": {
+      "min_roughness": 0.045,
+      "issues": []
+    },
+    "unapplied_scale_check": {
+      "tolerance": 0.001,
+      "issues": []
+    }
+  },
+  "all_passed": true
+}

@@ -1,0 +1,1852 @@
+{
+  "part": "05_hazmat_med_backpack",
+  "collection": "PART_HAZMAT_MED_BACKPACK",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/parts/05_hazmat_med_backpack/hazmat_med_backpack.blend",
+  "blender_version": "5.3.1",
+  "coordinate_frame": {
+    "forward": "-Y",
+    "back": "+Y",
+    "left": "+X",
+    "right": "-X",
+    "up": "+Z"
+  },
+  "pack_world_bounds_m": {
+    "min_m": [
+      -0.1831,
+      0.07852,
+      0.94561
+    ],
+    "max_m": [
+      0.1831,
+      0.30192,
+      1.3966
+    ],
+    "size_m": [
+      0.36621,
+      0.22341,
+      0.45099
+    ],
+    "x_mid_m": 0.0
+  },
+  "upper_pocket_meta": {
+    "z_span": [
+      1.224,
+      1.346
+    ],
+    "velcro_bounds_x": [
+      -0.079,
+      0.079
+    ],
+    "velcro_bounds_z": [
+      1.236,
+      1.304
+    ]
+  },
+  "side_pockets_and_canisters_m": {
+    "can_y_center_m": 0.14697,
+    "canisters": {
+      "L": {
+        "center_xy": [
+          0.145,
+          0.14697
+        ],
+        "radius_m": 0.0252,
+        "z_span_m": [
+          1.002,
+          1.212
+        ]
+      },
+      "R": {
+        "center_xy": [
+          -0.145,
+          0.14697
+        ],
+        "radius_m": 0.0252,
+        "z_span_m": [
+          1.002,
+          1.212
+        ]
+      }
+    }
+  },
+  "back_panel_y_vs_02_suit": {
+    "min_gap_mm": 5.22,
+    "max_gap_mm": 31.97,
+    "mean_gap_mm": 10.72,
+    "lumbar_min_mm": 5.56,
+    "lumbar_max_mm": 14.6,
+    "lumbar_mean_mm": 8.5,
+    "strap_lane_min_mm": 10.32,
+    "strap_lane_max_mm": 31.97,
+    "strap_lane_mean_mm": 15.59,
+    "slices": [
+      {
+        "z_m": 0.96,
+        "x_-0.10_mm": 10.25,
+        "x_-0.08_mm": 9.8,
+        "x_-0.04_mm": 8.25,
+        "x_+0.00_mm": 7.34,
+        "x_+0.04_mm": 8.72,
+        "x_+0.08_mm": 9.64,
+        "x_+0.10_mm": 9.79
+      },
+      {
+        "z_m": 1.0,
+        "x_-0.10_mm": 7.48,
+        "x_-0.08_mm": 5.98,
+        "x_-0.04_mm": 5.56,
+        "x_+0.00_mm": 6.04,
+        "x_+0.04_mm": 5.56,
+        "x_+0.08_mm": 5.97,
+        "x_+0.10_mm": 7.47
+      },
+      {
+        "z_m": 1.04,
+        "x_-0.10_mm": 14.58,
+        "x_-0.08_mm": 10.33,
+        "x_-0.04_mm": 7.32,
+        "x_+0.00_mm": 6.13,
+        "x_+0.04_mm": 7.36,
+        "x_+0.08_mm": 10.34,
+        "x_+0.10_mm": 14.6
+      },
+      {
+        "z_m": 1.08,
+        "x_-0.10_mm": 26.84,
+        "x_-0.08_mm": 17.91,
+        "x_-0.04_mm": 8.16,
+        "x_+0.00_mm": 5.78,
+        "x_+0.04_mm": 8.16,
+        "x_+0.08_mm": 17.91,
+        "x_+0.10_mm": 26.84
+      },
+      {
+        "z_m": 1.12,
+        "x_-0.10_mm": 22.01,
+        "x_-0.08_mm": 14.02,
+        "x_-0.04_mm": 6.44,
+        "x_+0.00_mm": 5.44,
+        "x_+0.04_mm": 6.44,
+        "x_+0.08_mm": 14.02,
+        "x_+0.10_mm": 22.02
+      },
+      {
+        "z_m": 1.16,
+        "x_-0.10_mm": 19.6,
+        "x_-0.08_mm": 13.13,
+        "x_-0.04_mm": 7.51,
+        "x_+0.00_mm": 5.51,
+        "x_+0.04_mm": 7.51,
+        "x_+0.08_mm": 13.16,
+        "x_+0.10_mm": 19.6
+      },
+      {
+        "z_m": 1.2,
+        "x_-0.10_mm": 13.33,
+        "x_-0.08_mm": 12.39,
+        "x_-0.04_mm": 6.18,
+        "x_+0.00_mm": 5.72,
+        "x_+0.04_mm": 5.83,
+        "x_+0.08_mm": 12.33,
+        "x_+0.10_mm": 15.16
+      },
+      {
+        "z_m": 1.24,
+        "x_-0.10_mm": 11.78,
+        "x_-0.08_mm": 11.59,
+        "x_-0.04_mm": 5.97,
+        "x_+0.00_mm": 5.57,
+        "x_+0.04_mm": 5.89,
+        "x_+0.08_mm": 11.59,
+        "x_+0.10_mm": 11.7
+      },
+      {
+        "z_m": 1.28,
+        "x_-0.10_mm": 10.75,
+        "x_-0.08_mm": 10.54,
+        "x_-0.04_mm": 5.68,
+        "x_+0.00_mm": 5.22,
+        "x_+0.04_mm": 5.6,
+        "x_+0.08_mm": 10.4,
+        "x_+0.10_mm": 10.32
+      },
+      {
+        "z_m": 1.32,
+        "x_-0.10_mm": 11.32,
+        "x_-0.08_mm": 11.08,
+        "x_-0.04_mm": 6.35,
+        "x_+0.00_mm": 5.6,
+        "x_+0.04_mm": 6.36,
+        "x_+0.08_mm": 11.03,
+        "x_+0.10_mm": 11.24
+      },
+      {
+        "z_m": 1.35,
+        "x_-0.10_mm": 31.79,
+        "x_-0.08_mm": 10.77,
+        "x_-0.04_mm": 5.7,
+        "x_+0.00_mm": 5.61,
+        "x_+0.04_mm": 5.7,
+        "x_+0.08_mm": 10.69,
+        "x_+0.10_mm": 31.97
+      }
+    ]
+  },
+  "clearances_vs_02_suit_mm": {
+    "target": "02_tyvek_hazmat_suit",
+    "total_pen_verts": 0,
+    "total_pen_5x5_face_samples": 0,
+    "min_vert_clearance_mm": 3.654,
+    "min_5x5_face_clearance_mm": 3.963,
+    "per_object": {
+      "Talia_Pack_MainBody": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 3.654,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 3.963
+      },
+      "Talia_Pack_BackPiping": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 10.542,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 9.813
+      },
+      "Talia_Pack_FrontPiping": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 89.035,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 88.981
+      },
+      "Talia_Pack_MainZipper": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 64.871,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 64.885
+      },
+      "Talia_Pack_MainZipSlider_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 71.884,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 72.076
+      },
+      "Talia_Pack_MainZipPull_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 77.281,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 77.46
+      },
+      "Talia_Pack_MainZipSlider_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 71.885,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 72.035
+      },
+      "Talia_Pack_MainZipPull_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 77.279,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 77.459
+      },
+      "Talia_Pack_UpperPocket": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 94.594,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 94.715
+      },
+      "Talia_Pack_UpperPiping": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 139.899,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 139.942
+      },
+      "Talia_Pack_UpperZipper": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 151.371,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 151.413
+      },
+      "Talia_Pack_UpperZipFlap": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 148.687,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 148.806
+      },
+      "Talia_Pack_UpperZipSlider": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 157.399,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 157.426
+      },
+      "Talia_Pack_UpperZipPull": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 161.928,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 162.088
+      },
+      "Talia_Pack_VelcroPanel": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 159.742,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 159.784
+      },
+      "Talia_Pack_VelcroStitch": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 164.444,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 164.604
+      },
+      "Talia_Pack_LowerPocket": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 99.708,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 94.801
+      },
+      "Talia_Pack_LowerPiping": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 153.587,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 144.323
+      },
+      "Talia_Pack_LowerZipper": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 126.5,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 126.917
+      },
+      "Talia_Pack_MolleRow_1": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 153.009,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 151.041
+      },
+      "Talia_Pack_MolleRow_2": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 160.558,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 157.78
+      },
+      "Talia_Pack_MolleRow_3": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 179.73,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 162.267
+      },
+      "Talia_Pack_MolleRow_4": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 182.618,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 165.776
+      },
+      "Talia_Pack_MolleRow_5": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 158.272,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 158.055
+      },
+      "Talia_Pack_MolleBarTacks": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 157.148,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 156.717
+      },
+      "Talia_Pack_FrontStrapTop_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 131.855,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 131.708
+      },
+      "Talia_Pack_FrontStrapBot_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 112.349,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 112.142
+      },
+      "Talia_Pack_FrontFastex_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 192.763,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 170.591
+      },
+      "Talia_Pack_FrontKeeper_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 193.33,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 193.504
+      },
+      "Talia_Pack_FrontStrapTop_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 131.834,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 131.708
+      },
+      "Talia_Pack_FrontStrapBot_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 112.335,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 112.194
+      },
+      "Talia_Pack_FrontFastex_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 174.097,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 172.061
+      },
+      "Talia_Pack_FrontKeeper_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 193.449,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 193.282
+      },
+      "Talia_Pack_SidePocket_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 39.003,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 39.467
+      },
+      "Talia_Pack_PocketFloor_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 59.144,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 59.44
+      },
+      "Talia_Pack_PocketElastic_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 48.171,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 48.276
+      },
+      "Talia_Pack_Canister_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 49.298,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 49.513
+      },
+      "Talia_Pack_SidePocket_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 39.003,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 39.467
+      },
+      "Talia_Pack_PocketFloor_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 59.25,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 59.556
+      },
+      "Talia_Pack_PocketElastic_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 48.171,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 48.276
+      },
+      "Talia_Pack_Canister_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 49.298,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 49.513
+      },
+      "Talia_Pack_SideStrapUp_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 25.724,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 25.869
+      },
+      "Talia_Pack_SideBuckleUp_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 132.932,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 133.083
+      },
+      "Talia_Pack_SideStrapLo_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 30.41,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 30.861
+      },
+      "Talia_Pack_SideBuckleLo_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 151.956,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 152.154
+      },
+      "Talia_Pack_SideStrapUp_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 25.7,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 25.869
+      },
+      "Talia_Pack_SideBuckleUp_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 133.264,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 133.33
+      },
+      "Talia_Pack_SideStrapLo_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 30.41,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 30.861
+      },
+      "Talia_Pack_SideBuckleLo_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 151.96,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 152.154
+      },
+      "Talia_Pack_GrabHandle": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 40.125,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 40.388
+      },
+      "Talia_Pack_HandlePad_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 34.467,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 34.592
+      },
+      "Talia_Pack_HandlePad_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 34.467,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 34.566
+      }
+    }
+  },
+  "clearances_vs_00_base_body_mm": {
+    "target": "00_base_body",
+    "total_pen_verts": 0,
+    "total_pen_5x5_face_samples": 0,
+    "min_vert_clearance_mm": 15.679,
+    "min_5x5_face_clearance_mm": 15.798,
+    "per_object": {
+      "Talia_Pack_MainBody": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 15.679,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 15.798
+      },
+      "Talia_Pack_BackPiping": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 22.512,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 22.549
+      },
+      "Talia_Pack_FrontPiping": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 97.571,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 96.593
+      },
+      "Talia_Pack_MainZipper": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 73.797,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 72.454
+      },
+      "Talia_Pack_MainZipSlider_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 84.42,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 84.661
+      },
+      "Talia_Pack_MainZipPull_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 90.306,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 90.571
+      },
+      "Talia_Pack_MainZipSlider_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 84.421,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 84.651
+      },
+      "Talia_Pack_MainZipPull_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 90.307,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 90.587
+      },
+      "Talia_Pack_UpperPocket": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 102.974,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 102.955
+      },
+      "Talia_Pack_UpperPiping": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 146.285,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 142.526
+      },
+      "Talia_Pack_UpperZipper": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 162.373,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 162.413
+      },
+      "Talia_Pack_UpperZipFlap": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 159.146,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 159.198
+      },
+      "Talia_Pack_UpperZipSlider": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 163.685,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 161.79
+      },
+      "Talia_Pack_UpperZipPull": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 171.676,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 172.696
+      },
+      "Talia_Pack_VelcroPanel": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 171.41,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 169.555
+      },
+      "Talia_Pack_VelcroStitch": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 175.742,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 175.386
+      },
+      "Talia_Pack_LowerPocket": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 112.295,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 112.603
+      },
+      "Talia_Pack_LowerPiping": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 157.515,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 155.508
+      },
+      "Talia_Pack_LowerZipper": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 157.597,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 157.582
+      },
+      "Talia_Pack_MolleRow_1": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 166.627,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 166.922
+      },
+      "Talia_Pack_MolleRow_2": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 191.842,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 192.085
+      },
+      "Talia_Pack_MolleRow_3": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 210.569,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 210.921
+      },
+      "Talia_Pack_MolleRow_4": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 205.037,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 205.417
+      },
+      "Talia_Pack_MolleRow_5": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 190.603,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 190.597
+      },
+      "Talia_Pack_MolleBarTacks": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 169.628,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 169.798
+      },
+      "Talia_Pack_FrontStrapTop_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 147.714,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 147.374
+      },
+      "Talia_Pack_FrontStrapBot_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 118.024,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 118.124
+      },
+      "Talia_Pack_FrontFastex_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 219.046,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 217.999
+      },
+      "Talia_Pack_FrontKeeper_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 231.936,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 231.62
+      },
+      "Talia_Pack_FrontStrapTop_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 147.714,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 147.374
+      },
+      "Talia_Pack_FrontStrapBot_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 119.258,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 119.028
+      },
+      "Talia_Pack_FrontFastex_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 219.046,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 217.999
+      },
+      "Talia_Pack_FrontKeeper_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 231.706,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 231.799
+      },
+      "Talia_Pack_SidePocket_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 49.852,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 50.274
+      },
+      "Talia_Pack_PocketFloor_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 71.483,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 70.472
+      },
+      "Talia_Pack_PocketElastic_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 72.4,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 72.603
+      },
+      "Talia_Pack_Canister_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 63.19,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 63.38
+      },
+      "Talia_Pack_SidePocket_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 49.852,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 50.274
+      },
+      "Talia_Pack_PocketFloor_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 70.358,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 70.472
+      },
+      "Talia_Pack_PocketElastic_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 72.4,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 72.603
+      },
+      "Talia_Pack_Canister_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 63.19,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 63.38
+      },
+      "Talia_Pack_SideStrapUp_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 38.825,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 38.966
+      },
+      "Talia_Pack_SideBuckleUp_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 146.054,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 146.242
+      },
+      "Talia_Pack_SideStrapLo_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 53.923,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 54.47
+      },
+      "Talia_Pack_SideBuckleLo_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 172.772,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 173.115
+      },
+      "Talia_Pack_SideStrapUp_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 38.825,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 38.966
+      },
+      "Talia_Pack_SideBuckleUp_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 146.054,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 145.941
+      },
+      "Talia_Pack_SideStrapLo_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 53.923,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 54.47
+      },
+      "Talia_Pack_SideBuckleLo_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 173.224,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 172.835
+      },
+      "Talia_Pack_GrabHandle": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 50.04,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 51.397
+      },
+      "Talia_Pack_HandlePad_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 44.285,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 44.053
+      },
+      "Talia_Pack_HandlePad_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 44.255,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 44.711
+      }
+    }
+  },
+  "unpacked_images": [],
+  "materials_audit": {
+    "Mat_Pack_CanisterGreyOlive": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.32,
+      "metallic": 0.06,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Pack_CorduraStone": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Pack_CorduraTrim": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Pack_HardwareBlack": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.24,
+      "metallic": 0.08,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Pack_MolleOlive": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Pack_Paracord": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Pack_StitchOlive": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.88,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Pack_VelcroLoop": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.48,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Pack_ZipperTrack": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.32,
+      "metallic": 0.14,
+      "emission_sampling": "NONE"
+    }
+  },
+  "totals": {
+    "objects": 52,
+    "verts": 19068,
+    "polys": 19500,
+    "quads": 17912,
+    "tris": 1588,
+    "ngons": 0,
+    "non_manifold_edges": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0
+  },
+  "mesh_stats": {
+    "Talia_Pack_MainBody": {
+      "verts": 1538,
+      "polys": 1536,
+      "quads": 1536,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraStone"
+      ]
+    },
+    "Talia_Pack_BackPiping": {
+      "verts": 704,
+      "polys": 704,
+      "quads": 704,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ]
+    },
+    "Talia_Pack_FrontPiping": {
+      "verts": 704,
+      "polys": 704,
+      "quads": 704,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ]
+    },
+    "Talia_Pack_MainZipper": {
+      "verts": 512,
+      "polys": 510,
+      "quads": 510,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_ZipperTrack"
+      ]
+    },
+    "Talia_Pack_MainZipSlider_L": {
+      "verts": 96,
+      "polys": 90,
+      "quads": 90,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ]
+    },
+    "Talia_Pack_MainZipPull_L": {
+      "verts": 34,
+      "polys": 40,
+      "quads": 24,
+      "tris": 16,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_Paracord"
+      ]
+    },
+    "Talia_Pack_MainZipSlider_R": {
+      "verts": 96,
+      "polys": 90,
+      "quads": 90,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ]
+    },
+    "Talia_Pack_MainZipPull_R": {
+      "verts": 34,
+      "polys": 40,
+      "quads": 24,
+      "tris": 16,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_Paracord"
+      ]
+    },
+    "Talia_Pack_UpperPocket": {
+      "verts": 1538,
+      "polys": 1536,
+      "quads": 1536,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraStone"
+      ]
+    },
+    "Talia_Pack_UpperPiping": {
+      "verts": 512,
+      "polys": 512,
+      "quads": 512,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ]
+    },
+    "Talia_Pack_UpperZipper": {
+      "verts": 152,
+      "polys": 150,
+      "quads": 150,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_ZipperTrack"
+      ]
+    },
+    "Talia_Pack_UpperZipFlap": {
+      "verts": 152,
+      "polys": 150,
+      "quads": 150,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ]
+    },
+    "Talia_Pack_UpperZipSlider": {
+      "verts": 96,
+      "polys": 90,
+      "quads": 90,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ]
+    },
+    "Talia_Pack_UpperZipPull": {
+      "verts": 34,
+      "polys": 40,
+      "quads": 24,
+      "tris": 16,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_Paracord"
+      ]
+    },
+    "Talia_Pack_VelcroPanel": {
+      "verts": 1178,
+      "polys": 1176,
+      "quads": 1176,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_VelcroLoop"
+      ]
+    },
+    "Talia_Pack_VelcroStitch": {
+      "verts": 882,
+      "polys": 1134,
+      "quads": 378,
+      "tris": 756,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_StitchOlive"
+      ]
+    },
+    "Talia_Pack_LowerPocket": {
+      "verts": 1538,
+      "polys": 1536,
+      "quads": 1536,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraStone"
+      ]
+    },
+    "Talia_Pack_LowerPiping": {
+      "verts": 576,
+      "polys": 576,
+      "quads": 576,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ]
+    },
+    "Talia_Pack_LowerZipper": {
+      "verts": 320,
+      "polys": 318,
+      "quads": 318,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_ZipperTrack"
+      ]
+    },
+    "Talia_Pack_MolleRow_1": {
+      "verts": 248,
+      "polys": 246,
+      "quads": 246,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_MolleRow_2": {
+      "verts": 248,
+      "polys": 246,
+      "quads": 246,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_MolleRow_3": {
+      "verts": 248,
+      "polys": 246,
+      "quads": 246,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_MolleRow_4": {
+      "verts": 248,
+      "polys": 246,
+      "quads": 246,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_MolleRow_5": {
+      "verts": 248,
+      "polys": 246,
+      "quads": 246,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_MolleBarTacks": {
+      "verts": 540,
+      "polys": 720,
+      "quads": 240,
+      "tris": 480,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_StitchOlive"
+      ]
+    },
+    "Talia_Pack_FrontStrapTop_L": {
+      "verts": 48,
+      "polys": 46,
+      "quads": 46,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_FrontStrapBot_L": {
+      "verts": 56,
+      "polys": 54,
+      "quads": 54,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_FrontFastex_L": {
+      "verts": 224,
+      "polys": 210,
+      "quads": 210,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ]
+    },
+    "Talia_Pack_FrontKeeper_L": {
+      "verts": 16,
+      "polys": 14,
+      "quads": 14,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_FrontStrapTop_R": {
+      "verts": 48,
+      "polys": 46,
+      "quads": 46,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_FrontStrapBot_R": {
+      "verts": 56,
+      "polys": 54,
+      "quads": 54,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_FrontFastex_R": {
+      "verts": 224,
+      "polys": 210,
+      "quads": 210,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ]
+    },
+    "Talia_Pack_FrontKeeper_R": {
+      "verts": 16,
+      "polys": 14,
+      "quads": 14,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_SidePocket_L": {
+      "verts": 480,
+      "polys": 478,
+      "quads": 478,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraStone"
+      ]
+    },
+    "Talia_Pack_PocketFloor_L": {
+      "verts": 42,
+      "polys": 60,
+      "quads": 20,
+      "tris": 40,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ]
+    },
+    "Talia_Pack_PocketElastic_L": {
+      "verts": 224,
+      "polys": 222,
+      "quads": 222,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ]
+    },
+    "Talia_Pack_Canister_L": {
+      "verts": 1570,
+      "polys": 1624,
+      "quads": 1512,
+      "tris": 112,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CanisterGreyOlive"
+      ]
+    },
+    "Talia_Pack_SidePocket_R": {
+      "verts": 480,
+      "polys": 478,
+      "quads": 478,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraStone"
+      ]
+    },
+    "Talia_Pack_PocketFloor_R": {
+      "verts": 42,
+      "polys": 60,
+      "quads": 20,
+      "tris": 40,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ]
+    },
+    "Talia_Pack_PocketElastic_R": {
+      "verts": 224,
+      "polys": 222,
+      "quads": 222,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ]
+    },
+    "Talia_Pack_Canister_R": {
+      "verts": 1570,
+      "polys": 1624,
+      "quads": 1512,
+      "tris": 112,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_CanisterGreyOlive"
+      ]
+    },
+    "Talia_Pack_SideStrapUp_L": {
+      "verts": 40,
+      "polys": 38,
+      "quads": 38,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_SideBuckleUp_L": {
+      "verts": 224,
+      "polys": 210,
+      "quads": 210,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ]
+    },
+    "Talia_Pack_SideStrapLo_L": {
+      "verts": 48,
+      "polys": 46,
+      "quads": 46,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_SideBuckleLo_L": {
+      "verts": 224,
+      "polys": 210,
+      "quads": 210,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ]
+    },
+    "Talia_Pack_SideStrapUp_R": {
+      "verts": 40,
+      "polys": 38,
+      "quads": 38,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_SideBuckleUp_R": {
+      "verts": 224,
+      "polys": 210,
+      "quads": 210,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ]
+    },
+    "Talia_Pack_SideStrapLo_R": {
+      "verts": 48,
+      "polys": 46,
+      "quads": 46,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_SideBuckleLo_R": {
+      "verts": 224,
+      "polys": 210,
+      "quads": 210,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ]
+    },
+    "Talia_Pack_GrabHandle": {
+      "verts": 168,
+      "polys": 166,
+      "quads": 166,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ]
+    },
+    "Talia_Pack_HandlePad_L": {
+      "verts": 16,
+      "polys": 14,
+      "quads": 14,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_StitchOlive"
+      ]
+    },
+    "Talia_Pack_HandlePad_R": {
+      "verts": 16,
+      "polys": 14,
+      "quads": 14,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Pack_StitchOlive"
+      ]
+    }
+  }
+}

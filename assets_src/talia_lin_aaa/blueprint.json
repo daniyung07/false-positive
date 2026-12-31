@@ -1,0 +1,2660 @@
+{
+  "meta": {
+    "character": "Dr. Talia 'Doc' Lin",
+    "roster_id": "04",
+    "callsign": "DOC",
+    "asset_id": "talia_lin_aaa",
+    "version": "1.0.0",
+    "units": "meters",
+    "bare_crown_height_m": 1.68,
+    "hooded_crown_height_m": 1.7,
+    "blender_version_target": "5.3.1",
+    "gltf_toolchain_node_modules": "assets_src/marcus_zero_aaa/tools/node_modules",
+    "references": {
+      "sheet_4view": "assets_src/talia_lin_aaa/refs/sheet_4view.jpg",
+      "front": "assets_src/talia_lin_aaa/refs/front.jpg",
+      "left_profile": "assets_src/talia_lin_aaa/refs/left_profile.jpg",
+      "back": "assets_src/talia_lin_aaa/refs/back.jpg",
+      "three_quarter": "assets_src/talia_lin_aaa/refs/three_quarter.jpg"
+    },
+    "color_space_note": "Empirically verified in Blender 5.3.1: image.pixels holds raw sRGB byte/255 values for JPEG loads; both srgb_rgb/srgb_hex and accurately converted linear_rgb are provided. Use linear_rgb for Blender Principled BSDF Base Color inputs and keep sheen_weight=0.0, roughness>=0.045, coat_roughness>=0.045."
+  },
+  "asymmetry_rules": {
+    "coordinate_frame": {
+      "forward": "-Y",
+      "backward": "+Y",
+      "up": "+Z",
+      "character_left": "+X (viewer RIGHT in front view, viewer LEFT in back view, facing camera in left_profile)",
+      "character_right": "-X (viewer LEFT in front view, viewer RIGHT in back view)"
+    },
+    "view_consistency_note": "front.jpg, three_quarter.jpg, and back.jpg are 100% consistent on asymmetry: the single matte-black hard-shell Pelican medical case hangs on Character RIGHT (-X) outer hip/thigh, suspended by an olive-drab diagonal crossbody strap running from Character LEFT shoulder (+X) down across the front chest to Character RIGHT hip (-X). A single olive-drab MOLLE hip pouch sits on Character LEFT (+X) waist belt. In left_profile.jpg Talia faces viewer-LEFT (-Y) with her LEFT arm (+X, silver duct-tape wrist seal + teal nitrile glove) hanging straight down beside the olive left hip pouch; the Pelican case from her opposite (-X) side peeks slightly forward/aft of the thigh in the 2D profile sheet and must NOT be duplicated onto Character LEFT (+X).",
+    "character_left_pos_x": [
+      "single olive-drab MOLLE hip pouch mounted on the waist belt at Character LEFT (+X) hip ONLY",
+      "upper shoulder anchor of the olive-drab diagonal crossbody Pelican strap at Character LEFT (+X) shoulder"
+    ],
+    "character_right_neg_x": [
+      "heavy ribbed matte-black hard-shell Pelican medical case hanging at Character RIGHT (-X) outer hip/thigh ONLY",
+      "lower carabiner/D-ring clip of the diagonal crossbody strap attaching to the Pelican case top handle at Character RIGHT (-X)"
+    ],
+    "central_symmetric": [
+      "compact ~28-30yo East Asian female field medic likeness (1.680 m bare crown, ~1.700 m hooded crown), calm focused gaze",
+      "dark black-brown hair tucked inside Tyvek hood with subtle dark fringe strands peeking across upper forehead/temples",
+      "clear polycarbonate laboratory safety spectacles with thin clear rims resting over eyes & nose bridge",
+      "molded white N95 particulate respirator mask with centered front circular exhalation valve and yellow elastic head straps",
+      "full-body crinkled off-white Tyvek biohazard hazmat coverall with integrated fitted hood (twin rear hood taped seams), front vertical storm-flap zipper placket, horizontal chest seam, rear vertical center taped seam, elasticated shin cuffs, and weathered lower-limb mud/grime",
+      "matte silver-grey cloth duct tape wraps sealing BOTH Tyvek wrist cuffs above the gloves",
+      "snug medical teal/turquoise nitrile gloves on BOTH hands (full 15/15 Mixamo finger articulation L->R)",
+      "olive-drab tactical backpack shoulder harness (draped via C-infinity polar-arc helper, zero shoulder horns) with horizontal sternum strap + matte-black Fastex buckle, and olive-drab waist belt + centered matte-black Fastex buckle",
+      "compact stone-grey Cordura medical backpack mounted flush on upper-mid back (Z ~ 0.96..1.38 m) with top grab handle, upper zippered pocket + Velcro loop patch, lower pouch with olive-drab MOLLE webbing & 2 matte-black Fastex buckles, and dual side pockets each holding a grey-olive cylindrical decon/water canister bottle",
+      "muddy weathered Tyvek hazmat boot covers secured by elastic ankle bands over flat combat boots with thick notched charcoal Vibram lug soles dead-flat at Z=0.000000 m (zero heels)"
+    ]
+  },
+  "landmarks": {
+    "spec_canonical": {
+      "source_doc": "docs/pose_bone_specs/00_Master_Rig_Standards_Foot_Hand_6Heroes.md",
+      "row": "04",
+      "build_class": "Female Compact Hazmat Medic",
+      "height_bare_crown_z_m": 1.68,
+      "height_hooded_crown_z_m": 1.7,
+      "landmarks_z_m": {
+        "Crown_bare": 1.68,
+        "Crown_hooded": 1.7,
+        "Neck": 1.411,
+        "Shoulder": 1.331,
+        "Hips_live": 0.906,
+        "Hips_sheet": 0.85,
+        "Knee_live": 0.483,
+        "Knee_sheet": 0.433,
+        "Ankle": 0.108,
+        "Floor": 0.0
+      },
+      "half_widths_x_m": {
+        "Hip_joint": 0.088,
+        "Shoulder_joint": 0.166,
+        "Shoulder_outer": 0.202
+      },
+      "segment_lengths_m": {
+        "UpperArm": 0.254,
+        "ForeArm": 0.244,
+        "Wrist_to_Palm": 0.086,
+        "Max_Arm_Reach": 0.498,
+        "Safe_Arm_Reach_R": 0.465,
+        "Safe_Arm_Reach_L": 0.478,
+        "Thigh": 0.388,
+        "Shin": 0.368,
+        "Max_Leg_Reach": 0.756,
+        "Safe_Leg_Reach": 0.735
+      },
+      "pre_bend_local_euler_xyz_deg": {
+        "LeftForeArm": [
+          0.0,
+          0.0,
+          38.0
+        ],
+        "RightForeArm": [
+          0.0,
+          0.0,
+          -38.0
+        ],
+        "LeftLeg": [
+          -22.0,
+          0.0,
+          0.0
+        ],
+        "RightLeg": [
+          -22.0,
+          0.0,
+          0.0
+        ]
+      },
+      "pole_angles_deg": {
+        "LeftLeg": 90.0,
+        "RightLeg": 90.0,
+        "LeftForeArm": 0.0,
+        "RightForeArm": 180.0
+      },
+      "boot_sole_rigid_max_z_m": 0.0745,
+      "arm_scale": 0.9745,
+      "retarget_scale_vs_marcus": [
+        0.89,
+        0.89,
+        0.908
+      ]
+    },
+    "glb_measured": {
+      "source_glb": "public/assets/models/talia_hazmat.glb",
+      "armature_name": "Armature_Talia",
+      "joint_count": 53,
+      "joint_order": [
+        "mixamorig:Hips",
+        "mixamorig:LeftUpLeg",
+        "mixamorig:LeftLeg",
+        "mixamorig:LeftFoot",
+        "mixamorig:LeftToeBase",
+        "mixamorig:RightUpLeg",
+        "mixamorig:RightLeg",
+        "mixamorig:RightFoot",
+        "mixamorig:RightToeBase",
+        "mixamorig:Spine",
+        "mixamorig:Spine1",
+        "mixamorig:Spine2",
+        "mixamorig:LeftShoulder",
+        "mixamorig:LeftArm",
+        "mixamorig:LeftForeArm",
+        "mixamorig:LeftHand",
+        "mixamorig:LeftHandIndex1",
+        "mixamorig:LeftHandIndex2",
+        "mixamorig:LeftHandIndex3",
+        "mixamorig:LeftHandMiddle1",
+        "mixamorig:LeftHandMiddle2",
+        "mixamorig:LeftHandMiddle3",
+        "mixamorig:LeftHandPinky1",
+        "mixamorig:LeftHandPinky2",
+        "mixamorig:LeftHandPinky3",
+        "mixamorig:LeftHandRing1",
+        "mixamorig:LeftHandRing2",
+        "mixamorig:LeftHandRing3",
+        "mixamorig:LeftHandThumb1",
+        "mixamorig:LeftHandThumb2",
+        "mixamorig:LeftHandThumb3",
+        "mixamorig:Neck",
+        "mixamorig:Head",
+        "mixamorig:HeadTop_End",
+        "mixamorig:RightShoulder",
+        "mixamorig:RightArm",
+        "mixamorig:RightForeArm",
+        "mixamorig:RightHand",
+        "mixamorig:RightHandIndex1",
+        "mixamorig:RightHandIndex2",
+        "mixamorig:RightHandIndex3",
+        "mixamorig:RightHandMiddle1",
+        "mixamorig:RightHandMiddle2",
+        "mixamorig:RightHandMiddle3",
+        "mixamorig:RightHandPinky1",
+        "mixamorig:RightHandPinky2",
+        "mixamorig:RightHandPinky3",
+        "mixamorig:RightHandRing1",
+        "mixamorig:RightHandRing2",
+        "mixamorig:RightHandRing3",
+        "mixamorig:RightHandThumb1",
+        "mixamorig:RightHandThumb2",
+        "mixamorig:RightHandThumb3"
+      ],
+      "bones": {
+        "mixamorig:Hips": {
+          "short_name": "Hips",
+          "parent": null,
+          "head_m": [
+            0.0,
+            -0.02135,
+            0.90892
+          ],
+          "tail_m": [
+            0.0,
+            -0.02135,
+            1.00538
+          ],
+          "length_m": 0.09646,
+          "use_deform": true
+        },
+        "mixamorig:LeftUpLeg": {
+          "short_name": "LeftUpLeg",
+          "parent": "mixamorig:Hips",
+          "head_m": [
+            0.08461,
+            -0.01168,
+            0.8553
+          ],
+          "tail_m": [
+            0.11978,
+            0.01994,
+            0.46455
+          ],
+          "length_m": 0.3936,
+          "use_deform": true
+        },
+        "mixamorig:LeftLeg": {
+          "short_name": "LeftLeg",
+          "parent": "mixamorig:LeftUpLeg",
+          "head_m": [
+            0.11978,
+            0.01994,
+            0.46455
+          ],
+          "tail_m": [
+            0.15153,
+            0.03203,
+            0.10057
+          ],
+          "length_m": 0.36557,
+          "use_deform": true
+        },
+        "mixamorig:LeftFoot": {
+          "short_name": "LeftFoot",
+          "parent": "mixamorig:LeftLeg",
+          "head_m": [
+            0.15153,
+            0.03203,
+            0.10057
+          ],
+          "tail_m": [
+            0.14231,
+            -0.09763,
+            0.01295
+          ],
+          "length_m": 0.15676,
+          "use_deform": true
+        },
+        "mixamorig:LeftToeBase": {
+          "short_name": "LeftToeBase",
+          "parent": "mixamorig:LeftFoot",
+          "head_m": [
+            0.14231,
+            -0.09763,
+            0.01295
+          ],
+          "tail_m": [
+            0.12745,
+            -0.25351,
+            0.02048
+          ],
+          "length_m": 0.15676,
+          "use_deform": true
+        },
+        "mixamorig:RightUpLeg": {
+          "short_name": "RightUpLeg",
+          "parent": "mixamorig:Hips",
+          "head_m": [
+            -0.08461,
+            -0.00881,
+            0.8553
+          ],
+          "tail_m": [
+            -0.11978,
+            0.01721,
+            0.46455
+          ],
+          "length_m": 0.39319,
+          "use_deform": true
+        },
+        "mixamorig:RightLeg": {
+          "short_name": "RightLeg",
+          "parent": "mixamorig:RightUpLeg",
+          "head_m": [
+            -0.11978,
+            0.01721,
+            0.46455
+          ],
+          "tail_m": [
+            -0.15153,
+            0.03111,
+            0.10057
+          ],
+          "length_m": 0.36563,
+          "use_deform": true
+        },
+        "mixamorig:RightFoot": {
+          "short_name": "RightFoot",
+          "parent": "mixamorig:RightLeg",
+          "head_m": [
+            -0.15153,
+            0.03111,
+            0.10057
+          ],
+          "tail_m": [
+            -0.14231,
+            -0.10044,
+            0.01295
+          ],
+          "length_m": 0.15832,
+          "use_deform": true
+        },
+        "mixamorig:RightToeBase": {
+          "short_name": "RightToeBase",
+          "parent": "mixamorig:RightFoot",
+          "head_m": [
+            -0.14231,
+            -0.10044,
+            0.01295
+          ],
+          "tail_m": [
+            -0.12761,
+            -0.2579,
+            0.02038
+          ],
+          "length_m": 0.15832,
+          "use_deform": true
+        },
+        "mixamorig:Spine": {
+          "short_name": "Spine",
+          "parent": "mixamorig:Hips",
+          "head_m": [
+            0.0,
+            -0.0164,
+            1.00525
+          ],
+          "tail_m": [
+            0.0,
+            -0.01061,
+            1.11764
+          ],
+          "length_m": 0.11254,
+          "use_deform": true
+        },
+        "mixamorig:Spine1": {
+          "short_name": "Spine1",
+          "parent": "mixamorig:Spine",
+          "head_m": [
+            0.0,
+            -0.01061,
+            1.11764
+          ],
+          "tail_m": [
+            0.0,
+            -0.004,
+            1.24608
+          ],
+          "length_m": 0.12861,
+          "use_deform": true
+        },
+        "mixamorig:Spine2": {
+          "short_name": "Spine2",
+          "parent": "mixamorig:Spine1",
+          "head_m": [
+            0.0,
+            -0.004,
+            1.24608
+          ],
+          "tail_m": [
+            0.0,
+            0.00327,
+            1.38742
+          ],
+          "length_m": 0.14153,
+          "use_deform": true
+        },
+        "mixamorig:LeftShoulder": {
+          "short_name": "LeftShoulder",
+          "parent": "mixamorig:Spine2",
+          "head_m": [
+            0.05681,
+            0.00319,
+            1.37551
+          ],
+          "tail_m": [
+            0.17237,
+            0.00271,
+            1.3455
+          ],
+          "length_m": 0.11939,
+          "use_deform": true
+        },
+        "mixamorig:LeftArm": {
+          "short_name": "LeftArm",
+          "parent": "mixamorig:LeftShoulder",
+          "head_m": [
+            0.17237,
+            0.00271,
+            1.3455
+          ],
+          "tail_m": [
+            0.39592,
+            0.02219,
+            1.33027
+          ],
+          "length_m": 0.22492,
+          "use_deform": true
+        },
+        "mixamorig:LeftForeArm": {
+          "short_name": "LeftForeArm",
+          "parent": "mixamorig:LeftArm",
+          "head_m": [
+            0.39592,
+            0.02219,
+            1.33027
+          ],
+          "tail_m": [
+            0.63795,
+            0.01258,
+            1.34353
+          ],
+          "length_m": 0.24258,
+          "use_deform": true
+        },
+        "mixamorig:LeftHand": {
+          "short_name": "LeftHand",
+          "parent": "mixamorig:LeftForeArm",
+          "head_m": [
+            0.63795,
+            0.01258,
+            1.34353
+          ],
+          "tail_m": [
+            0.67534,
+            0.0114,
+            1.34224
+          ],
+          "length_m": 0.03743,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandIndex1": {
+          "short_name": "LeftHandIndex1",
+          "parent": "mixamorig:LeftHand",
+          "head_m": [
+            0.7158,
+            -0.02234,
+            1.34054
+          ],
+          "tail_m": [
+            0.74474,
+            -0.02432,
+            1.33881
+          ],
+          "length_m": 0.02906,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandIndex2": {
+          "short_name": "LeftHandIndex2",
+          "parent": "mixamorig:LeftHandIndex1",
+          "head_m": [
+            0.74475,
+            -0.02429,
+            1.33881
+          ],
+          "tail_m": [
+            0.77093,
+            -0.02623,
+            1.33269
+          ],
+          "length_m": 0.02696,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandIndex3": {
+          "short_name": "LeftHandIndex3",
+          "parent": "mixamorig:LeftHandIndex2",
+          "head_m": [
+            0.77093,
+            -0.02625,
+            1.33269
+          ],
+          "tail_m": [
+            0.79676,
+            -0.02821,
+            1.32522
+          ],
+          "length_m": 0.02696,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandMiddle1": {
+          "short_name": "LeftHandMiddle1",
+          "parent": "mixamorig:LeftHand",
+          "head_m": [
+            0.71771,
+            0.00093,
+            1.34327
+          ],
+          "tail_m": [
+            0.74948,
+            -0.0006,
+            1.34089
+          ],
+          "length_m": 0.0319,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandMiddle2": {
+          "short_name": "LeftHandMiddle2",
+          "parent": "mixamorig:LeftHandMiddle1",
+          "head_m": [
+            0.74948,
+            -0.00057,
+            1.34088
+          ],
+          "tail_m": [
+            0.77783,
+            -0.00213,
+            1.33281
+          ],
+          "length_m": 0.02952,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandMiddle3": {
+          "short_name": "LeftHandMiddle3",
+          "parent": "mixamorig:LeftHandMiddle2",
+          "head_m": [
+            0.77783,
+            -0.00215,
+            1.33281
+          ],
+          "tail_m": [
+            0.80589,
+            -0.00373,
+            1.32379
+          ],
+          "length_m": 0.02952,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandPinky1": {
+          "short_name": "LeftHandPinky1",
+          "parent": "mixamorig:LeftHand",
+          "head_m": [
+            0.71789,
+            0.04107,
+            1.33862
+          ],
+          "tail_m": [
+            0.74036,
+            0.04045,
+            1.33703
+          ],
+          "length_m": 0.02254,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandPinky2": {
+          "short_name": "LeftHandPinky2",
+          "parent": "mixamorig:LeftHandPinky1",
+          "head_m": [
+            0.74036,
+            0.04046,
+            1.33703
+          ],
+          "tail_m": [
+            0.75831,
+            0.03985,
+            1.33205
+          ],
+          "length_m": 0.01864,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandPinky3": {
+          "short_name": "LeftHandPinky3",
+          "parent": "mixamorig:LeftHandPinky2",
+          "head_m": [
+            0.75831,
+            0.03984,
+            1.33205
+          ],
+          "tail_m": [
+            0.77672,
+            0.03929,
+            1.32924
+          ],
+          "length_m": 0.01864,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandRing1": {
+          "short_name": "LeftHandRing1",
+          "parent": "mixamorig:LeftHand",
+          "head_m": [
+            0.71938,
+            0.02062,
+            1.3419
+          ],
+          "tail_m": [
+            0.74644,
+            0.02144,
+            1.33989
+          ],
+          "length_m": 0.02715,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandRing2": {
+          "short_name": "LeftHandRing2",
+          "parent": "mixamorig:LeftHandRing1",
+          "head_m": [
+            0.74644,
+            0.02141,
+            1.33989
+          ],
+          "tail_m": [
+            0.77068,
+            0.02195,
+            1.33146
+          ],
+          "length_m": 0.02567,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandRing3": {
+          "short_name": "LeftHandRing3",
+          "parent": "mixamorig:LeftHandRing2",
+          "head_m": [
+            0.77068,
+            0.02198,
+            1.33146
+          ],
+          "tail_m": [
+            0.79566,
+            0.02261,
+            1.32556
+          ],
+          "length_m": 0.02567,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandThumb1": {
+          "short_name": "LeftHandThumb1",
+          "parent": "mixamorig:LeftHand",
+          "head_m": [
+            0.66001,
+            -0.01555,
+            1.3324
+          ],
+          "tail_m": [
+            0.68191,
+            -0.03369,
+            1.32303
+          ],
+          "length_m": 0.02995,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandThumb2": {
+          "short_name": "LeftHandThumb2",
+          "parent": "mixamorig:LeftHandThumb1",
+          "head_m": [
+            0.67766,
+            -0.03804,
+            1.3235
+          ],
+          "tail_m": [
+            0.69845,
+            -0.05547,
+            1.31112
+          ],
+          "length_m": 0.02982,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandThumb3": {
+          "short_name": "LeftHandThumb3",
+          "parent": "mixamorig:LeftHandThumb2",
+          "head_m": [
+            0.69989,
+            -0.05353,
+            1.31105
+          ],
+          "tail_m": [
+            0.72254,
+            -0.07206,
+            1.30531
+          ],
+          "length_m": 0.02982,
+          "use_deform": true
+        },
+        "mixamorig:Neck": {
+          "short_name": "Neck",
+          "parent": "mixamorig:Spine2",
+          "head_m": [
+            0.0,
+            0.00343,
+            1.39058
+          ],
+          "tail_m": [
+            0.0,
+            0.00343,
+            1.49114
+          ],
+          "length_m": 0.10055,
+          "use_deform": true
+        },
+        "mixamorig:Head": {
+          "short_name": "Head",
+          "parent": "mixamorig:Neck",
+          "head_m": [
+            -0.0,
+            -0.02358,
+            1.48744
+          ],
+          "tail_m": [
+            -0.0,
+            -0.02358,
+            1.58244
+          ],
+          "length_m": 0.095,
+          "use_deform": true
+        },
+        "mixamorig:HeadTop_End": {
+          "short_name": "HeadTop_End",
+          "parent": "mixamorig:Head",
+          "head_m": [
+            0.0,
+            -0.0022,
+            1.58
+          ],
+          "tail_m": [
+            0.0,
+            -0.0022,
+            1.675
+          ],
+          "length_m": 0.095,
+          "use_deform": true
+        },
+        "mixamorig:RightShoulder": {
+          "short_name": "RightShoulder",
+          "parent": "mixamorig:Spine2",
+          "head_m": [
+            -0.05681,
+            0.00368,
+            1.37551
+          ],
+          "tail_m": [
+            -0.17237,
+            0.00416,
+            1.3455
+          ],
+          "length_m": 0.11939,
+          "use_deform": true
+        },
+        "mixamorig:RightArm": {
+          "short_name": "RightArm",
+          "parent": "mixamorig:RightShoulder",
+          "head_m": [
+            -0.17237,
+            0.00416,
+            1.3455
+          ],
+          "tail_m": [
+            -0.39592,
+            0.02241,
+            1.33027
+          ],
+          "length_m": 0.22481,
+          "use_deform": true
+        },
+        "mixamorig:RightForeArm": {
+          "short_name": "RightForeArm",
+          "parent": "mixamorig:RightArm",
+          "head_m": [
+            -0.39592,
+            0.02241,
+            1.33027
+          ],
+          "tail_m": [
+            -0.63795,
+            0.01183,
+            1.34353
+          ],
+          "length_m": 0.24262,
+          "use_deform": true
+        },
+        "mixamorig:RightHand": {
+          "short_name": "RightHand",
+          "parent": "mixamorig:RightForeArm",
+          "head_m": [
+            -0.63795,
+            0.01183,
+            1.34353
+          ],
+          "tail_m": [
+            -0.67566,
+            0.01083,
+            1.34236
+          ],
+          "length_m": 0.03774,
+          "use_deform": true
+        },
+        "mixamorig:RightHandIndex1": {
+          "short_name": "RightHandIndex1",
+          "parent": "mixamorig:RightHand",
+          "head_m": [
+            -0.71518,
+            -0.02216,
+            1.34036
+          ],
+          "tail_m": [
+            -0.7443,
+            -0.02443,
+            1.33892
+          ],
+          "length_m": 0.02924,
+          "use_deform": true
+        },
+        "mixamorig:RightHandIndex2": {
+          "short_name": "RightHandIndex2",
+          "parent": "mixamorig:RightHandIndex1",
+          "head_m": [
+            -0.74431,
+            -0.02429,
+            1.33892
+          ],
+          "tail_m": [
+            -0.77087,
+            -0.02646,
+            1.33266
+          ],
+          "length_m": 0.02738,
+          "use_deform": true
+        },
+        "mixamorig:RightHandIndex3": {
+          "short_name": "RightHandIndex3",
+          "parent": "mixamorig:RightHandIndex2",
+          "head_m": [
+            -0.77087,
+            -0.02649,
+            1.33266
+          ],
+          "tail_m": [
+            -0.79657,
+            -0.02866,
+            1.32345
+          ],
+          "length_m": 0.02738,
+          "use_deform": true
+        },
+        "mixamorig:RightHandMiddle1": {
+          "short_name": "RightHandMiddle1",
+          "parent": "mixamorig:RightHand",
+          "head_m": [
+            -0.71864,
+            0.00076,
+            1.34276
+          ],
+          "tail_m": [
+            -0.75005,
+            0.00012,
+            1.34105
+          ],
+          "length_m": 0.03146,
+          "use_deform": true
+        },
+        "mixamorig:RightHandMiddle2": {
+          "short_name": "RightHandMiddle2",
+          "parent": "mixamorig:RightHandMiddle1",
+          "head_m": [
+            -0.75005,
+            0.0002,
+            1.34104
+          ],
+          "tail_m": [
+            -0.77801,
+            -0.0005,
+            1.33269
+          ],
+          "length_m": 0.02919,
+          "use_deform": true
+        },
+        "mixamorig:RightHandMiddle3": {
+          "short_name": "RightHandMiddle3",
+          "parent": "mixamorig:RightHandMiddle2",
+          "head_m": [
+            -0.77801,
+            -0.00056,
+            1.33269
+          ],
+          "tail_m": [
+            -0.8064,
+            -0.00124,
+            1.32596
+          ],
+          "length_m": 0.02919,
+          "use_deform": true
+        },
+        "mixamorig:RightHandPinky1": {
+          "short_name": "RightHandPinky1",
+          "parent": "mixamorig:RightHand",
+          "head_m": [
+            -0.71653,
+            0.04014,
+            1.33942
+          ],
+          "tail_m": [
+            -0.74018,
+            0.04091,
+            1.33719
+          ],
+          "length_m": 0.02377,
+          "use_deform": true
+        },
+        "mixamorig:RightHandPinky2": {
+          "short_name": "RightHandPinky2",
+          "parent": "mixamorig:RightHandPinky1",
+          "head_m": [
+            -0.74018,
+            0.04093,
+            1.33719
+          ],
+          "tail_m": [
+            -0.75817,
+            0.04146,
+            1.33225
+          ],
+          "length_m": 0.01866,
+          "use_deform": true
+        },
+        "mixamorig:RightHandPinky3": {
+          "short_name": "RightHandPinky3",
+          "parent": "mixamorig:RightHandPinky2",
+          "head_m": [
+            -0.75817,
+            0.04145,
+            1.33225
+          ],
+          "tail_m": [
+            -0.7763,
+            0.04199,
+            1.32784
+          ],
+          "length_m": 0.01866,
+          "use_deform": true
+        },
+        "mixamorig:RightHandRing1": {
+          "short_name": "RightHandRing1",
+          "parent": "mixamorig:RightHand",
+          "head_m": [
+            -0.72198,
+            0.02015,
+            1.34339
+          ],
+          "tail_m": [
+            -0.74753,
+            0.02094,
+            1.33946
+          ],
+          "length_m": 0.02586,
+          "use_deform": true
+        },
+        "mixamorig:RightHandRing2": {
+          "short_name": "RightHandRing2",
+          "parent": "mixamorig:RightHandRing1",
+          "head_m": [
+            -0.74753,
+            0.02095,
+            1.33946
+          ],
+          "tail_m": [
+            -0.7713,
+            0.0216,
+            1.33132
+          ],
+          "length_m": 0.02513,
+          "use_deform": true
+        },
+        "mixamorig:RightHandRing3": {
+          "short_name": "RightHandRing3",
+          "parent": "mixamorig:RightHandRing2",
+          "head_m": [
+            -0.7713,
+            0.02157,
+            1.33132
+          ],
+          "tail_m": [
+            -0.79613,
+            0.02234,
+            1.32755
+          ],
+          "length_m": 0.02513,
+          "use_deform": true
+        },
+        "mixamorig:RightHandThumb1": {
+          "short_name": "RightHandThumb1",
+          "parent": "mixamorig:RightHand",
+          "head_m": [
+            -0.66055,
+            -0.01621,
+            1.33223
+          ],
+          "tail_m": [
+            -0.68328,
+            -0.03367,
+            1.32273
+          ],
+          "length_m": 0.03019,
+          "use_deform": true
+        },
+        "mixamorig:RightHandThumb2": {
+          "short_name": "RightHandThumb2",
+          "parent": "mixamorig:RightHandThumb1",
+          "head_m": [
+            -0.67864,
+            -0.03864,
+            1.3232
+          ],
+          "tail_m": [
+            -0.6992,
+            -0.05457,
+            1.31116
+          ],
+          "length_m": 0.02866,
+          "use_deform": true
+        },
+        "mixamorig:RightHandThumb3": {
+          "short_name": "RightHandThumb3",
+          "parent": "mixamorig:RightHandThumb2",
+          "head_m": [
+            -0.7,
+            -0.05346,
+            1.31113
+          ],
+          "tail_m": [
+            -0.72269,
+            -0.07063,
+            1.30773
+          ],
+          "length_m": 0.02866,
+          "use_deform": true
+        }
+      },
+      "meshes": {
+        "Talia_Ch11": {
+          "verts": 29312,
+          "polys": 52661,
+          "x_range_m": [
+            -0.8047,
+            0.8047
+          ],
+          "y_range_m": [
+            -0.1721,
+            0.1169
+          ],
+          "z_range_m": [
+            -0.0,
+            1.68
+          ]
+        },
+        "Talia_Gear_Mat_Talia_MedicPatch_HD": {
+          "verts": 13,
+          "polys": 12,
+          "x_range_m": [
+            -0.025,
+            0.025
+          ],
+          "y_range_m": [
+            -0.17,
+            -0.167
+          ],
+          "z_range_m": [
+            1.222,
+            1.272
+          ]
+        },
+        "Talia_Gear_Mat_Talia_MolleStrap_HD": {
+          "verts": 1341,
+          "polys": 1488,
+          "x_range_m": [
+            -0.118,
+            0.118
+          ],
+          "y_range_m": [
+            -0.19,
+            0.1183
+          ],
+          "z_range_m": [
+            1.096,
+            1.216
+          ]
+        },
+        "Talia_Gear_Mat_Talia_OliveVest_HD": {
+          "verts": 3452,
+          "polys": 4840,
+          "x_range_m": [
+            -0.1812,
+            0.1796
+          ],
+          "y_range_m": [
+            -0.1872,
+            0.1261
+          ],
+          "z_range_m": [
+            1.064,
+            1.4751
+          ]
+        }
+      },
+      "measured_landmarks": {
+        "Hips_z": 0.90892,
+        "Hip_half_x": 0.08461,
+        "LeftUpLeg_z": 0.8553,
+        "Knee_z": 0.46455,
+        "Ankle_z": 0.10057,
+        "ToeBase_z": 0.01295,
+        "Neck_z": 1.39058,
+        "Head_z": 1.48744,
+        "HeadTop_End_z": 1.58,
+        "HeadTop_End_tail_z": 1.675,
+        "Shoulder_arm_z": 1.3455,
+        "Shoulder_arm_half_x": 0.17237,
+        "Wrist_half_x": 0.63795,
+        "UpperArm_len": 0.22491,
+        "ForeArm_len": 0.24258,
+        "Wrist_to_Middle1_len": 0.08061,
+        "Thigh_len": 0.3936,
+        "Shin_len": 0.36556
+      }
+    },
+    "reconciliation": {
+      "glb_joint_count_vs_mpfb_mixamo": {
+        "glb_joints": 53,
+        "mpfb_builtin_mixamo_joints": 52,
+        "difference": "talia_hazmat.glb includes mixamorig:HeadTop_End (53rd leaf bone) if joint_count==53; base_body must retain all 53 deform bones including HeadTop_End after MPFB Mixamo rig import."
+      },
+      "deltas_glb_minus_spec_m": {
+        "Hips_z": 0.0029,
+        "Hips_z_vs_sheet": 0.0589,
+        "Hip_half_x": -0.0034,
+        "Knee_z_vs_live": -0.0184,
+        "Knee_z_vs_sheet": 0.0316,
+        "Ankle_z": -0.0074,
+        "Neck_z": -0.0204,
+        "HeadTop_End_z_vs_bare_crown": -0.1,
+        "HeadTop_End_tail_z_vs_bare_crown": -0.005,
+        "HeadTop_End_z_vs_hooded_crown": -0.12,
+        "Shoulder_arm_z": 0.0145,
+        "Shoulder_arm_half_x": 0.0064,
+        "UpperArm_len": -0.0291,
+        "ForeArm_len": -0.0014,
+        "Wrist_to_Middle1_vs_Palm": -0.0054,
+        "Thigh_len": 0.0056,
+        "Shin_len": -0.0024
+      },
+      "canonical_decision": "Author the new AAA base body + Mixamo rig to canonical 00_Master_Rig_Standards row 04 metric targets (bare crown Z=1.680 m, hooded crown Z~1.700 m, Neck Z=1.411 m, Shoulder Z=1.331 +/-0.166 m [outer 0.202 m], Hips Z=0.906 +/-0.088 m [sheet 0.850 m], Knee Z=0.483 m [sheet 0.433 m], Ankle Z=0.108 m, UpperArm=0.254 m, ForeArm=0.244 m, Thigh=0.388 m, Shin=0.368 m, Wrist->Palm=0.086 m) while retaining all 53 Mixamo bones (including mixamorig:HeadTop_End) for drop-in Three.js compatibility."
+    }
+  },
+  "silhouette": {
+    "calibration": {
+      "front": {
+        "image_size_px": [
+          1024,
+          1024
+        ],
+        "y_top_px": 42,
+        "y_bot_px": 1003,
+        "height_px": 961,
+        "center_x_px": 512.0,
+        "px_per_meter": 565.294
+      },
+      "left_profile": {
+        "image_size_px": [
+          1024,
+          1024
+        ],
+        "y_top_px": 42,
+        "y_bot_px": 1007,
+        "height_px": 965,
+        "center_x_px": 511.0,
+        "px_per_meter": 567.647
+      },
+      "back": {
+        "image_size_px": [
+          1024,
+          1024
+        ],
+        "y_top_px": 42,
+        "y_bot_px": 1004,
+        "height_px": 962,
+        "center_x_px": 512.0,
+        "px_per_meter": 565.882
+      }
+    },
+    "height_reference_m": 1.7,
+    "bare_head_crown_z_m": 1.68,
+    "hooded_crown_z_m": 1.7,
+    "notes": "front.jpg and back.jpg are strict weaponless T-pose orthographics calibrated to hooded_crown_z_m=1.700 m (~2.0 cm Tyvek hood loft over canonical bare_head_crown_z_m=1.680 m). front_width_m clips extended T-pose arms (Z=1.18..1.42 m) and the hanging Character RIGHT (-X) Pelican case (Z=0.60..0.95 m) to report pure suit/torso width; front_full_span_m retains full unclipped extent. left_profile.jpg shows Talia's LEFT profile facing viewer-LEFT (-Y) with her LEFT arm (+X) hanging beside the torso, stone-grey medical backpack protruding +Y (Z=0.96..1.38 m), and opposite-side Pelican case peeking slightly fore/aft of the thigh (Z=0.60..0.92 m).",
+    "vertical_slices_5cm": [
+      {
+        "z_m": 0.0,
+        "front_width_m": 0.4369,
+        "front_full_span_m": 0.4369,
+        "front_full_min_x_m": -0.2247,
+        "front_full_max_x_m": 0.2123,
+        "back_width_m": 0.3552,
+        "back_full_span_m": 0.3552,
+        "left_profile_depth_m": 0.1075,
+        "profile_front_neg_y_m": -0.1233,
+        "profile_back_pos_y_m": -0.0159,
+        "note": "flat notched charcoal Vibram lug outsole (Z=0.000 m)"
+      },
+      {
+        "z_m": 0.05,
+        "front_width_m": 0.49,
+        "front_full_span_m": 0.49,
+        "front_full_min_x_m": -0.2441,
+        "front_full_max_x_m": 0.2459,
+        "back_width_m": 0.4612,
+        "back_full_span_m": 0.4612,
+        "left_profile_depth_m": 0.2766,
+        "profile_front_neg_y_m": -0.1392,
+        "profile_back_pos_y_m": 0.1374,
+        "note": "muddy Tyvek hazmat boot cover vamp & elastic ankle cuff"
+      },
+      {
+        "z_m": 0.1,
+        "front_width_m": 0.4546,
+        "front_full_span_m": 0.4546,
+        "front_full_min_x_m": -0.2264,
+        "front_full_max_x_m": 0.2282,
+        "back_width_m": 0.4648,
+        "back_full_span_m": 0.4648,
+        "left_profile_depth_m": 0.2942,
+        "profile_front_neg_y_m": -0.1603,
+        "profile_back_pos_y_m": 0.1339,
+        "note": "muddy Tyvek hazmat boot cover vamp & elastic ankle cuff"
+      },
+      {
+        "z_m": 0.15,
+        "front_width_m": 0.4069,
+        "front_full_span_m": 0.4069,
+        "front_full_min_x_m": -0.2017,
+        "front_full_max_x_m": 0.2052,
+        "back_width_m": 0.4277,
+        "back_full_span_m": 0.4277,
+        "left_profile_depth_m": 0.2854,
+        "profile_front_neg_y_m": -0.155,
+        "profile_back_pos_y_m": 0.1304,
+        "note": "muddy Tyvek hazmat boot cover vamp & elastic ankle cuff"
+      },
+      {
+        "z_m": 0.2,
+        "front_width_m": 0.4334,
+        "front_full_span_m": 0.4334,
+        "front_full_min_x_m": -0.2158,
+        "front_full_max_x_m": 0.2176,
+        "back_width_m": 0.4436,
+        "back_full_span_m": 0.4436,
+        "left_profile_depth_m": 0.1815,
+        "profile_front_neg_y_m": -0.044,
+        "profile_back_pos_y_m": 0.1374,
+        "note": "bloused lower Tyvek shin cuff & elastic calf gather"
+      },
+      {
+        "z_m": 0.25,
+        "front_width_m": 0.4334,
+        "front_full_span_m": 0.4334,
+        "front_full_min_x_m": -0.2158,
+        "front_full_max_x_m": 0.2176,
+        "back_width_m": 0.4436,
+        "back_full_span_m": 0.4436,
+        "left_profile_depth_m": 0.1815,
+        "profile_front_neg_y_m": -0.044,
+        "profile_back_pos_y_m": 0.1374,
+        "note": "bloused lower Tyvek shin cuff & elastic calf gather"
+      },
+      {
+        "z_m": 0.3,
+        "front_width_m": 0.4334,
+        "front_full_span_m": 0.4334,
+        "front_full_min_x_m": -0.2158,
+        "front_full_max_x_m": 0.2176,
+        "back_width_m": 0.4312,
+        "back_full_span_m": 0.4312,
+        "left_profile_depth_m": 0.185,
+        "profile_front_neg_y_m": -0.0511,
+        "profile_back_pos_y_m": 0.1339,
+        "note": "bloused lower Tyvek shin cuff & elastic calf gather"
+      },
+      {
+        "z_m": 0.35,
+        "front_width_m": 0.4334,
+        "front_full_span_m": 0.4334,
+        "front_full_min_x_m": -0.2158,
+        "front_full_max_x_m": 0.2176,
+        "back_width_m": 0.44,
+        "back_full_span_m": 0.44,
+        "left_profile_depth_m": 0.1744,
+        "profile_front_neg_y_m": -0.044,
+        "profile_back_pos_y_m": 0.1304,
+        "note": "Tyvek knees & lower thighs with field grime/mud weathering"
+      },
+      {
+        "z_m": 0.4,
+        "front_width_m": 0.4263,
+        "front_full_span_m": 0.4263,
+        "front_full_min_x_m": -0.2123,
+        "front_full_max_x_m": 0.214,
+        "back_width_m": 0.4277,
+        "back_full_span_m": 0.4277,
+        "left_profile_depth_m": 0.185,
+        "profile_front_neg_y_m": -0.0581,
+        "profile_back_pos_y_m": 0.1268,
+        "note": "Tyvek knees & lower thighs with field grime/mud weathering"
+      },
+      {
+        "z_m": 0.45,
+        "front_width_m": 0.4228,
+        "front_full_span_m": 0.4228,
+        "front_full_min_x_m": -0.2123,
+        "front_full_max_x_m": 0.2105,
+        "back_width_m": 0.4259,
+        "back_full_span_m": 0.4259,
+        "left_profile_depth_m": 0.1973,
+        "profile_front_neg_y_m": -0.0793,
+        "profile_back_pos_y_m": 0.118,
+        "note": "Tyvek knees & lower thighs with field grime/mud weathering"
+      },
+      {
+        "z_m": 0.5,
+        "front_width_m": 0.4228,
+        "front_full_span_m": 0.4228,
+        "front_full_min_x_m": -0.2087,
+        "front_full_max_x_m": 0.214,
+        "back_width_m": 0.4259,
+        "back_full_span_m": 0.4259,
+        "left_profile_depth_m": 0.2061,
+        "profile_front_neg_y_m": -0.0934,
+        "profile_back_pos_y_m": 0.1127,
+        "note": "Tyvek knees & lower thighs with field grime/mud weathering"
+      },
+      {
+        "z_m": 0.55,
+        "front_width_m": 0.4263,
+        "front_full_span_m": 0.4263,
+        "front_full_min_x_m": -0.2123,
+        "front_full_max_x_m": 0.214,
+        "back_width_m": 0.4294,
+        "back_full_span_m": 0.4294,
+        "left_profile_depth_m": 0.2096,
+        "profile_front_neg_y_m": -0.1004,
+        "profile_back_pos_y_m": 0.1092,
+        "note": "Tyvek knees & lower thighs with field grime/mud weathering"
+      },
+      {
+        "z_m": 0.6,
+        "front_width_m": 0.4228,
+        "front_full_span_m": 0.4228,
+        "front_full_min_x_m": -0.2087,
+        "front_full_max_x_m": 0.214,
+        "back_width_m": 0.4223,
+        "back_full_span_m": 0.4223,
+        "left_profile_depth_m": 0.2237,
+        "profile_front_neg_y_m": -0.1075,
+        "profile_back_pos_y_m": 0.1163,
+        "note": "Tyvek upper thighs / pelvis; black Pelican medical case hangs on Character RIGHT (-X) (Pelican case extends -X on Character RIGHT)"
+      },
+      {
+        "z_m": 0.65,
+        "front_width_m": 0.4299,
+        "front_full_span_m": 0.5395,
+        "front_full_min_x_m": -0.329,
+        "front_full_max_x_m": 0.2105,
+        "back_width_m": 0.4188,
+        "back_full_span_m": 0.5142,
+        "left_profile_depth_m": 0.2343,
+        "profile_front_neg_y_m": -0.111,
+        "profile_back_pos_y_m": 0.1233,
+        "note": "Tyvek upper thighs / pelvis; black Pelican medical case hangs on Character RIGHT (-X) (Pelican case extends -X on Character RIGHT)"
+      },
+      {
+        "z_m": 0.7,
+        "front_width_m": 0.4299,
+        "front_full_span_m": 0.5572,
+        "front_full_min_x_m": -0.3467,
+        "front_full_max_x_m": 0.2105,
+        "back_width_m": 0.4277,
+        "back_full_span_m": 0.5743,
+        "left_profile_depth_m": 0.3259,
+        "profile_front_neg_y_m": -0.1885,
+        "profile_back_pos_y_m": 0.1374,
+        "note": "Tyvek upper thighs / pelvis; black Pelican medical case hangs on Character RIGHT (-X) (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m) (Pelican case extends -X on Character RIGHT)"
+      },
+      {
+        "z_m": 0.75,
+        "front_width_m": 0.4228,
+        "front_full_span_m": 0.5537,
+        "front_full_min_x_m": -0.3503,
+        "front_full_max_x_m": 0.2034,
+        "back_width_m": 0.4241,
+        "back_full_span_m": 0.5708,
+        "left_profile_depth_m": 0.4105,
+        "profile_front_neg_y_m": -0.2061,
+        "profile_back_pos_y_m": 0.2044,
+        "note": "Tyvek upper thighs / pelvis; black Pelican medical case hangs on Character RIGHT (-X) (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m) (Pelican case extends -X on Character RIGHT)"
+      },
+      {
+        "z_m": 0.8,
+        "front_width_m": 0.4193,
+        "front_full_span_m": 0.5431,
+        "front_full_min_x_m": -0.3432,
+        "front_full_max_x_m": 0.1999,
+        "back_width_m": 0.417,
+        "back_full_span_m": 0.5531,
+        "left_profile_depth_m": 0.414,
+        "profile_front_neg_y_m": -0.2061,
+        "profile_back_pos_y_m": 0.2079,
+        "note": "Tyvek upper thighs / pelvis; black Pelican medical case hangs on Character RIGHT (-X) (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m) (Pelican case extends -X on Character RIGHT)"
+      },
+      {
+        "z_m": 0.85,
+        "front_width_m": 0.4122,
+        "front_full_span_m": 0.5289,
+        "front_full_min_x_m": -0.3361,
+        "front_full_max_x_m": 0.1928,
+        "back_width_m": 0.4135,
+        "back_full_span_m": 0.539,
+        "left_profile_depth_m": 0.4105,
+        "profile_front_neg_y_m": -0.2061,
+        "profile_back_pos_y_m": 0.2044,
+        "note": "Tyvek upper thighs / pelvis; black Pelican medical case hangs on Character RIGHT (-X) (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m) (Pelican case extends -X on Character RIGHT)"
+      },
+      {
+        "z_m": 0.9,
+        "front_width_m": 0.4157,
+        "front_full_span_m": 0.5236,
+        "front_full_min_x_m": -0.3273,
+        "front_full_max_x_m": 0.1964,
+        "back_width_m": 0.4064,
+        "back_full_span_m": 0.5248,
+        "left_profile_depth_m": 0.4105,
+        "profile_front_neg_y_m": -0.2096,
+        "profile_back_pos_y_m": 0.2008,
+        "note": "olive tactical waist belt, centered matte-black buckle & LEFT (+X) hip pouch (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m) (Pelican case extends -X on Character RIGHT)"
+      },
+      {
+        "z_m": 0.95,
+        "front_width_m": 0.4228,
+        "front_full_span_m": 0.5289,
+        "front_full_min_x_m": -0.3255,
+        "front_full_max_x_m": 0.2034,
+        "back_width_m": 0.4206,
+        "back_full_span_m": 0.5125,
+        "left_profile_depth_m": 0.3946,
+        "profile_front_neg_y_m": -0.2008,
+        "profile_back_pos_y_m": 0.1938,
+        "note": "olive tactical waist belt, centered matte-black buckle & LEFT (+X) hip pouch (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m) (Pelican case extends -X on Character RIGHT)"
+      },
+      {
+        "z_m": 1.0,
+        "front_width_m": 0.4369,
+        "front_full_span_m": 0.4369,
+        "front_full_min_x_m": -0.2335,
+        "front_full_max_x_m": 0.2034,
+        "back_width_m": 0.4277,
+        "back_full_span_m": 0.4277,
+        "left_profile_depth_m": 0.377,
+        "profile_front_neg_y_m": -0.1709,
+        "profile_back_pos_y_m": 0.2061,
+        "note": "Tyvek waist/mid-torso, diagonal crossbody strap & lower stone-grey medical backpack (+Y) (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m)"
+      },
+      {
+        "z_m": 1.05,
+        "front_width_m": 0.3839,
+        "front_full_span_m": 0.3839,
+        "front_full_min_x_m": -0.1946,
+        "front_full_max_x_m": 0.1893,
+        "back_width_m": 0.3782,
+        "back_full_span_m": 0.3782,
+        "left_profile_depth_m": 0.4387,
+        "profile_front_neg_y_m": -0.1568,
+        "profile_back_pos_y_m": 0.2819,
+        "note": "Tyvek waist/mid-torso, diagonal crossbody strap & lower stone-grey medical backpack (+Y) (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m)"
+      },
+      {
+        "z_m": 1.1,
+        "front_width_m": 0.3839,
+        "front_full_span_m": 0.3839,
+        "front_full_min_x_m": -0.1911,
+        "front_full_max_x_m": 0.1928,
+        "back_width_m": 0.3905,
+        "back_full_span_m": 0.3905,
+        "left_profile_depth_m": 0.4457,
+        "profile_front_neg_y_m": -0.1533,
+        "profile_back_pos_y_m": 0.2924,
+        "note": "Tyvek waist/mid-torso, diagonal crossbody strap & lower stone-grey medical backpack (+Y) (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m)"
+      },
+      {
+        "z_m": 1.15,
+        "front_width_m": 0.3626,
+        "front_full_span_m": 0.3626,
+        "front_full_min_x_m": -0.1804,
+        "front_full_max_x_m": 0.1822,
+        "back_width_m": 0.3658,
+        "back_full_span_m": 0.3658,
+        "left_profile_depth_m": 0.4527,
+        "profile_front_neg_y_m": -0.1497,
+        "profile_back_pos_y_m": 0.303,
+        "note": "Tyvek waist/mid-torso, diagonal crossbody strap & lower stone-grey medical backpack (+Y) (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m)"
+      },
+      {
+        "z_m": 1.2,
+        "front_width_m": 0.3715,
+        "front_full_span_m": 0.3715,
+        "front_full_min_x_m": -0.1857,
+        "front_full_max_x_m": 0.1857,
+        "back_width_m": 0.3729,
+        "back_full_span_m": 0.3729,
+        "left_profile_depth_m": 0.4404,
+        "profile_front_neg_y_m": -0.1427,
+        "profile_back_pos_y_m": 0.2977,
+        "note": "chest, olive shoulder harness + sternum buckle, T-pose arms/duct-tape wrists/teal gloves & upper backpack (+Y) (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m)"
+      },
+      {
+        "z_m": 1.25,
+        "front_width_m": 0.4989,
+        "front_full_span_m": 1.0738,
+        "front_full_min_x_m": -0.5378,
+        "front_full_max_x_m": 0.536,
+        "back_width_m": 0.4983,
+        "back_full_span_m": 1.0656,
+        "left_profile_depth_m": 0.4246,
+        "profile_front_neg_y_m": -0.1356,
+        "profile_back_pos_y_m": 0.2889,
+        "note": "chest, olive shoulder harness + sternum buckle, T-pose arms/duct-tape wrists/teal gloves & upper backpack (+Y) (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m)"
+      },
+      {
+        "z_m": 1.3,
+        "front_width_m": 0.4989,
+        "front_full_span_m": 1.6045,
+        "front_full_min_x_m": -0.8031,
+        "front_full_max_x_m": 0.8014,
+        "back_width_m": 0.4983,
+        "back_full_span_m": 1.5957,
+        "left_profile_depth_m": 0.4105,
+        "profile_front_neg_y_m": -0.118,
+        "profile_back_pos_y_m": 0.2924,
+        "note": "chest, olive shoulder harness + sternum buckle, T-pose arms/duct-tape wrists/teal gloves & upper backpack (+Y) (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m)"
+      },
+      {
+        "z_m": 1.35,
+        "front_width_m": 0.4989,
+        "front_full_span_m": 1.424,
+        "front_full_min_x_m": -0.7129,
+        "front_full_max_x_m": 0.7111,
+        "back_width_m": 0.4983,
+        "back_full_span_m": 1.4226,
+        "left_profile_depth_m": 0.3752,
+        "profile_front_neg_y_m": -0.0934,
+        "profile_back_pos_y_m": 0.2819,
+        "note": "chest, olive shoulder harness + sternum buckle, T-pose arms/duct-tape wrists/teal gloves & upper backpack (+Y) (left_profile arm hangs beside torso; backpack projects +Y at Z=0.96..1.38 m)"
+      },
+      {
+        "z_m": 1.4,
+        "front_width_m": 0.4989,
+        "front_full_span_m": 0.5785,
+        "front_full_min_x_m": -0.2848,
+        "front_full_max_x_m": 0.2937,
+        "back_width_m": 0.4983,
+        "back_full_span_m": 0.5779,
+        "left_profile_depth_m": 0.2625,
+        "profile_front_neg_y_m": -0.0669,
+        "profile_back_pos_y_m": 0.1955,
+        "note": "Tyvek hooded neck collar & N95 chin rim"
+      },
+      {
+        "z_m": 1.45,
+        "front_width_m": 0.2282,
+        "front_full_span_m": 0.2282,
+        "front_full_min_x_m": -0.1132,
+        "front_full_max_x_m": 0.115,
+        "back_width_m": 0.2315,
+        "back_full_span_m": 0.2315,
+        "left_profile_depth_m": 0.2202,
+        "profile_front_neg_y_m": -0.118,
+        "profile_back_pos_y_m": 0.1022,
+        "note": "Tyvek hooded neck collar & N95 chin rim"
+      },
+      {
+        "z_m": 1.5,
+        "front_width_m": 0.1964,
+        "front_full_span_m": 0.1964,
+        "front_full_min_x_m": -0.0991,
+        "front_full_max_x_m": 0.0973,
+        "back_width_m": 0.1997,
+        "back_full_span_m": 0.1997,
+        "left_profile_depth_m": 0.2378,
+        "profile_front_neg_y_m": -0.1286,
+        "profile_back_pos_y_m": 0.1092,
+        "note": "fitted Tyvek hood framing East Asian face, clear safety glasses, white N95 mask & yellow straps"
+      },
+      {
+        "z_m": 1.55,
+        "front_width_m": 0.2105,
+        "front_full_span_m": 0.2105,
+        "front_full_min_x_m": -0.1061,
+        "front_full_max_x_m": 0.1044,
+        "back_width_m": 0.2103,
+        "back_full_span_m": 0.2103,
+        "left_profile_depth_m": 0.2273,
+        "profile_front_neg_y_m": -0.1145,
+        "profile_back_pos_y_m": 0.1127,
+        "note": "fitted Tyvek hood framing East Asian face, clear safety glasses, white N95 mask & yellow straps"
+      },
+      {
+        "z_m": 1.6,
+        "front_width_m": 0.1999,
+        "front_full_span_m": 0.1999,
+        "front_full_min_x_m": -0.0991,
+        "front_full_max_x_m": 0.1008,
+        "back_width_m": 0.2032,
+        "back_full_span_m": 0.2032,
+        "left_profile_depth_m": 0.2202,
+        "profile_front_neg_y_m": -0.1075,
+        "profile_back_pos_y_m": 0.1127,
+        "note": "fitted Tyvek hood framing East Asian face, clear safety glasses, white N95 mask & yellow straps"
+      },
+      {
+        "z_m": 1.65,
+        "front_width_m": 0.1698,
+        "front_full_span_m": 0.1698,
+        "front_full_min_x_m": -0.0849,
+        "front_full_max_x_m": 0.0849,
+        "back_width_m": 0.1714,
+        "back_full_span_m": 0.1714,
+        "left_profile_depth_m": 0.1991,
+        "profile_front_neg_y_m": -0.0987,
+        "profile_back_pos_y_m": 0.1004,
+        "note": "fitted Tyvek hood framing East Asian face, clear safety glasses, white N95 mask & yellow straps"
+      },
+      {
+        "z_m": 1.68,
+        "front_width_m": 0.1327,
+        "front_full_span_m": 0.1327,
+        "front_full_min_x_m": -0.0672,
+        "front_full_max_x_m": 0.0655,
+        "back_width_m": 0.1361,
+        "back_full_span_m": 0.1361,
+        "left_profile_depth_m": 0.1533,
+        "profile_front_neg_y_m": -0.0722,
+        "profile_back_pos_y_m": 0.081,
+        "note": "fitted Tyvek hood crown (~1.700 m over 1.680 m bare head crown)"
+      },
+      {
+        "z_m": 1.7,
+        "front_width_m": 0.0831,
+        "front_full_span_m": 0.0831,
+        "front_full_min_x_m": -0.0442,
+        "front_full_max_x_m": 0.0389,
+        "back_width_m": 0.0831,
+        "back_full_span_m": 0.0831,
+        "left_profile_depth_m": 0.0828,
+        "profile_front_neg_y_m": -0.0317,
+        "profile_back_pos_y_m": 0.0511,
+        "note": "fitted Tyvek hood crown (~1.700 m over 1.680 m bare head crown)"
+      },
+      {
+        "z_m": 1.72,
+        "front_width_m": 0.0,
+        "front_full_span_m": 0.0,
+        "front_full_min_x_m": 0.0,
+        "front_full_max_x_m": 0.0,
+        "back_width_m": 0.0,
+        "back_full_span_m": 0.0,
+        "left_profile_depth_m": 0.0,
+        "profile_front_neg_y_m": 0.0,
+        "profile_back_pos_y_m": 0.0,
+        "note": "above hooded crown (1.72 m ceiling check)"
+      }
+    ],
+    "arm_taper": [
+      {
+        "x_abs_m": 0.18,
+        "left_pos_x_tyvek_sleeve": {
+          "diameter_z_m": 0.2388,
+          "radius_z_m": 0.1194,
+          "z_center_m": 1.3011
+        },
+        "right_neg_x_tyvek_sleeve": {
+          "diameter_z_m": 0.2388,
+          "radius_z_m": 0.1194,
+          "z_center_m": 1.3011
+        }
+      },
+      {
+        "x_abs_m": 0.24,
+        "left_pos_x_tyvek_sleeve": {
+          "diameter_z_m": 0.1681,
+          "radius_z_m": 0.084,
+          "z_center_m": 1.3223
+        },
+        "right_neg_x_tyvek_sleeve": {
+          "diameter_z_m": 0.1645,
+          "radius_z_m": 0.0823,
+          "z_center_m": 1.3241
+        }
+      },
+      {
+        "x_abs_m": 0.3,
+        "left_pos_x_tyvek_sleeve": {
+          "diameter_z_m": 0.1468,
+          "radius_z_m": 0.0734,
+          "z_center_m": 1.3188
+        },
+        "right_neg_x_tyvek_sleeve": {
+          "diameter_z_m": 0.1433,
+          "radius_z_m": 0.0716,
+          "z_center_m": 1.317
+        }
+      },
+      {
+        "x_abs_m": 0.36,
+        "left_pos_x_tyvek_sleeve": {
+          "diameter_z_m": 0.1398,
+          "radius_z_m": 0.0699,
+          "z_center_m": 1.3117
+        },
+        "right_neg_x_tyvek_sleeve": {
+          "diameter_z_m": 0.1362,
+          "radius_z_m": 0.0681,
+          "z_center_m": 1.3099
+        }
+      },
+      {
+        "x_abs_m": 0.42,
+        "left_pos_x_tyvek_sleeve": {
+          "diameter_z_m": 0.1291,
+          "radius_z_m": 0.0646,
+          "z_center_m": 1.3099
+        },
+        "right_neg_x_tyvek_sleeve": {
+          "diameter_z_m": 0.1309,
+          "radius_z_m": 0.0655,
+          "z_center_m": 1.3108
+        }
+      },
+      {
+        "x_abs_m": 0.48,
+        "left_pos_x_tyvek_sleeve": {
+          "diameter_z_m": 0.1221,
+          "radius_z_m": 0.061,
+          "z_center_m": 1.3099
+        },
+        "right_neg_x_tyvek_sleeve": {
+          "diameter_z_m": 0.1185,
+          "radius_z_m": 0.0593,
+          "z_center_m": 1.3117
+        }
+      },
+      {
+        "x_abs_m": 0.54,
+        "left_pos_x_tyvek_sleeve": {
+          "diameter_z_m": 0.1114,
+          "radius_z_m": 0.0557,
+          "z_center_m": 1.3152
+        },
+        "right_neg_x_tyvek_sleeve": {
+          "diameter_z_m": 0.1132,
+          "radius_z_m": 0.0566,
+          "z_center_m": 1.3144
+        }
+      },
+      {
+        "x_abs_m": 0.6,
+        "left_pos_x_tyvek_sleeve": {
+          "diameter_z_m": 0.0902,
+          "radius_z_m": 0.0451,
+          "z_center_m": 1.3188
+        },
+        "right_neg_x_tyvek_sleeve": {
+          "diameter_z_m": 0.0902,
+          "radius_z_m": 0.0451,
+          "z_center_m": 1.3188
+        }
+      },
+      {
+        "x_abs_m": 0.66,
+        "left_pos_x_tyvek_sleeve": {
+          "diameter_z_m": 0.069,
+          "radius_z_m": 0.0345,
+          "z_center_m": 1.3117
+        },
+        "right_neg_x_tyvek_sleeve": {
+          "diameter_z_m": 0.0725,
+          "radius_z_m": 0.0363,
+          "z_center_m": 1.3099
+        }
+      },
+      {
+        "x_abs_m": 0.72,
+        "left_pos_x_tyvek_sleeve": {
+          "diameter_z_m": 0.0478,
+          "radius_z_m": 0.0239,
+          "z_center_m": 1.3188
+        },
+        "right_neg_x_tyvek_sleeve": {
+          "diameter_z_m": 0.0478,
+          "radius_z_m": 0.0239,
+          "z_center_m": 1.317
+        }
+      },
+      {
+        "x_abs_m": 0.78,
+        "left_pos_x_tyvek_sleeve": {
+          "diameter_z_m": 0.0407,
+          "radius_z_m": 0.0203,
+          "z_center_m": 1.3011
+        },
+        "right_neg_x_tyvek_sleeve": {
+          "diameter_z_m": 0.0407,
+          "radius_z_m": 0.0203,
+          "z_center_m": 1.3011
+        }
+      }
+    ],
+    "leg_profile": [
+      {
+        "z_m": 0.05,
+        "right_leg_width_m": 0.1114,
+        "left_leg_width_m": 0.1079,
+        "inner_gap_m": 0.2176
+      },
+      {
+        "z_m": 0.1,
+        "right_leg_width_m": 0.1291,
+        "left_leg_width_m": 0.1256,
+        "inner_gap_m": 0.1822
+      },
+      {
+        "z_m": 0.16,
+        "right_leg_width_m": 0.1008,
+        "left_leg_width_m": 0.1097,
+        "inner_gap_m": 0.1893
+      },
+      {
+        "z_m": 0.22,
+        "right_leg_width_m": 0.1433,
+        "left_leg_width_m": 0.1398,
+        "inner_gap_m": 0.1504
+      },
+      {
+        "z_m": 0.3,
+        "right_leg_width_m": 0.1468,
+        "left_leg_width_m": 0.1468,
+        "inner_gap_m": 0.1398
+      },
+      {
+        "z_m": 0.38,
+        "right_leg_width_m": 0.161,
+        "left_leg_width_m": 0.161,
+        "inner_gap_m": 0.1114
+      },
+      {
+        "z_m": 0.46,
+        "right_leg_width_m": 0.1681,
+        "left_leg_width_m": 0.161,
+        "inner_gap_m": 0.0902
+      },
+      {
+        "z_m": 0.52,
+        "right_leg_width_m": 0.1787,
+        "left_leg_width_m": 0.1804,
+        "inner_gap_m": 0.0655
+      },
+      {
+        "z_m": 0.6,
+        "right_leg_width_m": 0.1875,
+        "left_leg_width_m": 0.1928,
+        "inner_gap_m": 0.0425
+      },
+      {
+        "z_m": 0.68,
+        "right_leg_width_m": 0.214,
+        "left_leg_width_m": 0.1999,
+        "inner_gap_m": 0.0159
+      }
+    ]
+  },
+  "materials": {
+    "skin_east_asian_face": {
+      "srgb_hex": "#C0957C",
+      "srgb_rgb": [
+        0.7529,
+        0.5843,
+        0.4863
+      ],
+      "linear_rgb": [
+        0.52705,
+        0.30053,
+        0.20158
+      ],
+      "patch_std_srgb": [
+        0.0155,
+        0.0246,
+        0.0285
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          509,
+          94,
+          520,
+          105
+        ],
+        "norm_center": [
+          0.502,
+          0.097
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.44,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.36,
+        "coat_weight": 0.06,
+        "coat_roughness": 0.36
+      },
+      "description": "East Asian female facial skin (clean lit central forehead midtone above brows)"
+    },
+    "hair_dark_black_brown": {
+      "srgb_hex": "#1B130D",
+      "srgb_rgb": [
+        0.1059,
+        0.0745,
+        0.051
+      ],
+      "linear_rgb": [
+        0.01096,
+        0.00651,
+        0.00403
+      ],
+      "patch_std_srgb": [
+        0.2359,
+        0.2299,
+        0.2258
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          535,
+          98,
+          542,
+          105
+        ],
+        "norm_center": [
+          0.525,
+          0.099
+        ],
+        "mode": "darkest_q35"
+      },
+      "pbr": {
+        "roughness": 0.52,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.14,
+        "coat_roughness": 0.34
+      },
+      "description": "Dark black-brown hair fringe peeking beneath upper Tyvek hood opening"
+    },
+    "tyvek_suit_offwhite": {
+      "srgb_hex": "#C0C0BB",
+      "srgb_rgb": [
+        0.7529,
+        0.7529,
+        0.7333
+      ],
+      "linear_rgb": [
+        0.52705,
+        0.52705,
+        0.49688
+      ],
+      "patch_std_srgb": [
+        0.0334,
+        0.0343,
+        0.0343
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          550,
+          320,
+          567,
+          337
+        ],
+        "norm_center": [
+          0.545,
+          0.32
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.7,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.04,
+        "coat_roughness": 0.46
+      },
+      "description": "Crinkled off-white spunbond Tyvek biohazard hazmat coverall suit"
+    },
+    "tyvek_suit_grime_mud": {
+      "srgb_hex": "#68645B",
+      "srgb_rgb": [
+        0.4078,
+        0.3922,
+        0.3569
+      ],
+      "linear_rgb": [
+        0.1384,
+        0.12747,
+        0.10464
+      ],
+      "patch_std_srgb": [
+        0.0478,
+        0.0466,
+        0.0455
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          426,
+          731,
+          439,
+          744
+        ],
+        "norm_center": [
+          0.422,
+          0.72
+        ],
+        "mode": "darkest_q35"
+      },
+      "pbr": {
+        "roughness": 0.88,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.48
+      },
+      "description": "Weathered earthy grey-brown mud & field grime concentrated on lower thighs, knees & shins"
+    },
+    "tyvek_seam_shadow": {
+      "srgb_hex": "#9A9B97",
+      "srgb_rgb": [
+        0.6039,
+        0.6078,
+        0.5922
+      ],
+      "linear_rgb": [
+        0.32312,
+        0.32773,
+        0.30952
+      ],
+      "patch_std_srgb": [
+        0.0283,
+        0.0293,
+        0.0286
+      ],
+      "sample_source": {
+        "view": "back",
+        "pixel_box": [
+          511,
+          509,
+          518,
+          516
+        ],
+        "norm_center": [
+          0.502,
+          0.5
+        ],
+        "mode": "darkest_q35"
+      },
+      "pbr": {
+        "roughness": 0.76,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.02,
+        "coat_roughness": 0.46
+      },
+      "description": "Muted cool-grey heat-taped Tyvek vertical seam strips and fold crease shadows"
+    },
+    "n95_mask_white": {
+      "srgb_hex": "#DCDCD7",
+      "srgb_rgb": [
+        0.8627,
+        0.8627,
+        0.8431
+      ],
+      "linear_rgb": [
+        0.71561,
+        0.71561,
+        0.67947
+      ],
+      "patch_std_srgb": [
+        0.0128,
+        0.0119,
+        0.0122
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          524,
+          149,
+          535,
+          160
+        ],
+        "norm_center": [
+          0.517,
+          0.15
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.82,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.05,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45
+      },
+      "description": "Bright matte-white molded non-woven N95 particulate respirator cup & exhalation valve body"
+    },
+    "n95_strap_yellow": {
+      "srgb_hex": "#B1985D",
+      "srgb_rgb": [
+        0.6941,
+        0.5961,
+        0.3647
+      ],
+      "linear_rgb": [
+        0.43963,
+        0.31401,
+        0.10946
+      ],
+      "patch_std_srgb": [
+        0.0988,
+        0.1085,
+        0.0924
+      ],
+      "sample_source": {
+        "view": "left_profile",
+        "pixel_box": [
+          478,
+          138,
+          485,
+          145
+        ],
+        "norm_center": [
+          0.47,
+          0.138
+        ],
+        "mode": "chroma_yellow"
+      },
+      "pbr": {
+        "roughness": 0.76,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45
+      },
+      "description": "Warm mustard-yellow braided elastic N95 respirator head/ear retention straps"
+    },
+    "safety_glasses_clear": {
+      "srgb_hex": "#EDF0F4",
+      "srgb_rgb": [
+        0.9294,
+        0.9412,
+        0.9569
+      ],
+      "linear_rgb": [
+        0.84685,
+        0.87142,
+        0.90474
+      ],
+      "patch_std_srgb": [
+        0.2191,
+        0.2198,
+        0.2105
+      ],
+      "sample_source": {
+        "view": "left_profile",
+        "pixel_box": [
+          454,
+          115,
+          459,
+          120
+        ],
+        "norm_center": [
+          0.445,
+          0.114
+        ],
+        "mode": "brightest_q75"
+      },
+      "pbr": {
+        "roughness": 0.055,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.85,
+        "coat_roughness": 0.05
+      },
+      "description": "Clear transparent polycarbonate laboratory safety spectacles lens & clear frame"
+    },
+    "duct_tape_silver_grey": {
+      "srgb_hex": "#949594",
+      "srgb_rgb": [
+        0.5804,
+        0.5843,
+        0.5804
+      ],
+      "linear_rgb": [
+        0.29615,
+        0.30053,
+        0.29615
+      ],
+      "patch_std_srgb": [
+        0.0932,
+        0.093,
+        0.0882
+      ],
+      "sample_source": {
+        "view": "left_profile",
+        "pixel_box": [
+          522,
+          484,
+          533,
+          495
+        ],
+        "norm_center": [
+          0.515,
+          0.478
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.34,
+        "metallic": 0.22,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.22,
+        "coat_roughness": 0.26
+      },
+      "description": "Matte silver-grey cloth-scrim duct tape wrapping and sealing both Tyvek wrist cuffs"
+    },
+    "nitrile_glove_teal": {
+      "srgb_hex": "#4B9B9F",
+      "srgb_rgb": [
+        0.2941,
+        0.6078,
+        0.6235
+      ],
+      "linear_rgb": [
+        0.07035,
+        0.32773,
+        0.34667
+      ],
+      "patch_std_srgb": [
+        0.0294,
+        0.0284,
+        0.0286
+      ],
+      "sample_source": {
+        "view": "left_profile",
+        "pixel_box": [
+          510,
+          533,
+          523,
+          546
+        ],
+        "norm_center": [
+          0.504,
+          0.526
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.4,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.08,
+        "coat_weight": 0.14,
+        "coat_roughness": 0.3
+      },
+      "description": "Snug medical teal/turquoise nitrile examination gloves (both hands, 15-bone articulated)"
+    },
+    "harness_olive_drab": {
+      "srgb_hex": "#6A685B",
+      "srgb_rgb": [
+        0.4157,
+        0.4078,
+        0.3569
+      ],
+      "linear_rgb": [
+        0.14414,
+        0.1384,
+        0.10464
+      ],
+      "patch_std_srgb": [
+        0.0179,
+        0.0168,
+        0.018
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          498,
+          308,
+          507,
+          317
+        ],
+        "norm_center": [
+          0.49,
+          0.305
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.84,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45
+      },
+      "description": "1000D tactical olive-drab nylon webbing for backpack shoulder straps, crossbody sling, belt & left hip pouch"
+    },
+    "harness_buckle_matte_black": {
+      "srgb_hex": "#21211C",
+      "srgb_rgb": [
+        0.1294,
+        0.1294,
+        0.1098
+      ],
+      "linear_rgb": [
+        0.01521,
+        0.01521,
+        0.01161
+      ],
+      "patch_std_srgb": [
+        0.1339,
+        0.123,
+        0.1114
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          476,
+          347,
+          483,
+          354
+        ],
+        "norm_center": [
+          0.468,
+          0.342
+        ],
+        "mode": "darkest_q25"
+      },
+      "pbr": {
+        "roughness": 0.4,
+        "metallic": 0.08,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.08,
+        "coat_roughness": 0.3
+      },
+      "description": "Matte-black molded polymer Fastex quick-release buckles, triglide sliders & strap clasps"
+    },
+    "pelican_case_black": {
+      "srgb_hex": "#282727",
+      "srgb_rgb": [
+        0.1569,
+        0.1529,
+        0.1529
+      ],
+      "linear_rgb": [
+        0.02123,
+        0.02028,
+        0.02028
+      ],
+      "patch_std_srgb": [
+        0.0071,
+        0.0075,
+        0.0081
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          377,
+          540,
+          394,
+          557
+        ],
+        "norm_center": [
+          0.376,
+          0.535
+        ],
+        "mode": "darkest_q35"
+      },
+      "pbr": {
+        "roughness": 0.46,
+        "metallic": 0.04,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.1,
+        "coat_roughness": 0.32
+      },
+      "description": "Heavy ribbed matte-black injection-molded polypropylene Pelican medical hard case (Character RIGHT -X ONLY)"
+    },
+    "pelican_scuff_charcoal": {
+      "srgb_hex": "#373839",
+      "srgb_rgb": [
+        0.2176,
+        0.2196,
+        0.2216
+      ],
+      "linear_rgb": [
+        0.03886,
+        0.03954,
+        0.04024
+      ],
+      "patch_std_srgb": [
+        0.0364,
+        0.0376,
+        0.0369
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          357,
+          502,
+          368,
+          513
+        ],
+        "norm_center": [
+          0.354,
+          0.495
+        ],
+        "mode": "brightest_q80"
+      },
+      "pbr": {
+        "roughness": 0.62,
+        "metallic": 0.02,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.04,
+        "coat_roughness": 0.4
+      },
+      "description": "Dusty matte-charcoal abrasion scuffs & edge highlights along Pelican case ribs and corners"
+    },
+    "backpack_stone_grey": {
+      "srgb_hex": "#B4B4AD",
+      "srgb_rgb": [
+        0.7059,
+        0.7059,
+        0.6784
+      ],
+      "linear_rgb": [
+        0.45644,
+        0.45644,
+        0.41784
+      ],
+      "patch_std_srgb": [
+        0.1145,
+        0.1159,
+        0.1179
+      ],
+      "sample_source": {
+        "view": "back",
+        "pixel_box": [
+          466,
+          323,
+          477,
+          334
+        ],
+        "norm_center": [
+          0.46,
+          0.32
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.85,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45
+      },
+      "description": "Warm stone-grey 1000D Cordura fabric body of compact tactical field-medic backpack"
+    },
+    "backpack_molle_olive": {
+      "srgb_hex": "#5E5A4F",
+      "srgb_rgb": [
+        0.3686,
+        0.3529,
+        0.3098
+      ],
+      "linear_rgb": [
+        0.11192,
+        0.10222,
+        0.07819
+      ],
+      "patch_std_srgb": [
+        0.0175,
+        0.0172,
+        0.0178
+      ],
+      "sample_source": {
+        "view": "back",
+        "pixel_box": [
+          489,
+          385,
+          498,
+          394
+        ],
+        "norm_center": [
+          0.481,
+          0.38
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.84,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45
+      },
+      "description": "Olive-drab vertical & horizontal PALS/MOLLE webbing rows and side compression straps on medical backpack"
+    },
+    "backpack_canister_grey_olive": {
+      "srgb_hex": "#5B5952",
+      "srgb_rgb": [
+        0.3569,
+        0.349,
+        0.3216
+      ],
+      "linear_rgb": [
+        0.10464,
+        0.09989,
+        0.08439
+      ],
+      "patch_std_srgb": [
+        0.1601,
+        0.158,
+        0.159
+      ],
+      "sample_source": {
+        "view": "left_profile",
+        "pixel_box": [
+          616,
+          325,
+          627,
+          336
+        ],
+        "norm_center": [
+          0.606,
+          0.322
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.5,
+        "metallic": 0.08,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.1,
+        "coat_roughness": 0.32
+      },
+      "description": "Matte grey-olive HDPE cylindrical decon/water bottle canisters stowed in both backpack side pockets"
+    },
+    "boot_cover_muddy_tyvek": {
+      "srgb_hex": "#A8A59C",
+      "srgb_rgb": [
+        0.6588,
+        0.6471,
+        0.6118
+      ],
+      "linear_rgb": [
+        0.39154,
+        0.37632,
+        0.33249
+      ],
+      "patch_std_srgb": [
+        0.0552,
+        0.0553,
+        0.0566
+      ],
+      "sample_source": {
+        "view": "left_profile",
+        "pixel_box": [
+          487,
+          958,
+          502,
+          973
+        ],
+        "norm_center": [
+          0.482,
+          0.942
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.86,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.46
+      },
+      "description": "Heavily mud-splattered & scuffed off-white Tyvek protective hazmat boot covers with ankle elastic"
+    },
+    "boot_vibram_sole_charcoal": {
+      "srgb_hex": "#3C362B",
+      "srgb_rgb": [
+        0.2353,
+        0.2118,
+        0.1686
+      ],
+      "linear_rgb": [
+        0.04519,
+        0.0369,
+        0.02415
+      ],
+      "patch_std_srgb": [
+        0.0751,
+        0.0746,
+        0.0708
+      ],
+      "sample_source": {
+        "view": "left_profile",
+        "pixel_box": [
+          494,
+          989,
+          501,
+          996
+        ],
+        "norm_center": [
+          0.485,
+          0.969
+        ],
+        "mode": "darkest_q35"
+      },
+      "pbr": {
+        "roughness": 0.78,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45
+      },
+      "description": "Flat thick notched charcoal vulcanized rubber Vibram lug combat boot outsoles (dead-flat at Z=0.000 m)"
+    }
+  }
+}

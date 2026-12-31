@@ -1,0 +1,114 @@
+{
+  "cordura_stone_grey": {
+    "normal_mean_rgb": [
+      128.86,
+      126.14,
+      242.84
+    ],
+    "normal_std_rgb": [
+      37.5,
+      37.5,
+      11.66
+    ],
+    "roughness_min": 0.7262,
+    "roughness_max": 0.9425
+  },
+  "cordura_stone_trim": {
+    "normal_mean_rgb": [
+      127.5,
+      127.5,
+      239.01
+    ],
+    "normal_std_rgb": [
+      13.97,
+      59.42,
+      9.83
+    ],
+    "roughness_min": 0.7758,
+    "roughness_max": 0.9032
+  },
+  "molle_olive": {
+    "normal_mean_rgb": [
+      127.52,
+      127.5,
+      233.21
+    ],
+    "normal_std_rgb": [
+      50.59,
+      48.64,
+      12.56
+    ],
+    "roughness_min": 0.7193,
+    "roughness_max": 0.8978
+  },
+  "velcro_loop_stone": {
+    "normal_mean_rgb": [
+      127.49,
+      127.49,
+      246.94
+    ],
+    "normal_std_rgb": [
+      26.94,
+      34.93,
+      6.69
+    ],
+    "roughness_min": 0.9113,
+    "roughness_max": 0.957
+  },
+  "zipper_track": {
+    "normal_mean_rgb": [
+      127.5,
+      127.5,
+      246.43
+    ],
+    "normal_std_rgb": [
+      43.8,
+      7.62,
+      11.57
+    ],
+    "roughness_min": 0.3267,
+    "roughness_max": 0.8152
+  },
+  "paracord_olive": {
+    "normal_mean_rgb": [
+      127.36,
+      127.53,
+      240.88
+    ],
+    "normal_std_rgb": [
+      45.03,
+      32.11,
+      18.48
+    ],
+    "roughness_min": 0.7429,
+    "roughness_max": 0.96
+  },
+  "hardware_matte_black": {
+    "normal_mean_rgb": [
+      127.5,
+      127.5,
+      252.36
+    ],
+    "normal_std_rgb": [
+      18.23,
+      18.12,
+      2.39
+    ],
+    "roughness_min": 0.3806,
+    "roughness_max": 0.5221
+  },
+  "canister_grey_olive": {
+    "normal_mean_rgb": [
+      127.5,
+      127.51,
+      250.05
+    ],
+    "normal_std_rgb": [
+      18.07,
+      29.9,
+      4.22
+    ],
+    "roughness_min": 0.382,
+    "roughness_max": 0.5392
+  }
+}

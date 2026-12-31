@@ -1,0 +1,1984 @@
+{
+  "part": "04_harness_pelican_belt_pouch",
+  "collection": "PART_HARNESS_PELICAN_BELT",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/parts/04_harness_pelican_belt_pouch/harness_pelican_belt_pouch.blend",
+  "blender_version": "5.3.1",
+  "coordinate_frame": {
+    "forward": "-Y",
+    "back": "+Y",
+    "left": "+X",
+    "right": "-X",
+    "up": "+Z"
+  },
+  "shoulder_strap_hard_limit_z_m": 1.414,
+  "shoulder_strap_max_z_overall_m": 1.41151,
+  "harness_straps": {
+    "shoulder_pad_L": {
+      "max_z_m": 1.41043,
+      "probe_max_z_m": 1.41366,
+      "min_z_m": 1.06909,
+      "polar_meta": {
+        "piv_y": 0.0,
+        "piv_z": 1.02,
+        "theta_rear": 0.56,
+        "theta_front": 2.4
+      },
+      "drape_nudged": 4
+    },
+    "shoulder_web_L": {
+      "max_z_m": 1.41101
+    },
+    "shoulder_pad_R": {
+      "max_z_m": 1.41043,
+      "probe_max_z_m": 1.41366,
+      "min_z_m": 1.06909,
+      "polar_meta": {
+        "piv_y": 0.0,
+        "piv_z": 1.02,
+        "theta_rear": 0.56,
+        "theta_front": 2.4
+      },
+      "drape_nudged": 4
+    },
+    "shoulder_web_R": {
+      "max_z_m": 1.41101
+    },
+    "sternum_strap_z_m": 1.245,
+    "sternum_buckle_pos_m": [
+      -0.0277,
+      -0.1389,
+      1.248
+    ]
+  },
+  "crossbody_sling": {
+    "front_max_z_m": 1.41151,
+    "rear_max_z_m": 1.39009,
+    "polar_meta": {
+      "piv_y": 0.0,
+      "piv_z": 1.02,
+      "theta_start": 1.24,
+      "theta_end": 1.96,
+      "max_z_m": 1.41116,
+      "min_z_m": 1.30718,
+      "thetas": [
+        1.24,
+        1.2713,
+        1.30261,
+        1.33391,
+        1.36522,
+        1.39652,
+        1.42783,
+        1.45913,
+        1.49043,
+        1.52174,
+        1.55304,
+        1.58435,
+        1.61565,
+        1.64696,
+        1.67826,
+        1.70957,
+        1.74087,
+        1.77217,
+        1.80348,
+        1.83478,
+        1.86609,
+        1.89739,
+        1.9287,
+        1.96
+      ],
+      "radii": [
+        0.38044,
+        0.3824,
+        0.38473,
+        0.38723,
+        0.38965,
+        0.39168,
+        0.393,
+        0.39332,
+        0.39243,
+        0.39021,
+        0.38663,
+        0.38178,
+        0.37582,
+        0.369,
+        0.36159,
+        0.35391,
+        0.34627,
+        0.33893,
+        0.33214,
+        0.32607,
+        0.32085,
+        0.31651,
+        0.31304,
+        0.3104
+      ]
+    },
+    "triglide_pos_m": [
+      -0.0009,
+      -0.1495,
+      1.1685
+    ],
+    "direction": "LEFT_+X_shoulder_to_RIGHT_-X_hip"
+  },
+  "left_belt_pouch_bounds": {
+    "min_x_m": 0.17779,
+    "max_x_m": 0.24613,
+    "min_y_m": -0.0363,
+    "max_y_m": 0.0603,
+    "min_z_m": 0.85226,
+    "max_z_m": 0.97371,
+    "count": 1,
+    "side": "LEFT_+X"
+  },
+  "right_pelican_case_bounds": {
+    "min_x_m": -0.39027,
+    "max_x_m": -0.1906,
+    "min_y_m": -0.1761,
+    "max_y_m": 0.14398,
+    "min_z_m": 0.62018,
+    "max_z_m": 0.90179,
+    "shift_x_applied_m": -0.01267,
+    "min_suit_clr_pre_shift_mm": -0.669,
+    "count": 1,
+    "side": "RIGHT_-X",
+    "approx_dims_m": [
+      0.128,
+      0.275,
+      0.215
+    ],
+    "hang_tilt_deg": [
+      -1.5,
+      6.0,
+      10.0
+    ]
+  },
+  "asymmetry_checks": {
+    "pelican_max_x_lt_0": true,
+    "pouch_min_x_gt_0": true,
+    "crossbody_direction_correct": true,
+    "pelican_count": 1,
+    "pouch_count": 1
+  },
+  "rear_harness_for_05_backpack": [
+    {
+      "z_m": 0.94,
+      "suit_max_y_m": 0.10461,
+      "harness_max_y_m": 0.12987,
+      "proud_over_suit_peak_mm": 25.26,
+      "harness_y_by_x_m": {
+        "-0.12": 0.10508,
+        "-0.09": 0.11951,
+        "-0.06": 0.12596,
+        "-0.03": 0.12627,
+        "+0.00": 0.12987,
+        "+0.03": 0.12623,
+        "+0.06": 0.12596,
+        "+0.09": 0.11961,
+        "+0.12": 0.10519
+      }
+    },
+    {
+      "z_m": 0.98,
+      "suit_max_y_m": 0.0927,
+      "harness_max_y_m": null,
+      "proud_over_suit_peak_mm": 0.0,
+      "harness_y_by_x_m": {}
+    },
+    {
+      "z_m": 1.02,
+      "suit_max_y_m": 0.08694,
+      "harness_max_y_m": 0.07976,
+      "proud_over_suit_peak_mm": -7.18,
+      "harness_y_by_x_m": {
+        "-0.12": 0.07976,
+        "+0.12": 0.06731
+      }
+    },
+    {
+      "z_m": 1.06,
+      "suit_max_y_m": 0.08856,
+      "harness_max_y_m": 0.08041,
+      "proud_over_suit_peak_mm": -8.15,
+      "harness_y_by_x_m": {
+        "-0.12": 0.05728,
+        "-0.09": 0.08041,
+        "+0.12": 0.05745
+      }
+    },
+    {
+      "z_m": 1.1,
+      "suit_max_y_m": 0.09456,
+      "harness_max_y_m": 0.09431,
+      "proud_over_suit_peak_mm": -0.25,
+      "harness_y_by_x_m": {
+        "-0.12": 0.06843,
+        "-0.06": 0.09431,
+        "+0.12": 0.06866
+      }
+    },
+    {
+      "z_m": 1.14,
+      "suit_max_y_m": 0.09822,
+      "harness_max_y_m": 0.1043,
+      "proud_over_suit_peak_mm": 6.08,
+      "harness_y_by_x_m": {
+        "-0.12": 0.08514,
+        "-0.03": 0.1043,
+        "+0.12": 0.08565
+      }
+    },
+    {
+      "z_m": 1.18,
+      "suit_max_y_m": 0.09957,
+      "harness_max_y_m": 0.10849,
+      "proud_over_suit_peak_mm": 8.93,
+      "harness_y_by_x_m": {
+        "-0.12": 0.09785,
+        "+0.00": 0.10849,
+        "+0.12": 0.09824
+      }
+    },
+    {
+      "z_m": 1.22,
+      "suit_max_y_m": 0.10297,
+      "harness_max_y_m": 0.11356,
+      "proud_over_suit_peak_mm": 10.59,
+      "harness_y_by_x_m": {
+        "-0.12": 0.1071,
+        "-0.09": 0.1008,
+        "-0.06": 0.10775,
+        "-0.03": 0.10891,
+        "+0.00": 0.11074,
+        "+0.03": 0.11356,
+        "+0.06": 0.10752,
+        "+0.09": 0.10052,
+        "+0.12": 0.10739
+      }
+    },
+    {
+      "z_m": 1.26,
+      "suit_max_y_m": 0.11141,
+      "harness_max_y_m": 0.11683,
+      "proud_over_suit_peak_mm": 5.42,
+      "harness_y_by_x_m": {
+        "-0.12": 0.11241,
+        "+0.03": 0.11683,
+        "+0.12": 0.11261
+      }
+    },
+    {
+      "z_m": 1.3,
+      "suit_max_y_m": 0.1127,
+      "harness_max_y_m": 0.12086,
+      "proud_over_suit_peak_mm": 8.17,
+      "harness_y_by_x_m": {
+        "-0.12": 0.11374,
+        "+0.06": 0.12086,
+        "+0.12": 0.1138
+      }
+    },
+    {
+      "z_m": 1.34,
+      "suit_max_y_m": 0.10881,
+      "harness_max_y_m": 0.11663,
+      "proud_over_suit_peak_mm": 7.82,
+      "harness_y_by_x_m": {
+        "-0.12": 0.10896,
+        "+0.09": 0.11663,
+        "+0.12": 0.1092
+      }
+    }
+  ],
+  "residual_verts_nudged": 0,
+  "clearances_vs_02_tyvek_suit_mm": {
+    "total_pen_verts": 0,
+    "total_pen_5x5_face_samples": 0,
+    "min_vert_clearance_mm": 1.212,
+    "min_5x5_face_clearance_mm": 0.675,
+    "per_object": {
+      "Talia_Harness_ShoulderPad_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 2.002,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 0.742
+      },
+      "Talia_Harness_ShoulderWeb_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 4.202,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 3.481
+      },
+      "Talia_Harness_Keeper_L_0": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 10.649,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 10.077
+      },
+      "Talia_Harness_Keeper_L_1": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 16.682,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 16.682
+      },
+      "Talia_Harness_Keeper_L_2": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 5.814,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 5.814
+      },
+      "Talia_Harness_DRingTab_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 9.735,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 9.735
+      },
+      "Talia_Harness_UpperDRing_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 12.201,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 12.201
+      },
+      "Talia_Harness_SideStabilizer_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 2.37,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 1.261
+      },
+      "Talia_Harness_SideAdjuster_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 3.045,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 2.98
+      },
+      "Talia_Harness_RearSideAnchor_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 2.283,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 1.6
+      },
+      "Talia_Harness_ShoulderPad_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 2.002,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 0.742
+      },
+      "Talia_Harness_ShoulderWeb_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 4.202,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 3.481
+      },
+      "Talia_Harness_Keeper_R_0": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 10.649,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 10.077
+      },
+      "Talia_Harness_Keeper_R_1": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 16.682,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 16.682
+      },
+      "Talia_Harness_Keeper_R_2": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 5.814,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 5.814
+      },
+      "Talia_Harness_DRingTab_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 9.735,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 9.735
+      },
+      "Talia_Harness_UpperDRing_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 12.9,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 12.627
+      },
+      "Talia_Harness_SideStabilizer_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 2.332,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 1.261
+      },
+      "Talia_Harness_SideAdjuster_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 3.045,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 2.988
+      },
+      "Talia_Harness_RearSideAnchor_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 2.282,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 1.6
+      },
+      "Talia_Harness_RearHBar": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 2.013,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 1.835
+      },
+      "Talia_Harness_SternumStrap": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 3.205,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 1.987
+      },
+      "Talia_Harness_SternumBuckle": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 2.075,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 1.624
+      },
+      "Talia_WaistBelt_Pad": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 5.513,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 2.996
+      },
+      "Talia_WaistBelt_OuterWebbing": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 8.5,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 5.083
+      },
+      "Talia_WaistBelt_WebRungs": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 7.03,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 7.03
+      },
+      "Talia_WaistBelt_CenterBuckle": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 2.428,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 2.168
+      },
+      "Talia_LeftBeltPouch_Body": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 1.212,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 0.675
+      },
+      "Talia_LeftBeltPouch_Flap": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 19.257,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 12.532
+      },
+      "Talia_LeftBeltPouch_Pipe_F": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 18.999,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 18.999
+      },
+      "Talia_LeftBeltPouch_Pipe_B": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 32.19,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 32.19
+      },
+      "Talia_LeftBeltPouch_Gusset_F": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 21.367,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 21.367
+      },
+      "Talia_LeftBeltPouch_Gusset_B": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 26.106,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 26.106
+      },
+      "Talia_LeftBeltPouch_ClosureTab": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 53.115,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 50.133
+      },
+      "Talia_LeftBeltPouch_Snap": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 53.183,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 52.744
+      },
+      "Talia_LeftBeltPouch_BeltLoop_0": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 2.004,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 2.004
+      },
+      "Talia_LeftBeltPouch_BeltLoop_1": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 4.302,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 4.302
+      },
+      "Talia_RightPelican_BodyTub": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 53.193,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 20.384
+      },
+      "Talia_RightPelican_Lid": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 124.637,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 105.456
+      },
+      "Talia_RightPelican_GasketRim": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 117.47,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 85.209
+      },
+      "Talia_RightPelican_LidLip": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 132.206,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 107.421
+      },
+      "Talia_RightPelican_TubLip": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 116.798,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 89.98
+      },
+      "Talia_RightPelican_Ribs": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 11.418,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 11.075
+      },
+      "Talia_RightPelican_Latches": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 106.054,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 106.054
+      },
+      "Talia_RightPelican_Hinges": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 138.993,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 138.993
+      },
+      "Talia_RightPelican_Handle": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 59.98,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 59.98
+      },
+      "Talia_RightPelican_PressureValve": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 114.093,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 114.093
+      },
+      "Talia_RightPelican_MountLug_F": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 60.679,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 60.379
+      },
+      "Talia_RightPelican_DRing_F": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 71.807,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 71.53
+      },
+      "Talia_RightPelican_MountLug_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 85.074,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 85.074
+      },
+      "Talia_RightPelican_DRing_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 98.103,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 98.103
+      },
+      "Talia_CrossbodySling_FrontClip": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 47.103,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 47.103
+      },
+      "Talia_CrossbodySling_Front": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 4.462,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 4.366
+      },
+      "Talia_CrossbodySling_FrontTab": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 46.259,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 45.544
+      },
+      "Talia_CrossbodySling_TriGlide": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 11.169,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 9.871
+      },
+      "Talia_CrossbodySling_RearClip": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 68.269,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 68.269
+      },
+      "Talia_CrossbodySling_Rear": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 4.943,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 4.459
+      },
+      "Talia_CrossbodySling_RearTab": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 64.259,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 64.259
+      }
+    }
+  },
+  "clearances_vs_00_base_body_mm": {
+    "total_pen_verts": 0,
+    "total_pen_5x5_face_samples": 0,
+    "min_vert_clearance_mm": 9.413,
+    "min_5x5_face_clearance_mm": 9.118,
+    "per_object": {
+      "Talia_Harness_ShoulderPad_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 10.724,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 9.322
+      },
+      "Talia_Harness_ShoulderWeb_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 14.55,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 13.777
+      },
+      "Talia_Harness_Keeper_L_0": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 23.55,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 23.55
+      },
+      "Talia_Harness_Keeper_L_1": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 28.35,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 27.937
+      },
+      "Talia_Harness_Keeper_L_2": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 19.063,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 18.735
+      },
+      "Talia_Harness_DRingTab_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 21.645,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 21.645
+      },
+      "Talia_Harness_UpperDRing_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 26.805,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 26.805
+      },
+      "Talia_Harness_SideStabilizer_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 9.657,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 9.657
+      },
+      "Talia_Harness_SideAdjuster_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 34.155,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 34.155
+      },
+      "Talia_Harness_RearSideAnchor_L": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 9.635,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 9.635
+      },
+      "Talia_Harness_ShoulderPad_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 10.724,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 9.118
+      },
+      "Talia_Harness_ShoulderWeb_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 14.55,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 13.338
+      },
+      "Talia_Harness_Keeper_R_0": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 23.55,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 23.55
+      },
+      "Talia_Harness_Keeper_R_1": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 28.35,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 28.35
+      },
+      "Talia_Harness_Keeper_R_2": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 19.063,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 18.735
+      },
+      "Talia_Harness_DRingTab_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 21.645,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 21.645
+      },
+      "Talia_Harness_UpperDRing_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 26.818,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 26.818
+      },
+      "Talia_Harness_SideStabilizer_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 9.413,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 9.413
+      },
+      "Talia_Harness_SideAdjuster_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 34.155,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 34.155
+      },
+      "Talia_Harness_RearSideAnchor_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 9.594,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 9.594
+      },
+      "Talia_Harness_RearHBar": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 14.909,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 14.631
+      },
+      "Talia_Harness_SternumStrap": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 20.165,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 18.406
+      },
+      "Talia_Harness_SternumBuckle": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 20.833,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 20.219
+      },
+      "Talia_WaistBelt_Pad": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 13.539,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 13.539
+      },
+      "Talia_WaistBelt_OuterWebbing": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 17.031,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 16.474
+      },
+      "Talia_WaistBelt_WebRungs": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 15.556,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 15.556
+      },
+      "Talia_WaistBelt_CenterBuckle": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 17.057,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 16.956
+      },
+      "Talia_LeftBeltPouch_Body": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 12.383,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 11.094
+      },
+      "Talia_LeftBeltPouch_Flap": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 28.393,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 25.738
+      },
+      "Talia_LeftBeltPouch_Pipe_F": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 28.553,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 28.553
+      },
+      "Talia_LeftBeltPouch_Pipe_B": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 44.014,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 44.014
+      },
+      "Talia_LeftBeltPouch_Gusset_F": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 33.174,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 33.174
+      },
+      "Talia_LeftBeltPouch_Gusset_B": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 38.835,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 38.835
+      },
+      "Talia_LeftBeltPouch_ClosureTab": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 63.474,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 63.474
+      },
+      "Talia_LeftBeltPouch_Snap": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 67.038,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 66.602
+      },
+      "Talia_LeftBeltPouch_BeltLoop_0": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 10.474,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 10.474
+      },
+      "Talia_LeftBeltPouch_BeltLoop_1": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 13.095,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 13.095
+      },
+      "Talia_RightPelican_BodyTub": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 64.122,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 34.282
+      },
+      "Talia_RightPelican_Lid": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 133.53,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 114.505
+      },
+      "Talia_RightPelican_GasketRim": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 125.247,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 105.704
+      },
+      "Talia_RightPelican_LidLip": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 145.04,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 116.433
+      },
+      "Talia_RightPelican_TubLip": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 129.086,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 98.519
+      },
+      "Talia_RightPelican_Ribs": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 24.637,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 24.637
+      },
+      "Talia_RightPelican_Latches": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 121.817,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 119.605
+      },
+      "Talia_RightPelican_Hinges": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 150.652,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 150.191
+      },
+      "Talia_RightPelican_Handle": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 72.542,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 72.542
+      },
+      "Talia_RightPelican_PressureValve": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 126.915,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 126.915
+      },
+      "Talia_RightPelican_MountLug_F": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 69.836,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 69.836
+      },
+      "Talia_RightPelican_DRing_F": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 82.372,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 81.907
+      },
+      "Talia_RightPelican_MountLug_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 97.689,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 97.689
+      },
+      "Talia_RightPelican_DRing_R": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 110.956,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 110.956
+      },
+      "Talia_CrossbodySling_FrontClip": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 54.56,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 54.56
+      },
+      "Talia_CrossbodySling_Front": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 12.769,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 12.527
+      },
+      "Talia_CrossbodySling_FrontTab": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 52.65,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 52.036
+      },
+      "Talia_CrossbodySling_TriGlide": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 34.965,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 34.965
+      },
+      "Talia_CrossbodySling_RearClip": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 79.054,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 77.391
+      },
+      "Talia_CrossbodySling_Rear": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 14.172,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 14.01
+      },
+      "Talia_CrossbodySling_RearTab": {
+        "pen_verts": 0,
+        "min_vert_clr_mm": 72.744,
+        "pen_5x5_face_samples": 0,
+        "min_5x5_face_clr_mm": 72.744
+      }
+    }
+  },
+  "unpacked_images": [],
+  "materials_audit": {
+    "Mat_Talia_HardwareBlack": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.3,
+      "metallic": 0.14,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Talia_OliveAirMesh": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.5,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Talia_OliveCordura": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.48,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Talia_OliveWebbing": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.46,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Talia_PelicanCase": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.34,
+      "metallic": 0.04,
+      "emission_sampling": "NONE"
+    }
+  },
+  "totals": {
+    "objects": 58,
+    "verts": 10688,
+    "polys": 10784,
+    "non_manifold_edges": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0
+  },
+  "mesh_stats": {
+    "Talia_CrossbodySling_Front": {
+      "verts": 432,
+      "polys": 430,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_CrossbodySling_FrontClip": {
+      "verts": 218,
+      "polys": 252,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_CrossbodySling_FrontTab": {
+      "verts": 40,
+      "polys": 38,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_CrossbodySling_Rear": {
+      "verts": 272,
+      "polys": 270,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_CrossbodySling_RearClip": {
+      "verts": 218,
+      "polys": 252,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_CrossbodySling_RearTab": {
+      "verts": 40,
+      "polys": 38,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_CrossbodySling_TriGlide": {
+      "verts": 160,
+      "polys": 150,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_DRingTab_L": {
+      "verts": 56,
+      "polys": 54,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_DRingTab_R": {
+      "verts": 56,
+      "polys": 54,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_Keeper_L_0": {
+      "verts": 56,
+      "polys": 54,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_Keeper_L_1": {
+      "verts": 56,
+      "polys": 54,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_Keeper_L_2": {
+      "verts": 56,
+      "polys": 54,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_Keeper_R_0": {
+      "verts": 56,
+      "polys": 54,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_Keeper_R_1": {
+      "verts": 56,
+      "polys": 54,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_Keeper_R_2": {
+      "verts": 56,
+      "polys": 54,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_RearHBar": {
+      "verts": 152,
+      "polys": 150,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_RearSideAnchor_L": {
+      "verts": 112,
+      "polys": 110,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_RearSideAnchor_R": {
+      "verts": 112,
+      "polys": 110,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_ShoulderPad_L": {
+      "verts": 384,
+      "polys": 382,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveCordura",
+        "Mat_Talia_OliveAirMesh"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_ShoulderPad_R": {
+      "verts": 384,
+      "polys": 382,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveCordura",
+        "Mat_Talia_OliveAirMesh"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_ShoulderWeb_L": {
+      "verts": 384,
+      "polys": 382,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_ShoulderWeb_R": {
+      "verts": 384,
+      "polys": 382,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_SideAdjuster_L": {
+      "verts": 160,
+      "polys": 150,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_SideAdjuster_R": {
+      "verts": 160,
+      "polys": 150,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_SideStabilizer_L": {
+      "verts": 144,
+      "polys": 142,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_SideStabilizer_R": {
+      "verts": 144,
+      "polys": 142,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_SternumBuckle": {
+      "verts": 448,
+      "polys": 420,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_SternumStrap": {
+      "verts": 200,
+      "polys": 198,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_UpperDRing_L": {
+      "verts": 170,
+      "polys": 170,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_Harness_UpperDRing_R": {
+      "verts": 170,
+      "polys": 170,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_LeftBeltPouch_BeltLoop_0": {
+      "verts": 24,
+      "polys": 22,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_LeftBeltPouch_BeltLoop_1": {
+      "verts": 24,
+      "polys": 22,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_LeftBeltPouch_Body": {
+      "verts": 394,
+      "polys": 420,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveCordura"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_LeftBeltPouch_ClosureTab": {
+      "verts": 24,
+      "polys": 22,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_LeftBeltPouch_Flap": {
+      "verts": 136,
+      "polys": 134,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveCordura"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_LeftBeltPouch_Gusset_B": {
+      "verts": 48,
+      "polys": 46,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_LeftBeltPouch_Gusset_F": {
+      "verts": 48,
+      "polys": 46,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_LeftBeltPouch_Pipe_B": {
+      "verts": 138,
+      "polys": 144,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_LeftBeltPouch_Pipe_F": {
+      "verts": 138,
+      "polys": 144,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_LeftBeltPouch_Snap": {
+      "verts": 30,
+      "polys": 42,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_BodyTub": {
+      "verts": 48,
+      "polys": 50,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_DRing_F": {
+      "verts": 170,
+      "polys": 170,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_DRing_R": {
+      "verts": 170,
+      "polys": 170,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_GasketRim": {
+      "verts": 48,
+      "polys": 50,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_Handle": {
+      "verts": 160,
+      "polys": 150,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_Hinges": {
+      "verts": 68,
+      "polys": 84,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_Latches": {
+      "verts": 392,
+      "polys": 464,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_Lid": {
+      "verts": 48,
+      "polys": 50,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_LidLip": {
+      "verts": 48,
+      "polys": 50,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_MountLug_F": {
+      "verts": 24,
+      "polys": 26,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_MountLug_R": {
+      "verts": 24,
+      "polys": 26,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_PressureValve": {
+      "verts": 60,
+      "polys": 84,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_Ribs": {
+      "verts": 448,
+      "polys": 420,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_RightPelican_TubLip": {
+      "verts": 48,
+      "polys": 50,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_WaistBelt_CenterBuckle": {
+      "verts": 448,
+      "polys": 420,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_WaistBelt_OuterWebbing": {
+      "verts": 776,
+      "polys": 774,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_WaistBelt_Pad": {
+      "verts": 960,
+      "polys": 960,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveCordura",
+        "Mat_Talia_OliveAirMesh"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    },
+    "Talia_WaistBelt_WebRungs": {
+      "verts": 408,
+      "polys": 442,
+      "max_gon": 4,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ]
+    }
+  }
+}

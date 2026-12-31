@@ -1,0 +1,409 @@
+{
+  "glasses_no_transmission": false,
+  "multi_mat_splits": 5,
+  "native_tiled_color0": {
+    "Mat_Talia_TyvekSuit": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_tyveksuit_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_tyveksuit_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_tyveksuit_normal.png",
+      "native_tiled_uv0": true,
+      "color0_attr": "suit_grime",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "scale_lin": [
+        1.162,
+        1.162,
+        1.157
+      ],
+      "objects": [
+        "Talia_TyvekSuit_Body",
+        "Talia_TyvekSuit_FrontPlacket"
+      ]
+    },
+    "Mat_Talia_TyvekSeam": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_tyvekseam_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_tyvekseam_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_tyvekseam_normal.png",
+      "native_tiled_uv0": true,
+      "color0_attr": "suit_grime",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "scale_lin": [
+        1.132,
+        1.131,
+        1.132
+      ],
+      "objects": [
+        "Talia_CalfBand_L",
+        "Talia_CalfBand_R",
+        "Talia_TyvekSuit_BackSeam",
+        "Talia_TyvekSuit_ChestSeam_L",
+        "Talia_TyvekSuit_ChestSeam_R",
+        "Talia_TyvekSuit_CollarTrim",
+        "Talia_TyvekSuit_FlyBarTack",
+        "Talia_TyvekSuit_LegOutseam_L",
+        "Talia_TyvekSuit_LegOutseam_R",
+        "Talia_TyvekSuit_RaglanBack_L",
+        "Talia_TyvekSuit_RaglanBack_R",
+        "Talia_TyvekSuit_RaglanFront_L",
+        "Talia_TyvekSuit_RaglanFront_R",
+        "Talia_TyvekSuit_SleeveSeam_L",
+        "Talia_TyvekSuit_SleeveSeam_R"
+      ]
+    },
+    "Mat_Talia_DuctTape": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_ducttape_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_ducttape_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_ducttape_normal.png",
+      "native_tiled_uv0": true,
+      "color0_attr": "suit_grime",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "scale_lin": [
+        1.094,
+        1.094,
+        1.094
+      ],
+      "objects": [
+        "Talia_WristTape_L",
+        "Talia_WristTape_R"
+      ]
+    },
+    "Mat_Talia_PelicanCase": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_pelicancase_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_pelicancase_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_pelicancase_normal.png",
+      "native_tiled_uv0": true,
+      "color0_attr": "pelican_wear",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "scale_lin": [
+        2.091,
+        2.207,
+        2.243
+      ],
+      "objects": [
+        "Talia_RightPelican_BodyTub",
+        "Talia_RightPelican_Lid",
+        "Talia_RightPelican_LidLip",
+        "Talia_RightPelican_MountLug_F",
+        "Talia_RightPelican_MountLug_R",
+        "Talia_RightPelican_Ribs",
+        "Talia_RightPelican_TubLip"
+      ]
+    },
+    "Mat_Pack_CorduraStone": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_cordurastone_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_cordurastone_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_cordurastone_normal.png",
+      "native_tiled_uv0": true,
+      "color0_attr": "pack_wear",
+      "uv_scale": [
+        6.5,
+        6.5
+      ],
+      "scale_lin": [
+        1.102,
+        1.1,
+        1.092
+      ],
+      "objects": [
+        "Talia_Pack_LowerPocket",
+        "Talia_Pack_MainBody",
+        "Talia_Pack_SidePocket_L",
+        "Talia_Pack_SidePocket_R",
+        "Talia_Pack_UpperPocket"
+      ]
+    }
+  },
+  "world_dust_bakes": {
+    "Mat_Talia_Boot_TyvekCover": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_tyvekcover_baked_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_tyvekcover_baked_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_tyvekcover_baked_normal.png",
+      "res": 1024,
+      "objects": [
+        "HazmatBoot_TyvekCover_L",
+        "HazmatBoot_TyvekCover_R"
+      ]
+    },
+    "Mat_Talia_Boot_VibramSole": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_vibramsole_baked_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_vibramsole_baked_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_vibramsole_baked_normal.png",
+      "res": 1024,
+      "objects": [
+        "HazmatBoot_Outsole_L",
+        "HazmatBoot_Outsole_R"
+      ]
+    },
+    "Mat_Talia_Boot_FoxingRim": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_foxingrim_baked_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_foxingrim_baked_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_foxingrim_baked_normal.png",
+      "res": 512,
+      "objects": [
+        "HazmatBoot_FoxingRim_L",
+        "HazmatBoot_FoxingRim_R"
+      ]
+    },
+    "Mat_Talia_Boot_SeamTape": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_seamtape_baked_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_seamtape_baked_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_seamtape_baked_normal.png",
+      "res": 512,
+      "objects": [
+        "HazmatBoot_SeamTape_L",
+        "HazmatBoot_SeamTape_R"
+      ]
+    },
+    "Mat_Talia_Boot_ElasticBand": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_elasticband_baked_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_elasticband_baked_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_boot_elasticband_baked_normal.png",
+      "res": 512,
+      "objects": [
+        "HazmatBoot_ElasticBand_L",
+        "HazmatBoot_ElasticBand_R"
+      ]
+    }
+  },
+  "alpha_tex_mats": {
+    "Mat_Talia_Eyebrows": {
+      "albedo_rgba": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_eyebrows_albedo.png",
+      "orm": null,
+      "normal": null
+    },
+    "Mat_Talia_Eyelashes": {
+      "albedo_rgba": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_eyelashes_albedo.png",
+      "orm": null,
+      "normal": null
+    },
+    "Mat_Talia_HairBangs": {
+      "albedo_rgba": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_hairbangs_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_hairbangs_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_hairbangs_normal.png"
+    }
+  },
+  "alpha_blend": [
+    {
+      "mat": "Mat_Talia_EyeCornea",
+      "transmission": 0.0,
+      "alpha": 0.03
+    },
+    {
+      "mat": "Mat_Talia_SafetyGlassesLens",
+      "transmission": 0.96,
+      "alpha": 0.14
+    },
+    {
+      "mat": "Mat_Talia_SafetyGlassesFrame",
+      "transmission": 0.96,
+      "alpha": 0.19
+    },
+    {
+      "mat": "Mat_Talia_SafetyGlassesNosePads",
+      "transmission": 0.78,
+      "alpha": 0.28
+    }
+  ],
+  "flattened_images": {
+    "Mat_Pack_CanisterGreyOlive": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_canistergreyolive_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_canistergreyolive_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_canistergreyolive_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.05999999865889549
+    },
+    "Mat_Pack_CorduraTrim": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_corduratrim_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_corduratrim_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_corduratrim_normal.png",
+      "uv_scale": [
+        8.0,
+        8.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Pack_HardwareBlack": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_hardwareblack_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_hardwareblack_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_hardwareblack_normal.png",
+      "uv_scale": [
+        11.0,
+        11.0
+      ],
+      "metallic": 0.07999999821186066
+    },
+    "Mat_Pack_MolleOlive": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_molleolive_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_molleolive_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_molleolive_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Pack_Paracord": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_paracord_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_paracord_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_paracord_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Pack_VelcroLoop": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_velcroloop_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_velcroloop_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_velcroloop_normal.png",
+      "uv_scale": [
+        15.0,
+        15.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Pack_ZipperTrack": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_zippertrack_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_zippertrack_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_pack_zippertrack_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.14000000059604645
+    },
+    "Mat_Talia_EyeIrisSclera": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_eyeirissclera_albedo.png",
+      "orm": null,
+      "normal": null,
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Talia_HardwareBlack": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_hardwareblack_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_hardwareblack_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_hardwareblack_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.14000000059604645
+    },
+    "Mat_Talia_HeadSkin": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_headskin_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_headskin_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_headskin_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Talia_N95_Cup": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_n95_cup_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_n95_cup_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_n95_cup_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Talia_N95_YellowStrap": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_n95_yellowstrap_albedo.png",
+      "orm": null,
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_n95_yellowstrap_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Talia_NitrileGlove": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_nitrileglove_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_nitrileglove_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_nitrileglove_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Talia_OliveAirMesh": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_oliveairmesh_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_oliveairmesh_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_oliveairmesh_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Talia_OliveCordura": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_olivecordura_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_olivecordura_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_olivecordura_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Talia_OliveWebbing": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_olivewebbing_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_olivewebbing_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_olivewebbing_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Talia_TyvekHood": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_tyvekhood_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_tyvekhood_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/textures/mat_talia_tyvekhood_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    }
+  },
+  "constants": [
+    "Mat_Pack_StitchOlive",
+    "Mat_Talia_N95_Aluminum",
+    "Mat_Talia_N95_Valve",
+    "Mat_Talia_N95_ValveBaffle",
+    "Mat_Talia_Teeth",
+    "Mat_Talia_Tongue"
+  ],
+  "draw_call_consolidation": {
+    "before_meshes": 161,
+    "after_meshes": 40,
+    "merged_groups": 22
+  },
+  "deform_bones": 53,
+  "ctrl_bones_excluded": 14,
+  "has_headtop_end": true,
+  "high_glb": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/dist/talia_lin_aaa_high.glb",
+  "high_glb_mb": 82.61,
+  "textures_written": 83
+}

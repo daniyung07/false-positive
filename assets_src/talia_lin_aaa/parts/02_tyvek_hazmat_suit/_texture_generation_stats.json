@@ -1,0 +1,92 @@
+{
+  "tyvek_suit": {
+    "name": "tyvek_suit",
+    "resolution": [
+      2048,
+      2048
+    ],
+    "albedo_mean_rgb": [
+      193.76,
+      193.78,
+      188.78
+    ],
+    "albedo_std": 3.37,
+    "normal_mean_rgb": [
+      127.52,
+      127.51,
+      253.81
+    ],
+    "normal_std_rgb": [
+      12.1,
+      12.74,
+      1.32
+    ],
+    "roughness_range": [
+      0.5943,
+      0.7253
+    ],
+    "roughness_mean": 0.6693,
+    "roughness_std_u8": 4.55,
+    "opengl_plus_y_ok": true
+  },
+  "tyvek_seam": {
+    "name": "tyvek_seam",
+    "resolution": [
+      1024,
+      1024
+    ],
+    "albedo_mean_rgb": [
+      175.33,
+      176.36,
+      171.41
+    ],
+    "albedo_std": 3.68,
+    "normal_mean_rgb": [
+      127.51,
+      127.5,
+      253.3
+    ],
+    "normal_std_rgb": [
+      13.38,
+      15.93,
+      1.85
+    ],
+    "roughness_range": [
+      0.6977,
+      0.7815
+    ],
+    "roughness_mean": 0.7177,
+    "roughness_std_u8": 2.87,
+    "opengl_plus_y_ok": true
+  },
+  "duct_tape": {
+    "name": "duct_tape",
+    "resolution": [
+      1024,
+      1024
+    ],
+    "albedo_mean_rgb": [
+      149.77,
+      150.9,
+      149.91
+    ],
+    "albedo_std": 2.94,
+    "normal_mean_rgb": [
+      127.51,
+      127.51,
+      252.97
+    ],
+    "normal_std_rgb": [
+      12.09,
+      19.21,
+      2.18
+    ],
+    "roughness_range": [
+      0.3199,
+      0.4027
+    ],
+    "roughness_mean": 0.369,
+    "roughness_std_u8": 3.3,
+    "opengl_plus_y_ok": true
+  }
+}

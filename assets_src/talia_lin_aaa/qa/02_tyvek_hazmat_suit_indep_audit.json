@@ -1,0 +1,97 @@
+{
+  "collections": {
+    "PART_TYVEK_HAZMAT_SUIT": [
+      "Talia_TyvekSuit_Body",
+      "Talia_TyvekSuit_FrontPlacket",
+      "Talia_TyvekSuit_FlyBarTack",
+      "Talia_TyvekSuit_ChestSeam_L",
+      "Talia_TyvekSuit_ChestSeam_R",
+      "Talia_TyvekSuit_BackSeam",
+      "Talia_TyvekSuit_RaglanFront_L",
+      "Talia_TyvekSuit_RaglanFront_R",
+      "Talia_TyvekSuit_RaglanBack_L",
+      "Talia_TyvekSuit_RaglanBack_R",
+      "Talia_TyvekSuit_SleeveSeam_L",
+      "Talia_TyvekSuit_SleeveSeam_R",
+      "Talia_TyvekSuit_CollarTrim",
+      "Talia_TyvekSuit_LegOutseam_L",
+      "Talia_TyvekSuit_LegOutseam_R",
+      "Talia_WristTape_L",
+      "Talia_WristTape_R",
+      "Talia_CalfBand_L",
+      "Talia_CalfBand_R"
+    ]
+  },
+  "mesh_count": 19,
+  "total_verts": 45170,
+  "total_polys": 45150,
+  "tris": 0,
+  "quads": 45150,
+  "ngons": 0,
+  "min_z": 0.1493,
+  "max_z": 1.4352,
+  "x_mid": 0.0,
+  "indep_sym_err_mm": 2.02719,
+  "color_attrs": {
+    "Talia_CalfBand_L": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_CalfBand_R": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_BackSeam": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_Body": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_ChestSeam_L": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_ChestSeam_R": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_CollarTrim": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_FlyBarTack": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_FrontPlacket": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_LegOutseam_L": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_LegOutseam_R": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_RaglanBack_L": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_RaglanBack_R": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_RaglanFront_L": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_RaglanFront_R": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_SleeveSeam_L": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_TyvekSuit_SleeveSeam_R": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_WristTape_L": [
+      "suit_grime:FLOAT_COLOR"
+    ],
+    "Talia_WristTape_R": [
+      "suit_grime:FLOAT_COLOR"
+    ]
+  },
+  "mat_count": 3,
+  "mat_issues": [],
+  "unpacked_images": []
+}

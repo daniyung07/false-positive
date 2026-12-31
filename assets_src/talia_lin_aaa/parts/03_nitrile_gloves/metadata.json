@@ -1,0 +1,440 @@
+{
+  "asset": "Dr. Talia 'Doc' Lin (#04, 1.68 m) \u2014 Wave 2A Medical Teal Disposable Nitrile Exam Gloves",
+  "collection": "PART_NITRILE_GLOVES",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/talia_lin_aaa/parts/03_nitrile_gloves/nitrile_gloves.blend",
+  "blender_version": "5.3.1",
+  "swatch_hex": "#4B9B9F",
+  "wrist_overlap_datum": {
+    "proximal_beaded_cuff_x_m": 0.61512,
+    "cuff_neck_x_m": 0.618,
+    "wrist_joint_x_m": 0.66137,
+    "proximal_extension_mm": 46.26,
+    "duct_tape_wrist_seal_expected_x_range_m": [
+      0.618,
+      0.655
+    ],
+    "duct_tape_overlap_mm": 39.88,
+    "wrist_cross_sections_left_m": {
+      "x_0.61500": {
+        "center_yz_m": [
+          0.01727,
+          1.34883
+        ],
+        "outer_half_width_y_m": 0.02614,
+        "outer_half_height_z_m": 0.02314,
+        "y_range_m": [
+          -0.00887,
+          0.04341
+        ],
+        "z_range_m": [
+          1.3257,
+          1.37197
+        ]
+      },
+      "x_0.61800": {
+        "center_yz_m": [
+          0.01727,
+          1.34883
+        ],
+        "outer_half_width_y_m": 0.02614,
+        "outer_half_height_z_m": 0.02314,
+        "y_range_m": [
+          -0.00887,
+          0.04341
+        ],
+        "z_range_m": [
+          1.3257,
+          1.37197
+        ]
+      },
+      "x_0.62500": {
+        "center_yz_m": [
+          0.01695,
+          1.34862
+        ],
+        "outer_half_width_y_m": 0.02516,
+        "outer_half_height_z_m": 0.02154,
+        "y_range_m": [
+          -0.0082,
+          0.04211
+        ],
+        "z_range_m": [
+          1.32708,
+          1.37016
+        ]
+      },
+      "x_0.63500": {
+        "center_yz_m": [
+          0.01679,
+          1.34892
+        ],
+        "outer_half_width_y_m": 0.02492,
+        "outer_half_height_z_m": 0.02042,
+        "y_range_m": [
+          -0.00813,
+          0.04171
+        ],
+        "z_range_m": [
+          1.3285,
+          1.36934
+        ]
+      },
+      "x_0.64500": {
+        "center_yz_m": [
+          0.01688,
+          1.34856
+        ],
+        "outer_half_width_y_m": 0.02437,
+        "outer_half_height_z_m": 0.01983,
+        "y_range_m": [
+          -0.00749,
+          0.04125
+        ],
+        "z_range_m": [
+          1.32873,
+          1.36839
+        ]
+      },
+      "x_0.65500": {
+        "center_yz_m": [
+          0.01696,
+          1.34817
+        ],
+        "outer_half_width_y_m": 0.02455,
+        "outer_half_height_z_m": 0.01865,
+        "y_range_m": [
+          -0.00759,
+          0.04151
+        ],
+        "z_range_m": [
+          1.32952,
+          1.36682
+        ]
+      },
+      "x_0.66137": {
+        "center_yz_m": [
+          0.01637,
+          1.3478
+        ],
+        "outer_half_width_y_m": 0.02555,
+        "outer_half_height_z_m": 0.01849,
+        "y_range_m": [
+          -0.00918,
+          0.04191
+        ],
+        "z_range_m": [
+          1.32931,
+          1.36628
+        ]
+      }
+    }
+  },
+  "base_body_clearance_left": {
+    "exterior_verts_audited": 7095,
+    "hidden_proximal_endcap_verts": 159,
+    "base_body_penetration_verts": 0,
+    "penetration_vs_raw_base_verts": 0,
+    "penetration_vs_subsurf_base_verts": 0,
+    "penetration_vs_full_body_verts": 0,
+    "firewall_verts_adjusted": 618,
+    "min_exterior_clearance_raw_mm": 0.75,
+    "min_exterior_clearance_sub_mm": 0.954,
+    "min_exterior_clearance_full_mm": 0.75,
+    "median_hand_offset_mm": 1.383,
+    "p95_hand_offset_mm": 1.624,
+    "max_bead_rim_offset_mm": 2.79
+  },
+  "bounds_left_m": {
+    "min": [
+      0.61512,
+      -0.07215,
+      1.31653
+    ],
+    "max": [
+      0.8363,
+      0.05671,
+      1.37197
+    ]
+  },
+  "bounds_right_m": {
+    "min": [
+      -0.8363,
+      -0.07215,
+      1.31653
+    ],
+    "max": [
+      -0.61512,
+      0.05671,
+      1.37197
+    ]
+  },
+  "symmetry": {
+    "post_mirror_max_err_mm": 0.0,
+    "base_body": {
+      "base_left_max_x_m": 0.83553,
+      "base_right_min_x_m": -0.83553,
+      "base_lr_length_delta_mm": 0.0,
+      "wrist_x_m": 0.66137
+    }
+  },
+  "finger_bone_centering_left": {
+    "all_15_bones_inside": true,
+    "bones_inside_count": 15,
+    "max_lateral_center_offset_mm": 2.56,
+    "bones": {
+      "Index1": {
+        "mid_surface_clearance_mm": 7.15,
+        "tail_surface_clearance_mm": 8.33,
+        "lateral_center_offset_mm": 0.87,
+        "inside_mesh": true
+      },
+      "Index2": {
+        "mid_surface_clearance_mm": 8.11,
+        "tail_surface_clearance_mm": 7.47,
+        "lateral_center_offset_mm": 0.14,
+        "inside_mesh": true
+      },
+      "Index3": {
+        "mid_surface_clearance_mm": 5.1,
+        "tail_surface_clearance_mm": 3.42,
+        "lateral_center_offset_mm": 0.04,
+        "inside_mesh": true
+      },
+      "Middle1": {
+        "mid_surface_clearance_mm": 4.92,
+        "tail_surface_clearance_mm": 8.61,
+        "lateral_center_offset_mm": 0.74,
+        "inside_mesh": true
+      },
+      "Middle2": {
+        "mid_surface_clearance_mm": 7.17,
+        "tail_surface_clearance_mm": 6.98,
+        "lateral_center_offset_mm": 0.18,
+        "inside_mesh": true
+      },
+      "Middle3": {
+        "mid_surface_clearance_mm": 4.04,
+        "tail_surface_clearance_mm": 2.78,
+        "lateral_center_offset_mm": 0.17,
+        "inside_mesh": true
+      },
+      "Ring1": {
+        "mid_surface_clearance_mm": 5.62,
+        "tail_surface_clearance_mm": 7.95,
+        "lateral_center_offset_mm": 0.53,
+        "inside_mesh": true
+      },
+      "Ring2": {
+        "mid_surface_clearance_mm": 7.36,
+        "tail_surface_clearance_mm": 7.01,
+        "lateral_center_offset_mm": 0.11,
+        "inside_mesh": true
+      },
+      "Ring3": {
+        "mid_surface_clearance_mm": 4.8,
+        "tail_surface_clearance_mm": 3.36,
+        "lateral_center_offset_mm": 0.08,
+        "inside_mesh": true
+      },
+      "Pinky1": {
+        "mid_surface_clearance_mm": 6.1,
+        "tail_surface_clearance_mm": 6.85,
+        "lateral_center_offset_mm": 1.53,
+        "inside_mesh": true
+      },
+      "Pinky2": {
+        "mid_surface_clearance_mm": 6.44,
+        "tail_surface_clearance_mm": 6.12,
+        "lateral_center_offset_mm": 0.28,
+        "inside_mesh": true
+      },
+      "Pinky3": {
+        "mid_surface_clearance_mm": 4.69,
+        "tail_surface_clearance_mm": 2.96,
+        "lateral_center_offset_mm": 0.13,
+        "inside_mesh": true
+      },
+      "Thumb1": {
+        "mid_surface_clearance_mm": 11.89,
+        "tail_surface_clearance_mm": 9.0,
+        "lateral_center_offset_mm": null,
+        "inside_mesh": true
+      },
+      "Thumb2": {
+        "mid_surface_clearance_mm": 7.71,
+        "tail_surface_clearance_mm": 7.73,
+        "lateral_center_offset_mm": 2.56,
+        "inside_mesh": true
+      },
+      "Thumb3": {
+        "mid_surface_clearance_mm": 4.97,
+        "tail_surface_clearance_mm": 3.71,
+        "lateral_center_offset_mm": 1.42,
+        "inside_mesh": true
+      }
+    }
+  },
+  "finger_bone_centering_right": {
+    "all_15_bones_inside": true,
+    "bones_inside_count": 15,
+    "max_lateral_center_offset_mm": 2.56,
+    "bones": {
+      "Index1": {
+        "mid_surface_clearance_mm": 7.15,
+        "tail_surface_clearance_mm": 8.33,
+        "lateral_center_offset_mm": 0.87,
+        "inside_mesh": true
+      },
+      "Index2": {
+        "mid_surface_clearance_mm": 8.11,
+        "tail_surface_clearance_mm": 7.47,
+        "lateral_center_offset_mm": 0.14,
+        "inside_mesh": true
+      },
+      "Index3": {
+        "mid_surface_clearance_mm": 5.28,
+        "tail_surface_clearance_mm": 3.42,
+        "lateral_center_offset_mm": 0.04,
+        "inside_mesh": true
+      },
+      "Middle1": {
+        "mid_surface_clearance_mm": 4.92,
+        "tail_surface_clearance_mm": 8.61,
+        "lateral_center_offset_mm": 0.74,
+        "inside_mesh": true
+      },
+      "Middle2": {
+        "mid_surface_clearance_mm": 7.17,
+        "tail_surface_clearance_mm": 6.98,
+        "lateral_center_offset_mm": 0.18,
+        "inside_mesh": true
+      },
+      "Middle3": {
+        "mid_surface_clearance_mm": 4.08,
+        "tail_surface_clearance_mm": 2.78,
+        "lateral_center_offset_mm": 0.17,
+        "inside_mesh": true
+      },
+      "Ring1": {
+        "mid_surface_clearance_mm": 5.62,
+        "tail_surface_clearance_mm": 8.02,
+        "lateral_center_offset_mm": 0.53,
+        "inside_mesh": true
+      },
+      "Ring2": {
+        "mid_surface_clearance_mm": 7.36,
+        "tail_surface_clearance_mm": 7.01,
+        "lateral_center_offset_mm": 0.11,
+        "inside_mesh": true
+      },
+      "Ring3": {
+        "mid_surface_clearance_mm": 4.8,
+        "tail_surface_clearance_mm": 3.36,
+        "lateral_center_offset_mm": 0.08,
+        "inside_mesh": true
+      },
+      "Pinky1": {
+        "mid_surface_clearance_mm": 6.09,
+        "tail_surface_clearance_mm": 6.85,
+        "lateral_center_offset_mm": 1.53,
+        "inside_mesh": true
+      },
+      "Pinky2": {
+        "mid_surface_clearance_mm": 6.44,
+        "tail_surface_clearance_mm": 6.12,
+        "lateral_center_offset_mm": 0.28,
+        "inside_mesh": true
+      },
+      "Pinky3": {
+        "mid_surface_clearance_mm": 4.69,
+        "tail_surface_clearance_mm": 2.96,
+        "lateral_center_offset_mm": 0.13,
+        "inside_mesh": true
+      },
+      "Thumb1": {
+        "mid_surface_clearance_mm": 11.89,
+        "tail_surface_clearance_mm": 9.0,
+        "lateral_center_offset_mm": null,
+        "inside_mesh": true
+      },
+      "Thumb2": {
+        "mid_surface_clearance_mm": 7.71,
+        "tail_surface_clearance_mm": 7.73,
+        "lateral_center_offset_mm": 2.56,
+        "inside_mesh": true
+      },
+      "Thumb3": {
+        "mid_surface_clearance_mm": 4.97,
+        "tail_surface_clearance_mm": 3.71,
+        "lateral_center_offset_mm": 1.42,
+        "inside_mesh": true
+      }
+    }
+  },
+  "weight_hygiene": {
+    "over_4_influences": 0,
+    "bad_weight_sum": 0,
+    "unweighted_verts": 0,
+    "th_bad": 0,
+    "max_dorsal_wrist_thumb_weight": 0.0,
+    "world_bad_lr": [],
+    "all_clean": true,
+    "dorsal_wrist_thumb_scrubbed": 144,
+    "laplacian_smoothed_verts": 1247
+  },
+  "total_verts": 14508,
+  "total_polys": 14504,
+  "total_non_manifold": 0,
+  "textures": [
+    "nitrile_glove_albedo.png",
+    "nitrile_glove_normal.png",
+    "nitrile_glove_roughness.png"
+  ],
+  "materials": [
+    "Mat_Talia_NitrileGlove"
+  ],
+  "shader_spec": {
+    "material": "Mat_Talia_NitrileGlove",
+    "roughness_range": [
+      0.34,
+      0.48
+    ],
+    "coat_weight": 0.15,
+    "coat_roughness": 0.22,
+    "sheen_weight": 0.0,
+    "metallic": 0.0,
+    "subsurface_weight": 0.06
+  },
+  "meshes": {
+    "Talia_NitrileGlove_L": {
+      "object": "Talia_NitrileGlove_L",
+      "verts": 7254,
+      "polys": 7252,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 7252,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose_verts": 0,
+      "signed_volume_m3": 0.0003459
+    },
+    "Talia_NitrileGlove_R": {
+      "object": "Talia_NitrileGlove_R",
+      "verts": 7254,
+      "polys": 7252,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 7252,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose_verts": 0,
+      "signed_volume_m3": 0.0003459
+    }
+  }
+}

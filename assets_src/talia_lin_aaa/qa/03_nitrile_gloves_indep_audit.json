@@ -1,0 +1,30 @@
+{
+  "collections": {
+    "PART_NITRILE_GLOVES": [
+      "Talia_NitrileGlove_L",
+      "Talia_NitrileGlove_R"
+    ]
+  },
+  "quads_info": {
+    "Talia_NitrileGlove_L": {
+      "v": 7254,
+      "p": 7252,
+      "tris": 0,
+      "quads": 7252,
+      "ngons": 0
+    },
+    "Talia_NitrileGlove_R": {
+      "v": 7254,
+      "p": 7252,
+      "tris": 0,
+      "quads": 7252,
+      "ngons": 0
+    }
+  },
+  "indep_sym_err_mm": 0.0,
+  "world_bad_lr_count": 0,
+  "th_bad": 0,
+  "mat_count": 1,
+  "mat_issues": [],
+  "unpacked_images": []
+}

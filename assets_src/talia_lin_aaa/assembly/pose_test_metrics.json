@@ -1,0 +1,687 @@
+{
+  "world_bad_lr": [],
+  "world_bad_lr_count": 0,
+  "fingers_driven_L": "15/15",
+  "fingers_driven_R": "15/15",
+  "rest_sling_clip_to_dring_mm": {
+    "front": 50.47,
+    "rear": 46.0
+  },
+  "poses": {
+    "T-Pose": {
+      "passed": true,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": -0.0,
+      "boot_r_z_min_m": -0.0,
+      "collar_poke_verts": 0,
+      "pelican_suit_overlaps": 0,
+      "pouch_suit_overlaps": 0,
+      "pack_head_overlaps": 0,
+      "pack_belt_overlaps": 0,
+      "sling_clip_to_dring_delta_mm": {
+        "front": 0.0,
+        "rear": 0.0
+      },
+      "hips_z_m": 0.8985,
+      "crotch_min_z_m": 0.6503,
+      "crotch_dz_vs_rest_m": -0.0002,
+      "worst_rigid_drift_mm": 0.00013,
+      "rigid_drift_mm": {
+        "Talia_Eyes": 0.00012,
+        "Talia_SafetyGlasses_Lens": 0.00013,
+        "Talia_SafetyGlasses_Frame": 0.00013,
+        "Talia_N95_Cup": 0.00013,
+        "Talia_N95_NoseClip": 0.00013,
+        "Talia_N95_Valve": 0.00013,
+        "Talia_N95_Straps": 0.00012,
+        "Talia_Harness_ShoulderPad_L": 0.00012,
+        "Talia_Harness_ShoulderPad_R": 0.00012,
+        "Talia_Harness_SternumBuckle": 0.00012,
+        "Talia_CrossbodySling_TriGlide": 0.00012,
+        "Talia_CrossbodySling_FrontClip": 6e-05,
+        "Talia_CrossbodySling_RearClip": 6e-05,
+        "Talia_Pack_MainBody": 0.00012,
+        "Talia_WaistBelt_Pad": 6e-05,
+        "Talia_WaistBelt_CenterBuckle": 7e-05,
+        "Talia_LeftBeltPouch_Body": 6e-05,
+        "Talia_RightPelican_BodyTub": 6e-05,
+        "Talia_RightPelican_Lid": 6e-05,
+        "Talia_RightPelican_Handle": 6e-05,
+        "Talia_Pack_Canister_L": 0.00012,
+        "Talia_Pack_Canister_R": 0.00012
+      },
+      "worst_p99_edge_stretch": 1.029,
+      "edge_stretch": {
+        "Talia_HeadFace": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_TyvekHood": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_TyvekSuit_Body": {
+          "max_ratio": 1.434,
+          "p99_ratio": 1.019,
+          "min_ratio": 0.738
+        },
+        "Talia_WristTape_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_WristTape_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_CalfBand_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_CalfBand_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_NitrileGlove_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_NitrileGlove_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_CrossbodySling_Front": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_CrossbodySling_Rear": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "HazmatBoot_TyvekCover_L": {
+          "max_ratio": 1.072,
+          "p99_ratio": 1.029,
+          "min_ratio": 0.869
+        },
+        "HazmatBoot_TyvekCover_R": {
+          "max_ratio": 1.072,
+          "p99_ratio": 1.029,
+          "min_ratio": 0.869
+        }
+      },
+      "wrist_gap_mm": {
+        "glove_L": 17.7,
+        "glove_R": 17.7,
+        "tape_L": 25.3,
+        "tape_R": 25.3
+      },
+      "finger_curl_mm": {}
+    },
+    "Combat Idle": {
+      "passed": true,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": 0.02007,
+      "boot_r_z_min_m": -0.0,
+      "collar_poke_verts": 0,
+      "pelican_suit_overlaps": 0,
+      "pouch_suit_overlaps": 0,
+      "pack_head_overlaps": 0,
+      "pack_belt_overlaps": 0,
+      "sling_clip_to_dring_delta_mm": {
+        "front": -0.0,
+        "rear": -0.0
+      },
+      "hips_z_m": 0.9428,
+      "crotch_min_z_m": 0.6801,
+      "crotch_dz_vs_rest_m": -0.0148,
+      "worst_rigid_drift_mm": 0.00025,
+      "rigid_drift_mm": {
+        "Talia_Eyes": 0.00024,
+        "Talia_SafetyGlasses_Lens": 0.00025,
+        "Talia_SafetyGlasses_Frame": 0.00024,
+        "Talia_N95_Cup": 0.00025,
+        "Talia_N95_NoseClip": 0.00024,
+        "Talia_N95_Valve": 0.00024,
+        "Talia_N95_Straps": 0.00024,
+        "Talia_Harness_ShoulderPad_L": 0.00025,
+        "Talia_Harness_ShoulderPad_R": 0.00025,
+        "Talia_Harness_SternumBuckle": 0.00025,
+        "Talia_CrossbodySling_TriGlide": 0.00025,
+        "Talia_CrossbodySling_FrontClip": 8e-05,
+        "Talia_CrossbodySling_RearClip": 8e-05,
+        "Talia_Pack_MainBody": 0.00025,
+        "Talia_WaistBelt_Pad": 7e-05,
+        "Talia_WaistBelt_CenterBuckle": 8e-05,
+        "Talia_LeftBeltPouch_Body": 0.00013,
+        "Talia_RightPelican_BodyTub": 9e-05,
+        "Talia_RightPelican_Lid": 9e-05,
+        "Talia_RightPelican_Handle": 8e-05,
+        "Talia_Pack_Canister_L": 0.00025,
+        "Talia_Pack_Canister_R": 0.00024
+      },
+      "worst_p99_edge_stretch": 1.748,
+      "edge_stretch": {
+        "Talia_HeadFace": {
+          "max_ratio": 1.088,
+          "p99_ratio": 1.03,
+          "min_ratio": 0.959
+        },
+        "Talia_TyvekHood": {
+          "max_ratio": 1.168,
+          "p99_ratio": 1.03,
+          "min_ratio": 0.974
+        },
+        "Talia_TyvekSuit_Body": {
+          "max_ratio": 2.777,
+          "p99_ratio": 1.581,
+          "min_ratio": 0.106
+        },
+        "Talia_WristTape_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_WristTape_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_CalfBand_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_CalfBand_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_NitrileGlove_L": {
+          "max_ratio": 2.842,
+          "p99_ratio": 1.362,
+          "min_ratio": 0.251
+        },
+        "Talia_NitrileGlove_R": {
+          "max_ratio": 5.131,
+          "p99_ratio": 1.748,
+          "min_ratio": 0.049
+        },
+        "Talia_CrossbodySling_Front": {
+          "max_ratio": 1.182,
+          "p99_ratio": 1.174,
+          "min_ratio": 0.785
+        },
+        "Talia_CrossbodySling_Rear": {
+          "max_ratio": 1.187,
+          "p99_ratio": 1.16,
+          "min_ratio": 0.926
+        },
+        "HazmatBoot_TyvekCover_L": {
+          "max_ratio": 1.153,
+          "p99_ratio": 1.06,
+          "min_ratio": 0.704
+        },
+        "HazmatBoot_TyvekCover_R": {
+          "max_ratio": 1.228,
+          "p99_ratio": 1.089,
+          "min_ratio": 0.556
+        }
+      },
+      "wrist_gap_mm": {
+        "glove_L": 17.7,
+        "glove_R": 17.7,
+        "tape_L": 25.3,
+        "tape_R": 25.3
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 54.38,
+        "Left_Index": 36.15,
+        "Left_Middle": 54.58,
+        "Left_Ring": 62.76,
+        "Left_Pinky": 48.31,
+        "Right_Thumb": 96.86,
+        "Right_Index": 67.88,
+        "Right_Middle": 121.16,
+        "Right_Ring": 111.95,
+        "Right_Pinky": 71.81
+      }
+    },
+    "Deep Crouch": {
+      "passed": true,
+      "boot_z_min_m": 0.0,
+      "boot_l_z_min_m": 0.00028,
+      "boot_r_z_min_m": 0.0,
+      "collar_poke_verts": 0,
+      "pelican_suit_overlaps": 0,
+      "pouch_suit_overlaps": 0,
+      "pack_head_overlaps": 0,
+      "pack_belt_overlaps": 0,
+      "sling_clip_to_dring_delta_mm": {
+        "front": -0.0,
+        "rear": 0.0
+      },
+      "hips_z_m": 0.8281,
+      "crotch_min_z_m": 0.5707,
+      "crotch_dz_vs_rest_m": -0.0094,
+      "worst_rigid_drift_mm": 0.00025,
+      "rigid_drift_mm": {
+        "Talia_Eyes": 0.00025,
+        "Talia_SafetyGlasses_Lens": 0.00025,
+        "Talia_SafetyGlasses_Frame": 0.00025,
+        "Talia_N95_Cup": 0.00025,
+        "Talia_N95_NoseClip": 0.00025,
+        "Talia_N95_Valve": 0.00025,
+        "Talia_N95_Straps": 0.00025,
+        "Talia_Harness_ShoulderPad_L": 0.00025,
+        "Talia_Harness_ShoulderPad_R": 0.00025,
+        "Talia_Harness_SternumBuckle": 0.00025,
+        "Talia_CrossbodySling_TriGlide": 0.00025,
+        "Talia_CrossbodySling_FrontClip": 0.00018,
+        "Talia_CrossbodySling_RearClip": 0.00018,
+        "Talia_Pack_MainBody": 0.00025,
+        "Talia_WaistBelt_Pad": 0.00018,
+        "Talia_WaistBelt_CenterBuckle": 0.00018,
+        "Talia_LeftBeltPouch_Body": 0.00018,
+        "Talia_RightPelican_BodyTub": 0.00013,
+        "Talia_RightPelican_Lid": 0.00013,
+        "Talia_RightPelican_Handle": 0.00018,
+        "Talia_Pack_Canister_L": 0.00024,
+        "Talia_Pack_Canister_R": 0.00024
+      },
+      "worst_p99_edge_stretch": 1.852,
+      "edge_stretch": {
+        "Talia_HeadFace": {
+          "max_ratio": 1.24,
+          "p99_ratio": 1.069,
+          "min_ratio": 0.951
+        },
+        "Talia_TyvekHood": {
+          "max_ratio": 1.528,
+          "p99_ratio": 1.111,
+          "min_ratio": 0.883
+        },
+        "Talia_TyvekSuit_Body": {
+          "max_ratio": 4.136,
+          "p99_ratio": 1.852,
+          "min_ratio": 0.083
+        },
+        "Talia_WristTape_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_WristTape_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_CalfBand_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_CalfBand_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_NitrileGlove_L": {
+          "max_ratio": 3.95,
+          "p99_ratio": 1.596,
+          "min_ratio": 0.128
+        },
+        "Talia_NitrileGlove_R": {
+          "max_ratio": 5.131,
+          "p99_ratio": 1.753,
+          "min_ratio": 0.048
+        },
+        "Talia_CrossbodySling_Front": {
+          "max_ratio": 1.044,
+          "p99_ratio": 1.042,
+          "min_ratio": 0.884
+        },
+        "Talia_CrossbodySling_Rear": {
+          "max_ratio": 1.084,
+          "p99_ratio": 1.071,
+          "min_ratio": 0.99
+        },
+        "HazmatBoot_TyvekCover_L": {
+          "max_ratio": 1.607,
+          "p99_ratio": 1.24,
+          "min_ratio": 0.809
+        },
+        "HazmatBoot_TyvekCover_R": {
+          "max_ratio": 2.348,
+          "p99_ratio": 1.504,
+          "min_ratio": 0.711
+        }
+      },
+      "wrist_gap_mm": {
+        "glove_L": 17.7,
+        "glove_R": 17.7,
+        "tape_L": 25.3,
+        "tape_R": 25.3
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 77.84,
+        "Left_Index": 85.7,
+        "Left_Middle": 106.38,
+        "Left_Ring": 101.45,
+        "Left_Pinky": 67.41,
+        "Right_Thumb": 96.86,
+        "Right_Index": 67.88,
+        "Right_Middle": 121.16,
+        "Right_Ring": 111.95,
+        "Right_Pinky": 71.81
+      },
+      "stance_check": {
+        "left_hip_x_m": 0.1056,
+        "left_knee_x_m": 0.2109,
+        "left_foot_xy_m": [
+          0.1987,
+          -0.0883
+        ],
+        "left_toe_xy_m": [
+          0.2269,
+          -0.2208
+        ],
+        "right_hip_x_m": -0.1013,
+        "right_knee_x_m": -0.1976,
+        "right_foot_xy_m": [
+          -0.1671,
+          0.1939
+        ],
+        "right_toe_xy_m": [
+          -0.2306,
+          0.0744
+        ],
+        "spread_x_m": 0.3658,
+        "stagger_y_m": 0.2823,
+        "boot_outsole_heel_toe_z": {
+          "L": {
+            "toe_min_z_m": 0.00028,
+            "heel_min_z_m": 0.00028
+          },
+          "R": {
+            "toe_min_z_m": 0.0,
+            "heel_min_z_m": 0.0
+          }
+        },
+        "head_world_fwd": [
+          -0.0,
+          -0.9994,
+          -0.0349
+        ],
+        "knees_not_crossed": true
+      }
+    },
+    "Stride": {
+      "passed": true,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": -0.0,
+      "boot_r_z_min_m": 0.15854,
+      "collar_poke_verts": 0,
+      "pelican_suit_overlaps": 0,
+      "pouch_suit_overlaps": 0,
+      "pack_head_overlaps": 0,
+      "pack_belt_overlaps": 0,
+      "sling_clip_to_dring_delta_mm": {
+        "front": -0.0,
+        "rear": 0.0
+      },
+      "hips_z_m": 0.8307,
+      "crotch_min_z_m": 0.5726,
+      "crotch_dz_vs_rest_m": -0.0101,
+      "worst_rigid_drift_mm": 0.00072,
+      "rigid_drift_mm": {
+        "Talia_Eyes": 0.00072,
+        "Talia_SafetyGlasses_Lens": 0.00072,
+        "Talia_SafetyGlasses_Frame": 0.00072,
+        "Talia_N95_Cup": 0.00061,
+        "Talia_N95_NoseClip": 0.00061,
+        "Talia_N95_Valve": 0.00061,
+        "Talia_N95_Straps": 0.00072,
+        "Talia_Harness_ShoulderPad_L": 0.00024,
+        "Talia_Harness_ShoulderPad_R": 0.00024,
+        "Talia_Harness_SternumBuckle": 0.00025,
+        "Talia_CrossbodySling_TriGlide": 0.00024,
+        "Talia_CrossbodySling_FrontClip": 0.00018,
+        "Talia_CrossbodySling_RearClip": 0.00019,
+        "Talia_Pack_MainBody": 0.00025,
+        "Talia_WaistBelt_Pad": 0.00018,
+        "Talia_WaistBelt_CenterBuckle": 0.00012,
+        "Talia_LeftBeltPouch_Body": 0.00019,
+        "Talia_RightPelican_BodyTub": 0.00018,
+        "Talia_RightPelican_Lid": 0.00013,
+        "Talia_RightPelican_Handle": 0.00018,
+        "Talia_Pack_Canister_L": 0.00024,
+        "Talia_Pack_Canister_R": 0.00024
+      },
+      "worst_p99_edge_stretch": 1.921,
+      "edge_stretch": {
+        "Talia_HeadFace": {
+          "max_ratio": 1.225,
+          "p99_ratio": 1.069,
+          "min_ratio": 0.927
+        },
+        "Talia_TyvekHood": {
+          "max_ratio": 1.255,
+          "p99_ratio": 1.079,
+          "min_ratio": 0.942
+        },
+        "Talia_TyvekSuit_Body": {
+          "max_ratio": 4.824,
+          "p99_ratio": 1.921,
+          "min_ratio": 0.036
+        },
+        "Talia_WristTape_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_WristTape_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_CalfBand_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_CalfBand_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_NitrileGlove_L": {
+          "max_ratio": 2.842,
+          "p99_ratio": 1.332,
+          "min_ratio": 0.251
+        },
+        "Talia_NitrileGlove_R": {
+          "max_ratio": 5.131,
+          "p99_ratio": 1.75,
+          "min_ratio": 0.048
+        },
+        "Talia_CrossbodySling_Front": {
+          "max_ratio": 1.056,
+          "p99_ratio": 1.044,
+          "min_ratio": 0.833
+        },
+        "Talia_CrossbodySling_Rear": {
+          "max_ratio": 1.097,
+          "p99_ratio": 1.093,
+          "min_ratio": 0.937
+        },
+        "HazmatBoot_TyvekCover_L": {
+          "max_ratio": 1.27,
+          "p99_ratio": 1.105,
+          "min_ratio": 0.482
+        },
+        "HazmatBoot_TyvekCover_R": {
+          "max_ratio": 2.167,
+          "p99_ratio": 1.11,
+          "min_ratio": 0.417
+        }
+      },
+      "wrist_gap_mm": {
+        "glove_L": 17.7,
+        "glove_R": 17.7,
+        "tape_L": 25.3,
+        "tape_R": 25.3
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 54.38,
+        "Left_Index": 36.15,
+        "Left_Middle": 54.58,
+        "Left_Ring": 62.76,
+        "Left_Pinky": 48.31,
+        "Right_Thumb": 96.86,
+        "Right_Index": 67.88,
+        "Right_Middle": 121.16,
+        "Right_Ring": 111.95,
+        "Right_Pinky": 71.81
+      }
+    },
+    "Rifle ADS": {
+      "passed": true,
+      "boot_z_min_m": 0.0,
+      "boot_l_z_min_m": 0.00691,
+      "boot_r_z_min_m": 0.0,
+      "collar_poke_verts": 0,
+      "pelican_suit_overlaps": 0,
+      "pouch_suit_overlaps": 0,
+      "pack_head_overlaps": 0,
+      "pack_belt_overlaps": 0,
+      "sling_clip_to_dring_delta_mm": {
+        "front": -0.0,
+        "rear": 0.0
+      },
+      "hips_z_m": 0.9059,
+      "crotch_min_z_m": 0.6412,
+      "crotch_dz_vs_rest_m": -0.0167,
+      "worst_rigid_drift_mm": 0.00025,
+      "rigid_drift_mm": {
+        "Talia_Eyes": 0.00025,
+        "Talia_SafetyGlasses_Lens": 0.00025,
+        "Talia_SafetyGlasses_Frame": 0.00025,
+        "Talia_N95_Cup": 0.00025,
+        "Talia_N95_NoseClip": 0.00025,
+        "Talia_N95_Valve": 0.00025,
+        "Talia_N95_Straps": 0.00025,
+        "Talia_Harness_ShoulderPad_L": 0.00024,
+        "Talia_Harness_ShoulderPad_R": 0.00024,
+        "Talia_Harness_SternumBuckle": 0.00024,
+        "Talia_CrossbodySling_TriGlide": 0.00024,
+        "Talia_CrossbodySling_FrontClip": 9e-05,
+        "Talia_CrossbodySling_RearClip": 0.0001,
+        "Talia_Pack_MainBody": 0.00025,
+        "Talia_WaistBelt_Pad": 8e-05,
+        "Talia_WaistBelt_CenterBuckle": 7e-05,
+        "Talia_LeftBeltPouch_Body": 8e-05,
+        "Talia_RightPelican_BodyTub": 0.0001,
+        "Talia_RightPelican_Lid": 0.00011,
+        "Talia_RightPelican_Handle": 0.00011,
+        "Talia_Pack_Canister_L": 0.00024,
+        "Talia_Pack_Canister_R": 0.00024
+      },
+      "worst_p99_edge_stretch": 1.753,
+      "edge_stretch": {
+        "Talia_HeadFace": {
+          "max_ratio": 1.112,
+          "p99_ratio": 1.043,
+          "min_ratio": 0.913
+        },
+        "Talia_TyvekHood": {
+          "max_ratio": 1.24,
+          "p99_ratio": 1.128,
+          "min_ratio": 0.6
+        },
+        "Talia_TyvekSuit_Body": {
+          "max_ratio": 2.997,
+          "p99_ratio": 1.675,
+          "min_ratio": 0.06
+        },
+        "Talia_WristTape_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_WristTape_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_CalfBand_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_CalfBand_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Talia_NitrileGlove_L": {
+          "max_ratio": 3.95,
+          "p99_ratio": 1.723,
+          "min_ratio": 0.129
+        },
+        "Talia_NitrileGlove_R": {
+          "max_ratio": 5.13,
+          "p99_ratio": 1.753,
+          "min_ratio": 0.049
+        },
+        "Talia_CrossbodySling_Front": {
+          "max_ratio": 1.544,
+          "p99_ratio": 1.516,
+          "min_ratio": 0.629
+        },
+        "Talia_CrossbodySling_Rear": {
+          "max_ratio": 1.454,
+          "p99_ratio": 1.384,
+          "min_ratio": 0.866
+        },
+        "HazmatBoot_TyvekCover_L": {
+          "max_ratio": 1.122,
+          "p99_ratio": 1.048,
+          "min_ratio": 0.779
+        },
+        "HazmatBoot_TyvekCover_R": {
+          "max_ratio": 1.267,
+          "p99_ratio": 1.055,
+          "min_ratio": 0.573
+        }
+      },
+      "wrist_gap_mm": {
+        "glove_L": 17.7,
+        "glove_R": 17.7,
+        "tape_L": 25.3,
+        "tape_R": 25.3
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 77.84,
+        "Left_Index": 85.7,
+        "Left_Middle": 106.38,
+        "Left_Ring": 101.45,
+        "Left_Pinky": 67.41,
+        "Right_Thumb": 96.86,
+        "Right_Index": 67.88,
+        "Right_Middle": 121.16,
+        "Right_Ring": 111.95,
+        "Right_Pinky": 71.81
+      }
+    }
+  },
+  "all_passed": true
+}
