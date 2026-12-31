@@ -1,0 +1,3126 @@
+{
+  "asset": "Leo 'Ghost' Volkov (#03, 1.82 m) \u2014 Stage 1 Naked Anatomical Base Body",
+  "armature_object_name": "LEO_RIG",
+  "canonical_rig_id": "Armature_Hero_Leo",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/00_base_body/base_body.blend",
+  "blender_version": "5.3.1",
+  "mpfb_age_note": "macro.json maps age 0.1875=child, 0.50=young (~25yo), 1.00=old (~90yo); age=0.525 yields ~30yo lean athletic Slavic male recon archer.",
+  "coordinate_frame": {
+    "forward": "-Y",
+    "back": "+Y",
+    "left": "+X",
+    "right": "-X",
+    "up": "+Z"
+  },
+  "canonical_53_bones_match_glb": true,
+  "datums_m": {
+    "floor_z": 0.0,
+    "boot_outsole_thickness": 0.032,
+    "bare_sole_z": 0.032,
+    "bare_crown_z": 1.82,
+    "buzzcut_target_crown_z": 1.83,
+    "crotch_z": 0.76797,
+    "shoulder_top_z": 1.53475,
+    "shoulder_outer_x": 0.26509,
+    "ankle_z": 0.11625,
+    "ankle_center": {
+      "left": [
+        0.15682,
+        0.02794,
+        0.11625
+      ],
+      "right": [
+        -0.15682,
+        0.02794,
+        0.11625
+      ]
+    },
+    "knee_z": 0.51991,
+    "hips_z": 1.00037,
+    "hip_joint_half_x": 0.1194,
+    "shoulder_z": 1.47664,
+    "shoulder_joint_half_x": 0.2023,
+    "neck_z": 1.5543,
+    "head_z": 1.6007,
+    "wrist_x": 0.76922,
+    "wrist_left_m": [
+      0.76922,
+      0.00538,
+      1.47664
+    ],
+    "wrist_right_m": [
+      -0.76922,
+      0.00538,
+      1.47664
+    ],
+    "palm_center_left_m": [
+      0.82184,
+      -0.00292,
+      1.44817
+    ],
+    "palm_center_right_m": [
+      -0.82184,
+      -0.00292,
+      1.44817
+    ],
+    "wingspan_m": 1.92432,
+    "height_bare_m": 1.788
+  },
+  "wave2_surface_landmarks_m": {
+    "crotch_z": 0.76797,
+    "shoulder_top_z": 1.53475,
+    "shoulder_outer_x": 0.26509,
+    "wrist_x": 0.76922,
+    "wrist_radius_m": 0.02308,
+    "forearm_left_elbow_x": 0.4901,
+    "forearm_left_wrist_x": 0.76922,
+    "forearm_mid_radius_m": 0.03886,
+    "ankle_center": {
+      "left": [
+        0.15682,
+        0.02794,
+        0.11625
+      ],
+      "right": [
+        -0.15682,
+        0.02794,
+        0.11625
+      ]
+    },
+    "foot_left_bounds_m": {
+      "min_x": 0.12317,
+      "max_x": 0.22586,
+      "min_y": -0.18904,
+      "max_y": 0.09335,
+      "min_z": 0.032,
+      "max_z": 0.1358,
+      "width_x": 0.10269,
+      "depth_y": 0.28239
+    },
+    "chin_z": 1.56834,
+    "eye_center_left_m": [
+      0.03255,
+      -0.12168,
+      1.70233
+    ],
+    "eye_center_right_m": [
+      -0.03255,
+      -0.12168,
+      1.70233
+    ],
+    "nose_bridge_m": [
+      0.0,
+      -0.14164,
+      1.69221
+    ],
+    "ear_outer_left_m": [
+      0.09434,
+      -0.01626,
+      1.69724
+    ],
+    "ear_outer_right_m": [
+      -0.09434,
+      -0.01626,
+      1.69724
+    ],
+    "head_bounds_m": {
+      "min_x": -0.09434,
+      "max_x": 0.09434,
+      "min_y": -0.16093,
+      "max_y": 0.07228,
+      "min_z": 1.62111,
+      "max_z": 1.82,
+      "width_x": 0.18869,
+      "depth_y": 0.23322
+    },
+    "neck_bounds_m": {
+      "min_x": -0.07446,
+      "max_x": 0.07446,
+      "min_y": -0.08184,
+      "max_y": 0.05277,
+      "min_z": 1.54768,
+      "max_z": 1.57039,
+      "width_x": 0.14892,
+      "depth_y": 0.1346
+    },
+    "waist_bounds_m": {
+      "min_x": -0.14682,
+      "max_x": 0.14682,
+      "min_y": -0.11356,
+      "max_y": 0.07665,
+      "min_z": 1.10082,
+      "max_z": 1.14019,
+      "width_x": 0.29363,
+      "depth_y": 0.19021
+    },
+    "chest_bounds_m": {
+      "min_x": -0.22391,
+      "max_x": 0.22391,
+      "min_y": -0.12253,
+      "max_y": 0.11518,
+      "min_z": 1.34165,
+      "max_z": 1.39141,
+      "width_x": 0.44782,
+      "depth_y": 0.23772
+    },
+    "hip_bounds_m": {
+      "min_x": -0.16326,
+      "max_x": 0.16326,
+      "min_y": -0.11462,
+      "max_y": 0.10984,
+      "min_z": 0.97553,
+      "max_z": 1.02519,
+      "width_x": 0.32652,
+      "depth_y": 0.22446
+    },
+    "bare_silhouette_slices_m": [
+      {
+        "z_m": 0.05,
+        "bare_width_x_m": 0.4517,
+        "bare_depth_y_m": 0.2812
+      },
+      {
+        "z_m": 0.12,
+        "bare_width_x_m": 0.3954,
+        "bare_depth_y_m": 0.1647
+      },
+      {
+        "z_m": 0.3,
+        "bare_width_x_m": 0.4183,
+        "bare_depth_y_m": 0.1088
+      },
+      {
+        "z_m": 0.52,
+        "bare_width_x_m": 0.3982,
+        "bare_depth_y_m": 0.1392
+      },
+      {
+        "z_m": 0.7,
+        "bare_width_x_m": 0.3999,
+        "bare_depth_y_m": 0.1757
+      },
+      {
+        "z_m": 0.95,
+        "bare_width_x_m": 0.3436,
+        "bare_depth_y_m": 0.2395
+      },
+      {
+        "z_m": 1.05,
+        "bare_width_x_m": 0.3056,
+        "bare_depth_y_m": 0.208
+      },
+      {
+        "z_m": 1.15,
+        "bare_width_x_m": 0.2901,
+        "bare_depth_y_m": 0.1972
+      },
+      {
+        "z_m": 1.25,
+        "bare_width_x_m": 0.3116,
+        "bare_depth_y_m": 0.2264
+      },
+      {
+        "z_m": 1.35,
+        "bare_width_x_m": 0.3972,
+        "bare_depth_y_m": 0.2368
+      },
+      {
+        "z_m": 1.46,
+        "bare_width_x_m": 0.5472,
+        "bare_depth_y_m": 0.1851
+      },
+      {
+        "z_m": 1.55,
+        "bare_width_x_m": 0.176,
+        "bare_depth_y_m": 0.1652
+      },
+      {
+        "z_m": 1.65,
+        "bare_width_x_m": 0.1785,
+        "bare_depth_y_m": 0.2202
+      },
+      {
+        "z_m": 1.7,
+        "bare_width_x_m": 0.1887,
+        "bare_depth_y_m": 0.2217
+      },
+      {
+        "z_m": 1.75,
+        "bare_width_x_m": 0.1553,
+        "bare_depth_y_m": 0.2131
+      },
+      {
+        "z_m": 1.8,
+        "bare_width_x_m": 0.135,
+        "bare_depth_y_m": 0.1773
+      }
+    ]
+  },
+  "segment_lengths_m": {
+    "UpperArm": 0.2878,
+    "ForeArm": 0.27912,
+    "Wrist_to_HandSocket": 0.0604,
+    "Wrist_to_Middle1": 0.10658,
+    "Wrist_to_Palm_Grip_Center": 0.09592,
+    "Thigh": 0.42563,
+    "Shin": 0.40401
+  },
+  "row03_spec_deltas_mm": {
+    "neck_z_delta_mm": 3.3,
+    "shoulder_z_delta_mm": 16.6,
+    "shoulder_half_x_delta_mm": 17.3,
+    "hips_z_delta_mm": 35.4,
+    "hip_half_x_delta_mm": 23.4,
+    "knee_z_delta_mm": -0.1,
+    "ankle_z_delta_mm": -1.7,
+    "UpperArm_delta_mm": 3.8,
+    "ForeArm_delta_mm": 1.1,
+    "Thigh_delta_mm": -0.4,
+    "Shin_delta_mm": 6.0,
+    "Wrist_to_Palm_delta_mm": 3.9
+  },
+  "symmetry_bands_m": {
+    "Head (Z>1.60)": {
+      "min_x": -0.094344,
+      "max_x": 0.094344,
+      "mid_x": 0.0
+    },
+    "Torso (Z 1.15..1.25)": {
+      "min_x": -0.154234,
+      "max_x": 0.154234,
+      "mid_x": 0.0
+    },
+    "Arms/Hands (Z>1.32)": {
+      "min_x": -0.962159,
+      "max_x": 0.962159,
+      "mid_x": 0.0
+    },
+    "Feet (Z<0.080)": {
+      "min_x": -0.225858,
+      "max_x": 0.225858,
+      "mid_x": 0.0
+    }
+  },
+  "counts": {
+    "deform_bones": 53,
+    "ctrl_bones": 14,
+    "total_bones": 67,
+    "meshes": {
+      "Leo_BaseBody": {
+        "verts": 13380,
+        "polys": 13378,
+        "quads": 13378,
+        "tris": 0,
+        "ngons": 0,
+        "max_gon": 4,
+        "non_manifold_edges": 0,
+        "zero_area_faces": 0,
+        "loose_verts": 0
+      },
+      "Leo_Eyes": {
+        "verts": 1068,
+        "polys": 1100,
+        "quads": 1020,
+        "tris": 80,
+        "ngons": 0,
+        "max_gon": 4,
+        "non_manifold_edges": 0,
+        "zero_area_faces": 0,
+        "loose_verts": 0
+      },
+      "Leo_Teeth": {
+        "verts": 3902,
+        "polys": 4112,
+        "quads": 3560,
+        "tris": 552,
+        "ngons": 0,
+        "max_gon": 4,
+        "non_manifold_edges": 0,
+        "zero_area_faces": 0,
+        "loose_verts": 0
+      },
+      "Leo_Tongue": {
+        "verts": 226,
+        "polys": 224,
+        "quads": 224,
+        "tris": 0,
+        "ngons": 0,
+        "max_gon": 4,
+        "non_manifold_edges": 0,
+        "zero_area_faces": 0,
+        "loose_verts": 0
+      }
+    }
+  },
+  "calibration": {
+    "scale_factor_applied": 1.032576,
+    "raw_height_m": 1.73159,
+    "bbox_min_m": [
+      -0.96216,
+      -0.18904,
+      0.032
+    ],
+    "bbox_max_m": [
+      0.96216,
+      0.12619,
+      1.82
+    ],
+    "bbox_x_mid_m": 0.0,
+    "wingspan_m": 1.92432,
+    "height_bare_m": 1.788,
+    "crown_point_m": [
+      0.0,
+      -0.04078,
+      1.82
+    ],
+    "sole_z_m": 0.032,
+    "lr_mirror": {
+      "pairs_mirrored": 6595,
+      "center_snapped": 190,
+      "pre_mirror_wrist_dz_mm": 11.495,
+      "pre_mirror_wrist_dx_mm": 6.368,
+      "pre_mirror_max_vert_dx_mm": 11.547,
+      "pre_mirror_max_vert_dz_mm": 16.899,
+      "post_mirror_max_err_mm": 0.0,
+      "post_smooth_max_err_mm": 0.0
+    },
+    "finger_recentering": {
+      "mixamorig:LeftHandIndex1": {
+        "shift_mm": 2.31,
+        "head_m": [
+          0.87105,
+          -0.03836,
+          1.47165
+        ],
+        "tail_m": [
+          0.89643,
+          -0.04109,
+          1.46684
+        ]
+      },
+      "mixamorig:LeftHandIndex2": {
+        "shift_mm": 6.06,
+        "head_m": [
+          0.89643,
+          -0.04109,
+          1.46684
+        ],
+        "tail_m": [
+          0.91953,
+          -0.04559,
+          1.4669
+        ]
+      },
+      "mixamorig:LeftHandIndex3": {
+        "shift_mm": 3.86,
+        "head_m": [
+          0.91953,
+          -0.04559,
+          1.4669
+        ],
+        "tail_m": [
+          0.94281,
+          -0.04897,
+          1.46834
+        ]
+      },
+      "mixamorig:LeftHandMiddle1": {
+        "shift_mm": 0.81,
+        "head_m": [
+          0.87447,
+          -0.01122,
+          1.47939
+        ],
+        "tail_m": [
+          0.90904,
+          -0.01288,
+          1.47218
+        ]
+      },
+      "mixamorig:LeftHandMiddle2": {
+        "shift_mm": 6.37,
+        "head_m": [
+          0.90904,
+          -0.01288,
+          1.47218
+        ],
+        "tail_m": [
+          0.93646,
+          -0.01302,
+          1.47208
+        ]
+      },
+      "mixamorig:LeftHandMiddle3": {
+        "shift_mm": 3.93,
+        "head_m": [
+          0.93646,
+          -0.01302,
+          1.47208
+        ],
+        "tail_m": [
+          0.96037,
+          -0.01356,
+          1.47529
+        ]
+      },
+      "mixamorig:LeftHandRing1": {
+        "shift_mm": 2.51,
+        "head_m": [
+          0.87081,
+          0.01237,
+          1.47813
+        ],
+        "tail_m": [
+          0.90095,
+          0.01337,
+          1.47375
+        ]
+      },
+      "mixamorig:LeftHandRing2": {
+        "shift_mm": 5.06,
+        "head_m": [
+          0.90095,
+          0.01337,
+          1.47375
+        ],
+        "tail_m": [
+          0.92642,
+          0.01697,
+          1.4721
+        ]
+      },
+      "mixamorig:LeftHandRing3": {
+        "shift_mm": 4.49,
+        "head_m": [
+          0.92642,
+          0.01697,
+          1.4721
+        ],
+        "tail_m": [
+          0.95034,
+          0.01791,
+          1.47505
+        ]
+      },
+      "mixamorig:LeftHandPinky1": {
+        "shift_mm": 4.7,
+        "head_m": [
+          0.86313,
+          0.03384,
+          1.4699
+        ],
+        "tail_m": [
+          0.88424,
+          0.03694,
+          1.46957
+        ]
+      },
+      "mixamorig:LeftHandPinky2": {
+        "shift_mm": 3.51,
+        "head_m": [
+          0.88424,
+          0.03694,
+          1.46957
+        ],
+        "tail_m": [
+          0.89958,
+          0.04066,
+          1.46866
+        ]
+      },
+      "mixamorig:LeftHandPinky3": {
+        "shift_mm": 3.02,
+        "head_m": [
+          0.89958,
+          0.04066,
+          1.46866
+        ],
+        "tail_m": [
+          0.91596,
+          0.04431,
+          1.4692
+        ]
+      },
+      "mixamorig:LeftHandThumb1": {
+        "shift_mm": 0.0,
+        "head_m": [
+          0.8048,
+          -0.02593,
+          1.47558
+        ],
+        "tail_m": [
+          0.82471,
+          -0.04962,
+          1.46455
+        ]
+      },
+      "mixamorig:LeftHandThumb2": {
+        "shift_mm": 3.63,
+        "head_m": [
+          0.82471,
+          -0.04962,
+          1.46455
+        ],
+        "tail_m": [
+          0.85739,
+          -0.06831,
+          1.45658
+        ]
+      },
+      "mixamorig:LeftHandThumb3": {
+        "shift_mm": 5.61,
+        "head_m": [
+          0.85739,
+          -0.06831,
+          1.45658
+        ],
+        "tail_m": [
+          0.872,
+          -0.08774,
+          1.4516
+        ]
+      }
+    },
+    "pre_pose_sym_map": {
+      "total_verts": 13380,
+      "center_verts": 190,
+      "lr_pairs": 6595,
+      "max_raw_mirror_err_mm": 0.034,
+      "unmatched_left": 0
+    }
+  },
+  "skin_hygiene": {
+    "crotch_firewall_verts_adjusted": 2,
+    "deltoid_blended_verts": 466,
+    "dorsal_wrist_thumb_cleaned_verts": 60,
+    "wrong_side_bleed_scrubbed": 2,
+    "shoulder_wrist_laplacian_smoothed_verts": 784,
+    "verts_capped_to_4_influences": 2,
+    "verts_renormalized": 5701,
+    "unweighted_fixed": 0,
+    "max_medial_trap_arm_weight": 0.0007,
+    "max_outer_deltoid_shoulder_weight": 0.07,
+    "max_dorsal_wrist_thumb_weight": 0.0,
+    "world_bad_lr": []
+  },
+  "rig_verification": {
+    "local_axes": {
+      "mixamorig:Hips": {
+        "x": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          -0.159,
+          0.987
+        ],
+        "z": [
+          0.0,
+          -0.987,
+          -0.159
+        ]
+      },
+      "mixamorig:Spine2": {
+        "x": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "y": [
+          -0.0,
+          -0.283,
+          0.959
+        ],
+        "z": [
+          0.0,
+          -0.959,
+          -0.283
+        ]
+      },
+      "mixamorig:Neck": {
+        "x": [
+          1.0,
+          0.0,
+          -0.0
+        ],
+        "y": [
+          0.0,
+          0.284,
+          0.959
+        ],
+        "z": [
+          0.0,
+          -0.959,
+          0.284
+        ]
+      },
+      "mixamorig:Head": {
+        "x": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          -0.187,
+          0.982
+        ],
+        "z": [
+          0.0,
+          -0.982,
+          -0.187
+        ]
+      },
+      "mixamorig:HeadTop_End": {
+        "x": [
+          1.0,
+          -0.0,
+          -0.0
+        ],
+        "y": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "z": [
+          0.0,
+          -1.0,
+          -0.0
+        ]
+      },
+      "mixamorig:LeftArm": {
+        "x": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "y": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "z": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      },
+      "mixamorig:LeftForeArm": {
+        "x": [
+          -0.0,
+          1.0,
+          0.0
+        ],
+        "y": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "z": [
+          -0.0,
+          0.0,
+          -1.0
+        ]
+      },
+      "mixamorig:LeftHand": {
+        "x": [
+          -0.002,
+          1.0,
+          0.0
+        ],
+        "y": [
+          0.999,
+          0.002,
+          -0.04
+        ],
+        "z": [
+          -0.04,
+          -0.0,
+          -0.999
+        ]
+      },
+      "mixamorig:RightArm": {
+        "x": [
+          0.0,
+          -1.0,
+          -0.0
+        ],
+        "y": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "z": [
+          -0.0,
+          0.0,
+          -1.0
+        ]
+      },
+      "mixamorig:RightForeArm": {
+        "x": [
+          -0.0,
+          -1.0,
+          -0.0
+        ],
+        "y": [
+          -1.0,
+          0.0,
+          -0.0
+        ],
+        "z": [
+          0.0,
+          -0.0,
+          -1.0
+        ]
+      },
+      "mixamorig:RightHand": {
+        "x": [
+          -0.002,
+          -1.0,
+          -0.0
+        ],
+        "y": [
+          -0.999,
+          0.002,
+          -0.04
+        ],
+        "z": [
+          0.04,
+          -0.0,
+          -0.999
+        ]
+      },
+      "mixamorig:LeftLeg": {
+        "x": [
+          -0.999,
+          0.0,
+          -0.038
+        ],
+        "y": [
+          0.038,
+          0.018,
+          -0.999
+        ],
+        "z": [
+          0.001,
+          -1.0,
+          -0.018
+        ]
+      },
+      "mixamorig:LeftFoot": {
+        "x": [
+          -0.998,
+          -0.064,
+          -0.019
+        ],
+        "y": [
+          0.067,
+          -0.958,
+          -0.279
+        ],
+        "z": [
+          -0.0,
+          -0.28,
+          0.96
+        ]
+      },
+      "mixamorig:LeftToeBase": {
+        "x": [
+          -0.998,
+          -0.07,
+          -0.0
+        ],
+        "y": [
+          0.07,
+          -0.998,
+          -0.0
+        ],
+        "z": [
+          -0.0,
+          0.0,
+          1.0
+        ]
+      },
+      "mixamorig:RightLeg": {
+        "x": [
+          -0.999,
+          -0.0,
+          0.038
+        ],
+        "y": [
+          -0.038,
+          0.018,
+          -0.999
+        ],
+        "z": [
+          -0.001,
+          -1.0,
+          -0.018
+        ]
+      },
+      "mixamorig:RightFoot": {
+        "x": [
+          -0.998,
+          0.064,
+          0.019
+        ],
+        "y": [
+          -0.067,
+          -0.958,
+          -0.279
+        ],
+        "z": [
+          -0.0,
+          -0.28,
+          0.96
+        ]
+      },
+      "mixamorig:RightToeBase": {
+        "x": [
+          -0.998,
+          0.07,
+          0.0
+        ],
+        "y": [
+          -0.07,
+          -0.998,
+          0.0
+        ],
+        "z": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    "ik_tests": {
+      "LeftArm": {
+        "target": [
+          0.4223,
+          -0.3146,
+          1.2966
+        ],
+        "wrist_solved": [
+          0.4223,
+          -0.3146,
+          1.2966
+        ],
+        "elbow_behind_mid_y": 0.1092,
+        "err_cm": 0.0
+      },
+      "RightArm": {
+        "target": [
+          -0.4223,
+          -0.3146,
+          1.2966
+        ],
+        "wrist_solved": [
+          -0.4223,
+          -0.3146,
+          1.2966
+        ],
+        "elbow_behind_mid_y": 0.1092,
+        "err_cm": 0.0
+      },
+      "LeftLeg": {
+        "knee_forward_neg_y": -0.2892,
+        "ankle_err_cm": 0.007
+      },
+      "RightLeg": {
+        "knee_forward_neg_y": -0.2892,
+        "ankle_err_cm": 0.007
+      }
+    },
+    "toe_test": {
+      "Left": {
+        "delta_z_m": 0.0254,
+        "toes_lifted_up": true
+      },
+      "Right": {
+        "delta_z_m": 0.0254,
+        "toes_lifted_up": true
+      }
+    },
+    "finger_test": {
+      "Left": {
+        "midcurl_index_tip_dz_m": -0.059,
+        "index_curled_palmward": true,
+        "thumb_tip_dy_m": 0.1276,
+        "thumb_tip_dz_m": 0.0021,
+        "thumb_opposed_inward": true,
+        "fist_thumb_to_mid2_mm": 51.52,
+        "fist_thumb_to_ring2_mm": 30.71
+      },
+      "Right": {
+        "midcurl_index_tip_dz_m": -0.059,
+        "index_curled_palmward": true,
+        "thumb_tip_dy_m": 0.1276,
+        "thumb_tip_dz_m": 0.0021,
+        "thumb_opposed_inward": true,
+        "fist_thumb_to_mid2_mm": 51.52,
+        "fist_thumb_to_ring2_mm": 30.71
+      }
+    },
+    "finger_containment": {
+      "Left": {
+        "inside_15": 15,
+        "total": 15,
+        "outside_details": {}
+      },
+      "Right": {
+        "inside_15": 15,
+        "total": 15,
+        "outside_details": {}
+      }
+    },
+    "max_rest_pose_drift_m": 0.000582
+  },
+  "bones": {
+    "mixamorig:Hips": {
+      "parent": null,
+      "use_deform": true,
+      "head_m": [
+        0.0,
+        0.01033,
+        1.00037
+      ],
+      "tail_m": [
+        0.0,
+        -0.00505,
+        1.09557
+      ],
+      "length_m": 0.09643,
+      "axes_world": {
+        "x": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          -0.1594,
+          0.9872
+        ],
+        "z": [
+          0.0,
+          -0.9872,
+          -0.1594
+        ]
+      }
+    },
+    "mixamorig:Spine": {
+      "parent": "mixamorig:Hips",
+      "use_deform": true,
+      "head_m": [
+        0.0,
+        -0.00505,
+        1.09557
+      ],
+      "tail_m": [
+        0.0,
+        0.01713,
+        1.20616
+      ],
+      "length_m": 0.11279,
+      "axes_world": {
+        "x": [
+          1.0,
+          0.0,
+          -0.0
+        ],
+        "y": [
+          0.0,
+          0.1966,
+          0.9805
+        ],
+        "z": [
+          0.0,
+          -0.9805,
+          0.1966
+        ]
+      }
+    },
+    "mixamorig:Spine1": {
+      "parent": "mixamorig:Spine",
+      "use_deform": true,
+      "head_m": [
+        0.0,
+        0.01713,
+        1.20616
+      ],
+      "tail_m": [
+        0.0,
+        0.07336,
+        1.33621
+      ],
+      "length_m": 0.14169,
+      "axes_world": {
+        "x": [
+          1.0,
+          0.0,
+          -0.0
+        ],
+        "y": [
+          0.0,
+          0.3968,
+          0.9179
+        ],
+        "z": [
+          0.0,
+          -0.9179,
+          0.3968
+        ]
+      }
+    },
+    "mixamorig:Spine2": {
+      "parent": "mixamorig:Spine1",
+      "use_deform": true,
+      "head_m": [
+        0.0,
+        0.07336,
+        1.33621
+      ],
+      "tail_m": [
+        0.0,
+        0.00902,
+        1.5543
+      ],
+      "length_m": 0.22737,
+      "axes_world": {
+        "x": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "y": [
+          -0.0,
+          -0.2829,
+          0.9591
+        ],
+        "z": [
+          0.0,
+          -0.9591,
+          -0.2829
+        ]
+      }
+    },
+    "mixamorig:Neck": {
+      "parent": "mixamorig:Spine2",
+      "use_deform": true,
+      "head_m": [
+        0.0,
+        0.00902,
+        1.5543
+      ],
+      "tail_m": [
+        0.0,
+        0.02571,
+        1.61059
+      ],
+      "length_m": 0.05872,
+      "axes_world": {
+        "x": [
+          1.0,
+          0.0,
+          -0.0
+        ],
+        "y": [
+          0.0,
+          0.2842,
+          0.9588
+        ],
+        "z": [
+          0.0,
+          -0.9588,
+          0.2842
+        ]
+      }
+    },
+    "mixamorig:Head": {
+      "parent": "mixamorig:Neck",
+      "use_deform": true,
+      "head_m": [
+        0.0,
+        0.0009,
+        1.6007
+      ],
+      "tail_m": [
+        0.0,
+        -0.04078,
+        1.82
+      ],
+      "length_m": 0.22323,
+      "axes_world": {
+        "x": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          -0.1867,
+          0.9824
+        ],
+        "z": [
+          0.0,
+          -0.9824,
+          -0.1867
+        ]
+      }
+    },
+    "mixamorig:HeadTop_End": {
+      "parent": "mixamorig:Head",
+      "use_deform": true,
+      "head_m": [
+        0.0,
+        -0.04078,
+        1.82
+      ],
+      "tail_m": [
+        0.0,
+        -0.04078,
+        1.9
+      ],
+      "length_m": 0.08,
+      "axes_world": {
+        "x": [
+          1.0,
+          -0.0,
+          -0.0
+        ],
+        "y": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "z": [
+          0.0,
+          -1.0,
+          -0.0
+        ]
+      }
+    },
+    "mixamorig:LeftShoulder": {
+      "parent": "mixamorig:Spine2",
+      "use_deform": true,
+      "head_m": [
+        0.06806,
+        0.00576,
+        1.51965
+      ],
+      "tail_m": [
+        0.2023,
+        0.00538,
+        1.47664
+      ],
+      "length_m": 0.14096,
+      "axes_world": {
+        "x": [
+          0.0028,
+          1.0,
+          -0.0
+        ],
+        "y": [
+          0.9523,
+          -0.0027,
+          -0.3051
+        ],
+        "z": [
+          -0.3051,
+          0.0009,
+          -0.9523
+        ]
+      }
+    },
+    "mixamorig:LeftArm": {
+      "parent": "mixamorig:LeftShoulder",
+      "use_deform": true,
+      "head_m": [
+        0.2023,
+        0.00538,
+        1.47664
+      ],
+      "tail_m": [
+        0.4901,
+        0.00538,
+        1.47664
+      ],
+      "length_m": 0.2878,
+      "axes_world": {
+        "x": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "y": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "z": [
+          0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    "mixamorig:LeftForeArm": {
+      "parent": "mixamorig:LeftArm",
+      "use_deform": true,
+      "head_m": [
+        0.4901,
+        0.00538,
+        1.47664
+      ],
+      "tail_m": [
+        0.76922,
+        0.00538,
+        1.47664
+      ],
+      "length_m": 0.27912,
+      "axes_world": {
+        "x": [
+          -0.0,
+          1.0,
+          0.0
+        ],
+        "y": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "z": [
+          -0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    "mixamorig:LeftHand": {
+      "parent": "mixamorig:LeftForeArm",
+      "use_deform": true,
+      "head_m": [
+        0.76922,
+        0.00538,
+        1.47664
+      ],
+      "tail_m": [
+        0.86211,
+        0.00553,
+        1.47293
+      ],
+      "length_m": 0.09296,
+      "axes_world": {
+        "x": [
+          -0.0015,
+          1.0,
+          0.0
+        ],
+        "y": [
+          0.9992,
+          0.0015,
+          -0.0399
+        ],
+        "z": [
+          -0.0399,
+          -0.0001,
+          -0.9992
+        ]
+      }
+    },
+    "mixamorig:LeftHandIndex1": {
+      "parent": "mixamorig:LeftHand",
+      "use_deform": true,
+      "head_m": [
+        0.87105,
+        -0.03836,
+        1.47165
+      ],
+      "tail_m": [
+        0.89643,
+        -0.04109,
+        1.46684
+      ],
+      "length_m": 0.02598,
+      "axes_world": {
+        "x": [
+          0.1067,
+          0.9943,
+          0.0
+        ],
+        "y": [
+          0.9771,
+          -0.1049,
+          -0.1854
+        ],
+        "z": [
+          -0.1844,
+          0.0198,
+          -0.9827
+        ]
+      }
+    },
+    "mixamorig:LeftHandIndex2": {
+      "parent": "mixamorig:LeftHandIndex1",
+      "use_deform": true,
+      "head_m": [
+        0.89643,
+        -0.04109,
+        1.46684
+      ],
+      "tail_m": [
+        0.91953,
+        -0.04559,
+        1.4669
+      ],
+      "length_m": 0.02353,
+      "axes_world": {
+        "x": [
+          0.1913,
+          0.9815,
+          0.0
+        ],
+        "y": [
+          0.9815,
+          -0.1913,
+          0.0026
+        ],
+        "z": [
+          0.0025,
+          -0.0005,
+          -1.0
+        ]
+      }
+    },
+    "mixamorig:LeftHandIndex3": {
+      "parent": "mixamorig:LeftHandIndex2",
+      "use_deform": true,
+      "head_m": [
+        0.91953,
+        -0.04559,
+        1.4669
+      ],
+      "tail_m": [
+        0.94281,
+        -0.04897,
+        1.46834
+      ],
+      "length_m": 0.02358,
+      "axes_world": {
+        "x": [
+          0.1439,
+          0.9896,
+          0.0
+        ],
+        "y": [
+          0.9877,
+          -0.1436,
+          0.0613
+        ],
+        "z": [
+          0.0607,
+          -0.0088,
+          -0.9981
+        ]
+      }
+    },
+    "mixamorig:LeftHandMiddle1": {
+      "parent": "mixamorig:LeftHand",
+      "use_deform": true,
+      "head_m": [
+        0.87447,
+        -0.01122,
+        1.47939
+      ],
+      "tail_m": [
+        0.90904,
+        -0.01288,
+        1.47218
+      ],
+      "length_m": 0.03536,
+      "axes_world": {
+        "x": [
+          0.0482,
+          0.9988,
+          0.0
+        ],
+        "y": [
+          0.9778,
+          -0.0471,
+          -0.204
+        ],
+        "z": [
+          -0.2038,
+          0.0098,
+          -0.979
+        ]
+      }
+    },
+    "mixamorig:LeftHandMiddle2": {
+      "parent": "mixamorig:LeftHandMiddle1",
+      "use_deform": true,
+      "head_m": [
+        0.90904,
+        -0.01288,
+        1.47218
+      ],
+      "tail_m": [
+        0.93646,
+        -0.01302,
+        1.47208
+      ],
+      "length_m": 0.02742,
+      "axes_world": {
+        "x": [
+          0.0049,
+          1.0,
+          -0.0
+        ],
+        "y": [
+          1.0,
+          -0.0049,
+          -0.0034
+        ],
+        "z": [
+          -0.0034,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    "mixamorig:LeftHandMiddle3": {
+      "parent": "mixamorig:LeftHandMiddle2",
+      "use_deform": true,
+      "head_m": [
+        0.93646,
+        -0.01302,
+        1.47208
+      ],
+      "tail_m": [
+        0.96037,
+        -0.01356,
+        1.47529
+      ],
+      "length_m": 0.02412,
+      "axes_world": {
+        "x": [
+          0.0225,
+          0.9997,
+          0.0
+        ],
+        "y": [
+          0.9909,
+          -0.0223,
+          0.1328
+        ],
+        "z": [
+          0.1328,
+          -0.003,
+          -0.9911
+        ]
+      }
+    },
+    "mixamorig:LeftHandRing1": {
+      "parent": "mixamorig:LeftHand",
+      "use_deform": true,
+      "head_m": [
+        0.87081,
+        0.01237,
+        1.47813
+      ],
+      "tail_m": [
+        0.90095,
+        0.01337,
+        1.47375
+      ],
+      "length_m": 0.03047,
+      "axes_world": {
+        "x": [
+          -0.0333,
+          0.9994,
+          0.0
+        ],
+        "y": [
+          0.9891,
+          0.0329,
+          -0.1437
+        ],
+        "z": [
+          -0.1436,
+          -0.0048,
+          -0.9896
+        ]
+      }
+    },
+    "mixamorig:LeftHandRing2": {
+      "parent": "mixamorig:LeftHandRing1",
+      "use_deform": true,
+      "head_m": [
+        0.90095,
+        0.01337,
+        1.47375
+      ],
+      "tail_m": [
+        0.92642,
+        0.01697,
+        1.4721
+      ],
+      "length_m": 0.02578,
+      "axes_world": {
+        "x": [
+          -0.14,
+          0.9902,
+          0.0
+        ],
+        "y": [
+          0.9881,
+          0.1397,
+          -0.0641
+        ],
+        "z": [
+          -0.0635,
+          -0.009,
+          -0.9979
+        ]
+      }
+    },
+    "mixamorig:LeftHandRing3": {
+      "parent": "mixamorig:LeftHandRing2",
+      "use_deform": true,
+      "head_m": [
+        0.92642,
+        0.01697,
+        1.4721
+      ],
+      "tail_m": [
+        0.95034,
+        0.01791,
+        1.47505
+      ],
+      "length_m": 0.02412,
+      "axes_world": {
+        "x": [
+          -0.0392,
+          0.9992,
+          0.0
+        ],
+        "y": [
+          0.9917,
+          0.0389,
+          0.1223
+        ],
+        "z": [
+          0.1222,
+          0.0048,
+          -0.9925
+        ]
+      }
+    },
+    "mixamorig:LeftHandPinky1": {
+      "parent": "mixamorig:LeftHand",
+      "use_deform": true,
+      "head_m": [
+        0.86313,
+        0.03384,
+        1.4699
+      ],
+      "tail_m": [
+        0.88424,
+        0.03694,
+        1.46957
+      ],
+      "length_m": 0.02133,
+      "axes_world": {
+        "x": [
+          -0.1452,
+          0.9894,
+          0.0
+        ],
+        "y": [
+          0.9893,
+          0.1452,
+          -0.0155
+        ],
+        "z": [
+          -0.0154,
+          -0.0023,
+          -0.9999
+        ]
+      }
+    },
+    "mixamorig:LeftHandPinky2": {
+      "parent": "mixamorig:LeftHandPinky1",
+      "use_deform": true,
+      "head_m": [
+        0.88424,
+        0.03694,
+        1.46957
+      ],
+      "tail_m": [
+        0.89958,
+        0.04066,
+        1.46866
+      ],
+      "length_m": 0.01581,
+      "axes_world": {
+        "x": [
+          -0.2361,
+          0.9717,
+          0.0
+        ],
+        "y": [
+          0.9701,
+          0.2357,
+          -0.0574
+        ],
+        "z": [
+          -0.0557,
+          -0.0135,
+          -0.9984
+        ]
+      }
+    },
+    "mixamorig:LeftHandPinky3": {
+      "parent": "mixamorig:LeftHandPinky2",
+      "use_deform": true,
+      "head_m": [
+        0.89958,
+        0.04066,
+        1.46866
+      ],
+      "tail_m": [
+        0.91596,
+        0.04431,
+        1.4692
+      ],
+      "length_m": 0.01679,
+      "axes_world": {
+        "x": [
+          -0.2172,
+          0.9761,
+          0.0
+        ],
+        "y": [
+          0.9756,
+          0.2171,
+          0.0319
+        ],
+        "z": [
+          0.0312,
+          0.0069,
+          -0.9995
+        ]
+      }
+    },
+    "mixamorig:LeftHandThumb1": {
+      "parent": "mixamorig:LeftHand",
+      "use_deform": true,
+      "head_m": [
+        0.8048,
+        -0.02593,
+        1.47558
+      ],
+      "tail_m": [
+        0.82471,
+        -0.04962,
+        1.46455
+      ],
+      "length_m": 0.03285,
+      "axes_world": {
+        "x": [
+          0.7473,
+          0.3716,
+          0.5509
+        ],
+        "y": [
+          0.6061,
+          -0.721,
+          -0.3358
+        ],
+        "z": [
+          0.2725,
+          0.5848,
+          -0.764
+        ]
+      }
+    },
+    "mixamorig:LeftHandThumb2": {
+      "parent": "mixamorig:LeftHandThumb1",
+      "use_deform": true,
+      "head_m": [
+        0.82471,
+        -0.04962,
+        1.46455
+      ],
+      "tail_m": [
+        0.85739,
+        -0.06831,
+        1.45658
+      ],
+      "length_m": 0.03849,
+      "axes_world": {
+        "x": [
+          0.4626,
+          0.4958,
+          0.735
+        ],
+        "y": [
+          0.8493,
+          -0.4857,
+          -0.207
+        ],
+        "z": [
+          0.2544,
+          0.72,
+          -0.6457
+        ]
+      }
+    },
+    "mixamorig:LeftHandThumb3": {
+      "parent": "mixamorig:LeftHandThumb2",
+      "use_deform": true,
+      "head_m": [
+        0.85739,
+        -0.06831,
+        1.45658
+      ],
+      "tail_m": [
+        0.872,
+        -0.08774,
+        1.4516
+      ],
+      "length_m": 0.02481,
+      "axes_world": {
+        "x": [
+          0.7163,
+          0.3902,
+          0.5785
+        ],
+        "y": [
+          0.5887,
+          -0.783,
+          -0.201
+        ],
+        "z": [
+          0.3745,
+          0.4845,
+          -0.7906
+        ]
+      }
+    },
+    "CTRL_Hand_Socket_L": {
+      "parent": "mixamorig:LeftHand",
+      "use_deform": false,
+      "head_m": [
+        0.82184,
+        -0.00292,
+        1.44817
+      ],
+      "tail_m": [
+        0.87973,
+        -0.01205,
+        1.44968
+      ],
+      "length_m": 0.05862,
+      "axes_world": {
+        "x": [
+          0.1536,
+          0.9856,
+          0.07
+        ],
+        "y": [
+          0.9875,
+          -0.1558,
+          0.0258
+        ],
+        "z": [
+          0.0363,
+          0.0651,
+          -0.9972
+        ]
+      }
+    },
+    "mixamorig:RightShoulder": {
+      "parent": "mixamorig:Spine2",
+      "use_deform": true,
+      "head_m": [
+        -0.06806,
+        0.00576,
+        1.51965
+      ],
+      "tail_m": [
+        -0.2023,
+        0.00538,
+        1.47664
+      ],
+      "length_m": 0.14096,
+      "axes_world": {
+        "x": [
+          0.0028,
+          -1.0,
+          0.0
+        ],
+        "y": [
+          -0.9523,
+          -0.0027,
+          -0.3051
+        ],
+        "z": [
+          0.3051,
+          0.0009,
+          -0.9523
+        ]
+      }
+    },
+    "mixamorig:RightArm": {
+      "parent": "mixamorig:RightShoulder",
+      "use_deform": true,
+      "head_m": [
+        -0.2023,
+        0.00538,
+        1.47664
+      ],
+      "tail_m": [
+        -0.4901,
+        0.00538,
+        1.47664
+      ],
+      "length_m": 0.2878,
+      "axes_world": {
+        "x": [
+          0.0,
+          -1.0,
+          -0.0
+        ],
+        "y": [
+          -1.0,
+          0.0,
+          0.0
+        ],
+        "z": [
+          -0.0,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    "mixamorig:RightForeArm": {
+      "parent": "mixamorig:RightArm",
+      "use_deform": true,
+      "head_m": [
+        -0.4901,
+        0.00538,
+        1.47664
+      ],
+      "tail_m": [
+        -0.76922,
+        0.00538,
+        1.47664
+      ],
+      "length_m": 0.27912,
+      "axes_world": {
+        "x": [
+          -0.0,
+          -1.0,
+          -0.0
+        ],
+        "y": [
+          -1.0,
+          0.0,
+          -0.0
+        ],
+        "z": [
+          0.0,
+          -0.0,
+          -1.0
+        ]
+      }
+    },
+    "mixamorig:RightHand": {
+      "parent": "mixamorig:RightForeArm",
+      "use_deform": true,
+      "head_m": [
+        -0.76922,
+        0.00538,
+        1.47664
+      ],
+      "tail_m": [
+        -0.86211,
+        0.00553,
+        1.47293
+      ],
+      "length_m": 0.09296,
+      "axes_world": {
+        "x": [
+          -0.0015,
+          -1.0,
+          -0.0
+        ],
+        "y": [
+          -0.9992,
+          0.0015,
+          -0.0399
+        ],
+        "z": [
+          0.0399,
+          -0.0001,
+          -0.9992
+        ]
+      }
+    },
+    "mixamorig:RightHandIndex1": {
+      "parent": "mixamorig:RightHand",
+      "use_deform": true,
+      "head_m": [
+        -0.87105,
+        -0.03836,
+        1.47165
+      ],
+      "tail_m": [
+        -0.89643,
+        -0.04109,
+        1.46684
+      ],
+      "length_m": 0.02598,
+      "axes_world": {
+        "x": [
+          0.1067,
+          -0.9943,
+          -0.0
+        ],
+        "y": [
+          -0.9771,
+          -0.1049,
+          -0.1854
+        ],
+        "z": [
+          0.1844,
+          0.0198,
+          -0.9827
+        ]
+      }
+    },
+    "mixamorig:RightHandIndex2": {
+      "parent": "mixamorig:RightHandIndex1",
+      "use_deform": true,
+      "head_m": [
+        -0.89643,
+        -0.04109,
+        1.46684
+      ],
+      "tail_m": [
+        -0.91953,
+        -0.04559,
+        1.4669
+      ],
+      "length_m": 0.02353,
+      "axes_world": {
+        "x": [
+          0.1913,
+          -0.9815,
+          -0.0
+        ],
+        "y": [
+          -0.9815,
+          -0.1913,
+          0.0026
+        ],
+        "z": [
+          -0.0025,
+          -0.0005,
+          -1.0
+        ]
+      }
+    },
+    "mixamorig:RightHandIndex3": {
+      "parent": "mixamorig:RightHandIndex2",
+      "use_deform": true,
+      "head_m": [
+        -0.91953,
+        -0.04559,
+        1.4669
+      ],
+      "tail_m": [
+        -0.94281,
+        -0.04897,
+        1.46834
+      ],
+      "length_m": 0.02358,
+      "axes_world": {
+        "x": [
+          0.1439,
+          -0.9896,
+          -0.0
+        ],
+        "y": [
+          -0.9877,
+          -0.1436,
+          0.0613
+        ],
+        "z": [
+          -0.0607,
+          -0.0088,
+          -0.9981
+        ]
+      }
+    },
+    "mixamorig:RightHandMiddle1": {
+      "parent": "mixamorig:RightHand",
+      "use_deform": true,
+      "head_m": [
+        -0.87447,
+        -0.01122,
+        1.47939
+      ],
+      "tail_m": [
+        -0.90904,
+        -0.01288,
+        1.47218
+      ],
+      "length_m": 0.03536,
+      "axes_world": {
+        "x": [
+          0.0482,
+          -0.9988,
+          -0.0
+        ],
+        "y": [
+          -0.9778,
+          -0.0471,
+          -0.204
+        ],
+        "z": [
+          0.2038,
+          0.0098,
+          -0.979
+        ]
+      }
+    },
+    "mixamorig:RightHandMiddle2": {
+      "parent": "mixamorig:RightHandMiddle1",
+      "use_deform": true,
+      "head_m": [
+        -0.90904,
+        -0.01288,
+        1.47218
+      ],
+      "tail_m": [
+        -0.93646,
+        -0.01302,
+        1.47208
+      ],
+      "length_m": 0.02742,
+      "axes_world": {
+        "x": [
+          0.0049,
+          -1.0,
+          -0.0
+        ],
+        "y": [
+          -1.0,
+          -0.0049,
+          -0.0034
+        ],
+        "z": [
+          0.0034,
+          0.0,
+          -1.0
+        ]
+      }
+    },
+    "mixamorig:RightHandMiddle3": {
+      "parent": "mixamorig:RightHandMiddle2",
+      "use_deform": true,
+      "head_m": [
+        -0.93646,
+        -0.01302,
+        1.47208
+      ],
+      "tail_m": [
+        -0.96037,
+        -0.01356,
+        1.47529
+      ],
+      "length_m": 0.02412,
+      "axes_world": {
+        "x": [
+          0.0225,
+          -0.9997,
+          -0.0
+        ],
+        "y": [
+          -0.9909,
+          -0.0223,
+          0.1328
+        ],
+        "z": [
+          -0.1328,
+          -0.003,
+          -0.9911
+        ]
+      }
+    },
+    "mixamorig:RightHandRing1": {
+      "parent": "mixamorig:RightHand",
+      "use_deform": true,
+      "head_m": [
+        -0.87081,
+        0.01237,
+        1.47813
+      ],
+      "tail_m": [
+        -0.90095,
+        0.01337,
+        1.47375
+      ],
+      "length_m": 0.03047,
+      "axes_world": {
+        "x": [
+          -0.0333,
+          -0.9994,
+          -0.0
+        ],
+        "y": [
+          -0.9891,
+          0.0329,
+          -0.1437
+        ],
+        "z": [
+          0.1436,
+          -0.0048,
+          -0.9896
+        ]
+      }
+    },
+    "mixamorig:RightHandRing2": {
+      "parent": "mixamorig:RightHandRing1",
+      "use_deform": true,
+      "head_m": [
+        -0.90095,
+        0.01337,
+        1.47375
+      ],
+      "tail_m": [
+        -0.92642,
+        0.01697,
+        1.4721
+      ],
+      "length_m": 0.02578,
+      "axes_world": {
+        "x": [
+          -0.14,
+          -0.9902,
+          -0.0
+        ],
+        "y": [
+          -0.9881,
+          0.1397,
+          -0.0641
+        ],
+        "z": [
+          0.0635,
+          -0.009,
+          -0.9979
+        ]
+      }
+    },
+    "mixamorig:RightHandRing3": {
+      "parent": "mixamorig:RightHandRing2",
+      "use_deform": true,
+      "head_m": [
+        -0.92642,
+        0.01697,
+        1.4721
+      ],
+      "tail_m": [
+        -0.95034,
+        0.01791,
+        1.47505
+      ],
+      "length_m": 0.02412,
+      "axes_world": {
+        "x": [
+          -0.0392,
+          -0.9992,
+          -0.0
+        ],
+        "y": [
+          -0.9917,
+          0.0389,
+          0.1223
+        ],
+        "z": [
+          -0.1222,
+          0.0048,
+          -0.9925
+        ]
+      }
+    },
+    "mixamorig:RightHandPinky1": {
+      "parent": "mixamorig:RightHand",
+      "use_deform": true,
+      "head_m": [
+        -0.86313,
+        0.03384,
+        1.4699
+      ],
+      "tail_m": [
+        -0.88424,
+        0.03694,
+        1.46957
+      ],
+      "length_m": 0.02133,
+      "axes_world": {
+        "x": [
+          -0.1452,
+          -0.9894,
+          -0.0
+        ],
+        "y": [
+          -0.9893,
+          0.1452,
+          -0.0155
+        ],
+        "z": [
+          0.0154,
+          -0.0023,
+          -0.9999
+        ]
+      }
+    },
+    "mixamorig:RightHandPinky2": {
+      "parent": "mixamorig:RightHandPinky1",
+      "use_deform": true,
+      "head_m": [
+        -0.88424,
+        0.03694,
+        1.46957
+      ],
+      "tail_m": [
+        -0.89958,
+        0.04066,
+        1.46866
+      ],
+      "length_m": 0.01581,
+      "axes_world": {
+        "x": [
+          -0.2361,
+          -0.9717,
+          -0.0
+        ],
+        "y": [
+          -0.9701,
+          0.2357,
+          -0.0574
+        ],
+        "z": [
+          0.0557,
+          -0.0135,
+          -0.9984
+        ]
+      }
+    },
+    "mixamorig:RightHandPinky3": {
+      "parent": "mixamorig:RightHandPinky2",
+      "use_deform": true,
+      "head_m": [
+        -0.89958,
+        0.04066,
+        1.46866
+      ],
+      "tail_m": [
+        -0.91596,
+        0.04431,
+        1.4692
+      ],
+      "length_m": 0.01679,
+      "axes_world": {
+        "x": [
+          -0.2172,
+          -0.9761,
+          -0.0
+        ],
+        "y": [
+          -0.9756,
+          0.2171,
+          0.0319
+        ],
+        "z": [
+          -0.0312,
+          0.0069,
+          -0.9995
+        ]
+      }
+    },
+    "mixamorig:RightHandThumb1": {
+      "parent": "mixamorig:RightHand",
+      "use_deform": true,
+      "head_m": [
+        -0.8048,
+        -0.02593,
+        1.47558
+      ],
+      "tail_m": [
+        -0.82471,
+        -0.04962,
+        1.46455
+      ],
+      "length_m": 0.03285,
+      "axes_world": {
+        "x": [
+          0.7473,
+          -0.3716,
+          -0.5509
+        ],
+        "y": [
+          -0.6061,
+          -0.721,
+          -0.3358
+        ],
+        "z": [
+          -0.2725,
+          0.5848,
+          -0.764
+        ]
+      }
+    },
+    "mixamorig:RightHandThumb2": {
+      "parent": "mixamorig:RightHandThumb1",
+      "use_deform": true,
+      "head_m": [
+        -0.82471,
+        -0.04962,
+        1.46455
+      ],
+      "tail_m": [
+        -0.85739,
+        -0.06831,
+        1.45658
+      ],
+      "length_m": 0.03849,
+      "axes_world": {
+        "x": [
+          0.4626,
+          -0.4958,
+          -0.735
+        ],
+        "y": [
+          -0.8493,
+          -0.4857,
+          -0.207
+        ],
+        "z": [
+          -0.2544,
+          0.72,
+          -0.6457
+        ]
+      }
+    },
+    "mixamorig:RightHandThumb3": {
+      "parent": "mixamorig:RightHandThumb2",
+      "use_deform": true,
+      "head_m": [
+        -0.85739,
+        -0.06831,
+        1.45658
+      ],
+      "tail_m": [
+        -0.872,
+        -0.08774,
+        1.4516
+      ],
+      "length_m": 0.02481,
+      "axes_world": {
+        "x": [
+          0.7163,
+          -0.3902,
+          -0.5785
+        ],
+        "y": [
+          -0.5887,
+          -0.783,
+          -0.201
+        ],
+        "z": [
+          -0.3745,
+          0.4845,
+          -0.7906
+        ]
+      }
+    },
+    "CTRL_Hand_Socket_R": {
+      "parent": "mixamorig:RightHand",
+      "use_deform": false,
+      "head_m": [
+        -0.82184,
+        -0.00292,
+        1.44817
+      ],
+      "tail_m": [
+        -0.87973,
+        -0.01205,
+        1.44968
+      ],
+      "length_m": 0.05862,
+      "axes_world": {
+        "x": [
+          0.1536,
+          -0.9856,
+          -0.07
+        ],
+        "y": [
+          -0.9875,
+          -0.1558,
+          0.0258
+        ],
+        "z": [
+          -0.0363,
+          0.0651,
+          -0.9972
+        ]
+      }
+    },
+    "mixamorig:LeftUpLeg": {
+      "parent": "mixamorig:Hips",
+      "use_deform": true,
+      "head_m": [
+        0.1194,
+        0.02816,
+        0.9449
+      ],
+      "tail_m": [
+        0.14157,
+        0.02077,
+        0.51991
+      ],
+      "length_m": 0.42563,
+      "axes_world": {
+        "x": [
+          -0.9986,
+          0.0,
+          -0.0521
+        ],
+        "y": [
+          0.0521,
+          -0.0174,
+          -0.9985
+        ],
+        "z": [
+          -0.0009,
+          -0.9998,
+          0.0173
+        ]
+      }
+    },
+    "mixamorig:LeftLeg": {
+      "parent": "mixamorig:LeftUpLeg",
+      "use_deform": true,
+      "head_m": [
+        0.14157,
+        0.02077,
+        0.51991
+      ],
+      "tail_m": [
+        0.15682,
+        0.02794,
+        0.11625
+      ],
+      "length_m": 0.40401,
+      "axes_world": {
+        "x": [
+          -0.9993,
+          0.0,
+          -0.0378
+        ],
+        "y": [
+          0.0377,
+          0.0178,
+          -0.9991
+        ],
+        "z": [
+          0.0007,
+          -0.9998,
+          -0.0178
+        ]
+      }
+    },
+    "mixamorig:LeftFoot": {
+      "parent": "mixamorig:LeftLeg",
+      "use_deform": true,
+      "head_m": [
+        0.15682,
+        0.02794,
+        0.11625
+      ],
+      "tail_m": [
+        0.16776,
+        -0.12854,
+        0.07069
+      ],
+      "length_m": 0.16335,
+      "axes_world": {
+        "x": [
+          -0.9978,
+          -0.0643,
+          -0.0187
+        ],
+        "y": [
+          0.067,
+          -0.958,
+          -0.2789
+        ],
+        "z": [
+          -0.0,
+          -0.2795,
+          0.9601
+        ]
+      }
+    },
+    "mixamorig:LeftToeBase": {
+      "parent": "mixamorig:LeftFoot",
+      "use_deform": true,
+      "head_m": [
+        0.16776,
+        -0.12854,
+        0.07069
+      ],
+      "tail_m": [
+        0.17196,
+        -0.18862,
+        0.07069
+      ],
+      "length_m": 0.06022,
+      "axes_world": {
+        "x": [
+          -0.9976,
+          -0.0698,
+          -0.0
+        ],
+        "y": [
+          0.0698,
+          -0.9976,
+          -0.0
+        ],
+        "z": [
+          -0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    "mixamorig:RightUpLeg": {
+      "parent": "mixamorig:Hips",
+      "use_deform": true,
+      "head_m": [
+        -0.1194,
+        0.02816,
+        0.9449
+      ],
+      "tail_m": [
+        -0.14157,
+        0.02077,
+        0.51991
+      ],
+      "length_m": 0.42563,
+      "axes_world": {
+        "x": [
+          -0.9986,
+          -0.0,
+          0.0521
+        ],
+        "y": [
+          -0.0521,
+          -0.0174,
+          -0.9985
+        ],
+        "z": [
+          0.0009,
+          -0.9998,
+          0.0173
+        ]
+      }
+    },
+    "mixamorig:RightLeg": {
+      "parent": "mixamorig:RightUpLeg",
+      "use_deform": true,
+      "head_m": [
+        -0.14157,
+        0.02077,
+        0.51991
+      ],
+      "tail_m": [
+        -0.15682,
+        0.02794,
+        0.11625
+      ],
+      "length_m": 0.40401,
+      "axes_world": {
+        "x": [
+          -0.9993,
+          -0.0,
+          0.0378
+        ],
+        "y": [
+          -0.0377,
+          0.0178,
+          -0.9991
+        ],
+        "z": [
+          -0.0007,
+          -0.9998,
+          -0.0178
+        ]
+      }
+    },
+    "mixamorig:RightFoot": {
+      "parent": "mixamorig:RightLeg",
+      "use_deform": true,
+      "head_m": [
+        -0.15682,
+        0.02794,
+        0.11625
+      ],
+      "tail_m": [
+        -0.16776,
+        -0.12854,
+        0.07069
+      ],
+      "length_m": 0.16335,
+      "axes_world": {
+        "x": [
+          -0.9978,
+          0.0643,
+          0.0187
+        ],
+        "y": [
+          -0.067,
+          -0.958,
+          -0.2789
+        ],
+        "z": [
+          -0.0,
+          -0.2795,
+          0.9601
+        ]
+      }
+    },
+    "mixamorig:RightToeBase": {
+      "parent": "mixamorig:RightFoot",
+      "use_deform": true,
+      "head_m": [
+        -0.16776,
+        -0.12854,
+        0.07069
+      ],
+      "tail_m": [
+        -0.17196,
+        -0.18862,
+        0.07069
+      ],
+      "length_m": 0.06022,
+      "axes_world": {
+        "x": [
+          -0.9976,
+          0.0698,
+          0.0
+        ],
+        "y": [
+          -0.0698,
+          -0.9976,
+          0.0
+        ],
+        "z": [
+          0.0,
+          0.0,
+          1.0
+        ]
+      }
+    },
+    "CTRL_IK_Foot_L": {
+      "parent": null,
+      "use_deform": false,
+      "head_m": [
+        0.15682,
+        0.02794,
+        0.11625
+      ],
+      "tail_m": [
+        0.16776,
+        -0.12854,
+        0.07069
+      ],
+      "length_m": 0.16335,
+      "axes_world": {
+        "x": [
+          -0.9978,
+          -0.0643,
+          -0.0187
+        ],
+        "y": [
+          0.067,
+          -0.958,
+          -0.2789
+        ],
+        "z": [
+          0.0,
+          -0.2795,
+          0.9601
+        ]
+      }
+    },
+    "CTRL_Heel_Pivot_L": {
+      "parent": "CTRL_IK_Foot_L",
+      "use_deform": false,
+      "head_m": [
+        0.15363,
+        0.07357,
+        0.032
+      ],
+      "tail_m": [
+        0.15876,
+        0.00024,
+        0.032
+      ],
+      "length_m": 0.07351,
+      "axes_world": {
+        "x": [
+          -0.9976,
+          -0.0698,
+          -0.0
+        ],
+        "y": [
+          0.0698,
+          -0.9976,
+          0.0
+        ],
+        "z": [
+          -0.0,
+          -0.0,
+          1.0
+        ]
+      }
+    },
+    "CTRL_Toe_Roll_L": {
+      "parent": "CTRL_IK_Foot_L",
+      "use_deform": false,
+      "head_m": [
+        0.16776,
+        -0.12854,
+        0.07069
+      ],
+      "tail_m": [
+        0.17196,
+        -0.18862,
+        0.07069
+      ],
+      "length_m": 0.06022,
+      "axes_world": {
+        "x": [
+          -0.9976,
+          -0.0698,
+          -0.0
+        ],
+        "y": [
+          0.0698,
+          -0.9976,
+          0.0
+        ],
+        "z": [
+          -0.0,
+          -0.0,
+          1.0
+        ]
+      }
+    },
+    "CTRL_Pole_Knee_L": {
+      "parent": null,
+      "use_deform": false,
+      "head_m": [
+        0.18145,
+        -0.54957,
+        0.51991
+      ],
+      "tail_m": [
+        0.18145,
+        -0.54957,
+        0.60159
+      ],
+      "length_m": 0.08168,
+      "axes_world": {
+        "x": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "z": [
+          0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    },
+    "CTRL_IK_Hand_L": {
+      "parent": null,
+      "use_deform": false,
+      "head_m": [
+        0.76922,
+        0.00538,
+        1.47664
+      ],
+      "tail_m": [
+        0.86211,
+        0.00553,
+        1.47293
+      ],
+      "length_m": 0.09296,
+      "axes_world": {
+        "x": [
+          -0.0015,
+          1.0,
+          -0.0
+        ],
+        "y": [
+          0.9992,
+          0.0015,
+          -0.0399
+        ],
+        "z": [
+          -0.0399,
+          -0.0001,
+          -0.9992
+        ]
+      }
+    },
+    "CTRL_Pole_Elbow_L": {
+      "parent": null,
+      "use_deform": false,
+      "head_m": [
+        0.4901,
+        0.39615,
+        1.47664
+      ],
+      "tail_m": [
+        0.4901,
+        0.39615,
+        1.54642
+      ],
+      "length_m": 0.06978,
+      "axes_world": {
+        "x": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "z": [
+          0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    },
+    "CTRL_IK_Foot_R": {
+      "parent": null,
+      "use_deform": false,
+      "head_m": [
+        -0.15682,
+        0.02794,
+        0.11625
+      ],
+      "tail_m": [
+        -0.16776,
+        -0.12854,
+        0.07069
+      ],
+      "length_m": 0.16335,
+      "axes_world": {
+        "x": [
+          -0.9978,
+          0.0643,
+          0.0187
+        ],
+        "y": [
+          -0.067,
+          -0.958,
+          -0.2789
+        ],
+        "z": [
+          -0.0,
+          -0.2795,
+          0.9601
+        ]
+      }
+    },
+    "CTRL_Heel_Pivot_R": {
+      "parent": "CTRL_IK_Foot_R",
+      "use_deform": false,
+      "head_m": [
+        -0.15363,
+        0.07357,
+        0.032
+      ],
+      "tail_m": [
+        -0.15876,
+        0.00024,
+        0.032
+      ],
+      "length_m": 0.07351,
+      "axes_world": {
+        "x": [
+          -0.9976,
+          0.0698,
+          0.0
+        ],
+        "y": [
+          -0.0698,
+          -0.9976,
+          0.0
+        ],
+        "z": [
+          0.0,
+          -0.0,
+          1.0
+        ]
+      }
+    },
+    "CTRL_Toe_Roll_R": {
+      "parent": "CTRL_IK_Foot_R",
+      "use_deform": false,
+      "head_m": [
+        -0.16776,
+        -0.12854,
+        0.07069
+      ],
+      "tail_m": [
+        -0.17196,
+        -0.18862,
+        0.07069
+      ],
+      "length_m": 0.06022,
+      "axes_world": {
+        "x": [
+          -0.9976,
+          0.0698,
+          0.0
+        ],
+        "y": [
+          -0.0698,
+          -0.9976,
+          0.0
+        ],
+        "z": [
+          0.0,
+          -0.0,
+          1.0
+        ]
+      }
+    },
+    "CTRL_Pole_Knee_R": {
+      "parent": null,
+      "use_deform": false,
+      "head_m": [
+        -0.18145,
+        -0.54957,
+        0.51991
+      ],
+      "tail_m": [
+        -0.18145,
+        -0.54957,
+        0.60159
+      ],
+      "length_m": 0.08168,
+      "axes_world": {
+        "x": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "z": [
+          0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    },
+    "CTRL_IK_Hand_R": {
+      "parent": null,
+      "use_deform": false,
+      "head_m": [
+        -0.76922,
+        0.00538,
+        1.47664
+      ],
+      "tail_m": [
+        -0.86211,
+        0.00553,
+        1.47293
+      ],
+      "length_m": 0.09296,
+      "axes_world": {
+        "x": [
+          -0.0015,
+          -1.0,
+          0.0
+        ],
+        "y": [
+          -0.9992,
+          0.0015,
+          -0.0399
+        ],
+        "z": [
+          0.0399,
+          -0.0001,
+          -0.9992
+        ]
+      }
+    },
+    "CTRL_Pole_Elbow_R": {
+      "parent": null,
+      "use_deform": false,
+      "head_m": [
+        -0.4901,
+        0.39615,
+        1.47664
+      ],
+      "tail_m": [
+        -0.4901,
+        0.39615,
+        1.54642
+      ],
+      "length_m": 0.06978,
+      "axes_world": {
+        "x": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "y": [
+          0.0,
+          0.0,
+          1.0
+        ],
+        "z": [
+          0.0,
+          -1.0,
+          0.0
+        ]
+      }
+    }
+  }
+}

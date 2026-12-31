@@ -1,0 +1,723 @@
+{
+  "world_bad_lr": [],
+  "world_bad_lr_count": 0,
+  "fingers_driven_L": "15/15",
+  "fingers_driven_R": "15/15",
+  "nails_seated_cleanly": true,
+  "poses": {
+    "T-Pose": {
+      "passed": true,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": -0.0,
+      "boot_r_z_min_m": -0.0,
+      "collar_poke_verts": 0,
+      "quiver_head_overlaps": 0,
+      "quiver_sweater_overlaps": 0,
+      "bracer_sleeve_overlaps": 0,
+      "bracer_hand_overlaps": 0,
+      "nail_l_max_dist_mm": 0.542,
+      "nail_r_max_dist_mm": 0.542,
+      "nails_seated_cleanly": true,
+      "hips_z_m": 1.0004,
+      "crotch_min_z_m": 0.7242,
+      "crotch_dz_vs_rest_m": 0.0001,
+      "worst_rigid_drift_mm": 0.00056,
+      "rigid_drift_mm": {
+        "Leo_Eyes": 0.00013,
+        "Leo_Sunglasses_Frame": 0.00013,
+        "Leo_Sunglasses_Lens_L": 0.00013,
+        "Leo_Sunglasses_Lens_R": 0.00013,
+        "Leo_BuzzHairCap": 0.00013,
+        "Harness_ShoulderPad_L": 0.00024,
+        "Harness_ShoulderPad_R": 0.00013,
+        "Harness_Hardware_Buckles": 0.00024,
+        "Sling_Diagonal_Chest": 0.00024,
+        "Sling_Hardware_TriGlide": 0.00024,
+        "Quiver_Tube_Body": 0.00024,
+        "Quiver_MOLLE_CinchStraps": 0.00024,
+        "Quiver_Arrows_7x": 0.00014,
+        "Armguard_Left_Bracer": 0.00056,
+        "Armguard_Left_Straps": 0.00056,
+        "Belt_Buckle": 6e-05
+      },
+      "worst_p99_edge_stretch": 1.067,
+      "edge_stretch": {
+        "Leo_HeadFaceNeck": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Sweater_Body_Sleeves": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Sweater_Turtleneck_Collar": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Sweater_ElbowPatch_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Sweater_ElbowPatch_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Sweater_WristCuff_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Sweater_WristCuff_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Leo_Hand_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Leo_Hand_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Pants_MainShell": {
+          "max_ratio": 1.174,
+          "p99_ratio": 1.067,
+          "min_ratio": 0.84
+        },
+        "Pants_KneePanel_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Pants_KneePanel_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Pants_ThighCargo_L_Body": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Pants_ThighCargo_R_Body": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Boot_Upper_Main_L": {
+          "max_ratio": 1.066,
+          "p99_ratio": 1.027,
+          "min_ratio": 0.939
+        },
+        "Boot_Upper_Main_R": {
+          "max_ratio": 1.066,
+          "p99_ratio": 1.027,
+          "min_ratio": 0.939
+        }
+      },
+      "wrist_gap_mm": {
+        "hand_L": 18.06,
+        "hand_R": 18.06,
+        "cuff_L": 26.89,
+        "cuff_R": 26.89
+      },
+      "finger_curl_mm": {}
+    },
+    "Combat Idle": {
+      "passed": true,
+      "boot_z_min_m": 0.0,
+      "boot_l_z_min_m": 0.02756,
+      "boot_r_z_min_m": 0.0,
+      "collar_poke_verts": 0,
+      "quiver_head_overlaps": 0,
+      "quiver_sweater_overlaps": 0,
+      "bracer_sleeve_overlaps": 0,
+      "bracer_hand_overlaps": 0,
+      "nail_l_max_dist_mm": 0.542,
+      "nail_r_max_dist_mm": 0.542,
+      "nails_seated_cleanly": true,
+      "hips_z_m": 1.0558,
+      "crotch_min_z_m": 0.7646,
+      "crotch_dz_vs_rest_m": -0.015,
+      "worst_rigid_drift_mm": 0.00068,
+      "rigid_drift_mm": {
+        "Leo_Eyes": 0.00051,
+        "Leo_Sunglasses_Frame": 0.00051,
+        "Leo_Sunglasses_Lens_L": 0.00051,
+        "Leo_Sunglasses_Lens_R": 0.00052,
+        "Leo_BuzzHairCap": 0.00052,
+        "Harness_ShoulderPad_L": 0.00036,
+        "Harness_ShoulderPad_R": 0.00037,
+        "Harness_Hardware_Buckles": 0.00037,
+        "Sling_Diagonal_Chest": 0.00036,
+        "Sling_Hardware_TriGlide": 0.00036,
+        "Quiver_Tube_Body": 0.00037,
+        "Quiver_MOLLE_CinchStraps": 0.00037,
+        "Quiver_Arrows_7x": 0.00037,
+        "Armguard_Left_Bracer": 0.00068,
+        "Armguard_Left_Straps": 0.00065,
+        "Belt_Buckle": 0.00013
+      },
+      "worst_p99_edge_stretch": 1.692,
+      "edge_stretch": {
+        "Leo_HeadFaceNeck": {
+          "max_ratio": 1.11,
+          "p99_ratio": 1.023,
+          "min_ratio": 0.93
+        },
+        "Sweater_Body_Sleeves": {
+          "max_ratio": 1.922,
+          "p99_ratio": 1.594,
+          "min_ratio": 0.192
+        },
+        "Sweater_Turtleneck_Collar": {
+          "max_ratio": 1.129,
+          "p99_ratio": 1.086,
+          "min_ratio": 0.936
+        },
+        "Sweater_ElbowPatch_L": {
+          "max_ratio": 1.702,
+          "p99_ratio": 1.663,
+          "min_ratio": 0.938
+        },
+        "Sweater_ElbowPatch_R": {
+          "max_ratio": 1.734,
+          "p99_ratio": 1.692,
+          "min_ratio": 0.932
+        },
+        "Sweater_WristCuff_L": {
+          "max_ratio": 1.668,
+          "p99_ratio": 1.276,
+          "min_ratio": 0.408
+        },
+        "Sweater_WristCuff_R": {
+          "max_ratio": 1.653,
+          "p99_ratio": 1.265,
+          "min_ratio": 0.394
+        },
+        "Leo_Hand_L": {
+          "max_ratio": 2.084,
+          "p99_ratio": 1.321,
+          "min_ratio": 0.296
+        },
+        "Leo_Hand_R": {
+          "max_ratio": 3.548,
+          "p99_ratio": 1.661,
+          "min_ratio": 0.147
+        },
+        "Pants_MainShell": {
+          "max_ratio": 1.946,
+          "p99_ratio": 1.391,
+          "min_ratio": 0.303
+        },
+        "Pants_KneePanel_L": {
+          "max_ratio": 1.522,
+          "p99_ratio": 1.423,
+          "min_ratio": 0.932
+        },
+        "Pants_KneePanel_R": {
+          "max_ratio": 1.437,
+          "p99_ratio": 1.353,
+          "min_ratio": 0.942
+        },
+        "Pants_ThighCargo_L_Body": {
+          "max_ratio": 1.084,
+          "p99_ratio": 1.028,
+          "min_ratio": 0.946
+        },
+        "Pants_ThighCargo_R_Body": {
+          "max_ratio": 1.07,
+          "p99_ratio": 1.024,
+          "min_ratio": 0.953
+        },
+        "Boot_Upper_Main_L": {
+          "max_ratio": 1.145,
+          "p99_ratio": 1.08,
+          "min_ratio": 0.796
+        },
+        "Boot_Upper_Main_R": {
+          "max_ratio": 1.206,
+          "p99_ratio": 1.121,
+          "min_ratio": 0.702
+        }
+      },
+      "wrist_gap_mm": {
+        "hand_L": 18.06,
+        "hand_R": 18.06,
+        "cuff_L": 26.89,
+        "cuff_R": 26.89
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 60.28,
+        "Left_Index": 39.44,
+        "Left_Middle": 59.76,
+        "Left_Ring": 69.8,
+        "Left_Pinky": 53.44,
+        "Right_Thumb": 107.54,
+        "Right_Index": 74.15,
+        "Right_Middle": 132.25,
+        "Right_Ring": 124.72,
+        "Right_Pinky": 79.48
+      }
+    },
+    "Deep Crouch": {
+      "passed": true,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": -0.0,
+      "boot_r_z_min_m": 0.00037,
+      "collar_poke_verts": 0,
+      "quiver_head_overlaps": 0,
+      "quiver_sweater_overlaps": 0,
+      "bracer_sleeve_overlaps": 0,
+      "bracer_hand_overlaps": 0,
+      "nail_l_max_dist_mm": 0.542,
+      "nail_r_max_dist_mm": 0.542,
+      "nails_seated_cleanly": true,
+      "hips_z_m": 0.9031,
+      "crotch_min_z_m": 0.6172,
+      "crotch_dz_vs_rest_m": -0.0096,
+      "worst_rigid_drift_mm": 0.0007,
+      "rigid_drift_mm": {
+        "Leo_Eyes": 0.00025,
+        "Leo_Sunglasses_Frame": 0.00026,
+        "Leo_Sunglasses_Lens_L": 0.00025,
+        "Leo_Sunglasses_Lens_R": 0.00026,
+        "Leo_BuzzHairCap": 0.00026,
+        "Harness_ShoulderPad_L": 0.00025,
+        "Harness_ShoulderPad_R": 0.00026,
+        "Harness_Hardware_Buckles": 0.00026,
+        "Sling_Diagonal_Chest": 0.00025,
+        "Sling_Hardware_TriGlide": 0.00025,
+        "Quiver_Tube_Body": 0.00026,
+        "Quiver_MOLLE_CinchStraps": 0.00026,
+        "Quiver_Arrows_7x": 0.00027,
+        "Armguard_Left_Bracer": 0.0007,
+        "Armguard_Left_Straps": 0.0007,
+        "Belt_Buckle": 0.00013
+      },
+      "worst_p99_edge_stretch": 2.236,
+      "edge_stretch": {
+        "Leo_HeadFaceNeck": {
+          "max_ratio": 1.103,
+          "p99_ratio": 1.015,
+          "min_ratio": 0.905
+        },
+        "Sweater_Body_Sleeves": {
+          "max_ratio": 2.099,
+          "p99_ratio": 1.687,
+          "min_ratio": 0.142
+        },
+        "Sweater_Turtleneck_Collar": {
+          "max_ratio": 1.075,
+          "p99_ratio": 1.047,
+          "min_ratio": 0.942
+        },
+        "Sweater_ElbowPatch_L": {
+          "max_ratio": 1.811,
+          "p99_ratio": 1.765,
+          "min_ratio": 0.843
+        },
+        "Sweater_ElbowPatch_R": {
+          "max_ratio": 1.863,
+          "p99_ratio": 1.807,
+          "min_ratio": 0.863
+        },
+        "Sweater_WristCuff_L": {
+          "max_ratio": 1.981,
+          "p99_ratio": 1.381,
+          "min_ratio": 0.178
+        },
+        "Sweater_WristCuff_R": {
+          "max_ratio": 1.941,
+          "p99_ratio": 1.347,
+          "min_ratio": 0.178
+        },
+        "Leo_Hand_L": {
+          "max_ratio": 2.776,
+          "p99_ratio": 1.516,
+          "min_ratio": 0.211
+        },
+        "Leo_Hand_R": {
+          "max_ratio": 3.548,
+          "p99_ratio": 1.663,
+          "min_ratio": 0.147
+        },
+        "Pants_MainShell": {
+          "max_ratio": 4.549,
+          "p99_ratio": 2.236,
+          "min_ratio": 0.152
+        },
+        "Pants_KneePanel_L": {
+          "max_ratio": 2.009,
+          "p99_ratio": 1.83,
+          "min_ratio": 0.877
+        },
+        "Pants_KneePanel_R": {
+          "max_ratio": 1.815,
+          "p99_ratio": 1.661,
+          "min_ratio": 0.897
+        },
+        "Pants_ThighCargo_L_Body": {
+          "max_ratio": 1.163,
+          "p99_ratio": 1.052,
+          "min_ratio": 0.909
+        },
+        "Pants_ThighCargo_R_Body": {
+          "max_ratio": 1.132,
+          "p99_ratio": 1.043,
+          "min_ratio": 0.924
+        },
+        "Boot_Upper_Main_L": {
+          "max_ratio": 1.433,
+          "p99_ratio": 1.252,
+          "min_ratio": 0.801
+        },
+        "Boot_Upper_Main_R": {
+          "max_ratio": 2.017,
+          "p99_ratio": 1.561,
+          "min_ratio": 0.603
+        }
+      },
+      "wrist_gap_mm": {
+        "hand_L": 18.06,
+        "hand_R": 18.06,
+        "cuff_L": 26.89,
+        "cuff_R": 26.89
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 86.37,
+        "Left_Index": 93.67,
+        "Left_Middle": 116.24,
+        "Left_Ring": 112.95,
+        "Left_Pinky": 74.67,
+        "Right_Thumb": 107.54,
+        "Right_Index": 74.15,
+        "Right_Middle": 132.25,
+        "Right_Ring": 124.72,
+        "Right_Pinky": 79.48
+      },
+      "stance_check": {
+        "left_hip_x_m": 0.1223,
+        "left_knee_x_m": 0.2296,
+        "left_foot_xy_m": [
+          0.2323,
+          -0.1086
+        ],
+        "left_toe_xy_m": [
+          0.265,
+          -0.2621
+        ],
+        "right_hip_x_m": -0.1073,
+        "right_knee_x_m": -0.2298,
+        "right_foot_xy_m": [
+          -0.1963,
+          0.3008
+        ],
+        "right_toe_xy_m": [
+          -0.2747,
+          0.1649
+        ],
+        "spread_x_m": 0.4286,
+        "stagger_y_m": 0.4094,
+        "boot_outsole_heel_toe_z": {
+          "L": {
+            "toe_min_z_m": -0.0,
+            "heel_min_z_m": 0.0
+          },
+          "R": {
+            "toe_min_z_m": 0.00037,
+            "heel_min_z_m": 0.00037
+          }
+        },
+        "head_world_fwd": [
+          0.0,
+          -0.999,
+          -0.0436
+        ]
+      }
+    },
+    "Stride": {
+      "passed": true,
+      "boot_z_min_m": 0.0,
+      "boot_l_z_min_m": 0.0,
+      "boot_r_z_min_m": 0.29621,
+      "collar_poke_verts": 0,
+      "quiver_head_overlaps": 0,
+      "quiver_sweater_overlaps": 0,
+      "bracer_sleeve_overlaps": 0,
+      "bracer_hand_overlaps": 0,
+      "nail_l_max_dist_mm": 0.542,
+      "nail_r_max_dist_mm": 0.542,
+      "nails_seated_cleanly": true,
+      "hips_z_m": 0.9561,
+      "crotch_min_z_m": 0.6849,
+      "crotch_dz_vs_rest_m": 0.0051,
+      "worst_rigid_drift_mm": 0.00063,
+      "rigid_drift_mm": {
+        "Leo_Eyes": 0.00042,
+        "Leo_Sunglasses_Frame": 0.00042,
+        "Leo_Sunglasses_Lens_L": 0.00042,
+        "Leo_Sunglasses_Lens_R": 0.00043,
+        "Leo_BuzzHairCap": 0.00043,
+        "Harness_ShoulderPad_L": 0.00036,
+        "Harness_ShoulderPad_R": 0.00037,
+        "Harness_Hardware_Buckles": 0.00036,
+        "Sling_Diagonal_Chest": 0.00036,
+        "Sling_Hardware_TriGlide": 0.00025,
+        "Quiver_Tube_Body": 0.00037,
+        "Quiver_MOLLE_CinchStraps": 0.00037,
+        "Quiver_Arrows_7x": 0.00048,
+        "Armguard_Left_Bracer": 0.00062,
+        "Armguard_Left_Straps": 0.00063,
+        "Belt_Buckle": 0.00013
+      },
+      "worst_p99_edge_stretch": 2.213,
+      "edge_stretch": {
+        "Leo_HeadFaceNeck": {
+          "max_ratio": 1.157,
+          "p99_ratio": 1.031,
+          "min_ratio": 0.892
+        },
+        "Sweater_Body_Sleeves": {
+          "max_ratio": 2.535,
+          "p99_ratio": 1.801,
+          "min_ratio": 0.055
+        },
+        "Sweater_Turtleneck_Collar": {
+          "max_ratio": 1.164,
+          "p99_ratio": 1.106,
+          "min_ratio": 0.917
+        },
+        "Sweater_ElbowPatch_L": {
+          "max_ratio": 2.311,
+          "p99_ratio": 2.213,
+          "min_ratio": 0.757
+        },
+        "Sweater_ElbowPatch_R": {
+          "max_ratio": 1.837,
+          "p99_ratio": 1.775,
+          "min_ratio": 0.482
+        },
+        "Sweater_WristCuff_L": {
+          "max_ratio": 1.6,
+          "p99_ratio": 1.241,
+          "min_ratio": 0.395
+        },
+        "Sweater_WristCuff_R": {
+          "max_ratio": 1.811,
+          "p99_ratio": 1.278,
+          "min_ratio": 0.217
+        },
+        "Leo_Hand_L": {
+          "max_ratio": 2.084,
+          "p99_ratio": 1.302,
+          "min_ratio": 0.296
+        },
+        "Leo_Hand_R": {
+          "max_ratio": 3.548,
+          "p99_ratio": 1.661,
+          "min_ratio": 0.147
+        },
+        "Pants_MainShell": {
+          "max_ratio": 3.298,
+          "p99_ratio": 1.978,
+          "min_ratio": 0.114
+        },
+        "Pants_KneePanel_L": {
+          "max_ratio": 1.522,
+          "p99_ratio": 1.423,
+          "min_ratio": 0.932
+        },
+        "Pants_KneePanel_R": {
+          "max_ratio": 1.96,
+          "p99_ratio": 1.777,
+          "min_ratio": 0.882
+        },
+        "Pants_ThighCargo_L_Body": {
+          "max_ratio": 1.084,
+          "p99_ratio": 1.028,
+          "min_ratio": 0.946
+        },
+        "Pants_ThighCargo_R_Body": {
+          "max_ratio": 1.155,
+          "p99_ratio": 1.05,
+          "min_ratio": 0.912
+        },
+        "Boot_Upper_Main_L": {
+          "max_ratio": 1.238,
+          "p99_ratio": 1.142,
+          "min_ratio": 0.655
+        },
+        "Boot_Upper_Main_R": {
+          "max_ratio": 1.616,
+          "p99_ratio": 1.097,
+          "min_ratio": 0.713
+        }
+      },
+      "wrist_gap_mm": {
+        "hand_L": 18.06,
+        "hand_R": 18.06,
+        "cuff_L": 26.89,
+        "cuff_R": 26.89
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 60.28,
+        "Left_Index": 39.44,
+        "Left_Middle": 59.76,
+        "Left_Ring": 69.8,
+        "Left_Pinky": 53.44,
+        "Right_Thumb": 107.54,
+        "Right_Index": 74.15,
+        "Right_Middle": 132.25,
+        "Right_Ring": 124.72,
+        "Right_Pinky": 79.48
+      }
+    },
+    "Rifle ADS": {
+      "passed": true,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": 0.0123,
+      "boot_r_z_min_m": -0.0,
+      "collar_poke_verts": 0,
+      "quiver_head_overlaps": 0,
+      "quiver_sweater_overlaps": 0,
+      "bracer_sleeve_overlaps": 0,
+      "bracer_hand_overlaps": 0,
+      "nail_l_max_dist_mm": 0.542,
+      "nail_r_max_dist_mm": 0.543,
+      "nails_seated_cleanly": true,
+      "hips_z_m": 1.0144,
+      "crotch_min_z_m": 0.721,
+      "crotch_dz_vs_rest_m": -0.0171,
+      "worst_rigid_drift_mm": 0.00072,
+      "rigid_drift_mm": {
+        "Leo_Eyes": 0.00014,
+        "Leo_Sunglasses_Frame": 0.00015,
+        "Leo_Sunglasses_Lens_L": 0.00014,
+        "Leo_Sunglasses_Lens_R": 0.00014,
+        "Leo_BuzzHairCap": 0.00014,
+        "Harness_ShoulderPad_L": 0.00025,
+        "Harness_ShoulderPad_R": 0.00026,
+        "Harness_Hardware_Buckles": 0.00025,
+        "Sling_Diagonal_Chest": 0.00025,
+        "Sling_Hardware_TriGlide": 0.00024,
+        "Quiver_Tube_Body": 0.00026,
+        "Quiver_MOLLE_CinchStraps": 0.00026,
+        "Quiver_Arrows_7x": 0.00028,
+        "Armguard_Left_Bracer": 0.00072,
+        "Armguard_Left_Straps": 0.0007,
+        "Belt_Buckle": 0.00013
+      },
+      "worst_p99_edge_stretch": 1.838,
+      "edge_stretch": {
+        "Leo_HeadFaceNeck": {
+          "max_ratio": 1.147,
+          "p99_ratio": 1.036,
+          "min_ratio": 0.876
+        },
+        "Sweater_Body_Sleeves": {
+          "max_ratio": 2.484,
+          "p99_ratio": 1.755,
+          "min_ratio": 0.078
+        },
+        "Sweater_Turtleneck_Collar": {
+          "max_ratio": 1.165,
+          "p99_ratio": 1.119,
+          "min_ratio": 0.878
+        },
+        "Sweater_ElbowPatch_L": {
+          "max_ratio": 1.59,
+          "p99_ratio": 1.555,
+          "min_ratio": 0.833
+        },
+        "Sweater_ElbowPatch_R": {
+          "max_ratio": 1.887,
+          "p99_ratio": 1.838,
+          "min_ratio": 0.805
+        },
+        "Sweater_WristCuff_L": {
+          "max_ratio": 2.155,
+          "p99_ratio": 1.478,
+          "min_ratio": 0.204
+        },
+        "Sweater_WristCuff_R": {
+          "max_ratio": 1.923,
+          "p99_ratio": 1.347,
+          "min_ratio": 0.269
+        },
+        "Leo_Hand_L": {
+          "max_ratio": 2.776,
+          "p99_ratio": 1.604,
+          "min_ratio": 0.211
+        },
+        "Leo_Hand_R": {
+          "max_ratio": 3.548,
+          "p99_ratio": 1.663,
+          "min_ratio": 0.147
+        },
+        "Pants_MainShell": {
+          "max_ratio": 2.251,
+          "p99_ratio": 1.507,
+          "min_ratio": 0.159
+        },
+        "Pants_KneePanel_L": {
+          "max_ratio": 1.563,
+          "p99_ratio": 1.457,
+          "min_ratio": 0.926
+        },
+        "Pants_KneePanel_R": {
+          "max_ratio": 1.356,
+          "p99_ratio": 1.285,
+          "min_ratio": 0.951
+        },
+        "Pants_ThighCargo_L_Body": {
+          "max_ratio": 1.091,
+          "p99_ratio": 1.031,
+          "min_ratio": 0.943
+        },
+        "Pants_ThighCargo_R_Body": {
+          "max_ratio": 1.057,
+          "p99_ratio": 1.02,
+          "min_ratio": 0.961
+        },
+        "Boot_Upper_Main_L": {
+          "max_ratio": 1.117,
+          "p99_ratio": 1.061,
+          "min_ratio": 0.844
+        },
+        "Boot_Upper_Main_R": {
+          "max_ratio": 1.265,
+          "p99_ratio": 1.043,
+          "min_ratio": 0.841
+        }
+      },
+      "wrist_gap_mm": {
+        "hand_L": 18.06,
+        "hand_R": 18.06,
+        "cuff_L": 26.89,
+        "cuff_R": 26.89
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 86.37,
+        "Left_Index": 93.67,
+        "Left_Middle": 116.24,
+        "Left_Ring": 112.95,
+        "Left_Pinky": 74.67,
+        "Right_Thumb": 107.54,
+        "Right_Index": 74.15,
+        "Right_Middle": 132.25,
+        "Right_Ring": 124.72,
+        "Right_Pinky": 79.48
+      }
+    }
+  },
+  "all_passed": true
+}

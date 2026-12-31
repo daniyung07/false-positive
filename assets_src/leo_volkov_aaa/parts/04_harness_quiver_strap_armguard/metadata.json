@@ -1,0 +1,787 @@
+{
+  "part": "04_harness_quiver_strap_armguard",
+  "collection": "PART_HARNESS_QUIVER_ARMGUARD",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/04_harness_quiver_strap_armguard/harness_quiver_strap_armguard.blend",
+  "blender_version": "5.3.1",
+  "shoulder_strap_max_z_m": 1.53961,
+  "sweater_shoulder_outer_top_z_m": 1.53016,
+  "shoulder_strap_above_top_mm": 9.45,
+  "shoulder_strap_horn_free_pass": true,
+  "armguard_right_verts": 0,
+  "right_sleeve_zone_verts": 0,
+  "right_forearm_clean_pass": true,
+  "harness_datums": {
+    "sternum_buckle_center": [
+      1e-05,
+      -0.11975,
+      1.38628
+    ],
+    "back_buckle_center": [
+      5e-05,
+      0.10667,
+      1.40614
+    ]
+  },
+  "sling_datums": {
+    "triglide_center": [
+      0.00886,
+      -0.14349,
+      1.3169
+    ],
+    "left_flank_anchor": [
+      0.16122,
+      -0.03572,
+      1.14421
+    ],
+    "sling_back_start": [
+      -0.12535,
+      0.09932,
+      1.52204
+    ],
+    "sling_back_end": [
+      0.10073,
+      0.07529,
+      1.12075
+    ]
+  },
+  "quiver_and_arrows_datums": {
+    "quiver_base_pos_m": [
+      0.128,
+      0.12882,
+      1.036
+    ],
+    "quiver_mouth_pos_m": [
+      -0.118,
+      0.19382,
+      1.43
+    ],
+    "quiver_length_m": 0.469,
+    "arrow_count": 7,
+    "inter_arrow_overlap_tri_pairs": 0,
+    "arrows_vs_quiver_rim_overlap_tri_pairs": 0,
+    "arrows_min_clearance_vs_base_body_mm": 58.19,
+    "arrows_min_clearance_vs_sweater_mm": 53.35
+  },
+  "quiver_body_vs_harness_and_sling": {
+    "tri_overlaps_vs_harness_and_sling": 0,
+    "min_euclidean_gap_mm": 2.085
+  },
+  "armguard_datums": {
+    "x_span_m": [
+      0.568,
+      0.73
+    ],
+    "length_m": 0.162,
+    "phi_center_deg": 60.0,
+    "strap_x_centers_m": [
+      0.604,
+      0.692
+    ],
+    "strictly_left_only": true
+  },
+  "bvh_clearances_summary": {
+    "total_tri_overlaps_vs_sweater": 0,
+    "total_vert_penetrations_vs_sweater": 0,
+    "total_face_5x5_penetrations_vs_sweater": 0,
+    "total_tri_overlaps_vs_base_body": 0,
+    "total_vert_penetrations_vs_base_body": 0
+  },
+  "per_object_bvh": {
+    "Harness_ShoulderPad_L": {
+      "vs_sweater": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 2.204,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 1.66,
+        "tri_overlaps_vs_full_sweater": 0
+      },
+      "vs_base_body": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 6.39,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 6.301,
+        "tri_overlaps_vs_base_body": 0
+      }
+    },
+    "Harness_ShoulderPad_R": {
+      "vs_sweater": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 2.217,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 1.818,
+        "tri_overlaps_vs_full_sweater": 0
+      },
+      "vs_base_body": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 6.517,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 6.47,
+        "tri_overlaps_vs_base_body": 0
+      }
+    },
+    "Harness_BackLumbarPad": {
+      "vs_sweater": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 2.896,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 2.896,
+        "tri_overlaps_vs_full_sweater": 0
+      },
+      "vs_base_body": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 9.131,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 9.131,
+        "tri_overlaps_vs_base_body": 0
+      }
+    },
+    "Harness_MOLLE_Webbing": {
+      "vs_sweater": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 6.086,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 6.086,
+        "tri_overlaps_vs_full_sweater": 0
+      },
+      "vs_base_body": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 10.792,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 10.792,
+        "tri_overlaps_vs_base_body": 0
+      }
+    },
+    "Harness_Straps_Bridges": {
+      "vs_sweater": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 2.815,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 2.488,
+        "tri_overlaps_vs_full_sweater": 0
+      },
+      "vs_base_body": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 7.583,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 7.09,
+        "tri_overlaps_vs_base_body": 0
+      }
+    },
+    "Harness_Hardware_Buckles": {
+      "vs_sweater": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 2.504,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 2.504,
+        "tri_overlaps_vs_full_sweater": 0
+      },
+      "vs_base_body": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 8.245,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 8.245,
+        "tri_overlaps_vs_base_body": 0
+      }
+    },
+    "Sling_Diagonal_Chest": {
+      "vs_sweater": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 2.749,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 2.415,
+        "tri_overlaps_vs_full_sweater": 0
+      },
+      "vs_base_body": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 6.451,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 4.991,
+        "tri_overlaps_vs_base_body": 0
+      }
+    },
+    "Sling_Hardware_TriGlide": {
+      "vs_sweater": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 6.138,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 5.697,
+        "tri_overlaps_vs_full_sweater": 0
+      },
+      "vs_base_body": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 9.421,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 8.062,
+        "tri_overlaps_vs_base_body": 0
+      }
+    },
+    "Quiver_Tube_Body": {
+      "vs_sweater": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 11.607,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 11.607,
+        "tri_overlaps_vs_full_sweater": 0
+      },
+      "vs_base_body": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 16.727,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 16.727,
+        "tri_overlaps_vs_base_body": 0
+      }
+    },
+    "Quiver_MOLLE_CinchStraps": {
+      "vs_sweater": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 2.602,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 2.602,
+        "tri_overlaps_vs_full_sweater": 0
+      },
+      "vs_base_body": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 8.095,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 8.095,
+        "tri_overlaps_vs_base_body": 0
+      }
+    },
+    "Quiver_Arrows_7x": {
+      "vs_sweater": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 53.349,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 52.546,
+        "tri_overlaps_vs_full_sweater": 0
+      },
+      "vs_base_body": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 58.194,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 58.194,
+        "tri_overlaps_vs_base_body": 0
+      }
+    },
+    "Armguard_Left_Bracer": {
+      "vs_sweater": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 2.634,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 0.316,
+        "tri_overlaps_vs_full_sweater": 0
+      },
+      "vs_base_body": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 9.51,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 9.185,
+        "tri_overlaps_vs_base_body": 0
+      }
+    },
+    "Armguard_Left_Straps": {
+      "vs_sweater": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 1.936,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 1.549,
+        "tri_overlaps_vs_full_sweater": 0
+      },
+      "vs_base_body": {
+        "vert_penetrations": 0,
+        "vert_min_clearance_mm": 6.89,
+        "face_5x5_penetrations": 0,
+        "face_5x5_min_clearance_mm": 6.89,
+        "tri_overlaps_vs_base_body": 0
+      }
+    }
+  },
+  "mesh_stats": {
+    "Harness_ShoulderPad_L": {
+      "verts": 3058,
+      "polys": 2812,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bbox_min_m": [
+        0.10086,
+        -0.13127,
+        1.23572
+      ],
+      "bbox_max_m": [
+        0.17491,
+        0.14481,
+        1.53701
+      ],
+      "materials": [
+        "Mat_Leo_Harness_CorduraOlive",
+        "Mat_Leo_Harness_WebbingOlive",
+        "Mat_Leo_Harness_StitchThread"
+      ]
+    },
+    "Harness_ShoulderPad_R": {
+      "verts": 3058,
+      "polys": 2812,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bbox_min_m": [
+        -0.17488,
+        -0.13132,
+        1.23568
+      ],
+      "bbox_max_m": [
+        -0.10086,
+        0.1448,
+        1.537
+      ],
+      "materials": [
+        "Mat_Leo_Harness_CorduraOlive",
+        "Mat_Leo_Harness_WebbingOlive",
+        "Mat_Leo_Harness_StitchThread"
+      ]
+    },
+    "Harness_BackLumbarPad": {
+      "verts": 550,
+      "polys": 548,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bbox_min_m": [
+        -0.116,
+        0.07283,
+        1.142
+      ],
+      "bbox_max_m": [
+        0.116,
+        0.10337,
+        1.214
+      ],
+      "materials": [
+        "Mat_Leo_Harness_CorduraOlive",
+        "Mat_Leo_Harness_WebbingOlive"
+      ]
+    },
+    "Harness_MOLLE_Webbing": {
+      "verts": 1674,
+      "polys": 1872,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bbox_min_m": [
+        -0.1697,
+        -0.13331,
+        1.25778
+      ],
+      "bbox_max_m": [
+        0.16971,
+        0.13779,
+        1.53961
+      ],
+      "materials": [
+        "Mat_Leo_Harness_WebbingOlive"
+      ]
+    },
+    "Harness_Straps_Bridges": {
+      "verts": 1568,
+      "polys": 1616,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bbox_min_m": [
+        -0.17438,
+        -0.12359,
+        1.16441
+      ],
+      "bbox_max_m": [
+        0.17439,
+        0.12746,
+        1.41854
+      ],
+      "materials": [
+        "Mat_Leo_Harness_WebbingOlive"
+      ]
+    },
+    "Harness_Hardware_Buckles": {
+      "verts": 2092,
+      "polys": 2016,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bbox_min_m": [
+        -0.1684,
+        -0.1377,
+        1.17067
+      ],
+      "bbox_max_m": [
+        0.16841,
+        0.15333,
+        1.53519
+      ],
+      "materials": [
+        "Mat_Leo_Hardware_PolymerBlack"
+      ]
+    },
+    "Sling_Diagonal_Chest": {
+      "verts": 1140,
+      "polys": 1104,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bbox_min_m": [
+        -0.15599,
+        -0.14934,
+        1.10277
+      ],
+      "bbox_max_m": [
+        0.16045,
+        0.10086,
+        1.53683
+      ],
+      "materials": [
+        "Mat_Leo_Harness_WebbingOlive",
+        "Mat_Leo_Harness_StitchThread"
+      ]
+    },
+    "Sling_Hardware_TriGlide": {
+      "verts": 480,
+      "polys": 450,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bbox_min_m": [
+        -0.01764,
+        -0.15416,
+        1.11825
+      ],
+      "bbox_max_m": [
+        0.16756,
+        -0.01596,
+        1.34292
+      ],
+      "materials": [
+        "Mat_Leo_Hardware_PolymerBlack"
+      ]
+    },
+    "Quiver_Tube_Body": {
+      "verts": 3668,
+      "polys": 3428,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bbox_min_m": [
+        -0.16567,
+        0.09782,
+        1.01667
+      ],
+      "bbox_max_m": [
+        0.16162,
+        0.23264,
+        1.46022
+      ],
+      "materials": [
+        "Mat_Leo_Quiver_WaxedCanvas",
+        "Mat_Leo_Quiver_LeatherTrim",
+        "Mat_Leo_Quiver_InnerLining",
+        "Mat_Leo_Quiver_GrommetGunmetal",
+        "Mat_Leo_Harness_StitchThread"
+      ]
+    },
+    "Quiver_MOLLE_CinchStraps": {
+      "verts": 2204,
+      "polys": 2316,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bbox_min_m": [
+        -0.13787,
+        0.07908,
+        1.05227
+      ],
+      "bbox_max_m": [
+        0.14104,
+        0.22253,
+        1.4195
+      ],
+      "materials": [
+        "Mat_Leo_Harness_WebbingOlive",
+        "Mat_Leo_Hardware_PolymerBlack"
+      ]
+    },
+    "Quiver_Arrows_7x": {
+      "verts": 3360,
+      "polys": 3892,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bbox_min_m": [
+        -0.29131,
+        0.1657,
+        1.32617
+      ],
+      "bbox_max_m": [
+        -0.03881,
+        0.25466,
+        1.61224
+      ],
+      "materials": [
+        "Mat_Leo_Arrow_CarbonShaft",
+        "Mat_Leo_Arrow_GunmetalCollar",
+        "Mat_Leo_Hardware_PolymerBlack",
+        "Mat_Leo_Arrow_FletchingOlive",
+        "Mat_Leo_Arrow_FletchingCrimson"
+      ]
+    },
+    "Armguard_Left_Bracer": {
+      "verts": 2470,
+      "polys": 2348,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bbox_min_m": [
+        0.568,
+        -0.05549,
+        1.45879
+      ],
+      "bbox_max_m": [
+        0.73,
+        0.04232,
+        1.5344
+      ],
+      "materials": [
+        "Mat_Leo_Armguard_CharcoalLeather",
+        "Mat_Leo_Armguard_StitchThread"
+      ]
+    },
+    "Armguard_Left_Straps": {
+      "verts": 1088,
+      "polys": 1068,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bbox_min_m": [
+        0.58998,
+        -0.04804,
+        1.41952
+      ],
+      "bbox_max_m": [
+        0.70602,
+        0.05425,
+        1.52828
+      ],
+      "materials": [
+        "Mat_Leo_Armguard_StrapOlive",
+        "Mat_Leo_Hardware_PolymerBlack"
+      ]
+    }
+  },
+  "materials_audit": [
+    {
+      "name": "Mat_Leo_Armguard_CharcoalLeather",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.66,
+      "coat_roughness": 0.4,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Armguard_StitchThread",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.82,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Armguard_StrapOlive",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.82,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Arrow_CarbonShaft",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.4,
+      "coat_roughness": 0.3,
+      "metallic": 0.08,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Arrow_FletchingCrimson",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.62,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Arrow_FletchingOlive",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.62,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Arrow_GunmetalCollar",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.26,
+      "coat_roughness": 0.24,
+      "metallic": 0.9,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Hardware_PolymerBlack",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.42,
+      "coat_roughness": 0.34,
+      "metallic": 0.06,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Harness_CorduraOlive",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.84,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Harness_StitchThread",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.86,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Harness_WebbingOlive",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.83,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Quiver_GrommetGunmetal",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.32,
+      "coat_roughness": 0.28,
+      "metallic": 0.85,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Quiver_InnerLining",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.92,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Quiver_LeatherTrim",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.62,
+      "coat_roughness": 0.4,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Quiver_WaxedCanvas",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.84,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    }
+  ],
+  "totals": {
+    "objects": 13,
+    "verts": 26410,
+    "polys": 26282,
+    "non_manifold_edges": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "max_gon": 4
+  }
+}

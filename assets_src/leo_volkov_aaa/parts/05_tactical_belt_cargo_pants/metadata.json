@@ -1,0 +1,925 @@
+{
+  "part": "05_tactical_belt_cargo_pants",
+  "collection": "PART_BELT_CARGO_PANTS",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/05_tactical_belt_cargo_pants/tactical_belt_cargo_pants.blend",
+  "blender_version": "5.3.1",
+  "native_tiled_uv0": {
+    "ripstop_world_tile_m": 0.18,
+    "ripstop_cells_per_tile": 48,
+    "ripstop_cell_mm": 3.75,
+    "wear_color_attribute": "pants_wear",
+    "wear_channels": {
+      "R": "knee_shin_dust_patina",
+      "G": "fold_seam_ao",
+      "B": "fold_ridge_lift"
+    }
+  },
+  "belt_spec": {
+    "belt_center_z_m": 0.985,
+    "belt_height_mm": 45.0,
+    "belt_z_span_m": [
+      0.9625,
+      1.0075
+    ],
+    "waistband_z_span_m": [
+      0.957,
+      1.012
+    ],
+    "belt_loop_count": 6,
+    "belt_loop_angles_deg": [
+      28.0,
+      -28.0,
+      88.0,
+      -88.0,
+      146.0,
+      -146.0
+    ],
+    "buckle_center_x_m": 0.0
+  },
+  "shell_datums_m": {
+    "z_top_waistband_m": 1.012,
+    "z_bot_cuff_m": 0.195,
+    "crotch_base_body_z_m": 0.76797,
+    "crotch_pants_underside_z_m": 0.75197,
+    "knee_panel_z_span_m": [
+      0.44,
+      0.592
+    ],
+    "cargo_pocket_z_span_m": [
+      0.595,
+      0.785
+    ],
+    "rear_seat_saddle_grid": "19x33",
+    "rear_seat_saddle_z_span_m": [
+      0.722,
+      0.87
+    ],
+    "rear_pocket_z_span_m": [
+      0.878,
+      0.924
+    ]
+  },
+  "clearances_mm": {
+    "total_penetrations_all_interfaces": 0,
+    "all_parts_vs_base_body": {
+      "verts": {
+        "count": 36990,
+        "pen_count": 0,
+        "min_mm": 2.51,
+        "p05_mm": 6.24,
+        "median_mm": 16.63,
+        "p95_mm": 33.39,
+        "max_mm": 54.98
+      },
+      "face_5x5_samples": {
+        "count": 842170,
+        "pen_count": 0,
+        "min_mm": 0.84,
+        "p05_mm": 5.9,
+        "median_mm": 16.41,
+        "p95_mm": 33.08,
+        "max_mm": 55.14
+      }
+    },
+    "waist_belt_vs_sweater": {
+      "verts": {
+        "count": 8572,
+        "pen_count": 0,
+        "min_mm": 0.92,
+        "p05_mm": 3.33,
+        "median_mm": 7.11,
+        "p95_mm": 19.4,
+        "max_mm": 22.35
+      },
+      "face_5x5_samples": {
+        "count": 188808,
+        "pen_count": 0,
+        "min_mm": 0.41,
+        "p05_mm": 3.29,
+        "median_mm": 7.07,
+        "p95_mm": 19.15,
+        "max_mm": 22.66
+      }
+    },
+    "crotch_vs_base_body": {
+      "verts": {
+        "count": 912,
+        "pen_count": 0,
+        "min_mm": 4.02,
+        "p05_mm": 5.83,
+        "median_mm": 13.3,
+        "p95_mm": 38.71,
+        "max_mm": 50.9
+      },
+      "face_5x5_samples": {
+        "count": 24409,
+        "pen_count": 0,
+        "min_mm": 0.84,
+        "p05_mm": 5.76,
+        "median_mm": 13.1,
+        "p95_mm": 38.62,
+        "max_mm": 54.7
+      }
+    },
+    "boot_tuck_and_collar": {
+      "collar_z_m": 0.243,
+      "cuff_z_span_m": [
+        0.195,
+        0.243
+      ],
+      "cuff_verts_checked": 1326,
+      "cuff_poke_outside_boot_count": 0,
+      "cuff_max_inner_ellipse_ratio": 0.9781,
+      "cuff_min_inward_margin_from_boot_inner_mm": 3.19,
+      "cuff_shin_pen_count": 0,
+      "cuff_min_shin_clearance_mm": 2.51,
+      "blousing_above_collar_boot_clip_count": 0,
+      "blousing_min_clearance_over_boot_collar_pull_mm": 0.52
+    }
+  },
+  "symmetry_audit": {
+    "x_min_m": -0.242171,
+    "x_max_m": 0.242171,
+    "x_mid_m": 0.0,
+    "y_min_m": -0.138846,
+    "y_max_m": 0.139008,
+    "z_min_m": 0.194141,
+    "z_max_m": 1.0144
+  },
+  "materials_audit": [
+    {
+      "name": "Mat_Leo_Belt_Buckle",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_roughness": 0.28,
+      "metallic": 0.16,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Belt_Webbing",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Pants_PocketCavity",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.9,
+      "roughness_linked": false,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Pants_Reinforced",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Pants_Ripstop",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Pants_Stitch",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    }
+  ],
+  "totals": {
+    "objects": 64,
+    "verts": 36990,
+    "polys": 32354,
+    "non_manifold_edges": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "max_gon": 8,
+    "ngons_gt_12": 0,
+    "unused_material_slots": 0,
+    "unapplied_scale_objects": 0,
+    "stray_objects": [],
+    "material_issues": []
+  },
+  "mesh_stats": {
+    "Belt_Buckle": {
+      "verts": 864,
+      "polys": 896,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Belt_Buckle"
+      ]
+    },
+    "Belt_Keeper_L": {
+      "verts": 40,
+      "polys": 42,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Belt_Webbing"
+      ]
+    },
+    "Belt_Keeper_R": {
+      "verts": 40,
+      "polys": 42,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Belt_Webbing"
+      ]
+    },
+    "Belt_Webbing": {
+      "verts": 768,
+      "polys": 768,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Belt_Webbing"
+      ]
+    },
+    "Pants_BeltLoop_BarTacks": {
+      "verts": 432,
+      "polys": 288,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_BeltLoop_Front_L": {
+      "verts": 104,
+      "polys": 98,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_BeltLoop_Front_R": {
+      "verts": 104,
+      "polys": 98,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_BeltLoop_Rear_L": {
+      "verts": 104,
+      "polys": 98,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_BeltLoop_Rear_R": {
+      "verts": 104,
+      "polys": 98,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_BeltLoop_Side_L": {
+      "verts": 104,
+      "polys": 98,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_BeltLoop_Side_R": {
+      "verts": 104,
+      "polys": 98,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_Fly_BarTack": {
+      "verts": 36,
+      "polys": 24,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_Fly_JStitch": {
+      "verts": 276,
+      "polys": 184,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_Fly_OpenLine": {
+      "verts": 96,
+      "polys": 90,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_PocketCavity"
+      ]
+    },
+    "Pants_Fly_Placket": {
+      "verts": 210,
+      "polys": 208,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Pants_Ripstop"
+      ]
+    },
+    "Pants_Inseam_L": {
+      "verts": 352,
+      "polys": 346,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_Inseam_R": {
+      "verts": 352,
+      "polys": 346,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_KneePanel_L": {
+      "verts": 950,
+      "polys": 948,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Pants_Ripstop"
+      ]
+    },
+    "Pants_KneePanel_L_DartStitches": {
+      "verts": 240,
+      "polys": 160,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_KneePanel_L_StitchInner": {
+      "verts": 768,
+      "polys": 512,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_KneePanel_L_StitchOuter": {
+      "verts": 828,
+      "polys": 552,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_KneePanel_R": {
+      "verts": 950,
+      "polys": 948,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Pants_Ripstop"
+      ]
+    },
+    "Pants_KneePanel_R_DartStitches": {
+      "verts": 240,
+      "polys": 160,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_KneePanel_R_StitchInner": {
+      "verts": 768,
+      "polys": 512,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_KneePanel_R_StitchOuter": {
+      "verts": 828,
+      "polys": 552,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_MainShell": {
+      "verts": 11946,
+      "polys": 11948,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Pants_Ripstop"
+      ]
+    },
+    "Pants_Outseam_L_Lower": {
+      "verts": 272,
+      "polys": 266,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_Outseam_L_Upper": {
+      "verts": 128,
+      "polys": 122,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_Outseam_R_Lower": {
+      "verts": 272,
+      "polys": 266,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_Outseam_R_Upper": {
+      "verts": 128,
+      "polys": 122,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_RearPocket_L_Flap": {
+      "verts": 210,
+      "polys": 208,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Pants_Ripstop"
+      ]
+    },
+    "Pants_RearPocket_L_Stitch": {
+      "verts": 408,
+      "polys": 272,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_RearPocket_L_WeltShadow": {
+      "verts": 104,
+      "polys": 98,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_PocketCavity"
+      ]
+    },
+    "Pants_RearPocket_R_Flap": {
+      "verts": 210,
+      "polys": 208,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Pants_Ripstop"
+      ]
+    },
+    "Pants_RearPocket_R_Stitch": {
+      "verts": 408,
+      "polys": 272,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_RearPocket_R_WeltShadow": {
+      "verts": 104,
+      "polys": 98,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_PocketCavity"
+      ]
+    },
+    "Pants_RearSeat_StitchInner": {
+      "verts": 660,
+      "polys": 440,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_RearSeat_StitchOuter": {
+      "verts": 708,
+      "polys": 472,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_Rear_RiseSeam": {
+      "verts": 176,
+      "polys": 170,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_Rear_RiseStitch": {
+      "verts": 384,
+      "polys": 256,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_Rear_SeatReinforcement": {
+      "verts": 1254,
+      "polys": 1252,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Pants_Ripstop"
+      ]
+    },
+    "Pants_Rear_YokeSeam": {
+      "verts": 184,
+      "polys": 178,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    },
+    "Pants_Rear_YokeStitch": {
+      "verts": 600,
+      "polys": 400,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_SlashPocket_L_Shadow": {
+      "verts": 128,
+      "polys": 122,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_PocketCavity"
+      ]
+    },
+    "Pants_SlashPocket_L_Stitch": {
+      "verts": 276,
+      "polys": 184,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_SlashPocket_L_Welt": {
+      "verts": 128,
+      "polys": 122,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Ripstop"
+      ]
+    },
+    "Pants_SlashPocket_R_Shadow": {
+      "verts": 128,
+      "polys": 122,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_PocketCavity"
+      ]
+    },
+    "Pants_SlashPocket_R_Stitch": {
+      "verts": 276,
+      "polys": 184,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_SlashPocket_R_Welt": {
+      "verts": 128,
+      "polys": 122,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_Ripstop"
+      ]
+    },
+    "Pants_ThighCargo_L_Body": {
+      "verts": 442,
+      "polys": 440,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Pants_Ripstop"
+      ]
+    },
+    "Pants_ThighCargo_L_BodyStitchL": {
+      "verts": 324,
+      "polys": 216,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_ThighCargo_L_BodyStitchR": {
+      "verts": 312,
+      "polys": 208,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_ThighCargo_L_Flap": {
+      "verts": 306,
+      "polys": 304,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Pants_Ripstop"
+      ]
+    },
+    "Pants_ThighCargo_L_FlapShadow": {
+      "verts": 120,
+      "polys": 114,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_PocketCavity"
+      ]
+    },
+    "Pants_ThighCargo_L_FlapStitch": {
+      "verts": 564,
+      "polys": 376,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_ThighCargo_R_Body": {
+      "verts": 442,
+      "polys": 440,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Pants_Ripstop"
+      ]
+    },
+    "Pants_ThighCargo_R_BodyStitchL": {
+      "verts": 324,
+      "polys": 216,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_ThighCargo_R_BodyStitchR": {
+      "verts": 312,
+      "polys": 208,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_ThighCargo_R_Flap": {
+      "verts": 306,
+      "polys": 304,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Pants_Ripstop"
+      ]
+    },
+    "Pants_ThighCargo_R_FlapShadow": {
+      "verts": 120,
+      "polys": 114,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 8,
+      "materials": [
+        "Mat_Leo_Pants_PocketCavity"
+      ]
+    },
+    "Pants_ThighCargo_R_FlapStitch": {
+      "verts": 564,
+      "polys": 376,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_WaistStitch_Bot": {
+      "verts": 1548,
+      "polys": 1032,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_WaistStitch_Top": {
+      "verts": 1464,
+      "polys": 976,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6,
+      "materials": [
+        "Mat_Leo_Pants_Stitch"
+      ]
+    },
+    "Pants_Waistband": {
+      "verts": 960,
+      "polys": 960,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Pants_Reinforced"
+      ]
+    }
+  }
+}

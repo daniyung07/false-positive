@@ -1,0 +1,354 @@
+{
+  "head_collar_inward_pull_verts": 240,
+  "bp_shoulder_max_z_m": {
+    "BP_ShoulderStrap_L": 1.4677,
+    "BP_ShoulderWebbing_L": 1.4673,
+    "BP_ShoulderStrap_R": 1.47094,
+    "BP_ShoulderWebbing_R": 1.47042
+  },
+  "pants_boot_cuff_tucked_verts": 957,
+  "kneepads_adjusted_ops": 9,
+  "forearm_cuff_tucked_verts": 386,
+  "bvh_overlaps": {
+    "04_harness_vs_02_coat_scrubs": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "04_respirator_vs_01_head_02_coat_scrubs": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "05_backpack_vs_02_coat_scrubs": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "05_backpack_vs_04_harness_resp": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "02_coat_vs_06_pants": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "02_coat_vs_07_kneepads": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "06_pants_vs_08_boots": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "07_kneepads_vs_06_pants": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "01_head_vs_02_coat_scrubs": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "02_watch_vs_03_gloves": {
+      "overlap_pairs": 0,
+      "details": {}
+    }
+  },
+  "total_bvh_overlap_pairs": 0,
+  "clearance_5x5": {
+    "harness_panels_vs_coat": {
+      "vert_count": 2298,
+      "vert_min_mm": 1.48,
+      "vert_p05_mm": 7.88,
+      "vert_median_mm": 19.91,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 55896,
+      "face_5x5_min_mm": 0.57,
+      "face_5x5_pen_count": 0
+    },
+    "resp_front_vs_head": {
+      "vert_count": 2272,
+      "vert_min_mm": 23.52,
+      "vert_p05_mm": 40.36,
+      "vert_median_mm": 64.29,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 46856,
+      "face_5x5_min_mm": 23.44,
+      "face_5x5_pen_count": 0
+    },
+    "resp_neckstrap_vs_coat": {
+      "vert_count": 326,
+      "vert_min_mm": 3.42,
+      "vert_p05_mm": 14.69,
+      "vert_median_mm": 34.22,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 7824,
+      "face_5x5_min_mm": 3.42,
+      "face_5x5_pen_count": 0
+    },
+    "backpack_pads_vs_harness_back": {
+      "vert_count": 510,
+      "vert_min_mm": 8.78,
+      "vert_p05_mm": 9.83,
+      "vert_median_mm": 26.4,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 12600,
+      "face_5x5_min_mm": 8.78,
+      "face_5x5_pen_count": 0
+    },
+    "backpack_straps_vs_harness_shoulders": {
+      "vert_count": 1544,
+      "vert_min_mm": 0.14,
+      "vert_p05_mm": 5.65,
+      "vert_median_mm": 13.7,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 38400,
+      "face_5x5_min_mm": 0.14,
+      "face_5x5_pen_count": 0
+    },
+    "coat_skirt_vs_pants_main": {
+      "vert_count": 2512,
+      "vert_min_mm": 6.2,
+      "vert_p05_mm": 16.41,
+      "vert_median_mm": 37.77,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 64050,
+      "face_5x5_min_mm": 6.2,
+      "face_5x5_pen_count": 0
+    },
+    "kneepads_vs_pants_main": {
+      "vert_count": 15284,
+      "vert_min_mm": 0.57,
+      "vert_p05_mm": 3.19,
+      "vert_median_mm": 5.94,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 380780,
+      "face_5x5_min_mm": 0.43,
+      "face_5x5_pen_count": 0
+    },
+    "kneepad_strap_lower_vs_pants": {
+      "vert_count": 1056,
+      "vert_min_mm": 2.01,
+      "vert_p05_mm": 2.53,
+      "vert_median_mm": 6.87,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 25840,
+      "face_5x5_min_mm": 1.91,
+      "face_5x5_pen_count": 0
+    }
+  },
+  "watch_glove_wrist": {
+    "watch_max_x_m": 0.6704,
+    "glove_l_min_x_m": 0.673,
+    "watch_to_glove_gap_mm": 2.6,
+    "forearm_l_max_x_m": 0.695,
+    "forearm_overlap_inside_cuff_mm": 22.0
+  },
+  "asymmetry_rule_98": {
+    "right_neg_x": {
+      "Armband_REYES_R": {
+        "centroid_x": -0.305,
+        "passed": true
+      },
+      "Forearm_Bare_R": {
+        "centroid_x": -0.5995,
+        "passed": true
+      },
+      "LabCoat_Pen_Barrel_R": {
+        "centroid_x": -0.2052,
+        "passed": true
+      },
+      "Right_TraumaShears_Blades": {
+        "centroid_x": -0.1269,
+        "passed": true
+      },
+      "Right_SurgicalHemostats": {
+        "centroid_x": -0.1254,
+        "passed": true
+      },
+      "Right_BloodVialGlass_1": {
+        "centroid_x": -0.0748,
+        "passed": true
+      },
+      "Right_BloodVialGlass_2": {
+        "centroid_x": -0.0931,
+        "passed": true
+      },
+      "Pants_ThighStrap_R_Upper": {
+        "centroid_x": -0.1078,
+        "passed": true
+      },
+      "Pants_ThighStrap_R_Lower": {
+        "centroid_x": -0.1119,
+        "passed": true
+      },
+      "BP_ReagentBottle_R": {
+        "centroid_x": -0.198,
+        "passed": true
+      },
+      "BP_SpecimenCap_Purple_R": {
+        "centroid_x": -0.1368,
+        "passed": true
+      }
+    },
+    "left_pos_x": {
+      "Watch_Case_L": {
+        "centroid_x": 0.649,
+        "passed": true
+      },
+      "Forearm_Bare_L": {
+        "centroid_x": 0.5995,
+        "passed": true
+      },
+      "Left_TacticalRadio": {
+        "centroid_x": 0.1162,
+        "passed": true
+      },
+      "Left_BadgeReel": {
+        "centroid_x": 0.0912,
+        "passed": true
+      },
+      "Left_LabIDCard": {
+        "centroid_x": 0.0851,
+        "passed": true
+      },
+      "Left_BiohazardCard": {
+        "centroid_x": 0.1355,
+        "passed": true
+      },
+      "Left_WaistDosimeter": {
+        "centroid_x": 0.0726,
+        "passed": true
+      },
+      "Pants_ThighCargo_L_Body": {
+        "centroid_x": 0.1932,
+        "passed": true
+      },
+      "BP_Canister_L": {
+        "centroid_x": 0.169,
+        "passed": true
+      },
+      "BP_IV_Bag": {
+        "centroid_x": 0.068,
+        "passed": true
+      },
+      "BP_Paracord_RearCoil_Cinch": {
+        "centroid_x": 0.0688,
+        "passed": true
+      }
+    },
+    "blood_vial_count": 2,
+    "all_passed": true
+  },
+  "global_metrics": {
+    "min_z_m": 0.0,
+    "max_z_m": 1.74667,
+    "bare_crown_z_m": 1.7,
+    "hair_crown_z_m": 1.74667,
+    "total_visible_meshes": 378,
+    "total_verts": 232774,
+    "total_polys": 225634,
+    "bp_rear_dy_mm": 24.0,
+    "harn_rigid_nudges": {},
+    "harn_soft_pushed": 44
+  },
+  "material_collision_suffixes": [],
+  "inverted_normals_fixed": [
+    {
+      "object": "Clara_Glove_Stitches_L",
+      "reversed_components": 16,
+      "old_signed_vol": 2e-07,
+      "new_signed_vol": 2e-07
+    },
+    {
+      "object": "Clara_Glove_Stitches_R",
+      "reversed_components": 16,
+      "old_signed_vol": 2e-07,
+      "new_signed_vol": 2e-07
+    },
+    {
+      "object": "Clara_HairCards",
+      "reversed_components": 2,
+      "old_signed_vol": 6.73e-05,
+      "new_signed_vol": 7.14e-05
+    },
+    {
+      "object": "Clara_Teeth",
+      "reversed_components": 1,
+      "old_signed_vol": -2.21e-05,
+      "new_signed_vol": 3.96e-05
+    }
+  ],
+  "material_hygiene": {
+    "sheen_zeroed": 0,
+    "rough_clamped": 0,
+    "coat_rough_clamped": 0,
+    "cornea_verified": true,
+    "glass_blended": [
+      "Mat_Clara_VialGlass"
+    ]
+  },
+  "modifier_hygiene": {
+    "applied_weighted_normals": 127,
+    "applied_scales": 0
+  },
+  "binding": {
+    "rigid_bindings": 278,
+    "soft_transfers": 100,
+    "deform_bones": 53,
+    "hand_L_fingers_driven": "15/15",
+    "hand_R_fingers_driven": "15/15",
+    "crotch_firewall_verts_adjusted": 110,
+    "Boot_Hardware_L_islands": 22,
+    "Boot_Aglets_L_islands": 2,
+    "Boot_Hardware_R_islands": 22,
+    "Boot_Aglets_R_islands": 2,
+    "boot_sole_hinges": {
+      "Boot_Outsole_L": {
+        "toe_verts": 829,
+        "toe_y_ref": -0.11744
+      },
+      "Boot_Midsole_L": {
+        "toe_verts": 150,
+        "toe_y_ref": -0.11744
+      },
+      "Boot_Suede_ToeCap_L": {
+        "toe_verts": 1080,
+        "toe_y_ref": -0.11744
+      },
+      "Boot_Suede_HeelCounter_L": {
+        "toe_verts": 160,
+        "toe_y_ref": -0.11744
+      },
+      "Boot_Outsole_R": {
+        "toe_verts": 829,
+        "toe_y_ref": -0.11744
+      },
+      "Boot_Midsole_R": {
+        "toe_verts": 150,
+        "toe_y_ref": -0.11744
+      },
+      "Boot_Suede_ToeCap_R": {
+        "toe_verts": 1080,
+        "toe_y_ref": -0.11744
+      },
+      "Boot_Suede_HeelCounter_R": {
+        "toe_verts": 160,
+        "toe_y_ref": -0.11744
+      }
+    },
+    "unbound_meshes": 0,
+    "world_bad_lr": []
+  },
+  "unused_slots_removed": 0,
+  "final_material_count": 99,
+  "final_image_count": 142,
+  "collections": {
+    "CLARA_RIG_COL": 1,
+    "PART_01_HEAD_HAIR_NECK": 10,
+    "PART_02_SCRUBS_LABCOAT_ARMS": 29,
+    "PART_03_HANDS_GLOVES": 20,
+    "PART_04_RESPIRATOR_HARNESS": 75,
+    "PART_05_MED_BACKPACK": 104,
+    "PART_06_TACTICAL_PANTS": 64,
+    "PART_07_KNEEPADS_STRAPS": 46,
+    "PART_08_COMBAT_BOOTS": 30
+  }
+}

@@ -1,0 +1,695 @@
+{
+  "part": "02_turtleneck_sweater_sleeves",
+  "collection": "PART_TURTLENECK_SWEATER",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/02_turtleneck_sweater_sleeves/turtleneck_sweater_sleeves.blend",
+  "blender_version": "5.3.1",
+  "native_tiled_uv0": {
+    "rib_knit_tile_m": 0.18,
+    "rib_pitch_mm": 4.5,
+    "torso_wales_circumference": 224,
+    "sleeve_wales_circumference": 72,
+    "collar_wales_circumference": 120,
+    "cuff_wales_circumference": 56,
+    "elbow_patch_tile_m": 0.12,
+    "wear_color_attribute": "sweater_wear",
+    "wear_channels": {
+      "R": "dry_dust_wear",
+      "G": "fold_seam_ao",
+      "B": "fold_ridge_lift"
+    }
+  },
+  "wrist_cuff_end_x": 0.754,
+  "wrist_cuff_end_x_left": 0.754,
+  "wrist_cuff_end_x_right": -0.754,
+  "wrist_cuff_x_span_m": [
+    0.704,
+    0.754
+  ],
+  "wrist_cuff_inner_r": {
+    "x_ref_m": 0.748,
+    "center_yz_m": [
+      0.00471,
+      1.47717
+    ],
+    "inner_ry_m": 0.02587,
+    "inner_rz_m": 0.02686,
+    "inner_r_min_m": 0.0222,
+    "inner_r_avg_m": 0.02517,
+    "outer_ry_m": 0.03068,
+    "outer_rz_m": 0.02691,
+    "outer_r_avg_m": 0.02923
+  },
+  "waist_tuck_r": {
+    "z_span_m": [
+      0.942,
+      1.015
+    ],
+    "belt_center_z_m": 0.985,
+    "belt_z_outer_rx_m": 0.16635,
+    "belt_z_outer_ry_m": 0.11371,
+    "belt_z_front_y_m": -0.11848,
+    "belt_z_back_y_m": 0.10893,
+    "clearance_over_base_body_mm": {
+      "count": 371,
+      "pen_count": 0,
+      "min_mm": 3.8,
+      "p05_mm": 3.85,
+      "median_mm": 4.0,
+      "p95_mm": 4.82,
+      "max_mm": 5.43
+    },
+    "slices": [
+      {
+        "z_m": 0.945,
+        "front_neg_y_m": -0.1149,
+        "back_pos_y_m": 0.1096,
+        "left_pos_x_m": 0.17528,
+        "right_neg_x_m": -0.17528,
+        "half_width_x_m": 0.17528,
+        "half_depth_y_m": 0.11225,
+        "center_y_m": -0.00265
+      },
+      {
+        "z_m": 0.96,
+        "front_neg_y_m": -0.11673,
+        "back_pos_y_m": 0.1108,
+        "left_pos_x_m": 0.17255,
+        "right_neg_x_m": -0.17255,
+        "half_width_x_m": 0.17255,
+        "half_depth_y_m": 0.11377,
+        "center_y_m": -0.00297
+      },
+      {
+        "z_m": 0.975,
+        "front_neg_y_m": -0.1179,
+        "back_pos_y_m": 0.11129,
+        "left_pos_x_m": 0.17019,
+        "right_neg_x_m": -0.17029,
+        "half_width_x_m": 0.17019,
+        "half_depth_y_m": 0.1146,
+        "center_y_m": -0.00331
+      },
+      {
+        "z_m": 0.99,
+        "front_neg_y_m": -0.11848,
+        "back_pos_y_m": 0.10893,
+        "left_pos_x_m": 0.16635,
+        "right_neg_x_m": -0.16659,
+        "half_width_x_m": 0.16635,
+        "half_depth_y_m": 0.11371,
+        "center_y_m": -0.00478
+      },
+      {
+        "z_m": 1.005,
+        "front_neg_y_m": -0.11909,
+        "back_pos_y_m": 0.10606,
+        "left_pos_x_m": 0.16375,
+        "right_neg_x_m": -0.16377,
+        "half_width_x_m": 0.16375,
+        "half_depth_y_m": 0.11258,
+        "center_y_m": -0.00651
+      },
+      {
+        "z_m": 1.02,
+        "front_neg_y_m": -0.11935,
+        "back_pos_y_m": 0.1025,
+        "left_pos_x_m": 0.16301,
+        "right_neg_x_m": -0.16301,
+        "half_width_x_m": 0.16301,
+        "half_depth_y_m": 0.11092,
+        "center_y_m": -0.00843
+      }
+    ]
+  },
+  "shoulder_outer_top_z": 1.53016,
+  "shoulder_outer_top_profile": [
+    {
+      "x_m": 0.09,
+      "top_z_m": 1.53862,
+      "crest_y_m": 0.03
+    },
+    {
+      "x_m": 0.11,
+      "top_z_m": 1.52671,
+      "crest_y_m": 0.045
+    },
+    {
+      "x_m": 0.13,
+      "top_z_m": 1.52146,
+      "crest_y_m": 0.03
+    },
+    {
+      "x_m": 0.15,
+      "top_z_m": 1.52097,
+      "crest_y_m": 0.015
+    },
+    {
+      "x_m": 0.17,
+      "top_z_m": 1.52278,
+      "crest_y_m": 0.0
+    },
+    {
+      "x_m": 0.19,
+      "top_z_m": 1.5257,
+      "crest_y_m": 0.0
+    },
+    {
+      "x_m": 0.21,
+      "top_z_m": 1.52782,
+      "crest_y_m": 0.0
+    },
+    {
+      "x_m": 0.23,
+      "top_z_m": 1.53016,
+      "crest_y_m": 0.0
+    },
+    {
+      "x_m": 0.25,
+      "top_z_m": 1.52974,
+      "crest_y_m": 0.0
+    },
+    {
+      "x_m": 0.27,
+      "top_z_m": 1.52736,
+      "crest_y_m": 0.015
+    }
+  ],
+  "torso_outer_slices": [
+    {
+      "z_m": 1.05,
+      "front_neg_y_m": -0.12062,
+      "back_pos_y_m": 0.09414,
+      "left_pos_x_m": 0.15701
+    },
+    {
+      "z_m": 1.1,
+      "front_neg_y_m": -0.11804,
+      "back_pos_y_m": 0.08255,
+      "left_pos_x_m": 0.15133
+    },
+    {
+      "z_m": 1.15,
+      "front_neg_y_m": -0.12307,
+      "back_pos_y_m": 0.08432,
+      "left_pos_x_m": 0.14835
+    },
+    {
+      "z_m": 1.2,
+      "front_neg_y_m": -0.12351,
+      "back_pos_y_m": 0.09088,
+      "left_pos_x_m": 0.15412
+    },
+    {
+      "z_m": 1.25,
+      "front_neg_y_m": -0.12964,
+      "back_pos_y_m": 0.0993,
+      "left_pos_x_m": 0.16021
+    },
+    {
+      "z_m": 1.3,
+      "front_neg_y_m": -0.12817,
+      "back_pos_y_m": 0.10127,
+      "left_pos_x_m": 0.17212
+    },
+    {
+      "z_m": 1.35,
+      "front_neg_y_m": -0.12071,
+      "back_pos_y_m": 0.10355,
+      "left_pos_x_m": 0.20478
+    },
+    {
+      "z_m": 1.4,
+      "front_neg_y_m": -0.10683,
+      "back_pos_y_m": 0.0994,
+      "left_pos_x_m": 0.24582
+    },
+    {
+      "z_m": 1.45,
+      "front_neg_y_m": -0.08294,
+      "back_pos_y_m": 0.0891
+    },
+    {
+      "z_m": 1.5,
+      "front_neg_y_m": -0.06361,
+      "back_pos_y_m": 0.07482
+    }
+  ],
+  "collar_datums_m": {
+    "z_min_m": 1.51627,
+    "z_max_m": 1.59631,
+    "front_top_z_m": 1.56709,
+    "back_top_z_m": 1.59631,
+    "outer_half_x_m": 0.09569,
+    "front_min_y_m": -0.08349,
+    "back_max_y_m": 0.06563
+  },
+  "elbow_patch_datums_m": {
+    "x_span_left": [
+      0.434,
+      0.546
+    ],
+    "x_span_right": [
+      -0.546,
+      -0.434
+    ],
+    "arc_width_m": 0.072,
+    "theta_center_rad": 3.0516,
+    "surface_side": "posterior_+Y_olecranon"
+  },
+  "left_forearm_sleeve_profile": [
+    {
+      "x_m": 0.44,
+      "center_yz_m": [
+        -0.0068,
+        1.47183
+      ],
+      "front_neg_y_r_m": 0.05227,
+      "dorsal_ant_r_m": 0.0557,
+      "top_pos_z_r_m": 0.04681,
+      "dorsal_post_r_m": 0.04922,
+      "back_pos_y_r_m": 0.05621,
+      "bot_neg_z_r_m": 0.04484,
+      "avg_r_m": 0.05084,
+      "max_r_m": 0.05621
+    },
+    {
+      "x_m": 0.47,
+      "center_yz_m": [
+        -0.00915,
+        1.47272
+      ],
+      "front_neg_y_r_m": 0.05209,
+      "dorsal_ant_r_m": 0.05807,
+      "top_pos_z_r_m": 0.04963,
+      "dorsal_post_r_m": 0.04807,
+      "back_pos_y_r_m": 0.0524,
+      "bot_neg_z_r_m": 0.04825,
+      "avg_r_m": 0.05142,
+      "max_r_m": 0.05807
+    },
+    {
+      "x_m": 0.49,
+      "center_yz_m": [
+        -0.00766,
+        1.47368
+      ],
+      "front_neg_y_r_m": 0.0506,
+      "dorsal_ant_r_m": 0.05696,
+      "top_pos_z_r_m": 0.04816,
+      "dorsal_post_r_m": 0.04634,
+      "back_pos_y_r_m": 0.05034,
+      "bot_neg_z_r_m": 0.04959,
+      "avg_r_m": 0.05033,
+      "max_r_m": 0.05696
+    },
+    {
+      "x_m": 0.52,
+      "center_yz_m": [
+        -0.00299,
+        1.47489
+      ],
+      "front_neg_y_r_m": 0.04811,
+      "dorsal_ant_r_m": 0.05386,
+      "top_pos_z_r_m": 0.04815,
+      "dorsal_post_r_m": 0.04607,
+      "back_pos_y_r_m": 0.04916,
+      "bot_neg_z_r_m": 0.052,
+      "avg_r_m": 0.04956,
+      "max_r_m": 0.05386
+    },
+    {
+      "x_m": 0.55,
+      "center_yz_m": [
+        -0.0002,
+        1.47535
+      ],
+      "front_neg_y_r_m": 0.04679,
+      "dorsal_ant_r_m": 0.0516,
+      "top_pos_z_r_m": 0.04901,
+      "dorsal_post_r_m": 0.04709,
+      "back_pos_y_r_m": 0.04683,
+      "bot_neg_z_r_m": 0.05185,
+      "avg_r_m": 0.04886,
+      "max_r_m": 0.05185
+    },
+    {
+      "x_m": 0.58,
+      "center_yz_m": [
+        0.00159,
+        1.47542
+      ],
+      "front_neg_y_r_m": 0.04686,
+      "dorsal_ant_r_m": 0.0504,
+      "top_pos_z_r_m": 0.04904,
+      "dorsal_post_r_m": 0.04807,
+      "back_pos_y_r_m": 0.04701,
+      "bot_neg_z_r_m": 0.05127,
+      "avg_r_m": 0.04877,
+      "max_r_m": 0.05127
+    },
+    {
+      "x_m": 0.61,
+      "center_yz_m": [
+        0.00341,
+        1.47591
+      ],
+      "front_neg_y_r_m": 0.04418,
+      "dorsal_ant_r_m": 0.04654,
+      "top_pos_z_r_m": 0.0459,
+      "dorsal_post_r_m": 0.04494,
+      "back_pos_y_r_m": 0.04389,
+      "bot_neg_z_r_m": 0.04911,
+      "avg_r_m": 0.04576,
+      "max_r_m": 0.04911
+    },
+    {
+      "x_m": 0.64,
+      "center_yz_m": [
+        0.00445,
+        1.4768
+      ],
+      "front_neg_y_r_m": 0.04095,
+      "dorsal_ant_r_m": 0.04205,
+      "top_pos_z_r_m": 0.04197,
+      "dorsal_post_r_m": 0.04195,
+      "back_pos_y_r_m": 0.04096,
+      "bot_neg_z_r_m": 0.04451,
+      "avg_r_m": 0.04207,
+      "max_r_m": 0.04451
+    },
+    {
+      "x_m": 0.67,
+      "center_yz_m": [
+        0.00442,
+        1.47753
+      ],
+      "front_neg_y_r_m": 0.03776,
+      "dorsal_ant_r_m": 0.03783,
+      "top_pos_z_r_m": 0.03929,
+      "dorsal_post_r_m": 0.03972,
+      "back_pos_y_r_m": 0.03817,
+      "bot_neg_z_r_m": 0.03876,
+      "avg_r_m": 0.03859,
+      "max_r_m": 0.03972
+    },
+    {
+      "x_m": 0.7,
+      "center_yz_m": [
+        0.00428,
+        1.47771
+      ],
+      "front_neg_y_r_m": 0.03371,
+      "dorsal_ant_r_m": 0.03294,
+      "top_pos_z_r_m": 0.03305,
+      "dorsal_post_r_m": 0.0356,
+      "back_pos_y_r_m": 0.0337,
+      "bot_neg_z_r_m": 0.03241,
+      "avg_r_m": 0.03357,
+      "max_r_m": 0.0356
+    },
+    {
+      "x_m": 0.71,
+      "center_yz_m": [
+        0.00419,
+        1.47766
+      ],
+      "front_neg_y_r_m": 0.03471,
+      "dorsal_ant_r_m": 0.03289,
+      "top_pos_z_r_m": 0.03248,
+      "dorsal_post_r_m": 0.03582,
+      "back_pos_y_r_m": 0.03467,
+      "bot_neg_z_r_m": 0.03261,
+      "avg_r_m": 0.03386,
+      "max_r_m": 0.03582
+    },
+    {
+      "x_m": 0.725,
+      "center_yz_m": [
+        0.00417,
+        1.47752
+      ],
+      "front_neg_y_r_m": 0.03286,
+      "dorsal_ant_r_m": 0.02989,
+      "top_pos_z_r_m": 0.02956,
+      "dorsal_post_r_m": 0.03354,
+      "back_pos_y_r_m": 0.03293,
+      "bot_neg_z_r_m": 0.02949,
+      "avg_r_m": 0.03138,
+      "max_r_m": 0.03354
+    },
+    {
+      "x_m": 0.74,
+      "center_yz_m": [
+        0.00444,
+        1.47733
+      ],
+      "front_neg_y_r_m": 0.03102,
+      "dorsal_ant_r_m": 0.02776,
+      "top_pos_z_r_m": 0.02692,
+      "dorsal_post_r_m": 0.03142,
+      "back_pos_y_r_m": 0.03123,
+      "bot_neg_z_r_m": 0.02686,
+      "avg_r_m": 0.0292,
+      "max_r_m": 0.03142
+    },
+    {
+      "x_m": 0.752,
+      "center_yz_m": [
+        0.00484,
+        1.47708
+      ],
+      "front_neg_y_r_m": 0.02924,
+      "dorsal_ant_r_m": 0.0264,
+      "top_pos_z_r_m": 0.02448,
+      "dorsal_post_r_m": 0.02859,
+      "back_pos_y_r_m": 0.02977,
+      "bot_neg_z_r_m": 0.02434,
+      "avg_r_m": 0.02714,
+      "max_r_m": 0.02977
+    }
+  ],
+  "clearances_vs_base_body_mm": {
+    "total_all_verts_penetration_count": 0,
+    "waist_tuck_z945_1015": {
+      "count": 371,
+      "pen_count": 0,
+      "min_mm": 3.8,
+      "p05_mm": 3.85,
+      "median_mm": 4.0,
+      "p95_mm": 4.82,
+      "max_mm": 5.43
+    },
+    "torso_mid_z1020_1480": {
+      "count": 4802,
+      "pen_count": 0,
+      "min_mm": 4.6,
+      "p05_mm": 4.79,
+      "median_mm": 5.98,
+      "p95_mm": 8.16,
+      "max_mm": 11.57
+    },
+    "shoulders_top_z1480_1545": {
+      "count": 694,
+      "pen_count": 0,
+      "min_mm": 4.61,
+      "p05_mm": 4.73,
+      "median_mm": 5.15,
+      "p95_mm": 7.4,
+      "max_mm": 10.09
+    },
+    "sleeves_x240_705": {
+      "count": 3074,
+      "pen_count": 0,
+      "min_mm": 3.8,
+      "p05_mm": 5.08,
+      "median_mm": 6.55,
+      "p95_mm": 9.89,
+      "max_mm": 11.41
+    },
+    "collar_all_vs_neck_chin": {
+      "count": 1296,
+      "pen_count": 0,
+      "min_mm": 2.2,
+      "p05_mm": 2.31,
+      "median_mm": 5.29,
+      "p95_mm": 8.14,
+      "max_mm": 9.14
+    },
+    "collar_front_top_vs_chin": {
+      "count": 253,
+      "pen_count": 0,
+      "min_mm": 2.2,
+      "p05_mm": 2.25,
+      "median_mm": 5.04,
+      "p95_mm": 8.48,
+      "max_mm": 8.66
+    },
+    "wrist_cuff_L": {
+      "count": 896,
+      "pen_count": 0,
+      "min_mm": 1.82,
+      "p05_mm": 2.08,
+      "median_mm": 4.05,
+      "p95_mm": 5.63,
+      "max_mm": 6.05
+    },
+    "wrist_cuff_R": {
+      "count": 896,
+      "pen_count": 0,
+      "min_mm": 2.0,
+      "p05_mm": 2.08,
+      "median_mm": 4.06,
+      "p95_mm": 5.63,
+      "max_mm": 6.05
+    },
+    "elbow_patch_L": {
+      "count": 578,
+      "pen_count": 0,
+      "min_mm": 5.38,
+      "p05_mm": 5.6,
+      "median_mm": 7.13,
+      "p95_mm": 9.59,
+      "max_mm": 10.56
+    },
+    "elbow_patch_R": {
+      "count": 578,
+      "pen_count": 0,
+      "min_mm": 5.38,
+      "p05_mm": 5.62,
+      "median_mm": 7.13,
+      "p95_mm": 9.59,
+      "max_mm": 10.56
+    }
+  },
+  "symmetry_audit": {
+    "x_min_m": -0.754,
+    "x_max_m": 0.754,
+    "x_mid_m": 0.0,
+    "y_min_m": -0.13767,
+    "y_max_m": 0.12821,
+    "z_min_m": 0.94087,
+    "z_max_m": 1.59631
+  },
+  "materials_audit": [
+    {
+      "name": "Mat_Leo_Sweater_ElbowPatch",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    {
+      "name": "Mat_Leo_Sweater_RibKnit",
+      "sheen_weight": 0.0,
+      "roughness_default": 0.5,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    }
+  ],
+  "totals": {
+    "objects": 6,
+    "verts": 23936,
+    "polys": 23936,
+    "all_verts_penetration_count": 0
+  },
+  "mesh_stats": {
+    "Sweater_Body_Sleeves": {
+      "verts": 19692,
+      "polys": 19696,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Sweater_RibKnit"
+      ],
+      "all_verts_penetration_count": 0,
+      "all_verts_min_clearance_mm": 1.8,
+      "exterior_min_clearance_mm": 3.8,
+      "exterior_median_clearance_mm": 5.94,
+      "exterior_max_clearance_mm": 11.57
+    },
+    "Sweater_Turtleneck_Collar": {
+      "verts": 1296,
+      "polys": 1296,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Sweater_RibKnit"
+      ],
+      "all_verts_penetration_count": 0,
+      "all_verts_min_clearance_mm": 2.2,
+      "exterior_min_clearance_mm": 2.2,
+      "exterior_median_clearance_mm": 5.29,
+      "exterior_max_clearance_mm": 9.14
+    },
+    "Sweater_WristCuff_L": {
+      "verts": 896,
+      "polys": 896,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Sweater_RibKnit"
+      ],
+      "all_verts_penetration_count": 0,
+      "all_verts_min_clearance_mm": 1.82,
+      "exterior_min_clearance_mm": 1.82,
+      "exterior_median_clearance_mm": 4.05,
+      "exterior_max_clearance_mm": 6.05
+    },
+    "Sweater_WristCuff_R": {
+      "verts": 896,
+      "polys": 896,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Sweater_RibKnit"
+      ],
+      "all_verts_penetration_count": 0,
+      "all_verts_min_clearance_mm": 2.0,
+      "exterior_min_clearance_mm": 2.0,
+      "exterior_median_clearance_mm": 4.06,
+      "exterior_max_clearance_mm": 6.05
+    },
+    "Sweater_ElbowPatch_L": {
+      "verts": 578,
+      "polys": 576,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Sweater_ElbowPatch"
+      ],
+      "all_verts_penetration_count": 0,
+      "all_verts_min_clearance_mm": 5.38,
+      "exterior_min_clearance_mm": 5.38,
+      "exterior_median_clearance_mm": 7.13,
+      "exterior_max_clearance_mm": 10.56
+    },
+    "Sweater_ElbowPatch_R": {
+      "verts": 578,
+      "polys": 576,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4,
+      "materials": [
+        "Mat_Leo_Sweater_ElbowPatch"
+      ],
+      "all_verts_penetration_count": 0,
+      "all_verts_min_clearance_mm": 5.38,
+      "exterior_min_clearance_mm": 5.38,
+      "exterior_median_clearance_mm": 7.13,
+      "exterior_max_clearance_mm": 10.56
+    }
+  }
+}

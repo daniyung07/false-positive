@@ -1,0 +1,441 @@
+{
+  "part": "02_scrubs_labcoat_arms",
+  "collection": "PART_SCRUBS_LABCOAT_ARMS",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/02_scrubs_labcoat_arms/scrubs_labcoat_arms.blend",
+  "blender_version": "5.3.1",
+  "asymmetry_verified_rule_98": {
+    "right_neg_x": {
+      "armband_reyes": "Armband_REYES_R",
+      "armband_x_span_m": [
+        -0.338,
+        -0.272
+      ],
+      "forearm_tattoos": true,
+      "pocket_pen": "LabCoat_Pen_Barrel_R",
+      "wristwatch": null
+    },
+    "left_pos_x": {
+      "armband_reyes": null,
+      "forearm_tattoos": false,
+      "pocket_pen": null,
+      "wristwatch": "Watch_Case_L",
+      "watch_x_span_m": [
+        0.6385,
+        0.6595
+      ]
+    }
+  },
+  "coat_z_span_m": [
+    0.565,
+    1.44
+  ],
+  "coat_rear_vent_z_m": [
+    0.565,
+    0.885
+  ],
+  "coat_front_gap_half_x_m": {
+    "hem_0.56": 0.108,
+    "waist_1.02": 0.077,
+    "chest_1.24": 0.079
+  },
+  "coat_profile_slices_m": {
+    "z_0.58": {
+      "x_min_m": -0.26,
+      "x_max_m": 0.2578,
+      "y_front_m": -0.1105,
+      "y_back_m": 0.1638
+    },
+    "z_0.65": {
+      "x_min_m": -0.2482,
+      "x_max_m": 0.2444,
+      "y_front_m": -0.1185,
+      "y_back_m": 0.1607
+    },
+    "z_0.72": {
+      "x_min_m": -0.239,
+      "x_max_m": 0.2343,
+      "y_front_m": -0.121,
+      "y_back_m": 0.1592
+    },
+    "z_0.80": {
+      "x_min_m": -0.2218,
+      "x_max_m": 0.2169,
+      "y_front_m": -0.1198,
+      "y_back_m": 0.1568
+    },
+    "z_0.88": {
+      "x_min_m": -0.207,
+      "x_max_m": 0.2036,
+      "y_front_m": -0.1154,
+      "y_back_m": 0.1559
+    },
+    "z_0.96": {
+      "x_min_m": -0.1927,
+      "x_max_m": 0.192,
+      "y_front_m": -0.1256,
+      "y_back_m": 0.1259
+    },
+    "z_1.04": {
+      "x_min_m": -0.1706,
+      "x_max_m": 0.1711,
+      "y_front_m": -0.1243,
+      "y_back_m": 0.0891
+    },
+    "z_1.12": {
+      "x_min_m": -0.1549,
+      "x_max_m": 0.1552,
+      "y_front_m": -0.1307,
+      "y_back_m": 0.0816
+    },
+    "z_1.20": {
+      "x_min_m": -0.1567,
+      "x_max_m": 0.1564,
+      "y_front_m": -0.1352,
+      "y_back_m": 0.0943
+    },
+    "z_1.28": {
+      "x_min_m": -0.2055,
+      "x_max_m": 0.199,
+      "y_front_m": -0.1295,
+      "y_back_m": 0.1098
+    },
+    "z_1.36": {
+      "x_min_m": -0.1917,
+      "x_max_m": 0.1926,
+      "y_front_m": -0.0821,
+      "y_back_m": 0.1117
+    },
+    "z_1.41": {
+      "x_min_m": -0.1631,
+      "x_max_m": 0.1629,
+      "y_front_m": -0.0419,
+      "y_back_m": 0.0999
+    }
+  },
+  "arms": {
+    "L": {
+      "sleeve_x_span_m": [
+        0.105,
+        0.494
+      ],
+      "cuff_x_span_m": [
+        0.484,
+        0.526
+      ],
+      "cuff_outer_radius_mid_m": 0.0448
+    },
+    "R": {
+      "sleeve_x_span_m": [
+        -0.105,
+        -0.494
+      ],
+      "cuff_x_span_m": [
+        -0.484,
+        -0.526
+      ],
+      "cuff_outer_radius_mid_m": 0.0448,
+      "armband_reyes_x_span_m": [
+        -0.338,
+        -0.272
+      ],
+      "armband_width_cm": 6.6
+    }
+  },
+  "forearms": {
+    "L": {
+      "forearm_x_span_m": [
+        0.504,
+        0.695
+      ],
+      "exposed_skin_x_span_m": [
+        0.526,
+        0.685
+      ],
+      "has_tattoos": false,
+      "wrist_center_m": [
+        0.649,
+        0.014,
+        1.3808
+      ],
+      "wrist_radius_avg_m": 0.0283,
+      "watch_x_span_m": [
+        0.6385,
+        0.6595
+      ]
+    },
+    "R": {
+      "forearm_x_span_m": [
+        -0.504,
+        -0.695
+      ],
+      "exposed_skin_x_span_m": [
+        -0.526,
+        -0.685
+      ],
+      "has_tattoos": true,
+      "wrist_center_m": [
+        -0.649,
+        0.014,
+        1.3808
+      ],
+      "wrist_radius_avg_m": 0.0283
+    }
+  },
+  "clearances": {
+    "scrubs_vs_body": {
+      "label": "Scrubs_Torso vs BaseBody torso",
+      "sampled": 2176,
+      "min_mm": 2.88,
+      "p05_mm": 2.99,
+      "median_mm": 5.19,
+      "max_mm": 12.23,
+      "neg_count": 0
+    },
+    "coat_vs_scrubs": {
+      "label": "LabCoat_Body vs Scrubs_Torso",
+      "sampled": 2250,
+      "min_mm": -7.37,
+      "p05_mm": 4.77,
+      "median_mm": 17.74,
+      "max_mm": 304.17,
+      "neg_count": 24
+    },
+    "coat_vs_body": {
+      "label": "LabCoat_Body vs full BaseBody",
+      "sampled": 2250,
+      "min_mm": 8.67,
+      "p05_mm": 9.71,
+      "median_mm": 23.37,
+      "max_mm": 128.42,
+      "neg_count": 0
+    },
+    "arm_l_cuff_vs_body": {
+      "label": "LabCoat_Cuff_L vs BaseBody",
+      "sampled": 1600,
+      "min_mm": 1.64,
+      "p05_mm": 1.81,
+      "median_mm": 7.46,
+      "max_mm": 11.95,
+      "neg_count": 0
+    },
+    "arm_r_cuff_vs_body": {
+      "label": "LabCoat_Cuff_R vs BaseBody",
+      "sampled": 1600,
+      "min_mm": 1.6,
+      "p05_mm": 1.81,
+      "median_mm": 7.46,
+      "max_mm": 11.77,
+      "neg_count": 0
+    }
+  },
+  "totals": {
+    "objects": 29,
+    "verts": 31768,
+    "polys": 32152
+  },
+  "mesh_stats": {
+    "Scrubs_Torso": {
+      "verts": 4352,
+      "polys": 4352,
+      "materials": [
+        "Mat_Clara_Scrubs_Teal"
+      ]
+    },
+    "Scrubs_Collar_Trim": {
+      "verts": 520,
+      "polys": 514,
+      "materials": [
+        "Mat_Clara_Scrubs_Teal"
+      ]
+    },
+    "LabCoat_Body": {
+      "verts": 6748,
+      "polys": 6746,
+      "materials": [
+        "Mat_Clara_LabCoat_Body"
+      ]
+    },
+    "LabCoat_Lapel_R": {
+      "verts": 420,
+      "polys": 418,
+      "materials": [
+        "Mat_Clara_LabCoat_Pocket"
+      ]
+    },
+    "LabCoat_Lapel_L": {
+      "verts": 420,
+      "polys": 418,
+      "materials": [
+        "Mat_Clara_LabCoat_Pocket"
+      ]
+    },
+    "LabCoat_Pocket_R": {
+      "verts": 448,
+      "polys": 446,
+      "materials": [
+        "Mat_Clara_LabCoat_Pocket"
+      ]
+    },
+    "LabCoat_PocketStitch_R": {
+      "verts": 180,
+      "polys": 120,
+      "materials": [
+        "Mat_Clara_LabCoat_Cuff"
+      ]
+    },
+    "LabCoat_Pen_Barrel_R": {
+      "verts": 24,
+      "polys": 14,
+      "materials": [
+        "Mat_Clara_Pen_Black"
+      ]
+    },
+    "LabCoat_Pen_Clicker_R": {
+      "verts": 24,
+      "polys": 14,
+      "materials": [
+        "Mat_Clara_Pen_Silver"
+      ]
+    },
+    "LabCoat_Pen_Clip_R": {
+      "verts": 32,
+      "polys": 26,
+      "materials": [
+        "Mat_Clara_Pen_Silver"
+      ]
+    },
+    "LabCoat_Pocket_L": {
+      "verts": 448,
+      "polys": 446,
+      "materials": [
+        "Mat_Clara_LabCoat_Pocket"
+      ]
+    },
+    "LabCoat_PocketStitch_L": {
+      "verts": 180,
+      "polys": 120,
+      "materials": [
+        "Mat_Clara_LabCoat_Cuff"
+      ]
+    },
+    "LabCoat_Button_945": {
+      "verts": 160,
+      "polys": 188,
+      "materials": [
+        "Mat_Clara_Button_Matte"
+      ]
+    },
+    "LabCoat_Button_840": {
+      "verts": 160,
+      "polys": 188,
+      "materials": [
+        "Mat_Clara_Button_Matte"
+      ]
+    },
+    "LabCoat_Button_735": {
+      "verts": 160,
+      "polys": 188,
+      "materials": [
+        "Mat_Clara_Button_Matte"
+      ]
+    },
+    "LabCoat_Button_635": {
+      "verts": 160,
+      "polys": 188,
+      "materials": [
+        "Mat_Clara_Button_Matte"
+      ]
+    },
+    "LabCoat_Sleeve_L": {
+      "verts": 4226,
+      "polys": 4288,
+      "materials": [
+        "Mat_Clara_LabCoat_Sleeve"
+      ]
+    },
+    "LabCoat_Cuff_L": {
+      "verts": 1600,
+      "polys": 1600,
+      "materials": [
+        "Mat_Clara_LabCoat_Cuff"
+      ]
+    },
+    "LabCoat_Sleeve_R": {
+      "verts": 4226,
+      "polys": 4288,
+      "materials": [
+        "Mat_Clara_LabCoat_Sleeve"
+      ]
+    },
+    "LabCoat_Cuff_R": {
+      "verts": 1600,
+      "polys": 1600,
+      "materials": [
+        "Mat_Clara_LabCoat_Cuff"
+      ]
+    },
+    "Armband_REYES_R": {
+      "verts": 768,
+      "polys": 768,
+      "materials": [
+        "Mat_Clara_Armband_REYES"
+      ]
+    },
+    "Forearm_Bare_L": {
+      "verts": 1634,
+      "polys": 1680,
+      "materials": [
+        "Mat_Clara_Forearm_Skin_L"
+      ]
+    },
+    "Watch_Strap_L": {
+      "verts": 560,
+      "polys": 560,
+      "materials": [
+        "Mat_Clara_Watch_Black"
+      ]
+    },
+    "Watch_Case_L": {
+      "verts": 736,
+      "polys": 864,
+      "materials": [
+        "Mat_Clara_Watch_Black"
+      ]
+    },
+    "Watch_Dial_L": {
+      "verts": 66,
+      "polys": 96,
+      "materials": [
+        "Mat_Clara_Watch_Dial"
+      ]
+    },
+    "Watch_Hardware_L": {
+      "verts": 120,
+      "polys": 156,
+      "materials": [
+        "Mat_Clara_Watch_Metal"
+      ]
+    },
+    "Watch_Buckle_L": {
+      "verts": 96,
+      "polys": 90,
+      "materials": [
+        "Mat_Clara_Watch_Metal"
+      ]
+    },
+    "Watch_Glass_L": {
+      "verts": 66,
+      "polys": 96,
+      "materials": [
+        "Mat_Clara_Watch_Glass"
+      ]
+    },
+    "Forearm_Bare_R": {
+      "verts": 1634,
+      "polys": 1680,
+      "materials": [
+        "Mat_Clara_Forearm_Tattoo_R"
+      ]
+    }
+  }
+}

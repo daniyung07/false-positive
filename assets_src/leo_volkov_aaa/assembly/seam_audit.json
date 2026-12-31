@@ -1,0 +1,267 @@
+{
+  "head_collar_inward_pull_verts": 286,
+  "pants_heel_pull_loop_adjusted_verts": 185,
+  "bvh_overlaps": {
+    "01_head_vs_02_sweater": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "02_sweater_vs_03_bare_hands": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "04_harness_quiver_armguard_vs_02_sweater": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "04_harness_quiver_armguard_vs_01_head": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "04_harness_quiver_armguard_vs_03_bare_hands": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "04_harness_quiver_armguard_vs_05_pants_belt": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "05_pants_belt_vs_02_sweater": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "05_pants_belt_vs_06_boots": {
+      "overlap_pairs": 0,
+      "details": {}
+    }
+  },
+  "total_bvh_overlap_pairs": 0,
+  "clearance_5x5": {
+    "04_harness_sling_vs_02_sweater": {
+      "vert_count": 13620,
+      "vert_min_mm": 2.0,
+      "vert_p05_mm": 4.01,
+      "vert_median_mm": 13.65,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 309054,
+      "face_5x5_min_mm": 1.68,
+      "face_5x5_pen_count": 0
+    },
+    "04_quiver_vs_02_sweater": {
+      "vert_count": 5872,
+      "vert_min_mm": 2.61,
+      "vert_p05_mm": 28.4,
+      "vert_median_mm": 79.8,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 132464,
+      "face_5x5_min_mm": 2.61,
+      "face_5x5_pen_count": 0
+    },
+    "04_arrows_vs_01_head": {
+      "vert_count": 3360,
+      "vert_min_mm": 165.29,
+      "vert_p05_mm": 180.76,
+      "vert_median_mm": 235.34,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 65716,
+      "face_5x5_min_mm": 164.08,
+      "face_5x5_pen_count": 0
+    },
+    "04_arrows_vs_02_sweater": {
+      "vert_count": 3360,
+      "vert_min_mm": 53.57,
+      "vert_p05_mm": 95.6,
+      "vert_median_mm": 155.6,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 65716,
+      "face_5x5_min_mm": 52.68,
+      "face_5x5_pen_count": 0
+    },
+    "04_armguard_left_vs_02_sweater": {
+      "vert_count": 3558,
+      "vert_min_mm": 1.96,
+      "vert_p05_mm": 3.18,
+      "vert_median_mm": 7.06,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 85400,
+      "face_5x5_min_mm": 1.56,
+      "face_5x5_pen_count": 0
+    },
+    "04_armguard_left_vs_03_hand_L": {
+      "vert_count": 3558,
+      "vert_min_mm": 11.93,
+      "vert_p05_mm": 18.75,
+      "vert_median_mm": 78.94,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 85400,
+      "face_5x5_min_mm": 11.89,
+      "face_5x5_pen_count": 0
+    },
+    "05_waist_belt_vs_02_sweater": {
+      "vert_count": 6740,
+      "vert_min_mm": 2.57,
+      "vert_p05_mm": 4.24,
+      "vert_median_mm": 7.55,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 122280,
+      "face_5x5_min_mm": 2.51,
+      "face_5x5_pen_count": 0
+    },
+    "05_pants_cuff_blousing_vs_06_boots": {
+      "vert_count": 2100,
+      "vert_min_mm": 2.92,
+      "vert_p05_mm": 5.27,
+      "vert_median_mm": 8.65,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 54350,
+      "face_5x5_min_mm": 2.92,
+      "face_5x5_pen_count": 0
+    },
+    "02_collar_vs_01_head": {
+      "vert_count": 1296,
+      "vert_min_mm": 2.25,
+      "vert_p05_mm": 2.79,
+      "vert_median_mm": 11.94,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 32400,
+      "face_5x5_min_mm": 2.11,
+      "face_5x5_pen_count": 0
+    },
+    "02_wrist_cuffs_vs_03_bare_hands": {
+      "vert_count": 1792,
+      "vert_min_mm": 2.06,
+      "vert_p05_mm": 2.28,
+      "vert_median_mm": 5.06,
+      "vert_pen_count": 0,
+      "face_5x5_samples": 44800,
+      "face_5x5_min_mm": 1.98,
+      "face_5x5_pen_count": 0
+    }
+  },
+  "shoulder_strap_max_z_per_obj_m": {
+    "Harness_ShoulderPad_L": 1.53701,
+    "Harness_ShoulderPad_R": 1.537,
+    "Harness_MOLLE_Webbing": 1.53961,
+    "Sling_Diagonal_Chest": 1.53683
+  },
+  "shoulder_strap_max_z_m": 1.53961,
+  "asymmetry_check": true,
+  "asymmetry_details": {
+    "sling_right_to_left": true,
+    "sling_top_mean_x": -0.1325,
+    "sling_bot_mean_x": 0.1483,
+    "quiver_upper_right_to_lower_left": true,
+    "quiver_top_mean_x": -0.1008,
+    "quiver_bot_mean_x": 0.1095,
+    "arrows_upper_right_back": true,
+    "arrow_count": 7,
+    "armguard_left_only": true,
+    "right_arm_bracer_verts": 0,
+    "bare_bow_free_hands": true,
+    "bilateral_cargo_pockets": true,
+    "integrated_sewn_knees": true,
+    "boots_dead_flat": true,
+    "boot_l_min_z_m": 0.0,
+    "boot_r_min_z_m": 0.0
+  },
+  "global_metrics": {
+    "min_z_m": 0.0,
+    "max_z_m": 1.8308,
+    "bare_crown_z_m": 1.82,
+    "buzz_crown_z_m": 1.8308,
+    "total_visible_meshes": 128,
+    "total_verts": 175128,
+    "total_polys": 165742
+  },
+  "material_collision_suffixes": [],
+  "inverted_normals_fixed": [
+    {
+      "object": "Leo_Teeth",
+      "reversed_components": 1,
+      "old_signed_vol": -2.73e-05,
+      "new_signed_vol": 4.89e-05
+    }
+  ],
+  "material_hygiene": {
+    "sheen_zeroed": 0,
+    "rough_clamped": 0,
+    "coat_rough_clamped": 0,
+    "cornea_verified": true,
+    "sunglasses_lens_verified": true,
+    "blended_mats": [
+      "Mat_Leo_BuzzHairCap",
+      "Mat_Leo_BuzzTufts",
+      "Mat_Leo_Eyebrows",
+      "Mat_Leo_EyeCornea",
+      "Mat_Leo_Eyelashes",
+      "Mat_Leo_SunglassesLens"
+    ]
+  },
+  "modifier_hygiene": {
+    "applied_weighted_normals": 0,
+    "applied_scales": 0
+  },
+  "binding": {
+    "rigid_bindings": 44,
+    "soft_transfers": 80,
+    "preserved_bindings": 4,
+    "deform_bones": 53,
+    "hand_L_fingers_driven": "15/15",
+    "hand_R_fingers_driven": "15/15",
+    "hands_th_bad": 0,
+    "crotch_firewall_verts_adjusted": 765,
+    "Boot_Hardware_L_islands": 26,
+    "Boot_Aglets_L_islands": 2,
+    "Boot_Hardware_R_islands": 26,
+    "Boot_Aglets_R_islands": 2,
+    "boot_sole_hinges": {
+      "Boot_Outsole_L": {
+        "toe_verts": 834,
+        "toe_y_ref": -0.12854
+      },
+      "Boot_Midsole_L": {
+        "toe_verts": 140,
+        "toe_y_ref": -0.12854
+      },
+      "Boot_ToeCap_L": {
+        "toe_verts": 1440,
+        "toe_y_ref": -0.12854
+      },
+      "Boot_HeelCounter_L": {
+        "toe_verts": 0,
+        "toe_y_ref": -0.12854
+      },
+      "Boot_Outsole_R": {
+        "toe_verts": 834,
+        "toe_y_ref": -0.12854
+      },
+      "Boot_Midsole_R": {
+        "toe_verts": 140,
+        "toe_y_ref": -0.12854
+      },
+      "Boot_ToeCap_R": {
+        "toe_verts": 1440,
+        "toe_y_ref": -0.12854
+      },
+      "Boot_HeelCounter_R": {
+        "toe_verts": 0,
+        "toe_y_ref": -0.12854
+      }
+    },
+    "unbound_meshes": 0,
+    "world_bad_lr": []
+  },
+  "world_bad_lr": [],
+  "unused_slots_removed": 0,
+  "final_material_count": 46,
+  "final_image_count": 84,
+  "collections": {
+    "LEO_RIG": 1,
+    "PART_01_HEAD_FACE_SUNGLASSES": 11,
+    "PART_02_TURTLENECK_SWEATER": 6,
+    "PART_03_BARE_HANDS_NAILS": 4,
+    "PART_04_HARNESS_QUIVER_ARMGUARD": 13,
+    "PART_05_BELT_CARGO_PANTS": 64,
+    "PART_06_COMBAT_BOOTS": 30
+  }
+}

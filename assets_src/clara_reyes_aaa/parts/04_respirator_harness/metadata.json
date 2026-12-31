@@ -1,0 +1,377 @@
+{
+  "part": "04_respirator_harness",
+  "collection": "PART_RESPIRATOR_HARNESS",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/04_respirator_harness/respirator_harness.blend",
+  "blender_version": "5.3.1",
+  "mesh_count": 75,
+  "total_verts": 15432,
+  "total_polys": 16478,
+  "material_count": 24,
+  "bounds_m": {
+    "min": [
+      -0.1831,
+      -0.1716,
+      0.893
+    ],
+    "max": [
+      0.1915,
+      0.1314,
+      1.4874
+    ]
+  },
+  "asymmetry_verified_rule_98": {
+    "right_neg_x": [
+      "trauma_shears",
+      "2_surgical_hemostats",
+      "2_red_stoppered_blood_vials",
+      "twin_lower_pouches"
+    ],
+    "left_pos_x": [
+      "black_handheld_radio_and_stub_antenna",
+      "metal_carabiner",
+      "blue_badge_reel",
+      "reyes_lab_id",
+      "biohazard_card",
+      "twin_lower_pouches",
+      "waist_dosimeter_fob"
+    ],
+    "radio_on_right": false,
+    "blood_vial_count": 2
+  },
+  "anchors_m": {
+    "valve_center_m": [
+      0.0,
+      -0.1492,
+      1.3431
+    ],
+    "blood_vials_count": 2,
+    "blood_vial_positions_m": [
+      [
+        -0.0684,
+        -0.1334,
+        1.084
+      ],
+      [
+        -0.0853,
+        -0.1261,
+        1.084
+      ]
+    ],
+    "radio_world_center_m": [
+      0.103,
+      -0.1195,
+      1.3354
+    ],
+    "dosimeter_world_center_m": [
+      0.072,
+      -0.13,
+      0.922
+    ]
+  },
+  "bvh_clearance_vs_base_body": {
+    "worst_min_clearance_mm": 14.48,
+    "total_penetrated_verts": 0,
+    "objects": {
+      "Harness_BackStraps": {
+        "min_clearance_mm": 18.56,
+        "penetrated_verts": 0
+      },
+      "Harness_BackYoke": {
+        "min_clearance_mm": 15.28,
+        "penetrated_verts": 0
+      },
+      "Harness_BarTacks_L": {
+        "min_clearance_mm": 18.79,
+        "penetrated_verts": 0
+      },
+      "Harness_BarTacks_R": {
+        "min_clearance_mm": 18.79,
+        "penetrated_verts": 0
+      },
+      "Harness_BindBot_L": {
+        "min_clearance_mm": 14.91,
+        "penetrated_verts": 0
+      },
+      "Harness_BindBot_R": {
+        "min_clearance_mm": 14.85,
+        "penetrated_verts": 0
+      },
+      "Harness_BindInner_L": {
+        "min_clearance_mm": 14.98,
+        "penetrated_verts": 0
+      },
+      "Harness_BindInner_R": {
+        "min_clearance_mm": 14.78,
+        "penetrated_verts": 0
+      },
+      "Harness_DRing_L": {
+        "min_clearance_mm": 17.13,
+        "penetrated_verts": 0
+      },
+      "Harness_DRing_R": {
+        "min_clearance_mm": 17.13,
+        "penetrated_verts": 0
+      },
+      "Harness_FastexBuckles": {
+        "min_clearance_mm": 23.64,
+        "penetrated_verts": 0
+      },
+      "Harness_FrontStraps": {
+        "min_clearance_mm": 15.09,
+        "penetrated_verts": 0
+      },
+      "Harness_MolleRows_L": {
+        "min_clearance_mm": 14.96,
+        "penetrated_verts": 0
+      },
+      "Harness_MolleRows_R": {
+        "min_clearance_mm": 14.96,
+        "penetrated_verts": 0
+      },
+      "Harness_Panel_L": {
+        "min_clearance_mm": 15.41,
+        "penetrated_verts": 0
+      },
+      "Harness_Panel_R": {
+        "min_clearance_mm": 14.88,
+        "penetrated_verts": 0
+      },
+      "Harness_ShoulderKeepers_L": {
+        "min_clearance_mm": 20.42,
+        "penetrated_verts": 0
+      },
+      "Harness_ShoulderKeepers_R": {
+        "min_clearance_mm": 20.42,
+        "penetrated_verts": 0
+      },
+      "Harness_ShoulderPad_L": {
+        "min_clearance_mm": 14.66,
+        "penetrated_verts": 0
+      },
+      "Harness_ShoulderPad_R": {
+        "min_clearance_mm": 14.66,
+        "penetrated_verts": 0
+      },
+      "Harness_ShoulderWeb_L": {
+        "min_clearance_mm": 23.4,
+        "penetrated_verts": 0
+      },
+      "Harness_ShoulderWeb_R": {
+        "min_clearance_mm": 23.4,
+        "penetrated_verts": 0
+      },
+      "Left_BadgeReel": {
+        "min_clearance_mm": 18.7,
+        "penetrated_verts": 0
+      },
+      "Left_BadgeReel_Cord": {
+        "min_clearance_mm": 37.17,
+        "penetrated_verts": 0
+      },
+      "Left_BadgeReel_SteelRing": {
+        "min_clearance_mm": 31.0,
+        "penetrated_verts": 0
+      },
+      "Left_BiohazardCard": {
+        "min_clearance_mm": 40.48,
+        "penetrated_verts": 0
+      },
+      "Left_Biohazard_Clip": {
+        "min_clearance_mm": 40.52,
+        "penetrated_verts": 0
+      },
+      "Left_Biohazard_Cord": {
+        "min_clearance_mm": 34.53,
+        "penetrated_verts": 0
+      },
+      "Left_CarabinerClip": {
+        "min_clearance_mm": 21.03,
+        "penetrated_verts": 0
+      },
+      "Left_Dosimeter_Ring": {
+        "min_clearance_mm": 30.15,
+        "penetrated_verts": 0
+      },
+      "Left_Dosimeter_Tether": {
+        "min_clearance_mm": 28.43,
+        "penetrated_verts": 0
+      },
+      "Left_LabIDCard": {
+        "min_clearance_mm": 40.15,
+        "penetrated_verts": 0
+      },
+      "Left_LabID_SnapTab": {
+        "min_clearance_mm": 39.91,
+        "penetrated_verts": 0
+      },
+      "Left_RadioScreen": {
+        "min_clearance_mm": 59.7,
+        "penetrated_verts": 0
+      },
+      "Left_TacticalRadio": {
+        "min_clearance_mm": 15.95,
+        "penetrated_verts": 0
+      },
+      "Left_UtilityPouch_1_Body": {
+        "min_clearance_mm": 18.39,
+        "penetrated_verts": 0
+      },
+      "Left_UtilityPouch_1_Flap": {
+        "min_clearance_mm": 20.97,
+        "penetrated_verts": 0
+      },
+      "Left_UtilityPouch_1_Strap": {
+        "min_clearance_mm": 51.96,
+        "penetrated_verts": 0
+      },
+      "Left_UtilityPouch_1_Tab": {
+        "min_clearance_mm": 58.7,
+        "penetrated_verts": 0
+      },
+      "Left_UtilityPouch_2_Body": {
+        "min_clearance_mm": 14.66,
+        "penetrated_verts": 0
+      },
+      "Left_UtilityPouch_2_Flap": {
+        "min_clearance_mm": 25.29,
+        "penetrated_verts": 0
+      },
+      "Left_UtilityPouch_2_Strap": {
+        "min_clearance_mm": 53.73,
+        "penetrated_verts": 0
+      },
+      "Left_UtilityPouch_2_Tab": {
+        "min_clearance_mm": 54.38,
+        "penetrated_verts": 0
+      },
+      "Left_WaistDosimeter": {
+        "min_clearance_mm": 25.77,
+        "penetrated_verts": 0
+      },
+      "Left_WaistDosimeter_Face": {
+        "min_clearance_mm": 40.94,
+        "penetrated_verts": 0
+      },
+      "Resp_CenterYoke": {
+        "min_clearance_mm": 39.2,
+        "penetrated_verts": 0
+      },
+      "Resp_ExhaleGrill": {
+        "min_clearance_mm": 54.72,
+        "penetrated_verts": 0
+      },
+      "Resp_ExhaleValveHousing": {
+        "min_clearance_mm": 47.79,
+        "penetrated_verts": 0
+      },
+      "Resp_FacepieceShell": {
+        "min_clearance_mm": 14.77,
+        "penetrated_verts": 0
+      },
+      "Resp_FilterCanisters": {
+        "min_clearance_mm": 19.02,
+        "penetrated_verts": 0
+      },
+      "Resp_FilterWarningRings": {
+        "min_clearance_mm": 19.03,
+        "penetrated_verts": 0
+      },
+      "Resp_NeckStrap": {
+        "min_clearance_mm": 14.48,
+        "penetrated_verts": 0
+      },
+      "Resp_YokeClips": {
+        "min_clearance_mm": 39.74,
+        "penetrated_verts": 0
+      },
+      "Right_BloodVialFluid_1": {
+        "min_clearance_mm": 28.84,
+        "penetrated_verts": 0
+      },
+      "Right_BloodVialFluid_2": {
+        "min_clearance_mm": 27.67,
+        "penetrated_verts": 0
+      },
+      "Right_BloodVialGlass_1": {
+        "min_clearance_mm": 20.99,
+        "penetrated_verts": 0
+      },
+      "Right_BloodVialGlass_2": {
+        "min_clearance_mm": 20.4,
+        "penetrated_verts": 0
+      },
+      "Right_BloodVialLabel_1": {
+        "min_clearance_mm": 22.73,
+        "penetrated_verts": 0
+      },
+      "Right_BloodVialLabel_2": {
+        "min_clearance_mm": 22.44,
+        "penetrated_verts": 0
+      },
+      "Right_BloodVialRedCap_1": {
+        "min_clearance_mm": 18.23,
+        "penetrated_verts": 0
+      },
+      "Right_BloodVialRedCap_2": {
+        "min_clearance_mm": 18.79,
+        "penetrated_verts": 0
+      },
+      "Right_SurgicalHemostats": {
+        "min_clearance_mm": 28.2,
+        "penetrated_verts": 0
+      },
+      "Right_ToolElasticBand": {
+        "min_clearance_mm": 28.21,
+        "penetrated_verts": 0
+      },
+      "Right_TraumaShears_Blades": {
+        "min_clearance_mm": 16.82,
+        "penetrated_verts": 0
+      },
+      "Right_TraumaShears_Handles": {
+        "min_clearance_mm": 25.68,
+        "penetrated_verts": 0
+      },
+      "Right_UtilityPouch_1_Body": {
+        "min_clearance_mm": 15.2,
+        "penetrated_verts": 0
+      },
+      "Right_UtilityPouch_1_Flap": {
+        "min_clearance_mm": 14.58,
+        "penetrated_verts": 0
+      },
+      "Right_UtilityPouch_1_Strap": {
+        "min_clearance_mm": 47.42,
+        "penetrated_verts": 0
+      },
+      "Right_UtilityPouch_1_Tab": {
+        "min_clearance_mm": 55.59,
+        "penetrated_verts": 0
+      },
+      "Right_UtilityPouch_2_Body": {
+        "min_clearance_mm": 19.42,
+        "penetrated_verts": 0
+      },
+      "Right_UtilityPouch_2_Flap": {
+        "min_clearance_mm": 20.23,
+        "penetrated_verts": 0
+      },
+      "Right_UtilityPouch_2_Strap": {
+        "min_clearance_mm": 51.1,
+        "penetrated_verts": 0
+      },
+      "Right_UtilityPouch_2_Tab": {
+        "min_clearance_mm": 58.91,
+        "penetrated_verts": 0
+      },
+      "Right_VialElasticLoop_1": {
+        "min_clearance_mm": 27.24,
+        "penetrated_verts": 0
+      },
+      "Right_VialElasticLoop_2": {
+        "min_clearance_mm": 26.12,
+        "penetrated_verts": 0
+      }
+    }
+  }
+}

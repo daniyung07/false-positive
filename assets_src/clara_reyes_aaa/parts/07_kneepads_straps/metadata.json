@@ -1,0 +1,254 @@
+{
+  "part": "07_kneepads_straps",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/07_kneepads_straps/kneepads_straps.blend",
+  "collection": "PART_KNEEPADS_STRAPS",
+  "blender_version": "5.3.1",
+  "knee_z_m": 0.4796,
+  "pants_metadata_status": "conformed_against_64_meshes_in_tactical_pants.blend",
+  "bounds_min_m": [
+    -0.20611,
+    -0.08283,
+    0.39412
+  ],
+  "bounds_max_m": [
+    0.20611,
+    0.09648,
+    0.5673
+  ],
+  "left": {
+    "side": "LEFT (+X)",
+    "patella_base_m": [
+      0.12438,
+      -0.04741,
+      0.4816
+    ],
+    "shell_apex_m": [
+      0.12438,
+      -0.06786,
+      0.4816
+    ],
+    "upper_strap_z_band_m": [
+      0.525,
+      0.549
+    ],
+    "lower_strap_z_band_m": [
+      0.435,
+      0.459
+    ],
+    "clearances_vs_base_body": {
+      "gusset": {
+        "min_mm": 6.45,
+        "p05_mm": 8.59,
+        "mean_mm": 10.48,
+        "p95_mm": 13.1,
+        "max_mm": 14.16
+      },
+      "shell": {
+        "min_mm": 5.86,
+        "p05_mm": 8.8,
+        "mean_mm": 12.55,
+        "p95_mm": 18.93,
+        "max_mm": 21.1
+      },
+      "strap_upper": {
+        "min_mm": 8.71,
+        "p05_mm": 10.31,
+        "mean_mm": 13.97,
+        "p95_mm": 17.27,
+        "max_mm": 18.63
+      },
+      "strap_lower": {
+        "min_mm": 6.66,
+        "p05_mm": 7.76,
+        "mean_mm": 12.47,
+        "p95_mm": 18.06,
+        "max_mm": 19.41
+      }
+    },
+    "clearances_vs_pants": {
+      "gusset": {
+        "min_mm": 0.56,
+        "p05_mm": 1.34,
+        "mean_mm": 4.5,
+        "max_mm": 10.27,
+        "penetrated_verts": 0
+      },
+      "shell": {
+        "min_mm": 2.61,
+        "p05_mm": 3.39,
+        "mean_mm": 7.4,
+        "max_mm": 16.73,
+        "penetrated_verts": 0
+      },
+      "strap_upper": {
+        "min_mm": 2.57,
+        "p05_mm": 4.17,
+        "mean_mm": 7.57,
+        "max_mm": 13.42,
+        "penetrated_verts": 0
+      },
+      "strap_lower": {
+        "min_mm": 1.08,
+        "p05_mm": 2.55,
+        "mean_mm": 6.95,
+        "max_mm": 12.82,
+        "penetrated_verts": 0
+      }
+    },
+    "objects": [
+      "Kneepad_Gusset_L",
+      "Kneepad_GussetPiping_L",
+      "Kneepad_GussetStitches_Outer_L",
+      "Kneepad_Shell_L",
+      "Kneepad_ShellRivets_L",
+      "Kneepad_ShellCollar_L",
+      "Kneepad_GussetStitches_Collar_L",
+      "Kneepad_StrapUpper_L",
+      "Kneepad_StrapLower_L",
+      "Kneepad_ShellVents_L_Slot",
+      "Kneepad_ShellVents_L_Bezel",
+      "Kneepad_Keeper_Upper_Lat_L_Loop",
+      "Kneepad_Keeper_Upper_Lat_L_Tab",
+      "Kneepad_Keeper_Upper_Lat_L_BarTack",
+      "Kneepad_Keeper_Upper_Med_L_Loop",
+      "Kneepad_Keeper_Upper_Med_L_Tab",
+      "Kneepad_Keeper_Upper_Med_L_BarTack",
+      "Kneepad_Keeper_Lower_Lat_L_Loop",
+      "Kneepad_Keeper_Lower_Lat_L_Tab",
+      "Kneepad_Keeper_Lower_Lat_L_BarTack",
+      "Kneepad_Keeper_Lower_Med_L_Loop",
+      "Kneepad_Keeper_Lower_Med_L_Tab",
+      "Kneepad_Keeper_Lower_Med_L_BarTack"
+    ]
+  },
+  "right": {
+    "side": "RIGHT (-X)",
+    "patella_base_m": [
+      -0.12438,
+      -0.04741,
+      0.4816
+    ],
+    "shell_apex_m": [
+      -0.12438,
+      -0.06786,
+      0.4816
+    ],
+    "upper_strap_z_band_m": [
+      0.525,
+      0.549
+    ],
+    "lower_strap_z_band_m": [
+      0.435,
+      0.459
+    ],
+    "clearances_vs_base_body": {
+      "gusset": {
+        "min_mm": 6.45,
+        "p05_mm": 8.58,
+        "mean_mm": 10.43,
+        "p95_mm": 13.09,
+        "max_mm": 14.16
+      },
+      "shell": {
+        "min_mm": 5.46,
+        "p05_mm": 8.8,
+        "mean_mm": 12.53,
+        "p95_mm": 18.92,
+        "max_mm": 21.1
+      },
+      "strap_upper": {
+        "min_mm": 8.71,
+        "p05_mm": 10.32,
+        "mean_mm": 13.97,
+        "p95_mm": 17.27,
+        "max_mm": 18.63
+      },
+      "strap_lower": {
+        "min_mm": 6.66,
+        "p05_mm": 7.75,
+        "mean_mm": 12.48,
+        "p95_mm": 18.06,
+        "max_mm": 19.41
+      }
+    },
+    "clearances_vs_pants": {
+      "gusset": {
+        "min_mm": 0.71,
+        "p05_mm": 2.06,
+        "mean_mm": 4.67,
+        "max_mm": 10.11,
+        "penetrated_verts": 0
+      },
+      "shell": {
+        "min_mm": 2.63,
+        "p05_mm": 3.44,
+        "mean_mm": 7.42,
+        "max_mm": 16.51,
+        "penetrated_verts": 0
+      },
+      "strap_upper": {
+        "min_mm": 2.84,
+        "p05_mm": 4.09,
+        "mean_mm": 7.5,
+        "max_mm": 13.38,
+        "penetrated_verts": 0
+      },
+      "strap_lower": {
+        "min_mm": 1.04,
+        "p05_mm": 2.43,
+        "mean_mm": 6.87,
+        "max_mm": 13.22,
+        "penetrated_verts": 0
+      }
+    },
+    "objects": [
+      "Kneepad_Gusset_R",
+      "Kneepad_GussetPiping_R",
+      "Kneepad_GussetStitches_Outer_R",
+      "Kneepad_Shell_R",
+      "Kneepad_ShellRivets_R",
+      "Kneepad_ShellCollar_R",
+      "Kneepad_GussetStitches_Collar_R",
+      "Kneepad_StrapUpper_R",
+      "Kneepad_StrapLower_R",
+      "Kneepad_ShellVents_R_Slot",
+      "Kneepad_ShellVents_R_Bezel",
+      "Kneepad_Keeper_Upper_Lat_R_Loop",
+      "Kneepad_Keeper_Upper_Lat_R_Tab",
+      "Kneepad_Keeper_Upper_Lat_R_BarTack",
+      "Kneepad_Keeper_Upper_Med_R_Loop",
+      "Kneepad_Keeper_Upper_Med_R_Tab",
+      "Kneepad_Keeper_Upper_Med_R_BarTack",
+      "Kneepad_Keeper_Lower_Lat_R_Loop",
+      "Kneepad_Keeper_Lower_Lat_R_Tab",
+      "Kneepad_Keeper_Lower_Lat_R_BarTack",
+      "Kneepad_Keeper_Lower_Med_R_Loop",
+      "Kneepad_Keeper_Lower_Med_R_Tab",
+      "Kneepad_Keeper_Lower_Med_R_BarTack"
+    ]
+  },
+  "summary": {
+    "object_count": 46,
+    "total_verts": 25028,
+    "total_polys": 24352,
+    "all_qa_passed": true
+  },
+  "textures": [
+    "kneepad_gusset_albedo.png",
+    "kneepad_gusset_normal.png",
+    "kneepad_gusset_roughness.png",
+    "kneepad_hardware_albedo.png",
+    "kneepad_hardware_normal.png",
+    "kneepad_hardware_roughness.png",
+    "kneepad_shell_albedo.png",
+    "kneepad_shell_normal.png",
+    "kneepad_shell_roughness.png",
+    "kneepad_strap_albedo.png",
+    "kneepad_strap_normal.png",
+    "kneepad_strap_roughness.png"
+  ],
+  "swatch_refs": {
+    "kneepad_olive": "#534E3F",
+    "pants_olive_charcoal": "#33332F"
+  }
+}

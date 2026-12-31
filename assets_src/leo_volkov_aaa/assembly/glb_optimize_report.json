@@ -1,0 +1,41 @@
+prune: Removed types... Accessor (285)
+{
+  "input": "assets_src/leo_volkov_aaa/dist/leo_volkov_aaa_high.glb",
+  "output": "assets_src/leo_volkov_aaa/dist/leo_volkov_aaa_game.glb",
+  "input_mb": 125.42,
+  "output_mb": 14.02,
+  "output_sha256": "4971912500067adde08bd455e6991e281362d30439c0ebb8d17c7c497a25360c",
+  "max_tex": 1024,
+  "hero_max_tex": 1024,
+  "color_quality": 82,
+  "normal_quality": 86,
+  "total_tex_mb": 8.14,
+  "meshes": 46,
+  "primitives": 47,
+  "materials": 46,
+  "textures": 104,
+  "vertices": 300036,
+  "triangles": 336924,
+  "color0_primitives": 3,
+  "skins_count": 1,
+  "joints_before": 53,
+  "joints_after": 53,
+  "has_headtop_end": true,
+  "ctrl_joints": [],
+  "ibm_sha256_before": "085679631fb8abbe",
+  "ibm_sha256_after": "085679631fb8abbe",
+  "ibm_unchanged": true,
+  "extensions_required": [
+    "KHR_texture_transform",
+    "EXT_texture_webp",
+    "EXT_meshopt_compression"
+  ],
+  "extensions_used": [
+    "KHR_materials_clearcoat",
+    "KHR_materials_ior",
+    "KHR_materials_specular",
+    "KHR_texture_transform",
+    "EXT_texture_webp",
+    "EXT_meshopt_compression"
+  ]
+}

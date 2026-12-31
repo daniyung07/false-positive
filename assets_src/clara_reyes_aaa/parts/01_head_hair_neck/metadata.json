@@ -1,0 +1,322 @@
+{
+  "part": "01_head_hair_neck",
+  "collection": "PART_HEAD_HAIR_NECK",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/head_hair_neck.blend",
+  "blender_version": "5.3.1",
+  "source_base_body": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/00_base_body/base_body.blend",
+  "coordinate_frame": {
+    "forward": "-Y",
+    "back": "+Y",
+    "left": "+X",
+    "right": "-X",
+    "up": "+Z"
+  },
+  "head_bare_bounds_m": {
+    "min": [
+      -0.11123,
+      -0.13439,
+      1.365
+    ],
+    "max": [
+      0.11123,
+      0.09659,
+      1.7
+    ]
+  },
+  "total_bounds_with_hair_m": {
+    "min": [
+      -0.11123,
+      -0.13439,
+      1.365
+    ],
+    "max": [
+      0.11123,
+      0.17568,
+      1.74667
+    ]
+  },
+  "bun_anchor_m": {
+    "base": [
+      0.0,
+      0.068,
+      1.674
+    ],
+    "center": [
+      0.0,
+      0.09977,
+      1.70444
+    ],
+    "axis": [
+      0.0,
+      0.72199,
+      0.69191
+    ],
+    "crown_peak_z": 1.74667
+  },
+  "landmarks_m": {
+    "crown": [
+      0.0,
+      -0.01301,
+      1.7
+    ],
+    "glabella": [
+      0.0,
+      -0.11555,
+      1.60118
+    ],
+    "brow_L": [
+      0.02495,
+      -0.11386,
+      1.60627
+    ],
+    "eye_L": [
+      0.03079,
+      -0.08975,
+      1.58584
+    ],
+    "eye_R": [
+      -0.03079,
+      -0.08975,
+      1.58584
+    ],
+    "eye_cornea_front_y": -0.10206,
+    "nose_tip": [
+      0.0,
+      -0.13439,
+      1.55325
+    ],
+    "subnasale": [
+      -0.00355,
+      -0.12591,
+      1.54484
+    ],
+    "mouth_mid": [
+      0.0,
+      -0.11241,
+      1.52037
+    ],
+    "chin_front": [
+      0.0,
+      -0.11375,
+      1.48958
+    ],
+    "chin_bottom": [
+      0.0,
+      -0.08488,
+      1.47521
+    ],
+    "jaw_gonion_L": [
+      0.06173,
+      -0.04865,
+      1.52428
+    ],
+    "ear_L_min": [
+      0.07201,
+      -0.0324,
+      1.53545
+    ],
+    "ear_L_max": [
+      0.08876,
+      0.01444,
+      1.61569
+    ],
+    "back_skull_max_y": [
+      0.0,
+      0.08088,
+      1.61791
+    ]
+  },
+  "collar_boundary_caps": 1,
+  "meshes": {
+    "Clara_HeadHairNeck": {
+      "verts": 4611,
+      "polys": 4638,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6
+    },
+    "Clara_Eyes": {
+      "verts": 1068,
+      "polys": 1100,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Clara_Teeth": {
+      "verts": 3902,
+      "polys": 4112,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Clara_Tongue": {
+      "verts": 226,
+      "polys": 224,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Clara_Eyebrows": {
+      "verts": 1040,
+      "polys": 1036,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Clara_Eyelashes": {
+      "verts": 96,
+      "polys": 92,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Clara_HairScalpCap": {
+      "verts": 2466,
+      "polys": 2520,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Clara_HairTie": {
+      "verts": 384,
+      "polys": 384,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Clara_HairBunCore": {
+      "verts": 1860,
+      "polys": 1920,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Clara_HairCards": {
+      "verts": 11364,
+      "polys": 11170,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    }
+  },
+  "textures": {
+    "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/textures/head_albedo.png",
+    "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/textures/head_normal.png",
+    "roughness": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/textures/head_roughness.png",
+    "eye": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/textures/brown_eye.png",
+    "eyebrow": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/textures/eyebrow_clara.png",
+    "eyelash": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/textures/eyelash_clara.png",
+    "normal_mean_rgb": [
+      127.5,
+      127.5,
+      253.8
+    ],
+    "normal_std_rgb": [
+      12.47,
+      12.43,
+      2.1
+    ],
+    "normal_b_min": 232.3,
+    "roughness_min_max_mean": [
+      0.4225,
+      0.7,
+      0.5971
+    ],
+    "active_uv_pixels": 1292597,
+    "uv_fill_pct": 30.8,
+    "hair_strand_albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/textures/hair_strand_albedo.png",
+    "hair_strand_alpha": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/textures/hair_strand_alpha.png",
+    "hair_strand_normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/textures/hair_strand_normal.png",
+    "hair_strand_roughness": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/textures/hair_strand_roughness.png",
+    "hair_cap_albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/textures/hair_cap_albedo.png",
+    "hair_cap_normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/textures/hair_cap_normal.png",
+    "hair_cap_roughness": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/01_head_hair_neck/textures/hair_cap_roughness.png",
+    "hair_strand_normal_mean_rgb": [
+      127.3,
+      127.6,
+      252.1
+    ],
+    "hair_strand_normal_std_rgb": [
+      26.48,
+      3.47,
+      3.7
+    ],
+    "hair_strand_opaque_pct": 27.2
+  },
+  "skin_roughness_min_max": [
+    0.4225,
+    0.7
+  ],
+  "roughness_audit": {
+    "Mat_Clara_Eyebrows": {
+      "roughness": 0.56,
+      "coat_roughness": 0.28,
+      "sheen_weight": 0.0
+    },
+    "Mat_Clara_EyeCornea": {
+      "roughness": 0.045,
+      "coat_roughness": 0.045,
+      "sheen_weight": 0.0
+    },
+    "Mat_Clara_EyeIrisSclera": {
+      "roughness": 0.2,
+      "coat_roughness": 0.18,
+      "sheen_weight": 0.0
+    },
+    "Mat_Clara_Eyelashes": {
+      "roughness": 0.52,
+      "coat_roughness": 0.28,
+      "sheen_weight": 0.0
+    },
+    "Mat_Clara_HairBase": {
+      "roughness": "LINKED",
+      "coat_roughness": 0.5,
+      "sheen_weight": 0.0
+    },
+    "Mat_Clara_HairCards": {
+      "roughness": "LINKED",
+      "coat_roughness": 0.46,
+      "sheen_weight": 0.0
+    },
+    "Mat_Clara_HairTie": {
+      "roughness": 0.84,
+      "coat_roughness": 0.5,
+      "sheen_weight": 0.0
+    },
+    "Mat_Clara_HeadSkin": {
+      "roughness": "LINKED",
+      "coat_roughness": 0.4,
+      "sheen_weight": 0.0
+    },
+    "Mat_Clara_Teeth": {
+      "roughness": 0.26,
+      "coat_roughness": 0.085,
+      "sheen_weight": 0.0
+    },
+    "Mat_Clara_Tongue": {
+      "roughness": 0.4,
+      "coat_roughness": 0.11,
+      "sheen_weight": 0.0
+    }
+  }
+}

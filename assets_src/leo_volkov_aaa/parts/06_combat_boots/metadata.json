@@ -1,0 +1,468 @@
+{
+  "asset": "Leo 'Ghost' Volkov (#03, 1.82 m) \u2014 Tall Matte Dark Charcoal-Olive Tactical Combat Boots (L/R)",
+  "collection": "PART_COMBAT_BOOTS",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/06_combat_boots/combat_boots.blend",
+  "blender_version": "5.3.1",
+  "datums_m": {
+    "sole_z": 0.0,
+    "bare_sole_z_ref": 0.032,
+    "ankle_center_ref_L": [
+      0.15682,
+      0.02794,
+      0.11625
+    ],
+    "ankle_center_ref_R": [
+      -0.15682,
+      0.02794,
+      0.11625
+    ],
+    "heel_stack_m": 0.0338,
+    "ball_stack_m": 0.0318,
+    "lug_depth_m": 0.0086,
+    "pull_loop_apex_z": 0.25381,
+    "stance_yaw_deg_left": 4.0,
+    "stance_yaw_deg_right": -4.0,
+    "lr_symmetry_err_mm": 0.0,
+    "collar_z": 0.243,
+    "collar_center_L": [
+      0.16141,
+      0.04399,
+      0.243
+    ],
+    "collar_center_R": [
+      -0.16141,
+      0.04399,
+      0.243
+    ],
+    "collar_center_left_m": [
+      0.16141,
+      0.04399,
+      0.243
+    ],
+    "collar_center_right_m": [
+      -0.16141,
+      0.04399,
+      0.243
+    ],
+    "collar_outer_rx": 0.05479,
+    "collar_outer_ry": 0.05891,
+    "collar_inner_rx": 0.04697,
+    "collar_inner_ry": 0.05304,
+    "inner_rx": 0.04697,
+    "inner_ry": 0.05304,
+    "inner_front_y": -0.01087,
+    "inner_back_y": 0.09509,
+    "collar_outer_radius_x_m": 0.05479,
+    "collar_outer_radius_y_m": 0.05891,
+    "collar_inner_radius_x_m": 0.04697,
+    "collar_inner_radius_y_m": 0.05304,
+    "inner_shaft_slices_m": [
+      {
+        "z_m": 0.19,
+        "center_left_m": [
+          0.1616,
+          0.0385,
+          0.19
+        ],
+        "center_right_m": [
+          -0.1616,
+          0.0385,
+          0.19
+        ],
+        "inner_rx_m": 0.04382,
+        "inner_ry_m": 0.05378,
+        "inner_front_y_m": -0.01519,
+        "inner_back_y_m": 0.09219,
+        "inner_min_x_left_m": 0.11773,
+        "inner_max_x_left_m": 0.20546
+      },
+      {
+        "z_m": 0.21,
+        "center_left_m": [
+          0.16147,
+          0.04022,
+          0.21
+        ],
+        "center_right_m": [
+          -0.16147,
+          0.04022,
+          0.21
+        ],
+        "inner_rx_m": 0.0455,
+        "inner_ry_m": 0.05372,
+        "inner_front_y_m": -0.01341,
+        "inner_back_y_m": 0.09386,
+        "inner_min_x_left_m": 0.11593,
+        "inner_max_x_left_m": 0.20702
+      },
+      {
+        "z_m": 0.228,
+        "center_left_m": [
+          0.16139,
+          0.04142,
+          0.228
+        ],
+        "center_right_m": [
+          -0.16139,
+          0.04142,
+          0.228
+        ],
+        "inner_rx_m": 0.04608,
+        "inner_ry_m": 0.05302,
+        "inner_front_y_m": -0.01154,
+        "inner_back_y_m": 0.09437,
+        "inner_min_x_left_m": 0.11528,
+        "inner_max_x_left_m": 0.2075
+      },
+      {
+        "z_m": 0.24,
+        "center_left_m": [
+          0.16134,
+          0.04211,
+          0.24
+        ],
+        "center_right_m": [
+          -0.16134,
+          0.04211,
+          0.24
+        ],
+        "inner_rx_m": 0.04697,
+        "inner_ry_m": 0.05304,
+        "inner_front_y_m": -0.01087,
+        "inner_back_y_m": 0.09509,
+        "inner_min_x_left_m": 0.11435,
+        "inner_max_x_left_m": 0.20833
+      }
+    ]
+  },
+  "lacing_spec": {
+    "lower_eyelet_pairs": 5,
+    "upper_speed_hook_pairs": 4,
+    "total_station_pairs": 9,
+    "lace_diameter_mm": 3.84,
+    "lace_max_z_m": 0.23274,
+    "aglet_max_z_m": 0.18309,
+    "tucked_below_collar_rim": true,
+    "knot_style": "double_loop_bow_with_metal_aglets"
+  },
+  "foot_bounds": {
+    "left": {
+      "min_m": [
+        0.10361,
+        -0.2188,
+        0.0
+      ],
+      "max_m": [
+        0.24585,
+        0.11925,
+        0.25381
+      ]
+    },
+    "right": {
+      "min_m": [
+        -0.24585,
+        -0.2188,
+        0.0
+      ],
+      "max_m": [
+        -0.10361,
+        0.11925,
+        0.25381
+      ]
+    },
+    "combined": {
+      "min_m": [
+        -0.24585,
+        -0.2188,
+        0.0
+      ],
+      "max_m": [
+        0.24585,
+        0.11925,
+        0.25381
+      ]
+    }
+  },
+  "ground_audit": {
+    "left": {
+      "min_z_m": 0.0,
+      "heel_flat_verts": 52,
+      "heel_z_max_err_m": 0.0,
+      "forefoot_flat_verts": 91,
+      "forefoot_z_max_err_m": 0.0
+    },
+    "right": {
+      "min_z_m": 0.0,
+      "heel_flat_verts": 52,
+      "heel_z_max_err_m": 0.0,
+      "forefoot_flat_verts": 91,
+      "forefoot_z_max_err_m": 0.0
+    }
+  },
+  "clearance_vs_base_body": {
+    "left_foot_verts_checked": 1143,
+    "left_bare_min_z_m": 0.032,
+    "outer_shell_poke_verts": 0,
+    "bvh_outer_poke_verts": 0,
+    "inner_below_2_5mm_verts": 0,
+    "worst_poke_mm": 0.0,
+    "min_outer_clearance_mm": 8.23,
+    "min_inner_clearance_mm": 3.13,
+    "tightest_local_pt": [
+      -0.0293,
+      -0.2109,
+      0.0749
+    ]
+  },
+  "counts": {
+    "objects": 30,
+    "total_verts": 48440,
+    "total_polys": 43680,
+    "non_manifold_edges": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "max_gon": 10
+  },
+  "meshes": {
+    "Boot_Outsole_L": {
+      "verts": 1328,
+      "polys": 1304,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 6
+    },
+    "Boot_Midsole_L": {
+      "verts": 362,
+      "polys": 432,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_Upper_Main_L": {
+      "verts": 4480,
+      "polys": 4480,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_ToeCap_L": {
+      "verts": 1476,
+      "polys": 1474,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_HeelCounter_L": {
+      "verts": 1440,
+      "polys": 1438,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_Eyestay_Med_L": {
+      "verts": 294,
+      "polys": 292,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_Eyestay_Lat_L": {
+      "verts": 294,
+      "polys": 292,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_Tongue_L": {
+      "verts": 550,
+      "polys": 546,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_AnkleCollar_L": {
+      "verts": 516,
+      "polys": 514,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_AchillesStrip_L": {
+      "verts": 224,
+      "polys": 222,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_HeelPullLoop_L": {
+      "verts": 192,
+      "polys": 186,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 8
+    },
+    "Boot_Hardware_L": {
+      "verts": 1040,
+      "polys": 960,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 10
+    },
+    "Boot_Laces_L": {
+      "verts": 2452,
+      "polys": 2260,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 10
+    },
+    "Boot_Aglets_L": {
+      "verts": 32,
+      "polys": 20,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 8
+    },
+    "Boot_Stitches_L": {
+      "verts": 9540,
+      "polys": 7420,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 6
+    },
+    "Boot_Outsole_R": {
+      "verts": 1328,
+      "polys": 1304,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 6
+    },
+    "Boot_Midsole_R": {
+      "verts": 362,
+      "polys": 432,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_Upper_Main_R": {
+      "verts": 4480,
+      "polys": 4480,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_ToeCap_R": {
+      "verts": 1476,
+      "polys": 1474,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_HeelCounter_R": {
+      "verts": 1440,
+      "polys": 1438,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_Eyestay_Med_R": {
+      "verts": 294,
+      "polys": 292,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_Eyestay_Lat_R": {
+      "verts": 294,
+      "polys": 292,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_Tongue_R": {
+      "verts": 550,
+      "polys": 546,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_AnkleCollar_R": {
+      "verts": 516,
+      "polys": 514,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_AchillesStrip_R": {
+      "verts": 224,
+      "polys": 222,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 4
+    },
+    "Boot_HeelPullLoop_R": {
+      "verts": 192,
+      "polys": 186,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 8
+    },
+    "Boot_Hardware_R": {
+      "verts": 1040,
+      "polys": 960,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 10
+    },
+    "Boot_Laces_R": {
+      "verts": 2452,
+      "polys": 2260,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 10
+    },
+    "Boot_Aglets_R": {
+      "verts": 32,
+      "polys": 20,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 8
+    },
+    "Boot_Stitches_R": {
+      "verts": 9540,
+      "polys": 7420,
+      "non_manifold": 0,
+      "zero_area": 0,
+      "loose": 0,
+      "max_gon": 6
+    }
+  }
+}

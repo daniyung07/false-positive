@@ -1,0 +1,40 @@
+{
+  "input": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/clara_reyes_aaa_high.glb",
+  "output": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/clara_reyes_aaa_game.glb",
+  "input_mb": 156.09,
+  "output_mb": 15.42,
+  "output_sha256": "0afd7ee363f1e26721d1fe7261a7d21f182e11c4fc411b3eb867e0c9a6266e49",
+  "max_tex": 1024,
+  "hero_max_tex": 1024,
+  "color_quality": 80,
+  "normal_quality": 84,
+  "total_tex_mb": 7.82,
+  "meshes": 98,
+  "primitives": 99,
+  "materials": 99,
+  "textures": 192,
+  "vertices": 388513,
+  "triangles": 452572,
+  "color0_primitives": 1,
+  "skins_count": 1,
+  "joints_before": 53,
+  "joints_after": 53,
+  "has_headtop_end": true,
+  "ctrl_joints": [],
+  "ibm_sha256_before": "6b011dfa9ae30062",
+  "ibm_sha256_after": "6b011dfa9ae30062",
+  "ibm_unchanged": true,
+  "extensions_required": [
+    "KHR_texture_transform",
+    "EXT_texture_webp",
+    "EXT_meshopt_compression"
+  ],
+  "extensions_used": [
+    "KHR_materials_clearcoat",
+    "KHR_materials_ior",
+    "KHR_materials_specular",
+    "KHR_texture_transform",
+    "EXT_texture_webp",
+    "EXT_meshopt_compression"
+  ]
+}

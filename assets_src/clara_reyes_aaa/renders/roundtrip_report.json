@@ -1,0 +1,60 @@
+{
+  "glb_path": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/clara_reyes_aaa_high.glb",
+  "glb_bytes": 163670024,
+  "mesh_count": 98,
+  "armature_found": true,
+  "armature_name": "CLARA_RIG",
+  "bone_count": 53,
+  "has_head_top_end": true,
+  "material_count": 99,
+  "image_count": 211,
+  "bounds_min_m": [
+    -0.86145,
+    -0.19618,
+    -0.0
+  ],
+  "bounds_max_m": [
+    0.86145,
+    0.31119,
+    1.74667
+  ],
+  "low_roughness_mats": [],
+  "low_coat_roughness_mats": [],
+  "nonzero_sheen_mats": [],
+  "cornea_materials": [
+    {
+      "name": "Mat_Clara_EyeCornea",
+      "base_color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "alpha": 0.03,
+      "roughness": 0.045
+    }
+  ],
+  "pil_diff_vs_render_01_front": {
+    "ref_image": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/renders/render_01_front.png",
+    "cmp_image": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/renders/render_12_glb_roundtrip_front.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "mean_abs_diff_255": 1.2024,
+    "mean_abs_diff_norm": 0.004715,
+    "mean_abs_diff_rgb": [
+      1.2123,
+      1.1952,
+      1.1999
+    ],
+    "fg_mean_abs_diff_255": 3.1055,
+    "rmse_255": 7.2681,
+    "rmse_rgb": [
+      7.344,
+      7.2913,
+      7.1689
+    ],
+    "max_abs_diff_255": 187
+  }
+}

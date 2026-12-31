@@ -1,0 +1,509 @@
+{
+  "asset": "Dr. Clara 'Catalyst' Reyes \u2014 Wave 2A Olive-Drab Fingerless Tactical Gloves",
+  "collection": "PART_HANDS_GLOVES",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/parts/03_hands_gloves/hands_gloves.blend",
+  "blender_version": "5.3.1",
+  "extract_min_x_m": 0.668,
+  "wrist_cut_x_m": 0.6745,
+  "cuff_inner_x_m": 0.696,
+  "skin_wrist_cut_x_m": 0.6765,
+  "glove_cuff_min_x_m": 0.673,
+  "wrist_strap_x_range_m": [
+    0.67583,
+    0.69766
+  ],
+  "left_watch_max_x_ref_m": 0.672,
+  "left_watch_clearance_mm": 1.0,
+  "bounds_left_m": {
+    "min": [
+      0.673,
+      -0.07453,
+      1.35005
+    ],
+    "max": [
+      0.86145,
+      0.05319,
+      1.40508
+    ]
+  },
+  "bounds_right_m": {
+    "min": [
+      -0.86145,
+      -0.07453,
+      1.35005
+    ],
+    "max": [
+      -0.673,
+      0.05319,
+      1.40508
+    ]
+  },
+  "fingerless_cuts": {
+    "Index": {
+      "cut_bone": "Index1",
+      "t_cut": 0.92,
+      "cut_x_m": 0.79944,
+      "exposed_to_tip_bone_mm": 45.5
+    },
+    "Middle": {
+      "cut_bone": "Middle1",
+      "t_cut": 0.88,
+      "cut_x_m": 0.80804,
+      "exposed_to_tip_bone_mm": 51.78
+    },
+    "Ring": {
+      "cut_bone": "Ring1",
+      "t_cut": 0.88,
+      "cut_x_m": 0.80204,
+      "exposed_to_tip_bone_mm": 48.49
+    },
+    "Pinky": {
+      "cut_bone": "Pinky1",
+      "t_cut": 0.96,
+      "cut_x_m": 0.78999,
+      "exposed_to_tip_bone_mm": 30.51
+    },
+    "Thumb": {
+      "cut_bone": "Thumb2",
+      "t_cut": 0.74,
+      "cut_x_m": 0.75633,
+      "exposed_to_tip_bone_mm": 31.89
+    }
+  },
+  "total_verts": 43810,
+  "total_polys": 42106,
+  "total_non_manifold": 0,
+  "textures": [
+    "glove_fabric_albedo.png",
+    "glove_fabric_normal.png",
+    "glove_fabric_roughness.png",
+    "glove_suede_albedo.png",
+    "glove_suede_normal.png",
+    "glove_suede_roughness.png",
+    "glove_tpr_albedo.png",
+    "glove_tpr_normal.png",
+    "glove_tpr_roughness.png",
+    "hand_skin_albedo.png",
+    "hand_skin_normal.png",
+    "hand_skin_roughness.png"
+  ],
+  "materials": [
+    "Mat_Clara_FingerNail",
+    "Mat_Clara_GloveLining",
+    "Mat_Clara_GloveShell",
+    "Mat_Clara_GloveStitch",
+    "Mat_Clara_GloveSuede",
+    "Mat_Clara_GloveTPR",
+    "Mat_Clara_GloveTrim",
+    "Mat_Clara_GloveVelcro",
+    "Mat_Clara_HandSkin"
+  ],
+  "base_body_symmetry": {
+    "base_left_max_x": 0.86205,
+    "base_right_min_x": -0.86205,
+    "base_lr_length_delta_mm": 0.0,
+    "note": "Clara Wave 1 base_body.blend already mirrors L->R to 0.000 mm error. Right glove & bare hand are cleanly mirrored from finished Left (+X) assets so ALL 15/15 finger bones sit identically centered inside BOTH hands."
+  },
+  "skin_bone_containment_left": {
+    "all_15_bones_inside": true,
+    "bones": {
+      "Index1": {
+        "mid_surface_clearance_mm": 5.59,
+        "tail_surface_clearance_mm": 7.32,
+        "inside_mesh": true
+      },
+      "Index2": {
+        "mid_surface_clearance_mm": 6.92,
+        "tail_surface_clearance_mm": 6.19,
+        "inside_mesh": true
+      },
+      "Index3": {
+        "mid_surface_clearance_mm": 3.85,
+        "tail_surface_clearance_mm": 2.03,
+        "inside_mesh": true
+      },
+      "Middle1": {
+        "mid_surface_clearance_mm": 3.71,
+        "tail_surface_clearance_mm": 7.5,
+        "inside_mesh": true
+      },
+      "Middle2": {
+        "mid_surface_clearance_mm": 6.02,
+        "tail_surface_clearance_mm": 5.72,
+        "inside_mesh": true
+      },
+      "Middle3": {
+        "mid_surface_clearance_mm": 2.73,
+        "tail_surface_clearance_mm": 1.51,
+        "inside_mesh": true
+      },
+      "Ring1": {
+        "mid_surface_clearance_mm": 4.72,
+        "tail_surface_clearance_mm": 6.94,
+        "inside_mesh": true
+      },
+      "Ring2": {
+        "mid_surface_clearance_mm": 6.1,
+        "tail_surface_clearance_mm": 5.58,
+        "inside_mesh": true
+      },
+      "Ring3": {
+        "mid_surface_clearance_mm": 3.35,
+        "tail_surface_clearance_mm": 1.89,
+        "inside_mesh": true
+      },
+      "Pinky1": {
+        "mid_surface_clearance_mm": 4.91,
+        "tail_surface_clearance_mm": 5.58,
+        "inside_mesh": true
+      },
+      "Pinky2": {
+        "mid_surface_clearance_mm": 5.12,
+        "tail_surface_clearance_mm": 4.98,
+        "inside_mesh": true
+      },
+      "Pinky3": {
+        "mid_surface_clearance_mm": 3.33,
+        "tail_surface_clearance_mm": 1.56,
+        "inside_mesh": true
+      },
+      "Thumb1": {
+        "mid_surface_clearance_mm": 10.09,
+        "tail_surface_clearance_mm": 7.58,
+        "inside_mesh": true
+      },
+      "Thumb2": {
+        "mid_surface_clearance_mm": 6.51,
+        "tail_surface_clearance_mm": 6.4,
+        "inside_mesh": true
+      },
+      "Thumb3": {
+        "mid_surface_clearance_mm": 3.68,
+        "tail_surface_clearance_mm": 2.34,
+        "inside_mesh": true
+      }
+    }
+  },
+  "skin_bone_containment_right": {
+    "all_15_bones_inside": true,
+    "bones": {
+      "Index1": {
+        "mid_surface_clearance_mm": 5.59,
+        "tail_surface_clearance_mm": 7.33,
+        "inside_mesh": true
+      },
+      "Index2": {
+        "mid_surface_clearance_mm": 6.92,
+        "tail_surface_clearance_mm": 6.19,
+        "inside_mesh": true
+      },
+      "Index3": {
+        "mid_surface_clearance_mm": 3.85,
+        "tail_surface_clearance_mm": 2.03,
+        "inside_mesh": true
+      },
+      "Middle1": {
+        "mid_surface_clearance_mm": 3.71,
+        "tail_surface_clearance_mm": 7.5,
+        "inside_mesh": true
+      },
+      "Middle2": {
+        "mid_surface_clearance_mm": 6.02,
+        "tail_surface_clearance_mm": 5.72,
+        "inside_mesh": true
+      },
+      "Middle3": {
+        "mid_surface_clearance_mm": 2.73,
+        "tail_surface_clearance_mm": 1.51,
+        "inside_mesh": true
+      },
+      "Ring1": {
+        "mid_surface_clearance_mm": 4.72,
+        "tail_surface_clearance_mm": 6.94,
+        "inside_mesh": true
+      },
+      "Ring2": {
+        "mid_surface_clearance_mm": 6.1,
+        "tail_surface_clearance_mm": 5.58,
+        "inside_mesh": true
+      },
+      "Ring3": {
+        "mid_surface_clearance_mm": 3.35,
+        "tail_surface_clearance_mm": 1.89,
+        "inside_mesh": true
+      },
+      "Pinky1": {
+        "mid_surface_clearance_mm": 4.92,
+        "tail_surface_clearance_mm": 5.58,
+        "inside_mesh": true
+      },
+      "Pinky2": {
+        "mid_surface_clearance_mm": 5.12,
+        "tail_surface_clearance_mm": 4.98,
+        "inside_mesh": true
+      },
+      "Pinky3": {
+        "mid_surface_clearance_mm": 3.33,
+        "tail_surface_clearance_mm": 1.56,
+        "inside_mesh": true
+      },
+      "Thumb1": {
+        "mid_surface_clearance_mm": 10.09,
+        "tail_surface_clearance_mm": 7.58,
+        "inside_mesh": true
+      },
+      "Thumb2": {
+        "mid_surface_clearance_mm": 6.51,
+        "tail_surface_clearance_mm": 6.4,
+        "inside_mesh": true
+      },
+      "Thumb3": {
+        "mid_surface_clearance_mm": 3.68,
+        "tail_surface_clearance_mm": 2.34,
+        "inside_mesh": true
+      }
+    }
+  },
+  "meshes": {
+    "Clara_Hand_Skin_L": {
+      "object": "Clara_Hand_Skin_L",
+      "verts": 6694,
+      "polys": 6692,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 6692,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Hand_Nails_L": {
+      "object": "Clara_Hand_Nails_L",
+      "verts": 1000,
+      "polys": 990,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 990,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_Shell_L": {
+      "object": "Clara_Glove_Shell_L",
+      "verts": 3483,
+      "polys": 3577,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 3385,
+      "tris": 192,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_KnuckleGuard_L": {
+      "object": "Clara_Glove_KnuckleGuard_L",
+      "verts": 1224,
+      "polys": 1222,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 1222,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_KnuckleCollar_L": {
+      "object": "Clara_Glove_KnuckleCollar_L",
+      "verts": 400,
+      "polys": 400,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 400,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_FingerTrim_L": {
+      "object": "Clara_Glove_FingerTrim_L",
+      "verts": 1728,
+      "polys": 1720,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 1720,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_ThumbCrotch_L": {
+      "object": "Clara_Glove_ThumbCrotch_L",
+      "verts": 2120,
+      "polys": 2120,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 2120,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_PalmPads_L": {
+      "object": "Clara_Glove_PalmPads_L",
+      "verts": 1056,
+      "polys": 1054,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 1054,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_WristStrap_L": {
+      "object": "Clara_Glove_WristStrap_L",
+      "verts": 1464,
+      "polys": 1454,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 1452,
+      "tris": 0,
+      "ngons": 2,
+      "non_manifold": 0
+    },
+    "Clara_Glove_Stitches_L": {
+      "object": "Clara_Glove_Stitches_L",
+      "verts": 2736,
+      "polys": 1824,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 1368,
+      "tris": 0,
+      "ngons": 456,
+      "non_manifold": 0
+    },
+    "Clara_Hand_Skin_R": {
+      "object": "Clara_Hand_Skin_R",
+      "verts": 6694,
+      "polys": 6692,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 6692,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Hand_Nails_R": {
+      "object": "Clara_Hand_Nails_R",
+      "verts": 1000,
+      "polys": 990,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 990,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_Shell_R": {
+      "object": "Clara_Glove_Shell_R",
+      "verts": 3483,
+      "polys": 3577,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 3385,
+      "tris": 192,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_KnuckleGuard_R": {
+      "object": "Clara_Glove_KnuckleGuard_R",
+      "verts": 1224,
+      "polys": 1222,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 1222,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_KnuckleCollar_R": {
+      "object": "Clara_Glove_KnuckleCollar_R",
+      "verts": 400,
+      "polys": 400,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 400,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_FingerTrim_R": {
+      "object": "Clara_Glove_FingerTrim_R",
+      "verts": 1728,
+      "polys": 1720,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 1720,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_ThumbCrotch_R": {
+      "object": "Clara_Glove_ThumbCrotch_R",
+      "verts": 2120,
+      "polys": 2120,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 2120,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_PalmPads_R": {
+      "object": "Clara_Glove_PalmPads_R",
+      "verts": 1056,
+      "polys": 1054,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 1054,
+      "tris": 0,
+      "ngons": 0,
+      "non_manifold": 0
+    },
+    "Clara_Glove_WristStrap_R": {
+      "object": "Clara_Glove_WristStrap_R",
+      "verts": 1464,
+      "polys": 1454,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 1452,
+      "tris": 0,
+      "ngons": 2,
+      "non_manifold": 0
+    },
+    "Clara_Glove_Stitches_R": {
+      "object": "Clara_Glove_Stitches_R",
+      "verts": 2736,
+      "polys": 1824,
+      "loose_removed": 0,
+      "zero_faces_removed": 0,
+      "unused_slots_removed": 0,
+      "quads": 1368,
+      "tris": 0,
+      "ngons": 456,
+      "non_manifold": 0
+    }
+  }
+}

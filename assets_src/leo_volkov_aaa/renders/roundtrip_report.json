@@ -1,0 +1,75 @@
+{
+  "glb_path": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/dist/leo_volkov_aaa_high.glb",
+  "glb_bytes": 131515956,
+  "mesh_count": 46,
+  "armature_found": true,
+  "armature_name": "LEO_RIG",
+  "bone_count": 53,
+  "ctrl_bone_count": 0,
+  "has_head_top_end": true,
+  "material_count": 46,
+  "image_count": 111,
+  "bounds_min_m": [
+    -0.96155,
+    -0.2188,
+    -0.0
+  ],
+  "bounds_max_m": [
+    0.96155,
+    0.25466,
+    1.8308
+  ],
+  "low_roughness_mats": [],
+  "low_coat_roughness_mats": [],
+  "nonzero_sheen_mats": [],
+  "cornea_materials": [
+    {
+      "name": "Mat_Leo_EyeCornea",
+      "base_color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "alpha": 0.03,
+      "roughness": 0.045
+    }
+  ],
+  "sunglasses_lens_materials": [
+    {
+      "name": "Mat_Leo_SunglassesLens",
+      "base_color": [
+        0.015,
+        0.016,
+        0.014,
+        1.0
+      ],
+      "alpha": 0.92,
+      "roughness": 0.048,
+      "coat_roughness": 0.048
+    }
+  ],
+  "pil_diff_vs_render_01_front": {
+    "ref_image": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/renders/render_01_front.png",
+    "cmp_image": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/renders/render_12_glb_roundtrip_front.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "mean_abs_diff_255": 0.5047,
+    "mean_abs_diff_norm": 0.001979,
+    "mean_abs_diff_rgb": [
+      0.5084,
+      0.5066,
+      0.4992
+    ],
+    "fg_mean_abs_diff_255": 1.2769,
+    "rmse_255": 2.4402,
+    "rmse_rgb": [
+      2.4605,
+      2.4528,
+      2.4071
+    ],
+    "max_abs_diff_255": 119
+  }
+}

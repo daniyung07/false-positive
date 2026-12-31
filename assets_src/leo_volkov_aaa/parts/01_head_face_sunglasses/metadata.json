@@ -1,0 +1,394 @@
+{
+  "part": "01_head_face_sunglasses",
+  "collection": "PART_HEAD_FACE_SUNGLASSES",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/01_head_face_sunglasses/head_face_sunglasses.blend",
+  "blender_version": "5.3.1",
+  "source_base_body": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/00_base_body/base_body.blend",
+  "coordinate_frame": {
+    "forward": "-Y",
+    "back": "+Y",
+    "left": "+X",
+    "right": "-X",
+    "up": "+Z"
+  },
+  "crown_metrics_m": {
+    "bare_skull_crown_z": 1.82,
+    "buzz_cap_crown_z": 1.8291,
+    "buzz_tufts_crown_z": 1.8308,
+    "total_buzz_crown_z": 1.8308,
+    "target_buzz_crown_z": [
+      1.829,
+      1.832
+    ]
+  },
+  "neck_collar_datum_m": {
+    "bust_min_z": 1.5,
+    "turtleneck_collar_overlap_z": [
+      1.52,
+      1.595
+    ],
+    "bust_caps": 1
+  },
+  "sunglasses_bounds_m": {
+    "frame_min": [
+      -0.08339,
+      -0.15779,
+      1.68156
+    ],
+    "frame_max": [
+      0.08339,
+      0.01358,
+      1.72163
+    ],
+    "temple_rear_max_y": 0.01358,
+    "ear_L_back_y": 0.0045
+  },
+  "clearance_audit_mm": {
+    "frame_vs_exterior_head": {
+      "min_euclid_mm": 1.125,
+      "min_vert_mm": 1.12,
+      "p05_vert_mm": 2.159,
+      "min_face_mm": 1.228,
+      "penetrated_verts": 0,
+      "penetrated_faces": 0
+    },
+    "lens_L_vs_exterior_head": {
+      "min_euclid_mm": 3.929,
+      "min_vert_mm": -0.438,
+      "p05_vert_mm": 5.407,
+      "min_face_mm": -1.604,
+      "penetrated_verts": 0,
+      "penetrated_faces": 0
+    },
+    "lens_R_vs_exterior_head": {
+      "min_euclid_mm": 3.929,
+      "min_vert_mm": -0.636,
+      "p05_vert_mm": 4.908,
+      "min_face_mm": -1.604,
+      "penetrated_verts": 0,
+      "penetrated_faces": 0
+    },
+    "frame_min_euclid_to_brows_mm": 1.391,
+    "frame_min_euclid_to_lashes_mm": 12.408,
+    "lens_L_min_euclid_to_brows_mm": 3.522,
+    "lens_R_min_euclid_to_brows_mm": 3.522,
+    "lens_L_min_euclid_to_lashes_mm": 7.421,
+    "lens_R_min_euclid_to_lashes_mm": 7.421
+  },
+  "landmarks_m": {
+    "crown_bare": [
+      0.0,
+      -0.04452,
+      1.82
+    ],
+    "glabella": [
+      0.0,
+      -0.14196,
+      1.72181
+    ],
+    "brow_L": [
+      0.02702,
+      -0.14158,
+      1.71992
+    ],
+    "eye_L": [
+      0.03148,
+      -0.11753,
+      1.70317
+    ],
+    "eye_R": [
+      -0.03148,
+      -0.11753,
+      1.70317
+    ],
+    "eye_cornea_front_y": -0.1311,
+    "nose_bridge": [
+      0.0,
+      -0.14294,
+      1.69221
+    ],
+    "nose_tip": [
+      0.0,
+      -0.16186,
+      1.65725
+    ],
+    "subnasale": [
+      0.0,
+      -0.1573,
+      1.65215
+    ],
+    "mouth_mid": [
+      -0.00238,
+      -0.13728,
+      1.62621
+    ],
+    "chin_front": [
+      0.0,
+      -0.14273,
+      1.5923
+    ],
+    "chin_bottom": [
+      0.0,
+      -0.09646,
+      1.57035
+    ],
+    "jaw_gonion_L": [
+      0.06532,
+      -0.061,
+      1.61426
+    ],
+    "ear_L_min": [
+      0.07513,
+      -0.04724,
+      1.6516
+    ],
+    "ear_L_max": [
+      0.09434,
+      0.0045,
+      1.73557
+    ],
+    "back_skull_max_y": [
+      0.0,
+      0.07228,
+      1.74578
+    ]
+  },
+  "meshes": {
+    "Leo_HeadFaceNeck": {
+      "verts": 4466,
+      "polys": 4488,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 5
+    },
+    "Leo_Eyes": {
+      "verts": 1068,
+      "polys": 1100,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Leo_Teeth": {
+      "verts": 3902,
+      "polys": 4112,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Leo_Tongue": {
+      "verts": 226,
+      "polys": 224,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Leo_Eyebrows": {
+      "verts": 960,
+      "polys": 956,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Leo_Eyelashes": {
+      "verts": 96,
+      "polys": 92,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Leo_BuzzHairCap": {
+      "verts": 3586,
+      "polys": 3648,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Leo_BuzzHairTufts": {
+      "verts": 3240,
+      "polys": 3024,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Leo_Sunglasses_Frame": {
+      "verts": 2308,
+      "polys": 2374,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Leo_Sunglasses_Lens_L": {
+      "verts": 936,
+      "polys": 934,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Leo_Sunglasses_Lens_R": {
+      "verts": 936,
+      "polys": 934,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    }
+  },
+  "materials": {
+    "Mat_Leo_BuzzHairCap": {
+      "roughness": "LINKED",
+      "coat_weight": 0.0,
+      "coat_roughness": 0.5,
+      "sheen_weight": 0.0,
+      "alpha": "LINKED"
+    },
+    "Mat_Leo_BuzzTufts": {
+      "roughness": 0.84,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.48,
+      "sheen_weight": 0.0,
+      "alpha": "LINKED"
+    },
+    "Mat_Leo_Eyebrows": {
+      "roughness": 0.68,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.48,
+      "sheen_weight": 0.0,
+      "alpha": "LINKED"
+    },
+    "Mat_Leo_EyeCornea": {
+      "roughness": 0.045,
+      "coat_weight": 1.0,
+      "coat_roughness": 0.045,
+      "sheen_weight": 0.0,
+      "alpha": 0.03
+    },
+    "Mat_Leo_EyeIrisSclera": {
+      "roughness": 0.22,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.18,
+      "sheen_weight": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Leo_Eyelashes": {
+      "roughness": 0.56,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.48,
+      "sheen_weight": 0.0,
+      "alpha": "LINKED"
+    },
+    "Mat_Leo_HeadSkin": {
+      "roughness": "LINKED",
+      "coat_weight": 0.015,
+      "coat_roughness": 0.4,
+      "sheen_weight": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Leo_ShadesFrame": {
+      "roughness": "LINKED",
+      "coat_weight": 0.08,
+      "coat_roughness": 0.32,
+      "sheen_weight": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Leo_ShadesRubber": {
+      "roughness": 0.68,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.45,
+      "sheen_weight": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Leo_SunglassesLens": {
+      "roughness": 0.048,
+      "coat_weight": 1.0,
+      "coat_roughness": 0.048,
+      "sheen_weight": 0.0,
+      "alpha": 0.92
+    },
+    "Mat_Leo_Teeth": {
+      "roughness": 0.28,
+      "coat_weight": 0.35,
+      "coat_roughness": 0.085,
+      "sheen_weight": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Leo_Tongue": {
+      "roughness": 0.42,
+      "coat_weight": 0.22,
+      "coat_roughness": 0.11,
+      "sheen_weight": 0.0,
+      "alpha": 1.0
+    }
+  },
+  "textures": {
+    "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/01_head_face_sunglasses/textures/head_albedo.png",
+    "normal": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/01_head_face_sunglasses/textures/head_normal.png",
+    "roughness": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/01_head_face_sunglasses/textures/head_roughness.png",
+    "buzz_cap_albedo": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/01_head_face_sunglasses/textures/buzz_cap_albedo.png",
+    "buzz_cap_normal": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/01_head_face_sunglasses/textures/buzz_cap_normal.png",
+    "buzz_cap_roughness": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/01_head_face_sunglasses/textures/buzz_cap_roughness.png",
+    "buzz_cap_normal_mean_rgb": [
+      127.5,
+      127.5,
+      251.1
+    ],
+    "buzz_cap_normal_std_rgb": [
+      22.12,
+      21.79,
+      4.94
+    ],
+    "buzz_cap_roughness_min_max": [
+      0.7448,
+      0.916
+    ],
+    "buzz_tuft_card": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/01_head_face_sunglasses/textures/buzz_tuft_card.png",
+    "frame_normal": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/01_head_face_sunglasses/textures/frame_normal.png",
+    "frame_roughness": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/01_head_face_sunglasses/textures/frame_roughness.png",
+    "frame_normal_mean_rgb": [
+      127.5,
+      127.5,
+      254.8
+    ],
+    "eye": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/01_head_face_sunglasses/textures/eye_leo.png",
+    "eyebrow": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/01_head_face_sunglasses/textures/eyebrow_leo.png",
+    "eyelash": "/home/antigravity/daniyung07/false-positive/assets_src/leo_volkov_aaa/parts/01_head_face_sunglasses/textures/eyelash_leo.png",
+    "normal_mean_rgb": [
+      127.5,
+      127.5,
+      253.1
+    ],
+    "normal_std_rgb": [
+      15.38,
+      14.96,
+      3.36
+    ],
+    "normal_b_min": 221.3,
+    "roughness_min_max_mean": [
+      0.4184,
+      0.8939,
+      0.6563
+    ],
+    "active_uv_pixels": 1242159,
+    "uv_fill_pct": 29.6
+  }
+}
