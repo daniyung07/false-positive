@@ -1,0 +1,77 @@
+{
+  "mesh_count": 27,
+  "total_v": 18686,
+  "total_p": 19190,
+  "nm_t": 0,
+  "za_t": 0,
+  "lv_t": 0,
+  "ng12_t": 0,
+  "scale_bad": [],
+  "mat_issues": [],
+  "unpacked_images": [],
+  "ov_02": {},
+  "ov_00": {},
+  "ov_01": {},
+  "key_bounds": {
+    "Jax_Vest_Carabiner_R": {
+      "min_x": -0.1607,
+      "max_x": -0.10664,
+      "max_y": -0.17206,
+      "max_z": 1.54111
+    },
+    "Jax_Vest_CarrierBody": {
+      "min_x": -0.24551,
+      "max_x": 0.24551,
+      "max_y": 0.19054,
+      "max_z": 1.578
+    },
+    "Jax_Vest_RadioCord_L": {
+      "min_x": 0.087,
+      "max_x": 0.14638,
+      "max_y": 0.21491,
+      "max_z": 1.65262
+    },
+    "Jax_Vest_RadioHandset_L": {
+      "min_x": 0.11121,
+      "max_x": 0.20602,
+      "max_y": -0.08184,
+      "max_z": 1.69746
+    },
+    "Jax_Vest_RadioPTT_L": {
+      "min_x": 0.09178,
+      "max_x": 0.14745,
+      "max_y": -0.18169,
+      "max_z": 1.5152
+    },
+    "Jax_Vest_RadioPouch_L": {
+      "min_x": 0.14974,
+      "max_x": 0.25026,
+      "max_y": -0.07825,
+      "max_z": 1.424
+    },
+    "Jax_Vest_ShoulderPad_L": {
+      "min_x": 0.10095,
+      "max_x": 0.16305,
+      "max_y": 0.19546,
+      "max_z": 1.64935
+    },
+    "Jax_Vest_ShoulderPad_R": {
+      "min_x": -0.16386,
+      "max_x": -0.10095,
+      "max_y": 0.19559,
+      "max_z": 1.64935
+    },
+    "Jax_Vest_ShoulderStrap_L": {
+      "min_x": 0.11094,
+      "max_x": 0.15434,
+      "max_y": 0.2016,
+      "max_z": 1.65012
+    },
+    "Jax_Vest_ShoulderStrap_R": {
+      "min_x": -0.15466,
+      "max_x": -0.11094,
+      "max_y": 0.20212,
+      "max_z": 1.65012
+    }
+  }
+}

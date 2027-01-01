@@ -1,0 +1,82 @@
+[
+  {
+    "set": "cordura_1000d",
+    "mean_R": 127.49,
+    "mean_G": 127.51,
+    "mean_B": 251.7,
+    "std_R": 20.31,
+    "std_G": 20.31,
+    "rough_min": 0.7647,
+    "rough_max": 0.8431
+  },
+  {
+    "set": "molle_webbing",
+    "mean_R": 127.48,
+    "mean_G": 127.51,
+    "mean_B": 249.2,
+    "std_R": 27.74,
+    "std_G": 25.69,
+    "rough_min": 0.8039,
+    "rough_max": 0.9373
+  },
+  {
+    "set": "velcro_loop",
+    "mean_R": 127.5,
+    "mean_G": 127.5,
+    "mean_B": 253.45,
+    "std_R": 14.04,
+    "std_G": 14.12,
+    "rough_min": 0.8941,
+    "rough_max": 0.9569
+  },
+  {
+    "set": "pauldron_camo_ripstop",
+    "mean_R": 127.5,
+    "mean_G": 127.5,
+    "mean_B": 250.39,
+    "std_R": 23.68,
+    "std_G": 23.69,
+    "rough_min": 0.7686,
+    "rough_max": 0.898
+  },
+  {
+    "set": "armor_polymer",
+    "mean_R": 127.5,
+    "mean_G": 127.5,
+    "mean_B": 254.84,
+    "std_R": 5.83,
+    "std_G": 5.78,
+    "rough_min": 0.4353,
+    "rough_max": 0.5725
+  },
+  {
+    "set": "gunmetal_brushed",
+    "mean_R": 127.5,
+    "mean_G": 127.5,
+    "mean_B": 254.65,
+    "std_R": 1.09,
+    "std_G": 10.25,
+    "rough_min": 0.2471,
+    "rough_max": 0.3843
+  },
+  {
+    "set": "shell_crimson",
+    "mean_R": 127.5,
+    "mean_G": 127.5,
+    "mean_B": 251.09,
+    "std_R": 31.25,
+    "std_G": 1.54,
+    "rough_min": 0.3216,
+    "rough_max": 0.4745
+  },
+  {
+    "set": "shell_brass",
+    "mean_R": 127.5,
+    "mean_G": 127.5,
+    "mean_B": 251.27,
+    "std_R": 0.96,
+    "std_G": 30.67,
+    "rough_min": 0.2,
+    "rough_max": 0.3529
+  }
+]

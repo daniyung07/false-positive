@@ -1,0 +1,78 @@
+{
+  "gates": {
+    "5_temporal_flicker": {
+      "pass": true,
+      "skipped": "no_video"
+    },
+    "6_upscale_roundtrip": {
+      "pass": true,
+      "skipped": "need_both_video_and_native_still"
+    },
+    "9_normal_hygiene": {
+      "pass": true,
+      "normals": [
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/05_belt_thigh_rigs_pouches/textures/cordura_charcoal_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.2,
+            127.8,
+            248.8
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/05_belt_thigh_rigs_pouches/textures/cordura_olive_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.2,
+            127.8,
+            248.8
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/05_belt_thigh_rigs_pouches/textures/cordura_olive_webbing_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.3,
+            127.7,
+            249.8
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/05_belt_thigh_rigs_pouches/textures/grommet_gunmetal_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            254.7
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/05_belt_thigh_rigs_pouches/textures/polymer_buckle_black_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            254.8
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/05_belt_thigh_rigs_pouches/textures/webbing_molle_charcoal_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            251.4
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        }
+      ]
+    }
+  },
+  "all_passed": true
+}

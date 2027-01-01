@@ -1,0 +1,26 @@
+{
+  "mesh_count": 27,
+  "total_v": 38202,
+  "total_p": 38158,
+  "nm_t": 0,
+  "za_t": 0,
+  "lv_t": 0,
+  "tri_t": 0,
+  "ng_t": 0,
+  "min_x": -0.831571,
+  "max_x": 0.831571,
+  "mid_x": 0.0,
+  "camo_wear_float_color_meshes": 23,
+  "scale_bad": [],
+  "used_mats": [
+    "Mat_Jax_BDU_Button",
+    "Mat_Jax_BDU_TrimDark",
+    "Mat_Jax_BDU_UrbanCamo"
+  ],
+  "mat_issues": [],
+  "unpacked_images": [],
+  "vert_pen_vs_base_body": 0,
+  "min_clr_mm": 5.028,
+  "worst_obj": "Jax_BDU_Shirt",
+  "missing_wave2b_datums": []
+}

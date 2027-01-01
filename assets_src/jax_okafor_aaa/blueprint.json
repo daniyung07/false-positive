@@ -1,0 +1,2638 @@
+{
+  "meta": {
+    "character": "Jax 'Rhino' Okafor",
+    "roster_id": "05",
+    "callsign": "RHINO",
+    "asset_id": "jax_okafor_aaa",
+    "version": "1.0.0",
+    "units": "meters",
+    "helmeted_crown_height_m": 1.95,
+    "bare_crown_height_m": 1.925,
+    "bare_sole_z_m": 0.036,
+    "blender_version_target": "5.3.1",
+    "gltf_toolchain_node_modules": "assets_src/marcus_zero_aaa/tools/node_modules",
+    "references": {
+      "sheet_4view": "assets_src/jax_okafor_aaa/refs/sheet_4view.jpg",
+      "front": "assets_src/jax_okafor_aaa/refs/front.jpg",
+      "left_profile": "assets_src/jax_okafor_aaa/refs/left_profile.jpg",
+      "back": "assets_src/jax_okafor_aaa/refs/back.jpg",
+      "three_quarter": "assets_src/jax_okafor_aaa/refs/three_quarter.jpg"
+    },
+    "color_space_note": "Empirically verified in Blender 5.3.1: image.pixels holds raw sRGB byte/255 values for JPEG loads; both srgb_rgb/srgb_hex and accurately converted linear_rgb are provided. Use linear_rgb for Blender Principled BSDF Base Color inputs and keep sheen_weight=0.0, roughness>=0.045, coat_roughness>=0.045."
+  },
+  "asymmetry_rules": {
+    "coordinate_frame": {
+      "forward": "-Y",
+      "backward": "+Y",
+      "up": "+Z",
+      "character_left": "+X (viewer RIGHT in front view, viewer LEFT in back view, facing camera in left_profile)",
+      "character_right": "-X (viewer LEFT in front view, viewer RIGHT in back view)"
+    },
+    "view_consistency_note": "front.jpg, three_quarter.jpg, left_profile.jpg, and back.jpg are 100% consistent on asymmetry: Character LEFT (+X) carries the SINGLE circular ribbed gas-mask filter canister on the left cheek, shoulder radio handset + whip antenna + coiled black cord routing over the left shoulder onto the upper back, secondary upper-left chest PTT switch, tall left-flank cummerbund radio/pouch, and 1 large boxy olive-drab demolition thigh pouch with twin buckled thigh straps. Character RIGHT (-X) has a flush capped gas-mask port (NO canister), brushed gunmetal D-ring carabiner clipped to the right shoulder strap, compact matte-charcoal right-flank side pouch, and 1 slim narrow matte-charcoal vertical drop-leg carrier with twin buckled thigh straps. Note: in front.jpg arms angle downward slightly (~12-15 deg) relative to horizontal Mixamo T-pose; in left_profile.jpg Jax faces viewer-LEFT (-Y) with his LEFT arm (+X) hanging down beside the torso.",
+    "character_left_pos_x": [
+      "STRICTLY ONE chunky circular ribbed gas-mask filter canister on Character LEFT (+X) cheek",
+      "shoulder tactical radio handset + whip antenna + coiled black cord routing over LEFT (+X) shoulder onto upper-left back MOLLE",
+      "secondary upper-left chest PTT switch hanging below radio handset",
+      "tall left-flank cummerbund radio/pouch",
+      "1 large boxy olive-drab Cordura demolition thigh pouch with twin buckled thigh straps on outer LEFT (+X) thigh"
+    ],
+    "character_right_neg_x": [
+      "flush capped gas-mask inhalation port on Character RIGHT (-X) cheek (NO filter canister)",
+      "brushed gunmetal/steel D-ring carabiner clipped to upper RIGHT (-X) shoulder strap",
+      "compact matte-charcoal side pouch on RIGHT (-X) flank of cummerbund",
+      "1 slim narrow matte-charcoal vertical drop-leg carrier with twin buckled thigh straps on outer RIGHT (-X) thigh"
+    ],
+    "central_symmetric": [
+      "matte-black FAST/EOD ballistic helmet shell with NVG shroud, side ARC rails, rear occipital Velcro band, and bilateral earcup comms pods",
+      "smoked tinted ballistic goggles with elastic strap wrapping around helmet shell",
+      "heavy matte-charcoal ballistic neck collar around gas-mask base",
+      "center-front 6-round 12ga elastic shotgun shell strip (dark crimson/oxblood hulls, metallic brass rims UP)",
+      "3 front double mag pouches across lower chest plate carrier",
+      "contoured matte-charcoal MOLLE ballistic groin protector flap",
+      "rear drag handle loop under collar, wide rear Velcro ID panel, 5 MOLLE rows, and 2 wide lower-back demolition/utility pouches with Fastex buckles",
+      "symmetric digital urban-camo combat shirt sleeves & pants, dark charcoal deltoid pauldrons with loop Velcro patches, and matte-black posterior elbow pads with twin arm straps",
+      "bilateral heavy matte-charcoal knee caps + full-length ribbed shin greaves + twin rear retention straps/buckles + armored metatarsal instep plates",
+      "dead-flat zero-heel matte-black leather & Vibram-lug military combat boots resting flush at Z=0.000000 m (bare sole at Z=0.036 m)",
+      "STRICTLY WEAPONLESS matte-black hard-knuckle tactical gloves on BOTH hands (full 15/15 Mixamo finger articulation L->R)"
+    ]
+  },
+  "landmarks": {
+    "spec_canonical": {
+      "source_doc": "docs/pose_bone_specs/00_Master_Rig_Standards_Foot_Hand_6Heroes.md",
+      "row": "05",
+      "build_class": "Male Heavy EOD-9 Breacher",
+      "height_helmeted_crown_z_m": 1.95,
+      "height_bare_crown_z_m": 1.925,
+      "bare_sole_z_m": 0.036,
+      "landmarks_z_m": {
+        "Crown_helmeted": 1.95,
+        "Crown_bare": 1.925,
+        "Neck": 1.638,
+        "Shoulder": 1.537,
+        "Hips_live": 1.045,
+        "Hips_sheet": 0.998,
+        "Knee_live": 0.558,
+        "Knee_sheet": 0.515,
+        "Ankle": 0.136,
+        "Bare_sole": 0.036,
+        "Floor": 0.0
+      },
+      "half_widths_x_m": {
+        "Hip_joint": 0.114,
+        "Shoulder_joint": 0.216,
+        "Shoulder_outer": 0.3
+      },
+      "segment_lengths_m": {
+        "UpperArm": 0.302,
+        "ForeArm": 0.304,
+        "Wrist_to_Palm": 0.106,
+        "Max_Arm_Reach": 0.606,
+        "Safe_Arm_Reach_R": 0.555,
+        "Safe_Arm_Reach_L": 0.575,
+        "Thigh": 0.455,
+        "Shin": 0.427,
+        "Max_Leg_Reach": 0.882,
+        "Safe_Leg_Reach": 0.858
+      },
+      "pre_bend_local_euler_xyz_deg": {
+        "LeftForeArm": [
+          0.0,
+          0.0,
+          38.0
+        ],
+        "RightForeArm": [
+          0.0,
+          0.0,
+          -38.0
+        ],
+        "LeftLeg": [
+          -22.0,
+          0.0,
+          0.0
+        ],
+        "RightLeg": [
+          -22.0,
+          0.0,
+          0.0
+        ]
+      },
+      "pole_angles_deg": {
+        "LeftLeg": 90.0,
+        "RightLeg": 90.0,
+        "LeftForeArm": 0.0,
+        "RightForeArm": 180.0
+      },
+      "boot_sole_rigid_max_z_m": 0.0864,
+      "arm_scale_vs_legacy_cast": 1.0225,
+      "retarget_scale_vs_marcus": [
+        1.1,
+        1.06,
+        1.054
+      ]
+    },
+    "glb_measured": {
+      "source_glb": "public/assets/models/jax_eod.glb",
+      "armature_name": "Armature_Jax",
+      "joint_count": 53,
+      "joint_order": [
+        "mixamorig:Hips",
+        "mixamorig:LeftUpLeg",
+        "mixamorig:LeftLeg",
+        "mixamorig:LeftFoot",
+        "mixamorig:LeftToeBase",
+        "mixamorig:RightUpLeg",
+        "mixamorig:RightLeg",
+        "mixamorig:RightFoot",
+        "mixamorig:RightToeBase",
+        "mixamorig:Spine",
+        "mixamorig:Spine1",
+        "mixamorig:Spine2",
+        "mixamorig:LeftShoulder",
+        "mixamorig:LeftArm",
+        "mixamorig:LeftForeArm",
+        "mixamorig:LeftHand",
+        "mixamorig:LeftHandIndex1",
+        "mixamorig:LeftHandIndex2",
+        "mixamorig:LeftHandIndex3",
+        "mixamorig:LeftHandMiddle1",
+        "mixamorig:LeftHandMiddle2",
+        "mixamorig:LeftHandMiddle3",
+        "mixamorig:LeftHandPinky1",
+        "mixamorig:LeftHandPinky2",
+        "mixamorig:LeftHandPinky3",
+        "mixamorig:LeftHandRing1",
+        "mixamorig:LeftHandRing2",
+        "mixamorig:LeftHandRing3",
+        "mixamorig:LeftHandThumb1",
+        "mixamorig:LeftHandThumb2",
+        "mixamorig:LeftHandThumb3",
+        "mixamorig:Neck",
+        "mixamorig:Head",
+        "mixamorig:HeadTop_End",
+        "mixamorig:RightShoulder",
+        "mixamorig:RightArm",
+        "mixamorig:RightForeArm",
+        "mixamorig:RightHand",
+        "mixamorig:RightHandIndex1",
+        "mixamorig:RightHandIndex2",
+        "mixamorig:RightHandIndex3",
+        "mixamorig:RightHandMiddle1",
+        "mixamorig:RightHandMiddle2",
+        "mixamorig:RightHandMiddle3",
+        "mixamorig:RightHandPinky1",
+        "mixamorig:RightHandPinky2",
+        "mixamorig:RightHandPinky3",
+        "mixamorig:RightHandRing1",
+        "mixamorig:RightHandRing2",
+        "mixamorig:RightHandRing3",
+        "mixamorig:RightHandThumb1",
+        "mixamorig:RightHandThumb2",
+        "mixamorig:RightHandThumb3"
+      ],
+      "bones": {
+        "mixamorig:Hips": {
+          "short_name": "Hips",
+          "parent": null,
+          "head_m": [
+            0.0,
+            -0.00588,
+            0.96482
+          ],
+          "tail_m": [
+            0.0,
+            -0.00588,
+            1.07395
+          ],
+          "length_m": 0.10913,
+          "use_deform": true
+        },
+        "mixamorig:LeftUpLeg": {
+          "short_name": "LeftUpLeg",
+          "parent": "mixamorig:Hips",
+          "head_m": [
+            0.134,
+            0.00139,
+            0.90442
+          ],
+          "tail_m": [
+            0.134,
+            0.00635,
+            0.49381
+          ],
+          "length_m": 0.41065,
+          "use_deform": true
+        },
+        "mixamorig:LeftLeg": {
+          "short_name": "LeftLeg",
+          "parent": "mixamorig:LeftUpLeg",
+          "head_m": [
+            0.134,
+            0.00635,
+            0.49381
+          ],
+          "tail_m": [
+            0.14877,
+            0.03552,
+            0.12844
+          ],
+          "length_m": 0.36683,
+          "use_deform": true
+        },
+        "mixamorig:LeftFoot": {
+          "short_name": "LeftFoot",
+          "parent": "mixamorig:LeftLeg",
+          "head_m": [
+            0.14877,
+            0.03552,
+            0.12844
+          ],
+          "tail_m": [
+            0.16018,
+            -0.10527,
+            0.01999
+          ],
+          "length_m": 0.17808,
+          "use_deform": true
+        },
+        "mixamorig:LeftToeBase": {
+          "short_name": "LeftToeBase",
+          "parent": "mixamorig:LeftFoot",
+          "head_m": [
+            0.16018,
+            -0.10527,
+            0.01999
+          ],
+          "tail_m": [
+            0.17149,
+            -0.28299,
+            0.0211
+          ],
+          "length_m": 0.17808,
+          "use_deform": true
+        },
+        "mixamorig:RightUpLeg": {
+          "short_name": "RightUpLeg",
+          "parent": "mixamorig:Hips",
+          "head_m": [
+            -0.134,
+            0.00209,
+            0.90442
+          ],
+          "tail_m": [
+            -0.134,
+            0.00729,
+            0.49381
+          ],
+          "length_m": 0.41065,
+          "use_deform": true
+        },
+        "mixamorig:RightLeg": {
+          "short_name": "RightLeg",
+          "parent": "mixamorig:RightUpLeg",
+          "head_m": [
+            -0.134,
+            0.00729,
+            0.49381
+          ],
+          "tail_m": [
+            -0.14877,
+            0.03476,
+            0.12844
+          ],
+          "length_m": 0.3667,
+          "use_deform": true
+        },
+        "mixamorig:RightFoot": {
+          "short_name": "RightFoot",
+          "parent": "mixamorig:RightLeg",
+          "head_m": [
+            -0.14877,
+            0.03476,
+            0.12844
+          ],
+          "tail_m": [
+            -0.1592,
+            -0.10659,
+            0.01995
+          ],
+          "length_m": 0.17849,
+          "use_deform": true
+        },
+        "mixamorig:RightToeBase": {
+          "short_name": "RightToeBase",
+          "parent": "mixamorig:RightFoot",
+          "head_m": [
+            -0.1592,
+            -0.10659,
+            0.01995
+          ],
+          "tail_m": [
+            -0.17325,
+            -0.28452,
+            0.02103
+          ],
+          "length_m": 0.17849,
+          "use_deform": true
+        },
+        "mixamorig:Spine": {
+          "short_name": "Spine",
+          "parent": "mixamorig:Hips",
+          "head_m": [
+            0.0,
+            0.00364,
+            1.07353
+          ],
+          "tail_m": [
+            0.0,
+            0.01474,
+            1.20036
+          ],
+          "length_m": 0.12732,
+          "use_deform": true
+        },
+        "mixamorig:Spine1": {
+          "short_name": "Spine1",
+          "parent": "mixamorig:Spine",
+          "head_m": [
+            0.0,
+            0.01474,
+            1.20036
+          ],
+          "tail_m": [
+            0.0,
+            0.02742,
+            1.34531
+          ],
+          "length_m": 0.1455,
+          "use_deform": true
+        },
+        "mixamorig:Spine2": {
+          "short_name": "Spine2",
+          "parent": "mixamorig:Spine1",
+          "head_m": [
+            0.0,
+            0.02742,
+            1.34531
+          ],
+          "tail_m": [
+            0.0,
+            0.04152,
+            1.50638
+          ],
+          "length_m": 0.16168,
+          "use_deform": true
+        },
+        "mixamorig:LeftShoulder": {
+          "short_name": "LeftShoulder",
+          "parent": "mixamorig:Spine2",
+          "head_m": [
+            0.07671,
+            0.04328,
+            1.48708
+          ],
+          "tail_m": [
+            0.19971,
+            0.04546,
+            1.45544
+          ],
+          "length_m": 0.12703,
+          "use_deform": true
+        },
+        "mixamorig:LeftArm": {
+          "short_name": "LeftArm",
+          "parent": "mixamorig:LeftShoulder",
+          "head_m": [
+            0.19422,
+            0.04645,
+            1.43894
+          ],
+          "tail_m": [
+            0.44214,
+            0.04312,
+            1.4107
+          ],
+          "length_m": 0.24955,
+          "use_deform": true
+        },
+        "mixamorig:LeftForeArm": {
+          "short_name": "LeftForeArm",
+          "parent": "mixamorig:LeftArm",
+          "head_m": [
+            0.44301,
+            0.04394,
+            1.41971
+          ],
+          "tail_m": [
+            0.69012,
+            0.03515,
+            1.39931
+          ],
+          "length_m": 0.2481,
+          "use_deform": true
+        },
+        "mixamorig:LeftHand": {
+          "short_name": "LeftHand",
+          "parent": "mixamorig:LeftForeArm",
+          "head_m": [
+            0.69012,
+            0.03515,
+            1.39931
+          ],
+          "tail_m": [
+            0.74657,
+            0.04197,
+            1.39392
+          ],
+          "length_m": 0.05712,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandIndex1": {
+          "short_name": "LeftHandIndex1",
+          "parent": "mixamorig:LeftHand",
+          "head_m": [
+            0.82187,
+            -0.00203,
+            1.37532
+          ],
+          "tail_m": [
+            0.85575,
+            -0.00778,
+            1.37173
+          ],
+          "length_m": 0.03455,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandIndex2": {
+          "short_name": "LeftHandIndex2",
+          "parent": "mixamorig:LeftHandIndex1",
+          "head_m": [
+            0.85575,
+            -0.00778,
+            1.37173
+          ],
+          "tail_m": [
+            0.88608,
+            -0.01294,
+            1.36851
+          ],
+          "length_m": 0.03094,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandIndex3": {
+          "short_name": "LeftHandIndex3",
+          "parent": "mixamorig:LeftHandIndex2",
+          "head_m": [
+            0.88608,
+            -0.01294,
+            1.36851
+          ],
+          "tail_m": [
+            0.91641,
+            -0.01809,
+            1.36529
+          ],
+          "length_m": 0.03094,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandMiddle1": {
+          "short_name": "LeftHandMiddle1",
+          "parent": "mixamorig:LeftHand",
+          "head_m": [
+            0.82317,
+            0.03042,
+            1.38833
+          ],
+          "tail_m": [
+            0.86757,
+            0.0358,
+            1.38589
+          ],
+          "length_m": 0.04479,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandMiddle2": {
+          "short_name": "LeftHandMiddle2",
+          "parent": "mixamorig:LeftHandMiddle1",
+          "head_m": [
+            0.86757,
+            0.0358,
+            1.38589
+          ],
+          "tail_m": [
+            0.90358,
+            0.04016,
+            1.38391
+          ],
+          "length_m": 0.03633,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandMiddle3": {
+          "short_name": "LeftHandMiddle3",
+          "parent": "mixamorig:LeftHandMiddle2",
+          "head_m": [
+            0.90358,
+            0.04016,
+            1.38391
+          ],
+          "tail_m": [
+            0.9396,
+            0.04452,
+            1.38193
+          ],
+          "length_m": 0.03633,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandPinky1": {
+          "short_name": "LeftHandPinky1",
+          "parent": "mixamorig:LeftHand",
+          "head_m": [
+            0.80486,
+            0.08159,
+            1.39621
+          ],
+          "tail_m": [
+            0.83104,
+            0.09298,
+            1.39621
+          ],
+          "length_m": 0.02855,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandPinky2": {
+          "short_name": "LeftHandPinky2",
+          "parent": "mixamorig:LeftHandPinky1",
+          "head_m": [
+            0.83104,
+            0.09298,
+            1.39621
+          ],
+          "tail_m": [
+            0.84995,
+            0.1012,
+            1.39621
+          ],
+          "length_m": 0.02062,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandPinky3": {
+          "short_name": "LeftHandPinky3",
+          "parent": "mixamorig:LeftHandPinky2",
+          "head_m": [
+            0.84995,
+            0.1012,
+            1.39621
+          ],
+          "tail_m": [
+            0.86886,
+            0.10942,
+            1.39621
+          ],
+          "length_m": 0.02062,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandRing1": {
+          "short_name": "LeftHandRing1",
+          "parent": "mixamorig:LeftHand",
+          "head_m": [
+            0.81667,
+            0.05574,
+            1.39561
+          ],
+          "tail_m": [
+            0.85447,
+            0.06709,
+            1.39472
+          ],
+          "length_m": 0.03948,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandRing2": {
+          "short_name": "LeftHandRing2",
+          "parent": "mixamorig:LeftHandRing1",
+          "head_m": [
+            0.85447,
+            0.06709,
+            1.39472
+          ],
+          "tail_m": [
+            0.8861,
+            0.0766,
+            1.39398
+          ],
+          "length_m": 0.03304,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandRing3": {
+          "short_name": "LeftHandRing3",
+          "parent": "mixamorig:LeftHandRing2",
+          "head_m": [
+            0.8861,
+            0.0766,
+            1.39398
+          ],
+          "tail_m": [
+            0.91773,
+            0.08611,
+            1.39324
+          ],
+          "length_m": 0.03304,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandThumb1": {
+          "short_name": "LeftHandThumb1",
+          "parent": "mixamorig:LeftHand",
+          "head_m": [
+            0.73455,
+            0.00343,
+            1.38253
+          ],
+          "tail_m": [
+            0.7562,
+            -0.00807,
+            1.35054
+          ],
+          "length_m": 0.0403,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandThumb2": {
+          "short_name": "LeftHandThumb2",
+          "parent": "mixamorig:LeftHandThumb1",
+          "head_m": [
+            0.7562,
+            -0.00807,
+            1.35053
+          ],
+          "tail_m": [
+            0.79476,
+            -0.01312,
+            1.3213
+          ],
+          "length_m": 0.04865,
+          "use_deform": true
+        },
+        "mixamorig:LeftHandThumb3": {
+          "short_name": "LeftHandThumb3",
+          "parent": "mixamorig:LeftHandThumb2",
+          "head_m": [
+            0.79476,
+            -0.01312,
+            1.3213
+          ],
+          "tail_m": [
+            0.83324,
+            -0.00493,
+            1.29268
+          ],
+          "length_m": 0.04865,
+          "use_deform": true
+        },
+        "mixamorig:Neck": {
+          "short_name": "Neck",
+          "parent": "mixamorig:Spine2",
+          "head_m": [
+            0.0,
+            0.04169,
+            1.50838
+          ],
+          "tail_m": [
+            0.0,
+            0.04169,
+            1.57418
+          ],
+          "length_m": 0.06579,
+          "use_deform": true
+        },
+        "mixamorig:Head": {
+          "short_name": "Head",
+          "parent": "mixamorig:Neck",
+          "head_m": [
+            0.0,
+            0.01746,
+            1.56955
+          ],
+          "tail_m": [
+            0.0,
+            0.01746,
+            1.72955
+          ],
+          "length_m": 0.16,
+          "use_deform": true
+        },
+        "mixamorig:HeadTop_End": {
+          "short_name": "HeadTop_End",
+          "parent": "mixamorig:Head",
+          "head_m": [
+            0.0,
+            0.01746,
+            1.72955
+          ],
+          "tail_m": [
+            0.0,
+            0.01746,
+            1.88955
+          ],
+          "length_m": 0.16,
+          "use_deform": true
+        },
+        "mixamorig:RightShoulder": {
+          "short_name": "RightShoulder",
+          "parent": "mixamorig:Spine2",
+          "head_m": [
+            -0.07671,
+            0.04011,
+            1.48708
+          ],
+          "tail_m": [
+            -0.19983,
+            0.03793,
+            1.45541
+          ],
+          "length_m": 0.12715,
+          "use_deform": true
+        },
+        "mixamorig:RightArm": {
+          "short_name": "RightArm",
+          "parent": "mixamorig:RightShoulder",
+          "head_m": [
+            -0.19422,
+            0.04645,
+            1.43894
+          ],
+          "tail_m": [
+            -0.44197,
+            0.0562,
+            1.41072
+          ],
+          "length_m": 0.24955,
+          "use_deform": true
+        },
+        "mixamorig:RightForeArm": {
+          "short_name": "RightForeArm",
+          "parent": "mixamorig:RightArm",
+          "head_m": [
+            -0.44301,
+            0.04431,
+            1.41971
+          ],
+          "tail_m": [
+            -0.69012,
+            0.035,
+            1.39931
+          ],
+          "length_m": 0.24812,
+          "use_deform": true
+        },
+        "mixamorig:RightHand": {
+          "short_name": "RightHand",
+          "parent": "mixamorig:RightForeArm",
+          "head_m": [
+            -0.69012,
+            0.035,
+            1.39931
+          ],
+          "tail_m": [
+            -0.74642,
+            0.04044,
+            1.39141
+          ],
+          "length_m": 0.05712,
+          "use_deform": true
+        },
+        "mixamorig:RightHandIndex1": {
+          "short_name": "RightHandIndex1",
+          "parent": "mixamorig:RightHand",
+          "head_m": [
+            -0.82176,
+            -0.00225,
+            1.37482
+          ],
+          "tail_m": [
+            -0.85562,
+            -0.00807,
+            1.37115
+          ],
+          "length_m": 0.03455,
+          "use_deform": true
+        },
+        "mixamorig:RightHandIndex2": {
+          "short_name": "RightHandIndex2",
+          "parent": "mixamorig:RightHandIndex1",
+          "head_m": [
+            -0.85562,
+            -0.00807,
+            1.37115
+          ],
+          "tail_m": [
+            -0.88593,
+            -0.01327,
+            1.36787
+          ],
+          "length_m": 0.03094,
+          "use_deform": true
+        },
+        "mixamorig:RightHandIndex3": {
+          "short_name": "RightHandIndex3",
+          "parent": "mixamorig:RightHandIndex2",
+          "head_m": [
+            -0.88593,
+            -0.01327,
+            1.36787
+          ],
+          "tail_m": [
+            -0.91625,
+            -0.01848,
+            1.36459
+          ],
+          "length_m": 0.03094,
+          "use_deform": true
+        },
+        "mixamorig:RightHandMiddle1": {
+          "short_name": "RightHandMiddle1",
+          "parent": "mixamorig:RightHand",
+          "head_m": [
+            -0.82316,
+            0.02999,
+            1.38833
+          ],
+          "tail_m": [
+            -0.86758,
+            0.03525,
+            1.386
+          ],
+          "length_m": 0.04479,
+          "use_deform": true
+        },
+        "mixamorig:RightHandMiddle2": {
+          "short_name": "RightHandMiddle2",
+          "parent": "mixamorig:RightHandMiddle1",
+          "head_m": [
+            -0.86758,
+            0.03525,
+            1.386
+          ],
+          "tail_m": [
+            -0.90361,
+            0.03952,
+            1.38411
+          ],
+          "length_m": 0.03633,
+          "use_deform": true
+        },
+        "mixamorig:RightHandMiddle3": {
+          "short_name": "RightHandMiddle3",
+          "parent": "mixamorig:RightHandMiddle2",
+          "head_m": [
+            -0.90361,
+            0.03952,
+            1.38411
+          ],
+          "tail_m": [
+            -0.93964,
+            0.04379,
+            1.38222
+          ],
+          "length_m": 0.03633,
+          "use_deform": true
+        },
+        "mixamorig:RightHandPinky1": {
+          "short_name": "RightHandPinky1",
+          "parent": "mixamorig:RightHand",
+          "head_m": [
+            -0.80502,
+            0.08109,
+            1.397
+          ],
+          "tail_m": [
+            -0.83124,
+            0.09238,
+            1.39719
+          ],
+          "length_m": 0.02855,
+          "use_deform": true
+        },
+        "mixamorig:RightHandPinky2": {
+          "short_name": "RightHandPinky2",
+          "parent": "mixamorig:RightHandPinky1",
+          "head_m": [
+            -0.83124,
+            0.09238,
+            1.39719
+          ],
+          "tail_m": [
+            -0.85018,
+            0.10054,
+            1.39733
+          ],
+          "length_m": 0.02062,
+          "use_deform": true
+        },
+        "mixamorig:RightHandPinky3": {
+          "short_name": "RightHandPinky3",
+          "parent": "mixamorig:RightHandPinky2",
+          "head_m": [
+            -0.85018,
+            0.10054,
+            1.39733
+          ],
+          "tail_m": [
+            -0.86911,
+            0.1087,
+            1.39747
+          ],
+          "length_m": 0.02062,
+          "use_deform": true
+        },
+        "mixamorig:RightHandRing1": {
+          "short_name": "RightHandRing1",
+          "parent": "mixamorig:RightHand",
+          "head_m": [
+            -0.81674,
+            0.05521,
+            1.39601
+          ],
+          "tail_m": [
+            -0.85458,
+            0.06645,
+            1.39532
+          ],
+          "length_m": 0.03948,
+          "use_deform": true
+        },
+        "mixamorig:RightHandRing2": {
+          "short_name": "RightHandRing2",
+          "parent": "mixamorig:RightHandRing1",
+          "head_m": [
+            -0.85458,
+            0.06645,
+            1.39532
+          ],
+          "tail_m": [
+            -0.88624,
+            0.07586,
+            1.39474
+          ],
+          "length_m": 0.03304,
+          "use_deform": true
+        },
+        "mixamorig:RightHandRing3": {
+          "short_name": "RightHandRing3",
+          "parent": "mixamorig:RightHandRing2",
+          "head_m": [
+            -0.88624,
+            0.07586,
+            1.39474
+          ],
+          "tail_m": [
+            -0.9179,
+            0.08526,
+            1.39416
+          ],
+          "length_m": 0.03304,
+          "use_deform": true
+        },
+        "mixamorig:RightHandThumb1": {
+          "short_name": "RightHandThumb1",
+          "parent": "mixamorig:RightHand",
+          "head_m": [
+            -0.73445,
+            0.00339,
+            1.38206
+          ],
+          "tail_m": [
+            -0.75608,
+            -0.00768,
+            1.3499
+          ],
+          "length_m": 0.0403,
+          "use_deform": true
+        },
+        "mixamorig:RightHandThumb2": {
+          "short_name": "RightHandThumb2",
+          "parent": "mixamorig:RightHandThumb1",
+          "head_m": [
+            -0.75608,
+            -0.00768,
+            1.3499
+          ],
+          "tail_m": [
+            -0.79464,
+            -0.0124,
+            1.32061
+          ],
+          "length_m": 0.04865,
+          "use_deform": true
+        },
+        "mixamorig:RightHandThumb3": {
+          "short_name": "RightHandThumb3",
+          "parent": "mixamorig:RightHandThumb2",
+          "head_m": [
+            -0.79464,
+            -0.0124,
+            1.32061
+          ],
+          "tail_m": [
+            -0.83316,
+            -0.0039,
+            1.29215
+          ],
+          "length_m": 0.04865,
+          "use_deform": true
+        }
+      },
+      "meshes": {
+        "Jax_Ch15": {
+          "verts": 29508,
+          "polys": 42625,
+          "x_range_m": [
+            -0.6731,
+            0.6731
+          ],
+          "y_range_m": [
+            -0.1998,
+            0.1934
+          ],
+          "z_range_m": [
+            0.0,
+            1.8158
+          ]
+        },
+        "Jax_Hands_Mat_Jax_Cuff.001": {
+          "verts": 1854,
+          "polys": 3072,
+          "x_range_m": [
+            -0.6985,
+            0.6985
+          ],
+          "y_range_m": [
+            -0.0046,
+            0.081
+          ],
+          "z_range_m": [
+            1.3646,
+            1.4464
+          ]
+        },
+        "Jax_Hands_Mat_Jax_Glove.001": {
+          "verts": 3760,
+          "polys": 6552,
+          "x_range_m": [
+            -0.9366,
+            0.9366
+          ],
+          "y_range_m": [
+            -0.026,
+            0.1162
+          ],
+          "z_range_m": [
+            1.2931,
+            1.4279
+          ]
+        },
+        "Jax_Hands_Mat_Jax_KnuckleArmor.001": {
+          "verts": 1844,
+          "polys": 2456,
+          "x_range_m": [
+            -0.8558,
+            0.8558
+          ],
+          "y_range_m": [
+            -0.0122,
+            0.0929
+          ],
+          "z_range_m": [
+            1.3736,
+            1.4101
+          ]
+        }
+      },
+      "overall_mesh_min_z_m": 0.0,
+      "overall_mesh_max_z_m": 1.81576,
+      "measured_landmarks": {
+        "Hips_z": 0.96482,
+        "Hip_half_x": 0.134,
+        "LeftUpLeg_z": 0.90442,
+        "Knee_z": 0.49381,
+        "Ankle_z": 0.12844,
+        "ToeBase_z": 0.01999,
+        "Neck_z": 1.50838,
+        "Head_z": 1.56955,
+        "HeadTop_End_z": 1.72955,
+        "HeadTop_End_tail_z": 1.88955,
+        "Shoulder_arm_z": 1.43894,
+        "Shoulder_arm_half_x": 0.19422,
+        "Wrist_half_x": 0.69012,
+        "UpperArm_len": 0.24954,
+        "ForeArm_len": 0.24811,
+        "Wrist_to_Middle1_len": 0.13359,
+        "Thigh_len": 0.41064,
+        "Shin_len": 0.36683
+      }
+    },
+    "reconciliation": {
+      "glb_joint_count_vs_mpfb_mixamo": {
+        "glb_joints": 53,
+        "mpfb_builtin_mixamo_joints": 52,
+        "difference": "jax_eod.glb includes mixamorig:HeadTop_End (53rd leaf bone) when joint_count==53; base_body must retain all 53 deform bones including HeadTop_End after MPFB Mixamo rig import."
+      },
+      "height_warning": "jax_eod.glb overall mesh height is 1.8158 m (legacy Mixamo EOD body, -0.1342 m vs canonical Row 05 helmeted 1.950 m). Author new AAA base body + rig strictly to canonical Row 05 metric targets!",
+      "deltas_glb_minus_spec_m": {
+        "Mesh_max_z_vs_helmeted_crown": -0.1342,
+        "Mesh_max_z_vs_bare_crown": -0.1092,
+        "Hips_z_vs_live": -0.0802,
+        "Hips_z_vs_sheet": -0.0332,
+        "Hip_half_x": 0.02,
+        "Knee_z_vs_live": -0.0642,
+        "Knee_z_vs_sheet": -0.0212,
+        "Ankle_z": -0.0076,
+        "Neck_z": -0.1296,
+        "HeadTop_End_z_vs_bare_crown": -0.1955,
+        "HeadTop_End_tail_z_vs_bare_crown": -0.0354,
+        "HeadTop_End_z_vs_helmeted_crown": -0.2205,
+        "Shoulder_arm_z": -0.0981,
+        "Shoulder_arm_half_x": -0.0218,
+        "UpperArm_len": -0.0525,
+        "ForeArm_len": -0.0559,
+        "Wrist_to_Middle1_vs_Palm": 0.0276,
+        "Thigh_len": -0.0444,
+        "Shin_len": -0.0602
+      },
+      "canonical_decision": "Author the new AAA base body + Mixamo rig to canonical 00_Master_Rig_Standards row 05 metric targets (helmeted crown Z=1.950 m, bare crown Z=1.925 m, bare sole Z=0.036 m, Neck Z=1.638 m, Shoulder Z=1.537 +/-0.216 m [outer 0.300 m], Hips Z=1.045 +/-0.114 m [sheet 0.998 m], Knee Z=0.558 m [sheet 0.515 m], Ankle Z=0.136 m, UpperArm=0.302 m, ForeArm=0.304 m, Thigh=0.455 m, Shin=0.427 m, Wrist->Palm=0.106 m) while retaining all 53 Mixamo deform bones (including mixamorig:HeadTop_End) for drop-in Three.js compatibility."
+    }
+  },
+  "silhouette": {
+    "calibration": {
+      "front": {
+        "image_size_px": [
+          1024,
+          1024
+        ],
+        "y_top_px": 38,
+        "y_bot_px": 997,
+        "height_px": 959,
+        "center_x_px": 512.0,
+        "px_per_meter": 491.795
+      },
+      "left_profile": {
+        "image_size_px": [
+          1024,
+          1024
+        ],
+        "y_top_px": 40,
+        "y_bot_px": 1003,
+        "height_px": 963,
+        "center_x_px": 510.0,
+        "px_per_meter": 493.846
+      },
+      "back": {
+        "image_size_px": [
+          1024,
+          1024
+        ],
+        "y_top_px": 40,
+        "y_bot_px": 993,
+        "height_px": 953,
+        "center_x_px": 512.0,
+        "px_per_meter": 488.718
+      }
+    },
+    "height_reference_m": 1.95,
+    "bare_head_crown_z_m": 1.925,
+    "helmeted_crown_z_m": 1.95,
+    "notes": "front.jpg and back.jpg are strict weaponless T-pose orthographics calibrated to helmeted_crown_z_m=1.950 m (~2.5 cm EOD-9/FAST helmet shell loft over canonical bare_head_crown_z_m=1.925 m; bare sole Z=0.036 m). front_width_m clips extended arms (Z=1.24..1.58 m) and outer thigh pouches (Z=0.68..1.02 m) to report pure torso/hip width; front_full_span_m retains full unclipped extent. left_profile.jpg shows Jax's LEFT profile facing viewer-LEFT (-Y) with his LEFT arm (+X) hanging beside the torso.",
+    "vertical_slices_5cm": [
+      {
+        "z_m": 0.0,
+        "front_width_m": 0.5266,
+        "front_full_span_m": 0.5266,
+        "front_full_min_x_m": -0.2704,
+        "front_full_max_x_m": 0.2562,
+        "back_width_m": 0.4236,
+        "back_full_span_m": 0.4236,
+        "left_profile_depth_m": 0.1579,
+        "profile_front_neg_y_m": -0.1114,
+        "profile_back_pos_y_m": 0.0466,
+        "note": "flat notched Vibram lug outsole (Z=0.000 m; bare sole Z=0.036 m)"
+      },
+      {
+        "z_m": 0.05,
+        "front_width_m": 0.5612,
+        "front_full_span_m": 0.5612,
+        "front_full_min_x_m": -0.2806,
+        "front_full_max_x_m": 0.2806,
+        "back_width_m": 0.5607,
+        "back_full_span_m": 0.5607,
+        "left_profile_depth_m": 0.3463,
+        "profile_front_neg_y_m": -0.1579,
+        "profile_back_pos_y_m": 0.1883,
+        "note": "matte-black leather combat boot upper & armored metatarsal instep plate"
+      },
+      {
+        "z_m": 0.1,
+        "front_width_m": 0.5185,
+        "front_full_span_m": 0.5185,
+        "front_full_min_x_m": -0.2623,
+        "front_full_max_x_m": 0.2562,
+        "back_width_m": 0.532,
+        "back_full_span_m": 0.532,
+        "left_profile_depth_m": 0.3726,
+        "profile_front_neg_y_m": -0.1883,
+        "profile_back_pos_y_m": 0.1843,
+        "note": "matte-black leather combat boot upper & armored metatarsal instep plate"
+      },
+      {
+        "z_m": 0.15,
+        "front_width_m": 0.4941,
+        "front_full_span_m": 0.4941,
+        "front_full_min_x_m": -0.2481,
+        "front_full_max_x_m": 0.246,
+        "back_width_m": 0.5054,
+        "back_full_span_m": 0.5054,
+        "left_profile_depth_m": 0.3503,
+        "profile_front_neg_y_m": -0.1701,
+        "profile_back_pos_y_m": 0.1802,
+        "note": "matte-black leather combat boot upper & armored metatarsal instep plate"
+      },
+      {
+        "z_m": 0.2,
+        "front_width_m": 0.4941,
+        "front_full_span_m": 0.4941,
+        "front_full_min_x_m": -0.2481,
+        "front_full_max_x_m": 0.246,
+        "back_width_m": 0.489,
+        "back_full_span_m": 0.489,
+        "left_profile_depth_m": 0.2632,
+        "profile_front_neg_y_m": -0.083,
+        "profile_back_pos_y_m": 0.1802,
+        "note": "full-length ribbed matte-charcoal shin greave + twin rear calf straps"
+      },
+      {
+        "z_m": 0.25,
+        "front_width_m": 0.4941,
+        "front_full_span_m": 0.4941,
+        "front_full_min_x_m": -0.2481,
+        "front_full_max_x_m": 0.246,
+        "back_width_m": 0.4972,
+        "back_full_span_m": 0.4972,
+        "left_profile_depth_m": 0.2167,
+        "profile_front_neg_y_m": -0.0364,
+        "profile_back_pos_y_m": 0.1802,
+        "note": "full-length ribbed matte-charcoal shin greave + twin rear calf straps"
+      },
+      {
+        "z_m": 0.3,
+        "front_width_m": 0.4941,
+        "front_full_span_m": 0.4941,
+        "front_full_min_x_m": -0.2481,
+        "front_full_max_x_m": 0.246,
+        "back_width_m": 0.5054,
+        "back_full_span_m": 0.5054,
+        "left_profile_depth_m": 0.2288,
+        "profile_front_neg_y_m": -0.0405,
+        "profile_back_pos_y_m": 0.1883,
+        "note": "full-length ribbed matte-charcoal shin greave + twin rear calf straps"
+      },
+      {
+        "z_m": 0.35,
+        "front_width_m": 0.5022,
+        "front_full_span_m": 0.5022,
+        "front_full_min_x_m": -0.2521,
+        "front_full_max_x_m": 0.2501,
+        "back_width_m": 0.5177,
+        "back_full_span_m": 0.5177,
+        "left_profile_depth_m": 0.241,
+        "profile_front_neg_y_m": -0.0526,
+        "profile_back_pos_y_m": 0.1883,
+        "note": "full-length ribbed matte-charcoal shin greave + twin rear calf straps"
+      },
+      {
+        "z_m": 0.4,
+        "front_width_m": 0.5185,
+        "front_full_span_m": 0.5185,
+        "front_full_min_x_m": -0.2603,
+        "front_full_max_x_m": 0.2582,
+        "back_width_m": 0.5218,
+        "back_full_span_m": 0.5218,
+        "left_profile_depth_m": 0.247,
+        "profile_front_neg_y_m": -0.0607,
+        "profile_back_pos_y_m": 0.1863,
+        "note": "full-length ribbed matte-charcoal shin greave + twin rear calf straps"
+      },
+      {
+        "z_m": 0.45,
+        "front_width_m": 0.4982,
+        "front_full_span_m": 0.4982,
+        "front_full_min_x_m": -0.2521,
+        "front_full_max_x_m": 0.246,
+        "back_width_m": 0.5095,
+        "back_full_span_m": 0.5095,
+        "left_profile_depth_m": 0.2491,
+        "profile_front_neg_y_m": -0.0648,
+        "profile_back_pos_y_m": 0.1843,
+        "note": "heavy matte-charcoal molded knee cap armor & rear retention straps"
+      },
+      {
+        "z_m": 0.5,
+        "front_width_m": 0.49,
+        "front_full_span_m": 0.49,
+        "front_full_min_x_m": -0.2481,
+        "front_full_max_x_m": 0.242,
+        "back_width_m": 0.489,
+        "back_full_span_m": 0.489,
+        "left_profile_depth_m": 0.2612,
+        "profile_front_neg_y_m": -0.085,
+        "profile_back_pos_y_m": 0.1762,
+        "note": "heavy matte-charcoal molded knee cap armor & rear retention straps"
+      },
+      {
+        "z_m": 0.55,
+        "front_width_m": 0.4941,
+        "front_full_span_m": 0.4941,
+        "front_full_min_x_m": -0.2521,
+        "front_full_max_x_m": 0.242,
+        "back_width_m": 0.5054,
+        "back_full_span_m": 0.5054,
+        "left_profile_depth_m": 0.2693,
+        "profile_front_neg_y_m": -0.1174,
+        "profile_back_pos_y_m": 0.1519,
+        "note": "heavy matte-charcoal molded knee cap armor & rear retention straps"
+      },
+      {
+        "z_m": 0.6,
+        "front_width_m": 0.4941,
+        "front_full_span_m": 0.4941,
+        "front_full_min_x_m": -0.2501,
+        "front_full_max_x_m": 0.244,
+        "back_width_m": 0.489,
+        "back_full_span_m": 0.489,
+        "left_profile_depth_m": 0.2572,
+        "profile_front_neg_y_m": -0.1174,
+        "profile_back_pos_y_m": 0.1397,
+        "note": "heavy matte-charcoal molded knee cap armor & rear retention straps"
+      },
+      {
+        "z_m": 0.65,
+        "front_width_m": 0.488,
+        "front_full_span_m": 0.488,
+        "front_full_min_x_m": -0.244,
+        "front_full_max_x_m": 0.244,
+        "back_width_m": 0.489,
+        "back_full_span_m": 0.489,
+        "left_profile_depth_m": 0.2673,
+        "profile_front_neg_y_m": -0.1073,
+        "profile_back_pos_y_m": 0.16,
+        "note": "digital urban camo thighs; LEFT (+X) boxy olive demolition pouch / RIGHT (-X) slim charcoal carrier"
+      },
+      {
+        "z_m": 0.7,
+        "front_width_m": 0.4799,
+        "front_full_span_m": 0.5612,
+        "front_full_min_x_m": -0.2521,
+        "front_full_max_x_m": 0.3091,
+        "back_width_m": 0.4788,
+        "back_full_span_m": 0.577,
+        "left_profile_depth_m": 0.2734,
+        "profile_front_neg_y_m": -0.1093,
+        "profile_back_pos_y_m": 0.164,
+        "note": "digital urban camo thighs; LEFT (+X) boxy olive demolition pouch / RIGHT (-X) slim charcoal carrier (LEFT +X olive demolition pouch & RIGHT -X slim charcoal carrier extend beyond thigh)"
+      },
+      {
+        "z_m": 0.75,
+        "front_width_m": 0.4799,
+        "front_full_span_m": 0.6649,
+        "front_full_min_x_m": -0.3091,
+        "front_full_max_x_m": 0.3558,
+        "back_width_m": 0.4788,
+        "back_full_span_m": 0.6691,
+        "left_profile_depth_m": 0.2977,
+        "profile_front_neg_y_m": -0.1296,
+        "profile_back_pos_y_m": 0.1681,
+        "note": "digital urban camo thighs; LEFT (+X) boxy olive demolition pouch / RIGHT (-X) slim charcoal carrier (left_profile arm hangs down beside torso) (LEFT +X olive demolition pouch & RIGHT -X slim charcoal carrier extend beyond thigh)"
+      },
+      {
+        "z_m": 0.8,
+        "front_width_m": 0.4799,
+        "front_full_span_m": 0.6588,
+        "front_full_min_x_m": -0.307,
+        "front_full_max_x_m": 0.3518,
+        "back_width_m": 0.4788,
+        "back_full_span_m": 0.6732,
+        "left_profile_depth_m": 0.3058,
+        "profile_front_neg_y_m": -0.1336,
+        "profile_back_pos_y_m": 0.1721,
+        "note": "digital urban camo thighs; LEFT (+X) boxy olive demolition pouch / RIGHT (-X) slim charcoal carrier (left_profile arm hangs down beside torso) (LEFT +X olive demolition pouch & RIGHT -X slim charcoal carrier extend beyond thigh)"
+      },
+      {
+        "z_m": 0.85,
+        "front_width_m": 0.4799,
+        "front_full_span_m": 0.673,
+        "front_full_min_x_m": -0.3131,
+        "front_full_max_x_m": 0.3599,
+        "back_width_m": 0.4788,
+        "back_full_span_m": 0.6691,
+        "left_profile_depth_m": 0.324,
+        "profile_front_neg_y_m": -0.1377,
+        "profile_back_pos_y_m": 0.1863,
+        "note": "digital urban camo thighs; LEFT (+X) boxy olive demolition pouch / RIGHT (-X) slim charcoal carrier (left_profile arm hangs down beside torso) (LEFT +X olive demolition pouch & RIGHT -X slim charcoal carrier extend beyond thigh)"
+      },
+      {
+        "z_m": 0.9,
+        "front_width_m": 0.4799,
+        "front_full_span_m": 0.6568,
+        "front_full_min_x_m": -0.307,
+        "front_full_max_x_m": 0.3497,
+        "back_width_m": 0.4788,
+        "back_full_span_m": 0.6609,
+        "left_profile_depth_m": 0.403,
+        "profile_front_neg_y_m": -0.1984,
+        "profile_back_pos_y_m": 0.2045,
+        "note": "digital urban camo thighs; LEFT (+X) boxy olive demolition pouch / RIGHT (-X) slim charcoal carrier (left_profile arm hangs down beside torso) (LEFT +X olive demolition pouch & RIGHT -X slim charcoal carrier extend beyond thigh)"
+      },
+      {
+        "z_m": 0.95,
+        "front_width_m": 0.4799,
+        "front_full_span_m": 0.6425,
+        "front_full_min_x_m": -0.305,
+        "front_full_max_x_m": 0.3375,
+        "back_width_m": 0.4788,
+        "back_full_span_m": 0.6405,
+        "left_profile_depth_m": 0.4192,
+        "profile_front_neg_y_m": -0.2025,
+        "profile_back_pos_y_m": 0.2167,
+        "note": "digital urban camo thighs; LEFT (+X) boxy olive demolition pouch / RIGHT (-X) slim charcoal carrier (left_profile arm hangs down beside torso) (LEFT +X olive demolition pouch & RIGHT -X slim charcoal carrier extend beyond thigh)"
+      },
+      {
+        "z_m": 1.0,
+        "front_width_m": 0.4717,
+        "front_full_span_m": 0.4738,
+        "front_full_min_x_m": -0.2318,
+        "front_full_max_x_m": 0.242,
+        "back_width_m": 0.4788,
+        "back_full_span_m": 0.487,
+        "left_profile_depth_m": 0.4192,
+        "profile_front_neg_y_m": -0.1903,
+        "profile_back_pos_y_m": 0.2288,
+        "note": "ballistic waist belt, contoured MOLLE groin flap & hips (left_profile arm hangs down beside torso)"
+      },
+      {
+        "z_m": 1.05,
+        "front_width_m": 0.4412,
+        "front_full_span_m": 0.4412,
+        "front_full_min_x_m": -0.2155,
+        "front_full_max_x_m": 0.2257,
+        "back_width_m": 0.4481,
+        "back_full_span_m": 0.4481,
+        "left_profile_depth_m": 0.3868,
+        "profile_front_neg_y_m": -0.1721,
+        "profile_back_pos_y_m": 0.2146,
+        "note": "ballistic waist belt, contoured MOLLE groin flap & hips (left_profile arm hangs down beside torso)"
+      },
+      {
+        "z_m": 1.1,
+        "front_width_m": 0.429,
+        "front_full_span_m": 0.429,
+        "front_full_min_x_m": -0.2115,
+        "front_full_max_x_m": 0.2176,
+        "back_width_m": 0.4317,
+        "back_full_span_m": 0.4317,
+        "left_profile_depth_m": 0.3706,
+        "profile_front_neg_y_m": -0.1701,
+        "profile_back_pos_y_m": 0.2005,
+        "note": "ballistic waist belt, contoured MOLLE groin flap & hips (left_profile arm hangs down beside torso)"
+      },
+      {
+        "z_m": 1.15,
+        "front_width_m": 0.5348,
+        "front_full_span_m": 0.5348,
+        "front_full_min_x_m": -0.2643,
+        "front_full_max_x_m": 0.2704,
+        "back_width_m": 0.53,
+        "back_full_span_m": 0.53,
+        "left_profile_depth_m": 0.4738,
+        "profile_front_neg_y_m": -0.2369,
+        "profile_back_pos_y_m": 0.2369,
+        "note": "ballistic carrier lower chest, 3 front double mag pouches, side pouches & 2 lower-back utility pouches (left_profile arm hangs down beside torso)"
+      },
+      {
+        "z_m": 1.2,
+        "front_width_m": 0.547,
+        "front_full_span_m": 0.547,
+        "front_full_min_x_m": -0.2684,
+        "front_full_max_x_m": 0.2786,
+        "back_width_m": 0.5422,
+        "back_full_span_m": 0.5422,
+        "left_profile_depth_m": 0.4921,
+        "profile_front_neg_y_m": -0.243,
+        "profile_back_pos_y_m": 0.2491,
+        "note": "ballistic carrier lower chest, 3 front double mag pouches, side pouches & 2 lower-back utility pouches (left_profile arm hangs down beside torso)"
+      },
+      {
+        "z_m": 1.25,
+        "front_width_m": 0.5429,
+        "front_full_span_m": 0.5429,
+        "front_full_min_x_m": -0.2684,
+        "front_full_max_x_m": 0.2745,
+        "back_width_m": 0.5381,
+        "back_full_span_m": 0.5381,
+        "left_profile_depth_m": 0.4921,
+        "profile_front_neg_y_m": -0.2389,
+        "profile_back_pos_y_m": 0.2531,
+        "note": "ballistic carrier lower chest, 3 front double mag pouches, side pouches & 2 lower-back utility pouches (left_profile arm hangs down beside torso)"
+      },
+      {
+        "z_m": 1.3,
+        "front_width_m": 0.5287,
+        "front_full_span_m": 0.5287,
+        "front_full_min_x_m": -0.2582,
+        "front_full_max_x_m": 0.2704,
+        "back_width_m": 0.5197,
+        "back_full_span_m": 0.5197,
+        "left_profile_depth_m": 0.5002,
+        "profile_front_neg_y_m": -0.2389,
+        "profile_back_pos_y_m": 0.2612,
+        "note": "ballistic carrier lower chest, 3 front double mag pouches, side pouches & 2 lower-back utility pouches (left_profile arm hangs down beside torso)"
+      },
+      {
+        "z_m": 1.35,
+        "front_width_m": 0.49,
+        "front_full_span_m": 1.9175,
+        "front_full_min_x_m": -0.9597,
+        "front_full_max_x_m": 0.9577,
+        "back_width_m": 0.4829,
+        "back_full_span_m": 1.9234,
+        "left_profile_depth_m": 0.4435,
+        "profile_front_neg_y_m": -0.1822,
+        "profile_back_pos_y_m": 0.2612,
+        "note": "ballistic carrier lower chest, 3 front double mag pouches, side pouches & 2 lower-back utility pouches (left_profile arm hangs down beside torso)"
+      },
+      {
+        "z_m": 1.4,
+        "front_width_m": 0.5978,
+        "front_full_span_m": 1.8687,
+        "front_full_min_x_m": -0.9333,
+        "front_full_max_x_m": 0.9353,
+        "back_width_m": 0.5975,
+        "back_full_span_m": 1.8804,
+        "left_profile_depth_m": 0.4435,
+        "profile_front_neg_y_m": -0.1782,
+        "profile_back_pos_y_m": 0.2653,
+        "note": "upper chest 6-shell 12ga strip, RIGHT carabiner, LEFT radio handset/PTT, deltoid pauldrons & T-pose arms/gloves (left_profile arm hangs down beside torso)"
+      },
+      {
+        "z_m": 1.45,
+        "front_width_m": 0.5978,
+        "front_full_span_m": 1.5962,
+        "front_full_min_x_m": -0.795,
+        "front_full_max_x_m": 0.8011,
+        "back_width_m": 0.5975,
+        "back_full_span_m": 1.5735,
+        "left_profile_depth_m": 0.4556,
+        "profile_front_neg_y_m": -0.1903,
+        "profile_back_pos_y_m": 0.2653,
+        "note": "upper chest 6-shell 12ga strip, RIGHT carabiner, LEFT radio handset/PTT, deltoid pauldrons & T-pose arms/gloves (left_profile arm hangs down beside torso)"
+      },
+      {
+        "z_m": 1.5,
+        "front_width_m": 0.5978,
+        "front_full_span_m": 1.2505,
+        "front_full_min_x_m": -0.6303,
+        "front_full_max_x_m": 0.6202,
+        "back_width_m": 0.5975,
+        "back_full_span_m": 1.242,
+        "left_profile_depth_m": 0.4495,
+        "profile_front_neg_y_m": -0.1843,
+        "profile_back_pos_y_m": 0.2653,
+        "note": "upper chest 6-shell 12ga strip, RIGHT carabiner, LEFT radio handset/PTT, deltoid pauldrons & T-pose arms/gloves (left_profile arm hangs down beside torso)"
+      },
+      {
+        "z_m": 1.55,
+        "front_width_m": 0.5978,
+        "front_full_span_m": 0.9008,
+        "front_full_min_x_m": -0.4514,
+        "front_full_max_x_m": 0.4494,
+        "back_width_m": 0.5975,
+        "back_full_span_m": 0.9024,
+        "left_profile_depth_m": 0.3908,
+        "profile_front_neg_y_m": -0.1357,
+        "profile_back_pos_y_m": 0.2551,
+        "note": "upper chest 6-shell 12ga strip, RIGHT carabiner, LEFT radio handset/PTT, deltoid pauldrons & T-pose arms/gloves"
+      },
+      {
+        "z_m": 1.6,
+        "front_width_m": 0.7218,
+        "front_full_span_m": 0.7218,
+        "front_full_min_x_m": -0.3599,
+        "front_full_max_x_m": 0.3619,
+        "back_width_m": 0.7346,
+        "back_full_span_m": 0.7346,
+        "left_profile_depth_m": 0.4192,
+        "profile_front_neg_y_m": -0.1458,
+        "profile_back_pos_y_m": 0.2734,
+        "note": "thick matte-charcoal ballistic neck collar & rear drag handle"
+      },
+      {
+        "z_m": 1.65,
+        "front_width_m": 0.4351,
+        "front_full_span_m": 0.4351,
+        "front_full_min_x_m": -0.1952,
+        "front_full_max_x_m": 0.2399,
+        "back_width_m": 0.4563,
+        "back_full_span_m": 0.4563,
+        "left_profile_depth_m": 0.3604,
+        "profile_front_neg_y_m": -0.166,
+        "profile_back_pos_y_m": 0.1944,
+        "note": "thick matte-charcoal ballistic neck collar & rear drag handle"
+      },
+      {
+        "z_m": 1.7,
+        "front_width_m": 0.3558,
+        "front_full_span_m": 0.3558,
+        "front_full_min_x_m": -0.1423,
+        "front_full_max_x_m": 0.2135,
+        "back_width_m": 0.3499,
+        "back_full_span_m": 0.3499,
+        "left_profile_depth_m": 0.3503,
+        "profile_front_neg_y_m": -0.1741,
+        "profile_back_pos_y_m": 0.1762,
+        "note": "gas mask w/ SINGLE LEFT (+X) filter canister, smoked goggles, earcup comms & lower helmet"
+      },
+      {
+        "z_m": 1.75,
+        "front_width_m": 0.2745,
+        "front_full_span_m": 0.2745,
+        "front_full_min_x_m": -0.1383,
+        "front_full_max_x_m": 0.1362,
+        "back_width_m": 0.2803,
+        "back_full_span_m": 0.2803,
+        "left_profile_depth_m": 0.3098,
+        "profile_front_neg_y_m": -0.1579,
+        "profile_back_pos_y_m": 0.1519,
+        "note": "gas mask w/ SINGLE LEFT (+X) filter canister, smoked goggles, earcup comms & lower helmet"
+      },
+      {
+        "z_m": 1.8,
+        "front_width_m": 0.2826,
+        "front_full_span_m": 0.2826,
+        "front_full_min_x_m": -0.1423,
+        "front_full_max_x_m": 0.1403,
+        "back_width_m": 0.2844,
+        "back_full_span_m": 0.2844,
+        "left_profile_depth_m": 0.3098,
+        "profile_front_neg_y_m": -0.1539,
+        "profile_back_pos_y_m": 0.1559,
+        "note": "gas mask w/ SINGLE LEFT (+X) filter canister, smoked goggles, earcup comms & lower helmet"
+      },
+      {
+        "z_m": 1.85,
+        "front_width_m": 0.2704,
+        "front_full_span_m": 0.2704,
+        "front_full_min_x_m": -0.1342,
+        "front_full_max_x_m": 0.1362,
+        "back_width_m": 0.2721,
+        "back_full_span_m": 0.2721,
+        "left_profile_depth_m": 0.3058,
+        "profile_front_neg_y_m": -0.1539,
+        "profile_back_pos_y_m": 0.1519,
+        "note": "matte-black FAST/EOD-9 helmet dome crown (1.950 m helmeted over 1.925 m bare crown)"
+      },
+      {
+        "z_m": 1.9,
+        "front_width_m": 0.2257,
+        "front_full_span_m": 0.2257,
+        "front_full_min_x_m": -0.1139,
+        "front_full_max_x_m": 0.1118,
+        "back_width_m": 0.2271,
+        "back_full_span_m": 0.2271,
+        "left_profile_depth_m": 0.2572,
+        "profile_front_neg_y_m": -0.1296,
+        "profile_back_pos_y_m": 0.1276,
+        "note": "matte-black FAST/EOD-9 helmet dome crown (1.950 m helmeted over 1.925 m bare crown)"
+      },
+      {
+        "z_m": 1.925,
+        "front_width_m": 0.1769,
+        "front_full_span_m": 0.1769,
+        "front_full_min_x_m": -0.0874,
+        "front_full_max_x_m": 0.0895,
+        "back_width_m": 0.1862,
+        "back_full_span_m": 0.1862,
+        "left_profile_depth_m": 0.2086,
+        "profile_front_neg_y_m": -0.1033,
+        "profile_back_pos_y_m": 0.1053,
+        "note": "matte-black FAST/EOD-9 helmet dome crown (1.950 m helmeted over 1.925 m bare crown)"
+      },
+      {
+        "z_m": 1.95,
+        "front_width_m": 0.0793,
+        "front_full_span_m": 0.0793,
+        "front_full_min_x_m": -0.0386,
+        "front_full_max_x_m": 0.0407,
+        "back_width_m": 0.0962,
+        "back_full_span_m": 0.0962,
+        "left_profile_depth_m": 0.0992,
+        "profile_front_neg_y_m": -0.0425,
+        "profile_back_pos_y_m": 0.0567,
+        "note": "matte-black FAST/EOD-9 helmet dome crown (1.950 m helmeted over 1.925 m bare crown)"
+      },
+      {
+        "z_m": 1.96,
+        "front_width_m": 0.0,
+        "front_full_span_m": 0.0,
+        "front_full_min_x_m": 0.0,
+        "front_full_max_x_m": 0.0,
+        "back_width_m": 0.0,
+        "back_full_span_m": 0.0,
+        "left_profile_depth_m": 0.0,
+        "profile_front_neg_y_m": 0.0,
+        "profile_back_pos_y_m": 0.0,
+        "note": "above helmeted crown (1.96 m ceiling check)"
+      }
+    ],
+    "arm_taper": [
+      {
+        "x_abs_m": 0.22,
+        "left_pos_x_sleeve": {
+          "diameter_z_m": 0.3375,
+          "radius_z_m": 0.1688,
+          "z_center_m": 1.4112
+        },
+        "right_neg_x_sleeve": {
+          "diameter_z_m": 0.3375,
+          "radius_z_m": 0.1688,
+          "z_center_m": 1.4112
+        }
+      },
+      {
+        "x_abs_m": 0.28,
+        "left_pos_x_sleeve": {
+          "diameter_z_m": 0.2054,
+          "radius_z_m": 0.1027,
+          "z_center_m": 1.4772
+        },
+        "right_neg_x_sleeve": {
+          "diameter_z_m": 0.2054,
+          "radius_z_m": 0.1027,
+          "z_center_m": 1.4772
+        }
+      },
+      {
+        "x_abs_m": 0.34,
+        "left_pos_x_sleeve": {
+          "diameter_z_m": 0.2135,
+          "radius_z_m": 0.1068,
+          "z_center_m": 1.4732
+        },
+        "right_neg_x_sleeve": {
+          "diameter_z_m": 0.2135,
+          "radius_z_m": 0.1068,
+          "z_center_m": 1.4732
+        }
+      },
+      {
+        "x_abs_m": 0.4,
+        "left_pos_x_sleeve": {
+          "diameter_z_m": 0.2257,
+          "radius_z_m": 0.1129,
+          "z_center_m": 1.4671
+        },
+        "right_neg_x_sleeve": {
+          "diameter_z_m": 0.2257,
+          "radius_z_m": 0.1129,
+          "z_center_m": 1.4671
+        }
+      },
+      {
+        "x_abs_m": 0.48,
+        "left_pos_x_sleeve": {
+          "diameter_z_m": 0.1728,
+          "radius_z_m": 0.0864,
+          "z_center_m": 1.4325
+        },
+        "right_neg_x_sleeve": {
+          "diameter_z_m": 0.1688,
+          "radius_z_m": 0.0844,
+          "z_center_m": 1.4305
+        }
+      },
+      {
+        "x_abs_m": 0.56,
+        "left_pos_x_sleeve": {
+          "diameter_z_m": 0.1728,
+          "radius_z_m": 0.0864,
+          "z_center_m": 1.4244
+        },
+        "right_neg_x_sleeve": {
+          "diameter_z_m": 0.1688,
+          "radius_z_m": 0.0844,
+          "z_center_m": 1.4223
+        }
+      },
+      {
+        "x_abs_m": 0.64,
+        "left_pos_x_sleeve": {
+          "diameter_z_m": 0.1444,
+          "radius_z_m": 0.0722,
+          "z_center_m": 1.4183
+        },
+        "right_neg_x_sleeve": {
+          "diameter_z_m": 0.1444,
+          "radius_z_m": 0.0722,
+          "z_center_m": 1.4183
+        }
+      },
+      {
+        "x_abs_m": 0.72,
+        "left_pos_x_sleeve": {
+          "diameter_z_m": 0.1159,
+          "radius_z_m": 0.058,
+          "z_center_m": 1.4122
+        },
+        "right_neg_x_sleeve": {
+          "diameter_z_m": 0.1118,
+          "radius_z_m": 0.0559,
+          "z_center_m": 1.4101
+        }
+      },
+      {
+        "x_abs_m": 0.8,
+        "left_pos_x_sleeve": {
+          "diameter_z_m": 0.1057,
+          "radius_z_m": 0.0529,
+          "z_center_m": 1.3929
+        },
+        "right_neg_x_sleeve": {
+          "diameter_z_m": 0.0996,
+          "radius_z_m": 0.0498,
+          "z_center_m": 1.3918
+        }
+      },
+      {
+        "x_abs_m": 0.88,
+        "left_pos_x_sleeve": {
+          "diameter_z_m": 0.0854,
+          "radius_z_m": 0.0427,
+          "z_center_m": 1.3786
+        },
+        "right_neg_x_sleeve": {
+          "diameter_z_m": 0.0834,
+          "radius_z_m": 0.0417,
+          "z_center_m": 1.3796
+        }
+      }
+    ],
+    "leg_profile": [
+      {
+        "z_m": 0.05,
+        "right_leg_width_m": 0.1403,
+        "left_leg_width_m": 0.1789,
+        "inner_gap_m": 0.1789
+      },
+      {
+        "z_m": 0.12,
+        "right_leg_width_m": 0.1444,
+        "left_leg_width_m": 0.1464,
+        "inner_gap_m": 0.2074
+      },
+      {
+        "z_m": 0.2,
+        "right_leg_width_m": 0.1566,
+        "left_leg_width_m": 0.1566,
+        "inner_gap_m": 0.181
+      },
+      {
+        "z_m": 0.3,
+        "right_leg_width_m": 0.1647,
+        "left_leg_width_m": 0.1647,
+        "inner_gap_m": 0.1647
+      },
+      {
+        "z_m": 0.4,
+        "right_leg_width_m": 0.1911,
+        "left_leg_width_m": 0.1911,
+        "inner_gap_m": 0.1159
+      },
+      {
+        "z_m": 0.5,
+        "right_leg_width_m": 0.181,
+        "left_leg_width_m": 0.1769,
+        "inner_gap_m": 0.1322
+      },
+      {
+        "z_m": 0.56,
+        "right_leg_width_m": 0.2481,
+        "left_leg_width_m": 0.242,
+        "inner_gap_m": 0.002
+      },
+      {
+        "z_m": 0.64,
+        "right_leg_width_m": 0.2237,
+        "left_leg_width_m": 0.2216,
+        "inner_gap_m": 0.0386
+      },
+      {
+        "z_m": 0.72,
+        "right_leg_width_m": 0.2318,
+        "left_leg_width_m": 0.2318,
+        "inner_gap_m": 0.0346
+      }
+    ]
+  },
+  "materials": {
+    "camo_urban_dark": {
+      "srgb_hex": "#2D2F30",
+      "srgb_rgb": [
+        0.1765,
+        0.1843,
+        0.1882
+      ],
+      "linear_rgb": [
+        0.02625,
+        0.02842,
+        0.02955
+      ],
+      "patch_std_srgb": [
+        0.0151,
+        0.0121,
+        0.0122
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          424,
+          534,
+          433,
+          543
+        ],
+        "norm_center": [
+          0.418,
+          0.525
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.86,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45
+      },
+      "description": "Digital urban camo dark slate-grey pixel block (front right thigh BDU ripstop)"
+    },
+    "camo_urban_mid": {
+      "srgb_hex": "#565857",
+      "srgb_rgb": [
+        0.3373,
+        0.3451,
+        0.3412
+      ],
+      "linear_rgb": [
+        0.09308,
+        0.09759,
+        0.09532
+      ],
+      "patch_std_srgb": [
+        0.0497,
+        0.0518,
+        0.0539
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          562,
+          534,
+          571,
+          543
+        ],
+        "norm_center": [
+          0.553,
+          0.525
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.86,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45
+      },
+      "description": "Digital urban camo mid slate-grey pixel block (front left thigh BDU ripstop)"
+    },
+    "camo_urban_light": {
+      "srgb_hex": "#8F918C",
+      "srgb_rgb": [
+        0.5608,
+        0.5686,
+        0.549
+      ],
+      "linear_rgb": [
+        0.27469,
+        0.28312,
+        0.26223
+      ],
+      "patch_std_srgb": [
+        0.1168,
+        0.1173,
+        0.1136
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          591,
+          646,
+          600,
+          655
+        ],
+        "norm_center": [
+          0.581,
+          0.635
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.85,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45
+      },
+      "description": "Digital urban camo light cool-grey pixel block (front left thigh above knee pad)"
+    },
+    "camo_urban_charcoal": {
+      "srgb_hex": "#141517",
+      "srgb_rgb": [
+        0.0784,
+        0.0824,
+        0.0902
+      ],
+      "linear_rgb": [
+        0.00699,
+        0.00751,
+        0.00857
+      ],
+      "patch_std_srgb": [
+        0.0475,
+        0.0449,
+        0.0429
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          462,
+          537,
+          469,
+          544
+        ],
+        "norm_center": [
+          0.454,
+          0.527
+        ],
+        "mode": "darkest_q35"
+      },
+      "pbr": {
+        "roughness": 0.88,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.46
+      },
+      "description": "Digital urban camo deepest charcoal/near-black pixel block (inner right thigh BDU)"
+    },
+    "vest_ballistic_charcoal": {
+      "srgb_hex": "#393A3A",
+      "srgb_rgb": [
+        0.2235,
+        0.2275,
+        0.2275
+      ],
+      "linear_rgb": [
+        0.0409,
+        0.04233,
+        0.04233
+      ],
+      "patch_std_srgb": [
+        0.0303,
+        0.0291,
+        0.0309
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          494,
+          376,
+          507,
+          389
+        ],
+        "norm_center": [
+          0.488,
+          0.373
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.82,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45
+      },
+      "description": "Heavy 1000D matte-charcoal ballistic vest plate carrier / center double mag pouch flap"
+    },
+    "molle_charcoal": {
+      "srgb_hex": "#2A2B2A",
+      "srgb_rgb": [
+        0.1647,
+        0.1686,
+        0.1647
+      ],
+      "linear_rgb": [
+        0.02315,
+        0.02415,
+        0.02315
+      ],
+      "patch_std_srgb": [
+        0.0296,
+        0.0304,
+        0.0297
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          496,
+          470,
+          505,
+          479
+        ],
+        "norm_center": [
+          0.488,
+          0.463
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.86,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45
+      },
+      "description": "Matte-charcoal PALS/MOLLE webbing bar stitched across groin protector & carrier"
+    },
+    "helmet_matte_black": {
+      "srgb_hex": "#434649",
+      "srgb_rgb": [
+        0.2627,
+        0.2745,
+        0.2863
+      ],
+      "linear_rgb": [
+        0.05611,
+        0.06124,
+        0.06664
+      ],
+      "patch_std_srgb": [
+        0.0532,
+        0.0529,
+        0.0509
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          500,
+          50,
+          513,
+          63
+        ],
+        "norm_center": [
+          0.494,
+          0.055
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.52,
+        "metallic": 0.05,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.06,
+        "coat_roughness": 0.38
+      },
+      "description": "Matte-black ballistic FAST/EOD-9 helmet shell dome with subtle field scuff variation"
+    },
+    "goggle_lens_smoked": {
+      "srgb_hex": "#313335",
+      "srgb_rgb": [
+        0.1922,
+        0.2,
+        0.2078
+      ],
+      "linear_rgb": [
+        0.03073,
+        0.0331,
+        0.03559
+      ],
+      "patch_std_srgb": [
+        0.071,
+        0.0747,
+        0.0804
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          477,
+          117,
+          488,
+          128
+        ],
+        "norm_center": [
+          0.471,
+          0.119
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.065,
+        "metallic": 0.08,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.9,
+        "coat_roughness": 0.055
+      },
+      "description": "Dark smoked tinted polycarbonate ballistic goggle lens"
+    },
+    "gasmask_rubber_black": {
+      "srgb_hex": "#26292E",
+      "srgb_rgb": [
+        0.149,
+        0.1608,
+        0.1804
+      ],
+      "linear_rgb": [
+        0.01938,
+        0.02218,
+        0.02732
+      ],
+      "patch_std_srgb": [
+        0.0275,
+        0.0278,
+        0.0272
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          536,
+          174,
+          545,
+          183
+        ],
+        "norm_center": [
+          0.527,
+          0.174
+        ],
+        "mode": "darkest_q35"
+      },
+      "pbr": {
+        "roughness": 0.58,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.1,
+        "coat_roughness": 0.36
+      },
+      "description": "Matte-black vulcanized elastomer respirator gas-mask facepiece & left filter canister"
+    },
+    "shotgun_shell_crimson": {
+      "srgb_hex": "#543D3C",
+      "srgb_rgb": [
+        0.3294,
+        0.2392,
+        0.2353
+      ],
+      "linear_rgb": [
+        0.08865,
+        0.04666,
+        0.04519
+      ],
+      "patch_std_srgb": [
+        0.1597,
+        0.1278,
+        0.1303
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          492,
+          288,
+          499,
+          295
+        ],
+        "norm_center": [
+          0.483,
+          0.284
+        ],
+        "mode": "chroma_red"
+      },
+      "pbr": {
+        "roughness": 0.38,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.22,
+        "coat_roughness": 0.24
+      },
+      "description": "Dark crimson/oxblood 12ga shotgun shell polymer hull peeking below elastic retention band"
+    },
+    "shotgun_shell_brass": {
+      "srgb_hex": "#98856D",
+      "srgb_rgb": [
+        0.5961,
+        0.5235,
+        0.4255
+      ],
+      "linear_rgb": [
+        0.31401,
+        0.23644,
+        0.15145
+      ],
+      "patch_std_srgb": [
+        0.2289,
+        0.2106,
+        0.1983
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          493,
+          263,
+          500,
+          270
+        ],
+        "norm_center": [
+          0.484,
+          0.26
+        ],
+        "mode": "chroma_gold"
+      },
+      "pbr": {
+        "roughness": 0.24,
+        "metallic": 0.92,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.2
+      },
+      "description": "Metallic brass rims facing UP on the 6-round center-chest 12ga shell holder"
+    },
+    "carabiner_gunmetal": {
+      "srgb_hex": "#696E6F",
+      "srgb_rgb": [
+        0.4118,
+        0.4314,
+        0.4353
+      ],
+      "linear_rgb": [
+        0.14129,
+        0.15595,
+        0.15897
+      ],
+      "patch_std_srgb": [
+        0.1171,
+        0.12,
+        0.1186
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          433,
+          224,
+          438,
+          229
+        ],
+        "norm_center": [
+          0.425,
+          0.221
+        ],
+        "mode": "brightest_q75"
+      },
+      "pbr": {
+        "roughness": 0.3,
+        "metallic": 0.88,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.24
+      },
+      "description": "Brushed gunmetal/steel D-ring carabiner clipped to Character RIGHT (-X) shoulder strap"
+    },
+    "radio_body_black": {
+      "srgb_hex": "#393A38",
+      "srgb_rgb": [
+        0.2235,
+        0.2275,
+        0.2196
+      ],
+      "linear_rgb": [
+        0.0409,
+        0.04233,
+        0.03954
+      ],
+      "patch_std_srgb": [
+        0.0593,
+        0.0592,
+        0.0585
+      ],
+      "sample_source": {
+        "view": "left_profile",
+        "pixel_box": [
+          490,
+          206,
+          499,
+          215
+        ],
+        "norm_center": [
+          0.482,
+          0.205
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.48,
+        "metallic": 0.06,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.08,
+        "coat_roughness": 0.34
+      },
+      "description": "Matte-black tactical shoulder radio handset body & PTT switch on Character LEFT (+X)"
+    },
+    "thigh_pouch_olive": {
+      "srgb_hex": "#3A3D36",
+      "srgb_rgb": [
+        0.2275,
+        0.2392,
+        0.2118
+      ],
+      "linear_rgb": [
+        0.04233,
+        0.04666,
+        0.0369
+      ],
+      "patch_std_srgb": [
+        0.065,
+        0.0642,
+        0.0598
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          643,
+          587,
+          658,
+          602
+        ],
+        "norm_center": [
+          0.635,
+          0.58
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.84,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.0,
+        "coat_roughness": 0.45
+      },
+      "description": "Olive-drab 1000D Cordura boxy demolition thigh pouch on Character LEFT (+X) ONLY"
+    },
+    "greave_polymer_charcoal": {
+      "srgb_hex": "#1F2325",
+      "srgb_rgb": [
+        0.1216,
+        0.1373,
+        0.1451
+      ],
+      "linear_rgb": [
+        0.01371,
+        0.01682,
+        0.0185
+      ],
+      "patch_std_srgb": [
+        0.0134,
+        0.0115,
+        0.0113
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          419,
+          834,
+          432,
+          847
+        ],
+        "norm_center": [
+          0.415,
+          0.82
+        ],
+        "mode": "median"
+      },
+      "pbr": {
+        "roughness": 0.48,
+        "metallic": 0.05,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.08,
+        "coat_roughness": 0.34
+      },
+      "description": "Heavy injection-molded matte-charcoal ribbed shin greave & knee cap armor"
+    },
+    "boot_leather_black": {
+      "srgb_hex": "#171B1F",
+      "srgb_rgb": [
+        0.0902,
+        0.1059,
+        0.1216
+      ],
+      "linear_rgb": [
+        0.00857,
+        0.01096,
+        0.01371
+      ],
+      "patch_std_srgb": [
+        0.0698,
+        0.0741,
+        0.0785
+      ],
+      "sample_source": {
+        "view": "front",
+        "pixel_box": [
+          583,
+          943,
+          594,
+          954
+        ],
+        "norm_center": [
+          0.574,
+          0.926
+        ],
+        "mode": "darkest_q35"
+      },
+      "pbr": {
+        "roughness": 0.62,
+        "metallic": 0.0,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.06,
+        "coat_roughness": 0.38
+      },
+      "description": "Matte-black full-grain leather military combat boot upper above flat Vibram lug sole"
+    },
+    "glove_knuckle_black": {
+      "srgb_hex": "#2D2D2C",
+      "srgb_rgb": [
+        0.1765,
+        0.1765,
+        0.1725
+      ],
+      "linear_rgb": [
+        0.02625,
+        0.02625,
+        0.02517
+      ],
+      "patch_std_srgb": [
+        0.1476,
+        0.1496,
+        0.1457
+      ],
+      "sample_source": {
+        "view": "left_profile",
+        "pixel_box": [
+          509,
+          521,
+          520,
+          532
+        ],
+        "norm_center": [
+          0.502,
+          0.514
+        ],
+        "mode": "darkest_q35"
+      },
+      "pbr": {
+        "roughness": 0.46,
+        "metallic": 0.06,
+        "sheen_weight": 0.0,
+        "subsurface_weight": 0.0,
+        "coat_weight": 0.14,
+        "coat_roughness": 0.28
+      },
+      "description": "Matte-black molded hard-knuckle armor plate & tactical glove leather"
+    }
+  }
+}

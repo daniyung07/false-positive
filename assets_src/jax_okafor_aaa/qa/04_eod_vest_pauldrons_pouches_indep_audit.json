@@ -1,0 +1,239 @@
+{
+  "mesh_count": 27,
+  "total_v": 18686,
+  "total_p": 19190,
+  "nm_t": 0,
+  "za_t": 0,
+  "lv_t": 0,
+  "ng12_t": 0,
+  "scale_bad": [],
+  "mat_issues": [],
+  "unpacked_images": [],
+  "ov_02": {},
+  "ov_00": {},
+  "ov_01": {},
+  "strap_max_z": {
+    "Jax_Vest_ShoulderPad_L": 1.6489,
+    "Jax_Vest_ShoulderPad_R": 1.6489,
+    "Jax_Vest_ShoulderStrap_L": 1.64944,
+    "Jax_Vest_ShoulderStrap_R": 1.64944
+  },
+  "bounds": {
+    "Jax_Vest_BackDragHandle": {
+      "min_x": -0.098,
+      "max_x": 0.098,
+      "min_y": 0.16752,
+      "max_y": 0.21709,
+      "min_z": 1.506,
+      "max_z": 1.552
+    },
+    "Jax_Vest_BackMOLLE": {
+      "min_x": -0.146,
+      "max_x": 0.146,
+      "min_y": 0.13117,
+      "max_y": 0.19836,
+      "min_z": 1.263,
+      "max_z": 1.421
+    },
+    "Jax_Vest_BackPouches": {
+      "min_x": -0.15973,
+      "max_x": 0.15973,
+      "min_y": 0.13464,
+      "max_y": 0.23344,
+      "min_z": 1.096,
+      "max_z": 1.258
+    },
+    "Jax_Vest_BackVelcroID": {
+      "min_x": -0.126,
+      "max_x": 0.126,
+      "min_y": 0.16821,
+      "max_y": 0.19526,
+      "min_z": 1.434,
+      "max_z": 1.496
+    },
+    "Jax_Vest_Carabiner_R": {
+      "min_x": -0.1607,
+      "max_x": -0.10664,
+      "min_y": -0.22471,
+      "max_y": -0.17177,
+      "min_z": 1.46041,
+      "max_z": 1.54111
+    },
+    "Jax_Vest_CarrierBody": {
+      "min_x": -0.24551,
+      "max_x": 0.24551,
+      "min_y": -0.21347,
+      "max_y": 0.19054,
+      "min_z": 1.074,
+      "max_z": 1.578
+    },
+    "Jax_Vest_Collar": {
+      "min_x": -0.16741,
+      "max_x": 0.16741,
+      "min_y": -0.17349,
+      "max_y": 0.15411,
+      "min_z": 1.56293,
+      "max_z": 1.724
+    },
+    "Jax_Vest_ElbowPad_L": {
+      "min_x": 0.4721,
+      "max_x": 0.5841,
+      "min_y": -0.10747,
+      "max_y": 0.09341,
+      "min_z": 1.47212,
+      "max_z": 1.65454
+    },
+    "Jax_Vest_ElbowPad_R": {
+      "min_x": -0.5841,
+      "max_x": -0.4721,
+      "min_y": -0.10747,
+      "max_y": 0.09341,
+      "min_z": 1.47212,
+      "max_z": 1.65454
+    },
+    "Jax_Vest_FlankPouch_L": {
+      "min_x": 0.20651,
+      "max_x": 0.26851,
+      "min_y": -0.016,
+      "max_y": 0.076,
+      "min_z": 1.111,
+      "max_z": 1.255
+    },
+    "Jax_Vest_FlankPouch_R": {
+      "min_x": -0.26851,
+      "max_x": -0.20651,
+      "min_y": -0.016,
+      "max_y": 0.076,
+      "min_z": 1.111,
+      "max_z": 1.255
+    },
+    "Jax_Vest_FrontMOLLE": {
+      "min_x": -0.118,
+      "max_x": 0.118,
+      "min_y": -0.22023,
+      "max_y": -0.16611,
+      "min_z": 1.2855,
+      "max_z": 1.498
+    },
+    "Jax_Vest_FrontMagPouches": {
+      "min_x": -0.14292,
+      "max_x": 0.14292,
+      "min_y": -0.26467,
+      "max_y": -0.15867,
+      "min_z": 1.105,
+      "max_z": 1.274
+    },
+    "Jax_Vest_GroinFlap": {
+      "min_x": -0.14,
+      "max_x": 0.14,
+      "min_y": -0.18953,
+      "max_y": -0.13,
+      "min_z": 0.822,
+      "max_z": 1.086
+    },
+    "Jax_Vest_Pauldron_L": {
+      "min_x": 0.14918,
+      "max_x": 0.402,
+      "min_y": -0.11064,
+      "max_y": 0.1284,
+      "min_z": 1.47058,
+      "max_z": 1.6602
+    },
+    "Jax_Vest_Pauldron_R": {
+      "min_x": -0.402,
+      "max_x": -0.14918,
+      "min_y": -0.11064,
+      "max_y": 0.1284,
+      "min_z": 1.47058,
+      "max_z": 1.6602
+    },
+    "Jax_Vest_RadioCord_L": {
+      "min_x": 0.087,
+      "max_x": 0.15646,
+      "min_y": -0.16121,
+      "max_y": 0.23328,
+      "min_z": 1.4,
+      "max_z": 1.64008
+    },
+    "Jax_Vest_RadioHandset_L": {
+      "min_x": 0.11121,
+      "max_x": 0.20602,
+      "min_y": -0.18066,
+      "max_y": -0.08272,
+      "min_z": 1.50193,
+      "max_z": 1.69746
+    },
+    "Jax_Vest_RadioPTT_L": {
+      "min_x": 0.09178,
+      "max_x": 0.14745,
+      "min_y": -0.22669,
+      "max_y": -0.18169,
+      "min_z": 1.36807,
+      "max_z": 1.5152
+    },
+    "Jax_Vest_RadioPouch_L": {
+      "min_x": 0.14974,
+      "max_x": 0.25026,
+      "min_y": -0.17808,
+      "max_y": -0.07825,
+      "min_z": 1.109,
+      "max_z": 1.424
+    },
+    "Jax_Vest_ShotgunShellStrip": {
+      "min_x": -0.079,
+      "max_x": 0.079,
+      "min_y": -0.24436,
+      "max_y": -0.20882,
+      "min_z": 1.378,
+      "max_z": 1.4466
+    },
+    "Jax_Vest_ShoulderPad_L": {
+      "min_x": 0.10095,
+      "max_x": 0.16305,
+      "min_y": -0.22076,
+      "max_y": 0.21171,
+      "min_z": 1.44307,
+      "max_z": 1.6489
+    },
+    "Jax_Vest_ShoulderPad_R": {
+      "min_x": -0.16394,
+      "max_x": -0.10095,
+      "min_y": -0.22089,
+      "max_y": 0.21178,
+      "min_z": 1.44313,
+      "max_z": 1.6489
+    },
+    "Jax_Vest_ShoulderStrap_L": {
+      "min_x": 0.11094,
+      "max_x": 0.15309,
+      "min_y": -0.22208,
+      "max_y": 0.21047,
+      "min_z": 1.41856,
+      "max_z": 1.64944
+    },
+    "Jax_Vest_ShoulderStrap_R": {
+      "min_x": -0.15469,
+      "max_x": -0.11094,
+      "min_y": -0.22125,
+      "max_y": 0.21137,
+      "min_z": 1.41934,
+      "max_z": 1.64944
+    },
+    "Jax_Vest_SidePouch_R": {
+      "min_x": -0.24284,
+      "max_x": -0.14916,
+      "min_y": -0.17349,
+      "max_y": -0.08084,
+      "min_z": 1.112,
+      "max_z": 1.265
+    },
+    "Jax_Vest_WaistBelt": {
+      "min_x": -0.24321,
+      "max_x": 0.24323,
+      "min_y": -0.18084,
+      "max_y": 0.16863,
+      "min_z": 1.028,
+      "max_z": 1.076
+    }
+  }
+}

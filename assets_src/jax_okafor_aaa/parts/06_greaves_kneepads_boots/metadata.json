@@ -1,0 +1,1893 @@
+{
+  "asset": "Jax 'Rhino' Okafor (#05) \u2014 06_greaves_kneepads_boots (v2)",
+  "collection": "PART_GREAVES_KNEEPADS_BOOTS",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/06_greaves_kneepads_boots/greaves_kneepads_boots.blend",
+  "blender_version": "5.3.1",
+  "swatch_hex": {
+    "greave_polymer_charcoal": "#1F2325",
+    "boot_leather_black": "#171B1F"
+  },
+  "bounds_m": {
+    "boot_left_outsole": [
+      0.097559,
+      -0.2422,
+      0.0,
+      0.265908,
+      0.1282,
+      0.0346
+    ],
+    "greave_left_shell": [
+      0.031725,
+      -0.084292,
+      0.16327,
+      0.273844,
+      0.077847,
+      0.503978
+    ],
+    "kneecap_left_shell": [
+      0.037536,
+      -0.097224,
+      0.486047,
+      0.253056,
+      0.01059,
+      0.628
+    ],
+    "boot_right_outsole": [
+      -0.265908,
+      -0.2422,
+      0.0,
+      -0.097559,
+      0.1282,
+      0.0346
+    ],
+    "greave_right_shell": [
+      -0.273844,
+      -0.084292,
+      0.16327,
+      -0.031725,
+      0.077847,
+      0.503978
+    ],
+    "kneecap_right_shell": [
+      -0.253056,
+      -0.097224,
+      0.486047,
+      -0.037536,
+      0.01059,
+      0.628
+    ]
+  },
+  "flat_sole_audit": {
+    "left": {
+      "min_z_m": 0.0,
+      "forefoot_min_z_m": 0.0,
+      "midfoot_min_z_m": 0.0,
+      "heel_min_z_m": 0.0,
+      "forefoot_flat_err_mm": 0.0,
+      "midfoot_flat_err_mm": 0.0,
+      "heel_flat_err_mm": 0.0,
+      "heel_drop_mm": 0.0,
+      "contact_verts_at_z0": 104
+    },
+    "right": {
+      "min_z_m": 0.0,
+      "forefoot_min_z_m": 0.0,
+      "midfoot_min_z_m": 0.0,
+      "heel_min_z_m": 0.0,
+      "forefoot_flat_err_mm": 0.0,
+      "midfoot_flat_err_mm": 0.0,
+      "heel_flat_err_mm": 0.0,
+      "heel_drop_mm": 0.0,
+      "contact_verts_at_z0": 104
+    }
+  },
+  "symmetry": {
+    "max_mirror_err_mm": 0.0,
+    "per_pair_mm": {
+      "Jax_Boot_CollarPad": 0.0,
+      "Jax_Boot_Eyelets": 0.0,
+      "Jax_Boot_HeelCounter": 0.0,
+      "Jax_Boot_Laces": 0.0,
+      "Jax_Boot_MetaRivets": 0.0,
+      "Jax_Boot_MetaTabs": 0.0,
+      "Jax_Boot_MetatarsalGuard": 0.0,
+      "Jax_Boot_Outsole": 0.0,
+      "Jax_Boot_StormWelt": 0.0,
+      "Jax_Boot_ToeCap": 0.0,
+      "Jax_Boot_Upper": 0.0,
+      "Jax_Greave_Backing": 0.0,
+      "Jax_Greave_Brackets": 0.0,
+      "Jax_Greave_Buckles": 0.0,
+      "Jax_Greave_Rivets": 0.0,
+      "Jax_Greave_Shell": 0.0,
+      "Jax_Greave_Straps": 0.0,
+      "Jax_KneeCap_Brackets": 0.0,
+      "Jax_KneeCap_Buckles": 0.0,
+      "Jax_KneeCap_Rivets": 0.0,
+      "Jax_KneeCap_Shell": 0.0,
+      "Jax_KneeCap_Straps": 0.0,
+      "Jax_KneePad_Backing": 0.0
+    }
+  },
+  "boot_upper_inside_cuff_margin_mm": 2.0,
+  "bvh_vs_base_body_left": {
+    "Jax_Boot_CollarPad_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 3.844,
+      "worst_pt": [
+        0.14781,
+        0.09936,
+        0.15778
+      ]
+    },
+    "Jax_Boot_Eyelets_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 14.712,
+      "worst_pt": [
+        0.15311,
+        -0.06292,
+        0.15515
+      ]
+    },
+    "Jax_Boot_HeelCounter_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 3.866,
+      "worst_pt": [
+        0.14618,
+        0.10198,
+        0.13008
+      ]
+    },
+    "Jax_Boot_Laces_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 16.045,
+      "worst_pt": [
+        0.15461,
+        -0.06496,
+        0.15519
+      ]
+    },
+    "Jax_Boot_MetaRivets_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 24.565,
+      "worst_pt": [
+        0.13175,
+        -0.09041,
+        0.14529
+      ]
+    },
+    "Jax_Boot_MetaTabs_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 18.672,
+      "worst_pt": [
+        0.1071,
+        -0.10834,
+        0.10598
+      ]
+    },
+    "Jax_Boot_MetatarsalGuard_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 12.386,
+      "worst_pt": [
+        0.16068,
+        -0.13784,
+        0.12931
+      ]
+    },
+    "Jax_Boot_Outsole_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 1.856,
+      "worst_pt": [
+        0.15043,
+        0.03858,
+        0.0342
+      ]
+    },
+    "Jax_Boot_StormWelt_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 5.284,
+      "worst_pt": [
+        0.11753,
+        0.0633,
+        0.0442
+      ]
+    },
+    "Jax_Boot_ToeCap_L": {
+      "vert_pen": 2,
+      "face_5x5_pen": 48,
+      "min_clr_mm": -6.906,
+      "worst_pt": [
+        0.12365,
+        -0.1963,
+        0.08658
+      ]
+    },
+    "Jax_Boot_Upper_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 10,
+      "min_clr_mm": -6.597,
+      "worst_pt": [
+        0.12627,
+        -0.19635,
+        0.085
+      ]
+    },
+    "Jax_Greave_Backing_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 18.008,
+      "worst_pt": [
+        0.18847,
+        -0.04509,
+        0.43076
+      ]
+    },
+    "Jax_Greave_Brackets_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 20.23,
+      "worst_pt": [
+        0.24819,
+        0.06803,
+        0.38922
+      ]
+    },
+    "Jax_Greave_Buckles_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 15.265,
+      "worst_pt": [
+        0.13144,
+        0.14241,
+        0.38692
+      ]
+    },
+    "Jax_Greave_Rivets_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 38.711,
+      "worst_pt": [
+        0.27161,
+        0.05383,
+        0.45494
+      ]
+    },
+    "Jax_Greave_Shell_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 21.381,
+      "worst_pt": [
+        0.20314,
+        -0.04204,
+        0.41439
+      ]
+    },
+    "Jax_Greave_Straps_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 15.627,
+      "worst_pt": [
+        0.17013,
+        0.1439,
+        0.3839
+      ]
+    },
+    "Jax_KneeCap_Brackets_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 25.783,
+      "worst_pt": [
+        0.25087,
+        0.05491,
+        0.48544
+      ]
+    },
+    "Jax_KneeCap_Buckles_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 15.216,
+      "worst_pt": [
+        0.128,
+        0.14215,
+        0.48733
+      ]
+    },
+    "Jax_KneeCap_Rivets_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 43.384,
+      "worst_pt": [
+        0.23554,
+        -0.02741,
+        0.51817
+      ]
+    },
+    "Jax_KneeCap_Shell_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 26.062,
+      "worst_pt": [
+        0.17216,
+        -0.06098,
+        0.50832
+      ]
+    },
+    "Jax_KneeCap_Straps_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 15.972,
+      "worst_pt": [
+        0.12554,
+        0.14209,
+        0.4898
+      ]
+    },
+    "Jax_KneePad_Backing_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 21.292,
+      "worst_pt": [
+        0.17214,
+        -0.05478,
+        0.50548
+      ]
+    }
+  },
+  "bvh_vs_bdu_uniform_left": {
+    "Jax_Boot_CollarPad_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": null,
+      "worst_pt": null,
+      "note": "strictly_below_02_cuff_z_0.172m (max_z=0.1695m, clr_below_cuff=2.50mm)"
+    },
+    "Jax_Boot_Eyelets_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": null,
+      "worst_pt": null,
+      "note": "strictly_below_02_cuff_z_0.172m (max_z=0.1575m, clr_below_cuff=14.54mm)"
+    },
+    "Jax_Boot_HeelCounter_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": null,
+      "worst_pt": null,
+      "note": "strictly_below_02_cuff_z_0.172m (max_z=0.1317m, clr_below_cuff=40.32mm)"
+    },
+    "Jax_Boot_Laces_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": null,
+      "worst_pt": null,
+      "note": "strictly_below_02_cuff_z_0.172m (max_z=0.1589m, clr_below_cuff=13.06mm)"
+    },
+    "Jax_Boot_MetaRivets_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": null,
+      "worst_pt": null,
+      "note": "strictly_below_02_cuff_z_0.172m (max_z=0.1493m, clr_below_cuff=22.69mm)"
+    },
+    "Jax_Boot_MetaTabs_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": null,
+      "worst_pt": null,
+      "note": "strictly_below_02_cuff_z_0.172m (max_z=0.1341m, clr_below_cuff=37.90mm)"
+    },
+    "Jax_Boot_MetatarsalGuard_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": null,
+      "worst_pt": null,
+      "note": "strictly_below_02_cuff_z_0.172m (max_z=0.1664m, clr_below_cuff=5.56mm)"
+    },
+    "Jax_Boot_Outsole_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": null,
+      "worst_pt": null,
+      "note": "strictly_below_02_cuff_z_0.172m (max_z=0.0346m, clr_below_cuff=137.40mm)"
+    },
+    "Jax_Boot_StormWelt_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": null,
+      "worst_pt": null,
+      "note": "strictly_below_02_cuff_z_0.172m (max_z=0.0442m, clr_below_cuff=127.80mm)"
+    },
+    "Jax_Boot_ToeCap_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": null,
+      "worst_pt": null,
+      "note": "strictly_below_02_cuff_z_0.172m (max_z=0.1028m, clr_below_cuff=69.25mm)"
+    },
+    "Jax_Boot_Upper_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": null,
+      "worst_pt": null
+    },
+    "Jax_Greave_Backing_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 3.929,
+      "worst_pt": [
+        0.0653,
+        0.07317,
+        0.36124
+      ]
+    },
+    "Jax_Greave_Brackets_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 5.296,
+      "worst_pt": [
+        0.06337,
+        0.07491,
+        0.38932
+      ]
+    },
+    "Jax_Greave_Buckles_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 0.965,
+      "worst_pt": [
+        0.14838,
+        0.14431,
+        0.39099
+      ]
+    },
+    "Jax_Greave_Rivets_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 25.726,
+      "worst_pt": [
+        0.04151,
+        0.04359,
+        0.38001
+      ]
+    },
+    "Jax_Greave_Shell_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 8.274,
+      "worst_pt": [
+        0.2531,
+        0.05019,
+        0.22339
+      ]
+    },
+    "Jax_Greave_Straps_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 2.698,
+      "worst_pt": [
+        0.23514,
+        0.0817,
+        0.2206
+      ]
+    },
+    "Jax_KneeCap_Brackets_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 3.714,
+      "worst_pt": [
+        0.23645,
+        0.05338,
+        0.58534
+      ]
+    },
+    "Jax_KneeCap_Buckles_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 0.773,
+      "worst_pt": [
+        0.14345,
+        0.14361,
+        0.48733
+      ]
+    },
+    "Jax_KneeCap_Rivets_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 13.472,
+      "worst_pt": [
+        0.05028,
+        -0.04314,
+        0.60473
+      ]
+    },
+    "Jax_KneeCap_Shell_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 6.664,
+      "worst_pt": [
+        0.12699,
+        -0.09092,
+        0.62773
+      ]
+    },
+    "Jax_KneeCap_Straps_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 2.874,
+      "worst_pt": [
+        0.15227,
+        0.12418,
+        0.6042
+      ]
+    },
+    "Jax_KneePad_Backing_L": {
+      "vert_pen": 0,
+      "face_5x5_pen": 0,
+      "min_clr_mm": 2.615,
+      "worst_pt": [
+        0.12682,
+        -0.08706,
+        0.62845
+      ]
+    }
+  },
+  "totals": {
+    "mesh_count": 46,
+    "verts": 50936,
+    "polys": 50076,
+    "non_manifold": 0,
+    "zero_area": 0,
+    "loose_verts": 0,
+    "ngons_gt_12": 0
+  },
+  "unpacked_images": [],
+  "materials_audit": {
+    "Mat_Jax_BootLeather": {
+      "sheen": 0.0,
+      "roughness_default": 0.52,
+      "roughness_linked": true,
+      "coat_roughness": 0.44,
+      "metallic": 0.0,
+      "issues": []
+    },
+    "Mat_Jax_GreavePolymer": {
+      "sheen": 0.0,
+      "roughness_default": 0.52,
+      "roughness_linked": true,
+      "coat_roughness": 0.46,
+      "metallic": 0.04,
+      "issues": []
+    },
+    "Mat_Jax_HardwareGunmetal": {
+      "sheen": 0.0,
+      "roughness_default": 0.52,
+      "roughness_linked": true,
+      "coat_roughness": 0.28,
+      "metallic": 0.68,
+      "issues": []
+    },
+    "Mat_Jax_NeoprenePad": {
+      "sheen": 0.0,
+      "roughness_default": 0.52,
+      "roughness_linked": true,
+      "coat_roughness": 0.55,
+      "metallic": 0.0,
+      "issues": []
+    },
+    "Mat_Jax_StrapWebbing": {
+      "sheen": 0.0,
+      "roughness_default": 0.52,
+      "roughness_linked": true,
+      "coat_roughness": 0.55,
+      "metallic": 0.0,
+      "issues": []
+    },
+    "Mat_Jax_VibramRubber": {
+      "sheen": 0.0,
+      "roughness_default": 0.52,
+      "roughness_linked": true,
+      "coat_roughness": 0.58,
+      "metallic": 0.0,
+      "issues": []
+    }
+  },
+  "meshes": {
+    "Jax_Boot_CollarPad_L": {
+      "verts": 512,
+      "polys": 512,
+      "quads": 512,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.105634,
+        -0.094109,
+        0.145718
+      ],
+      "bounds_max": [
+        0.226547,
+        0.113036,
+        0.1695
+      ],
+      "materials": [
+        "Mat_Jax_NeoprenePad"
+      ]
+    },
+    "Jax_Boot_CollarPad_R": {
+      "verts": 512,
+      "polys": 512,
+      "quads": 512,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.226547,
+        -0.094109,
+        0.145718
+      ],
+      "bounds_max": [
+        -0.105634,
+        0.113036,
+        0.1695
+      ],
+      "materials": [
+        "Mat_Jax_NeoprenePad"
+      ]
+    },
+    "Jax_Boot_Eyelets_L": {
+      "verts": 288,
+      "polys": 176,
+      "quads": 144,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.151284,
+        -0.123528,
+        0.131898
+      ],
+      "bounds_max": [
+        0.20478,
+        -0.062475,
+        0.157464
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ]
+    },
+    "Jax_Boot_Eyelets_R": {
+      "verts": 288,
+      "polys": 176,
+      "quads": 144,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.20478,
+        -0.123528,
+        0.131898
+      ],
+      "bounds_max": [
+        -0.151284,
+        -0.062475,
+        0.157464
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ]
+    },
+    "Jax_Boot_HeelCounter_L": {
+      "verts": 576,
+      "polys": 574,
+      "quads": 574,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.114289,
+        0.082659,
+        0.040985
+      ],
+      "bounds_max": [
+        0.201923,
+        0.125761,
+        0.131682
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ]
+    },
+    "Jax_Boot_HeelCounter_R": {
+      "verts": 576,
+      "polys": 574,
+      "quads": 574,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.201923,
+        0.082659,
+        0.040985
+      ],
+      "bounds_max": [
+        -0.114289,
+        0.125761,
+        0.131682
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ]
+    },
+    "Jax_Boot_Laces_L": {
+      "verts": 480,
+      "polys": 300,
+      "quads": 240,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.153314,
+        -0.123041,
+        0.133221
+      ],
+      "bounds_max": [
+        0.203369,
+        -0.064296,
+        0.158942
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ]
+    },
+    "Jax_Boot_Laces_R": {
+      "verts": 480,
+      "polys": 300,
+      "quads": 240,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.203369,
+        -0.123041,
+        0.133221
+      ],
+      "bounds_max": [
+        -0.153314,
+        -0.064296,
+        0.158942
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ]
+    },
+    "Jax_Boot_MetaRivets_L": {
+      "verts": 144,
+      "polys": 88,
+      "quads": 72,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.124455,
+        -0.160143,
+        0.113415
+      ],
+      "bounds_max": [
+        0.232149,
+        -0.086402,
+        0.149307
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ]
+    },
+    "Jax_Boot_MetaRivets_R": {
+      "verts": 144,
+      "polys": 88,
+      "quads": 72,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.232149,
+        -0.160143,
+        0.113415
+      ],
+      "bounds_max": [
+        -0.124455,
+        -0.086402,
+        0.149307
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ]
+    },
+    "Jax_Boot_MetaTabs_L": {
+      "verts": 48,
+      "polys": 52,
+      "quads": 36,
+      "tris": 16,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.102453,
+        -0.11087,
+        0.102057
+      ],
+      "bounds_max": [
+        0.262485,
+        -0.088074,
+        0.134102
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ]
+    },
+    "Jax_Boot_MetaTabs_R": {
+      "verts": 48,
+      "polys": 52,
+      "quads": 36,
+      "tris": 16,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.262485,
+        -0.11087,
+        0.102057
+      ],
+      "bounds_max": [
+        -0.102453,
+        -0.088074,
+        0.134102
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ]
+    },
+    "Jax_Boot_MetatarsalGuard_L": {
+      "verts": 1008,
+      "polys": 1006,
+      "quads": 1006,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.116514,
+        -0.170422,
+        0.098587
+      ],
+      "bounds_max": [
+        0.242588,
+        -0.056423,
+        0.166444
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ]
+    },
+    "Jax_Boot_MetatarsalGuard_R": {
+      "verts": 1008,
+      "polys": 1006,
+      "quads": 1006,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.242588,
+        -0.170422,
+        0.098587
+      ],
+      "bounds_max": [
+        -0.116514,
+        -0.056423,
+        0.166444
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ]
+    },
+    "Jax_Boot_Outsole_L": {
+      "verts": 1018,
+      "polys": 1028,
+      "quads": 900,
+      "tris": 128,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.097559,
+        -0.2422,
+        0.0
+      ],
+      "bounds_max": [
+        0.265908,
+        0.1282,
+        0.0346
+      ],
+      "materials": [
+        "Mat_Jax_VibramRubber"
+      ]
+    },
+    "Jax_Boot_Outsole_R": {
+      "verts": 1018,
+      "polys": 1028,
+      "quads": 900,
+      "tris": 128,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.265908,
+        -0.2422,
+        0.0
+      ],
+      "bounds_max": [
+        -0.097559,
+        0.1282,
+        0.0346
+      ],
+      "materials": [
+        "Mat_Jax_VibramRubber"
+      ]
+    },
+    "Jax_Boot_StormWelt_L": {
+      "verts": 384,
+      "polys": 384,
+      "quads": 384,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.100159,
+        -0.2396,
+        0.0344
+      ],
+      "bounds_max": [
+        0.2633,
+        0.1256,
+        0.0442
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ]
+    },
+    "Jax_Boot_StormWelt_R": {
+      "verts": 384,
+      "polys": 384,
+      "quads": 384,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.2633,
+        -0.2396,
+        0.0344
+      ],
+      "bounds_max": [
+        -0.100159,
+        0.1256,
+        0.0442
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ]
+    },
+    "Jax_Boot_ToeCap_L": {
+      "verts": 840,
+      "polys": 838,
+      "quads": 838,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.107795,
+        -0.245171,
+        0.039985
+      ],
+      "bounds_max": [
+        0.250475,
+        -0.161761,
+        0.102751
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ]
+    },
+    "Jax_Boot_ToeCap_R": {
+      "verts": 840,
+      "polys": 838,
+      "quads": 838,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.250475,
+        -0.245171,
+        0.039985
+      ],
+      "bounds_max": [
+        -0.107795,
+        -0.161761,
+        0.102751
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ]
+    },
+    "Jax_Boot_Upper_L": {
+      "verts": 2306,
+      "polys": 2368,
+      "quads": 2240,
+      "tris": 128,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.094129,
+        -0.242592,
+        0.0315
+      ],
+      "bounds_max": [
+        0.268915,
+        0.122832,
+        0.194
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ]
+    },
+    "Jax_Boot_Upper_R": {
+      "verts": 2306,
+      "polys": 2368,
+      "quads": 2240,
+      "tris": 128,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.268915,
+        -0.242592,
+        0.0315
+      ],
+      "bounds_max": [
+        -0.094129,
+        0.122832,
+        0.194
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ]
+    },
+    "Jax_Greave_Backing_L": {
+      "verts": 4992,
+      "polys": 4990,
+      "quads": 4990,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.043829,
+        -0.063542,
+        0.16327
+      ],
+      "bounds_max": [
+        0.257721,
+        0.086473,
+        0.503978
+      ],
+      "materials": [
+        "Mat_Jax_NeoprenePad"
+      ]
+    },
+    "Jax_Greave_Backing_R": {
+      "verts": 4992,
+      "polys": 4990,
+      "quads": 4990,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.257721,
+        -0.063542,
+        0.16327
+      ],
+      "bounds_max": [
+        -0.043829,
+        0.086473,
+        0.503978
+      ],
+      "materials": [
+        "Mat_Jax_NeoprenePad"
+      ]
+    },
+    "Jax_Greave_Brackets_L": {
+      "verts": 320,
+      "polys": 320,
+      "quads": 288,
+      "tris": 32,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.051871,
+        0.046638,
+        0.20404
+      ],
+      "bounds_max": [
+        0.258648,
+        0.08795,
+        0.39062
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ]
+    },
+    "Jax_Greave_Brackets_R": {
+      "verts": 320,
+      "polys": 320,
+      "quads": 288,
+      "tris": 32,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.258648,
+        0.046638,
+        0.20404
+      ],
+      "bounds_max": [
+        -0.051871,
+        0.08795,
+        0.39062
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ]
+    },
+    "Jax_Greave_Buckles_L": {
+      "verts": 352,
+      "polys": 368,
+      "quads": 288,
+      "tris": 80,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.113592,
+        0.117783,
+        0.202537
+      ],
+      "bounds_max": [
+        0.195168,
+        0.153625,
+        0.39189
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ]
+    },
+    "Jax_Greave_Buckles_R": {
+      "verts": 352,
+      "polys": 368,
+      "quads": 288,
+      "tris": 80,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.195168,
+        0.117783,
+        0.202537
+      ],
+      "bounds_max": [
+        -0.113592,
+        0.153625,
+        0.39189
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ]
+    },
+    "Jax_Greave_Rivets_L": {
+      "verts": 288,
+      "polys": 176,
+      "quads": 144,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.02988,
+        0.026285,
+        0.196946
+      ],
+      "bounds_max": [
+        0.276397,
+        0.058896,
+        0.464198
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ]
+    },
+    "Jax_Greave_Rivets_R": {
+      "verts": 288,
+      "polys": 176,
+      "quads": 144,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.276397,
+        0.026285,
+        0.196946
+      ],
+      "bounds_max": [
+        -0.02988,
+        0.058896,
+        0.464198
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ]
+    },
+    "Jax_Greave_Shell_L": {
+      "verts": 4992,
+      "polys": 4990,
+      "quads": 4990,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.031725,
+        -0.084292,
+        0.16327
+      ],
+      "bounds_max": [
+        0.273844,
+        0.077847,
+        0.503978
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ]
+    },
+    "Jax_Greave_Shell_R": {
+      "verts": 4992,
+      "polys": 4990,
+      "quads": 4990,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.273844,
+        -0.084292,
+        0.16327
+      ],
+      "bounds_max": [
+        -0.031725,
+        0.077847,
+        0.503978
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ]
+    },
+    "Jax_Greave_Straps_L": {
+      "verts": 432,
+      "polys": 428,
+      "quads": 428,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.054051,
+        0.047628,
+        0.208
+      ],
+      "bounds_max": [
+        0.25435,
+        0.150142,
+        0.386
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ]
+    },
+    "Jax_Greave_Straps_R": {
+      "verts": 432,
+      "polys": 428,
+      "quads": 428,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.25435,
+        0.047628,
+        0.208
+      ],
+      "bounds_max": [
+        -0.054051,
+        0.150142,
+        0.386
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ]
+    },
+    "Jax_KneeCap_Brackets_L": {
+      "verts": 320,
+      "polys": 320,
+      "quads": 288,
+      "tris": 32,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.026788,
+        0.033954,
+        0.48404
+      ],
+      "bounds_max": [
+        0.259622,
+        0.074638,
+        0.62796
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ]
+    },
+    "Jax_KneeCap_Brackets_R": {
+      "verts": 320,
+      "polys": 320,
+      "quads": 288,
+      "tris": 32,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.259622,
+        0.033954,
+        0.48404
+      ],
+      "bounds_max": [
+        -0.026788,
+        0.074638,
+        0.62796
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ]
+    },
+    "Jax_KneeCap_Buckles_L": {
+      "verts": 352,
+      "polys": 368,
+      "quads": 288,
+      "tris": 80,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.095619,
+        0.121716,
+        0.482537
+      ],
+      "bounds_max": [
+        0.180175,
+        0.155143,
+        0.629463
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ]
+    },
+    "Jax_KneeCap_Buckles_R": {
+      "verts": 352,
+      "polys": 368,
+      "quads": 288,
+      "tris": 80,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.180175,
+        0.121716,
+        0.482537
+      ],
+      "bounds_max": [
+        -0.095619,
+        0.155143,
+        0.629463
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ]
+    },
+    "Jax_KneeCap_Rivets_L": {
+      "verts": 144,
+      "polys": 88,
+      "quads": 72,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.046383,
+        -0.047325,
+        0.511273
+      ],
+      "bounds_max": [
+        0.241759,
+        -0.020423,
+        0.604727
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ]
+    },
+    "Jax_KneeCap_Rivets_R": {
+      "verts": 144,
+      "polys": 88,
+      "quads": 72,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.241759,
+        -0.047325,
+        0.511273
+      ],
+      "bounds_max": [
+        -0.046383,
+        -0.020423,
+        0.604727
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ]
+    },
+    "Jax_KneeCap_Shell_L": {
+      "verts": 2720,
+      "polys": 2718,
+      "quads": 2718,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.037536,
+        -0.097224,
+        0.486047
+      ],
+      "bounds_max": [
+        0.253056,
+        0.01059,
+        0.628
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ]
+    },
+    "Jax_KneeCap_Shell_R": {
+      "verts": 2720,
+      "polys": 2718,
+      "quads": 2718,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.253056,
+        -0.097224,
+        0.486047
+      ],
+      "bounds_max": [
+        -0.037536,
+        0.01059,
+        0.628
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ]
+    },
+    "Jax_KneeCap_Straps_L": {
+      "verts": 432,
+      "polys": 428,
+      "quads": 428,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.02887,
+        0.032301,
+        0.488
+      ],
+      "bounds_max": [
+        0.256875,
+        0.150875,
+        0.624
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ]
+    },
+    "Jax_KneeCap_Straps_R": {
+      "verts": 432,
+      "polys": 428,
+      "quads": 428,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.256875,
+        0.032301,
+        0.488
+      ],
+      "bounds_max": [
+        -0.02887,
+        0.150875,
+        0.624
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ]
+    },
+    "Jax_KneePad_Backing_L": {
+      "verts": 2520,
+      "polys": 2518,
+      "quads": 2518,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        0.028863,
+        -0.090929,
+        0.485013
+      ],
+      "bounds_max": [
+        0.272734,
+        0.07079,
+        0.628987
+      ],
+      "materials": [
+        "Mat_Jax_NeoprenePad"
+      ]
+    },
+    "Jax_KneePad_Backing_R": {
+      "verts": 2520,
+      "polys": 2518,
+      "quads": 2518,
+      "tris": 0,
+      "ngons_gt_12": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "bounds_min": [
+        -0.272734,
+        -0.090929,
+        0.485013
+      ],
+      "bounds_max": [
+        -0.028863,
+        0.07079,
+        0.628987
+      ],
+      "materials": [
+        "Mat_Jax_NeoprenePad"
+      ]
+    }
+  }
+}

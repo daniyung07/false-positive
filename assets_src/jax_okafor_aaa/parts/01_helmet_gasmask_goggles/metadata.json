@@ -1,0 +1,792 @@
+{
+  "part": "01_helmet_gasmask_goggles",
+  "collection": "PART_HELMET_GASMASK_GOGGLES",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/01_helmet_gasmask_goggles/helmet_gasmask_goggles.blend",
+  "helmet_crown_z": 1.95,
+  "helmet_crown_target_range_m": [
+    1.948,
+    1.953
+  ],
+  "canister_min_x": 0.06037,
+  "canister_max_x": 0.14729,
+  "port_cap_right_min_x": -0.09552,
+  "port_cap_right_max_x": -0.0605,
+  "balaclava_neck_skirt_outer_slices_m": [
+    {
+      "z_m": 1.596,
+      "min_x": -0.0619,
+      "max_x": 0.0619,
+      "min_y_fwd": -0.0789,
+      "max_y_back": 0.0961
+    },
+    {
+      "z_m": 1.61,
+      "min_x": -0.087,
+      "max_x": 0.087,
+      "min_y_fwd": -0.0769,
+      "max_y_back": 0.0903
+    },
+    {
+      "z_m": 1.624,
+      "min_x": -0.1041,
+      "max_x": 0.1041,
+      "min_y_fwd": -0.0775,
+      "max_y_back": 0.0841
+    },
+    {
+      "z_m": 1.64,
+      "min_x": -0.0993,
+      "max_x": 0.0993,
+      "min_y_fwd": -0.0849,
+      "max_y_back": 0.0725
+    },
+    {
+      "z_m": 1.658,
+      "min_x": -0.084,
+      "max_x": 0.084,
+      "min_y_fwd": -0.0943,
+      "max_y_back": 0.0653
+    }
+  ],
+  "totals": {
+    "mesh_count": 15,
+    "total_verts": 20214,
+    "total_polys": 20572
+  },
+  "unpacked_images": [],
+  "mesh_stats": {
+    "Jax_Balaclava": {
+      "verts": 3278,
+      "polys": 3342,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_BalaclavaKnit"
+      ]
+    },
+    "Jax_Helmet_Shell": {
+      "verts": 3314,
+      "polys": 3384,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_HelmetShell"
+      ]
+    },
+    "Jax_Helmet_EdgeTrim": {
+      "verts": 864,
+      "polys": 864,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_HelmetEdgeRubber"
+      ]
+    },
+    "Jax_Helmet_NVGShroud": {
+      "verts": 526,
+      "polys": 538,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_HelmetPolymer",
+        "Mat_Jax_HelmetHardware"
+      ]
+    },
+    "Jax_Helmet_ARCRails": {
+      "verts": 908,
+      "polys": 916,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_HelmetPolymer",
+        "Mat_Jax_HelmetHardware"
+      ]
+    },
+    "Jax_Helmet_VelcroPanels": {
+      "verts": 772,
+      "polys": 764,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_VelcroLoop"
+      ]
+    },
+    "Jax_Helmet_Earcups": {
+      "verts": 696,
+      "polys": 792,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_HelmetPolymer",
+        "Mat_Jax_FoamSeal"
+      ]
+    },
+    "Jax_Helmet_Harness": {
+      "verts": 110,
+      "polys": 116,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_WebbingStrap"
+      ]
+    },
+    "Jax_Goggles_Frame": {
+      "verts": 1376,
+      "polys": 1350,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_GoggleTPU",
+        "Mat_Jax_FoamSeal"
+      ]
+    },
+    "Jax_Goggles_Lens": {
+      "verts": 1664,
+      "polys": 1662,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_GoggleLensSmoked"
+      ]
+    },
+    "Jax_Goggles_Strap": {
+      "verts": 578,
+      "polys": 584,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_WebbingStrap"
+      ]
+    },
+    "Jax_GasMask_Facepiece": {
+      "verts": 2496,
+      "polys": 2494,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_GasMaskRubber"
+      ]
+    },
+    "Jax_GasMask_VoiceEmitter": {
+      "verts": 1598,
+      "polys": 1642,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_GasMaskRubber",
+        "Mat_Jax_GasMaskMetal"
+      ]
+    },
+    "Jax_GasMask_FilterCanister_L": {
+      "verts": 1634,
+      "polys": 1668,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_GasMaskRubber",
+        "Mat_Jax_GasMaskMetal"
+      ]
+    },
+    "Jax_GasMask_PortCap_R": {
+      "verts": 400,
+      "polys": 456,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_GasMaskRubber",
+        "Mat_Jax_GasMaskMetal"
+      ]
+    }
+  },
+  "material_audit": {
+    "Mat_Jax_BalaclavaKnit": {
+      "sheen": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.45,
+      "alpha": 1.0,
+      "transmission": 0.0
+    },
+    "Mat_Jax_FoamSeal": {
+      "sheen": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.45,
+      "alpha": 1.0,
+      "transmission": 0.0
+    },
+    "Mat_Jax_GasMaskMetal": {
+      "sheen": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_weight": 0.05,
+      "coat_roughness": 0.26,
+      "alpha": 1.0,
+      "transmission": 0.0
+    },
+    "Mat_Jax_GasMaskRubber": {
+      "sheen": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_weight": 0.14,
+      "coat_roughness": 0.33,
+      "alpha": 1.0,
+      "transmission": 0.0
+    },
+    "Mat_Jax_GoggleLensSmoked": {
+      "sheen": 0.0,
+      "roughness_default": 0.048,
+      "roughness_linked": false,
+      "coat_weight": 1.0,
+      "coat_roughness": 0.048,
+      "alpha": 0.66,
+      "transmission": 0.0
+    },
+    "Mat_Jax_GoggleTPU": {
+      "sheen": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_weight": 0.1,
+      "coat_roughness": 0.3,
+      "alpha": 1.0,
+      "transmission": 0.0
+    },
+    "Mat_Jax_HelmetEdgeRubber": {
+      "sheen": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_weight": 0.05,
+      "coat_roughness": 0.4,
+      "alpha": 1.0,
+      "transmission": 0.0
+    },
+    "Mat_Jax_HelmetHardware": {
+      "sheen": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_weight": 0.06,
+      "coat_roughness": 0.26,
+      "alpha": 1.0,
+      "transmission": 0.0
+    },
+    "Mat_Jax_HelmetPolymer": {
+      "sheen": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_weight": 0.1,
+      "coat_roughness": 0.32,
+      "alpha": 1.0,
+      "transmission": 0.0
+    },
+    "Mat_Jax_HelmetShell": {
+      "sheen": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_weight": 0.1,
+      "coat_roughness": 0.34,
+      "alpha": 1.0,
+      "transmission": 0.0
+    },
+    "Mat_Jax_VelcroLoop": {
+      "sheen": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.45,
+      "alpha": 1.0,
+      "transmission": 0.0
+    },
+    "Mat_Jax_WebbingStrap": {
+      "sheen": 0.0,
+      "roughness_default": 0.5,
+      "roughness_linked": true,
+      "coat_weight": 0.0,
+      "coat_roughness": 0.45,
+      "alpha": 1.0,
+      "transmission": 0.0
+    }
+  },
+  "bvh_clearance": {
+    "Jax_Balaclava__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 62,
+      "face_samples_checked": 81118,
+      "min_signed_clearance_mm": -0.718,
+      "worst_point_m": [
+        0.0258,
+        -0.1183,
+        1.6791
+      ]
+    },
+    "Jax_Helmet_Shell__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 81864,
+      "min_signed_clearance_mm": 10.143,
+      "worst_point_m": [
+        0.0548,
+        0.0324,
+        1.91
+      ]
+    },
+    "Jax_Helmet_EdgeTrim__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 21600,
+      "min_signed_clearance_mm": 8.595,
+      "worst_point_m": [
+        -0.0991,
+        -0.0124,
+        1.8068
+      ]
+    },
+    "Jax_Helmet_NVGShroud__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 12310,
+      "min_signed_clearance_mm": 33.595,
+      "worst_point_m": [
+        -0.0236,
+        -0.1668,
+        1.858
+      ]
+    },
+    "Jax_Helmet_ARCRails__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 20924,
+      "min_signed_clearance_mm": 26.023,
+      "worst_point_m": [
+        0.1093,
+        -0.0045,
+        1.8207
+      ]
+    },
+    "Jax_Helmet_VelcroPanels__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 19100,
+      "min_signed_clearance_mm": 20.067,
+      "worst_point_m": [
+        0.0282,
+        0.0693,
+        1.9022
+      ]
+    },
+    "Jax_Helmet_Earcups__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 15544,
+      "min_signed_clearance_mm": 8.724,
+      "worst_point_m": [
+        0.0988,
+        -0.0164,
+        1.7781
+      ]
+    },
+    "Jax_Helmet_Harness__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 2444,
+      "min_signed_clearance_mm": 4.153,
+      "worst_point_m": [
+        0.0885,
+        -0.0315,
+        1.7575
+      ]
+    },
+    "Jax_Goggles_Frame__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 33750,
+      "min_signed_clearance_mm": 3.922,
+      "worst_point_m": [
+        0.0167,
+        -0.1394,
+        1.7818
+      ]
+    },
+    "Jax_Goggles_Lens__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 41550,
+      "min_signed_clearance_mm": 21.688,
+      "worst_point_m": [
+        -0.0701,
+        -0.1398,
+        1.8248
+      ]
+    },
+    "Jax_Goggles_Strap__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 14296,
+      "min_signed_clearance_mm": 18.963,
+      "worst_point_m": [
+        0.1105,
+        -0.0083,
+        1.7957
+      ]
+    },
+    "Jax_GasMask_Facepiece__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 62350,
+      "min_signed_clearance_mm": 7.381,
+      "worst_point_m": [
+        -0.0688,
+        -0.1093,
+        1.7556
+      ]
+    },
+    "Jax_GasMask_VoiceEmitter__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 37250,
+      "min_signed_clearance_mm": 42.452,
+      "worst_point_m": [
+        -0.0,
+        -0.1814,
+        1.6727
+      ]
+    },
+    "Jax_GasMask_FilterCanister_L__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 39876,
+      "min_signed_clearance_mm": 36.398,
+      "worst_point_m": [
+        0.0811,
+        -0.1308,
+        1.7218
+      ]
+    },
+    "Jax_GasMask_PortCap_R__vs__Jax_BaseBody": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 9120,
+      "min_signed_clearance_mm": 36.196,
+      "worst_point_m": [
+        -0.0814,
+        -0.1298,
+        1.7211
+      ]
+    },
+    "Jax_Helmet_Shell__vs__balaclava": {
+      "vert_penetrations": 1,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 81864,
+      "min_signed_clearance_mm": -18.606,
+      "worst_point_m": [
+        -0.0677,
+        0.0686,
+        1.8106
+      ]
+    },
+    "Jax_Helmet_EdgeTrim__vs__helmet": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 21600,
+      "min_signed_clearance_mm": 0.051,
+      "worst_point_m": [
+        -0.0927,
+        0.0357,
+        1.7734
+      ]
+    },
+    "Jax_Helmet_NVGShroud__vs__helmet": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 12310,
+      "min_signed_clearance_mm": 0.151,
+      "worst_point_m": [
+        0.0,
+        -0.1688,
+        1.8735
+      ]
+    },
+    "Jax_Helmet_ARCRails__vs__helmet": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 20924,
+      "min_signed_clearance_mm": 0.561,
+      "worst_point_m": [
+        -0.0847,
+        -0.1175,
+        1.8557
+      ]
+    },
+    "Jax_Helmet_VelcroPanels__vs__helmet": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 19100,
+      "min_signed_clearance_mm": 0.112,
+      "worst_point_m": [
+        0.0097,
+        0.1085,
+        1.7941
+      ]
+    },
+    "Jax_Helmet_Earcups__vs__balaclava": {
+      "vert_penetrations": 8,
+      "face_5x5_penetrations": 83,
+      "face_samples_checked": 15544,
+      "min_signed_clearance_mm": -0.968,
+      "worst_point_m": [
+        -0.096,
+        -0.0414,
+        1.7611
+      ]
+    },
+    "Jax_Helmet_Earcups__vs__helmet": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 15544,
+      "min_signed_clearance_mm": 4.115,
+      "worst_point_m": [
+        0.1058,
+        0.0228,
+        1.8067
+      ]
+    },
+    "Jax_Helmet_Harness__vs__balaclava": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 21,
+      "face_samples_checked": 2444,
+      "min_signed_clearance_mm": -0.601,
+      "worst_point_m": [
+        0.0849,
+        -0.0484,
+        1.7467
+      ]
+    },
+    "Jax_Goggles_Frame__vs__balaclava": {
+      "vert_penetrations": 81,
+      "face_5x5_penetrations": 1053,
+      "face_samples_checked": 33750,
+      "min_signed_clearance_mm": -1.121,
+      "worst_point_m": [
+        0.0542,
+        -0.1253,
+        1.7716
+      ]
+    },
+    "Jax_Goggles_Frame__vs__helmet": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 33750,
+      "min_signed_clearance_mm": 0.31,
+      "worst_point_m": [
+        -0.0912,
+        -0.1029,
+        1.828
+      ]
+    },
+    "Jax_Goggles_Strap__vs__helmet": {
+      "vert_penetrations": 12,
+      "face_5x5_penetrations": 248,
+      "face_samples_checked": 14296,
+      "min_signed_clearance_mm": -2.732,
+      "worst_point_m": [
+        -0.0966,
+        -0.0859,
+        1.8266
+      ]
+    },
+    "Jax_Goggles_Strap__vs__earcups": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 18,
+      "face_samples_checked": 14296,
+      "min_signed_clearance_mm": -1.194,
+      "worst_point_m": [
+        -0.1084,
+        0.0231,
+        1.8061
+      ]
+    },
+    "Jax_Goggles_Strap__vs__balaclava": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 14296,
+      "min_signed_clearance_mm": 12.125,
+      "worst_point_m": [
+        0.1012,
+        -0.0752,
+        1.8011
+      ]
+    },
+    "Jax_GasMask_Facepiece__vs__balaclava": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 62350,
+      "min_signed_clearance_mm": 1.084,
+      "worst_point_m": [
+        -0.0682,
+        -0.1089,
+        1.7529
+      ]
+    },
+    "Jax_GasMask_Facepiece__vs__goggles_frame": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 62350,
+      "min_signed_clearance_mm": 2.962,
+      "worst_point_m": [
+        -0.0515,
+        -0.1521,
+        1.7612
+      ]
+    },
+    "Jax_GasMask_Facepiece__vs__goggles_lens": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 62350,
+      "min_signed_clearance_mm": 12.831,
+      "worst_point_m": [
+        0.0404,
+        -0.1624,
+        1.7649
+      ]
+    },
+    "Jax_GasMask_VoiceEmitter__vs__gasmask_facepiece": {
+      "vert_penetrations": 0,
+      "face_5x5_penetrations": 0,
+      "face_samples_checked": 37250,
+      "min_signed_clearance_mm": 0.417,
+      "worst_point_m": [
+        -0.0239,
+        -0.1969,
+        1.714
+      ]
+    },
+    "Jax_GasMask_FilterCanister_L__vs__gasmask_facepiece": {
+      "vert_penetrations": 13,
+      "face_5x5_penetrations": 256,
+      "face_samples_checked": 39876,
+      "min_signed_clearance_mm": -1.857,
+      "worst_point_m": [
+        0.0608,
+        -0.1735,
+        1.7002
+      ]
+    },
+    "Jax_GasMask_PortCap_R__vs__gasmask_facepiece": {
+      "vert_penetrations": 13,
+      "face_5x5_penetrations": 275,
+      "face_samples_checked": 9120,
+      "min_signed_clearance_mm": -2.295,
+      "worst_point_m": [
+        -0.0611,
+        -0.1735,
+        1.7037
+      ]
+    }
+  }
+}

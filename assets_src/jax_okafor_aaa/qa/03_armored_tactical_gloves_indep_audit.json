@@ -1,0 +1,116 @@
+{
+  "mesh_count": 22,
+  "total_v": 39552,
+  "total_p": 41116,
+  "nm_tot": 0,
+  "za_tot": 0,
+  "lv_tot": 0,
+  "ngon_tot": 0,
+  "world_bad_lr_count": 0,
+  "th_bad": 0,
+  "scale_bad": [],
+  "sym_errors_mm": {
+    "Glove_DorsalBackPanel_L": 0.0,
+    "Glove_DorsalRibs_L": 0.0,
+    "Glove_FingerGuards_L": 0.0,
+    "Glove_KnuckleCollar_L": 0.0,
+    "Glove_KnuckleGuard_L": 0.0,
+    "Glove_KnuckleStitch_L": 0.0,
+    "Glove_PalmPads_L": 0.0,
+    "Glove_Stitches_L": 0.0,
+    "Glove_ThumbCrotch_L": 0.0,
+    "Glove_WristStrap_L": 0.0,
+    "Jax_Glove_L": 0.0
+  },
+  "mat_issues": [],
+  "unpacked_images": [],
+  "shell_pen": {
+    "Glove_DorsalBackPanel_L": {
+      "vert_pen": 0,
+      "pen_x_range": null,
+      "min_clr_mm": 1.946
+    },
+    "Glove_DorsalRibs_L": {
+      "vert_pen": 0,
+      "pen_x_range": null,
+      "min_clr_mm": 3.006
+    },
+    "Glove_FingerGuards_L": {
+      "vert_pen": 0,
+      "pen_x_range": null,
+      "min_clr_mm": 0.912
+    },
+    "Glove_KnuckleCollar_L": {
+      "vert_pen": 0,
+      "pen_x_range": null,
+      "min_clr_mm": 0.946
+    },
+    "Glove_KnuckleGuard_L": {
+      "vert_pen": 0,
+      "pen_x_range": null,
+      "min_clr_mm": 0.95
+    },
+    "Glove_KnuckleStitch_L": {
+      "vert_pen": 0,
+      "pen_x_range": null,
+      "min_clr_mm": 1.289
+    },
+    "Glove_PalmPads_L": {
+      "vert_pen": 0,
+      "pen_x_range": null,
+      "min_clr_mm": 0.904
+    },
+    "Glove_Stitches_L": {
+      "vert_pen": 0,
+      "pen_x_range": null,
+      "min_clr_mm": 4.432
+    },
+    "Glove_ThumbCrotch_L": {
+      "vert_pen": 0,
+      "pen_x_range": null,
+      "min_clr_mm": 0.907
+    },
+    "Glove_WristStrap_L": {
+      "vert_pen": 0,
+      "pen_x_range": null,
+      "min_clr_mm": 1.713
+    },
+    "Jax_Glove_L": {
+      "vert_pen": 116,
+      "pen_x_range": [
+        0.7967,
+        0.8016
+      ],
+      "min_clr_mm": -24.627
+    }
+  },
+  "finger_inside": {
+    "Left": 15,
+    "Right": 15
+  },
+  "finger_out": [],
+  "fist_overlaps_vs_shell": {
+    "Glove_DorsalBackPanel_L": 155,
+    "Glove_DorsalRibs_L": 72,
+    "Glove_FingerGuards_L": 855,
+    "Glove_KnuckleCollar_L": 237,
+    "Glove_KnuckleGuard_L": 239,
+    "Glove_KnuckleStitch_L": 32,
+    "Glove_PalmPads_L": 1882,
+    "Glove_Stitches_L": 242,
+    "Glove_ThumbCrotch_L": 400,
+    "Glove_WristStrap_L": 242
+  },
+  "kg_vgs": {
+    "Glove_KnuckleCollar_L": [
+      "mixamorig:LeftHand"
+    ],
+    "Glove_KnuckleGuard_L": [
+      "mixamorig:LeftHand"
+    ],
+    "Glove_KnuckleStitch_L": [
+      "mixamorig:LeftHand"
+    ]
+  },
+  "shell_l_name": "Jax_Glove_L"
+}

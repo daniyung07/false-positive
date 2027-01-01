@@ -1,0 +1,39 @@
+{
+  "mesh_count": 46,
+  "total_v": 50936,
+  "total_p": 50076,
+  "nm_t": 0,
+  "za_t": 0,
+  "lv_t": 0,
+  "ng12_t": 0,
+  "sym_pair_count": 23,
+  "sym_max_mm": 0.0,
+  "sym_bad": [],
+  "min_z_all": 0.0,
+  "sole_contact": {
+    "Jax_Boot_Outsole_L": {
+      "min_z": 0.0,
+      "contact_verts_lt1mm": 104,
+      "y_span": [
+        -0.2117,
+        0.0977
+      ]
+    },
+    "Jax_Boot_Outsole_R": {
+      "min_z": 0.0,
+      "contact_verts_lt1mm": 104,
+      "y_span": [
+        -0.2117,
+        0.0977
+      ]
+    }
+  },
+  "scale_bad": [],
+  "mat_issues": [],
+  "unpacked_images": [],
+  "ov_00": {},
+  "ov_02": {
+    "Jax_Boot_Upper_L__Jax_BDU_CargoPants": 22,
+    "Jax_Boot_Upper_R__Jax_BDU_CargoPants": 22
+  }
+}

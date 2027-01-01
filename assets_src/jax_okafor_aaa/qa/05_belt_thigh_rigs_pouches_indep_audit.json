@@ -1,0 +1,130 @@
+{
+  "mesh_count": 36,
+  "total_v": 19333,
+  "total_p": 19131,
+  "nm_t": 0,
+  "za_t": 0,
+  "lv_t": 0,
+  "ng12_t": 0,
+  "scale_bad": [],
+  "mat_issues": [],
+  "unpacked_images": [],
+  "bdu_vert_pen": 22,
+  "bdu_min_clr_mm": -2.078,
+  "bdu_worst": "Jax_DutyBelt_Keepers",
+  "bb_vert_pen": 0,
+  "bb_min_clr_mm": 18.319,
+  "bb_worst": "Jax_LeftRig_ThighUpper_Strap",
+  "left_min_x": 0.01228,
+  "right_max_x": 0.18707,
+  "olive_pouch": {
+    "Jax_LeftRig_OliveFlapBuckle": {
+      "min_x": 0.34987,
+      "max_x": 0.36427,
+      "min_z": 0.71625,
+      "max_z": 0.77275
+    },
+    "Jax_LeftRig_OliveFlapStrap": {
+      "min_x": 0.27505,
+      "max_x": 0.36457,
+      "min_z": 0.674,
+      "max_z": 0.8624
+    },
+    "Jax_LeftRig_OlivePouchBody": {
+      "min_x": 0.25367,
+      "max_x": 0.35055,
+      "min_z": 0.65398,
+      "max_z": 0.85002
+    },
+    "Jax_LeftRig_OlivePouchFlap": {
+      "min_x": 0.24779,
+      "max_x": 0.36137,
+      "min_z": 0.74152,
+      "max_z": 0.8592
+    },
+    "Jax_LeftRig_OliveSideMOLLE": {
+      "min_x": 0.26128,
+      "max_x": 0.34156,
+      "min_z": 0.674,
+      "max_z": 0.782
+    }
+  },
+  "slim_carrier": {
+    "Jax_RightRig_SlimBody": {
+      "min_x": -0.30951,
+      "max_x": -0.25366,
+      "min_z": 0.65901,
+      "max_z": 0.84499
+    },
+    "Jax_RightRig_SlimFlapBuckle": {
+      "min_x": -0.32156,
+      "max_x": -0.30856,
+      "min_z": 0.7426,
+      "max_z": 0.7944
+    },
+    "Jax_RightRig_SlimMagInsert": {
+      "min_x": -0.30291,
+      "max_x": -0.26291,
+      "min_z": 0.824,
+      "max_z": 0.872
+    },
+    "Jax_RightRig_SlimRetentionFlap": {
+      "min_x": -0.31901,
+      "max_x": -0.25566,
+      "min_z": 0.69989,
+      "max_z": 0.87785
+    },
+    "Jax_RightRig_SlimSideMOLLE": {
+      "min_x": -0.30444,
+      "max_x": -0.25838,
+      "min_z": 0.682,
+      "max_z": 0.79
+    }
+  },
+  "belt_buckle": {
+    "Jax_DutyBelt_Buckle": {
+      "min_x": -0.03605,
+      "max_x": 0.03605,
+      "min_z": 1.0083,
+      "max_z": 1.0697
+    }
+  },
+  "mesh_names": [
+    "Jax_DutyBelt_Buckle",
+    "Jax_DutyBelt_Keepers",
+    "Jax_DutyBelt_Padding",
+    "Jax_DutyBelt_Webbing",
+    "Jax_LeftRig_BackPanel",
+    "Jax_LeftRig_BeltCuff",
+    "Jax_LeftRig_DrainGrommet",
+    "Jax_LeftRig_HangerBuckle",
+    "Jax_LeftRig_HangerStrap",
+    "Jax_LeftRig_OliveFlapBuckle",
+    "Jax_LeftRig_OliveFlapStrap",
+    "Jax_LeftRig_OlivePouchBody",
+    "Jax_LeftRig_OlivePouchFlap",
+    "Jax_LeftRig_OliveSideMOLLE",
+    "Jax_LeftRig_ThighLower_Buckle",
+    "Jax_LeftRig_ThighLower_RearKeeper",
+    "Jax_LeftRig_ThighLower_Strap",
+    "Jax_LeftRig_ThighUpper_Buckle",
+    "Jax_LeftRig_ThighUpper_RearKeeper",
+    "Jax_LeftRig_ThighUpper_Strap",
+    "Jax_RightRig_BackPanel",
+    "Jax_RightRig_BeltCuff",
+    "Jax_RightRig_DrainGrommet",
+    "Jax_RightRig_HangerBuckle",
+    "Jax_RightRig_HangerStrap",
+    "Jax_RightRig_SlimBody",
+    "Jax_RightRig_SlimFlapBuckle",
+    "Jax_RightRig_SlimMagInsert",
+    "Jax_RightRig_SlimRetentionFlap",
+    "Jax_RightRig_SlimSideMOLLE",
+    "Jax_RightRig_ThighLower_Buckle",
+    "Jax_RightRig_ThighLower_RearKeeper",
+    "Jax_RightRig_ThighLower_Strap",
+    "Jax_RightRig_ThighUpper_Buckle",
+    "Jax_RightRig_ThighUpper_RearKeeper",
+    "Jax_RightRig_ThighUpper_Strap"
+  ]
+}

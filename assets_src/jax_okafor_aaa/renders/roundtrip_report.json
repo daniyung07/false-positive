@@ -1,0 +1,128 @@
+{
+  "glb_path": "/home/antigravity/daniyung07/false-positive/public/assets/models/jax_okafor_aaa.glb",
+  "glb_bytes": 16075576,
+  "mesh_count": 48,
+  "armature_found": true,
+  "armature_name": "JAX_RIG",
+  "bone_count": 53,
+  "ctrl_bone_count": 0,
+  "has_head_top_end": true,
+  "material_count": 48,
+  "image_count": 116,
+  "bounds_min_m": [
+    -1.05486,
+    -0.26467,
+    0.0
+  ],
+  "bounds_max_m": [
+    1.05486,
+    0.23344,
+    1.95
+  ],
+  "low_roughness_mats": [],
+  "low_coat_roughness_mats": [],
+  "nonzero_sheen_mats": [],
+  "cornea_materials": [
+    {
+      "name": "Mat_Jax_EyeCornea",
+      "base_color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "alpha": 0.03,
+      "roughness": 0.045,
+      "coat_weight": 1.0,
+      "coat_roughness": 0.045,
+      "transmission_weight": 0.0,
+      "sheen_weight": 0.0,
+      "blend_method": "BLEND",
+      "surface_render_method": "BLENDED"
+    }
+  ],
+  "goggle_lens_materials": [
+    {
+      "name": "Mat_Jax_GoggleLensSmoked",
+      "base_color": [
+        0.032,
+        0.036,
+        0.042,
+        1.0
+      ],
+      "alpha": 0.66,
+      "roughness": 0.048,
+      "specular_ior_level": 0.5,
+      "ior": 1.585,
+      "transmission_weight": 0.0,
+      "coat_weight": 1.0,
+      "coat_roughness": 0.048,
+      "sheen_weight": 0.0,
+      "blend_method": "BLEND",
+      "surface_render_method": "BLENDED"
+    }
+  ],
+  "color_attributes_audit": {
+    "total_color_attr_slots": 2,
+    "camo_or_color0_mesh_count": 2,
+    "entries": [
+      {
+        "mesh": "Merged_mat_jax_bdu_trimdark",
+        "name": "Color",
+        "domain": "CORNER",
+        "data_type": "BYTE_COLOR",
+        "count": 3504,
+        "sample_rgb_min": [
+          0.4735,
+          0.4793,
+          0.4969
+        ],
+        "sample_rgb_max": [
+          0.9301,
+          0.9301,
+          0.9301
+        ]
+      },
+      {
+        "mesh": "Merged_mat_jax_bdu_urbancamo",
+        "name": "Color",
+        "domain": "CORNER",
+        "data_type": "BYTE_COLOR",
+        "count": 224532,
+        "sample_rgb_min": [
+          0.4397,
+          0.4452,
+          0.4452
+        ],
+        "sample_rgb_max": [
+          0.9131,
+          0.9131,
+          0.9131
+        ]
+      }
+    ]
+  },
+  "pil_diff_vs_render_01_front": {
+    "ref_image": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/renders/render_01_front.png",
+    "cmp_image": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/renders/render_12_glb_roundtrip_front.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "mean_abs_diff_255": 1.285,
+    "mean_abs_diff_norm": 0.005039,
+    "mean_abs_diff_rgb": [
+      1.3046,
+      1.2874,
+      1.2629
+    ],
+    "fg_mean_abs_diff_255": 3.0362,
+    "rmse_255": 5.5833,
+    "rmse_rgb": [
+      5.6591,
+      5.6352,
+      5.4556
+    ],
+    "max_abs_diff_255": 149
+  }
+}

@@ -1,0 +1,186 @@
+{
+  "deform_count": 53,
+  "glb_joint_count": 53,
+  "missing_bones": [],
+  "extra_bones": [],
+  "ctrl_count": 14,
+  "ctrl_bones": [
+    "CTRL_Hand_Socket_L",
+    "CTRL_Hand_Socket_R",
+    "CTRL_Heel_Pivot_L",
+    "CTRL_Heel_Pivot_R",
+    "CTRL_IK_Foot_L",
+    "CTRL_IK_Foot_R",
+    "CTRL_IK_Hand_L",
+    "CTRL_IK_Hand_R",
+    "CTRL_Pole_Elbow_L",
+    "CTRL_Pole_Elbow_R",
+    "CTRL_Pole_Knee_L",
+    "CTRL_Pole_Knee_R",
+    "CTRL_Toe_Roll_L",
+    "CTRL_Toe_Roll_R"
+  ],
+  "mesh_stats": {
+    "Jax_BaseBody": {
+      "verts": 13380,
+      "polys": 13378,
+      "tris": 0,
+      "quads": 13378,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_z": 0.036,
+      "max_z": 1.925,
+      "min_x": -1.053152,
+      "max_x": 1.053152
+    },
+    "Jax_Eyes": {
+      "verts": 1068,
+      "polys": 1100,
+      "tris": 80,
+      "quads": 1020,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_z": 1.787812,
+      "max_z": 1.820683,
+      "min_x": -0.049228,
+      "max_x": 0.049228
+    },
+    "Jax_Teeth": {
+      "verts": 3902,
+      "polys": 4112,
+      "tris": 552,
+      "quads": 3560,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_z": 1.69223,
+      "max_z": 1.74532,
+      "min_x": -0.032022,
+      "max_x": 0.032021
+    },
+    "Jax_Tongue": {
+      "verts": 226,
+      "polys": 224,
+      "tris": 0,
+      "quads": 224,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_z": 1.701782,
+      "max_z": 1.733789,
+      "min_x": -0.024438,
+      "max_x": 0.024438
+    }
+  },
+  "dq_bad": [],
+  "scale_bad": [],
+  "th_bad": 0,
+  "world_bad_lr_count": 0,
+  "world_bad_lr_sample": [],
+  "mirror_err_mm": 0.0,
+  "outer_delt_sh_max": 0.06874,
+  "trap_arm_max_052": 0.0007,
+  "trap_arm_max_045": 0.1913,
+  "trap_arm_hits_045_count": 4,
+  "crotch_apex_z": 0.83231,
+  "crotch_dual_thigh_bleed_count": 0,
+  "finger_inside": {
+    "Left": 15,
+    "Right": 15
+  },
+  "finger_outside": [],
+  "mat_issues": [],
+  "cornea_info": {
+    "Mat_Jax_EyeCornea": {
+      "base_color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "alpha": 0.03,
+      "roughness": 0.045,
+      "coat_weight": 1.0,
+      "coat_roughness": 0.045,
+      "surface_render_method": "BLENDED"
+    }
+  },
+  "unpacked_images": [],
+  "bones_sample": {
+    "Hips": [
+      0.0,
+      0.00906,
+      1.05855
+    ],
+    "Neck": [
+      0.0,
+      0.0088,
+      1.65141
+    ],
+    "LeftShoulder": [
+      0.06921,
+      0.00406,
+      1.61813
+    ],
+    "LeftArm": [
+      0.22411,
+      0.00387,
+      1.56943
+    ],
+    "LeftForeArm": [
+      0.52813,
+      0.00387,
+      1.56943
+    ],
+    "LeftHand": [
+      0.83473,
+      0.00387,
+      1.56943
+    ],
+    "LeftHandMiddle1": [
+      0.9529,
+      -0.01462,
+      1.57212
+    ],
+    "HeadTop_End_head": [
+      0.0,
+      -0.02731,
+      1.925
+    ],
+    "HeadTop_End_tail": [
+      0.0,
+      -0.02731,
+      2.005
+    ],
+    "LeftUpLeg": [
+      0.12359,
+      0.02662,
+      0.99918
+    ],
+    "LeftLeg": [
+      0.14289,
+      0.0189,
+      0.55536
+    ],
+    "LeftFoot": [
+      0.15704,
+      0.02644,
+      0.13098
+    ],
+    "LeftToeBase": [
+      0.17057,
+      -0.14553,
+      0.07746
+    ]
+  }
+}

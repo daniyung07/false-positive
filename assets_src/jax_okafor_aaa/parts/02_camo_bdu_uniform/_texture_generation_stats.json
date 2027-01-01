@@ -1,0 +1,77 @@
+{
+  "part": "02_camo_bdu_uniform",
+  "urban_camo_ripstop": {
+    "resolution": [
+      2048,
+      2048
+    ],
+    "world_tile_m": 0.44,
+    "camo_grid": [
+      64,
+      64
+    ],
+    "min_pixel_mm": 6.875,
+    "ripstop_grid_cells": 96,
+    "ripstop_square_mm": 4.583,
+    "class_proportions": {
+      "class_0": 0.2119,
+      "class_1": 0.3248,
+      "class_2": 0.2816,
+      "class_3": 0.1817
+    },
+    "albedo_mean_srgb": [
+      68.05,
+      69.81,
+      69.37
+    ],
+    "roughness_range": [
+      0.78,
+      0.9154
+    ],
+    "normal_stats": {
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 251.0,
+      "std_R": 22.254,
+      "std_G": 22.256,
+      "std_B": 5.653
+    }
+  },
+  "camo_trim_dark": {
+    "resolution": [
+      1024,
+      1024
+    ],
+    "world_tile_m": 0.24,
+    "roughness_range": [
+      0.7924,
+      0.8864
+    ],
+    "normal_stats": {
+      "mean_R": 127.501,
+      "mean_G": 127.497,
+      "mean_B": 237.769,
+      "std_R": 43.852,
+      "std_G": 45.411,
+      "std_B": 11.283
+    }
+  },
+  "bdu_button_matte": {
+    "resolution": [
+      512,
+      512
+    ],
+    "roughness_range": [
+      0.4839,
+      0.5774
+    ],
+    "normal_stats": {
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 255.0,
+      "std_R": 2.805,
+      "std_G": 2.85,
+      "std_B": 0.012
+    }
+  }
+}

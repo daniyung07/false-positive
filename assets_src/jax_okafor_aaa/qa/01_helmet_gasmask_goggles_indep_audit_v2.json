@@ -1,0 +1,79 @@
+{
+  "mesh_count": 15,
+  "total_v": 20214,
+  "total_p": 20572,
+  "nm_t": 0,
+  "za_t": 0,
+  "lv_t": 0,
+  "ng12_t": 0,
+  "scale_bad": [],
+  "mat_issues": [],
+  "unpacked_images": [],
+  "helmet_crown_z": 1.95,
+  "canister_min_x": 0.06037,
+  "port_cap_right_max_x": -0.0605,
+  "strap_max_abs_x": 0.11631,
+  "helmet_max_abs_x": 0.11009,
+  "vs_base_body": {
+    "Jax_Balaclava": {
+      "vert_pen": 0,
+      "min_clr_mm": 1.912
+    },
+    "Jax_GasMask_Facepiece": {
+      "vert_pen": 0,
+      "min_clr_mm": 7.37
+    },
+    "Jax_GasMask_FilterCanister_L": {
+      "vert_pen": 0,
+      "min_clr_mm": 36.318
+    },
+    "Jax_GasMask_PortCap_R": {
+      "vert_pen": 0,
+      "min_clr_mm": 36.013
+    },
+    "Jax_GasMask_VoiceEmitter": {
+      "vert_pen": 0,
+      "min_clr_mm": 34.299
+    },
+    "Jax_Goggles_Frame": {
+      "vert_pen": 0,
+      "min_clr_mm": 3.92
+    },
+    "Jax_Goggles_Lens": {
+      "vert_pen": 0,
+      "min_clr_mm": 1.39
+    },
+    "Jax_Goggles_Strap": {
+      "vert_pen": 0,
+      "min_clr_mm": 6.217
+    },
+    "Jax_Helmet_ARCRails": {
+      "vert_pen": 0,
+      "min_clr_mm": 11.765
+    },
+    "Jax_Helmet_Earcups": {
+      "vert_pen": 0,
+      "min_clr_mm": 4.067
+    },
+    "Jax_Helmet_EdgeTrim": {
+      "vert_pen": 0,
+      "min_clr_mm": 4.317
+    },
+    "Jax_Helmet_Harness": {
+      "vert_pen": 0,
+      "min_clr_mm": 3.959
+    },
+    "Jax_Helmet_NVGShroud": {
+      "vert_pen": 0,
+      "min_clr_mm": 32.774
+    },
+    "Jax_Helmet_Shell": {
+      "vert_pen": 0,
+      "min_clr_mm": 9.991
+    },
+    "Jax_Helmet_VelcroPanels": {
+      "vert_pen": 0,
+      "min_clr_mm": 19.947
+    }
+  }
+}

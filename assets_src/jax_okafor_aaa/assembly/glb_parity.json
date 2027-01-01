@@ -1,0 +1,74 @@
+{
+  "input": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/jax_okafor_aaa_high.glb",
+  "output": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/jax_okafor_aaa_game.glb",
+  "input_bytes": 110743676,
+  "input_mb": 105.61,
+  "input_sha256": "b79f8affb150cbce62c0bffd21fef68b0261421218155cd139880f8c93b39d78",
+  "output_bytes": 16075576,
+  "output_mb": 15.33,
+  "output_sha256": "fbdbde3810d5aa807992c061348557eebe35c597a4deb7a440ea01c00ee41813",
+  "max_tex": 1024,
+  "hero_max_tex": 1024,
+  "color_quality": 84,
+  "normal_quality": 88,
+  "total_tex_mb": 9.87,
+  "meshes": 48,
+  "primitives": 53,
+  "materials": 48,
+  "textures": 116,
+  "vertices": 288640,
+  "triangles": 375294,
+  "color0_primitives": 2,
+  "skins_count": 1,
+  "joints_before": 53,
+  "joints_after": 53,
+  "has_headtop_end": true,
+  "ctrl_joints": [],
+  "ibm_sha256_high": "8361d3330655d7c30341ec7e235a76d9279c5ab511e24bc15e2ed88a90403e25",
+  "ibm_sha256_game_mem": "8361d3330655d7c30341ec7e235a76d9279c5ab511e24bc15e2ed88a90403e25",
+  "ibm_sha256_game_decoded": "8361d3330655d7c30341ec7e235a76d9279c5ab511e24bc15e2ed88a90403e25",
+  "ibm_unchanged": true,
+  "extensions_required": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_texture_transform"
+  ],
+  "extensions_used": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_materials_clearcoat",
+    "KHR_materials_ior",
+    "KHR_materials_specular",
+    "KHR_texture_transform"
+  ],
+  "translucent_materials": [
+    {
+      "name": "Mat_Jax_EyeCornea",
+      "alphaMode": "BLEND",
+      "baseColorFactor": [
+        0,
+        0,
+        0,
+        0.03
+      ],
+      "roughnessFactor": 0.045,
+      "transmissionFactor": 0,
+      "clearcoatFactor": 1,
+      "clearcoatRoughnessFactor": 0.045
+    },
+    {
+      "name": "Mat_Jax_GoggleLensSmoked",
+      "alphaMode": "BLEND",
+      "baseColorFactor": [
+        0.032,
+        0.036,
+        0.042,
+        0.66
+      ],
+      "roughnessFactor": 0.048,
+      "transmissionFactor": 0,
+      "clearcoatFactor": 1,
+      "clearcoatRoughnessFactor": 0.048
+    }
+  ]
+}

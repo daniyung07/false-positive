@@ -1,0 +1,78 @@
+{
+  "gates": {
+    "5_temporal_flicker": {
+      "pass": true,
+      "skipped": "no_video"
+    },
+    "6_upscale_roundtrip": {
+      "pass": true,
+      "skipped": "need_both_video_and_native_still"
+    },
+    "9_normal_hygiene": {
+      "pass": true,
+      "normals": [
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/03_armored_tactical_gloves/textures/jax_glove_knuckle_armor_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            249.3
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/03_armored_tactical_gloves/textures/jax_glove_leather_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            243.1
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/03_armored_tactical_gloves/textures/jax_glove_neoprene_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.4,
+            127.5,
+            242.1
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/03_armored_tactical_gloves/textures/jax_glove_nylon_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.4,
+            127.7,
+            239.9
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/03_armored_tactical_gloves/textures/jax_glove_palm_grip_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            229.0
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/03_armored_tactical_gloves/textures/jax_glove_rubber_pad_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            246.5
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        }
+      ]
+    }
+  },
+  "all_passed": true
+}

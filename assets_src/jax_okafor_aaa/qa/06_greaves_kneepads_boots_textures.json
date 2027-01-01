@@ -1,0 +1,78 @@
+{
+  "gates": {
+    "5_temporal_flicker": {
+      "pass": true,
+      "skipped": "no_video"
+    },
+    "6_upscale_roundtrip": {
+      "pass": true,
+      "skipped": "need_both_video_and_native_still"
+    },
+    "9_normal_hygiene": {
+      "pass": true,
+      "normals": [
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/06_greaves_kneepads_boots/textures/jax_boot_leather_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            243.1
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/06_greaves_kneepads_boots/textures/jax_greave_polymer_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            248.9
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/06_greaves_kneepads_boots/textures/jax_hardware_gunmetal_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            246.4
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/06_greaves_kneepads_boots/textures/jax_neoprene_pad_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            125.3,
+            230.2
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/06_greaves_kneepads_boots/textures/jax_strap_webbing_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            219.6
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        },
+        {
+          "file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/06_greaves_kneepads_boots/textures/jax_vibram_rubber_normal.png",
+          "pass": true,
+          "mean_rgb": [
+            127.5,
+            127.5,
+            241.2
+          ],
+          "note": "Check polarity manually if green bias indicates DirectX -Y normal map."
+        }
+      ]
+    }
+  },
+  "all_passed": true
+}

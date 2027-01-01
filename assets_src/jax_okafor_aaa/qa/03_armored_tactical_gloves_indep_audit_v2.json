@@ -1,0 +1,15 @@
+{
+  "mesh_count": 22,
+  "total_v": 39048,
+  "total_p": 40468,
+  "nm_t": 0,
+  "za_t": 0,
+  "lv_t": 0,
+  "ng_t": 0,
+  "sym_max_mm": 0.0,
+  "world_bad_lr_count": 0,
+  "th_bad": 0,
+  "scale_bad": [],
+  "mat_issues": [],
+  "unpacked_images": []
+}

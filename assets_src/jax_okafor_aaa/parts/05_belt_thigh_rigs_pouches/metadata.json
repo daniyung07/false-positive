@@ -1,0 +1,1621 @@
+{
+  "part": "05_belt_thigh_rigs_pouches",
+  "collection": "PART_BELT_THIGH_RIGS",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/parts/05_belt_thigh_rigs_pouches/belt_thigh_rigs_pouches.blend",
+  "blender_version": "5.3.1",
+  "crotch_outer_z_m_ref": 0.77507,
+  "belt": {
+    "z_span_m": [
+      1.012,
+      1.066
+    ],
+    "x_span_m": [
+      -0.23026,
+      0.23026
+    ],
+    "y_span_m": [
+      -0.16838,
+      0.15914
+    ],
+    "buckle_front_min_y_m": -0.17924,
+    "buckle_x_span_m": [
+      -0.03605,
+      0.03605
+    ],
+    "pad_thick_m": 0.0075
+  },
+  "asymmetry_bounds": {
+    "olive_pouch_min_x": 0.24779,
+    "olive_pouch_max_x": 0.36457,
+    "olive_pouch_y_span_m": [
+      -0.079,
+      0.089
+    ],
+    "olive_pouch_z_span_m": [
+      0.6535,
+      0.8624
+    ],
+    "olive_pouch_size_cm_zyx": [
+      20.9,
+      16.8,
+      11.7
+    ],
+    "slim_carrier_min_x": -0.32156,
+    "slim_carrier_max_x": -0.25366,
+    "slim_carrier_y_span_m": [
+      -0.0431,
+      0.0511
+    ],
+    "slim_carrier_z_span_m": [
+      0.6576,
+      0.87785
+    ],
+    "slim_carrier_size_cm_zyx": [
+      22.0,
+      9.4,
+      6.8
+    ],
+    "left_rig_min_x": 0.01228,
+    "right_rig_max_x": -0.01178
+  },
+  "thigh_straps": {
+    "left_upper": {
+      "z_span_m": [
+        0.717,
+        0.763
+      ],
+      "x_span_m": [
+        0.01228,
+        0.25154
+      ],
+      "outer_x_m": 0.24639
+    },
+    "left_lower": {
+      "z_span_m": [
+        0.657,
+        0.703
+      ],
+      "x_span_m": [
+        0.01294,
+        0.24884
+      ],
+      "outer_x_m": 0.2437
+    },
+    "right_upper": {
+      "z_span_m": [
+        0.717,
+        0.763
+      ],
+      "x_span_m": [
+        -0.25154,
+        -0.01178
+      ],
+      "outer_x_m": -0.24639
+    },
+    "right_lower": {
+      "z_span_m": [
+        0.657,
+        0.703
+      ],
+      "x_span_m": [
+        -0.24884,
+        -0.01294
+      ],
+      "outer_x_m": -0.2437
+    },
+    "upper_below_crotch_mm": 12.07,
+    "lower_above_knee_cap_0650_mm": 7.0
+  },
+  "bvh_clearance_vs_02_uniform": {
+    "total_vert_pen": 0,
+    "total_face_5x5_pen": 0,
+    "min_vert_clr_mm": 1.971,
+    "min_5x5_clr_mm": 1.917,
+    "per_object": {
+      "Jax_DutyBelt_Padding": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 2.582,
+        "min_5x5_clr_mm": 2.076
+      },
+      "Jax_DutyBelt_Webbing": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 9.365,
+        "min_5x5_clr_mm": 6.535
+      },
+      "Jax_DutyBelt_Buckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 9.575,
+        "min_5x5_clr_mm": 9.575
+      },
+      "Jax_DutyBelt_Keepers": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 2.917,
+        "min_5x5_clr_mm": 2.281
+      },
+      "Jax_LeftRig_ThighUpper_Strap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 2.027,
+        "min_5x5_clr_mm": 2.027
+      },
+      "Jax_LeftRig_ThighUpper_Buckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 2.034,
+        "min_5x5_clr_mm": 2.034
+      },
+      "Jax_LeftRig_ThighUpper_RearKeeper": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 2.44,
+        "min_5x5_clr_mm": 2.251
+      },
+      "Jax_LeftRig_ThighLower_Strap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 3.186,
+        "min_5x5_clr_mm": 2.949
+      },
+      "Jax_LeftRig_ThighLower_Buckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 1.971,
+        "min_5x5_clr_mm": 1.917
+      },
+      "Jax_LeftRig_ThighLower_RearKeeper": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 2.509,
+        "min_5x5_clr_mm": 2.0
+      },
+      "Jax_RightRig_ThighUpper_Strap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 2.0,
+        "min_5x5_clr_mm": 2.0
+      },
+      "Jax_RightRig_ThighUpper_Buckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 2.034,
+        "min_5x5_clr_mm": 2.034
+      },
+      "Jax_RightRig_ThighUpper_RearKeeper": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 2.44,
+        "min_5x5_clr_mm": 2.251
+      },
+      "Jax_RightRig_ThighLower_Strap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 3.186,
+        "min_5x5_clr_mm": 2.949
+      },
+      "Jax_RightRig_ThighLower_Buckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 1.971,
+        "min_5x5_clr_mm": 1.917
+      },
+      "Jax_RightRig_ThighLower_RearKeeper": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 2.509,
+        "min_5x5_clr_mm": 2.0
+      },
+      "Jax_LeftRig_HangerStrap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 2.599,
+        "min_5x5_clr_mm": 2.376
+      },
+      "Jax_LeftRig_BeltCuff": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 6.74,
+        "min_5x5_clr_mm": 2.321
+      },
+      "Jax_LeftRig_HangerBuckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 1.972,
+        "min_5x5_clr_mm": 1.972
+      },
+      "Jax_LeftRig_BackPanel": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 3.415,
+        "min_5x5_clr_mm": 2.747
+      },
+      "Jax_RightRig_HangerStrap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 2.599,
+        "min_5x5_clr_mm": 2.376
+      },
+      "Jax_RightRig_BeltCuff": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 6.747,
+        "min_5x5_clr_mm": 2.322
+      },
+      "Jax_RightRig_HangerBuckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 1.972,
+        "min_5x5_clr_mm": 1.972
+      },
+      "Jax_RightRig_BackPanel": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 2.874,
+        "min_5x5_clr_mm": 2.874
+      },
+      "Jax_LeftRig_OlivePouchBody": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 11.487,
+        "min_5x5_clr_mm": 7.644
+      },
+      "Jax_LeftRig_OlivePouchFlap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 7.599,
+        "min_5x5_clr_mm": 6.677
+      },
+      "Jax_LeftRig_OliveFlapStrap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 37.54,
+        "min_5x5_clr_mm": 37.54
+      },
+      "Jax_LeftRig_OliveFlapBuckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 107.218,
+        "min_5x5_clr_mm": 106.894
+      },
+      "Jax_LeftRig_OliveSideMOLLE": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 32.395,
+        "min_5x5_clr_mm": 32.395
+      },
+      "Jax_LeftRig_DrainGrommet": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 55.26,
+        "min_5x5_clr_mm": 55.26
+      },
+      "Jax_RightRig_SlimBody": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 7.072,
+        "min_5x5_clr_mm": 6.003
+      },
+      "Jax_RightRig_SlimMagInsert": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 25.105,
+        "min_5x5_clr_mm": 25.105
+      },
+      "Jax_RightRig_SlimRetentionFlap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 19.216,
+        "min_5x5_clr_mm": 18.959
+      },
+      "Jax_RightRig_SlimFlapBuckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 62.801,
+        "min_5x5_clr_mm": 62.801
+      },
+      "Jax_RightRig_SlimSideMOLLE": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 15.24,
+        "min_5x5_clr_mm": 15.24
+      },
+      "Jax_RightRig_DrainGrommet": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 36.692,
+        "min_5x5_clr_mm": 36.692
+      }
+    }
+  },
+  "bvh_clearance_vs_00_base_body": {
+    "total_vert_pen": 0,
+    "total_face_5x5_pen": 0,
+    "min_vert_clr_mm": 16.202,
+    "min_5x5_clr_mm": 16.101,
+    "per_object": {
+      "Jax_DutyBelt_Padding": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 24.776,
+        "min_5x5_clr_mm": 24.682
+      },
+      "Jax_DutyBelt_Webbing": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 32.711,
+        "min_5x5_clr_mm": 32.584
+      },
+      "Jax_DutyBelt_Buckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 38.051,
+        "min_5x5_clr_mm": 38.051
+      },
+      "Jax_DutyBelt_Keepers": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 29.232,
+        "min_5x5_clr_mm": 29.232
+      },
+      "Jax_LeftRig_ThighUpper_Strap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 22.135,
+        "min_5x5_clr_mm": 22.135
+      },
+      "Jax_LeftRig_ThighUpper_Buckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 22.857,
+        "min_5x5_clr_mm": 22.857
+      },
+      "Jax_LeftRig_ThighUpper_RearKeeper": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 25.23,
+        "min_5x5_clr_mm": 25.23
+      },
+      "Jax_LeftRig_ThighLower_Strap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 26.446,
+        "min_5x5_clr_mm": 26.243
+      },
+      "Jax_LeftRig_ThighLower_Buckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 24.568,
+        "min_5x5_clr_mm": 24.568
+      },
+      "Jax_LeftRig_ThighLower_RearKeeper": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 35.504,
+        "min_5x5_clr_mm": 35.504
+      },
+      "Jax_RightRig_ThighUpper_Strap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 22.135,
+        "min_5x5_clr_mm": 22.135
+      },
+      "Jax_RightRig_ThighUpper_Buckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 22.857,
+        "min_5x5_clr_mm": 22.857
+      },
+      "Jax_RightRig_ThighUpper_RearKeeper": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 25.23,
+        "min_5x5_clr_mm": 25.23
+      },
+      "Jax_RightRig_ThighLower_Strap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 26.446,
+        "min_5x5_clr_mm": 26.242
+      },
+      "Jax_RightRig_ThighLower_Buckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 24.567,
+        "min_5x5_clr_mm": 24.567
+      },
+      "Jax_RightRig_ThighLower_RearKeeper": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 35.505,
+        "min_5x5_clr_mm": 35.505
+      },
+      "Jax_LeftRig_HangerStrap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 16.202,
+        "min_5x5_clr_mm": 16.102
+      },
+      "Jax_LeftRig_BeltCuff": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 33.208,
+        "min_5x5_clr_mm": 33.208
+      },
+      "Jax_LeftRig_HangerBuckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 17.216,
+        "min_5x5_clr_mm": 17.058
+      },
+      "Jax_LeftRig_BackPanel": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 17.185,
+        "min_5x5_clr_mm": 16.251
+      },
+      "Jax_RightRig_HangerStrap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 16.202,
+        "min_5x5_clr_mm": 16.101
+      },
+      "Jax_RightRig_BeltCuff": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 33.208,
+        "min_5x5_clr_mm": 33.208
+      },
+      "Jax_RightRig_HangerBuckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 17.216,
+        "min_5x5_clr_mm": 17.058
+      },
+      "Jax_RightRig_BackPanel": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 16.918,
+        "min_5x5_clr_mm": 16.56
+      },
+      "Jax_LeftRig_OlivePouchBody": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 30.244,
+        "min_5x5_clr_mm": 29.041
+      },
+      "Jax_LeftRig_OlivePouchFlap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 27.49,
+        "min_5x5_clr_mm": 25.543
+      },
+      "Jax_LeftRig_OliveFlapStrap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 51.143,
+        "min_5x5_clr_mm": 51.143
+      },
+      "Jax_LeftRig_OliveFlapBuckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 137.102,
+        "min_5x5_clr_mm": 137.06
+      },
+      "Jax_LeftRig_OliveSideMOLLE": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 57.203,
+        "min_5x5_clr_mm": 57.203
+      },
+      "Jax_LeftRig_DrainGrommet": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 98.697,
+        "min_5x5_clr_mm": 98.697
+      },
+      "Jax_RightRig_SlimBody": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 29.189,
+        "min_5x5_clr_mm": 29.189
+      },
+      "Jax_RightRig_SlimMagInsert": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 38.298,
+        "min_5x5_clr_mm": 38.26
+      },
+      "Jax_RightRig_SlimRetentionFlap": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 32.619,
+        "min_5x5_clr_mm": 31.941
+      },
+      "Jax_RightRig_SlimFlapBuckle": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 90.503,
+        "min_5x5_clr_mm": 90.503
+      },
+      "Jax_RightRig_SlimSideMOLLE": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 42.219,
+        "min_5x5_clr_mm": 42.219
+      },
+      "Jax_RightRig_DrainGrommet": {
+        "vert_pen": 0,
+        "face_5x5_pen": 0,
+        "min_vert_clr_mm": 80.468,
+        "min_5x5_clr_mm": 80.468
+      }
+    }
+  },
+  "totals": {
+    "objects": 36,
+    "verts": 19333,
+    "polys": 19131,
+    "nm": 0,
+    "za": 0,
+    "lv": 0,
+    "ngons_gt12": 0
+  },
+  "materials_audit": {
+    "Mat_Jax_Belt_CorduraCharcoal": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.82,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Jax_Belt_PolymerBlack": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.52,
+      "coat_roughness": 0.34,
+      "metallic": 0.04,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Jax_Belt_WebbingCharcoal": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.86,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Jax_Hardware_Gunmetal": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.36,
+      "coat_roughness": 0.3,
+      "metallic": 0.86,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Jax_Olive_Cordura": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.84,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    },
+    "Mat_Jax_Olive_Webbing": {
+      "sheen_weight": 0.0,
+      "roughness_default": 0.85,
+      "coat_roughness": 0.45,
+      "metallic": 0.0,
+      "emission_sampling": "NONE"
+    }
+  },
+  "unpacked_images": [],
+  "mesh_stats": {
+    "Jax_DutyBelt_Buckle": {
+      "verts": 1156,
+      "polys": 1122,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        -0.03605,
+        0.03605
+      ],
+      "y_span_m": [
+        -0.17924,
+        -0.1638
+      ],
+      "z_span_m": [
+        1.0083,
+        1.0697
+      ]
+    },
+    "Jax_DutyBelt_Keepers": {
+      "verts": 576,
+      "polys": 624,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "x_span_m": [
+        -0.20156,
+        0.20156
+      ],
+      "y_span_m": [
+        -0.15786,
+        0.1637
+      ],
+      "z_span_m": [
+        1.01075,
+        1.06725
+      ]
+    },
+    "Jax_DutyBelt_Padding": {
+      "verts": 1152,
+      "polys": 1152,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_CorduraCharcoal"
+      ],
+      "x_span_m": [
+        -0.23026,
+        0.23026
+      ],
+      "y_span_m": [
+        -0.16838,
+        0.15914
+      ],
+      "z_span_m": [
+        1.012,
+        1.066
+      ]
+    },
+    "Jax_DutyBelt_Webbing": {
+      "verts": 1092,
+      "polys": 1082,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "x_span_m": [
+        -0.23157,
+        0.23157
+      ],
+      "y_span_m": [
+        -0.17096,
+        0.16273
+      ],
+      "z_span_m": [
+        1.018,
+        1.06
+      ]
+    },
+    "Jax_LeftRig_BackPanel": {
+      "verts": 597,
+      "polys": 608,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_CorduraCharcoal"
+      ],
+      "x_span_m": [
+        0.22497,
+        0.25617
+      ],
+      "y_span_m": [
+        -0.07821,
+        0.088
+      ],
+      "z_span_m": [
+        0.653,
+        0.846
+      ]
+    },
+    "Jax_LeftRig_BeltCuff": {
+      "verts": 212,
+      "polys": 204,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "x_span_m": [
+        0.2217,
+        0.2371
+      ],
+      "y_span_m": [
+        -0.019,
+        0.027
+      ],
+      "z_span_m": [
+        1.0087,
+        1.0693
+      ]
+    },
+    "Jax_LeftRig_DrainGrommet": {
+      "verts": 100,
+      "polys": 100,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Hardware_Gunmetal"
+      ],
+      "x_span_m": [
+        0.29192,
+        0.30892
+      ],
+      "y_span_m": [
+        -0.0035,
+        0.0135
+      ],
+      "z_span_m": [
+        0.6535,
+        0.6575
+      ]
+    },
+    "Jax_LeftRig_HangerBuckle": {
+      "verts": 504,
+      "polys": 486,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        0.23793,
+        0.24873
+      ],
+      "y_span_m": [
+        -0.02754,
+        0.03554
+      ],
+      "z_span_m": [
+        0.8861,
+        0.9389
+      ]
+    },
+    "Jax_LeftRig_HangerStrap": {
+      "verts": 276,
+      "polys": 266,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "x_span_m": [
+        0.21163,
+        0.25455
+      ],
+      "y_span_m": [
+        -0.018,
+        0.026
+      ],
+      "z_span_m": [
+        0.805,
+        1.012
+      ]
+    },
+    "Jax_LeftRig_OliveFlapBuckle": {
+      "verts": 336,
+      "polys": 324,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        0.34987,
+        0.36427
+      ],
+      "y_span_m": [
+        -0.0169,
+        0.0269
+      ],
+      "z_span_m": [
+        0.71625,
+        0.77275
+      ]
+    },
+    "Jax_LeftRig_OliveFlapStrap": {
+      "verts": 120,
+      "polys": 100,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Olive_Webbing"
+      ],
+      "x_span_m": [
+        0.27505,
+        0.36457
+      ],
+      "y_span_m": [
+        -0.009,
+        0.019
+      ],
+      "z_span_m": [
+        0.674,
+        0.8624
+      ]
+    },
+    "Jax_LeftRig_OlivePouchBody": {
+      "verts": 310,
+      "polys": 336,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Olive_Cordura"
+      ],
+      "x_span_m": [
+        0.25367,
+        0.35055
+      ],
+      "y_span_m": [
+        -0.07808,
+        0.08808
+      ],
+      "z_span_m": [
+        0.65398,
+        0.85002
+      ]
+    },
+    "Jax_LeftRig_OlivePouchFlap": {
+      "verts": 234,
+      "polys": 241,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Olive_Cordura"
+      ],
+      "x_span_m": [
+        0.24779,
+        0.36137
+      ],
+      "y_span_m": [
+        -0.074,
+        0.084
+      ],
+      "z_span_m": [
+        0.74152,
+        0.8592
+      ]
+    },
+    "Jax_LeftRig_OliveSideMOLLE": {
+      "verts": 432,
+      "polys": 396,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Olive_Webbing"
+      ],
+      "x_span_m": [
+        0.26128,
+        0.34156
+      ],
+      "y_span_m": [
+        -0.079,
+        0.089
+      ],
+      "z_span_m": [
+        0.674,
+        0.782
+      ]
+    },
+    "Jax_LeftRig_ThighLower_Buckle": {
+      "verts": 1044,
+      "polys": 1014,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        0.12822,
+        0.18847
+      ],
+      "y_span_m": [
+        -0.11062,
+        -0.0862
+      ],
+      "z_span_m": [
+        0.65226,
+        0.70402
+      ]
+    },
+    "Jax_LeftRig_ThighLower_RearKeeper": {
+      "verts": 136,
+      "polys": 146,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        0.15236,
+        0.18707
+      ],
+      "y_span_m": [
+        0.10041,
+        0.12095
+      ],
+      "z_span_m": [
+        0.65602,
+        0.69952
+      ]
+    },
+    "Jax_LeftRig_ThighLower_Strap": {
+      "verts": 1152,
+      "polys": 1152,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "x_span_m": [
+        0.01294,
+        0.24884
+      ],
+      "y_span_m": [
+        -0.10512,
+        0.12154
+      ],
+      "z_span_m": [
+        0.657,
+        0.703
+      ]
+    },
+    "Jax_LeftRig_ThighUpper_Buckle": {
+      "verts": 1044,
+      "polys": 1014,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        0.12748,
+        0.18719
+      ],
+      "y_span_m": [
+        -0.13243,
+        -0.10593
+      ],
+      "z_span_m": [
+        0.71229,
+        0.76403
+      ]
+    },
+    "Jax_LeftRig_ThighUpper_RearKeeper": {
+      "verts": 136,
+      "polys": 146,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        0.14973,
+        0.18448
+      ],
+      "y_span_m": [
+        0.09681,
+        0.11634
+      ],
+      "z_span_m": [
+        0.71605,
+        0.75949
+      ]
+    },
+    "Jax_LeftRig_ThighUpper_Strap": {
+      "verts": 1152,
+      "polys": 1152,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "x_span_m": [
+        0.01228,
+        0.25154
+      ],
+      "y_span_m": [
+        -0.12677,
+        0.11825
+      ],
+      "z_span_m": [
+        0.717,
+        0.763
+      ]
+    },
+    "Jax_RightRig_BackPanel": {
+      "verts": 598,
+      "polys": 608,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_CorduraCharcoal"
+      ],
+      "x_span_m": [
+        -0.25616,
+        -0.22546
+      ],
+      "y_span_m": [
+        -0.05202,
+        0.06
+      ],
+      "z_span_m": [
+        0.653,
+        0.846
+      ]
+    },
+    "Jax_RightRig_BeltCuff": {
+      "verts": 212,
+      "polys": 204,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "x_span_m": [
+        -0.2371,
+        -0.2217
+      ],
+      "y_span_m": [
+        -0.019,
+        0.027
+      ],
+      "z_span_m": [
+        1.0087,
+        1.0693
+      ]
+    },
+    "Jax_RightRig_DrainGrommet": {
+      "verts": 100,
+      "polys": 100,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Hardware_Gunmetal"
+      ],
+      "x_span_m": [
+        -0.28811,
+        -0.27371
+      ],
+      "y_span_m": [
+        -0.0032,
+        0.0112
+      ],
+      "z_span_m": [
+        0.6576,
+        0.6614
+      ]
+    },
+    "Jax_RightRig_HangerBuckle": {
+      "verts": 504,
+      "polys": 486,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        -0.24873,
+        -0.23793
+      ],
+      "y_span_m": [
+        -0.02754,
+        0.03554
+      ],
+      "z_span_m": [
+        0.8861,
+        0.9389
+      ]
+    },
+    "Jax_RightRig_HangerStrap": {
+      "verts": 276,
+      "polys": 266,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "x_span_m": [
+        -0.25455,
+        -0.21163
+      ],
+      "y_span_m": [
+        -0.018,
+        0.026
+      ],
+      "z_span_m": [
+        0.805,
+        1.012
+      ]
+    },
+    "Jax_RightRig_SlimBody": {
+      "verts": 310,
+      "polys": 336,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_CorduraCharcoal"
+      ],
+      "x_span_m": [
+        -0.30951,
+        -0.25366
+      ],
+      "y_span_m": [
+        -0.0392,
+        0.0472
+      ],
+      "z_span_m": [
+        0.65901,
+        0.84499
+      ]
+    },
+    "Jax_RightRig_SlimFlapBuckle": {
+      "verts": 336,
+      "polys": 324,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        -0.32156,
+        -0.30856
+      ],
+      "y_span_m": [
+        -0.0186,
+        0.0266
+      ],
+      "z_span_m": [
+        0.7426,
+        0.7944
+      ]
+    },
+    "Jax_RightRig_SlimMagInsert": {
+      "verts": 224,
+      "polys": 216,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        -0.30291,
+        -0.26291
+      ],
+      "y_span_m": [
+        -0.027,
+        0.035
+      ],
+      "z_span_m": [
+        0.824,
+        0.872
+      ]
+    },
+    "Jax_RightRig_SlimRetentionFlap": {
+      "verts": 108,
+      "polys": 98,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "x_span_m": [
+        -0.31901,
+        -0.25566
+      ],
+      "y_span_m": [
+        -0.012,
+        0.02
+      ],
+      "z_span_m": [
+        0.69989,
+        0.87785
+      ]
+    },
+    "Jax_RightRig_SlimSideMOLLE": {
+      "verts": 240,
+      "polys": 204,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "x_span_m": [
+        -0.30444,
+        -0.25838
+      ],
+      "y_span_m": [
+        -0.0431,
+        0.0511
+      ],
+      "z_span_m": [
+        0.682,
+        0.79
+      ]
+    },
+    "Jax_RightRig_ThighLower_Buckle": {
+      "verts": 1044,
+      "polys": 1014,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        -0.18847,
+        -0.12822
+      ],
+      "y_span_m": [
+        -0.10984,
+        -0.0862
+      ],
+      "z_span_m": [
+        0.65267,
+        0.70444
+      ]
+    },
+    "Jax_RightRig_ThighLower_RearKeeper": {
+      "verts": 136,
+      "polys": 146,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        -0.18707,
+        -0.15236
+      ],
+      "y_span_m": [
+        0.10041,
+        0.12095
+      ],
+      "z_span_m": [
+        0.65602,
+        0.69952
+      ]
+    },
+    "Jax_RightRig_ThighLower_Strap": {
+      "verts": 1152,
+      "polys": 1152,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "x_span_m": [
+        -0.24884,
+        -0.01294
+      ],
+      "y_span_m": [
+        -0.10512,
+        0.12154
+      ],
+      "z_span_m": [
+        0.657,
+        0.703
+      ]
+    },
+    "Jax_RightRig_ThighUpper_Buckle": {
+      "verts": 1044,
+      "polys": 1014,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        -0.18719,
+        -0.12748
+      ],
+      "y_span_m": [
+        -0.13172,
+        -0.10593
+      ],
+      "z_span_m": [
+        0.71266,
+        0.76441
+      ]
+    },
+    "Jax_RightRig_ThighUpper_RearKeeper": {
+      "verts": 136,
+      "polys": 146,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "x_span_m": [
+        -0.18448,
+        -0.14973
+      ],
+      "y_span_m": [
+        0.09681,
+        0.11634
+      ],
+      "z_span_m": [
+        0.71605,
+        0.75949
+      ]
+    },
+    "Jax_RightRig_ThighUpper_Strap": {
+      "verts": 1152,
+      "polys": 1152,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons_gt12": 0,
+      "scale": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "x_span_m": [
+        -0.25154,
+        -0.01178
+      ],
+      "y_span_m": [
+        -0.12677,
+        0.11825
+      ],
+      "z_span_m": [
+        0.717,
+        0.763
+      ]
+    }
+  }
+}
