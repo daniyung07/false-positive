@@ -40,26 +40,26 @@ renderer.setSize(size, size, false);
 renderer.setPixelRatio(1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMappingExposure = 1.06;
 renderer.shadowMap.enabled = true;
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x282829);
+scene.background = new THREE.Color(0x2e2e30);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.52;
+scene.environmentIntensity = 0.78;
 
-const key = new THREE.DirectionalLight(0xfff4e6, 2.25);
+const key = new THREE.DirectionalLight(0xfff4e6, 2.85);
 key.position.set(-2.35, 2.30, 2.55);
 scene.add(key);
 
-const fill = new THREE.DirectionalLight(0xdce8ff, 0.72);
+const fill = new THREE.DirectionalLight(0xdce8ff, 1.08);
 fill.position.set(2.65, 1.25, 2.35);
 scene.add(fill);
 
-const rim = new THREE.DirectionalLight(0xeef4ff, 1.05);
+const rim = new THREE.DirectionalLight(0xeef4ff, 1.35);
 rim.position.set(0.0, 2.1, -2.8);
 scene.add(rim);
 

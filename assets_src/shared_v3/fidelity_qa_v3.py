@@ -272,6 +272,20 @@ def _inspect_glb_binary(glb_path: Path, legacy_path: Path | None) -> dict:
     joints = [nodes[i].get("name", "") for i in skins[0]["joints"]] if skins else []
     has_headtop = any("HeadTop_End" in n for n in joints)
     occ_mats = [m.get("name", "") for m in mats if m.get("occlusionTexture") is not None]
+    occ_tc_hist: dict[str, int] = {}
+    for m in mats:
+        ot = m.get("occlusionTexture")
+        if ot is not None:
+            k = str(ot.get("texCoord", 0))
+            occ_tc_hist[k] = occ_tc_hist.get(k, 0) + 1
+    seen_mat_names: set[str] = set()
+    dup_mat_names: list[str] = []
+    import re as _re
+    for m in mats:
+        mn = m.get("name", "")
+        if mn in seen_mat_names or _re.search(r"\.\d{3}$", mn):
+            dup_mat_names.append(mn)
+        seen_mat_names.add(mn)
     mr_mats = [m.get("name", "") for m in mats if m.get("pbrMetallicRoughness", {}).get("metallicRoughnessTexture") is not None]
     sheen_mats = [m.get("name", "") for m in mats if "KHR_materials_sheen" in (m.get("extensions") or {})]
     legacy_match = None
@@ -298,6 +312,8 @@ def _inspect_glb_binary(glb_path: Path, legacy_path: Path | None) -> dict:
         "primitives": prims,
         "materials": len(mats),
         "occlusion_texture_mats": len(occ_mats),
+        "occlusion_texcoords": occ_tc_hist,
+        "duplicate_material_names": dup_mat_names,
         "metallic_roughness_texture_mats": len(mr_mats),
         "sheen_materials": sheen_mats,
         "bad_nodes": bad_nodes,

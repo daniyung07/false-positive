@@ -202,7 +202,7 @@ def setup_studio_v3(
     wout = world.node_tree.nodes.new("ShaderNodeOutputWorld")
     wbg = world.node_tree.nodes.new("ShaderNodeBackground")
     wbg.inputs["Color"].default_value = (0.58, 0.60, 0.64, 1.0)
-    wbg.inputs["Strength"].default_value = 0.24 if view_transform == "Khronos PBR Neutral" else 0.22
+    wbg.inputs["Strength"].default_value = 0.28 if view_transform == "Khronos PBR Neutral" else 0.26
     world.node_tree.links.new(wbg.outputs["Background"], wout.inputs["Surface"])
 
     studio_col = clear_studio_collection("STUDIO_V3")
@@ -226,17 +226,17 @@ def setup_studio_v3(
     rim_l_loc = center + Vector((2.05, 1.95, height * 0.44))
     rim_r_loc = center + Vector((-2.05, 1.95, height * 0.44))
 
-    # Balanced intensity for normalized Area lights matching reference dark-charcoal studio mood (#202022)
-    key_power = 88.0 if view_transform == "Khronos PBR Neutral" else 84.0
-    fill_power = key_power / 2.9
-    rim_power = 68.0
+    # Balanced intensity for normalized Area lights matching reference dark-charcoal studio mood
+    key_power = 122.0 if view_transform == "Khronos PBR Neutral" else 118.0
+    fill_power = 44.0
+    rim_power = 76.0
 
     key = _add_area_light(studio_col, "StudioV3_Key", key_loc, chest, key_power, 1.35, 1.75, 5600.0)
     fill = _add_area_light(studio_col, "StudioV3_Fill", fill_loc, center, fill_power, 2.35, 2.35, 6800.0)
     rim_l = _add_area_light(studio_col, "StudioV3_RimL", rim_l_loc, chest, rim_power, 0.42, 1.90, 6200.0, light_link_col=hero_col)
     rim_r = _add_area_light(studio_col, "StudioV3_RimR", rim_r_loc, chest, rim_power, 0.42, 1.90, 6200.0, light_link_col=hero_col)
     # Subtle soft top hair/helmet kicker
-    top_kicker = _add_area_light(studio_col, "StudioV3_Top", center + Vector((0.0, -0.35, height * 1.45)), Vector((center.x, center.y, mx.z - 0.12)), 26.0, 1.4, 1.1, 6000.0, light_link_col=hero_col)
+    top_kicker = _add_area_light(studio_col, "StudioV3_Top", center + Vector((0.0, -0.35, height * 1.45)), Vector((center.x, center.y, mx.z - 0.12)), 24.0, 1.4, 1.1, 6000.0, light_link_col=hero_col)
 
     return {
         "studio_col": studio_col,
@@ -425,15 +425,40 @@ def render_v3_verification_suite(
             rendered["beauty_3q"] = str(p)
 
         if render_beauty_back:
-            scene.view_settings.view_transform = "AgX"
-            scene.view_settings.look = "AgX - Punchy"
-            scene.view_settings.exposure = 0.0
-            cam = make_beauty_camera(col, "StudioV3_Cam_Back", c, 180.0, h, lens_mm=90.0, fill_frac=0.80)
-            scene.camera = cam
-            p = out_dir / f"{beauty_prefix}back_90mm.png"
-            scene.render.filepath = str(p)
-            bpy.ops.render.render(write_still=True)
-            rendered["beauty_back"] = str(p)
+            cyc = studio["cyclorama"]
+            orig_rz = cyc.rotation_euler.z
+            orig_loc = cyc.location.copy()
+            key_o = bpy.data.objects.get("StudioV3_Key")
+            fill_o = bpy.data.objects.get("StudioV3_Fill")
+            k_loc = key_o.location.copy() if key_o else None
+            f_loc = fill_o.location.copy() if fill_o else None
+            cyc.rotation_euler.z = math.pi
+            cyc.location.y = 0.0
+            if key_o:
+                key_o.location.y = -key_o.location.y
+                _aim_object(key_o, c + Vector((0.0, 0.0, 0.2)))
+            if fill_o:
+                fill_o.location.y = -fill_o.location.y
+                _aim_object(fill_o, c)
+            try:
+                scene.view_settings.view_transform = "AgX"
+                scene.view_settings.look = "AgX - Punchy"
+                scene.view_settings.exposure = 0.0
+                cam = make_beauty_camera(col, "StudioV3_Cam_Back", c, 180.0, h, lens_mm=90.0, fill_frac=0.80)
+                scene.camera = cam
+                p = out_dir / f"{beauty_prefix}back_90mm.png"
+                scene.render.filepath = str(p)
+                bpy.ops.render.render(write_still=True)
+                rendered["beauty_back"] = str(p)
+            finally:
+                cyc.rotation_euler.z = orig_rz
+                cyc.location = orig_loc
+                if key_o and k_loc is not None:
+                    key_o.location = k_loc
+                    _aim_object(key_o, c + Vector((0.0, 0.0, 0.2)))
+                if fill_o and f_loc is not None:
+                    fill_o.location = f_loc
+                    _aim_object(fill_o, c)
 
         if render_face_macro:
             scene.view_settings.view_transform = "AgX"
@@ -447,23 +472,10 @@ def render_v3_verification_suite(
             bpy.ops.render.render(write_still=True)
             rendered["face_macro"] = str(p)
 
-        if render_neutral_parity:
-            # Khronos PBR Neutral for Gate 5 & Gate 7 Three.js parity (CHAR-14)
-            scene.view_settings.view_transform = "Khronos PBR Neutral"
-            scene.view_settings.look = "None"
-            scene.view_settings.exposure = 0.0
-            cam = make_beauty_camera(col, "StudioV3_Cam_Neutral", c, 0.0, h, lens_mm=90.0, fill_frac=0.80)
-            scene.camera = cam
-            p = out_dir / f"{beauty_prefix}neutral_front_90mm.png"
-            scene.render.filepath = str(p)
-            bpy.ops.render.render(write_still=True)
-            rendered["neutral_front"] = str(p)
-
         if render_ortho_qa:
             scene.view_settings.view_transform = "Khronos PBR Neutral"
             scene.view_settings.look = "None"
             scene.view_settings.exposure = 0.0
-            # Slightly darker uniform ortho backdrop for ultra-clean IoU segmentation
             orig_film = scene.render.film_transparent
             scene.render.film_transparent = True
             studio["cyclorama"].hide_render = True
@@ -477,6 +489,18 @@ def render_v3_verification_suite(
                 rendered[f"ortho_{tag}"] = str(p)
             studio["cyclorama"].hide_render = False
             scene.render.film_transparent = orig_film
+
+    if render_neutral_parity:
+        # Khronos PBR Neutral in canonical Pose 00 for exact Gate 7 Three.js parity (CHAR-14)
+        scene.view_settings.view_transform = "Khronos PBR Neutral"
+        scene.view_settings.look = "None"
+        scene.view_settings.exposure = 0.0
+        cam = make_beauty_camera(col, "StudioV3_Cam_Neutral", c, 0.0, h, lens_mm=90.0, fill_frac=0.80)
+        scene.camera = cam
+        p = out_dir / f"{beauty_prefix}neutral_front_90mm.png"
+        scene.render.filepath = str(p)
+        bpy.ops.render.render(write_still=True)
+        rendered["neutral_front"] = str(p)
 
     return rendered
 

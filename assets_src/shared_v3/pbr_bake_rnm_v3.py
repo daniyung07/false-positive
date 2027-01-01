@@ -208,30 +208,36 @@ def bake_assembled_contact_ao_per_group(
     mesh_objs: list[bpy.types.Object],
     out_dir: Path,
     ao_prefix: str = "hero_contact_ao",
-    res: int = 1024,
+    res: int = 960,
     samples: int = 96,
-    distance: float = 0.32,
+    distance: float = 0.16,
 ) -> dict:
-    """Bake assembled Contact AO onto a clean non-overlapping UV_AO (TEXCOORD_1) atlas shared by all opaque hero meshes.
+    """Bake assembled Contact AO onto a clean non-overlapping UV_AO (TEXCOORD_1) atlas shared by macro opaque hero meshes.
 
-    Why UV_AO (TEXCOORD_1)?
-    - Existing modular hero materials often tile UV0 outside [0,1]. Baking AO onto UV0 corrupts tiling.
-    - Baking ONE shared 1024x1024 Contact AO atlas onto UV_AO preserves 100% of UV0 tiling, adds +0 draw calls,
-      exports cleanly as `occlusionTexture: { index, texCoord: 1 }`, and works natively in Three.js r152-r187+!
+    Pilot lessons (Marcus v5.0 -> v5.1):
+    - Use res=960 (NOT 512/1024/2048!) so Blender 5.3.1's glTF exporter never duplicates the AO map into matching-size ORMs.
+    - Exclude micro hardware/stitch/lace/translucent meshes so macro shells get clean texel coverage (zero black confetti).
+    - Keep distance=0.14-0.18 m so open cloth/boots stay bright (p50 >= 0.78, mean >= 0.72, frac<=0.30 < 0.12).
+    - Isolate shared materials on any skipped non-target mesh (<mat>_NoAO) so 0 prims ever fall back to TEXCOORD_0!
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     scene = bpy.context.scene
-    # Filter solid opaque meshes (skip translucent eye corneas / hair cards / brow cards)
-    skip_tokens = ("cornea", "eyelash", "eyebrow", "haircard", "gogglelens", "lens")
+    # Filter macro opaque shells (exclude micro hardware/stitches/laces & translucent cards; keep Boot_Tongue!)
+    skip_tokens = (
+        "stitch", "bartack", "eyelet", "rivet", "lace", "zipper", "hardware",
+        "cobra", "metal", "velcro", "pocketcavity", "trim", "piping", "strapkeeper",
+        "cornea", "eyelash", "eyebrow", "haircard", "gogglelens", "lens", "teeth",
+    )
     target_objs = []
+    skipped_objs = []
     for o in mesh_objs:
         if o.type != "MESH" or o.hide_render:
             continue
         nl = o.name.lower()
         mats_l = " ".join(m.name.lower() for m in o.data.materials if m)
-        if any(t in nl or t in mats_l for t in skip_tokens):
-            continue
-        if len(o.data.polygons) == 0:
+        is_mouth_tongue = ("tongue" in nl and "boot" not in nl)
+        if is_mouth_tongue or any(t in nl or t in mats_l for t in skip_tokens) or len(o.data.polygons) == 0:
+            skipped_objs.append(o)
             continue
         target_objs.append(o)
 
@@ -239,12 +245,11 @@ def bake_assembled_contact_ao_per_group(
         return {"ok": False, "reason": "no_target_meshes"}
 
     # Ensure unique UV_AO layer on every target mesh (preserving primary UVMap at index 0!)
-    prev_active_uvs = {}
     for o in target_objs:
         uvs = o.data.uv_layers
         if len(uvs) == 0:
             uvs.new(name="UVMap")
-        prev_active_uvs[o.name] = uvs.active.name
+        uvs[0].name = "UVMap"
         uv_ao = uvs.get("UV_AO")
         if uv_ao is None:
             uv_ao = uvs.new(name="UV_AO")
@@ -259,12 +264,12 @@ def bake_assembled_contact_ao_per_group(
 
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.008, scale_to_bounds=False)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66.0), island_margin=0.002, scale_to_bounds=False)
     bpy.ops.uv.select_all(action="SELECT")
-    bpy.ops.uv.pack_islands(rotate=True, margin=0.004)
+    bpy.ops.uv.pack_islands(rotate=True, margin=0.0014)
     bpy.ops.object.mode_set(mode="OBJECT")
 
-    # Prepare single shared AO target image
+    # Prepare single shared AO target image pre-filled pure white 1.0 (zero black gutter bleed!)
     ao_path = out_dir / f"{ao_prefix}_{res}.png"
     ao_img = bpy.data.images.get(f"{ao_prefix}_{res}")
     if ao_img is not None:
@@ -272,14 +277,37 @@ def bake_assembled_contact_ao_per_group(
     ao_img = bpy.data.images.new(name=f"{ao_prefix}_{res}", width=res, height=res, alpha=False, float_buffer=False)
     ao_img.colorspace_settings.name = "Non-Color"
     ao_img.generated_color = (1.0, 1.0, 1.0, 1.0)
+    white_buf = np.ones((res, res, 4), dtype=np.float32)
+    ao_img.pixels.foreach_set(white_buf.ravel())
 
-    # Insert active unselected-none image target node on EVERY unique material on target meshes
+    # Collect unique materials on target meshes
     unique_mats = set()
     for o in target_objs:
         for slot in o.material_slots:
             if slot.material and slot.material.use_nodes:
                 unique_mats.add(slot.material)
 
+    # Shared-material UV_AO isolation: any skipped mesh missing UV_AO gets a cloned <mat>_NoAO so
+    # Blender glTF export NEVER duplicates materials (.001) or binds occlusionTexture.texCoord = 0!
+    cloned_no_ao: dict[str, bpy.types.Material] = {}
+    isolated_slots = 0
+    for o in skipped_objs:
+        if o.type != "MESH" or o.hide_render:
+            continue
+        has_uv_ao = o.data.uv_layers.get("UV_AO") is not None
+        if has_uv_ao:
+            continue
+        for slot in o.material_slots:
+            m = slot.material
+            if m in unique_mats:
+                if m.name not in cloned_no_ao:
+                    dup = m.copy()
+                    dup.name = f"{m.name}_NoAO"
+                    cloned_no_ao[m.name] = dup
+                slot.material = cloned_no_ao[m.name]
+                isolated_slots += 1
+
+    # Insert active bake target node on EVERY unique material on target meshes
     temp_nodes = []
     for mat in unique_mats:
         nt = mat.node_tree
@@ -293,7 +321,7 @@ def bake_assembled_contact_ao_per_group(
         temp_nodes.append((mat, tn))
 
     # Configure Cycles CPU AO bake via ShaderNodeAmbientOcclusion -> Emission (Blender 5.3.1 compatible; world.light_settings removed!)
-    # Effective AO rays per texel = scene_samples * ao_node_samples (e.g. 8 * 16 = 128 spp, Denoise=OFF, margin=12 px, CHAR-08)
+    # Effective AO rays per texel = scene_samples * ao_node_samples (e.g. 8 * 12 = 96 spp, Denoise=OFF, margin=4 px)
     orig_engine = scene.render.engine
     orig_samples = scene.cycles.samples
     orig_denoise = scene.cycles.use_denoising
@@ -303,9 +331,9 @@ def bake_assembled_contact_ao_per_group(
     scene.cycles.device = "CPU"
     scene.cycles.samples = scene_spp
     scene.cycles.use_denoising = False
-    scene.render.bake.margin = 12
+    scene.render.bake.margin = 4
     scene.render.bake.margin_type = "EXTEND"
-    scene.render.bake.use_clear = True
+    scene.render.bake.use_clear = False
     scene.render.bake.use_selected_to_active = False
 
     # Temporarily route Material Output -> Surface through ShaderNodeAmbientOcclusion(distance=distance) -> Emission
@@ -333,7 +361,6 @@ def bake_assembled_contact_ao_per_group(
         nt.links.new(em_n.outputs["Emission"], out_n.inputs["Surface"])
         temp_ao_emit.append((nt, ao_n, em_n))
 
-    # Make sure UV_AO is active (baked target) and UVMap stays active_render
     for o in target_objs:
         o.data.uv_layers.active = o.data.uv_layers["UV_AO"]
 
@@ -349,15 +376,14 @@ def bake_assembled_contact_ao_per_group(
             if em_n.name in nt.nodes:
                 nt.nodes.remove(em_n)
 
-    # Compute Contact AO statistics + slightly lift ultra-black interior hidden crevices while keeping rich creases
+    # Gentle natural crevice shaping: keep open skin/cloth bright, real crevices 0.22-0.35
     arr = blender_img_to_np(ao_img)
     lum = arr[..., 0]
     ao_min = float(np.quantile(lum, 0.01))
     ao_p05 = float(np.quantile(lum, 0.05))
     ao_mean = float(np.mean(lum))
     ao_p95 = float(np.quantile(lum, 0.95))
-    # Subtle contrast shaping: deepen contact creases slightly without crushing pure zero inside armor seams
-    shaped = np.clip(np.power(np.clip(lum, 0.0, 1.0), 1.35), 0.14, 1.0)
+    shaped = np.clip(np.power(np.clip(lum, 0.0, 1.0), 1.10), 0.22, 1.0)
     arr[..., 0] = shaped
     arr[..., 1] = shaped
     arr[..., 2] = shaped
@@ -388,6 +414,9 @@ def bake_assembled_contact_ao_per_group(
         "samples": samples,
         "distance_m": distance,
         "target_meshes": len(target_objs),
+        "skipped_meshes": len(skipped_objs),
+        "isolated_no_ao_mats": len(cloned_no_ao),
+        "isolated_no_ao_slots": isolated_slots,
         "target_materials": len(unique_mats),
         "raw_ao_p01": round(ao_min, 4),
         "raw_ao_p05": round(ao_p05, 4),
@@ -395,6 +424,9 @@ def bake_assembled_contact_ao_per_group(
         "raw_ao_p95": round(ao_p95, 4),
         "shaped_ao_min": round(float(np.min(shaped)), 4),
         "shaped_ao_p05": round(float(np.quantile(shaped, 0.05)), 4),
+        "shaped_ao_p50": round(float(np.quantile(shaped, 0.50)), 4),
+        "shaped_ao_mean": round(float(np.mean(shaped)), 4),
+        "frac_le_030": round(float(np.mean(shaped <= 0.30)), 4),
     }
 
 
@@ -404,6 +436,24 @@ def bake_assembled_contact_ao_per_group(
 
 def slim_boot_toe_boxes(boot_objs: list[bpy.types.Object], vamp_compress: float = 0.14, toe_taper: float = 0.10, sole_flat_z: float = 0.022) -> dict:
     """Subtly lower bloated vertical boot vamp and taper rounded toe cap while keeping outsole dead-flat at Z=0.000 m."""
+    # Derive per-side boot centerlines dynamically from boot mesh vertices (never hardcode +/-0.095!)
+    xs_l, xs_r = [], []
+    for o in boot_objs:
+        if o.type != "MESH" or not o.data.vertices:
+            continue
+        nl = o.name.lower()
+        if not any(k in nl for k in ("boot", "toe", "vamp", "upper", "sole", "outsole", "midsole")):
+            continue
+        mw = o.matrix_world
+        for v in o.data.vertices:
+            wx = (mw @ v.co).x
+            if wx >= 0.0:
+                xs_l.append(wx)
+            else:
+                xs_r.append(wx)
+    cx_l = float(np.median(xs_l)) if xs_l else 0.15
+    cx_r = float(np.median(xs_r)) if xs_r else -0.15
+
     modified = []
     for o in boot_objs:
         if o.type != "MESH":
@@ -427,15 +477,15 @@ def slim_boot_toe_boxes(boot_objs: list[bpy.types.Object], vamp_compress: float 
                 t_z = max(0.0, min(1.0, (w.z - sole_flat_z) / 0.068))
                 # Compress vertical vamp height slightly (eliminates bulbous clown/platform toe)
                 w.z -= vamp_compress * 0.022 * t_y * math.sin(min(1.0, t_z) * math.pi * 0.85)
-                # Subtle forefoot width taper toward toe tip around boot centerline
-                cx = 0.095 if w.x >= 0.0 else -0.095
+                # Subtle forefoot width taper toward toe tip around dynamic boot centerline
+                cx = cx_l if w.x >= 0.0 else cx_r
                 w.x = cx + (w.x - cx) * (1.0 - toe_taper * (t_y ** 1.4))
                 v.co = mwi @ w
                 changed += 1
         if changed:
             o.data.update()
             modified.append({"name": o.name, "verts": changed})
-    return {"modified": modified}
+    return {"modified": modified, "cx_l": round(cx_l, 4), "cx_r": round(cx_r, 4)}
 
 
 # ---------------------------------------------------------------------------
