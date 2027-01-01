@@ -1,0 +1,439 @@
+{
+  "part": "06_kneepads_boots",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/06_kneepads_boots/kneepads_boots.blend",
+  "image_count": 33,
+  "unpacked_images": [],
+  "failed": [],
+  "all_passed": true,
+  "images": [
+    {
+      "name": "boot_cordura_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 52.17,
+      "mean_G": 56.13,
+      "mean_B": 50.55
+    },
+    {
+      "name": "boot_cordura_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 128.19,
+      "mean_G": 128.4,
+      "mean_B": 226.31
+    },
+    {
+      "name": "boot_cordura_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 211.0,
+      "mean_G": 211.0,
+      "mean_B": 211.0
+    },
+    {
+      "name": "boot_lace_webbing_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 56.53,
+      "mean_G": 60.22,
+      "mean_B": 53.09
+    },
+    {
+      "name": "boot_lace_webbing_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.18,
+      "mean_G": 127.82,
+      "mean_B": 222.54
+    },
+    {
+      "name": "boot_lace_webbing_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 202.74,
+      "mean_G": 202.74,
+      "mean_B": 202.74
+    },
+    {
+      "name": "boot_leather_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 67.97,
+      "mean_G": 71.87,
+      "mean_B": 64.72
+    },
+    {
+      "name": "boot_leather_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.51,
+      "mean_G": 127.5,
+      "mean_B": 241.86
+    },
+    {
+      "name": "boot_leather_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 199.61,
+      "mean_G": 199.61,
+      "mean_B": 199.61
+    },
+    {
+      "name": "boot_sole_rubber_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 42.06,
+      "mean_G": 44.06,
+      "mean_B": 40.73
+    },
+    {
+      "name": "boot_sole_rubber_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 233.69
+    },
+    {
+      "name": "boot_sole_rubber_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 195.07,
+      "mean_G": 195.07,
+      "mean_B": 195.07
+    },
+    {
+      "name": "cbrn_jacket_twill_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 47.69,
+      "mean_G": 50.58,
+      "mean_B": 51.05
+    },
+    {
+      "name": "cbrn_jacket_twill_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 252.67
+    },
+    {
+      "name": "cbrn_jacket_twill_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 149.59,
+      "mean_G": 149.59,
+      "mean_B": 149.59
+    },
+    {
+      "name": "cbrn_pants_twill_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 50.22,
+      "mean_G": 52.62,
+      "mean_B": 52.62
+    },
+    {
+      "name": "cbrn_pants_twill_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 250.2
+    },
+    {
+      "name": "cbrn_pants_twill_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 178.78,
+      "mean_G": 178.78,
+      "mean_B": 178.78
+    },
+    {
+      "name": "cbrn_trim_dark_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 30.41,
+      "mean_G": 33.3,
+      "mean_B": 34.26
+    },
+    {
+      "name": "cbrn_trim_dark_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 249.76
+    },
+    {
+      "name": "cbrn_trim_dark_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 189.08,
+      "mean_G": 189.08,
+      "mean_B": 189.08
+    },
+    {
+      "name": "cbrn_yellow_trim_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 168.07,
+      "mean_G": 132.76,
+      "mean_B": 51.97
+    },
+    {
+      "name": "cbrn_yellow_trim_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 247.92
+    },
+    {
+      "name": "cbrn_yellow_trim_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 137.31,
+      "mean_G": 137.31,
+      "mean_B": 137.31
+    },
+    {
+      "name": "cbrn_zip_metal_albedo.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 76.6,
+      "mean_G": 80.74,
+      "mean_B": 84.88
+    },
+    {
+      "name": "cbrn_zip_metal_normal.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 254.78
+    },
+    {
+      "name": "cbrn_zip_metal_roughness.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 91.88,
+      "mean_G": 91.88,
+      "mean_B": 91.88
+    },
+    {
+      "name": "kneepad_shell_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 47.24,
+      "mean_G": 50.72,
+      "mean_B": 49.2
+    },
+    {
+      "name": "kneepad_shell_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.49,
+      "mean_G": 127.51,
+      "mean_B": 228.53
+    },
+    {
+      "name": "kneepad_shell_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 151.81,
+      "mean_G": 151.81,
+      "mean_B": 151.81
+    },
+    {
+      "name": "strap_olive_webbing_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 72.48,
+      "mean_G": 78.43,
+      "mean_B": 60.56
+    },
+    {
+      "name": "strap_olive_webbing_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.48,
+      "mean_B": 235.56
+    },
+    {
+      "name": "strap_olive_webbing_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 208.48,
+      "mean_G": 208.48,
+      "mean_B": 208.48
+    }
+  ]
+}

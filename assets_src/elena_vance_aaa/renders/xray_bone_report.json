@@ -1,0 +1,132 @@
+{
+  "source_blend": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/elena_vance_master.blend",
+  "public_glb": "/home/antigravity/daniyung07/false-positive/public/assets/models/elena_vance_aaa.glb",
+  "reference_breacher_glb": "/home/antigravity/daniyung07/false-positive/public/assets/models/elena_breacher.glb",
+  "armature_name": "ELENA_RIG",
+  "deform_bone_count": 53,
+  "non_deform_bone_count": 14,
+  "ctrl_bones_in_master": [
+    "CTRL_Hand_Socket_L",
+    "CTRL_Hand_Socket_R",
+    "CTRL_IK_Foot_L",
+    "CTRL_Heel_Pivot_L",
+    "CTRL_Toe_Roll_L",
+    "CTRL_Pole_Knee_L",
+    "CTRL_IK_Hand_L",
+    "CTRL_Pole_Elbow_L",
+    "CTRL_IK_Foot_R",
+    "CTRL_Heel_Pivot_R",
+    "CTRL_Toe_Roll_R",
+    "CTRL_Pole_Knee_R",
+    "CTRL_IK_Hand_R",
+    "CTRL_Pole_Elbow_R"
+  ],
+  "ctrl_bones_in_glb": [],
+  "ctrl_bone_count_in_glb": 0,
+  "has_head_top_end": true,
+  "left_finger_bone_count": 15,
+  "right_finger_bone_count": 15,
+  "breacher_missing_in_master": [],
+  "breacher_extra_in_master": [],
+  "matches_elena_breacher_53_master": true,
+  "matches_elena_breacher_53_glb": true,
+  "landmarks_head_tail_z_m": {
+    "Hips": [
+      1.01318,
+      1.13151
+    ],
+    "Neck": [
+      1.49307,
+      1.5567
+    ],
+    "Head": [
+      1.55323,
+      1.74
+    ],
+    "HeadTop_End": [
+      1.74,
+      1.82
+    ],
+    "LeftFoot": [
+      0.10883,
+      0.06413
+    ],
+    "RightFoot": [
+      0.10883,
+      0.06413
+    ],
+    "LeftToeBase": [
+      0.06413,
+      0.06413
+    ],
+    "RightToeBase": [
+      0.06413,
+      0.06413
+    ]
+  },
+  "mesh_bounds_min_m": [
+    -0.791,
+    -0.19932,
+    0.0
+  ],
+  "mesh_bounds_max_m": [
+    0.791,
+    0.20575,
+    1.74318
+  ],
+  "deform_bones": [
+    "mixamorig:Hips",
+    "mixamorig:LeftUpLeg",
+    "mixamorig:LeftLeg",
+    "mixamorig:LeftFoot",
+    "mixamorig:LeftToeBase",
+    "mixamorig:RightUpLeg",
+    "mixamorig:RightLeg",
+    "mixamorig:RightFoot",
+    "mixamorig:RightToeBase",
+    "mixamorig:Spine",
+    "mixamorig:Spine1",
+    "mixamorig:Spine2",
+    "mixamorig:LeftShoulder",
+    "mixamorig:LeftArm",
+    "mixamorig:LeftForeArm",
+    "mixamorig:LeftHand",
+    "mixamorig:LeftHandIndex1",
+    "mixamorig:LeftHandIndex2",
+    "mixamorig:LeftHandIndex3",
+    "mixamorig:LeftHandMiddle1",
+    "mixamorig:LeftHandMiddle2",
+    "mixamorig:LeftHandMiddle3",
+    "mixamorig:LeftHandPinky1",
+    "mixamorig:LeftHandPinky2",
+    "mixamorig:LeftHandPinky3",
+    "mixamorig:LeftHandRing1",
+    "mixamorig:LeftHandRing2",
+    "mixamorig:LeftHandRing3",
+    "mixamorig:LeftHandThumb1",
+    "mixamorig:LeftHandThumb2",
+    "mixamorig:LeftHandThumb3",
+    "mixamorig:Neck",
+    "mixamorig:Head",
+    "mixamorig:HeadTop_End",
+    "mixamorig:RightShoulder",
+    "mixamorig:RightArm",
+    "mixamorig:RightForeArm",
+    "mixamorig:RightHand",
+    "mixamorig:RightHandIndex1",
+    "mixamorig:RightHandIndex2",
+    "mixamorig:RightHandIndex3",
+    "mixamorig:RightHandMiddle1",
+    "mixamorig:RightHandMiddle2",
+    "mixamorig:RightHandMiddle3",
+    "mixamorig:RightHandPinky1",
+    "mixamorig:RightHandPinky2",
+    "mixamorig:RightHandPinky3",
+    "mixamorig:RightHandRing1",
+    "mixamorig:RightHandRing2",
+    "mixamorig:RightHandRing3",
+    "mixamorig:RightHandThumb1",
+    "mixamorig:RightHandThumb2",
+    "mixamorig:RightHandThumb3"
+  ]
+}

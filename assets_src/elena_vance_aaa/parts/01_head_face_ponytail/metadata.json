@@ -1,0 +1,410 @@
+{
+  "part": "01_head_face_ponytail",
+  "collection": "PART_HEAD_FACE_PONYTAIL",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/head_face_ponytail.blend",
+  "blender_version": "5.3.1",
+  "source_base_body": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/00_base_body/base_body.blend",
+  "coordinate_frame": {
+    "forward": "-Y",
+    "back": "+Y",
+    "left": "+X",
+    "right": "-X",
+    "up": "+Z"
+  },
+  "palette_override_hex": {
+    "skin": "#DFB7A1",
+    "lips": "#B47972",
+    "brows": "#3D2A1F",
+    "iris_slate_blue": "#6E8594",
+    "limbal_ring": "#2A3640",
+    "hair_dark": "#2E2018",
+    "hair_light": "#463125",
+    "hair_tie": "#161618"
+  },
+  "head_bare_bounds_m": {
+    "min": [
+      -0.10198,
+      -0.13812,
+      1.42
+    ],
+    "max": [
+      0.10198,
+      0.07816,
+      1.74
+    ]
+  },
+  "total_bounds_with_hair_m": {
+    "min": [
+      -0.10198,
+      -0.13812,
+      1.42
+    ],
+    "max": [
+      0.10198,
+      0.12303,
+      1.74318
+    ]
+  },
+  "hairband_anchor_m": {
+    "base": [
+      0.0,
+      0.0605,
+      1.638
+    ],
+    "center": [
+      0.0,
+      0.06826,
+      1.63994
+    ],
+    "axis": [
+      0.0,
+      0.97002,
+      0.24301
+    ],
+    "crown_peak_z_m": 1.74318
+  },
+  "ponytail_clearance_m": {
+    "bounds_min_m": [
+      -0.02729,
+      0.07241,
+      1.50983
+    ],
+    "bounds_max_m": [
+      0.02725,
+      0.12303,
+      1.65138
+    ],
+    "ponytail_min_z_m": 1.50983,
+    "ponytail_max_y_m": 0.12303,
+    "canister_plane_y_m": 0.14,
+    "canister_clearance_mm": 16.97,
+    "min_rear_neck_clearance_mm": 34.57,
+    "nape_pokes": 0,
+    "profile_by_z": {
+      "z_1.495_1.515": {
+        "pony_min_y_m": 0.11465,
+        "pony_max_y_m": 0.12076,
+        "pony_half_width_x_m": 0.01244,
+        "nape_max_y_m": 0.04278,
+        "rear_neck_clearance_mm": 71.87
+      },
+      "z_1.515_1.535": {
+        "pony_min_y_m": 0.1056,
+        "pony_max_y_m": 0.12234,
+        "pony_half_width_x_m": 0.01766,
+        "nape_max_y_m": 0.03588,
+        "rear_neck_clearance_mm": 69.72
+      },
+      "z_1.535_1.555": {
+        "pony_min_y_m": 0.10524,
+        "pony_max_y_m": 0.12294,
+        "pony_half_width_x_m": 0.02032,
+        "nape_max_y_m": 0.02919,
+        "rear_neck_clearance_mm": 76.05
+      },
+      "z_1.555_1.575": {
+        "pony_min_y_m": 0.10369,
+        "pony_max_y_m": 0.12303,
+        "pony_half_width_x_m": 0.02276,
+        "nape_max_y_m": 0.02913,
+        "rear_neck_clearance_mm": 74.57
+      },
+      "z_1.575_1.595": {
+        "pony_min_y_m": 0.09719,
+        "pony_max_y_m": 0.122,
+        "pony_half_width_x_m": 0.02603,
+        "nape_max_y_m": 0.03355,
+        "rear_neck_clearance_mm": 63.64
+      },
+      "z_1.595_1.615": {
+        "pony_min_y_m": 0.08809,
+        "pony_max_y_m": 0.12023,
+        "pony_half_width_x_m": 0.02701,
+        "nape_max_y_m": 0.05351,
+        "rear_neck_clearance_mm": 34.57
+      },
+      "z_1.615_1.635": {
+        "pony_min_y_m": 0.07257,
+        "pony_max_y_m": 0.11366,
+        "pony_half_width_x_m": 0.02729,
+        "nape_max_y_m": 0.05811,
+        "rear_neck_clearance_mm": 14.46
+      }
+    }
+  },
+  "landmarks_m": {
+    "crown": [
+      0.0,
+      -0.02594,
+      1.74
+    ],
+    "glabella": [
+      0.0,
+      -0.12057,
+      1.65369
+    ],
+    "brow_L": [
+      0.02287,
+      -0.11892,
+      1.65203
+    ],
+    "eye_L": [
+      0.02822,
+      -0.09615,
+      1.63341
+    ],
+    "eye_R": [
+      -0.02822,
+      -0.09615,
+      1.63341
+    ],
+    "eye_cornea_front_y": -0.1076,
+    "nose_tip": [
+      0.0,
+      -0.13812,
+      1.60467
+    ],
+    "subnasale": [
+      0.0,
+      -0.1349,
+      1.59879
+    ],
+    "mouth_mid": [
+      0.0,
+      -0.11634,
+      1.57353
+    ],
+    "chin_front": [
+      0.0,
+      -0.1175,
+      1.54585
+    ],
+    "chin_bottom": [
+      0.0,
+      -0.06863,
+      1.53236
+    ],
+    "jaw_gonion_L": [
+      0.05813,
+      -0.0508,
+      1.57254
+    ],
+    "ear_L_min": [
+      0.06804,
+      -0.04084,
+      1.58772
+    ],
+    "ear_L_max": [
+      0.08338,
+      -0.00346,
+      1.65522
+    ],
+    "back_skull_max_y": [
+      0.0,
+      0.06223,
+      1.66443
+    ]
+  },
+  "collar_boundary_caps": 1,
+  "meshes": {
+    "Elena_Head": {
+      "verts": 4624,
+      "polys": 4654,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 6
+    },
+    "Elena_Eyes": {
+      "verts": 1068,
+      "polys": 1100,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Elena_Teeth": {
+      "verts": 3902,
+      "polys": 4112,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Elena_Tongue": {
+      "verts": 226,
+      "polys": 224,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Elena_Eyebrows": {
+      "verts": 1040,
+      "polys": 1036,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Elena_Eyelashes": {
+      "verts": 96,
+      "polys": 92,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Elena_HairScalpCap": {
+      "verts": 4610,
+      "polys": 4704,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Elena_HairTie": {
+      "verts": 864,
+      "polys": 864,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Elena_PonytailCore": {
+      "verts": 2394,
+      "polys": 2484,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    },
+    "Elena_HairCards": {
+      "verts": 1080,
+      "polys": 1068,
+      "unused_slots_removed": 0,
+      "non_manifold_edges": 0,
+      "zero_area_faces": 0,
+      "loose_verts": 0,
+      "max_gon": 4
+    }
+  },
+  "textures": {
+    "skin_tex_size": 2048,
+    "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/textures/head_albedo.png",
+    "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/textures/head_normal.png",
+    "roughness": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/textures/head_roughness.png",
+    "eye": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/textures/blue_eye.png",
+    "eyebrow": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/textures/eyebrow_elena.png",
+    "eyelash": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/textures/eyelash_elena.png",
+    "normal_mean_rgb": [
+      127.6,
+      127.5,
+      254.6
+    ],
+    "normal_std_rgb": [
+      6.87,
+      6.68,
+      0.49
+    ],
+    "normal_b_min": 249.0,
+    "roughness_min_max_mean": [
+      0.4559,
+      0.6237,
+      0.5833
+    ],
+    "active_uv_pixels": 1295641,
+    "uv_fill_pct": 30.9,
+    "hair_strand_size": 2048,
+    "hair_strand_albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/textures/hair_strand_albedo.png",
+    "hair_strand_alpha": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/textures/hair_strand_alpha.png",
+    "hair_strand_normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/textures/hair_strand_normal.png",
+    "hair_strand_roughness": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/textures/hair_strand_roughness.png",
+    "hair_cap_albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/textures/hair_cap_albedo.png",
+    "hair_cap_normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/textures/hair_cap_normal.png",
+    "hair_cap_roughness": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/textures/hair_cap_roughness.png",
+    "hair_strand_normal_mean_rgb": [
+      127.5,
+      127.6,
+      252.5
+    ],
+    "hair_strand_normal_std_rgb": [
+      24.63,
+      1.7,
+      3.82
+    ],
+    "hair_strand_opaque_pct": 38.8,
+    "hair_cap_normal_mean_rgb": [
+      127.5,
+      127.5,
+      254.7
+    ],
+    "hair_cap_normal_std_rgb": [
+      7.96,
+      2.11,
+      0.68
+    ]
+  },
+  "roughness_audit": {
+    "Mat_Elena_Eyebrows": {
+      "roughness": 0.54,
+      "coat_roughness": 0.3,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_EyeCornea": {
+      "roughness": 0.045,
+      "coat_roughness": 0.045,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_EyeIrisSclera": {
+      "roughness": 0.18,
+      "coat_roughness": 0.18,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_Eyelashes": {
+      "roughness": 0.5,
+      "coat_roughness": 0.3,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_HairCap": {
+      "roughness": "LINKED",
+      "coat_roughness": 0.46,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_HairCards": {
+      "roughness": "LINKED",
+      "coat_roughness": 0.42,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_HairTie": {
+      "roughness": 0.82,
+      "coat_roughness": 0.5,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_HeadSkin": {
+      "roughness": "LINKED",
+      "coat_roughness": 0.42,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_Teeth": {
+      "roughness": 0.25,
+      "coat_roughness": 0.085,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_Tongue": {
+      "roughness": 0.38,
+      "coat_roughness": 0.11,
+      "sheen_weight": 0.0
+    }
+  },
+  "self_qa_all_passed": true
+}

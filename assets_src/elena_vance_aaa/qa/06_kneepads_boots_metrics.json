@@ -1,0 +1,40 @@
+{
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/06_kneepads_boots/kneepads_boots.blend",
+  "blender_version": "5.3.1",
+  "gates": {
+    "1_material_slot_usage": {
+      "pass": true,
+      "unused_slots": []
+    },
+    "2_stray_render_objects": {
+      "pass": false,
+      "stray_objects": [
+        {
+          "object": "Elena_Kneepad_Cushion_L",
+          "reason": "name_matches_helper_pattern"
+        },
+        {
+          "object": "Elena_Kneepad_Cushion_R",
+          "reason": "name_matches_helper_pattern"
+        }
+      ]
+    },
+    "3_topology_and_ngons": {
+      "pass": true,
+      "ngon_limit": 12,
+      "issues": []
+    },
+    "7_skin_weights_and_bounds": {
+      "pass": true,
+      "issues": []
+    },
+    "8_motion_check_velocity": {
+      "pass": true,
+      "fps": 24.0,
+      "max_slide_ms": 24.0,
+      "max_mm_per_frame_at_fps": 1000.0,
+      "issues": []
+    }
+  },
+  "all_passed": false
+}

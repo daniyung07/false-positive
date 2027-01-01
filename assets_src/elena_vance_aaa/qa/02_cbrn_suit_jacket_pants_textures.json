@@ -1,0 +1,235 @@
+{
+  "part": "02_cbrn_suit_jacket_pants",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/02_cbrn_suit_jacket_pants/cbrn_suit_jacket_pants.blend",
+  "image_count": 15,
+  "unpacked_images": [],
+  "failed": [],
+  "all_passed": true,
+  "images": [
+    {
+      "name": "cbrn_jacket_twill_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 47.69,
+      "mean_G": 50.58,
+      "mean_B": 51.05,
+      "min": 0.1647,
+      "max": 0.2314
+    },
+    {
+      "name": "cbrn_jacket_twill_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 252.67,
+      "min": 0.3216,
+      "max": 1.0
+    },
+    {
+      "name": "cbrn_jacket_twill_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 149.59,
+      "mean_G": 149.59,
+      "mean_B": 149.59,
+      "min": 0.5412,
+      "max": 0.6196
+    },
+    {
+      "name": "cbrn_pants_twill_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 50.22,
+      "mean_G": 52.62,
+      "mean_B": 52.62,
+      "min": 0.1686,
+      "max": 0.2353
+    },
+    {
+      "name": "cbrn_pants_twill_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 250.2,
+      "min": 0.3255,
+      "max": 1.0
+    },
+    {
+      "name": "cbrn_pants_twill_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 178.78,
+      "mean_G": 178.78,
+      "mean_B": 178.78,
+      "min": 0.651,
+      "max": 0.7216
+    },
+    {
+      "name": "cbrn_trim_dark_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 30.41,
+      "mean_G": 33.3,
+      "mean_B": 34.26,
+      "min": 0.1059,
+      "max": 0.149
+    },
+    {
+      "name": "cbrn_trim_dark_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 249.76,
+      "min": 0.302,
+      "max": 1.0
+    },
+    {
+      "name": "cbrn_trim_dark_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 189.08,
+      "mean_G": 189.08,
+      "mean_B": 189.08,
+      "min": 0.6902,
+      "max": 0.7608
+    },
+    {
+      "name": "cbrn_yellow_trim_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 168.07,
+      "mean_G": 132.76,
+      "mean_B": 51.97,
+      "min": 0.1725,
+      "max": 0.7412
+    },
+    {
+      "name": "cbrn_yellow_trim_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 247.92,
+      "min": 0.2745,
+      "max": 1.0
+    },
+    {
+      "name": "cbrn_yellow_trim_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 137.31,
+      "mean_G": 137.31,
+      "mean_B": 137.31,
+      "min": 0.4941,
+      "max": 0.6
+    },
+    {
+      "name": "cbrn_zip_metal_albedo.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 76.6,
+      "mean_G": 80.74,
+      "mean_B": 84.88,
+      "min": 0.2627,
+      "max": 0.3686
+    },
+    {
+      "name": "cbrn_zip_metal_normal.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 254.78,
+      "min": 0.3647,
+      "max": 1.0
+    },
+    {
+      "name": "cbrn_zip_metal_roughness.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 91.88,
+      "mean_G": 91.88,
+      "mean_B": 91.88,
+      "min": 0.3412,
+      "max": 0.4
+    }
+  ]
+}

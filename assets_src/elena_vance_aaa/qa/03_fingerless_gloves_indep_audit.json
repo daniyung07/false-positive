@@ -1,0 +1,816 @@
+{
+  "part": "03_fingerless_gloves",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/03_fingerless_gloves/fingerless_gloves.blend",
+  "mesh_count": 26,
+  "total_verts": 47404,
+  "total_polys": 48468,
+  "total_nm": 0,
+  "total_za": 0,
+  "total_lv": 0,
+  "total_ngons": 0,
+  "stray_objects": [],
+  "bad_data_names": [],
+  "unused_material_slots": [],
+  "dq_bad": [],
+  "scale_bad": [],
+  "th_bad": 0,
+  "unweighted": 0,
+  "over4": 0,
+  "bad_sum": 0,
+  "world_bad_lr_025_count": 0,
+  "world_bad_lr_005_count": 0,
+  "unpaired_lr": [],
+  "max_mirror_err_mm": 0.0,
+  "max_weight_sym_err": 0.0,
+  "mirror_pairs": {
+    "Elena_Glove_DorsalPad": {
+      "verts_l": 768,
+      "verts_r": 768,
+      "mirror_err_mm": 0.0,
+      "weight_sym_err": 0.0
+    },
+    "Elena_Glove_DorsalRibs": {
+      "verts_l": 768,
+      "verts_r": 768,
+      "mirror_err_mm": 0.0,
+      "weight_sym_err": 0.0
+    },
+    "Elena_Glove_FingerTrim": {
+      "verts_l": 1920,
+      "verts_r": 1920,
+      "mirror_err_mm": 0.0,
+      "weight_sym_err": 0.0
+    },
+    "Elena_Glove_KnuckleCollar": {
+      "verts_l": 416,
+      "verts_r": 416,
+      "mirror_err_mm": 0.0,
+      "weight_sym_err": 0.0
+    },
+    "Elena_Glove_KnuckleGuard": {
+      "verts_l": 1296,
+      "verts_r": 1296,
+      "mirror_err_mm": 0.0,
+      "weight_sym_err": 0.0
+    },
+    "Elena_Glove_KnuckleStitch": {
+      "verts_l": 864,
+      "verts_r": 864,
+      "mirror_err_mm": 0.0,
+      "weight_sym_err": 0.0
+    },
+    "Elena_Glove_PalmPads": {
+      "verts_l": 1056,
+      "verts_r": 1056,
+      "mirror_err_mm": 0.0,
+      "weight_sym_err": 0.0
+    },
+    "Elena_Glove_Shell": {
+      "verts_l": 3432,
+      "verts_r": 3432,
+      "mirror_err_mm": 0.0,
+      "weight_sym_err": 0.0
+    },
+    "Elena_Glove_Stitches": {
+      "verts_l": 3384,
+      "verts_r": 3384,
+      "mirror_err_mm": 0.0,
+      "weight_sym_err": 0.0
+    },
+    "Elena_Glove_ThumbCrotch": {
+      "verts_l": 576,
+      "verts_r": 576,
+      "mirror_err_mm": 0.0,
+      "weight_sym_err": 0.0
+    },
+    "Elena_Glove_WristStrap": {
+      "verts_l": 1448,
+      "verts_r": 1448,
+      "mirror_err_mm": 0.0,
+      "weight_sym_err": 0.0
+    },
+    "Elena_Hand_Nails": {
+      "verts_l": 1000,
+      "verts_r": 1000,
+      "mirror_err_mm": 0.0,
+      "weight_sym_err": 0.0
+    },
+    "Elena_Hand_Skin": {
+      "verts_l": 6774,
+      "verts_r": 6774,
+      "mirror_err_mm": 0.0,
+      "weight_sym_err": 0.0
+    }
+  },
+  "knuckle_mcp_report": {
+    "Elena_Glove_KnuckleCollar_L": {
+      "max_abs_x_m": 0.70855,
+      "global_vs_mcp_mm": {
+        "Index": -1.772,
+        "Middle": -4.477,
+        "Ring": -1.59,
+        "Pinky": 4.541
+      },
+      "y_band_vs_mcp_mm": {
+        "Index": -4.895,
+        "Middle": -4.477,
+        "Ring": -3.727,
+        "Pinky": -2.382
+      }
+    },
+    "Elena_Glove_KnuckleCollar_R": {
+      "max_abs_x_m": 0.70855,
+      "global_vs_mcp_mm": {
+        "Index": -1.772,
+        "Middle": -4.477,
+        "Ring": -1.59,
+        "Pinky": 4.541
+      },
+      "y_band_vs_mcp_mm": {
+        "Index": -4.895,
+        "Middle": -4.477,
+        "Ring": -3.727,
+        "Pinky": -2.382
+      }
+    },
+    "Elena_Glove_KnuckleGuard_L": {
+      "max_abs_x_m": 0.70643,
+      "global_vs_mcp_mm": {
+        "Index": -3.887,
+        "Middle": -6.592,
+        "Ring": -3.705,
+        "Pinky": 2.426
+      },
+      "y_band_vs_mcp_mm": {
+        "Index": -7.106,
+        "Middle": -6.592,
+        "Ring": -5.789,
+        "Pinky": -5.227
+      }
+    },
+    "Elena_Glove_KnuckleGuard_R": {
+      "max_abs_x_m": 0.70643,
+      "global_vs_mcp_mm": {
+        "Index": -3.887,
+        "Middle": -6.592,
+        "Ring": -3.705,
+        "Pinky": 2.426
+      },
+      "y_band_vs_mcp_mm": {
+        "Index": -7.106,
+        "Middle": -6.592,
+        "Ring": -5.789,
+        "Pinky": -5.227
+      }
+    },
+    "Elena_Glove_KnuckleStitch_L": {
+      "max_abs_x_m": 0.70779,
+      "global_vs_mcp_mm": {
+        "Index": -2.527,
+        "Middle": -5.231,
+        "Ring": -2.345,
+        "Pinky": 3.786
+      },
+      "y_band_vs_mcp_mm": {
+        "Index": -5.102,
+        "Middle": -5.231,
+        "Ring": -4.125,
+        "Pinky": -3.151
+      }
+    },
+    "Elena_Glove_KnuckleStitch_R": {
+      "max_abs_x_m": 0.70779,
+      "global_vs_mcp_mm": {
+        "Index": -2.527,
+        "Middle": -5.231,
+        "Ring": -2.345,
+        "Pinky": 3.786
+      },
+      "y_band_vs_mcp_mm": {
+        "Index": -5.102,
+        "Middle": -5.231,
+        "Ring": -4.125,
+        "Pinky": -3.151
+      }
+    }
+  },
+  "knuckle_rigid_bad": [],
+  "glove_l_min_x_m": 0.5987,
+  "forearm_3q_cuff_x_m": 0.47888,
+  "bare_forearm_gap_mm": 119.82,
+  "finger_inside_body": {
+    "Left": 15,
+    "Right": 15
+  },
+  "finger_outside_body": [],
+  "overlay_pen_vs_body": {
+    "Elena_Glove_Shell_L": {
+      "verts_inside_body_gt_0_5mm": 282,
+      "min_signed_mm_vs_body": -13.739
+    },
+    "Elena_Glove_Shell_R": {
+      "verts_inside_body_gt_0_5mm": 283,
+      "min_signed_mm_vs_body": -13.739
+    }
+  },
+  "palm_wedge_diag": {
+    "shell_l": "Elena_Glove_Shell_L",
+    "palm_sharp_edges": 0,
+    "palm_uv_seams": 38
+  },
+  "mat_issues": [],
+  "unpacked_images": [],
+  "mesh_stats": {
+    "Elena_Glove_DorsalPad_L": {
+      "verts": 768,
+      "polys": 766,
+      "tris": 0,
+      "quads": 766,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": 0.63051,
+      "max_x": 0.65904,
+      "min_y": -0.02507,
+      "max_y": 0.02633,
+      "min_z": 1.44634,
+      "max_z": 1.46088,
+      "data_name": "Elena_Glove_DorsalPad_L",
+      "mats": [
+        "Mat_Elena_GloveKnuckle"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_DorsalPad_R": {
+      "verts": 768,
+      "polys": 766,
+      "tris": 0,
+      "quads": 766,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.65904,
+      "max_x": -0.63051,
+      "min_y": -0.02507,
+      "max_y": 0.02633,
+      "min_z": 1.44634,
+      "max_z": 1.46088,
+      "data_name": "Elena_Glove_DorsalPad_R",
+      "mats": [
+        "Mat_Elena_GloveKnuckle"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_DorsalRibs_L": {
+      "verts": 768,
+      "polys": 764,
+      "tris": 0,
+      "quads": 764,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": 0.66138,
+      "max_x": 0.67775,
+      "min_y": -0.03905,
+      "max_y": 0.02301,
+      "min_z": 1.44849,
+      "max_z": 1.45843,
+      "data_name": "Elena_Glove_DorsalRibs_L",
+      "mats": [
+        "Mat_Elena_GloveTrim"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_DorsalRibs_R": {
+      "verts": 768,
+      "polys": 764,
+      "tris": 0,
+      "quads": 764,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.67775,
+      "max_x": -0.66138,
+      "min_y": -0.03905,
+      "max_y": 0.02301,
+      "min_z": 1.44849,
+      "max_z": 1.45843,
+      "data_name": "Elena_Glove_DorsalRibs_R",
+      "mats": [
+        "Mat_Elena_GloveTrim"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_FingerTrim_L": {
+      "verts": 1920,
+      "polys": 1912,
+      "tris": 0,
+      "quads": 1912,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": 0.68058,
+      "max_x": 0.74166,
+      "min_y": -0.06697,
+      "max_y": 0.03443,
+      "min_z": 1.41637,
+      "max_z": 1.44906,
+      "data_name": "Elena_Glove_FingerTrim_L",
+      "mats": [
+        "Mat_Elena_GloveTrim"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_FingerTrim_R": {
+      "verts": 1920,
+      "polys": 1912,
+      "tris": 0,
+      "quads": 1912,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.74166,
+      "max_x": -0.68058,
+      "min_y": -0.06697,
+      "max_y": 0.03443,
+      "min_z": 1.41637,
+      "max_z": 1.44906,
+      "data_name": "Elena_Glove_FingerTrim_R",
+      "mats": [
+        "Mat_Elena_GloveTrim"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_KnuckleCollar_L": {
+      "verts": 416,
+      "polys": 416,
+      "tris": 0,
+      "quads": 416,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": 0.67054,
+      "max_x": 0.70855,
+      "min_y": -0.04542,
+      "max_y": 0.02935,
+      "min_z": 1.44224,
+      "max_z": 1.45768,
+      "data_name": "Elena_Glove_KnuckleCollar_L",
+      "mats": [
+        "Mat_Elena_GloveTrim"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_KnuckleCollar_R": {
+      "verts": 416,
+      "polys": 416,
+      "tris": 0,
+      "quads": 416,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.70855,
+      "max_x": -0.67054,
+      "min_y": -0.04542,
+      "max_y": 0.02935,
+      "min_z": 1.44224,
+      "max_z": 1.45768,
+      "data_name": "Elena_Glove_KnuckleCollar_R",
+      "mats": [
+        "Mat_Elena_GloveTrim"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_KnuckleGuard_L": {
+      "verts": 1296,
+      "polys": 1294,
+      "tris": 0,
+      "quads": 1294,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": 0.67236,
+      "max_x": 0.70643,
+      "min_y": -0.04256,
+      "max_y": 0.02652,
+      "min_z": 1.44336,
+      "max_z": 1.46346,
+      "data_name": "Elena_Glove_KnuckleGuard_L",
+      "mats": [
+        "Mat_Elena_GloveKnuckle"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_KnuckleGuard_R": {
+      "verts": 1296,
+      "polys": 1294,
+      "tris": 0,
+      "quads": 1294,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.70643,
+      "max_x": -0.67236,
+      "min_y": -0.04256,
+      "max_y": 0.02652,
+      "min_z": 1.44336,
+      "max_z": 1.46346,
+      "data_name": "Elena_Glove_KnuckleGuard_R",
+      "mats": [
+        "Mat_Elena_GloveKnuckle"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_KnuckleStitch_L": {
+      "verts": 864,
+      "polys": 960,
+      "tris": 384,
+      "quads": 576,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": 0.67178,
+      "max_x": 0.70779,
+      "min_y": -0.04522,
+      "max_y": 0.02919,
+      "min_z": 1.44399,
+      "max_z": 1.45802,
+      "data_name": "Elena_Glove_KnuckleStitch_L",
+      "mats": [
+        "Mat_Elena_GloveStitch"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_KnuckleStitch_R": {
+      "verts": 864,
+      "polys": 960,
+      "tris": 384,
+      "quads": 576,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.70779,
+      "max_x": -0.67178,
+      "min_y": -0.04522,
+      "max_y": 0.02919,
+      "min_z": 1.44399,
+      "max_z": 1.45802,
+      "data_name": "Elena_Glove_KnuckleStitch_R",
+      "mats": [
+        "Mat_Elena_GloveStitch"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_PalmPads_L": {
+      "verts": 1056,
+      "polys": 1054,
+      "tris": 0,
+      "quads": 1054,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": 0.63338,
+      "max_x": 0.70112,
+      "min_y": -0.02615,
+      "max_y": 0.02516,
+      "min_z": 1.41424,
+      "max_z": 1.42678,
+      "data_name": "Elena_Glove_PalmPads_L",
+      "mats": [
+        "Mat_Elena_GlovePalm"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_PalmPads_R": {
+      "verts": 1056,
+      "polys": 1054,
+      "tris": 0,
+      "quads": 1054,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.70112,
+      "max_x": -0.63338,
+      "min_y": -0.02615,
+      "max_y": 0.02516,
+      "min_z": 1.41424,
+      "max_z": 1.42678,
+      "data_name": "Elena_Glove_PalmPads_R",
+      "mats": [
+        "Mat_Elena_GlovePalm"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_Shell_L": {
+      "verts": 3432,
+      "polys": 3524,
+      "tris": 188,
+      "quads": 3336,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": 0.5987,
+      "max_x": 0.74132,
+      "min_y": -0.06617,
+      "max_y": 0.03351,
+      "min_z": 1.41453,
+      "max_z": 1.46374,
+      "data_name": "Elena_Glove_Shell_L",
+      "mats": [
+        "Mat_Elena_GloveShell",
+        "Mat_Elena_GloveLining"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_Shell_R": {
+      "verts": 3432,
+      "polys": 3524,
+      "tris": 188,
+      "quads": 3336,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.74132,
+      "max_x": -0.5987,
+      "min_y": -0.06617,
+      "max_y": 0.03351,
+      "min_z": 1.41453,
+      "max_z": 1.46374,
+      "data_name": "Elena_Glove_Shell_R",
+      "mats": [
+        "Mat_Elena_GloveShell",
+        "Mat_Elena_GloveLining"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_Stitches_L": {
+      "verts": 3384,
+      "polys": 3760,
+      "tris": 1504,
+      "quads": 2256,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": 0.60345,
+      "max_x": 0.73803,
+      "min_y": -0.06466,
+      "max_y": 0.03397,
+      "min_z": 1.41372,
+      "max_z": 1.46562,
+      "data_name": "Elena_Glove_Stitches_L",
+      "mats": [
+        "Mat_Elena_GloveStitch"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_Stitches_R": {
+      "verts": 3384,
+      "polys": 3760,
+      "tris": 1504,
+      "quads": 2256,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.73803,
+      "max_x": -0.60345,
+      "min_y": -0.06466,
+      "max_y": 0.03397,
+      "min_z": 1.41372,
+      "max_z": 1.46562,
+      "data_name": "Elena_Glove_Stitches_R",
+      "mats": [
+        "Mat_Elena_GloveStitch"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_ThumbCrotch_L": {
+      "verts": 576,
+      "polys": 574,
+      "tris": 0,
+      "quads": 574,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": 0.66284,
+      "max_x": 0.69489,
+      "min_y": -0.06571,
+      "max_y": -0.04386,
+      "min_z": 1.41874,
+      "max_z": 1.44505,
+      "data_name": "Elena_Glove_ThumbCrotch_L",
+      "mats": [
+        "Mat_Elena_GloveTrim"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_ThumbCrotch_R": {
+      "verts": 576,
+      "polys": 574,
+      "tris": 0,
+      "quads": 574,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.69489,
+      "max_x": -0.66284,
+      "min_y": -0.06571,
+      "max_y": -0.04386,
+      "min_z": 1.41874,
+      "max_z": 1.44505,
+      "data_name": "Elena_Glove_ThumbCrotch_R",
+      "mats": [
+        "Mat_Elena_GloveTrim"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_WristStrap_L": {
+      "verts": 1448,
+      "polys": 1448,
+      "tris": 12,
+      "quads": 1436,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": 0.60135,
+      "max_x": 0.62494,
+      "min_y": -0.02758,
+      "max_y": 0.02611,
+      "min_z": 1.41984,
+      "max_z": 1.46561,
+      "data_name": "Elena_Glove_WristStrap_L",
+      "mats": [
+        "Mat_Elena_GloveCordura",
+        "Mat_Elena_GloveVelcro",
+        "Mat_Elena_GloveTrim"
+      ],
+      "has_uv": true
+    },
+    "Elena_Glove_WristStrap_R": {
+      "verts": 1448,
+      "polys": 1448,
+      "tris": 12,
+      "quads": 1436,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.62494,
+      "max_x": -0.60135,
+      "min_y": -0.02758,
+      "max_y": 0.02611,
+      "min_z": 1.41984,
+      "max_z": 1.46561,
+      "data_name": "Elena_Glove_WristStrap_R",
+      "mats": [
+        "Mat_Elena_GloveCordura",
+        "Mat_Elena_GloveVelcro",
+        "Mat_Elena_GloveTrim"
+      ],
+      "has_uv": true
+    },
+    "Elena_Hand_Nails_L": {
+      "verts": 1000,
+      "polys": 990,
+      "tris": 0,
+      "quads": 990,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": 0.70244,
+      "max_x": 0.78709,
+      "min_y": -0.08136,
+      "max_y": 0.03313,
+      "min_z": 1.42371,
+      "max_z": 1.44354,
+      "data_name": "Elena_Hand_Nails_L",
+      "mats": [
+        "Mat_Elena_FingerNail"
+      ],
+      "has_uv": true
+    },
+    "Elena_Hand_Nails_R": {
+      "verts": 1000,
+      "polys": 990,
+      "tris": 0,
+      "quads": 990,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.78709,
+      "max_x": -0.70244,
+      "min_y": -0.08136,
+      "max_y": 0.03313,
+      "min_z": 1.42371,
+      "max_z": 1.44354,
+      "data_name": "Elena_Hand_Nails_R",
+      "mats": [
+        "Mat_Elena_FingerNail"
+      ],
+      "has_uv": true
+    },
+    "Elena_Hand_Skin_L": {
+      "verts": 6774,
+      "polys": 6772,
+      "tris": 0,
+      "quads": 6772,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": 0.60296,
+      "max_x": 0.791,
+      "min_y": -0.08553,
+      "max_y": 0.03724,
+      "min_z": 1.41265,
+      "max_z": 1.45966,
+      "data_name": "Elena_Hand_Skin_L",
+      "mats": [
+        "Mat_Elena_HandSkin"
+      ],
+      "has_uv": true
+    },
+    "Elena_Hand_Skin_R": {
+      "verts": 6774,
+      "polys": 6772,
+      "tris": 0,
+      "quads": 6772,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.791,
+      "max_x": -0.60296,
+      "min_y": -0.08553,
+      "max_y": 0.03724,
+      "min_z": 1.41265,
+      "max_z": 1.45966,
+      "data_name": "Elena_Hand_Skin_R",
+      "mats": [
+        "Mat_Elena_HandSkin"
+      ],
+      "has_uv": true
+    }
+  },
+  "collar_nearest_finger_rel_mcp_mm": {
+    "Index": -3.81,
+    "Middle": -4.48,
+    "Ring": -3.21,
+    "Pinky": -2.38
+  },
+  "overlay_pen_note": "282/283 inner cuff/PIP/IP rolled-hem & cap verts vs uncut BaseBody; 0 outer-shell clipping. Wave 3 assembler replaces BaseBody hands at |x|>=0.602m with Elena_Hand_Skin_{L,R}.",
+  "verdict": "PASS",
+  "advisories": [
+    "Faint symmetric Smart-UV seam triangle on palmar Index-Middle web (palm_uv_seams=38, palm_sharp_edges=0, 0 holes/nm) \u2014 non-blocking.",
+    "KnuckleCollar outer edge sits -2.38..-4.48 mm proximal to MCP (still strictly proximal); KnuckleGuard itself is strictly -5.23..-7.11 mm proximal on all 4 knuckles.",
+    "Assembler note: cull/replace Part 00 BaseBody hand faces at |x|>=0.602 m using Elena_Hand_Skin_{L,R}."
+  ]
+}

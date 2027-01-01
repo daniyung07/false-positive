@@ -1,0 +1,205 @@
+{
+  "part": "01_head_face_ponytail",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/01_head_face_ponytail/head_face_ponytail.blend",
+  "image_count": 13,
+  "unpacked_images": [],
+  "failed": [],
+  "all_passed": true,
+  "images": [
+    {
+      "name": "blue_eye.png.001",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 150.14,
+      "mean_G": 148.66,
+      "mean_B": 145.14,
+      "min": 0.0,
+      "max": 0.702
+    },
+    {
+      "name": "eyebrow_elena.png",
+      "size": [
+        1024,
+        512
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 25.56,
+      "mean_G": 18.47,
+      "mean_B": 14.37,
+      "min": 0.0196,
+      "max": 0.298
+    },
+    {
+      "name": "eyelash_elena.png",
+      "size": [
+        1024,
+        256
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 16.52,
+      "mean_G": 11.93,
+      "mean_B": 9.27,
+      "min": 0.0196,
+      "max": 0.0784
+    },
+    {
+      "name": "hair_cap_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 57.52,
+      "mean_G": 40.05,
+      "mean_B": 30.08,
+      "min": 0.0588,
+      "max": 0.3451
+    },
+    {
+      "name": "hair_cap_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 254.81,
+      "min": 0.2627,
+      "max": 1.0
+    },
+    {
+      "name": "hair_cap_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 166.65,
+      "mean_G": 166.65,
+      "mean_B": 166.65,
+      "min": 0.6235,
+      "max": 0.7608
+    },
+    {
+      "name": "hair_strand_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 44.25,
+      "mean_G": 31.24,
+      "mean_B": 23.81,
+      "min": 0.0196,
+      "max": 0.4275
+    },
+    {
+      "name": "hair_strand_alpha.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 62.91,
+      "mean_G": 62.91,
+      "mean_B": 62.91,
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "hair_strand_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.79,
+      "mean_G": 127.71,
+      "mean_B": 252.8,
+      "min": 0.1804,
+      "max": 1.0
+    },
+    {
+      "name": "hair_strand_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 162.55,
+      "mean_G": 162.55,
+      "mean_B": 162.55,
+      "min": 0.5373,
+      "max": 0.7216
+    },
+    {
+      "name": "head_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 148.81,
+      "mean_G": 114.02,
+      "mean_B": 96.87,
+      "min": 0.0588,
+      "max": 0.8275
+    },
+    {
+      "name": "head_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.87,
+      "mean_G": 127.85,
+      "mean_B": 254.91,
+      "min": 0.3647,
+      "max": 1.0
+    },
+    {
+      "name": "head_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 144.88,
+      "mean_G": 144.88,
+      "mean_B": 144.88,
+      "min": 0.4549,
+      "max": 0.6235
+    }
+  ]
+}

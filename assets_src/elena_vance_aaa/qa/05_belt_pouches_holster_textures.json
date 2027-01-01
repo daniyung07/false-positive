@@ -1,0 +1,517 @@
+{
+  "part": "05_belt_pouches_holster",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/05_belt_pouches_holster/belt_pouches_holster.blend",
+  "image_count": 39,
+  "unpacked_images": [],
+  "failed": [],
+  "all_passed": true,
+  "images": [
+    {
+      "name": "cbrn_jacket_twill_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 47.69,
+      "mean_G": 50.58,
+      "mean_B": 51.05
+    },
+    {
+      "name": "cbrn_jacket_twill_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 252.67
+    },
+    {
+      "name": "cbrn_jacket_twill_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 149.59,
+      "mean_G": 149.59,
+      "mean_B": 149.59
+    },
+    {
+      "name": "cbrn_pants_twill_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 50.22,
+      "mean_G": 52.62,
+      "mean_B": 52.62
+    },
+    {
+      "name": "cbrn_pants_twill_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 250.2
+    },
+    {
+      "name": "cbrn_pants_twill_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 178.78,
+      "mean_G": 178.78,
+      "mean_B": 178.78
+    },
+    {
+      "name": "cbrn_trim_dark_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 30.41,
+      "mean_G": 33.3,
+      "mean_B": 34.26
+    },
+    {
+      "name": "cbrn_trim_dark_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 249.76
+    },
+    {
+      "name": "cbrn_trim_dark_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 189.08,
+      "mean_G": 189.08,
+      "mean_B": 189.08
+    },
+    {
+      "name": "cbrn_yellow_trim_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 168.07,
+      "mean_G": 132.76,
+      "mean_B": 51.97
+    },
+    {
+      "name": "cbrn_yellow_trim_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 247.92
+    },
+    {
+      "name": "cbrn_yellow_trim_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 137.31,
+      "mean_G": 137.31,
+      "mean_B": 137.31
+    },
+    {
+      "name": "cbrn_zip_metal_albedo.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 76.6,
+      "mean_G": 80.74,
+      "mean_B": 84.88
+    },
+    {
+      "name": "cbrn_zip_metal_normal.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 254.78
+    },
+    {
+      "name": "cbrn_zip_metal_roughness.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 91.88,
+      "mean_G": 91.88,
+      "mean_B": 91.88
+    },
+    {
+      "name": "cordura_olive_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 61.24,
+      "mean_G": 66.38,
+      "mean_B": 51.89
+    },
+    {
+      "name": "cordura_olive_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.25,
+      "mean_G": 127.75,
+      "mean_B": 248.75
+    },
+    {
+      "name": "cordura_olive_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 214.11,
+      "mean_G": 214.11,
+      "mean_B": 214.11
+    },
+    {
+      "name": "decon_matte_dark_albedo.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 38.78,
+      "mean_G": 41.81,
+      "mean_B": 43.89
+    },
+    {
+      "name": "decon_matte_dark_normal.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 254.79
+    },
+    {
+      "name": "decon_matte_dark_roughness.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 119.68,
+      "mean_G": 119.68,
+      "mean_B": 119.68
+    },
+    {
+      "name": "elastic_charcoal_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 25.69,
+      "mean_G": 27.26,
+      "mean_B": 29.3
+    },
+    {
+      "name": "elastic_charcoal_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.22,
+      "mean_B": 250.04
+    },
+    {
+      "name": "elastic_charcoal_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 214.2,
+      "mean_G": 214.2,
+      "mean_B": 214.2
+    },
+    {
+      "name": "grommet_gunmetal_albedo.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 101.08,
+      "mean_G": 104.08,
+      "mean_B": 97.08
+    },
+    {
+      "name": "grommet_gunmetal_normal.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 254.97
+    },
+    {
+      "name": "grommet_gunmetal_roughness.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 86.6,
+      "mean_G": 86.6,
+      "mean_B": 86.6
+    },
+    {
+      "name": "polymer_buckle_black_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 28.14,
+      "mean_G": 30.2,
+      "mean_B": 33.26
+    },
+    {
+      "name": "polymer_buckle_black_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 255.0
+    },
+    {
+      "name": "polymer_buckle_black_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 130.77,
+      "mean_G": 130.77,
+      "mean_B": 130.77
+    },
+    {
+      "name": "shell_brass_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 206.66,
+      "mean_G": 169.86,
+      "mean_B": 80.67
+    },
+    {
+      "name": "shell_brass_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 255.0
+    },
+    {
+      "name": "shell_brass_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 61.18,
+      "mean_G": 61.18,
+      "mean_B": 61.18
+    },
+    {
+      "name": "shell_crimson_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 135.53,
+      "mean_G": 31.55,
+      "mean_B": 31.34
+    },
+    {
+      "name": "shell_crimson_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.49,
+      "mean_B": 254.03
+    },
+    {
+      "name": "shell_crimson_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 102.51,
+      "mean_G": 102.51,
+      "mean_B": 102.51
+    },
+    {
+      "name": "webbing_olive_duty_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 51.87,
+      "mean_G": 56.33,
+      "mean_B": 46.13
+    },
+    {
+      "name": "webbing_olive_duty_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 251.44
+    },
+    {
+      "name": "webbing_olive_duty_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 217.18,
+      "mean_G": 217.18,
+      "mean_B": 217.18
+    }
+  ]
+}

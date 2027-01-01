@@ -1,0 +1,82 @@
+{
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/elena_vance_master.blend",
+  "deform_count": 53,
+  "missing_bones": [],
+  "extra_bones": [],
+  "ctrl_count": 14,
+  "mesh_count": 222,
+  "total_verts": 199197,
+  "total_polys": 205930,
+  "total_nm": 0,
+  "total_za": 0,
+  "total_lv": 0,
+  "total_ngons": 0,
+  "stray_objects": [],
+  "bad_data_names": [],
+  "unused_material_slots": [],
+  "dq_bad": [],
+  "scale_bad": [],
+  "th_bad": 0,
+  "world_bad_lr_025_count": 0,
+  "base_body_present": false,
+  "waistbelt_objs": [
+    "Elena_DutyBelt_Webbing"
+  ],
+  "weapon_objs": [],
+  "overall_min_z_m": 0.0,
+  "overall_max_z_m": 1.743181,
+  "crotch_apex_z_m": 0.75008,
+  "shoulder_strap_max_z_m": 1.50423,
+  "canister_max_z_m": 1.477,
+  "ponytail_min_z_m": 1.50983,
+  "ponytail_max_y_m": 0.12303,
+  "left_thigh_holster": [],
+  "right_thigh_holster_count": 13,
+  "left_cargo_pockets": [
+    "Elena_CBRN_LeftFrontCargoPocket",
+    "Elena_CBRN_LeftSideCargoPocket"
+  ],
+  "right_cargo_pockets": [],
+  "left_mag_pouches": [
+    "Elena_Belt_LeftMagPouch_1_Body",
+    "Elena_Belt_LeftMagPouch_2_Body",
+    "Elena_Belt_LeftMagPouch_3_Body"
+  ],
+  "shell_hulls": [
+    [
+      "Elena_Belt_ShotgunShells_CrimsonHulls",
+      4,
+      1.008,
+      1.061
+    ]
+  ],
+  "shell_brass": [
+    [
+      "Elena_Belt_ShotgunShells_BrassHeads",
+      4,
+      1.06,
+      1.079
+    ]
+  ],
+  "finger_inside": {
+    "Left": 15,
+    "Right": 15
+  },
+  "finger_outside": [],
+  "material_count": 50,
+  "preview_mats": [],
+  "mat_issues": [],
+  "unpacked_images": [],
+  "verdict": "PASS",
+  "round2_cured": [
+    "Gate 3: nm=176 -> 0 (Elena_ForearmSkin_L/R & Elena_Head neck base capped via contextual_create + poke, all 222 meshes manifold).",
+    "render_07/10/10b: ForearmSkin wrist pinch cured (smooth full wrist oval entering WristStrap, warmed skin tone matched to face/hands).",
+    "render_06: FrontZip_Pull seated proud & clear above SternumStrap; upper zipper teeth climb cleanly to collar V-notch.",
+    "render_06/07: Hollow waist-belt hoop gap cinched snugly around waistband (2.0-5.2 mm at z=1.055, 0.9-7.2 mm at z=1.072).",
+    "GLB hygiene: Mat_Elena_KneepadCushion -> Mat_Elena_KneepadPad (bad_nodes=[], bad_meshes=[])."
+  ],
+  "visual_notes": [
+    "All 16/16 individual full-res 1024^2 Cycles CPU PNGs inspected via view_file (NO grids): 8 refreshed (#301) + 8 unchanged (#298).",
+    "render_01 <-> render_12 roundtrip MAD=0.7283/255, fg_MAD=1.8726/255, RMSE=3.3792/255, zero milky cornea haze, exact 5-decimal bounds."
+  ]
+}

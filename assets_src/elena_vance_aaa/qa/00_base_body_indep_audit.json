@@ -1,0 +1,444 @@
+{
+  "part": "00_base_body",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/00_base_body/base_body.blend",
+  "armature_name": "ELENA_RIG",
+  "deform_count": 53,
+  "glb_joint_count": 53,
+  "missing_bones": [],
+  "extra_bones": [],
+  "hierarchy_mismatch": [],
+  "ctrl_count": 14,
+  "ctrl_bones": [
+    "CTRL_Hand_Socket_L",
+    "CTRL_Hand_Socket_R",
+    "CTRL_Heel_Pivot_L",
+    "CTRL_Heel_Pivot_R",
+    "CTRL_IK_Foot_L",
+    "CTRL_IK_Foot_R",
+    "CTRL_IK_Hand_L",
+    "CTRL_IK_Hand_R",
+    "CTRL_Pole_Elbow_L",
+    "CTRL_Pole_Elbow_R",
+    "CTRL_Pole_Knee_L",
+    "CTRL_Pole_Knee_R",
+    "CTRL_Toe_Roll_L",
+    "CTRL_Toe_Roll_R"
+  ],
+  "stray_objects": [],
+  "bad_data_names": [],
+  "mesh_stats": {
+    "Elena_BaseBody": {
+      "verts": 13380,
+      "polys": 13378,
+      "tris": 0,
+      "quads": 13378,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.7916,
+      "max_x": 0.7916,
+      "min_y": -0.168736,
+      "max_y": 0.109545,
+      "min_z": 0.036,
+      "max_z": 1.74,
+      "data_name": "Elena_BaseBody"
+    },
+    "Elena_Eyes": {
+      "verts": 1068,
+      "polys": 1100,
+      "tris": 80,
+      "quads": 1020,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.04347,
+      "max_x": 0.04347,
+      "min_y": -0.107601,
+      "max_y": -0.084706,
+      "min_z": 1.618339,
+      "max_z": 1.648476,
+      "data_name": "Elena_Eyes"
+    },
+    "Elena_Teeth": {
+      "verts": 3902,
+      "polys": 4112,
+      "tris": 552,
+      "quads": 3560,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.028052,
+      "max_x": 0.028052,
+      "min_y": -0.112231,
+      "max_y": -0.044001,
+      "min_z": 1.546659,
+      "max_z": 1.591719,
+      "data_name": "Elena_Teeth"
+    },
+    "Elena_Tongue": {
+      "verts": 226,
+      "polys": 224,
+      "tris": 0,
+      "quads": 224,
+      "ngons": 0,
+      "max_gon": 4,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "min_x": -0.021595,
+      "max_x": 0.021595,
+      "min_y": -0.103306,
+      "max_y": -0.035122,
+      "min_z": 1.557449,
+      "max_z": 1.584657,
+      "data_name": "Elena_Tongue"
+    }
+  },
+  "dq_bad": [],
+  "scale_bad": [],
+  "th_bad": 0,
+  "over4_sample": [],
+  "bad_sum_sample": [],
+  "mirror_err_mm": 0.00073,
+  "mirror_worst_v": [
+    9988,
+    3320,
+    0.36225,
+    0.00451,
+    1.46858
+  ],
+  "weight_sym_max_err": 0.0,
+  "outer_delt_sh_max": 0.12023,
+  "trap_arm_max_052": 0.13245,
+  "trap_arm_max_045": 0.11812,
+  "trap_arm_hits_045_count": 12,
+  "dorsal_thumb_max": 0.41998,
+  "dorsal_thumb_hits": [
+    {
+      "v": 3217,
+      "pos": [
+        -0.6704,
+        -0.0441,
+        1.4465
+      ],
+      "tw": 0.42
+    },
+    {
+      "v": 9885,
+      "pos": [
+        0.6704,
+        -0.0441,
+        1.4465
+      ],
+      "tw": 0.42
+    }
+  ],
+  "crotch_apex_z": 0.84907,
+  "crotch_dual_thigh_bleed_count": 14,
+  "pelvic_fw_bleed_count": 26,
+  "finger_inside": {
+    "Left": 15,
+    "Right": 15
+  },
+  "finger_outside": [],
+  "mat_issues": [],
+  "cornea_info": {
+    "Mat_Elena_EyeCornea": {
+      "base_color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "alpha": 0.03,
+      "roughness": 0.045,
+      "coat_weight": 1.0,
+      "coat_roughness": 0.045,
+      "surface_render_method": "BLENDED"
+    }
+  },
+  "unpacked_images": [],
+  "seg_check": {
+    "UpperArm": {
+      "act": 0.23031,
+      "spec": 0.237,
+      "delta_mm": -6.69
+    },
+    "ForeArm": {
+      "act": 0.22438,
+      "spec": 0.231,
+      "delta_mm": -6.62
+    },
+    "Thigh": {
+      "act": 0.41341,
+      "spec": 0.418,
+      "delta_mm": -4.59
+    },
+    "Shin": {
+      "act": 0.44638,
+      "spec": 0.437,
+      "delta_mm": 9.38
+    }
+  },
+  "bones_sample": {
+    "Hips": [
+      0.0,
+      -0.00666,
+      1.01318
+    ],
+    "Spine": [
+      0.0,
+      -0.00315,
+      1.13151
+    ],
+    "Spine1": [
+      0.0,
+      0.00417,
+      1.23492
+    ],
+    "Spine2": [
+      0.0,
+      0.00776,
+      1.3515
+    ],
+    "Neck": [
+      0.0,
+      0.01783,
+      1.49307
+    ],
+    "Head": [
+      0.0,
+      -0.00486,
+      1.55323
+    ],
+    "HeadTop_End_head": [
+      0.0,
+      -0.02951,
+      1.74
+    ],
+    "HeadTop_End_tail": [
+      0.0,
+      -0.02951,
+      1.82
+    ],
+    "LeftShoulder": [
+      0.06054,
+      -0.00058,
+      1.47207
+    ],
+    "LeftArm": [
+      0.16779,
+      -0.00085,
+      1.44248
+    ],
+    "LeftForeArm": [
+      0.3981,
+      -0.00085,
+      1.44248
+    ],
+    "LeftHand": [
+      0.62248,
+      -0.00085,
+      1.44248
+    ],
+    "LeftHandMiddle1": [
+      0.71302,
+      -0.01556,
+      1.44429
+    ],
+    "LeftUpLeg": [
+      0.09408,
+      0.00266,
+      0.96732
+    ],
+    "LeftLeg": [
+      0.1192,
+      -0.00272,
+      0.5547
+    ],
+    "LeftFoot": [
+      0.13901,
+      0.00521,
+      0.10883
+    ],
+    "LeftToeBase": [
+      0.14781,
+      -0.12054,
+      0.06413
+    ]
+  },
+  "right_clavicle_vert_count": 44,
+  "right_clavicle_sample": [
+    [
+      759,
+      -0.0464,
+      -0.0082,
+      1.4945,
+      {
+        "Neck": 0.471,
+        "RightArm": 0.058,
+        "Spine2": 0.471
+      }
+    ],
+    [
+      760,
+      -0.0464,
+      -0.0014,
+      1.4966,
+      {
+        "Neck": 0.463,
+        "RightArm": 0.075,
+        "Spine2": 0.463
+      }
+    ],
+    [
+      773,
+      -0.043,
+      -0.0187,
+      1.4881,
+      {
+        "Neck": 0.294,
+        "RightArm": 0.037,
+        "Spine2": 0.37,
+        "RightShoulder": 0.299
+      }
+    ],
+    [
+      774,
+      -0.0444,
+      -0.0142,
+      1.4913,
+      {
+        "Neck": 0.321,
+        "RightArm": 0.035,
+        "Spine2": 0.323,
+        "RightShoulder": 0.321
+      }
+    ],
+    [
+      778,
+      -0.0367,
+      -0.0269,
+      1.4983,
+      {
+        "Neck": 0.411,
+        "RightArm": 0.034,
+        "Spine2": 0.555
+      }
+    ],
+    [
+      779,
+      -0.0402,
+      -0.023,
+      1.4841,
+      {
+        "Neck": 0.254,
+        "RightArm": 0.046,
+        "Spine2": 0.419,
+        "RightShoulder": 0.28
+      }
+    ]
+  ],
+  "world_bad_lr_025_count": 0,
+  "world_bad_lr_025_gt_0001_count": 0,
+  "midline_005_025_upleg_feather_count": 40,
+  "midline_005_025_upleg_feather_max_w": 0.07119,
+  "midline_005_025_upleg_feather_sample": [
+    {
+      "obj": "Elena_BaseBody",
+      "v": 4204,
+      "bone": "mixamorig:LeftUpLeg",
+      "w": 0.0245,
+      "x": -0.00842,
+      "z": 1.0326
+    },
+    {
+      "obj": "Elena_BaseBody",
+      "v": 4213,
+      "bone": "mixamorig:LeftUpLeg",
+      "w": 0.0146,
+      "x": -0.01411,
+      "z": 1.01303
+    },
+    {
+      "obj": "Elena_BaseBody",
+      "v": 4221,
+      "bone": "mixamorig:LeftUpLeg",
+      "w": 0.0224,
+      "x": -0.00876,
+      "z": 0.99035
+    },
+    {
+      "obj": "Elena_BaseBody",
+      "v": 4230,
+      "bone": "mixamorig:LeftUpLeg",
+      "w": 0.0281,
+      "x": -0.00543,
+      "z": 0.96458
+    },
+    {
+      "obj": "Elena_BaseBody",
+      "v": 4257,
+      "bone": "mixamorig:LeftUpLeg",
+      "w": 0.0304,
+      "x": -0.00901,
+      "z": 0.90682
+    },
+    {
+      "obj": "Elena_BaseBody",
+      "v": 4265,
+      "bone": "mixamorig:LeftUpLeg",
+      "w": 0.0296,
+      "x": -0.00962,
+      "z": 0.89824
+    },
+    {
+      "obj": "Elena_BaseBody",
+      "v": 4266,
+      "bone": "mixamorig:LeftUpLeg",
+      "w": 0.0646,
+      "x": -0.00575,
+      "z": 0.9034
+    },
+    {
+      "obj": "Elena_BaseBody",
+      "v": 4358,
+      "bone": "mixamorig:LeftUpLeg",
+      "w": 0.0141,
+      "x": -0.02175,
+      "z": 0.99432
+    },
+    {
+      "obj": "Elena_BaseBody",
+      "v": 4359,
+      "bone": "mixamorig:LeftUpLeg",
+      "w": 0.0263,
+      "x": -0.02238,
+      "z": 0.97008
+    },
+    {
+      "obj": "Elena_BaseBody",
+      "v": 4360,
+      "bone": "mixamorig:LeftUpLeg",
+      "w": 0.0412,
+      "x": -0.02132,
+      "z": 0.95095
+    }
+  ],
+  "shoulder_top_z_008_016_m": 1.48158,
+  "cinf_base_body_note": "Wave 2 harness C-inf ceiling <= jacket shoulder_top_z + 12 mm",
+  "verdict": "PASS",
+  "visual_notes": [
+    "13/13 unique full-res 768x768 Cycles PNGs verified individually via view_file (left.png SHA256 == side.png).",
+    "Clean athletic Caucasian female quad base body, slate-blue eyes (blue_eye.png packed 1024^2 + dark-alpha cornea), bare lower forearms and 10 sculpted fingertips/nails.",
+    "15/15 phalanges dead-center inside Left and Right hands; pose_test_fist_right.png silky smooth with zero dorsal metacarpal ridge.",
+    "Minor note for Part 01 (Head/Hair): right ear upper helix tip (viewer left in closeup_head.png) has a slightly pointed vertex rim \u2014 soften subtly or tuck hair cleanly during Part 01 likeness polish.",
+    "Minor note for Wave 2: blueprint.json auto-sampled iris_slate_blue/trim_industrial_yellow/canister_yellow_band/shell_crimson_red/shell_brass_rim/boot_charcoal_slate missed target hues \u2014 builders MUST visually match refs/*.jpg (not those raw hexes)."
+  ]
+}

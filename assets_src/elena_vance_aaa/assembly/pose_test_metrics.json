@@ -1,0 +1,819 @@
+{
+  "world_bad_lr": [],
+  "world_bad_lr_count": 0,
+  "fingers_driven_L": "15/15",
+  "fingers_driven_R": "15/15",
+  "rigid_monitored_count": 31,
+  "poses": {
+    "T-Pose": {
+      "passed": true,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": -0.0,
+      "boot_r_z_min_m": -0.0,
+      "ponytail_canister_overlaps": 0,
+      "ponytail_collar_overlaps": 0,
+      "ponytail_canister_min_mm": 54.85,
+      "belt_waist_overlaps": 0,
+      "holster_kneepad_overlaps": 0,
+      "ankle_cuff_boot_collar_overlaps": 0,
+      "forearm_sleeve_cuff_overlaps": 0,
+      "forearm_glove_overlaps": 0,
+      "hips_z_m": 1.0132,
+      "crotch_min_z_m": 0.7662,
+      "crotch_dz_vs_rest_m": 0.0,
+      "worst_rigid_drift_mm": 0.00111,
+      "worst_rigid_drift_obj": "Elena_RightHolster_Body",
+      "rigid_drift_mm": {
+        "Elena_Eyes": 0.00012,
+        "Elena_HairTie": 0.00012,
+        "Elena_Teeth": 0.00012,
+        "Elena_Tongue": 0.00012,
+        "Elena_Canister_L": 0.00012,
+        "Elena_Canister_R": 0.00012,
+        "Elena_ValveBody_L": 0.00012,
+        "Elena_ValveBody_R": 0.00012,
+        "Elena_ValveHandwheel_L": 0.00012,
+        "Elena_ValveHandwheel_R": 0.00012,
+        "Elena_ValveBottomKnob_L": 1e-05,
+        "Elena_ValveBottomKnob_R": 3e-05,
+        "Elena_Harness_SternumBuckle": 0.00012,
+        "Elena_Canister_BridgeBuckle_Upper": 0.00012,
+        "Elena_Canister_BridgeBuckle_Lower": 0.00012,
+        "Elena_DutyBelt_Buckle": 0.00012,
+        "Elena_DutyBelt_RearGrommets": 0.00012,
+        "Elena_Belt_ShotgunShells_BrassHeads": 0.00012,
+        "Elena_Belt_ShotgunShells_CrimsonHulls": 0.00012,
+        "Elena_Belt_LeftMagPouch_1_Body": 0.00012,
+        "Elena_Belt_LeftMagPouch_2_Body": 0.00012,
+        "Elena_Belt_LeftMagPouch_3_Body": 0.00012,
+        "Elena_Belt_LeftDeconCanister_Body": 0.00012,
+        "Elena_Belt_RearLumbarPouch_Snap": 0.00012,
+        "Elena_RightHolster_BeltCuff": 0.00012,
+        "Elena_RightHolster_Body": 0.00111,
+        "Elena_RightHolster_BackPanel": 0.00102,
+        "Elena_RightHolster_BailLoop": 0.00108,
+        "Elena_RightHolster_HangerBuckle": 0.00101,
+        "Elena_RightHolster_ThighUpper_Buckle": 0.00091,
+        "Elena_RightHolster_ThighLower_Buckle": 0.0009
+      },
+      "worst_p99_edge_stretch": 1.11,
+      "worst_p99_stretch_obj": "Elena_CBRN_Pants",
+      "worst_raw_p99_edge_stretch": 1.11,
+      "worst_raw_p99_obj": "Elena_CBRN_Pants",
+      "worst_p95_edge_stretch": 1.007,
+      "edge_stretch": {
+        "Elena_CBRN_Jacket": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Elena_CBRN_Pants": {
+          "max_ratio": 1.323,
+          "p99_ratio": 1.11,
+          "p99_ge3mm_ratio": 1.096,
+          "p95_ratio": 1.007,
+          "min_ratio": 0.702
+        },
+        "Elena_ForearmSkin_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Elena_ForearmSkin_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Elena_Hand_Skin_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Elena_Hand_Skin_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Elena_Glove_Shell_L": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Elena_Glove_Shell_R": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Elena_RightHolster_HangerStrap": {
+          "max_ratio": 1.007,
+          "p99_ratio": 1.004,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.001,
+          "min_ratio": 0.994
+        },
+        "Elena_Head": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 1.0
+        },
+        "Elena_HairCards": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 1.0
+        }
+      },
+      "wrist_gap_mm": {
+        "forearm_to_hand_L_mm": 18.64,
+        "forearm_to_hand_R_mm": 18.64,
+        "hand_to_wrist_L_mm": 15.11,
+        "hand_to_wrist_R_mm": 15.11,
+        "cuff_to_forearm_L_mm": 12.76,
+        "cuff_to_forearm_R_mm": 12.76
+      },
+      "finger_curl_mm": {}
+    },
+    "Combat Idle": {
+      "passed": true,
+      "boot_z_min_m": 0.0,
+      "boot_l_z_min_m": 0.00597,
+      "boot_r_z_min_m": 0.0,
+      "ponytail_canister_overlaps": 0,
+      "ponytail_collar_overlaps": 0,
+      "ponytail_canister_min_mm": 45.39,
+      "belt_waist_overlaps": 0,
+      "holster_kneepad_overlaps": 0,
+      "ankle_cuff_boot_collar_overlaps": 0,
+      "forearm_sleeve_cuff_overlaps": 0,
+      "forearm_glove_overlaps": 0,
+      "hips_z_m": 1.0364,
+      "crotch_min_z_m": 0.7833,
+      "crotch_dz_vs_rest_m": -0.0061,
+      "worst_rigid_drift_mm": 0.00091,
+      "worst_rigid_drift_obj": "Elena_RightHolster_Body",
+      "rigid_drift_mm": {
+        "Elena_Eyes": 0.00024,
+        "Elena_HairTie": 0.00024,
+        "Elena_Teeth": 0.00024,
+        "Elena_Tongue": 0.00024,
+        "Elena_Canister_L": 0.00024,
+        "Elena_Canister_R": 0.00025,
+        "Elena_ValveBody_L": 0.00024,
+        "Elena_ValveBody_R": 0.00024,
+        "Elena_ValveHandwheel_L": 0.00013,
+        "Elena_ValveHandwheel_R": 0.00013,
+        "Elena_ValveBottomKnob_L": 0.00024,
+        "Elena_ValveBottomKnob_R": 0.00024,
+        "Elena_Harness_SternumBuckle": 0.00024,
+        "Elena_Canister_BridgeBuckle_Upper": 0.00024,
+        "Elena_Canister_BridgeBuckle_Lower": 0.00025,
+        "Elena_DutyBelt_Buckle": 0.00013,
+        "Elena_DutyBelt_RearGrommets": 0.00012,
+        "Elena_Belt_ShotgunShells_BrassHeads": 0.00013,
+        "Elena_Belt_ShotgunShells_CrimsonHulls": 0.00013,
+        "Elena_Belt_LeftMagPouch_1_Body": 0.00012,
+        "Elena_Belt_LeftMagPouch_2_Body": 0.00013,
+        "Elena_Belt_LeftMagPouch_3_Body": 0.00013,
+        "Elena_Belt_LeftDeconCanister_Body": 0.00013,
+        "Elena_Belt_RearLumbarPouch_Snap": 0.00012,
+        "Elena_RightHolster_BeltCuff": 0.00012,
+        "Elena_RightHolster_Body": 0.00091,
+        "Elena_RightHolster_BackPanel": 0.00085,
+        "Elena_RightHolster_BailLoop": 0.00089,
+        "Elena_RightHolster_HangerBuckle": 0.0008,
+        "Elena_RightHolster_ThighUpper_Buckle": 0.00075,
+        "Elena_RightHolster_ThighLower_Buckle": 0.00073
+      },
+      "worst_p99_edge_stretch": 1.833,
+      "worst_p99_stretch_obj": "Elena_CBRN_Jacket",
+      "worst_raw_p99_edge_stretch": 2.404,
+      "worst_raw_p99_obj": "Elena_Glove_Shell_R",
+      "worst_p95_edge_stretch": 1.631,
+      "edge_stretch": {
+        "Elena_CBRN_Jacket": {
+          "max_ratio": 2.452,
+          "p99_ratio": 1.833,
+          "p99_ge3mm_ratio": 1.869,
+          "p95_ratio": 1.204,
+          "min_ratio": 0.324
+        },
+        "Elena_CBRN_Pants": {
+          "max_ratio": 2.83,
+          "p99_ratio": 1.438,
+          "p99_ge3mm_ratio": 1.385,
+          "p95_ratio": 1.137,
+          "min_ratio": 0.561
+        },
+        "Elena_ForearmSkin_L": {
+          "max_ratio": 1.244,
+          "p99_ratio": 1.019,
+          "p99_ge3mm_ratio": 1.019,
+          "p95_ratio": 1.0,
+          "min_ratio": 0.717
+        },
+        "Elena_ForearmSkin_R": {
+          "max_ratio": 1.243,
+          "p99_ratio": 1.02,
+          "p99_ge3mm_ratio": 1.02,
+          "p95_ratio": 1.0,
+          "min_ratio": 0.701
+        },
+        "Elena_Hand_Skin_L": {
+          "max_ratio": 2.165,
+          "p99_ratio": 1.481,
+          "p99_ge3mm_ratio": 1.477,
+          "p95_ratio": 1.219,
+          "min_ratio": 0.111
+        },
+        "Elena_Hand_Skin_R": {
+          "max_ratio": 4.069,
+          "p99_ratio": 2.222,
+          "p99_ge3mm_ratio": 1.699,
+          "p95_ratio": 1.482,
+          "min_ratio": 0.07
+        },
+        "Elena_Glove_Shell_L": {
+          "max_ratio": 2.795,
+          "p99_ratio": 1.625,
+          "p99_ge3mm_ratio": 1.47,
+          "p95_ratio": 1.319,
+          "min_ratio": 0.185
+        },
+        "Elena_Glove_Shell_R": {
+          "max_ratio": 7.295,
+          "p99_ratio": 2.404,
+          "p99_ge3mm_ratio": 1.782,
+          "p95_ratio": 1.631,
+          "min_ratio": 0.234
+        },
+        "Elena_RightHolster_HangerStrap": {
+          "max_ratio": 1.002,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 0.888
+        },
+        "Elena_Head": {
+          "max_ratio": 1.316,
+          "p99_ratio": 1.038,
+          "p99_ge3mm_ratio": 1.059,
+          "p95_ratio": 1.001,
+          "min_ratio": 0.847
+        },
+        "Elena_HairCards": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 1.0
+        }
+      },
+      "wrist_gap_mm": {
+        "forearm_to_hand_L_mm": 18.64,
+        "forearm_to_hand_R_mm": 18.64,
+        "hand_to_wrist_L_mm": 15.11,
+        "hand_to_wrist_R_mm": 15.11,
+        "cuff_to_forearm_L_mm": 12.76,
+        "cuff_to_forearm_R_mm": 12.76
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 52.43,
+        "Left_Index": 35.12,
+        "Left_Middle": 53.19,
+        "Left_Ring": 60.79,
+        "Left_Pinky": 46.79,
+        "Right_Thumb": 93.9,
+        "Right_Index": 65.86,
+        "Right_Middle": 117.82,
+        "Right_Ring": 108.63,
+        "Right_Pinky": 69.71
+      }
+    },
+    "Deep Crouch": {
+      "passed": true,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": -0.0,
+      "boot_r_z_min_m": 0.00019,
+      "ponytail_canister_overlaps": 0,
+      "ponytail_collar_overlaps": 0,
+      "ponytail_canister_min_mm": 48.93,
+      "belt_waist_overlaps": 0,
+      "holster_kneepad_overlaps": 0,
+      "ankle_cuff_boot_collar_overlaps": 0,
+      "forearm_sleeve_cuff_overlaps": 0,
+      "forearm_glove_overlaps": 0,
+      "hips_z_m": 0.9597,
+      "crotch_min_z_m": 0.7023,
+      "crotch_dz_vs_rest_m": -0.0105,
+      "worst_rigid_drift_mm": 0.00052,
+      "worst_rigid_drift_obj": "Elena_RightHolster_HangerBuckle",
+      "rigid_drift_mm": {
+        "Elena_Eyes": 0.00024,
+        "Elena_HairTie": 0.00036,
+        "Elena_Teeth": 0.00036,
+        "Elena_Tongue": 0.00036,
+        "Elena_Canister_L": 0.00024,
+        "Elena_Canister_R": 0.00024,
+        "Elena_ValveBody_L": 0.00024,
+        "Elena_ValveBody_R": 0.00024,
+        "Elena_ValveHandwheel_L": 0.00024,
+        "Elena_ValveHandwheel_R": 0.00024,
+        "Elena_ValveBottomKnob_L": 0.00013,
+        "Elena_ValveBottomKnob_R": 0.00013,
+        "Elena_Harness_SternumBuckle": 0.00012,
+        "Elena_Canister_BridgeBuckle_Upper": 0.00024,
+        "Elena_Canister_BridgeBuckle_Lower": 0.00024,
+        "Elena_DutyBelt_Buckle": 0.00018,
+        "Elena_DutyBelt_RearGrommets": 0.00018,
+        "Elena_Belt_ShotgunShells_BrassHeads": 0.00012,
+        "Elena_Belt_ShotgunShells_CrimsonHulls": 0.00012,
+        "Elena_Belt_LeftMagPouch_1_Body": 0.00018,
+        "Elena_Belt_LeftMagPouch_2_Body": 0.00018,
+        "Elena_Belt_LeftMagPouch_3_Body": 0.00018,
+        "Elena_Belt_LeftDeconCanister_Body": 0.00013,
+        "Elena_Belt_RearLumbarPouch_Snap": 0.00012,
+        "Elena_RightHolster_BeltCuff": 0.00012,
+        "Elena_RightHolster_Body": 0.0004,
+        "Elena_RightHolster_BackPanel": 0.0005,
+        "Elena_RightHolster_BailLoop": 0.00045,
+        "Elena_RightHolster_HangerBuckle": 0.00052,
+        "Elena_RightHolster_ThighUpper_Buckle": 0.0005,
+        "Elena_RightHolster_ThighLower_Buckle": 0.00046
+      },
+      "worst_p99_edge_stretch": 1.887,
+      "worst_p99_stretch_obj": "Elena_CBRN_Jacket",
+      "worst_raw_p99_edge_stretch": 2.404,
+      "worst_raw_p99_obj": "Elena_Glove_Shell_R",
+      "worst_p95_edge_stretch": 1.694,
+      "edge_stretch": {
+        "Elena_CBRN_Jacket": {
+          "max_ratio": 2.539,
+          "p99_ratio": 1.887,
+          "p99_ge3mm_ratio": 1.934,
+          "p95_ratio": 1.198,
+          "min_ratio": 0.129
+        },
+        "Elena_CBRN_Pants": {
+          "max_ratio": 4.357,
+          "p99_ratio": 1.623,
+          "p99_ge3mm_ratio": 1.574,
+          "p95_ratio": 1.203,
+          "min_ratio": 0.114
+        },
+        "Elena_ForearmSkin_L": {
+          "max_ratio": 1.289,
+          "p99_ratio": 1.032,
+          "p99_ge3mm_ratio": 1.032,
+          "p95_ratio": 1.0,
+          "min_ratio": 0.547
+        },
+        "Elena_ForearmSkin_R": {
+          "max_ratio": 1.278,
+          "p99_ratio": 1.032,
+          "p99_ge3mm_ratio": 1.032,
+          "p95_ratio": 1.0,
+          "min_ratio": 0.574
+        },
+        "Elena_Hand_Skin_L": {
+          "max_ratio": 3.327,
+          "p99_ratio": 1.904,
+          "p99_ge3mm_ratio": 1.727,
+          "p95_ratio": 1.44,
+          "min_ratio": 0.041
+        },
+        "Elena_Hand_Skin_R": {
+          "max_ratio": 4.069,
+          "p99_ratio": 2.222,
+          "p99_ge3mm_ratio": 1.786,
+          "p95_ratio": 1.509,
+          "min_ratio": 0.07
+        },
+        "Elena_Glove_Shell_L": {
+          "max_ratio": 4.321,
+          "p99_ratio": 2.042,
+          "p99_ge3mm_ratio": 1.807,
+          "p95_ratio": 1.589,
+          "min_ratio": 0.152
+        },
+        "Elena_Glove_Shell_R": {
+          "max_ratio": 7.295,
+          "p99_ratio": 2.404,
+          "p99_ge3mm_ratio": 1.879,
+          "p95_ratio": 1.694,
+          "min_ratio": 0.234
+        },
+        "Elena_RightHolster_HangerStrap": {
+          "max_ratio": 1.014,
+          "p99_ratio": 1.007,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 0.825
+        },
+        "Elena_Head": {
+          "max_ratio": 1.135,
+          "p99_ratio": 1.024,
+          "p99_ge3mm_ratio": 1.054,
+          "p95_ratio": 1.0,
+          "min_ratio": 0.951
+        },
+        "Elena_HairCards": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 1.0
+        }
+      },
+      "wrist_gap_mm": {
+        "forearm_to_hand_L_mm": 18.64,
+        "forearm_to_hand_R_mm": 18.64,
+        "hand_to_wrist_L_mm": 15.11,
+        "hand_to_wrist_R_mm": 15.11,
+        "cuff_to_forearm_L_mm": 12.76,
+        "cuff_to_forearm_R_mm": 12.76
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 75.19,
+        "Left_Index": 83.11,
+        "Left_Middle": 103.55,
+        "Left_Ring": 98.34,
+        "Left_Pinky": 65.32,
+        "Right_Thumb": 93.9,
+        "Right_Index": 65.86,
+        "Right_Middle": 117.82,
+        "Right_Ring": 108.63,
+        "Right_Pinky": 69.71
+      },
+      "stance_check": {
+        "left_hip_x_m": 0.0942,
+        "left_knee_x_m": 0.1845,
+        "left_foot_xy_m": [
+          0.2179,
+          -0.1307
+        ],
+        "left_toe_xy_m": [
+          0.2527,
+          -0.2519
+        ],
+        "right_hip_x_m": -0.0921,
+        "right_knee_x_m": -0.2313,
+        "right_foot_xy_m": [
+          -0.2646,
+          0.1609
+        ],
+        "right_toe_xy_m": [
+          -0.3237,
+          0.0496
+        ],
+        "spread_x_m": 0.4825,
+        "stagger_y_m": 0.2917,
+        "boot_outsole_heel_toe_z": {
+          "L": {
+            "toe_min_z_m": -0.0,
+            "heel_min_z_m": -0.0
+          },
+          "R": {
+            "toe_min_z_m": 0.00019,
+            "heel_min_z_m": 0.00019
+          }
+        },
+        "head_world_fwd": [
+          0.0,
+          -0.9997,
+          -0.0262
+        ],
+        "knees_not_crossed": true
+      }
+    },
+    "Stride": {
+      "passed": true,
+      "boot_z_min_m": 0.0,
+      "boot_l_z_min_m": 0.0,
+      "boot_r_z_min_m": 0.05804,
+      "ponytail_canister_overlaps": 0,
+      "ponytail_collar_overlaps": 0,
+      "ponytail_canister_min_mm": 43.5,
+      "belt_waist_overlaps": 0,
+      "holster_kneepad_overlaps": 0,
+      "ankle_cuff_boot_collar_overlaps": 0,
+      "forearm_sleeve_cuff_overlaps": 0,
+      "forearm_glove_overlaps": 0,
+      "hips_z_m": 0.9919,
+      "crotch_min_z_m": 0.7454,
+      "crotch_dz_vs_rest_m": 0.0005,
+      "worst_rigid_drift_mm": 0.00124,
+      "worst_rigid_drift_obj": "Elena_RightHolster_Body",
+      "rigid_drift_mm": {
+        "Elena_Eyes": 0.00036,
+        "Elena_HairTie": 0.00036,
+        "Elena_Teeth": 0.00036,
+        "Elena_Tongue": 0.00036,
+        "Elena_Canister_L": 0.00013,
+        "Elena_Canister_R": 0.00013,
+        "Elena_ValveBody_L": 0.00012,
+        "Elena_ValveBody_R": 0.00012,
+        "Elena_ValveHandwheel_L": 0.00012,
+        "Elena_ValveHandwheel_R": 0.00012,
+        "Elena_ValveBottomKnob_L": 0.00012,
+        "Elena_ValveBottomKnob_R": 0.00012,
+        "Elena_Harness_SternumBuckle": 0.00013,
+        "Elena_Canister_BridgeBuckle_Upper": 0.00013,
+        "Elena_Canister_BridgeBuckle_Lower": 0.00013,
+        "Elena_DutyBelt_Buckle": 0.00024,
+        "Elena_DutyBelt_RearGrommets": 0.00024,
+        "Elena_Belt_ShotgunShells_BrassHeads": 0.00024,
+        "Elena_Belt_ShotgunShells_CrimsonHulls": 0.00024,
+        "Elena_Belt_LeftMagPouch_1_Body": 0.00024,
+        "Elena_Belt_LeftMagPouch_2_Body": 0.00012,
+        "Elena_Belt_LeftMagPouch_3_Body": 0.00012,
+        "Elena_Belt_LeftDeconCanister_Body": 0.00024,
+        "Elena_Belt_RearLumbarPouch_Snap": 0.00024,
+        "Elena_RightHolster_BeltCuff": 0.00024,
+        "Elena_RightHolster_Body": 0.00124,
+        "Elena_RightHolster_BackPanel": 0.00117,
+        "Elena_RightHolster_BailLoop": 0.00122,
+        "Elena_RightHolster_HangerBuckle": 0.00116,
+        "Elena_RightHolster_ThighUpper_Buckle": 0.001,
+        "Elena_RightHolster_ThighLower_Buckle": 0.00102
+      },
+      "worst_p99_edge_stretch": 2.086,
+      "worst_p99_stretch_obj": "Elena_CBRN_Jacket",
+      "worst_raw_p99_edge_stretch": 2.404,
+      "worst_raw_p99_obj": "Elena_Glove_Shell_R",
+      "worst_p95_edge_stretch": 1.62,
+      "edge_stretch": {
+        "Elena_CBRN_Jacket": {
+          "max_ratio": 3.824,
+          "p99_ratio": 2.086,
+          "p99_ge3mm_ratio": 2.139,
+          "p95_ratio": 1.258,
+          "min_ratio": 0.032
+        },
+        "Elena_CBRN_Pants": {
+          "max_ratio": 4.08,
+          "p99_ratio": 1.801,
+          "p99_ge3mm_ratio": 1.673,
+          "p95_ratio": 1.216,
+          "min_ratio": 0.417
+        },
+        "Elena_ForearmSkin_L": {
+          "max_ratio": 1.205,
+          "p99_ratio": 1.018,
+          "p99_ge3mm_ratio": 1.018,
+          "p95_ratio": 1.0,
+          "min_ratio": 0.669
+        },
+        "Elena_ForearmSkin_R": {
+          "max_ratio": 1.221,
+          "p99_ratio": 1.029,
+          "p99_ge3mm_ratio": 1.029,
+          "p95_ratio": 1.0,
+          "min_ratio": 0.634
+        },
+        "Elena_Hand_Skin_L": {
+          "max_ratio": 2.165,
+          "p99_ratio": 1.451,
+          "p99_ge3mm_ratio": 1.403,
+          "p95_ratio": 1.212,
+          "min_ratio": 0.11
+        },
+        "Elena_Hand_Skin_R": {
+          "max_ratio": 4.069,
+          "p99_ratio": 2.222,
+          "p99_ge3mm_ratio": 1.701,
+          "p95_ratio": 1.48,
+          "min_ratio": 0.07
+        },
+        "Elena_Glove_Shell_L": {
+          "max_ratio": 2.795,
+          "p99_ratio": 1.575,
+          "p99_ge3mm_ratio": 1.44,
+          "p95_ratio": 1.304,
+          "min_ratio": 0.185
+        },
+        "Elena_Glove_Shell_R": {
+          "max_ratio": 7.295,
+          "p99_ratio": 2.404,
+          "p99_ge3mm_ratio": 1.758,
+          "p95_ratio": 1.62,
+          "min_ratio": 0.234
+        },
+        "Elena_RightHolster_HangerStrap": {
+          "max_ratio": 1.071,
+          "p99_ratio": 1.067,
+          "p99_ge3mm_ratio": 1.068,
+          "p95_ratio": 1.051,
+          "min_ratio": 0.893
+        },
+        "Elena_Head": {
+          "max_ratio": 1.375,
+          "p99_ratio": 1.044,
+          "p99_ge3mm_ratio": 1.069,
+          "p95_ratio": 1.001,
+          "min_ratio": 0.774
+        },
+        "Elena_HairCards": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 1.0
+        }
+      },
+      "wrist_gap_mm": {
+        "forearm_to_hand_L_mm": 18.64,
+        "forearm_to_hand_R_mm": 18.64,
+        "hand_to_wrist_L_mm": 15.11,
+        "hand_to_wrist_R_mm": 15.11,
+        "cuff_to_forearm_L_mm": 12.76,
+        "cuff_to_forearm_R_mm": 12.76
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 52.44,
+        "Left_Index": 35.12,
+        "Left_Middle": 53.19,
+        "Left_Ring": 60.79,
+        "Left_Pinky": 46.79,
+        "Right_Thumb": 93.9,
+        "Right_Index": 65.86,
+        "Right_Middle": 117.82,
+        "Right_Ring": 108.63,
+        "Right_Pinky": 69.71
+      }
+    },
+    "Rifle ADS": {
+      "passed": true,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": -0.0,
+      "boot_r_z_min_m": 0.01505,
+      "ponytail_canister_overlaps": 0,
+      "ponytail_collar_overlaps": 0,
+      "ponytail_canister_min_mm": 52.06,
+      "belt_waist_overlaps": 0,
+      "holster_kneepad_overlaps": 0,
+      "ankle_cuff_boot_collar_overlaps": 0,
+      "forearm_sleeve_cuff_overlaps": 0,
+      "forearm_glove_overlaps": 0,
+      "hips_z_m": 1.013,
+      "crotch_min_z_m": 0.7595,
+      "crotch_dz_vs_rest_m": -0.0065,
+      "worst_rigid_drift_mm": 0.00091,
+      "worst_rigid_drift_obj": "Elena_RightHolster_Body",
+      "rigid_drift_mm": {
+        "Elena_Eyes": 0.00036,
+        "Elena_HairTie": 0.00036,
+        "Elena_Teeth": 0.00036,
+        "Elena_Tongue": 0.00026,
+        "Elena_Canister_L": 0.00024,
+        "Elena_Canister_R": 0.00014,
+        "Elena_ValveBody_L": 0.00013,
+        "Elena_ValveBody_R": 0.00013,
+        "Elena_ValveHandwheel_L": 0.00013,
+        "Elena_ValveHandwheel_R": 0.00013,
+        "Elena_ValveBottomKnob_L": 0.00013,
+        "Elena_ValveBottomKnob_R": 0.00013,
+        "Elena_Harness_SternumBuckle": 0.00014,
+        "Elena_Canister_BridgeBuckle_Upper": 0.00024,
+        "Elena_Canister_BridgeBuckle_Lower": 0.00013,
+        "Elena_DutyBelt_Buckle": 0.00013,
+        "Elena_DutyBelt_RearGrommets": 0.00013,
+        "Elena_Belt_ShotgunShells_BrassHeads": 0.00014,
+        "Elena_Belt_ShotgunShells_CrimsonHulls": 0.00014,
+        "Elena_Belt_LeftMagPouch_1_Body": 0.00012,
+        "Elena_Belt_LeftMagPouch_2_Body": 0.00012,
+        "Elena_Belt_LeftMagPouch_3_Body": 0.00012,
+        "Elena_Belt_LeftDeconCanister_Body": 0.00012,
+        "Elena_Belt_RearLumbarPouch_Snap": 0.00013,
+        "Elena_RightHolster_BeltCuff": 0.00014,
+        "Elena_RightHolster_Body": 0.00091,
+        "Elena_RightHolster_BackPanel": 0.00083,
+        "Elena_RightHolster_BailLoop": 0.00087,
+        "Elena_RightHolster_HangerBuckle": 0.00078,
+        "Elena_RightHolster_ThighUpper_Buckle": 0.00071,
+        "Elena_RightHolster_ThighLower_Buckle": 0.00072
+      },
+      "worst_p99_edge_stretch": 2.023,
+      "worst_p99_stretch_obj": "Elena_Glove_Shell_L",
+      "worst_raw_p99_edge_stretch": 2.404,
+      "worst_raw_p99_obj": "Elena_Glove_Shell_R",
+      "worst_p95_edge_stretch": 1.658,
+      "edge_stretch": {
+        "Elena_CBRN_Jacket": {
+          "max_ratio": 2.555,
+          "p99_ratio": 1.775,
+          "p99_ge3mm_ratio": 1.79,
+          "p95_ratio": 1.219,
+          "min_ratio": 0.092
+        },
+        "Elena_CBRN_Pants": {
+          "max_ratio": 3.371,
+          "p99_ratio": 1.569,
+          "p99_ge3mm_ratio": 1.488,
+          "p95_ratio": 1.162,
+          "min_ratio": 0.538
+        },
+        "Elena_ForearmSkin_L": {
+          "max_ratio": 1.331,
+          "p99_ratio": 1.038,
+          "p99_ge3mm_ratio": 1.038,
+          "p95_ratio": 1.0,
+          "min_ratio": 0.516
+        },
+        "Elena_ForearmSkin_R": {
+          "max_ratio": 1.248,
+          "p99_ratio": 1.036,
+          "p99_ge3mm_ratio": 1.036,
+          "p95_ratio": 1.0,
+          "min_ratio": 0.711
+        },
+        "Elena_Hand_Skin_L": {
+          "max_ratio": 3.327,
+          "p99_ratio": 1.958,
+          "p99_ge3mm_ratio": 1.894,
+          "p95_ratio": 1.489,
+          "min_ratio": 0.041
+        },
+        "Elena_Hand_Skin_R": {
+          "max_ratio": 4.069,
+          "p99_ratio": 2.222,
+          "p99_ge3mm_ratio": 1.747,
+          "p95_ratio": 1.488,
+          "min_ratio": 0.07
+        },
+        "Elena_Glove_Shell_L": {
+          "max_ratio": 4.321,
+          "p99_ratio": 2.174,
+          "p99_ge3mm_ratio": 2.023,
+          "p95_ratio": 1.658,
+          "min_ratio": 0.152
+        },
+        "Elena_Glove_Shell_R": {
+          "max_ratio": 7.295,
+          "p99_ratio": 2.404,
+          "p99_ge3mm_ratio": 1.817,
+          "p95_ratio": 1.642,
+          "min_ratio": 0.234
+        },
+        "Elena_RightHolster_HangerStrap": {
+          "max_ratio": 1.002,
+          "p99_ratio": 1.001,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 0.855
+        },
+        "Elena_Head": {
+          "max_ratio": 1.382,
+          "p99_ratio": 1.054,
+          "p99_ge3mm_ratio": 1.081,
+          "p95_ratio": 1.001,
+          "min_ratio": 0.846
+        },
+        "Elena_HairCards": {
+          "max_ratio": 1.0,
+          "p99_ratio": 1.0,
+          "p99_ge3mm_ratio": 1.0,
+          "p95_ratio": 1.0,
+          "min_ratio": 1.0
+        }
+      },
+      "wrist_gap_mm": {
+        "forearm_to_hand_L_mm": 18.64,
+        "forearm_to_hand_R_mm": 18.64,
+        "hand_to_wrist_L_mm": 15.11,
+        "hand_to_wrist_R_mm": 15.11,
+        "cuff_to_forearm_L_mm": 12.76,
+        "cuff_to_forearm_R_mm": 12.76
+      },
+      "finger_curl_mm": {
+        "Left_Thumb": 75.19,
+        "Left_Index": 83.11,
+        "Left_Middle": 103.55,
+        "Left_Ring": 98.34,
+        "Left_Pinky": 65.32,
+        "Right_Thumb": 93.9,
+        "Right_Index": 65.86,
+        "Right_Middle": 117.82,
+        "Right_Ring": 108.63,
+        "Right_Pinky": 69.71
+      }
+    }
+  },
+  "all_passed": true
+}

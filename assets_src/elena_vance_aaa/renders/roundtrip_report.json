@@ -1,0 +1,252 @@
+{
+  "glb_path": "/home/antigravity/daniyung07/false-positive/public/assets/models/elena_vance_aaa.glb",
+  "glb_bytes": 16732260,
+  "mesh_count": 53,
+  "armature_found": true,
+  "armature_name": "ELENA_RIG",
+  "bone_count": 53,
+  "ctrl_bone_count": 0,
+  "has_head_top_end": true,
+  "material_count": 50,
+  "image_count": 113,
+  "bounds_min_m": [
+    -0.791,
+    -0.19932,
+    0.0
+  ],
+  "bounds_max_m": [
+    0.791,
+    0.20575,
+    1.74318
+  ],
+  "bad_nodes": [],
+  "bad_meshes": [],
+  "color0_primitives_gltf": 7,
+  "matches_elena_breacher_53": true,
+  "extensions_required": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_texture_transform"
+  ],
+  "extensions_used": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_materials_clearcoat",
+    "KHR_materials_ior",
+    "KHR_materials_specular",
+    "KHR_texture_transform"
+  ],
+  "low_roughness_mats": [],
+  "low_coat_roughness_mats": [],
+  "nonzero_sheen_mats": [],
+  "cornea_zero_milky_haze": true,
+  "cornea_materials": [
+    {
+      "name": "Mat_Elena_EyeCornea",
+      "base_color": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "alpha": 0.03,
+      "roughness": 0.045,
+      "coat_weight": 1.0,
+      "coat_roughness": 0.045,
+      "transmission_weight": 0.0,
+      "sheen_weight": 0.0,
+      "blend_method": "BLEND",
+      "surface_render_method": "BLENDED"
+    }
+  ],
+  "hair_brow_lash_materials": [
+    {
+      "name": "Mat_Elena_Eyebrows",
+      "base_color": "linked",
+      "alpha": "linked",
+      "roughness": 0.54,
+      "surface_render_method": "BLENDED"
+    },
+    {
+      "name": "Mat_Elena_Eyelashes",
+      "base_color": "linked",
+      "alpha": "linked",
+      "roughness": 0.5,
+      "surface_render_method": "BLENDED"
+    },
+    {
+      "name": "Mat_Elena_HairCap",
+      "base_color": "linked",
+      "alpha": 1.0,
+      "roughness": "linked",
+      "surface_render_method": "DITHERED"
+    },
+    {
+      "name": "Mat_Elena_HairCards",
+      "base_color": "linked",
+      "alpha": "linked",
+      "roughness": "linked",
+      "surface_render_method": "BLENDED"
+    },
+    {
+      "name": "Mat_Elena_HairTie",
+      "base_color": [
+        0.008,
+        0.008,
+        0.0091,
+        1.0
+      ],
+      "alpha": 1.0,
+      "roughness": 0.82,
+      "surface_render_method": "DITHERED"
+    }
+  ],
+  "color_attributes_audit": {
+    "total_color_attr_slots": 7,
+    "color0_mesh_count": 7,
+    "entries": [
+      {
+        "mesh": "Merged_mat_elena_bootleather",
+        "name": "Color",
+        "domain": "CORNER",
+        "data_type": "BYTE_COLOR",
+        "count": 45408,
+        "sample_rgb_min": [
+          0.6654,
+          0.6654,
+          0.6867
+        ],
+        "sample_rgb_max": [
+          0.9301,
+          0.9301,
+          0.9301
+        ]
+      },
+      {
+        "mesh": "Merged_mat_elena_bootsolerubber",
+        "name": "Color",
+        "domain": "CORNER",
+        "data_type": "BYTE_COLOR",
+        "count": 12432,
+        "sample_rgb_min": [
+          0.6105,
+          0.6172,
+          0.624
+        ],
+        "sample_rgb_max": [
+          0.9301,
+          0.9301,
+          0.9301
+        ]
+      },
+      {
+        "mesh": "Merged_mat_elena_cbrn_jacket",
+        "name": "Color",
+        "domain": "CORNER",
+        "data_type": "BYTE_COLOR",
+        "count": 122484,
+        "sample_rgb_min": [
+          0.3763,
+          0.3864,
+          0.3916
+        ],
+        "sample_rgb_max": [
+          0.8388,
+          0.8469,
+          0.855
+        ]
+      },
+      {
+        "mesh": "Merged_mat_elena_cbrn_pants",
+        "name": "Color",
+        "domain": "CORNER",
+        "data_type": "BYTE_COLOR",
+        "count": 85716,
+        "sample_rgb_min": [
+          0.3763,
+          0.3916,
+          0.3968
+        ],
+        "sample_rgb_max": [
+          0.9301,
+          0.9301,
+          0.9301
+        ]
+      },
+      {
+        "mesh": "Merged_mat_elena_cbrn_trimdark",
+        "name": "Color",
+        "domain": "CORNER",
+        "data_type": "BYTE_COLOR",
+        "count": 6348,
+        "sample_rgb_min": [
+          0.5089,
+          0.521,
+          0.5271
+        ],
+        "sample_rgb_max": [
+          0.9301,
+          0.9301,
+          0.9301
+        ]
+      },
+      {
+        "mesh": "Merged_mat_elena_cbrn_yellowtrim",
+        "name": "Color",
+        "domain": "CORNER",
+        "data_type": "BYTE_COLOR",
+        "count": 17376,
+        "sample_rgb_min": [
+          0.7379,
+          0.7379,
+          0.7084
+        ],
+        "sample_rgb_max": [
+          0.9301,
+          0.9301,
+          0.9301
+        ]
+      },
+      {
+        "mesh": "Merged_mat_elena_kneepadshell",
+        "name": "Color",
+        "domain": "CORNER",
+        "data_type": "BYTE_COLOR",
+        "count": 48576,
+        "sample_rgb_min": [
+          0.5333,
+          0.5457,
+          0.5711
+        ],
+        "sample_rgb_max": [
+          0.9131,
+          0.9131,
+          0.9131
+        ]
+      }
+    ]
+  },
+  "pil_diff_vs_render_01_front": {
+    "ref_image": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/renders/render_01_front.png",
+    "cmp_image": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/renders/render_12_glb_roundtrip_front.png",
+    "size": [
+      1024,
+      1024
+    ],
+    "mean_abs_diff_255": 0.7283,
+    "mean_abs_diff_norm": 0.002856,
+    "mean_abs_diff_rgb": [
+      0.75,
+      0.7399,
+      0.695
+    ],
+    "fg_mean_abs_diff_255": 1.8726,
+    "rmse_255": 3.3792,
+    "rmse_rgb": [
+      3.6013,
+      3.3944,
+      3.1419
+    ],
+    "max_abs_diff_255": 158
+  }
+}

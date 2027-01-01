@@ -1,0 +1,235 @@
+{
+  "part": "03_fingerless_gloves",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/03_fingerless_gloves/fingerless_gloves.blend",
+  "image_count": 15,
+  "unpacked_images": [],
+  "failed": [],
+  "all_passed": true,
+  "images": [
+    {
+      "name": "elena_glove_cordura_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 45.21,
+      "mean_G": 46.16,
+      "mean_B": 43.76,
+      "min": 0.1451,
+      "max": 0.2157
+    },
+    {
+      "name": "elena_glove_cordura_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.85,
+      "mean_G": 127.15,
+      "mean_B": 241.46,
+      "min": 0.102,
+      "max": 1.0
+    },
+    {
+      "name": "elena_glove_cordura_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 135.81,
+      "mean_G": 135.81,
+      "mean_B": 135.81,
+      "min": 0.4824,
+      "max": 0.5569
+    },
+    {
+      "name": "elena_glove_knuckle_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 56.82,
+      "mean_G": 57.84,
+      "mean_B": 54.77,
+      "min": 0.1647,
+      "max": 0.2784
+    },
+    {
+      "name": "elena_glove_knuckle_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 246.1,
+      "min": 0.0941,
+      "max": 1.0
+    },
+    {
+      "name": "elena_glove_knuckle_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 122.63,
+      "mean_G": 122.63,
+      "mean_B": 122.63,
+      "min": 0.4588,
+      "max": 0.5333
+    },
+    {
+      "name": "elena_glove_leather_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 51.0,
+      "mean_G": 51.98,
+      "mean_B": 49.21,
+      "min": 0.0588,
+      "max": 0.2745
+    },
+    {
+      "name": "elena_glove_leather_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 248.26,
+      "min": 0.051,
+      "max": 1.0
+    },
+    {
+      "name": "elena_glove_leather_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 126.72,
+      "mean_G": 126.72,
+      "mean_B": 126.72,
+      "min": 0.4706,
+      "max": 0.5765
+    },
+    {
+      "name": "elena_glove_palm_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 41.31,
+      "mean_G": 42.27,
+      "mean_B": 40.34,
+      "min": 0.0588,
+      "max": 0.2
+    },
+    {
+      "name": "elena_glove_palm_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.51,
+      "mean_B": 248.08,
+      "min": 0.0627,
+      "max": 1.0
+    },
+    {
+      "name": "elena_glove_palm_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 133.61,
+      "mean_G": 133.61,
+      "mean_B": 133.61,
+      "min": 0.498,
+      "max": 0.5804
+    },
+    {
+      "name": "elena_hand_skin_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 185.01,
+      "mean_G": 139.63,
+      "mean_B": 113.46,
+      "min": 0.4039,
+      "max": 0.7686
+    },
+    {
+      "name": "elena_hand_skin_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 251.75,
+      "min": 0.2588,
+      "max": 1.0
+    },
+    {
+      "name": "elena_hand_skin_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 122.43,
+      "mean_G": 122.43,
+      "mean_B": 122.43,
+      "min": 0.4431,
+      "max": 0.5216
+    }
+  ]
+}

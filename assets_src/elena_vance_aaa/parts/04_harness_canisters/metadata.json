@@ -1,0 +1,899 @@
+{
+  "part": "04_harness_canisters",
+  "collection": "PART_HARNESS_CANISTERS",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/04_harness_canisters/harness_canisters.blend",
+  "blender_version": "5.3.1",
+  "coordinate_frame": {
+    "forward": "-Y",
+    "back": "+Y",
+    "left": "+X",
+    "right": "-X",
+    "up": "+Z"
+  },
+  "dimensions_m": {
+    "canister_center_x": 0.049,
+    "canister_center_y": 0.15,
+    "canister_radius": 0.0425,
+    "canister_z_bot_pole": 1.232,
+    "canister_z_top_pole": 1.473,
+    "canister_yellow_band_z": [
+      1.2745,
+      1.2935
+    ],
+    "canister_retention_strap_z": [
+      1.319,
+      1.4
+    ],
+    "valve_axis_z": 1.201,
+    "sternum_strap_z": 1.38,
+    "side_strap_z": [
+      1.232,
+      1.284
+    ],
+    "dorsal_plate_z": [
+      1.202,
+      1.448
+    ],
+    "waist_belt_included": false
+  },
+  "totals": {
+    "objects": 46,
+    "verts": 21830,
+    "polys": 23092,
+    "quads": 19988,
+    "tris": 3104,
+    "ngons": 0,
+    "non_manifold_edges": 0,
+    "zero_area_faces": 0,
+    "loose_verts": 0,
+    "bad_data_names": [],
+    "scale_bad": []
+  },
+  "bounds_m": {
+    "min_z": 1.1711,
+    "max_z": 1.50423,
+    "canister_max_z_m": 1.477,
+    "clearance_above_part05_belt_mm": 81.1
+  },
+  "ponytail_clearance": {
+    "ponytail_min_z_m": 1.50983,
+    "ponytail_max_y_m": 0.12303,
+    "canister_vertical_clearance_mm": 32.83,
+    "dorsal_canister_min_3d_euclid_dist_mm": 50.642,
+    "closest_part": "Elena_Canister_R",
+    "closest_pt_m": [
+      -0.03183,
+      0.13591,
+      1.46674
+    ],
+    "all_p04_min_3d_euclid_dist_mm": 50.642,
+    "all_p04_closest_part": "Elena_Canister_R",
+    "all_p04_closest_pt_m": [
+      -0.03183,
+      0.13591,
+      1.46674
+    ]
+  },
+  "shoulder_strap_check": {
+    "shoulder_polar_meta": {
+      "piv_y": 0.0,
+      "piv_z": 1.24,
+      "theta_start": 1.07,
+      "theta_end": 2.27,
+      "max_z_m": 1.4945,
+      "min_z_m": 1.38348,
+      "thetas": [
+        1.07,
+        1.09927,
+        1.12854,
+        1.1578,
+        1.18707,
+        1.21634,
+        1.24561,
+        1.27488,
+        1.30415,
+        1.33341,
+        1.36268,
+        1.39195,
+        1.42122,
+        1.45049,
+        1.47976,
+        1.50902,
+        1.53829,
+        1.56756,
+        1.59683,
+        1.6261,
+        1.65537,
+        1.68463,
+        1.7139,
+        1.74317,
+        1.77244,
+        1.80171,
+        1.83098,
+        1.86024,
+        1.88951,
+        1.91878,
+        1.94805,
+        1.97732,
+        2.00659,
+        2.03585,
+        2.06512,
+        2.09439,
+        2.12366,
+        2.15293,
+        2.1822,
+        2.21146,
+        2.24073,
+        2.27
+      ],
+      "radii": [
+        0.21593,
+        0.21868,
+        0.22186,
+        0.22542,
+        0.22929,
+        0.23336,
+        0.23748,
+        0.24148,
+        0.24522,
+        0.24854,
+        0.25131,
+        0.25344,
+        0.25487,
+        0.2556,
+        0.25556,
+        0.25498,
+        0.25373,
+        0.25191,
+        0.24959,
+        0.24682,
+        0.24366,
+        0.24016,
+        0.2364,
+        0.23244,
+        0.22835,
+        0.22422,
+        0.22013,
+        0.21614,
+        0.21232,
+        0.20872,
+        0.20539,
+        0.20236,
+        0.19964,
+        0.19723,
+        0.19514,
+        0.19334,
+        0.19182,
+        0.19055,
+        0.18951,
+        0.18867,
+        0.188,
+        0.18747
+      ]
+    },
+    "shoulder_strap_max_z_m": 1.50423,
+    "ceiling_z_m": 1.50547,
+    "sternum_anchor_left_m": [
+      0.11601,
+      -0.11571,
+      1.38439
+    ],
+    "sternum_anchor_nrm_left": [
+      0.12393,
+      -0.62625,
+      0.76971
+    ],
+    "sternum_pad_half_thick_m": 0.00361,
+    "lower_end_left_m": [
+      0.11628,
+      0.02314,
+      1.23393
+    ],
+    "rear_start_left_m": [
+      0.099,
+      0.10367,
+      1.42941
+    ]
+  },
+  "weight_audit": {
+    "world_bad_lr": [],
+    "world_bad_lr_count": 0,
+    "forbidden_bone_hits": 0,
+    "forbidden_samples": [],
+    "over_4_weights_count": 0,
+    "bad_sum_count": 0
+  },
+  "materials_audit": {
+    "Mat_Elena_BaseSkin_Preview": {
+      "metallic": 0.0,
+      "roughness": "LINKED",
+      "coat_roughness": 0.42,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_Buckle_AcetalBlack": {
+      "metallic": 0.04,
+      "roughness": "LINKED",
+      "coat_roughness": 0.44,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_CBRN_Jacket": {
+      "metallic": 0.0,
+      "roughness": "LINKED",
+      "coat_roughness": 0.48,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_CBRN_TrimDark": {
+      "metallic": 0.0,
+      "roughness": "LINKED",
+      "coat_roughness": 0.48,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_CBRN_YellowTrim": {
+      "metallic": 0.0,
+      "roughness": "LINKED",
+      "coat_roughness": 0.48,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_CBRN_ZipMetal": {
+      "metallic": 0.86,
+      "roughness": "LINKED",
+      "coat_roughness": 0.45,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_Canister_Steel": {
+      "metallic": 0.86,
+      "roughness": "LINKED",
+      "coat_roughness": 0.28,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_Canister_YellowBand": {
+      "metallic": 0.06,
+      "roughness": "LINKED",
+      "coat_roughness": 0.42,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_HairCap": {
+      "metallic": 0.0,
+      "roughness": "LINKED",
+      "coat_roughness": 0.46,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_HairCards": {
+      "metallic": 0.0,
+      "roughness": "LINKED",
+      "coat_roughness": 0.42,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_HairTie": {
+      "metallic": 0.0,
+      "roughness": 0.8199999928474426,
+      "coat_roughness": 0.5,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_Harness_OliveCordura": {
+      "metallic": 0.0,
+      "roughness": "LINKED",
+      "coat_roughness": 0.55,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_Harness_OliveTrim": {
+      "metallic": 0.0,
+      "roughness": "LINKED",
+      "coat_roughness": 0.55,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_HeadSkin": {
+      "metallic": 0.0,
+      "roughness": "LINKED",
+      "coat_roughness": 0.42,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_Hose_RubberBlack": {
+      "metallic": 0.02,
+      "roughness": "LINKED",
+      "coat_roughness": 0.58,
+      "sheen_weight": 0.0
+    },
+    "Mat_Elena_Valve_DarkSteel": {
+      "metallic": 0.82,
+      "roughness": "LINKED",
+      "coat_roughness": 0.3,
+      "sheen_weight": 0.0
+    }
+  },
+  "material_issues": [],
+  "unpacked_images": [],
+  "exact_bvh_overlaps": {
+    "vs_00_base_body": {
+      "ref": "00_base_body",
+      "overlap_pair_count": 0,
+      "pairs": []
+    },
+    "vs_01_head_face_ponytail": {
+      "ref": "01_head_face_ponytail",
+      "overlap_pair_count": 0,
+      "pairs": []
+    },
+    "vs_02_cbrn_suit_jacket_pants": {
+      "ref": "02_cbrn_suit_jacket_pants",
+      "overlap_pair_count": 0,
+      "pairs": []
+    }
+  },
+  "clearances_bvh": {
+    "vs_00_base_body": {
+      "ref": "00_base_body",
+      "total_pen_verts": 0,
+      "total_pen_5x5": 0,
+      "min_vert_clr_mm": 6.708,
+      "min_5x5_clr_mm": 6.72,
+      "flagged_objects": {}
+    },
+    "vs_02_cbrn_jacket_shell": {
+      "ref": "02_cbrn_jacket_shell",
+      "total_pen_verts": 7,
+      "total_pen_5x5": 146,
+      "min_vert_clr_mm": -4.237,
+      "min_5x5_clr_mm": -18.529,
+      "flagged_objects": {
+        "Elena_Harness_ShoulderPad_L": {
+          "pen_verts": 4,
+          "min_vert_clr_mm": -4.237,
+          "pen_5x5": 51,
+          "min_5x5_clr_mm": -3.667
+        },
+        "Elena_Harness_ShoulderPad_R": {
+          "pen_verts": 3,
+          "min_vert_clr_mm": -4.237,
+          "pen_5x5": 46,
+          "min_5x5_clr_mm": -3.667
+        },
+        "Elena_Harness_ShoulderMOLLE_L": {
+          "pen_verts": 0,
+          "min_vert_clr_mm": 9.099,
+          "pen_5x5": 20,
+          "min_5x5_clr_mm": -18.529
+        },
+        "Elena_Harness_ShoulderMOLLE_R": {
+          "pen_verts": 0,
+          "min_vert_clr_mm": 9.099,
+          "pen_5x5": 29,
+          "min_5x5_clr_mm": -18.196
+        },
+        "Elena_Harness_SternumStrap": {
+          "pen_verts": 0,
+          "min_vert_clr_mm": 0.339,
+          "pen_5x5": 0,
+          "min_5x5_clr_mm": 0.542
+        },
+        "Elena_Harness_SternumBuckle": {
+          "pen_verts": 0,
+          "min_vert_clr_mm": 0.076,
+          "pen_5x5": 0,
+          "min_5x5_clr_mm": 0.102
+        },
+        "Elena_Harness_SideBuckleUpper_L": {
+          "pen_verts": 0,
+          "min_vert_clr_mm": 0.512,
+          "pen_5x5": 0,
+          "min_5x5_clr_mm": 0.444
+        },
+        "Elena_Harness_SideBuckleUpper_R": {
+          "pen_verts": 0,
+          "min_vert_clr_mm": 0.512,
+          "pen_5x5": 0,
+          "min_5x5_clr_mm": 0.444
+        }
+      }
+    }
+  },
+  "mesh_stats": {
+    "Elena_Harness_ShoulderPad_L": {
+      "verts": 502,
+      "polys": 510,
+      "quads": 490,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveCordura"
+    },
+    "Elena_Harness_ShoulderPad_R": {
+      "verts": 502,
+      "polys": 510,
+      "quads": 490,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveCordura"
+    },
+    "Elena_Harness_ShoulderStrap_L": {
+      "verts": 502,
+      "polys": 510,
+      "quads": 490,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Harness_ShoulderStrap_R": {
+      "verts": 502,
+      "polys": 510,
+      "quads": 490,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Harness_ShoulderMOLLE_L": {
+      "verts": 592,
+      "polys": 640,
+      "quads": 512,
+      "tris": 128,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Harness_ShoulderMOLLE_R": {
+      "verts": 592,
+      "polys": 640,
+      "quads": 512,
+      "tris": 128,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Harness_ShoulderAnchorLoop_L": {
+      "verts": 144,
+      "polys": 156,
+      "quads": 108,
+      "tris": 48,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Buckle_AcetalBlack"
+    },
+    "Elena_Harness_ShoulderAnchorLoop_R": {
+      "verts": 144,
+      "polys": 156,
+      "quads": 108,
+      "tris": 48,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Buckle_AcetalBlack"
+    },
+    "Elena_Harness_SternumStrap": {
+      "verts": 332,
+      "polys": 340,
+      "quads": 320,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Harness_SternumBuckle": {
+      "verts": 256,
+      "polys": 268,
+      "quads": 204,
+      "tris": 64,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Buckle_AcetalBlack"
+    },
+    "Elena_Harness_SternumKeeper_L": {
+      "verts": 144,
+      "polys": 156,
+      "quads": 108,
+      "tris": 48,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Buckle_AcetalBlack"
+    },
+    "Elena_Harness_SternumKeeper_R": {
+      "verts": 144,
+      "polys": 156,
+      "quads": 108,
+      "tris": 48,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Buckle_AcetalBlack"
+    },
+    "Elena_Harness_SideStrapUpper_L": {
+      "verts": 362,
+      "polys": 370,
+      "quads": 350,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Harness_SideStrapUpper_R": {
+      "verts": 362,
+      "polys": 370,
+      "quads": 350,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Harness_SideBuckleUpper_L": {
+      "verts": 144,
+      "polys": 156,
+      "quads": 108,
+      "tris": 48,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Buckle_AcetalBlack"
+    },
+    "Elena_Harness_SideBuckleUpper_R": {
+      "verts": 144,
+      "polys": 156,
+      "quads": 108,
+      "tris": 48,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Buckle_AcetalBlack"
+    },
+    "Elena_Harness_SideStrapLower_L": {
+      "verts": 362,
+      "polys": 370,
+      "quads": 350,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Harness_SideStrapLower_R": {
+      "verts": 362,
+      "polys": 370,
+      "quads": 350,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Harness_SideBuckleLower_L": {
+      "verts": 144,
+      "polys": 156,
+      "quads": 108,
+      "tris": 48,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Buckle_AcetalBlack"
+    },
+    "Elena_Harness_SideBuckleLower_R": {
+      "verts": 144,
+      "polys": 156,
+      "quads": 108,
+      "tris": 48,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Buckle_AcetalBlack"
+    },
+    "Elena_Harness_DorsalPlate": {
+      "verts": 798,
+      "polys": 796,
+      "quads": 796,
+      "tris": 0,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveCordura"
+    },
+    "Elena_Harness_DorsalBorder": {
+      "verts": 772,
+      "polys": 780,
+      "quads": 760,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Harness_DorsalSideMolle": {
+      "verts": 336,
+      "polys": 384,
+      "quads": 256,
+      "tris": 128,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Harness_CradleUpper": {
+      "verts": 148,
+      "polys": 146,
+      "quads": 146,
+      "tris": 0,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Harness_CradleLower": {
+      "verts": 148,
+      "polys": 146,
+      "quads": 146,
+      "tris": 0,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Harness_CradleSpine": {
+      "verts": 56,
+      "polys": 56,
+      "quads": 48,
+      "tris": 8,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Canister_L": {
+      "verts": 3650,
+      "polys": 3712,
+      "quads": 3584,
+      "tris": 128,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Canister_Steel"
+    },
+    "Elena_Canister_TopBossSeam_L": {
+      "verts": 678,
+      "polys": 832,
+      "quads": 512,
+      "tris": 320,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Canister_Steel"
+    },
+    "Elena_Canister_YellowBand_L": {
+      "verts": 386,
+      "polys": 448,
+      "quads": 320,
+      "tris": 128,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Canister_YellowBand"
+    },
+    "Elena_Canister_R": {
+      "verts": 3650,
+      "polys": 3712,
+      "quads": 3584,
+      "tris": 128,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Canister_Steel"
+    },
+    "Elena_Canister_TopBossSeam_R": {
+      "verts": 678,
+      "polys": 832,
+      "quads": 512,
+      "tris": 320,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Canister_Steel"
+    },
+    "Elena_Canister_YellowBand_R": {
+      "verts": 386,
+      "polys": 448,
+      "quads": 320,
+      "tris": 128,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Canister_YellowBand"
+    },
+    "Elena_Canister_StrapUpper_L": {
+      "verts": 232,
+      "polys": 240,
+      "quads": 220,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Canister_StrapUpper_R": {
+      "verts": 232,
+      "polys": 240,
+      "quads": 220,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Canister_BridgeBuckle_Upper": {
+      "verts": 200,
+      "polys": 212,
+      "quads": 156,
+      "tris": 56,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Buckle_AcetalBlack"
+    },
+    "Elena_Canister_StrapLower_L": {
+      "verts": 232,
+      "polys": 240,
+      "quads": 220,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Canister_StrapLower_R": {
+      "verts": 232,
+      "polys": 240,
+      "quads": 220,
+      "tris": 20,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Harness_OliveTrim"
+    },
+    "Elena_Canister_BridgeBuckle_Lower": {
+      "verts": 200,
+      "polys": 212,
+      "quads": 156,
+      "tris": 56,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Buckle_AcetalBlack"
+    },
+    "Elena_ValveBody_L": {
+      "verts": 508,
+      "polys": 584,
+      "quads": 408,
+      "tris": 176,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Valve_DarkSteel"
+    },
+    "Elena_ValveBottomKnob_L": {
+      "verts": 162,
+      "polys": 200,
+      "quads": 120,
+      "tris": 80,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Valve_DarkSteel"
+    },
+    "Elena_ValveHandwheel_L": {
+      "verts": 146,
+      "polys": 180,
+      "quads": 108,
+      "tris": 72,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Valve_DarkSteel"
+    },
+    "Elena_SupplyHose_L": {
+      "verts": 402,
+      "polys": 416,
+      "quads": 384,
+      "tris": 32,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Hose_RubberBlack"
+    },
+    "Elena_ValveBody_R": {
+      "verts": 508,
+      "polys": 584,
+      "quads": 408,
+      "tris": 176,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Valve_DarkSteel"
+    },
+    "Elena_ValveBottomKnob_R": {
+      "verts": 162,
+      "polys": 200,
+      "quads": 120,
+      "tris": 80,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Valve_DarkSteel"
+    },
+    "Elena_ValveHandwheel_R": {
+      "verts": 146,
+      "polys": 180,
+      "quads": 108,
+      "tris": 72,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Valve_DarkSteel"
+    },
+    "Elena_SupplyHose_R": {
+      "verts": 402,
+      "polys": 416,
+      "quads": 384,
+      "tris": 32,
+      "ngons": 0,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "mat": "Mat_Elena_Hose_RubberBlack"
+    }
+  },
+  "self_qa_all_passed": false
+}

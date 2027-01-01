@@ -1,0 +1,33 @@
+{
+  "size_bytes": 16732260,
+  "size_mb": 15.957,
+  "dist_sha256": "f79f579ddcb2b0a06b9e2a9e3a0cf2b0a2804a6e3430dfca4ece20b2eef0608a",
+  "pub_sha256": "f79f579ddcb2b0a06b9e2a9e3a0cf2b0a2804a6e3430dfca4ece20b2eef0608a",
+  "dist_eq_pub": true,
+  "magic_ok": true,
+  "extensionsUsed": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_materials_clearcoat",
+    "KHR_materials_ior",
+    "KHR_materials_specular",
+    "KHR_texture_transform"
+  ],
+  "meshes": 53,
+  "primitives": 54,
+  "materials": 50,
+  "textures": 113,
+  "color0_primitives": 7,
+  "skins": 1,
+  "joint_count": 53,
+  "joint_order_exact": true,
+  "has_headtop_end": true,
+  "missing_joints": [],
+  "extra_joints": [],
+  "ctrl_joints": [],
+  "bad_nodes": [],
+  "bad_meshes": [],
+  "sheen_mats": [],
+  "low_rough": [],
+  "verdict": "PASS"
+}

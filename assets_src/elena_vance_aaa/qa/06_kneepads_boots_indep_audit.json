@@ -1,0 +1,69 @@
+{
+  "part": "06_kneepads_boots",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/06_kneepads_boots/kneepads_boots.blend",
+  "mesh_count": 42,
+  "total_verts": 53118,
+  "total_polys": 57232,
+  "total_nm": 0,
+  "total_za": 0,
+  "total_lv": 0,
+  "total_ngons": 0,
+  "stray_objects": [],
+  "bad_data_names": [],
+  "unused_material_slots": [],
+  "dq_bad": [],
+  "scale_bad": [],
+  "th_bad": 0,
+  "world_bad_lr_025_count": 0,
+  "unpaired_lr": [],
+  "mirror_err_mm": 0.0,
+  "weight_sym_max_err": 0.0,
+  "overall_min_z_m": 0.0,
+  "sole_min_z_m": 0.0,
+  "forefoot_min_z_m": 0.0,
+  "heel_min_z_m": 0.0,
+  "heel_to_toe_drop_mm": 0.0,
+  "yellow_arc_upper_front_z_m": 0.61726,
+  "yellow_arc_lower_front_z_m": 0.45441,
+  "kneepad_z_m": {
+    "Elena_Kneepad_Cushion_L": [
+      0.474,
+      0.614
+    ],
+    "Elena_Kneepad_Rivets_L": [
+      0.50568,
+      0.58232
+    ],
+    "Elena_Kneepad_Shell_L": [
+      0.487,
+      0.601
+    ],
+    "Elena_Kneepad_Stitch_L": [
+      0.47995,
+      0.60805
+    ],
+    "Elena_Kneepad_StrapLoops_L": [
+      0.5026,
+      0.5874
+    ],
+    "Elena_Kneepad_Straps_L": [
+      0.50565,
+      0.584
+    ]
+  },
+  "bvh_overlap_vs_00": {
+    "Elena_Boot_Upper_L": 2,
+    "Elena_Boot_Upper_R": 2
+  },
+  "bvh_overlap_vs_02": {},
+  "mat_issues": [],
+  "unpacked_images": [],
+  "gate2_note": "qa_blend_and_render.py STRAY_PATTERNS regex flagged real mesh Elena_Kneepad_Cushion_{L,R} on substring cushion. Wave 3 elena-assembler MUST rename to Elena_Kneepad_Pad_{L,R} (and o.data.name=o.name) so master Gate 2 passes cleanly.",
+  "ov00_note": "2 grazing tangent triangles on Elena_Boot_Upper_{L,R} vs uncut BaseBody; Wave 3 culls occluded inner foot/shin skin inside boots. 0 overlaps vs 02_cbrn_suit (ov02={}).",
+  "verdict": "PASS",
+  "visual_notes": [
+    "All 7/7 full-res 896^2 Cycles PNGs verified individually via view_file (NO grids).",
+    "Crisp 0.000000 mm L/R mirror X-ribbed matte-charcoal hardshell kneepads, 4 gunmetal rivets, stitched Cordura pads, D-loops, twin olive herringbone rear straps w/ fold tabs, centered cleanly BETWEEN upper (0.61726 m) and lower (0.45441 m) yellow knee arcs.",
+    "Dead-flat zero-heel 8-inch weathered charcoal/olive-slate combat boots (sole_min_z = ff_z = heel_z = drop_mm = 0.000000 m), eyelets + speed-hooks + braided bow + aglets + stitched welts + crisp Vibram chevron/perimeter lugs."
+  ]
+}

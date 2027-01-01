@@ -1,0 +1,272 @@
+{
+  "part": "06_kneepads_boots",
+  "resolution": [
+    2048,
+    2048
+  ],
+  "normal_convention": "OpenGL +Y",
+  "count_sets": 6,
+  "count_images": 18,
+  "elapsed_s": 58.21,
+  "all_valid": true,
+  "textures": [
+    {
+      "prefix": "boot_leather",
+      "resolution": [
+        2048,
+        2048
+      ],
+      "albedo": {
+        "file": "boot_leather_albedo.png",
+        "colorspace": "sRGB",
+        "mean_rgb": [
+          67.97,
+          71.87,
+          64.72
+        ],
+        "mean_hex": "#444841",
+        "size_bytes": 2469539
+      },
+      "normal": {
+        "file": "boot_leather_normal.png",
+        "colorspace": "Non-Color",
+        "convention": "OpenGL +Y",
+        "mean_rgb": [
+          127.51,
+          127.5,
+          241.86
+        ],
+        "std_rgb": [
+          38.07,
+          40.3,
+          10.24
+        ],
+        "size_bytes": 11751901
+      },
+      "roughness": {
+        "file": "boot_leather_roughness.png",
+        "colorspace": "Non-Color",
+        "min": 0.6863,
+        "max": 0.8471,
+        "mean": 0.7828,
+        "size_bytes": 1671090
+      },
+      "nan_or_inf": false
+    },
+    {
+      "prefix": "boot_cordura",
+      "resolution": [
+        2048,
+        2048
+      ],
+      "albedo": {
+        "file": "boot_cordura_albedo.png",
+        "colorspace": "sRGB",
+        "mean_rgb": [
+          52.17,
+          56.13,
+          50.55
+        ],
+        "mean_hex": "#343833",
+        "size_bytes": 997984
+      },
+      "normal": {
+        "file": "boot_cordura_normal.png",
+        "colorspace": "Non-Color",
+        "convention": "OpenGL +Y",
+        "mean_rgb": [
+          128.19,
+          128.4,
+          226.31
+        ],
+        "std_rgb": [
+          54.36,
+          54.13,
+          24.66
+        ],
+        "size_bytes": 12040435
+      },
+      "roughness": {
+        "file": "boot_cordura_roughness.png",
+        "colorspace": "Non-Color",
+        "min": 0.7373,
+        "max": 0.898,
+        "mean": 0.8274,
+        "size_bytes": 364508
+      },
+      "nan_or_inf": false
+    },
+    {
+      "prefix": "boot_sole_rubber",
+      "resolution": [
+        2048,
+        2048
+      ],
+      "albedo": {
+        "file": "boot_sole_rubber_albedo.png",
+        "colorspace": "sRGB",
+        "mean_rgb": [
+          42.06,
+          44.06,
+          40.73
+        ],
+        "mean_hex": "#2A2C29",
+        "size_bytes": 1064001
+      },
+      "normal": {
+        "file": "boot_sole_rubber_normal.png",
+        "colorspace": "Non-Color",
+        "convention": "OpenGL +Y",
+        "mean_rgb": [
+          127.5,
+          127.5,
+          233.69
+        ],
+        "std_rgb": [
+          48.92,
+          48.89,
+          14.02
+        ],
+        "size_bytes": 12137933
+      },
+      "roughness": {
+        "file": "boot_sole_rubber_roughness.png",
+        "colorspace": "Non-Color",
+        "min": 0.6902,
+        "max": 0.8784,
+        "mean": 0.765,
+        "size_bytes": 1695778
+      },
+      "nan_or_inf": false
+    },
+    {
+      "prefix": "boot_lace_webbing",
+      "resolution": [
+        2048,
+        2048
+      ],
+      "albedo": {
+        "file": "boot_lace_webbing_albedo.png",
+        "colorspace": "sRGB",
+        "mean_rgb": [
+          56.53,
+          60.22,
+          53.09
+        ],
+        "mean_hex": "#393C35",
+        "size_bytes": 1332507
+      },
+      "normal": {
+        "file": "boot_lace_webbing_normal.png",
+        "colorspace": "Non-Color",
+        "convention": "OpenGL +Y",
+        "mean_rgb": [
+          127.18,
+          127.82,
+          222.54
+        ],
+        "std_rgb": [
+          58.74,
+          58.74,
+          18.01
+        ],
+        "size_bytes": 2330041
+      },
+      "roughness": {
+        "file": "boot_lace_webbing_roughness.png",
+        "colorspace": "Non-Color",
+        "min": 0.7804,
+        "max": 0.8784,
+        "mean": 0.7951,
+        "size_bytes": 18250
+      },
+      "nan_or_inf": false
+    },
+    {
+      "prefix": "kneepad_shell",
+      "resolution": [
+        2048,
+        2048
+      ],
+      "albedo": {
+        "file": "kneepad_shell_albedo.png",
+        "colorspace": "sRGB",
+        "mean_rgb": [
+          47.24,
+          50.72,
+          49.2
+        ],
+        "mean_hex": "#2F3331",
+        "size_bytes": 3137552
+      },
+      "normal": {
+        "file": "kneepad_shell_normal.png",
+        "colorspace": "Non-Color",
+        "convention": "OpenGL +Y",
+        "mean_rgb": [
+          127.49,
+          127.51,
+          228.53
+        ],
+        "std_rgb": [
+          53.77,
+          53.79,
+          16.25
+        ],
+        "size_bytes": 12225603
+      },
+      "roughness": {
+        "file": "kneepad_shell_roughness.png",
+        "colorspace": "Non-Color",
+        "min": 0.5255,
+        "max": 0.6588,
+        "mean": 0.5954,
+        "size_bytes": 1909212
+      },
+      "nan_or_inf": false
+    },
+    {
+      "prefix": "strap_olive_webbing",
+      "resolution": [
+        2048,
+        2048
+      ],
+      "albedo": {
+        "file": "strap_olive_webbing_albedo.png",
+        "colorspace": "sRGB",
+        "mean_rgb": [
+          72.48,
+          78.43,
+          60.56
+        ],
+        "mean_hex": "#484E3D",
+        "size_bytes": 1760630
+      },
+      "normal": {
+        "file": "strap_olive_webbing_normal.png",
+        "colorspace": "Non-Color",
+        "convention": "OpenGL +Y",
+        "mean_rgb": [
+          127.5,
+          127.48,
+          235.56
+        ],
+        "std_rgb": [
+          51.31,
+          42.53,
+          11.74
+        ],
+        "size_bytes": 3745636
+      },
+      "roughness": {
+        "file": "strap_olive_webbing_roughness.png",
+        "colorspace": "Non-Color",
+        "min": 0.7608,
+        "max": 0.8941,
+        "mean": 0.8176,
+        "size_bytes": 614793
+      },
+      "nan_or_inf": false
+    }
+  ]
+}

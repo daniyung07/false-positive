@@ -1,0 +1,180 @@
+{
+  "part": "04_harness_canisters",
+  "textures": [
+    {
+      "name": "canister_steel",
+      "resolution": [
+        2048,
+        2048
+      ],
+      "albedo_mean_srgb": [
+        137.01,
+        141.94,
+        145.69
+      ],
+      "roughness_range": [
+        0.2784,
+        0.3725
+      ],
+      "roughness_mean": 0.3272,
+      "normal_stats": {
+        "mean_R": 127.5,
+        "mean_G": 127.5,
+        "mean_B": 254.982,
+        "std_R": 1.895,
+        "std_G": 4.104,
+        "std_B": 0.134
+      }
+    },
+    {
+      "name": "canister_yellow_band",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "albedo_mean_srgb": [
+        159.51,
+        127.3,
+        50.96
+      ],
+      "roughness_range": [
+        0.3686,
+        0.5765
+      ],
+      "roughness_mean": 0.5222,
+      "normal_stats": {
+        "mean_R": 127.499,
+        "mean_G": 127.5,
+        "mean_B": 254.848,
+        "std_R": 5.814,
+        "std_G": 3.9,
+        "std_B": 0.772
+      }
+    },
+    {
+      "name": "harness_olive_cordura",
+      "resolution": [
+        2048,
+        2048
+      ],
+      "albedo_mean_srgb": [
+        74.92,
+        80.87,
+        62.65
+      ],
+      "roughness_range": [
+        0.7608,
+        0.8745
+      ],
+      "roughness_mean": 0.8028,
+      "normal_stats": {
+        "mean_R": 127.714,
+        "mean_G": 127.287,
+        "mean_B": 244.927,
+        "std_R": 34.645,
+        "std_G": 34.645,
+        "std_B": 6.891
+      }
+    },
+    {
+      "name": "harness_olive_trim",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "albedo_mean_srgb": [
+        60.91,
+        66.17,
+        50.91
+      ],
+      "roughness_range": [
+        0.7333,
+        0.8745
+      ],
+      "roughness_mean": 0.8059,
+      "normal_stats": {
+        "mean_R": 127.5,
+        "mean_G": 127.5,
+        "mean_B": 246.761,
+        "std_R": 43.539,
+        "std_G": 10.131,
+        "std_B": 5.943
+      }
+    },
+    {
+      "name": "valve_dark_steel",
+      "resolution": [
+        1024,
+        1024
+      ],
+      "albedo_mean_srgb": [
+        48.47,
+        52.49,
+        55.01
+      ],
+      "roughness_range": [
+        0.3333,
+        0.4392
+      ],
+      "roughness_mean": 0.3864,
+      "normal_stats": {
+        "mean_R": 127.501,
+        "mean_G": 127.5,
+        "mean_B": 254.827,
+        "std_R": 0.652,
+        "std_G": 7.755,
+        "std_B": 0.431
+      }
+    },
+    {
+      "name": "buckle_acetal_black",
+      "resolution": [
+        512,
+        512
+      ],
+      "albedo_mean_srgb": [
+        31.46,
+        32.96,
+        32.47
+      ],
+      "roughness_range": [
+        0.3961,
+        0.5176
+      ],
+      "roughness_mean": 0.4565,
+      "normal_stats": {
+        "mean_R": 127.5,
+        "mean_G": 127.5,
+        "mean_B": 254.848,
+        "std_R": 5.709,
+        "std_G": 5.731,
+        "std_B": 0.366
+      }
+    },
+    {
+      "name": "hose_rubber_black",
+      "resolution": [
+        512,
+        512
+      ],
+      "albedo_mean_srgb": [
+        28.51,
+        30.0,
+        31.0
+      ],
+      "roughness_range": [
+        0.5882,
+        0.7255
+      ],
+      "roughness_mean": 0.6606,
+      "normal_stats": {
+        "mean_R": 127.499,
+        "mean_G": 127.5,
+        "mean_B": 254.159,
+        "std_R": 10.425,
+        "std_G": 10.419,
+        "std_B": 0.615
+      }
+    }
+  ]
+}

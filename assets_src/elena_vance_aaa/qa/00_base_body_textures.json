@@ -1,0 +1,23 @@
+{
+  "part": "00_base_body",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/00_base_body/base_body.blend",
+  "image_count": 1,
+  "unpacked_images": [],
+  "failed": [],
+  "images": [
+    {
+      "name": "blue_eye.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 151.5,
+      "mean_G": 151.3,
+      "mean_B": 147.6
+    }
+  ],
+  "all_passed": true
+}

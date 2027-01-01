@@ -1,0 +1,609 @@
+{
+  "part": "04_harness_canisters",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/04_harness_canisters/harness_canisters.blend",
+  "image_count": 46,
+  "unpacked_images": [],
+  "failed": [],
+  "all_passed": true,
+  "images": [
+    {
+      "name": "buckle_acetal_black_albedo.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 31.46,
+      "mean_G": 32.96,
+      "mean_B": 32.47
+    },
+    {
+      "name": "buckle_acetal_black_normal.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 254.85
+    },
+    {
+      "name": "buckle_acetal_black_roughness.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 116.4,
+      "mean_G": 116.4,
+      "mean_B": 116.4
+    },
+    {
+      "name": "canister_steel_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 137.01,
+      "mean_G": 141.94,
+      "mean_B": 145.69
+    },
+    {
+      "name": "canister_steel_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 254.98
+    },
+    {
+      "name": "canister_steel_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 83.43,
+      "mean_G": 83.43,
+      "mean_B": 83.43
+    },
+    {
+      "name": "canister_yellow_band_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 159.51,
+      "mean_G": 127.3,
+      "mean_B": 50.96
+    },
+    {
+      "name": "canister_yellow_band_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 254.85
+    },
+    {
+      "name": "canister_yellow_band_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 133.16,
+      "mean_G": 133.16,
+      "mean_B": 133.16
+    },
+    {
+      "name": "cbrn_jacket_twill_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 47.69,
+      "mean_G": 50.58,
+      "mean_B": 51.05
+    },
+    {
+      "name": "cbrn_jacket_twill_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 252.67
+    },
+    {
+      "name": "cbrn_jacket_twill_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 149.59,
+      "mean_G": 149.59,
+      "mean_B": 149.59
+    },
+    {
+      "name": "cbrn_pants_twill_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 50.22,
+      "mean_G": 52.62,
+      "mean_B": 52.62
+    },
+    {
+      "name": "cbrn_pants_twill_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 250.2
+    },
+    {
+      "name": "cbrn_pants_twill_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 178.78,
+      "mean_G": 178.78,
+      "mean_B": 178.78
+    },
+    {
+      "name": "cbrn_trim_dark_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 30.41,
+      "mean_G": 33.3,
+      "mean_B": 34.26
+    },
+    {
+      "name": "cbrn_trim_dark_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 249.76
+    },
+    {
+      "name": "cbrn_trim_dark_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 189.08,
+      "mean_G": 189.08,
+      "mean_B": 189.08
+    },
+    {
+      "name": "cbrn_yellow_trim_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 168.07,
+      "mean_G": 132.76,
+      "mean_B": 51.97
+    },
+    {
+      "name": "cbrn_yellow_trim_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 247.92
+    },
+    {
+      "name": "cbrn_yellow_trim_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 137.31,
+      "mean_G": 137.31,
+      "mean_B": 137.31
+    },
+    {
+      "name": "cbrn_zip_metal_albedo.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 76.6,
+      "mean_G": 80.74,
+      "mean_B": 84.88
+    },
+    {
+      "name": "cbrn_zip_metal_normal.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 254.78
+    },
+    {
+      "name": "cbrn_zip_metal_roughness.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 91.88,
+      "mean_G": 91.88,
+      "mean_B": 91.88
+    },
+    {
+      "name": "hair_cap_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 57.52,
+      "mean_G": 40.05,
+      "mean_B": 30.08
+    },
+    {
+      "name": "hair_cap_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 254.81
+    },
+    {
+      "name": "hair_cap_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 166.65,
+      "mean_G": 166.65,
+      "mean_B": 166.65
+    },
+    {
+      "name": "hair_strand_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 44.25,
+      "mean_G": 31.24,
+      "mean_B": 23.81
+    },
+    {
+      "name": "hair_strand_alpha.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 62.91,
+      "mean_G": 62.91,
+      "mean_B": 62.91
+    },
+    {
+      "name": "hair_strand_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.79,
+      "mean_G": 127.71,
+      "mean_B": 252.8
+    },
+    {
+      "name": "hair_strand_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 162.55,
+      "mean_G": 162.55,
+      "mean_B": 162.55
+    },
+    {
+      "name": "harness_olive_cordura_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 74.92,
+      "mean_G": 80.87,
+      "mean_B": 62.65
+    },
+    {
+      "name": "harness_olive_cordura_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.71,
+      "mean_G": 127.29,
+      "mean_B": 244.93
+    },
+    {
+      "name": "harness_olive_cordura_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 204.71,
+      "mean_G": 204.71,
+      "mean_B": 204.71
+    },
+    {
+      "name": "harness_olive_trim_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 60.91,
+      "mean_G": 66.17,
+      "mean_B": 50.91
+    },
+    {
+      "name": "harness_olive_trim_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 246.76
+    },
+    {
+      "name": "harness_olive_trim_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 205.51,
+      "mean_G": 205.51,
+      "mean_B": 205.51
+    },
+    {
+      "name": "head_albedo.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 148.81,
+      "mean_G": 114.02,
+      "mean_B": 96.87
+    },
+    {
+      "name": "head_normal.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.87,
+      "mean_G": 127.85,
+      "mean_B": 254.91
+    },
+    {
+      "name": "head_roughness.png",
+      "size": [
+        2048,
+        2048
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 144.88,
+      "mean_G": 144.88,
+      "mean_B": 144.88
+    },
+    {
+      "name": "hose_rubber_black_albedo.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 28.51,
+      "mean_G": 30.0,
+      "mean_B": 31.0
+    },
+    {
+      "name": "hose_rubber_black_normal.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 254.16
+    },
+    {
+      "name": "hose_rubber_black_roughness.png",
+      "size": [
+        512,
+        512
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 168.46,
+      "mean_G": 168.46,
+      "mean_B": 168.46
+    },
+    {
+      "name": "valve_dark_steel_albedo.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "sRGB",
+      "is_normal": false,
+      "mean_R": 48.47,
+      "mean_G": 52.49,
+      "mean_B": 55.01
+    },
+    {
+      "name": "valve_dark_steel_normal.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": true,
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 254.83
+    },
+    {
+      "name": "valve_dark_steel_roughness.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "packed": true,
+      "colorspace": "Non-Color",
+      "is_normal": false,
+      "mean_R": 98.54,
+      "mean_G": 98.54,
+      "mean_B": 98.54
+    }
+  ],
+  "note": "hair_strand_alpha.png correctly uses Non-Color (loaded via temp Part 01 ref check)."
+}

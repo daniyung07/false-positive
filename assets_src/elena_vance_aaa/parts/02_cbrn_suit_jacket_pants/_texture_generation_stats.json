@@ -1,0 +1,122 @@
+{
+  "part": "02_cbrn_suit_jacket_pants",
+  "cbrn_jacket_twill": {
+    "resolution": [
+      2048,
+      2048
+    ],
+    "world_tile_m": 0.4,
+    "albedo_mean_srgb": [
+      47.69,
+      50.58,
+      51.05
+    ],
+    "roughness_range": [
+      0.5407,
+      0.62
+    ],
+    "normal_stats": {
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 252.671,
+      "std_R": 17.215,
+      "std_G": 17.217,
+      "std_B": 1.768
+    }
+  },
+  "cbrn_pants_twill": {
+    "resolution": [
+      2048,
+      2048
+    ],
+    "world_tile_m": 0.42,
+    "albedo_mean_srgb": [
+      50.22,
+      52.62,
+      52.62
+    ],
+    "roughness_range": [
+      0.652,
+      0.72
+    ],
+    "normal_stats": {
+      "mean_R": 127.5,
+      "mean_G": 127.5,
+      "mean_B": 250.195,
+      "std_R": 24.442,
+      "std_G": 24.442,
+      "std_B": 3.227
+    }
+  },
+  "cbrn_yellow_trim": {
+    "resolution": [
+      1024,
+      1024
+    ],
+    "world_tile_m": 0.18,
+    "albedo_mean_srgb": [
+      168.07,
+      132.76,
+      51.97
+    ],
+    "roughness_range": [
+      0.4948,
+      0.599
+    ],
+    "normal_stats": {
+      "mean_R": 127.501,
+      "mean_G": 127.499,
+      "mean_B": 247.917,
+      "std_R": 27.532,
+      "std_G": 31.111,
+      "std_B": 5.171
+    }
+  },
+  "cbrn_trim_dark": {
+    "resolution": [
+      1024,
+      1024
+    ],
+    "world_tile_m": 0.24,
+    "albedo_mean_srgb": [
+      30.41,
+      33.3,
+      34.26
+    ],
+    "roughness_range": [
+      0.6895,
+      0.76
+    ],
+    "normal_stats": {
+      "mean_R": 127.499,
+      "mean_G": 127.499,
+      "mean_B": 249.762,
+      "std_R": 25.541,
+      "std_G": 25.544,
+      "std_B": 3.552
+    }
+  },
+  "cbrn_zip_metal": {
+    "resolution": [
+      512,
+      512
+    ],
+    "albedo_mean_srgb": [
+      76.6,
+      80.74,
+      84.88
+    ],
+    "roughness_range": [
+      0.34,
+      0.4001
+    ],
+    "normal_stats": {
+      "mean_R": 127.499,
+      "mean_G": 127.501,
+      "mean_B": 254.783,
+      "std_R": 8.496,
+      "std_G": 1.017,
+      "std_B": 0.493
+    }
+  }
+}

@@ -1,0 +1,276 @@
+{
+  "character": "Elena 'Sentry' Vance (#02)",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/elena_vance_master.blend",
+  "global_metrics": {
+    "min_z_m": 0.0,
+    "max_z_m": 1.74318,
+    "head_crown_z_m": 1.74,
+    "hair_cap_crown_z_m": 1.74318,
+    "total_visible_meshes": 222,
+    "total_verts": 199197,
+    "total_polys": 205930
+  },
+  "rig": {
+    "armature": "ELENA_RIG",
+    "deform_bones": 53,
+    "ctrl_bones": 14,
+    "has_headtop_end": true,
+    "missing_bones": [],
+    "extra_bones": [],
+    "dual_quaternion_all": true,
+    "fingers_driven_L": "15/15",
+    "fingers_driven_R": "15/15"
+  },
+  "renames_294": [
+    "Elena_Kneepad_Cushion_L -> Elena_Kneepad_Pad_L",
+    "Elena_Kneepad_Cushion_R -> Elena_Kneepad_Pad_R",
+    "Mat_Elena_KneepadCushion -> Mat_Elena_KneepadPad"
+  ],
+  "bad_data_names": [],
+  "material_collision_suffixes": [],
+  "leftover_preview_materials": [],
+  "unused_slots_removed": 0,
+  "unpacked_images": [],
+  "forearm_extraction": {
+    "L": {
+      "verts": 158,
+      "polys": 136,
+      "x_range_m": [
+        0.43505,
+        0.606
+      ],
+      "y_center_m": 0.00121,
+      "z_center_m": 1.4422,
+      "vgroups": [
+        "mixamorig:LeftForeArm",
+        "mixamorig:LeftHand"
+      ],
+      "final_x_range_m": [
+        0.43505,
+        0.606
+      ],
+      "final_verts": 151,
+      "distal_yz_span_mm": [
+        40.52,
+        32.49
+      ]
+    },
+    "R": {
+      "verts": 158,
+      "polys": 136,
+      "x_range_m": [
+        -0.606,
+        -0.43505
+      ],
+      "y_center_m": 0.00121,
+      "z_center_m": 1.4422,
+      "vgroups": [
+        "mixamorig:RightForeArm",
+        "mixamorig:RightHand"
+      ],
+      "final_x_range_m": [
+        -0.606,
+        -0.43505
+      ],
+      "final_verts": 151,
+      "distal_yz_span_mm": [
+        40.52,
+        32.49
+      ]
+    }
+  },
+  "forearm_tucks": {
+    "L": {
+      "tuck_vs_02": 0,
+      "cap_info": {
+        "nm_before": 62,
+        "caps_created": 3,
+        "new_center_verts": 3,
+        "nm_after": 0
+      }
+    },
+    "R": {
+      "tuck_vs_02": 0,
+      "cap_info": {
+        "nm_before": 62,
+        "caps_created": 3,
+        "new_center_verts": 3,
+        "nm_after": 0
+      }
+    }
+  },
+  "head_ngon_cleanup": {
+    "before_polys": 4654,
+    "after_polys": 4450,
+    "dropped_hidden_neck_faces": 260,
+    "before_ngons": 14,
+    "triangulated_ngons": 2,
+    "after_ngons": 0,
+    "cap_info": {
+      "nm_before": 52,
+      "caps_created": 1,
+      "new_center_verts": 1,
+      "nm_after": 0
+    },
+    "min_z_after_m": 1.45809
+  },
+  "hanger_strap_blend": {
+    "z_range": [
+      0.808,
+      1.0135
+    ],
+    "blended_verts": 204
+  },
+  "modifier_hygiene": {
+    "applied_weighted_normals": 46,
+    "applied_scales": 0
+  },
+  "material_hygiene": {
+    "sheen_zeroed": 0,
+    "rough_clamped": 0,
+    "coat_rough_clamped": 0,
+    "cornea_verified": true,
+    "blended_mats": [
+      "Mat_Elena_Eyebrows",
+      "Mat_Elena_EyeCornea",
+      "Mat_Elena_Eyelashes",
+      "Mat_Elena_HairCards"
+    ]
+  },
+  "asymmetry_check": true,
+  "asymmetry_details": {
+    "left_mag_pouch_bodies": [
+      "Elena_Belt_LeftMagPouch_1_Body",
+      "Elena_Belt_LeftMagPouch_2_Body",
+      "Elena_Belt_LeftMagPouch_3_Body"
+    ],
+    "left_mag_min_x_m": 0.06958,
+    "left_decon_min_x_m": 0.16317,
+    "left_cargo_pockets": [
+      "Elena_CBRN_LeftFrontCargoPocket",
+      "Elena_CBRN_LeftSideCargoPocket"
+    ],
+    "right_cargo_pockets": [],
+    "left_thigh_05_objs": [],
+    "right_holster_count": 16,
+    "right_holster_max_x_m": -0.01438,
+    "shell_hulls_max_x_m": -0.07622,
+    "shell_brass_min_z_m": 1.06,
+    "shell_hulls_max_z_m": 1.061,
+    "duplicate_waistbelt_objs": [],
+    "held_weapon_meshes": [],
+    "boot_l_min_z_m": 0.0,
+    "boot_r_min_z_m": 0.0,
+    "head_crown_z_m": 1.74,
+    "hair_cap_crown_z_m": 1.74318,
+    "shoulder_strap_max_z_m": 1.50423,
+    "hard_strap_ceiling_z_m": 1.50547,
+    "canister_max_z_m": 1.473,
+    "ponytail_min_z_m": 1.50983,
+    "ponytail_max_y_m": 0.12303,
+    "ponytail_above_canisters_mm": 36.83,
+    "bare_forearm_exposed_mm": 118.7,
+    "midline_crotch_apex_z_m": 0.75008
+  },
+  "duplicate_waistbelt": false,
+  "world_bad_lr": [],
+  "total_bvh_overlap_pairs": 0,
+  "bvh_overlaps": {
+    "00_forearms_vs_01": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "00_forearms_vs_02": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "00_forearms_vs_03": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "00_forearms_vs_04": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "00_forearms_vs_05": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "00_forearms_vs_06": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "01_vs_02": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "01_vs_03": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "01_vs_04": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "01_vs_05": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "01_vs_06": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "02_vs_03": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "02_vs_04": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "02_vs_05": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "02_vs_06": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "03_vs_04": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "03_vs_05": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "03_vs_06": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "04_vs_05": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "04_vs_06": {
+      "overlap_pairs": 0,
+      "details": {}
+    },
+    "05_vs_06": {
+      "overlap_pairs": 0,
+      "details": {}
+    }
+  },
+  "final_material_count": 50,
+  "final_image_count": 106,
+  "collections": {
+    "ELENA_RIG": 1,
+    "PART_00_FOREARM_SKIN": 2,
+    "PART_01_HEAD_FACE_PONYTAIL": 10,
+    "PART_02_CBRN_SUIT_JACKET_PANTS": 49,
+    "PART_03_FINGERLESS_GLOVES": 26,
+    "PART_04_HARNESS_CANISTERS": 46,
+    "PART_05_BELT_POUCHES_HOLSTER": 47,
+    "PART_06_KNEEPADS_BOOTS": 42
+  }
+}

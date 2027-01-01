@@ -1,0 +1,520 @@
+{
+  "part": "06_kneepads_boots",
+  "collection": "PART_KNEEPADS_BOOTS",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/06_kneepads_boots/kneepads_boots.blend",
+  "blender_version": "5.3.1",
+  "boot_frame": {
+    "ankle_world_l_m": [
+      0.13901,
+      0.00521,
+      0.0
+    ],
+    "yaw_deg_l": 4.0,
+    "toe_split_y_local_m": -0.12606,
+    "shaft_top_z_m": 0.214,
+    "collar_top_z_m": 0.2165,
+    "lace_stations": 8,
+    "eyelets_per_boot": 8,
+    "speed_hooks_per_boot": 8
+  },
+  "kneepad_arc_clearance": {
+    "cushion_front_z_span_m": [
+      0.474,
+      0.614
+    ],
+    "yellow_upper_front_min_z_m": 0.62497,
+    "yellow_lower_front_max_z_m": 0.46057,
+    "front_gap_to_upper_arc_mm": 10.97,
+    "front_gap_to_lower_arc_mm": 13.43,
+    "upper_strap_gap_below_yellow_arc_mm": 14.26,
+    "lower_strap_gap_above_yellow_arc_mm": 9.49,
+    "strap_z_bands_m": {
+      "Upper": [
+        0.562,
+        0.584
+      ],
+      "Lower": [
+        0.506,
+        0.528
+      ]
+    },
+    "rivets_left_m": [
+      [
+        0.07323,
+        -0.06085,
+        0.51088
+      ],
+      [
+        0.17242,
+        -0.06497,
+        0.51088
+      ],
+      [
+        0.05318,
+        -0.08194,
+        0.57712
+      ],
+      [
+        0.17613,
+        -0.07413,
+        0.57712
+      ]
+    ]
+  },
+  "flat_sole_audit": {
+    "min_z_m": 0.0,
+    "forefoot_min_z_m": 0.0,
+    "heel_min_z_m": 0.0,
+    "heel_to_toe_drop_mm": 0.0,
+    "dead_flat_pass": true
+  },
+  "mirror_symmetry_max_err_mm": 0.0,
+  "bvh_vs_00_base_body": {
+    "target": "00_base_body",
+    "pen_verts_by_obj": {},
+    "pen_5x5_by_obj": {},
+    "overlap_pairs_by_obj": {
+      "Elena_Boot_Upper_L": 2
+    },
+    "total_overlap_pairs": 2,
+    "total_pen_verts": 0,
+    "total_pen_5x5": 0,
+    "min_vert_clr_mm": 0.453,
+    "min_5x5_face_clr_mm": 0.322,
+    "worst_5x5_sample": {
+      "obj": "Elena_Boot_Upper_L",
+      "sp": [
+        0.1744,
+        0.0202,
+        0.0439
+      ],
+      "loc": [
+        0.1742,
+        0.0201,
+        0.0441
+      ],
+      "nrm": [
+        0.61,
+        0.025,
+        -0.792
+      ],
+      "signed_mm": 0.322
+    }
+  },
+  "bvh_vs_02_cbrn_suit": {
+    "target": "02_cbrn_suit_jacket_pants",
+    "pen_verts_by_obj": {
+      "Elena_Boot_Upper_L": 1,
+      "Elena_Boot_AnkleCollar_L": 3,
+      "Elena_Kneepad_Cushion_L": 1,
+      "Elena_Kneepad_Stitch_L": 7,
+      "Elena_Kneepad_Shell_L": 1
+    },
+    "pen_5x5_by_obj": {
+      "Elena_Boot_Upper_L": 139,
+      "Elena_Boot_AnkleCollar_L": 100,
+      "Elena_Kneepad_Cushion_L": 76,
+      "Elena_Kneepad_Stitch_L": 223,
+      "Elena_Kneepad_Shell_L": 52,
+      "Elena_Kneepad_StrapLoops_L": 1
+    },
+    "overlap_pairs_by_obj": {},
+    "total_overlap_pairs": 0,
+    "total_pen_verts": 13,
+    "total_pen_5x5": 591,
+    "min_vert_clr_mm": -0.867,
+    "min_5x5_face_clr_mm": -1.726,
+    "worst_5x5_sample": {
+      "obj": "Elena_Boot_AnkleCollar_L",
+      "sp": [
+        0.1554,
+        0.077,
+        0.2063
+      ],
+      "loc": [
+        0.153,
+        0.062,
+        0.208
+      ],
+      "nrm": [
+        -0.0,
+        0.0,
+        1.0
+      ],
+      "signed_mm": -1.726
+    }
+  },
+  "weight_audit": {
+    "unweighted": 0,
+    "over4": 0,
+    "bad_sum": 0,
+    "world_bad_lr": [],
+    "world_bad_lr_count": 0
+  },
+  "materials_audit": {
+    "materials": [
+      "Mat_Elena_BootCordura",
+      "Mat_Elena_BootLace",
+      "Mat_Elena_BootLeather",
+      "Mat_Elena_BootSoleRubber",
+      "Mat_Elena_HardwareGunmetal",
+      "Mat_Elena_KneepadCushion",
+      "Mat_Elena_KneepadShell",
+      "Mat_Elena_StitchThread",
+      "Mat_Elena_StrapOlive"
+    ],
+    "mat_issues": [],
+    "unpacked_images": []
+  },
+  "topology": {
+    "mesh_count": 42,
+    "total_verts": 53118,
+    "total_polys": 57232,
+    "total_nm": 0,
+    "total_za": 0,
+    "total_lv": 0,
+    "total_ngons": 0,
+    "bad_data_names": [],
+    "scale_bad": [],
+    "unused_material_slots": []
+  },
+  "all_passed": false,
+  "meshes": {
+    "Elena_Boot_Outsole_L": {
+      "verts": 746,
+      "polys": 784,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Midsole_L": {
+      "verts": 362,
+      "polys": 432,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Upper_L": {
+      "verts": 4608,
+      "polys": 4608,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_ToeCap_L": {
+      "verts": 1248,
+      "polys": 1246,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_HeelCounter_L": {
+      "verts": 1260,
+      "polys": 1258,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Eyestay_Med_L": {
+      "verts": 266,
+      "polys": 264,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Eyestay_Lat_L": {
+      "verts": 266,
+      "polys": 264,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Tongue_L": {
+      "verts": 524,
+      "polys": 520,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_AnkleCollar_L": {
+      "verts": 492,
+      "polys": 490,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_AchillesStrip_L": {
+      "verts": 210,
+      "polys": 208,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_HeelPullLoop_L": {
+      "verts": 178,
+      "polys": 184,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Hardware_L": {
+      "verts": 912,
+      "polys": 960,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Laces_L": {
+      "verts": 1897,
+      "polys": 2056,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Aglets_L": {
+      "verts": 36,
+      "polys": 48,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Stitches_L": {
+      "verts": 5404,
+      "polys": 6948,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Kneepad_Cushion_L": {
+      "verts": 1628,
+      "polys": 1626,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Kneepad_Stitch_L": {
+      "verts": 700,
+      "polys": 900,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Kneepad_Shell_L": {
+      "verts": 4050,
+      "polys": 4048,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Kneepad_Rivets_L": {
+      "verts": 344,
+      "polys": 384,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Kneepad_Straps_L": {
+      "verts": 1300,
+      "polys": 1292,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Kneepad_StrapLoops_L": {
+      "verts": 128,
+      "polys": 96,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Outsole_R": {
+      "verts": 746,
+      "polys": 784,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Midsole_R": {
+      "verts": 362,
+      "polys": 432,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Upper_R": {
+      "verts": 4608,
+      "polys": 4608,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_ToeCap_R": {
+      "verts": 1248,
+      "polys": 1246,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_HeelCounter_R": {
+      "verts": 1260,
+      "polys": 1258,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Eyestay_Med_R": {
+      "verts": 266,
+      "polys": 264,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Eyestay_Lat_R": {
+      "verts": 266,
+      "polys": 264,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Tongue_R": {
+      "verts": 524,
+      "polys": 520,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_AnkleCollar_R": {
+      "verts": 492,
+      "polys": 490,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_AchillesStrip_R": {
+      "verts": 210,
+      "polys": 208,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_HeelPullLoop_R": {
+      "verts": 178,
+      "polys": 184,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Hardware_R": {
+      "verts": 912,
+      "polys": 960,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Laces_R": {
+      "verts": 1897,
+      "polys": 2056,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Aglets_R": {
+      "verts": 36,
+      "polys": 48,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Boot_Stitches_R": {
+      "verts": 5404,
+      "polys": 6948,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Kneepad_Cushion_R": {
+      "verts": 1628,
+      "polys": 1626,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Kneepad_Stitch_R": {
+      "verts": 700,
+      "polys": 900,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Kneepad_Shell_R": {
+      "verts": 4050,
+      "polys": 4048,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Kneepad_Rivets_R": {
+      "verts": 344,
+      "polys": 384,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Kneepad_Straps_R": {
+      "verts": 1300,
+      "polys": 1292,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    },
+    "Elena_Kneepad_StrapLoops_R": {
+      "verts": 128,
+      "polys": 96,
+      "nm": 0,
+      "za": 0,
+      "lv": 0,
+      "ngons": 0
+    }
+  }
+}

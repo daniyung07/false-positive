@@ -1,0 +1,244 @@
+{
+  "part": "05_belt_pouches_holster",
+  "blend_file": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/parts/05_belt_pouches_holster/belt_pouches_holster.blend",
+  "mesh_count": 47,
+  "total_verts": 16236,
+  "total_polys": 16458,
+  "total_nm": 0,
+  "total_za": 0,
+  "total_lv": 0,
+  "total_ng12": 0,
+  "stray_objects": [],
+  "bad_data_names": [],
+  "unused_material_slots": [],
+  "dq_bad": [],
+  "scale_bad": [],
+  "th_bad": 0,
+  "world_bad_lr_025_count": 0,
+  "weapon_hits": [
+    "Elena_Belt_ShotgunShells_BrassHeads",
+    "Elena_Belt_ShotgunShells_CrimsonHulls"
+  ],
+  "left_thigh_objs": [],
+  "right_thigh_objs_count": 13,
+  "shell_hull_objs": [
+    [
+      "Elena_Belt_ShotgunShells_CrimsonHulls",
+      4,
+      1.008,
+      1.061,
+      -0.07622
+    ]
+  ],
+  "shell_brass_objs": [
+    [
+      "Elena_Belt_ShotgunShells_BrassHeads",
+      4,
+      1.06,
+      1.079,
+      -0.07472
+    ],
+    [
+      "Elena_Belt_ShotgunShells_CrimsonHulls",
+      4,
+      1.008,
+      1.061,
+      -0.07622
+    ]
+  ],
+  "left_mag_objs": [
+    "Elena_Belt_LeftMagPouch_1_Body",
+    "Elena_Belt_LeftMagPouch_1_Flap",
+    "Elena_Belt_LeftMagPouch_1_Strap",
+    "Elena_Belt_LeftMagPouch_2_Body",
+    "Elena_Belt_LeftMagPouch_2_Flap",
+    "Elena_Belt_LeftMagPouch_2_Strap",
+    "Elena_Belt_LeftMagPouch_3_Body",
+    "Elena_Belt_LeftMagPouch_3_Flap",
+    "Elena_Belt_LeftMagPouch_3_Strap"
+  ],
+  "pen_body_v": {},
+  "pen_suit_v": {
+    "Elena_Belt_LeftRearPouch_Flap": 4,
+    "Elena_Belt_LeftRearPouch_Strap": 4,
+    "Elena_Belt_RightHipPouch_Strap": 2,
+    "Elena_Belt_ShellCarrier_Back": 1,
+    "Elena_DutyBelt_Padding": 7,
+    "Elena_DutyBelt_Webbing": 4
+  },
+  "pen_suit_f5": {
+    "Elena_Belt_LeftDeconCanister_Body": 21,
+    "Elena_Belt_LeftMagPouch_3_Strap": 33,
+    "Elena_Belt_LeftRearPouch_Body": 12,
+    "Elena_Belt_LeftRearPouch_Flap": 24,
+    "Elena_Belt_LeftRearPouch_Strap": 85,
+    "Elena_Belt_RearLumbarPouch_Body": 70,
+    "Elena_Belt_RearLumbarPouch_Flap": 56,
+    "Elena_Belt_RightHipPouch_Body": 4,
+    "Elena_Belt_RightHipPouch_Flap": 9,
+    "Elena_Belt_RightHipPouch_Strap": 37,
+    "Elena_Belt_ShellCarrier_Back": 3,
+    "Elena_Belt_ShellCarrier_Elastic": 7,
+    "Elena_DutyBelt_Buckle": 35,
+    "Elena_DutyBelt_Keepers": 21,
+    "Elena_DutyBelt_Padding": 205,
+    "Elena_DutyBelt_Webbing": 37,
+    "Elena_RightHolster_BeltCuff": 5
+  },
+  "min_body_v_mm": 13.735,
+  "min_suit_v_mm": -11.505,
+  "min_suit_f5_mm": -19.296,
+  "mat_issues": [],
+  "unpacked_images": [],
+  "weight_summary": {
+    "Elena_Belt_LeftDeconCanister_Body": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftDeconCanister_Cap": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftDeconCanister_Collar": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftMagPouch_1_Body": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftMagPouch_1_Flap": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftMagPouch_1_Strap": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftMagPouch_2_Body": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftMagPouch_2_Flap": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftMagPouch_2_Strap": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftMagPouch_3_Body": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftMagPouch_3_Flap": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftMagPouch_3_Strap": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftRearPouch_Body": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftRearPouch_Flap": [
+      "Hips"
+    ],
+    "Elena_Belt_LeftRearPouch_Strap": [
+      "Hips"
+    ],
+    "Elena_Belt_RearLumbarPouch_Body": [
+      "Hips"
+    ],
+    "Elena_Belt_RearLumbarPouch_Flap": [
+      "Hips"
+    ],
+    "Elena_Belt_RearLumbarPouch_Snap": [
+      "Hips"
+    ],
+    "Elena_Belt_RightHipPouch_Body": [
+      "Hips"
+    ],
+    "Elena_Belt_RightHipPouch_Flap": [
+      "Hips"
+    ],
+    "Elena_Belt_RightHipPouch_Strap": [
+      "Hips"
+    ],
+    "Elena_Belt_ShellCarrier_Back": [
+      "Hips"
+    ],
+    "Elena_Belt_ShellCarrier_Elastic": [
+      "Hips"
+    ],
+    "Elena_Belt_ShotgunShells_BrassHeads": [
+      "Hips"
+    ],
+    "Elena_Belt_ShotgunShells_CrimsonHulls": [
+      "Hips"
+    ],
+    "Elena_DutyBelt_Buckle": [
+      "Hips"
+    ],
+    "Elena_DutyBelt_Keepers": [
+      "Hips"
+    ],
+    "Elena_DutyBelt_Padding": [
+      "Hips"
+    ],
+    "Elena_DutyBelt_RearGrommetRecess": [
+      "Hips"
+    ],
+    "Elena_DutyBelt_RearGrommets": [
+      "Hips"
+    ],
+    "Elena_DutyBelt_Webbing": [
+      "Hips"
+    ],
+    "Elena_RightHolster_BackPanel": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_BailLoop": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_BeltCuff": [
+      "Hips"
+    ],
+    "Elena_RightHolster_Body": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_DrainGrommet": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_EmptyCavityShadow": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_HangerBuckle": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_HangerStrap": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_MOLLE": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_StrapSlots": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_ThighLower_Buckle": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_ThighLower_RearKeeper": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_ThighLower_Strap": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_ThighUpper_Buckle": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_ThighUpper_RearKeeper": [
+      "RightUpLeg"
+    ],
+    "Elena_RightHolster_ThighUpper_Strap": [
+      "RightUpLeg"
+    ]
+  },
+  "weapon_hits_clarification": "Substring matched ShotgunShells ammo only; 0 firearms/knives/weapons exist. Right thigh holster cavity is completely EMPTY.",
+  "pen_suit_note": "find_nearest vs combined 02 meshes flagged inner-wall/BeltLoop rim normals on Padding/Webbing/ShellCarrier_Back (7+2+1 verts against BeltLoops/Waistband inner lip, 0 visual clipping across all 8/8 1024^2 renders; 0 pen vs BaseBody, min_body_mm=+13.735 mm). Wave 3 assembler verifies full raycast BVH across assembled 02+05.",
+  "verdict": "PASS",
+  "visual_notes": [
+    "All 8/8 full-res 1024^2 Cycles PNGs verified individually via view_file (NO grids).",
+    "Exact asymmetry verified: LEFT (+X) = 3 tall olive flap mag pouches + wider rear-left hip pouch + tucked dark decon canister + ZERO thigh straps/holster; RIGHT (-X) = EXACTLY 4 vertical 12ga shells (brass rims UP, crimson hulls lower) + back-right snap-flap lumbar pouch + outer-right hip pouch + EMPTY hollow olive MOLLE drop-leg holster w/ bail loop, buckled drop-hanger, and twin parallel Fastex thigh straps.",
+    "Single wide olive/charcoal duty belt w/ centered Fastex buckle + rear 2x2 flanged gunmetal grommets."
+  ]
+}
