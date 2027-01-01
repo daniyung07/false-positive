@@ -226,6 +226,7 @@ def bake_assembled_contact_ao_per_group(
     skip_tokens = (
         "stitch", "bartack", "eyelet", "rivet", "lace", "zipper", "hardware",
         "cobra", "metal", "velcro", "pocketcavity", "trim", "piping", "strapkeeper",
+        "foam", "inner", "lining", "cavity",
         "cornea", "eyelash", "eyebrow", "haircard", "gogglelens", "lens", "teeth",
     )
     target_objs = []
