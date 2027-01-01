@@ -330,6 +330,7 @@ def main():
     ap.add_argument("--legacy-glb", default=None)
     ap.add_argument("--render-front", required=True)
     ap.add_argument("--render-neutral", default=None)
+    ap.add_argument("--render-beauty", default=None)
     ap.add_argument("--threejs-front", default=None)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
@@ -347,6 +348,21 @@ def main():
     union = int(np.sum(rm512 | gm512))
     mask_iou = inter / max(1, union)
 
+    # Regional silhouette IoUs (body core excludes outstretched arms x < 160 or x > 352)
+    def _reg_iou(sy: slice, sx: slice, clear_core: bool = False) -> float:
+        a = rm512[sy, sx].copy()
+        b = gm512[sy, sx].copy()
+        if clear_core:
+            a[:, 160:352] = False
+            b[:, 160:352] = False
+        return float(np.sum(a & b) / max(1, int(np.sum(a | b))))
+
+    body_core_iou = _reg_iou(slice(0, 512), slice(160, 352))
+    head_helmet_iou = _reg_iou(slice(16, 112), slice(180, 332))
+    torso_vest_iou = _reg_iou(slice(112, 260), slice(165, 347))
+    legs_boots_iou = _reg_iou(slice(260, 496), slice(155, 357))
+    arms_only_iou = _reg_iou(slice(80, 190), slice(0, 512), clear_core=True)
+
     rb = _boundary_band(rm512, radius=10)
     gb = _boundary_band(gm512, radius=10)
     b_iou = int(np.sum(rb & gb)) / max(1, int(np.sum(rb | gb)))
@@ -358,6 +374,34 @@ def main():
 
     ssim_fg = _ssim_gray(r_gray, g_gray)
     edge_cos = _edge_cosine(r_gray, g_gray)
+
+    # Beauty crop (falls back to --render-neutral, then --render-front)
+    beauty_path = None
+    if args.render_beauty and Path(args.render_beauty).is_file():
+        beauty_path = Path(args.render_beauty)
+    elif args.render_neutral and Path(args.render_neutral).is_file():
+        beauty_path = Path(args.render_neutral)
+    if beauty_path is not None:
+        bf = _load_rgba_u8(beauty_path)
+        bm = _segment_render_mask(bf)
+        b_rgb = _crop_rgb_to_box(bf[..., :3], bm, 512)
+    else:
+        b_rgb = g_rgb
+
+    # 32-bin foreground RGB histogram cosine similarity
+    fg_r = r_rgb[rm512]
+    fg_g = b_rgb[gm512]
+    hist_sims = []
+    if len(fg_r) > 0 and len(fg_g) > 0:
+        for c in range(3):
+            h1, _ = np.histogram(fg_r[:, c], bins=32, range=(0, 256), density=True)
+            h2, _ = np.histogram(fg_g[:, c], bins=32, range=(0, 256), density=True)
+            hist_sims.append(float(np.dot(h1, h2) / (np.linalg.norm(h1) * np.linalg.norm(h2) + 1e-8)))
+    fg_color_hist_cosine = float(np.mean(hist_sims)) if hist_sims else 0.0
+
+    b_gray = _luma(b_rgb)
+    body_core_ssim_90mm = _ssim_gray(r_gray[:, 160:352], b_gray[:, 160:352])
+    body_core_edge_cos_90mm = _edge_cosine(r_gray[:, 160:352], b_gray[:, 160:352])
 
     # 4 crop Modified Laplacian sharpness ratios (face, chest, left/right sleeves, legs)
     crops = {
@@ -412,23 +456,45 @@ def main():
             "delta_e2000_center": round(_ciede2000_mean(c1, c2), 2),
         }
 
+    # Weighted composite summary (body-core silhouette 30% + color palette 25% + micro-sharpness 25% + Three.js parity 20%)
+    sharp_clamped = float(np.mean([min(1.0, max(0.0, v)) for v in sharp.values()])) if sharp else 0.0
+    parity_ssim = float(g7["ssim_vs_blender_neutral"]) if g7 else float(body_core_ssim_90mm)
+    composite_body_fidelity_pct = (
+        0.30 * body_core_iou
+        + 0.25 * fg_color_hist_cosine
+        + 0.25 * sharp_clamped
+        + 0.20 * parity_ssim
+    ) * 100.0
+
     report = {
         "hero_dir": str(hdir),
         "gate1_silhouette": {
             "mask_iou": round(mask_iou, 4),
             "boundary_iou": round(b_iou, 4),
+            "body_core_iou": round(body_core_iou, 4),
+            "head_helmet_iou": round(head_helmet_iou, 4),
+            "torso_vest_iou": round(torso_vest_iou, 4),
+            "legs_boots_iou": round(legs_boots_iou, 4),
+            "arms_only_iou": round(arms_only_iou, 4),
             "target_mask_iou": 0.90,
             "target_boundary_iou": 0.72,
+            "target_body_core_iou": 0.80,
         },
         "gate2_3_perceptual": {
             "fg_ssim": round(ssim_fg, 4),
             "edge_cosine": round(edge_cos, 4),
             "face_edge_cosine": round(_edge_cosine(r_gray[16:108, 200:312], g_gray[16:108, 200:312]), 4),
+            "fg_color_hist_cosine": round(fg_color_hist_cosine, 4),
+            "body_core_ssim_90mm": round(body_core_ssim_90mm, 4),
+            "body_core_edge_cos_90mm": round(body_core_edge_cos_90mm, 4),
+            "beauty_source": str(beauty_path) if beauty_path else str(args.render_front),
         },
         "gate4_micro_sharpness_ratio": sharp,
         "gate5_zone_delta_e2000": zone_de,
         "gate6_glb": g6,
         "gate7_threejs_parity": g7,
+        "composite_body_fidelity_pct": round(composite_body_fidelity_pct, 1),
+        "composite_formula": "30% body_core_iou + 25% fg_color_hist_cosine + 25% mean_clamped_sharpness + 20% threejs_parity_ssim",
     }
     out_p = Path(args.out)
     out_p.parent.mkdir(parents=True, exist_ok=True)
