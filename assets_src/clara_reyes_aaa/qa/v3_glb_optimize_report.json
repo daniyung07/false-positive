@@ -1,0 +1,39 @@
+{
+  "glb_path": "assets_src/clara_reyes_aaa/dist/clara_reyes_aaa_game.glb",
+  "size_mb": 16.1,
+  "primitives": 78,
+  "meshes": 77,
+  "skins": 1,
+  "bones": 53,
+  "has_headtop_end": true,
+  "ibm_sha256_16": "6b011dfa9ae30062",
+  "ibm_unchanged": true,
+  "color0_primitives": 1,
+  "occlusion_texcoords": {
+    "1": 26
+  },
+  "duplicate_material_names": [],
+  "sheen_materials": [],
+  "bad_meshes_regex": [],
+  "bad_nodes_regex": [],
+  "hair_cards": {
+    "alphaMode": "MASK",
+    "alphaCutoff": 0.44999998807907104,
+    "doubleSided": true
+  },
+  "extensions_used": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_materials_clearcoat",
+    "KHR_materials_ior",
+    "KHR_materials_specular",
+    "KHR_texture_transform"
+  ],
+  "ibm_sha256_before": "6b011dfa9ae30062",
+  "ibm_sha256_after": "6b011dfa9ae30062",
+  "ibm_note": "Decoded via optimize_clara_glb.cjs (EXT_meshopt_compression compresses raw bufferView bytes)",
+  "output_sha256": "4b84d646931c393b3b56ade78e13e3730dbed45b6f8fc449c35b9feda675b6d5",
+  "total_tex_mb": 6.62,
+  "vertices": 429573,
+  "triangles": 493176
+}

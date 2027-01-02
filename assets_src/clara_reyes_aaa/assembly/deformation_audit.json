@@ -11,7 +11,7 @@
       "coat_skirt_thigh_overlaps": 0,
       "kneepad_strap_lower_overlaps": 0,
       "hips_z_m": 0.9146,
-      "crotch_min_z_m": 0.6941,
+      "crotch_min_z_m": 0.694,
       "crotch_dz_vs_rest_m": -0.0001,
       "worst_rigid_drift_mm": 0.00123,
       "rigid_drift_mm": {
@@ -23,13 +23,13 @@
         "BP_MainBody": 0.00012,
         "BP_IV_Bag": 0.00012,
         "Watch_Case_L": 0.0006,
-        "Pants_ThighBuckle_R_Upper": 0.00121,
+        "Pants_ThighBuckle_R_Upper": 0.00122,
         "Kneepad_Shell_L": 0.00116,
         "Kneepad_Shell_R": 0.00123,
         "Clara_Glove_KnuckleGuard_L": 0.00055,
         "Clara_Glove_KnuckleGuard_R": 0.0003
       },
-      "worst_p99_edge_stretch": 1.032,
+      "worst_p99_edge_stretch": 1.034,
       "edge_stretch": {
         "Clara_HeadHairNeck": {
           "max_ratio": 1.0,
@@ -42,9 +42,9 @@
           "min_ratio": 1.0
         },
         "LabCoat_Body": {
-          "max_ratio": 1.352,
-          "p99_ratio": 1.032,
-          "min_ratio": 0.875
+          "max_ratio": 1.446,
+          "p99_ratio": 1.034,
+          "min_ratio": 0.824
         },
         "LabCoat_Sleeve_L": {
           "max_ratio": 1.0,
@@ -87,9 +87,9 @@
           "min_ratio": 1.0
         },
         "Pants_MainShell": {
-          "max_ratio": 2.26,
+          "max_ratio": 2.197,
           "p99_ratio": 1.031,
-          "min_ratio": 0.668
+          "min_ratio": 0.67
         },
         "Kneepad_Gusset_L": {
           "max_ratio": 1.0,
@@ -129,8 +129,8 @@
       "coat_skirt_thigh_overlaps": 0,
       "kneepad_strap_lower_overlaps": 0,
       "hips_z_m": 0.955,
-      "crotch_min_z_m": 0.7219,
-      "crotch_dz_vs_rest_m": -0.0127,
+      "crotch_min_z_m": 0.7223,
+      "crotch_dz_vs_rest_m": -0.0122,
       "worst_rigid_drift_mm": 0.00116,
       "rigid_drift_mm": {
         "Clara_Eyes": 0.00025,
@@ -151,28 +151,28 @@
       "edge_stretch": {
         "Clara_HeadHairNeck": {
           "max_ratio": 2.044,
-          "p99_ratio": 1.1,
-          "min_ratio": 0.421
+          "p99_ratio": 1.101,
+          "min_ratio": 0.432
         },
         "Scrubs_Torso": {
-          "max_ratio": 1.526,
-          "p99_ratio": 1.131,
+          "max_ratio": 1.528,
+          "p99_ratio": 1.133,
           "min_ratio": 0.633
         },
         "LabCoat_Body": {
-          "max_ratio": 3.18,
-          "p99_ratio": 1.293,
-          "min_ratio": 0.436
+          "max_ratio": 3.73,
+          "p99_ratio": 1.29,
+          "min_ratio": 0.375
         },
         "LabCoat_Sleeve_L": {
-          "max_ratio": 2.057,
-          "p99_ratio": 1.744,
-          "min_ratio": 0.335
+          "max_ratio": 2.003,
+          "p99_ratio": 1.709,
+          "min_ratio": 0.328
         },
         "LabCoat_Sleeve_R": {
-          "max_ratio": 2.053,
-          "p99_ratio": 1.74,
-          "min_ratio": 0.122
+          "max_ratio": 2.118,
+          "p99_ratio": 1.749,
+          "min_ratio": 0.134
         },
         "Forearm_Bare_L": {
           "max_ratio": 2.23,
@@ -205,9 +205,9 @@
           "min_ratio": 0.142
         },
         "Pants_MainShell": {
-          "max_ratio": 6.165,
-          "p99_ratio": 1.291,
-          "min_ratio": 0.548
+          "max_ratio": 5.787,
+          "p99_ratio": 1.287,
+          "min_ratio": 0.551
         },
         "Kneepad_Gusset_L": {
           "max_ratio": 1.623,
@@ -258,16 +258,16 @@
       "coat_skirt_thigh_overlaps": 0,
       "kneepad_strap_lower_overlaps": 0,
       "hips_z_m": 0.8403,
-      "crotch_min_z_m": 0.6131,
-      "crotch_dz_vs_rest_m": -0.0068,
+      "crotch_min_z_m": 0.6138,
+      "crotch_dz_vs_rest_m": -0.006,
       "worst_rigid_drift_mm": 0.00142,
       "rigid_drift_mm": {
         "Clara_Eyes": 0.00025,
-        "Clara_HairBunCore": 0.00024,
+        "Clara_HairBunCore": 0.00025,
         "Resp_FacepieceShell": 0.00036,
         "Harness_Panel_L": 0.0003,
         "Harness_FastexBuckles": 0.00025,
-        "BP_MainBody": 0.0003,
+        "BP_MainBody": 0.00025,
         "BP_IV_Bag": 0.00025,
         "Watch_Case_L": 0.00098,
         "Pants_ThighBuckle_R_Upper": 0.00039,
@@ -280,28 +280,28 @@
       "edge_stretch": {
         "Clara_HeadHairNeck": {
           "max_ratio": 1.987,
-          "p99_ratio": 1.085,
-          "min_ratio": 0.43
+          "p99_ratio": 1.081,
+          "min_ratio": 0.398
         },
         "Scrubs_Torso": {
-          "max_ratio": 1.497,
+          "max_ratio": 1.499,
           "p99_ratio": 1.206,
           "min_ratio": 0.653
         },
         "LabCoat_Body": {
-          "max_ratio": 6.962,
-          "p99_ratio": 1.535,
-          "min_ratio": 0.46
+          "max_ratio": 8.395,
+          "p99_ratio": 1.522,
+          "min_ratio": 0.369
         },
         "LabCoat_Sleeve_L": {
-          "max_ratio": 2.229,
-          "p99_ratio": 1.826,
-          "min_ratio": 0.217
+          "max_ratio": 2.181,
+          "p99_ratio": 1.773,
+          "min_ratio": 0.208
         },
         "LabCoat_Sleeve_R": {
-          "max_ratio": 2.211,
-          "p99_ratio": 1.839,
-          "min_ratio": 0.21
+          "max_ratio": 2.282,
+          "p99_ratio": 1.851,
+          "min_ratio": 0.19
         },
         "Forearm_Bare_L": {
           "max_ratio": 2.304,
@@ -334,9 +334,9 @@
           "min_ratio": 0.142
         },
         "Pants_MainShell": {
-          "max_ratio": 10.081,
-          "p99_ratio": 1.642,
-          "min_ratio": 0.32
+          "max_ratio": 9.424,
+          "p99_ratio": 1.639,
+          "min_ratio": 0.325
         },
         "Kneepad_Gusset_L": {
           "max_ratio": 2.107,
@@ -426,8 +426,8 @@
       "coat_skirt_thigh_overlaps": 0,
       "kneepad_strap_lower_overlaps": 0,
       "hips_z_m": 0.875,
-      "crotch_min_z_m": 0.6448,
-      "crotch_dz_vs_rest_m": -0.0098,
+      "crotch_min_z_m": 0.6546,
+      "crotch_dz_vs_rest_m": 0.0002,
       "worst_rigid_drift_mm": 0.00179,
       "rigid_drift_mm": {
         "Clara_Eyes": 0.00025,
@@ -438,38 +438,38 @@
         "BP_MainBody": 0.00025,
         "BP_IV_Bag": 0.00025,
         "Watch_Case_L": 0.00075,
-        "Pants_ThighBuckle_R_Upper": 0.00128,
+        "Pants_ThighBuckle_R_Upper": 0.0013,
         "Kneepad_Shell_L": 0.00091,
         "Kneepad_Shell_R": 0.00179,
         "Clara_Glove_KnuckleGuard_L": 0.00042,
         "Clara_Glove_KnuckleGuard_R": 0.00112
       },
-      "worst_p99_edge_stretch": 2.249,
+      "worst_p99_edge_stretch": 2.233,
       "edge_stretch": {
         "Clara_HeadHairNeck": {
-          "max_ratio": 2.188,
-          "p99_ratio": 1.148,
-          "min_ratio": 0.209
+          "max_ratio": 2.112,
+          "p99_ratio": 1.147,
+          "min_ratio": 0.219
         },
         "Scrubs_Torso": {
           "max_ratio": 1.49,
-          "p99_ratio": 1.182,
-          "min_ratio": 0.644
+          "p99_ratio": 1.183,
+          "min_ratio": 0.643
         },
         "LabCoat_Body": {
-          "max_ratio": 5.974,
-          "p99_ratio": 1.617,
-          "min_ratio": 0.227
+          "max_ratio": 7.068,
+          "p99_ratio": 1.62,
+          "min_ratio": 0.098
         },
         "LabCoat_Sleeve_L": {
           "max_ratio": 2.901,
-          "p99_ratio": 2.249,
-          "min_ratio": 0.16
+          "p99_ratio": 2.233,
+          "min_ratio": 0.161
         },
         "LabCoat_Sleeve_R": {
-          "max_ratio": 2.235,
-          "p99_ratio": 1.897,
-          "min_ratio": 0.141
+          "max_ratio": 2.314,
+          "p99_ratio": 1.895,
+          "min_ratio": 0.135
         },
         "Forearm_Bare_L": {
           "max_ratio": 2.027,
@@ -502,9 +502,9 @@
           "min_ratio": 0.142
         },
         "Pants_MainShell": {
-          "max_ratio": 13.382,
-          "p99_ratio": 1.669,
-          "min_ratio": 0.316
+          "max_ratio": 12.492,
+          "p99_ratio": 1.667,
+          "min_ratio": 0.282
         },
         "Kneepad_Gusset_L": {
           "max_ratio": 1.623,
@@ -555,8 +555,8 @@
       "coat_skirt_thigh_overlaps": 0,
       "kneepad_strap_lower_overlaps": 0,
       "hips_z_m": 0.9189,
-      "crotch_min_z_m": 0.6833,
-      "crotch_dz_vs_rest_m": -0.0152,
+      "crotch_min_z_m": 0.684,
+      "crotch_dz_vs_rest_m": -0.0144,
       "worst_rigid_drift_mm": 0.00117,
       "rigid_drift_mm": {
         "Clara_Eyes": 0.0006,
@@ -577,28 +577,28 @@
       "edge_stretch": {
         "Clara_HeadHairNeck": {
           "max_ratio": 2.073,
-          "p99_ratio": 1.139,
-          "min_ratio": 0.288
+          "p99_ratio": 1.14,
+          "min_ratio": 0.244
         },
         "Scrubs_Torso": {
           "max_ratio": 1.5,
-          "p99_ratio": 1.223,
+          "p99_ratio": 1.224,
           "min_ratio": 0.605
         },
         "LabCoat_Body": {
-          "max_ratio": 3.817,
-          "p99_ratio": 1.386,
-          "min_ratio": 0.239
+          "max_ratio": 4.472,
+          "p99_ratio": 1.38,
+          "min_ratio": 0.211
         },
         "LabCoat_Sleeve_L": {
-          "max_ratio": 1.992,
-          "p99_ratio": 1.779,
-          "min_ratio": 0.238
+          "max_ratio": 1.985,
+          "p99_ratio": 1.751,
+          "min_ratio": 0.228
         },
         "LabCoat_Sleeve_R": {
-          "max_ratio": 2.158,
-          "p99_ratio": 1.813,
-          "min_ratio": 0.019
+          "max_ratio": 2.225,
+          "p99_ratio": 1.828,
+          "min_ratio": 0.036
         },
         "Forearm_Bare_L": {
           "max_ratio": 2.468,
@@ -631,9 +631,9 @@
           "min_ratio": 0.142
         },
         "Pants_MainShell": {
-          "max_ratio": 7.96,
-          "p99_ratio": 1.359,
-          "min_ratio": 0.516
+          "max_ratio": 7.457,
+          "p99_ratio": 1.357,
+          "min_ratio": 0.519
         },
         "Kneepad_Gusset_L": {
           "max_ratio": 1.675,

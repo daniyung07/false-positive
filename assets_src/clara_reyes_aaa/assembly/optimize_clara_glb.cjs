@@ -101,7 +101,9 @@ async function main() {
     const meta = await sharp(Buffer.from(imgBuf)).metadata();
     const tName = (tex.getName() || '').toLowerCase();
     let cap = maxTex;
-    if (heroHints.some((h) => tName.includes(h))) {
+    if (tName.includes('contact_ao')) {
+      cap = Math.max(maxTex, 960);
+    } else if (heroHints.some((h) => tName.includes(h))) {
       cap = heroMaxTex;
     } else if (prop512Hints.some((h) => tName.includes(h)) && !tName.includes('boot_rubber')) {
       cap = Math.min(maxTex, 512);
@@ -109,7 +111,9 @@ async function main() {
     const targetW = Math.min(meta.width || cap, cap);
     const targetH = Math.min(meta.height || cap, cap);
     let pipe = sharp(Buffer.from(imgBuf)).resize(targetW, targetH, { fit: 'inside', withoutEnlargement: true });
-    if (isData) {
+    if (tName.includes('contact_ao')) {
+      pipe = pipe.webp({ quality: 90, smartSubsample: false });
+    } else if (isData) {
       pipe = pipe.webp({ quality: normalQuality, smartSubsample: false });
     } else {
       pipe = pipe.webp({ quality: colorQuality, alphaQuality: 94 });

@@ -1,0 +1,27 @@
+{
+  "meshes": 78,
+  "prims": 78,
+  "aoMapActive": 26,
+  "aoChannels": {
+    "1": 26
+  },
+  "sheenMats": [],
+  "zeroRough": [],
+  "bones": 53,
+  "errors": [],
+  "boundsMin": [
+    -0.8614525047689003,
+    -1.670957922085567e-07,
+    -0.28318855076357824
+  ],
+  "boundsMax": [
+    0.8614528922616175,
+    1.7349750544577769,
+    0.19618466215292674
+  ],
+  "drawCallsBefore": 1,
+  "drawCalls": 88,
+  "triangles": 505740,
+  "console_errors": [],
+  "out_png": "assets_src/clara_reyes_aaa/renders/render_13_threejs_neutral_front.png"
+}

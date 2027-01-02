@@ -1,0 +1,723 @@
+{
+  "vcolor_bakes": {
+    "Mat_Clara_GloveShell": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_gloveshell_baked_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_gloveshell_baked_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_gloveshell_baked_normal.png",
+      "res": 2048,
+      "objects": [
+        "Clara_Glove_Shell_L",
+        "Clara_Glove_Shell_R"
+      ]
+    },
+    "Mat_Clara_HandSkin": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_handskin_baked_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_handskin_baked_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_handskin_baked_normal.png",
+      "res": 1024,
+      "objects": [
+        "Clara_Hand_Skin_L",
+        "Clara_Hand_Skin_R"
+      ]
+    },
+    "Mat_Knee_Shell": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_knee_shell_baked_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_knee_shell_baked_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_knee_shell_baked_normal.png",
+      "res": 1024,
+      "objects": [
+        "Kneepad_Shell_L",
+        "Kneepad_Shell_R",
+        "Kneepad_ShellVents_L_Bezel",
+        "Kneepad_ShellVents_R_Bezel"
+      ]
+    },
+    "Mat_Knee_Strap": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_knee_strap_baked_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_knee_strap_baked_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_knee_strap_baked_normal.png",
+      "res": 1024,
+      "objects": [
+        "Kneepad_Keeper_Lower_Lat_L_Tab",
+        "Kneepad_Keeper_Lower_Lat_R_Tab",
+        "Kneepad_Keeper_Lower_Med_L_Tab",
+        "Kneepad_Keeper_Lower_Med_R_Tab",
+        "Kneepad_Keeper_Upper_Lat_L_Tab",
+        "Kneepad_Keeper_Upper_Lat_R_Tab",
+        "Kneepad_Keeper_Upper_Med_L_Tab",
+        "Kneepad_Keeper_Upper_Med_R_Tab",
+        "Kneepad_StrapLower_L",
+        "Kneepad_StrapLower_R",
+        "Kneepad_StrapUpper_L",
+        "Kneepad_StrapUpper_R"
+      ]
+    }
+  },
+  "procedural_swatches": {
+    "Mat_Clara_Button_Matte": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_button_matte_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_button_matte_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_button_matte_normal.png",
+      "res": 512,
+      "uv_created": 0
+    },
+    "Mat_BP_IV_BlueClip": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_iv_blueclip_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_iv_blueclip_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_iv_blueclip_normal.png",
+      "res": 512,
+      "uv_created": 0
+    },
+    "Mat_BP_IV_PortWhite": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_iv_portwhite_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_iv_portwhite_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_iv_portwhite_normal.png",
+      "res": 512,
+      "uv_created": 0
+    },
+    "Mat_BP_Vial_PurpleCap": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_vial_purplecap_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_vial_purplecap_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_vial_purplecap_normal.png",
+      "res": 512,
+      "uv_created": 0
+    },
+    "Mat_BP_Vial_Serum": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_vial_serum_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_vial_serum_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_vial_serum_normal.png",
+      "res": 512,
+      "uv_created": 0
+    },
+    "Mat_Boot_Stitch": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_stitch_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_stitch_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_stitch_normal.png",
+      "res": 512,
+      "uv_created": 0
+    }
+  },
+  "flattened_images": {
+    "Mat_Boot_Lace": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_lace_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_lace_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_lace_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Boot_Midsole": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_midsole_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_midsole_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_midsole_normal.png",
+      "uv_scale": [
+        3.200000047683716,
+        3.200000047683716
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Boot_Nylon": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_nylon_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_nylon_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_nylon_normal.png",
+      "uv_scale": [
+        3.200000047683716,
+        3.200000047683716
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Boot_Rubber": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_rubber_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_rubber_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_rubber_normal.png",
+      "uv_scale": [
+        3.799999952316284,
+        3.799999952316284
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Boot_Suede": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_suede_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_suede_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_boot_suede_normal.png",
+      "uv_scale": [
+        4.199999809265137,
+        4.199999809265137
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_BP_Canister_Olive": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_canister_olive_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_canister_olive_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_canister_olive_normal.png",
+      "uv_scale": [
+        3.5,
+        3.5
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_BP_Cordura_Olive": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_cordura_olive_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_cordura_olive_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_cordura_olive_normal.png",
+      "uv_scale": [
+        4.199999809265137,
+        4.199999809265137
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_BP_Cordura_OliveDark": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_cordura_olivedark_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_cordura_olivedark_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_cordura_olivedark_normal.png",
+      "uv_scale": [
+        4.199999809265137,
+        4.199999809265137
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_BP_IV_Label": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_iv_label_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_iv_label_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_iv_label_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_BP_Molle_Olive": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_molle_olive_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_molle_olive_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_molle_olive_normal.png",
+      "uv_scale": [
+        2.799999952316284,
+        3.799999952316284
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_BP_Paracord_OliveTan": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_paracord_olivetan_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_paracord_olivetan_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_paracord_olivetan_normal.png",
+      "uv_scale": [
+        1.399999976158142,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_BP_ReagentBottle_Clear": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_reagentbottle_clear_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_reagentbottle_clear_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_bp_reagentbottle_clear_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 0.48
+    },
+    "Mat_Clara_Armband_REYES": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_armband_reyes_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_armband_reyes_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_armband_reyes_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_BadgeBiohazard": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_badgebiohazard_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_badgebiohazard_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_badgebiohazard_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_BadgeBlue": {
+      "albedo": null,
+      "orm": null,
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_badgeblue_normal.png",
+      "uv_scale": [
+        16.0,
+        16.0
+      ],
+      "metallic": 0.03999999910593033,
+      "alpha": 1.0
+    },
+    "Mat_Clara_BadgeID": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_badgeid_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_badgeid_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_badgeid_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_BrushedSteel": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_brushedsteel_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_brushedsteel_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_brushedsteel_normal.png",
+      "uv_scale": [
+        6.0,
+        6.0
+      ],
+      "metallic": 0.949999988079071,
+      "alpha": 1.0
+    },
+    "Mat_Clara_CorduraOlive": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_corduraolive_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_corduraolive_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_corduraolive_normal.png",
+      "uv_scale": [
+        8.0,
+        8.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_DosimeterBody": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_dosimeterbody_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_dosimeterbody_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_dosimeterbody_normal.png",
+      "uv_scale": [
+        14.0,
+        14.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_DosimeterFace": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_dosimeterface_albedo.png",
+      "orm": null,
+      "normal": null,
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_EyeIrisSclera": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_eyeirissclera_albedo.png",
+      "orm": null,
+      "normal": null,
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_Forearm_Skin_L": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_forearm_skin_l_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_forearm_skin_l_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_forearm_skin_l_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_Forearm_Tattoo_R": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_forearm_tattoo_r_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_forearm_tattoo_r_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_forearm_tattoo_r_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_GloveSuede": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_glovesuede_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_glovesuede_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_glovesuede_normal.png",
+      "uv_scale": [
+        2.200000047683716,
+        2.200000047683716
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_GloveTPR": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_glovetpr_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_glovetpr_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_glovetpr_normal.png",
+      "uv_scale": [
+        2.4000000953674316,
+        2.4000000953674316
+      ],
+      "metallic": 0.019999999552965164,
+      "alpha": 1.0
+    },
+    "Mat_Clara_HairBase": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_hairbase_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_hairbase_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_hairbase_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_HardwareBlack": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_hardwareblack_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_hardwareblack_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_hardwareblack_normal.png",
+      "uv_scale": [
+        12.0,
+        12.0
+      ],
+      "metallic": 0.07999999821186066,
+      "alpha": 1.0
+    },
+    "Mat_Clara_HeadSkin": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_headskin_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_headskin_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_headskin_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_LabCoat_Body": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_labcoat_body_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_labcoat_body_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_labcoat_body_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_LabCoat_Cuff": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_labcoat_cuff_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_labcoat_cuff_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_labcoat_cuff_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_LabCoat_Pocket": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_labcoat_pocket_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_labcoat_pocket_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_labcoat_pocket_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_LabCoat_Sleeve": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_labcoat_sleeve_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_labcoat_sleeve_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_labcoat_sleeve_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_MolleOlive": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_molleolive_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_molleolive_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_molleolive_normal.png",
+      "uv_scale": [
+        14.0,
+        14.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_RespiratorCanister": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_respiratorcanister_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_respiratorcanister_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_respiratorcanister_normal.png",
+      "uv_scale": [
+        12.0,
+        12.0
+      ],
+      "metallic": 0.07999999821186066,
+      "alpha": 1.0
+    },
+    "Mat_Clara_RespiratorRubber": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_respiratorrubber_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_respiratorrubber_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_respiratorrubber_normal.png",
+      "uv_scale": [
+        10.0,
+        10.0
+      ],
+      "metallic": 0.019999999552965164,
+      "alpha": 1.0
+    },
+    "Mat_Clara_Scrubs_Teal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_scrubs_teal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_scrubs_teal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_scrubs_teal_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_VialBlood": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_vialblood_albedo.png",
+      "orm": null,
+      "normal": null,
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_VialLabel": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_viallabel_albedo.png",
+      "orm": null,
+      "normal": null,
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_VialRedCap": {
+      "albedo": null,
+      "orm": null,
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_vialredcap_normal.png",
+      "uv_scale": [
+        20.0,
+        20.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Clara_Watch_Dial": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_watch_dial_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_watch_dial_orm.png",
+      "normal": null,
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.18000000715255737,
+      "alpha": 1.0
+    },
+    "Mat_Clara_WebbingBlack": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_webbingblack_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_webbingblack_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_webbingblack_normal.png",
+      "uv_scale": [
+        14.0,
+        14.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Knee_Gusset": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_knee_gusset_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_knee_gusset_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_knee_gusset_normal.png",
+      "uv_scale": [
+        2.200000047683716,
+        2.200000047683716
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Knee_Hardware": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_knee_hardware_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_knee_hardware_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_knee_hardware_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.05999999865889549,
+      "alpha": 1.0
+    },
+    "Mat_Pants_Hardware": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_hardware_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_hardware_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_hardware_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.8999999761581421,
+      "alpha": 1.0
+    },
+    "Mat_Pants_Reinforced": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_reinforced_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_reinforced_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_reinforced_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Pants_Stitch": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_stitch_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_stitch_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_stitch_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    },
+    "Mat_Pants_ThighStrap_Webbing": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_thighstrap_webbing_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_thighstrap_webbing_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_thighstrap_webbing_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "alpha": 1.0
+    }
+  },
+  "native_tiled_color0": {
+    "Mat_Pants_Ripstop_OliveCharcoal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_ripstop_olivecharcoal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_ripstop_olivecharcoal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_pants_ripstop_olivecharcoal_normal.png",
+      "native_tiled_uv0": true,
+      "color0_attr": "pants_wear",
+      "objects": [
+        "Pants_CalfPocket_L_Body",
+        "Pants_CalfPocket_L_Flap",
+        "Pants_CalfPocket_R_Body",
+        "Pants_CalfPocket_R_Flap",
+        "Pants_Fly_Placket",
+        "Pants_MainShell",
+        "Pants_Rear_SeatReinforcement",
+        "Pants_RearPocket_L_Flap",
+        "Pants_RearPocket_R_Flap",
+        "Pants_SlashPocket_L_Welt",
+        "Pants_SlashPocket_R_Welt",
+        "Pants_ThighCargo_L_Body",
+        "Pants_ThighCargo_L_Flap"
+      ]
+    }
+  },
+  "hair_cards_mask": {
+    "Mat_Clara_HairCards": {
+      "ok": true,
+      "albedo_rgba": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_haircards_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_haircards_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/mat_clara_haircards_normal.png"
+    }
+  },
+  "constants": [
+    "Mat_Clara_BadgeBack",
+    "Mat_Clara_Eyebrows(alpha_tex)",
+    "Mat_Clara_Eyelashes(alpha_tex)",
+    "Mat_Clara_FilterWarnRing",
+    "Mat_Clara_FingerNail",
+    "Mat_Clara_GloveLining",
+    "Mat_Clara_HairTie",
+    "Mat_Clara_RadioScreen",
+    "Mat_Clara_Teeth",
+    "Mat_Clara_Tongue",
+    "Mat_Knee_Piping",
+    "Mat_Pants_PocketCavity"
+  ],
+  "alpha_blend": [
+    "Mat_Clara_EyeCornea",
+    "Mat_Clara_Watch_Glass",
+    "Mat_BP_IV_Bag_PVC",
+    "Mat_BP_IV_Saline_Fluid",
+    "Mat_BP_IV_Tubing_Vinyl",
+    "Mat_BP_Reagent_Fluid",
+    "Mat_BP_Vial_Glass"
+  ],
+  "draw_call_consolidation": {
+    "before_meshes": 378,
+    "after_meshes": 77,
+    "merged_groups": 50
+  },
+  "contact_ao": {
+    "ok": true,
+    "ao_path": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/textures/clara_contact_ao_960.png",
+    "res": 960,
+    "samples": 96,
+    "distance_m": 0.055,
+    "target_meshes": 26,
+    "skipped_meshes": 0,
+    "isolated_no_ao_mats": 0,
+    "isolated_no_ao_slots": 0,
+    "target_materials": 26,
+    "raw_ao_p01": 0.0,
+    "raw_ao_p05": 0.0,
+    "raw_ao_mean": 0.4931,
+    "raw_ao_p95": 1.0,
+    "shaped_ao_min": 0.22,
+    "shaped_ao_p05": 0.22,
+    "shaped_ao_p50": 0.4125,
+    "shaped_ao_mean": 0.5629,
+    "frac_le_030": 0.4622,
+    "post_lift_applied": true,
+    "inner_lining_texels_pct": 12.83,
+    "lifted_ao_min": 0.28,
+    "lifted_ao_p50": 0.82,
+    "lifted_ao_mean": 0.8328,
+    "lifted_frac_le_030": 0.0754,
+    "buried_polys_pct": 45.81,
+    "lift_zone_texels_pct": 66.21
+  },
+  "pbr_dispersion_export": {
+    "ok": true,
+    "materials_audited": 78,
+    "roughness_mean": 0.6139,
+    "roughness_std": 0.2455,
+    "roughness_p05": 0.1725,
+    "roughness_p95": 0.8902,
+    "roughness_spread_p95_p05": 0.7176
+  },
+  "deform_bones": 53,
+  "ctrl_bones_excluded": 14,
+  "has_headtop_end": true,
+  "high_glb": "/home/antigravity/daniyung07/false-positive/assets_src/clara_reyes_aaa/dist/clara_reyes_aaa_high.glb",
+  "high_glb_mb": 143.09,
+  "textures_written": 167
+}

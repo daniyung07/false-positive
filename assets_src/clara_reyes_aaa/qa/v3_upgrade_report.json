@@ -1,0 +1,138 @@
+{
+  "mat_consolidation": {
+    "swapped_slots": 72,
+    "removed_mats": 21,
+    "used_mats_after": 78
+  },
+  "stage_b": {
+    "fixed_strap_adjusters": [
+      "BP_StrapAdjuster_L",
+      "BP_StrapAdjuster_R"
+    ],
+    "bp_widened_meshes": 100,
+    "rope_boosted_objs": 7,
+    "thigh_strap_objs_boosted": 10,
+    "coat_flared": true,
+    "resp_strap_snapped": 276,
+    "resp_strap_seated": true,
+    "head_sculpted": true,
+    "boot_slim": {
+      "modified": [
+        {
+          "name": "Boot_Eyestay_Lat_L",
+          "verts": 45
+        },
+        {
+          "name": "Boot_Eyestay_Lat_R",
+          "verts": 45
+        },
+        {
+          "name": "Boot_Eyestay_Med_L",
+          "verts": 49
+        },
+        {
+          "name": "Boot_Eyestay_Med_R",
+          "verts": 49
+        },
+        {
+          "name": "Boot_Hardware_L",
+          "verts": 254
+        },
+        {
+          "name": "Boot_Hardware_R",
+          "verts": 254
+        },
+        {
+          "name": "Boot_Laces_L",
+          "verts": 400
+        },
+        {
+          "name": "Boot_Laces_R",
+          "verts": 400
+        },
+        {
+          "name": "Boot_Stitches_L",
+          "verts": 1589
+        },
+        {
+          "name": "Boot_Stitches_R",
+          "verts": 1589
+        },
+        {
+          "name": "Boot_Suede_HeelCounter_L",
+          "verts": 357
+        },
+        {
+          "name": "Boot_Suede_HeelCounter_R",
+          "verts": 357
+        },
+        {
+          "name": "Boot_Suede_ToeCap_L",
+          "verts": 1304
+        },
+        {
+          "name": "Boot_Suede_ToeCap_R",
+          "verts": 1304
+        },
+        {
+          "name": "Boot_Tongue_L",
+          "verts": 96
+        },
+        {
+          "name": "Boot_Tongue_R",
+          "verts": 96
+        },
+        {
+          "name": "Boot_Upper_Main_L",
+          "verts": 737
+        },
+        {
+          "name": "Boot_Upper_Main_R",
+          "verts": 737
+        }
+      ],
+      "cx_l": 0.1582,
+      "cx_r": -0.1582
+    },
+    "boot_zmin_after": 0.0
+  },
+  "hair_v3": {
+    "ok": true,
+    "preserved_v2_hair": true,
+    "scalp_temple_closed": 48,
+    "alpha_frac_ge_045": 0.375,
+    "hair_card_verts": 11472,
+    "hair_card_polys": 11234,
+    "added_wisps": 4,
+    "bun_verts_scaled": 5313,
+    "tendril_nudged": 1327,
+    "bun_c": [
+      0.0008,
+      0.1095,
+      1.685
+    ]
+  },
+  "stage_c": {
+    "coat_polys": 26984,
+    "pants_polys": 6052,
+    "indent": {
+      "indented_verts": 1079,
+      "per_obj": {
+        "LabCoat_Body": 71,
+        "Pants_MainShell": 1008
+      }
+    },
+    "pants_kp_pulled_iters": 0,
+    "coat_pants_pushed_iters": 0
+  },
+  "stage_d": {
+    "graded": 36
+  },
+  "rig_topo_audit": {
+    "deform_bones": 53,
+    "has_headtop_end": true,
+    "nm_edges": 0,
+    "world_bad_lr": [],
+    "used_mats": 78
+  }
+}
