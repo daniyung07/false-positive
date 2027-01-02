@@ -1,0 +1,659 @@
+{
+  "multi_mat_splits": 30,
+  "native_tiled_color0": {
+    "Mat_Jax_BDU_UrbanCamo": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_bdu_urbancamo_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_bdu_urbancamo_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_bdu_urbancamo_normal.png",
+      "native_tiled_uv0": true,
+      "color0_attr": "camo_wear",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "scale_lin": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "objects": [
+        "Jax_BDU_AnkleCuff_L",
+        "Jax_BDU_AnkleCuff_R",
+        "Jax_BDU_CargoPants",
+        "Jax_BDU_CargoPocket_L",
+        "Jax_BDU_CargoPocket_R",
+        "Jax_BDU_CargoPocketFlap_L",
+        "Jax_BDU_CargoPocketFlap_R",
+        "Jax_BDU_FlyPlacket",
+        "Jax_BDU_KneePanel_L",
+        "Jax_BDU_KneePanel_R",
+        "Jax_BDU_RearPocketBody_L",
+        "Jax_BDU_RearPocketBody_R",
+        "Jax_BDU_RearPocketFlap_L",
+        "Jax_BDU_RearPocketFlap_R",
+        "Jax_BDU_SeatPanel",
+        "Jax_BDU_Shirt",
+        "Jax_BDU_ShirtPlacket",
+        "Jax_BDU_StubCollar",
+        "Jax_BDU_Waistband",
+        "Jax_BDU_WristCuff_L",
+        "Jax_BDU_WristCuff_R"
+      ]
+    },
+    "Mat_Jax_BDU_TrimDark": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_bdu_trimdark_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_bdu_trimdark_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_bdu_trimdark_normal.png",
+      "native_tiled_uv0": true,
+      "color0_attr": "camo_wear",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "scale_lin": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "objects": [
+        "Jax_BDU_BeltLoops",
+        "Jax_BDU_FlyBarTack"
+      ]
+    }
+  },
+  "alpha_blend": [
+    {
+      "mat": "Mat_Jax_EyeCornea",
+      "alpha": 0.03,
+      "roughness": 0.055,
+      "transmission": 0.0
+    },
+    {
+      "mat": "Mat_Jax_GoggleLensSmoked",
+      "alpha": 0.72,
+      "roughness": 0.24,
+      "transmission": 0.0
+    }
+  ],
+  "flattened_images": {
+    "Mat_Jax_BalaclavaKnit": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_balaclavaknit_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_balaclavaknit_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_balaclavaknit_normal.png",
+      "uv_scale": [
+        4.0,
+        4.0
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "tint(1.0,[0.76, 0.78, 0.8])",
+        "mr(0.045,0.99)"
+      ]
+    },
+    "Mat_Jax_BDU_Button": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_bdu_button_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_bdu_button_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_bdu_button_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "cl(0.46,0.65)"
+      ]
+    },
+    "Mat_Jax_Belt_CorduraCharcoal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_belt_corduracharcoal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_belt_corduracharcoal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_belt_corduracharcoal_normal.png",
+      "uv_scale": [
+        6.25,
+        6.25
+      ],
+      "metallic": 0.0,
+      "applied_ops": []
+    },
+    "Mat_Jax_Belt_PolymerBlack": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_belt_polymerblack_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_belt_polymerblack_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_belt_polymerblack_normal.png",
+      "uv_scale": [
+        16.66666603088379,
+        16.66666603088379
+      ],
+      "metallic": 0.03999999910593033,
+      "applied_ops": []
+    },
+    "Mat_Jax_Belt_WebbingCharcoal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_belt_webbingcharcoal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_belt_webbingcharcoal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_belt_webbingcharcoal_normal.png",
+      "uv_scale": [
+        8.333333015441895,
+        8.333333015441895
+      ],
+      "metallic": 0.0,
+      "applied_ops": []
+    },
+    "Mat_Jax_BootLeather": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_bootleather_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_bootleather_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_bootleather_normal.png",
+      "uv_scale": [
+        6.5,
+        6.5
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "hsv(0.9,0.78)",
+        "cl(0.048,0.96)"
+      ]
+    },
+    "Mat_Jax_EyeIrisSclera": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_eyeirissclera_albedo.png",
+      "orm": null,
+      "normal": null,
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "hsv(0.65,0.68)"
+      ]
+    },
+    "Mat_Jax_FoamSeal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_foamseal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_foamseal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_foamseal_normal.png",
+      "uv_scale": [
+        5.0,
+        5.0
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "tint(1.0,[0.55, 0.56, 0.58])",
+        "mr(0.045,0.99)"
+      ]
+    },
+    "Mat_Jax_GasMaskMetal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_gasmaskmetal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_gasmaskmetal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_gasmaskmetal_normal.png",
+      "uv_scale": [
+        5.0,
+        5.0
+      ],
+      "metallic": 0.8799999952316284,
+      "applied_ops": [
+        "tint(1.0,[0.48, 0.5, 0.55])",
+        "mr(0.045,0.99)"
+      ]
+    },
+    "Mat_Jax_GasMaskRubber": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_gasmaskrubber_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_gasmaskrubber_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_gasmaskrubber_normal.png",
+      "uv_scale": [
+        3.0,
+        3.0
+      ],
+      "metallic": 0.03999999910593033,
+      "applied_ops": [
+        "tint(1.0,[0.72, 0.74, 0.78])",
+        "mr(0.045,0.99)"
+      ]
+    },
+    "Mat_Jax_Glove_KnuckleArmor": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_knucklearmor_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_knucklearmor_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_knucklearmor_normal.png",
+      "uv_scale": [
+        2.5999999046325684,
+        2.5999999046325684
+      ],
+      "metallic": 0.03999999910593033,
+      "applied_ops": [
+        "tint(1.0,[0.82, 0.82, 0.81])",
+        "mr(0.048,0.99)"
+      ]
+    },
+    "Mat_Jax_Glove_Leather": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_leather_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_leather_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_leather_normal.png",
+      "uv_scale": [
+        2.0,
+        2.0
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "tint(1.0,[0.68, 0.69, 0.68])",
+        "mr(0.048,0.99)"
+      ]
+    },
+    "Mat_Jax_Glove_Neoprene": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_neoprene_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_neoprene_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_neoprene_normal.png",
+      "uv_scale": [
+        2.0,
+        2.0
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "tint(1.0,[0.72, 0.73, 0.72])",
+        "mr(0.048,0.99)"
+      ]
+    },
+    "Mat_Jax_Glove_Nylon": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_nylon_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_nylon_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_nylon_normal.png",
+      "uv_scale": [
+        2.200000047683716,
+        2.200000047683716
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "tint(1.0,[0.76, 0.77, 0.76])",
+        "mr(0.048,0.99)"
+      ]
+    },
+    "Mat_Jax_Glove_PalmGrip": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_palmgrip_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_palmgrip_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_palmgrip_normal.png",
+      "uv_scale": [
+        2.4000000953674316,
+        2.4000000953674316
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "tint(1.0,[0.72, 0.72, 0.71])",
+        "mr(0.048,0.99)"
+      ]
+    },
+    "Mat_Jax_Glove_RubberPad": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_rubberpad_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_rubberpad_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_glove_rubberpad_normal.png",
+      "uv_scale": [
+        2.4000000953674316,
+        2.4000000953674316
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "tint(1.0,[0.68, 0.69, 0.68])",
+        "mr(0.048,0.99)"
+      ]
+    },
+    "Mat_Jax_GoggleTPU": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_goggletpu_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_goggletpu_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_goggletpu_normal.png",
+      "uv_scale": [
+        3.5,
+        3.5
+      ],
+      "metallic": 0.03999999910593033,
+      "applied_ops": [
+        "tint(1.0,[0.64, 0.66, 0.7])",
+        "mr(0.045,0.99)"
+      ]
+    },
+    "Mat_Jax_GreavePolymer": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_greavepolymer_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_greavepolymer_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_greavepolymer_normal.png",
+      "uv_scale": [
+        6.800000190734863,
+        6.800000190734863
+      ],
+      "metallic": 0.03999999910593033,
+      "applied_ops": [
+        "hsv(0.9,0.78)",
+        "cl(0.048,0.96)"
+      ]
+    },
+    "Mat_Jax_Hardware_Gunmetal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_hardware_gunmetal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_hardware_gunmetal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_hardware_gunmetal_normal.png",
+      "uv_scale": [
+        25.0,
+        25.0
+      ],
+      "metallic": 0.8999999761581421,
+      "applied_ops": []
+    },
+    "Mat_Jax_HardwareGunmetal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_hardwaregunmetal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_hardwaregunmetal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_hardwaregunmetal_normal.png",
+      "uv_scale": [
+        6.0,
+        6.0
+      ],
+      "metallic": 0.8999999761581421,
+      "applied_ops": [
+        "hsv(0.9,0.9)",
+        "cl(0.048,0.96)"
+      ]
+    },
+    "Mat_Jax_HelmetEdgeRubber": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_helmetedgerubber_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_helmetedgerubber_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_helmetedgerubber_normal.png",
+      "uv_scale": [
+        3.200000047683716,
+        3.200000047683716
+      ],
+      "metallic": 0.03999999910593033,
+      "applied_ops": [
+        "tint(1.0,[0.56, 0.58, 0.6])",
+        "mr(0.045,0.99)"
+      ]
+    },
+    "Mat_Jax_HelmetHardware": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_helmethardware_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_helmethardware_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_helmethardware_normal.png",
+      "uv_scale": [
+        4.0,
+        4.0
+      ],
+      "metallic": 0.8600000143051147,
+      "applied_ops": [
+        "tint(1.0,[0.68, 0.71, 0.76])",
+        "mr(0.045,0.99)"
+      ]
+    },
+    "Mat_Jax_HelmetPolymer": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_helmetpolymer_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_helmetpolymer_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_helmetpolymer_normal.png",
+      "uv_scale": [
+        3.0,
+        3.0
+      ],
+      "metallic": 0.03999999910593033,
+      "applied_ops": [
+        "tint(1.0,[0.76, 0.78, 0.82])",
+        "mr(0.045,0.99)"
+      ]
+    },
+    "Mat_Jax_HelmetShell": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_helmetshell_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_helmetshell_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_helmetshell_normal.png",
+      "uv_scale": [
+        2.200000047683716,
+        2.200000047683716
+      ],
+      "metallic": 0.03999999910593033,
+      "applied_ops": [
+        "tint(1.0,[0.48, 0.5, 0.53])",
+        "mr(0.045,0.99)"
+      ]
+    },
+    "Mat_Jax_NeoprenePad": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_neoprenepad_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_neoprenepad_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_neoprenepad_normal.png",
+      "uv_scale": [
+        10.5,
+        10.5
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "hsv(0.9,0.86)",
+        "cl(0.048,0.96)"
+      ]
+    },
+    "Mat_Jax_Olive_Cordura": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_olive_cordura_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_olive_cordura_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_olive_cordura_normal.png",
+      "uv_scale": [
+        6.25,
+        6.25
+      ],
+      "metallic": 0.0,
+      "applied_ops": []
+    },
+    "Mat_Jax_Olive_Webbing": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_olive_webbing_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_olive_webbing_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_olive_webbing_normal.png",
+      "uv_scale": [
+        10.0,
+        10.0
+      ],
+      "metallic": 0.0,
+      "applied_ops": []
+    },
+    "Mat_Jax_StrapWebbing": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_strapwebbing_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_strapwebbing_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_strapwebbing_normal.png",
+      "uv_scale": [
+        11.0,
+        11.0
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "hsv(0.9,0.86)",
+        "cl(0.048,0.96)"
+      ]
+    },
+    "Mat_Jax_VelcroLoop": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_velcroloop_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_velcroloop_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_velcroloop_normal.png",
+      "uv_scale": [
+        4.800000190734863,
+        4.800000190734863
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "tint(1.0,[0.78, 0.8, 0.82])",
+        "mr(0.045,0.99)"
+      ]
+    },
+    "Mat_Jax_Vest_Carabiner": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_carabiner_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_carabiner_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_carabiner_normal.png",
+      "uv_scale": [
+        12.0,
+        12.0
+      ],
+      "metallic": 0.8999999761581421,
+      "applied_ops": [
+        "tint(1.0,[1.35, 1.38, 1.4])"
+      ]
+    },
+    "Mat_Jax_Vest_Cordura": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_cordura_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_cordura_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_cordura_normal.png",
+      "uv_scale": [
+        4.199999809265137,
+        4.199999809265137
+      ],
+      "metallic": 0.0,
+      "applied_ops": []
+    },
+    "Mat_Jax_Vest_MOLLE": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_molle_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_molle_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_molle_normal.png",
+      "uv_scale": [
+        5.5,
+        5.5
+      ],
+      "metallic": 0.0,
+      "applied_ops": []
+    },
+    "Mat_Jax_Vest_PauldronCamo": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_pauldroncamo_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_pauldroncamo_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_pauldroncamo_normal.png",
+      "uv_scale": [
+        2.2699999809265137,
+        2.2699999809265137
+      ],
+      "metallic": 0.0,
+      "applied_ops": []
+    },
+    "Mat_Jax_Vest_Polymer": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_polymer_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_polymer_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_polymer_normal.png",
+      "uv_scale": [
+        5.0,
+        5.0
+      ],
+      "metallic": 0.03999999910593033,
+      "applied_ops": [
+        "tint(1.0,[0.68, 0.7, 0.73])"
+      ]
+    },
+    "Mat_Jax_Vest_RadioBody": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_radiobody_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_radiobody_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_radiobody_normal.png",
+      "uv_scale": [
+        6.5,
+        6.5
+      ],
+      "metallic": 0.03999999910593033,
+      "applied_ops": [
+        "tint(1.0,[0.95, 0.96, 0.94])"
+      ]
+    },
+    "Mat_Jax_Vest_ShellBrass": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_shellbrass_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_shellbrass_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_shellbrass_normal.png",
+      "uv_scale": [
+        12.0,
+        12.0
+      ],
+      "metallic": 0.9399999976158142,
+      "applied_ops": [
+        "tint(1.0,[1.22, 1.15, 0.92])"
+      ]
+    },
+    "Mat_Jax_Vest_ShellCrimson": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_shellcrimson_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_shellcrimson_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_shellcrimson_normal.png",
+      "uv_scale": [
+        10.0,
+        10.0
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "tint(1.0,[1.25, 0.85, 0.85])"
+      ]
+    },
+    "Mat_Jax_Vest_Velcro": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_velcro_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_velcro_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vest_velcro_normal.png",
+      "uv_scale": [
+        8.0,
+        8.0
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "tint(1.0,[0.76, 0.78, 0.8])"
+      ]
+    },
+    "Mat_Jax_VibramRubber": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vibramrubber_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vibramrubber_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_vibramrubber_normal.png",
+      "uv_scale": [
+        8.0,
+        8.0
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "hsv(0.9,0.8)",
+        "cl(0.048,0.96)"
+      ]
+    },
+    "Mat_Jax_WebbingStrap": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_webbingstrap_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_webbingstrap_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/mat_jax_webbingstrap_normal.png",
+      "uv_scale": [
+        3.5999999046325684,
+        3.5999999046325684
+      ],
+      "metallic": 0.0,
+      "applied_ops": [
+        "tint(1.0,[0.82, 0.84, 0.86])",
+        "mr(0.045,0.99)"
+      ]
+    }
+  },
+  "constants": [
+    "Mat_Jax_Glove_InnerLining",
+    "Mat_Jax_Glove_Stitch",
+    "Mat_Jax_Glove_VelcroLoop",
+    "Mat_Jax_OrbitalSkin"
+  ],
+  "draw_call_consolidation": {
+    "before_meshes": 215,
+    "after_meshes": 48,
+    "merged_groups": 35
+  },
+  "contact_ao": {
+    "ok": true,
+    "ao_path": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/textures/jax_contact_ao_960.png",
+    "res": 960,
+    "samples": 96,
+    "distance_m": 0.055,
+    "target_meshes": 21,
+    "skipped_meshes": 1,
+    "isolated_no_ao_mats": 0,
+    "isolated_no_ao_slots": 0,
+    "target_materials": 21,
+    "raw_ao_p01": 0.0,
+    "raw_ao_p05": 0.0,
+    "raw_ao_mean": 0.5301,
+    "raw_ao_p95": 1.0,
+    "shaped_ao_min": 0.22,
+    "shaped_ao_p05": 0.22,
+    "shaped_ao_p50": 0.5456,
+    "shaped_ao_mean": 0.5915,
+    "frac_le_030": 0.4217,
+    "post_lift_applied": true,
+    "buried_polys_pct": 39.01,
+    "lift_zone_texels_pct": 62.6,
+    "lifted_ao_min": 0.28,
+    "lifted_ao_p50": 0.82,
+    "lifted_ao_mean": 0.8358,
+    "lifted_frac_le_030": 0.0853
+  },
+  "pbr_dispersion_export": {
+    "ok": true,
+    "materials_audited": 50,
+    "roughness_mean": 0.6431,
+    "roughness_std": 0.2262,
+    "roughness_p05": 0.2039,
+    "roughness_p95": 0.92,
+    "roughness_spread_p95_p05": 0.7161
+  },
+  "deform_bones": 53,
+  "ctrl_bones_excluded": 14,
+  "has_headtop_end": true,
+  "high_glb": "/home/antigravity/daniyung07/false-positive/assets_src/jax_okafor_aaa/dist/jax_okafor_aaa_high.glb",
+  "high_glb_mb": 119.79,
+  "textures_written": 125
+}

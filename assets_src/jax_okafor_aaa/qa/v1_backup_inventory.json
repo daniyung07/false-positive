@@ -1,0 +1,7066 @@
+{
+  "blend": "assets_src/jax_okafor_aaa/dist/jax_okafor_v1_backup.blend",
+  "armature": "JAX_RIG",
+  "deform_bones": 53,
+  "ctrl_bones": 14,
+  "has_headtop_end": true,
+  "mesh_count": 174,
+  "total_verts": 190111,
+  "total_polys": 191317,
+  "total_nm_edges": 0,
+  "world_bad_lr": [],
+  "height_m": 1.95,
+  "z_min": 0.0,
+  "z_max": 1.95,
+  "slices_12": [
+    {
+      "band": 0,
+      "z_frac": [
+        0.0,
+        0.083
+      ],
+      "width_x_ratio": 0.2758,
+      "depth_y_ratio": 0.1915,
+      "width_x_m": 0.5378,
+      "depth_y_m": 0.3734
+    },
+    {
+      "band": 1,
+      "z_frac": [
+        0.083,
+        0.167
+      ],
+      "width_x_ratio": 0.2823,
+      "depth_y_ratio": 0.1074,
+      "width_x_m": 0.5506,
+      "depth_y_m": 0.2095
+    },
+    {
+      "band": 2,
+      "z_frac": [
+        0.167,
+        0.25
+      ],
+      "width_x_ratio": 0.2835,
+      "depth_y_ratio": 0.1268,
+      "width_x_m": 0.5528,
+      "depth_y_m": 0.2473
+    },
+    {
+      "band": 3,
+      "z_frac": [
+        0.25,
+        0.333
+      ],
+      "width_x_ratio": 0.2797,
+      "depth_y_ratio": 0.1294,
+      "width_x_m": 0.5455,
+      "depth_y_m": 0.2524
+    },
+    {
+      "band": 4,
+      "z_frac": [
+        0.333,
+        0.417
+      ],
+      "width_x_ratio": 0.3519,
+      "depth_y_ratio": 0.1302,
+      "width_x_m": 0.6861,
+      "depth_y_m": 0.254
+    },
+    {
+      "band": 5,
+      "z_frac": [
+        0.417,
+        0.5
+      ],
+      "width_x_ratio": 0.349,
+      "depth_y_ratio": 0.1801,
+      "width_x_m": 0.6805,
+      "depth_y_m": 0.3513
+    },
+    {
+      "band": 6,
+      "z_frac": [
+        0.5,
+        0.583
+      ],
+      "width_x_ratio": 0.2692,
+      "depth_y_ratio": 0.2455,
+      "width_x_m": 0.525,
+      "depth_y_m": 0.4788
+    },
+    {
+      "band": 7,
+      "z_frac": [
+        0.583,
+        0.667
+      ],
+      "width_x_ratio": 0.2754,
+      "depth_y_ratio": 0.2554,
+      "width_x_m": 0.537,
+      "depth_y_m": 0.4981
+    },
+    {
+      "band": 8,
+      "z_frac": [
+        0.667,
+        0.75
+      ],
+      "width_x_ratio": 0.2958,
+      "depth_y_ratio": 0.2355,
+      "width_x_m": 0.5767,
+      "depth_y_m": 0.4593
+    },
+    {
+      "band": 9,
+      "z_frac": [
+        0.75,
+        0.833
+      ],
+      "width_x_ratio": 1.0819,
+      "depth_y_ratio": 0.2267,
+      "width_x_m": 2.1097,
+      "depth_y_m": 0.4421
+    },
+    {
+      "band": 10,
+      "z_frac": [
+        0.833,
+        0.917
+      ],
+      "width_x_ratio": 0.7202,
+      "depth_y_ratio": 0.1957,
+      "width_x_m": 1.4044,
+      "depth_y_m": 0.3815
+    },
+    {
+      "band": 11,
+      "z_frac": [
+        0.917,
+        1.0
+      ],
+      "width_x_ratio": 0.127,
+      "depth_y_ratio": 0.1531,
+      "width_x_m": 0.2477,
+      "depth_y_m": 0.2986
+    }
+  ],
+  "material_count_used": 48,
+  "meshes": [
+    {
+      "name": "Glove_DorsalBackPanel_L",
+      "data_name": "Glove_DorsalBackPanel_L",
+      "verts": 560,
+      "polys": 558,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.8279,
+        -0.031,
+        1.5762
+      ],
+      "bbox_max": [
+        0.912,
+        0.0331,
+        1.5989
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Nylon"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Glove_DorsalBackPanel_R",
+      "data_name": "Glove_DorsalBackPanel_R",
+      "verts": 560,
+      "polys": 558,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.912,
+        -0.031,
+        1.5762
+      ],
+      "bbox_max": [
+        -0.8279,
+        0.0331,
+        1.5989
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Nylon"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Glove_DorsalRibs_L",
+      "data_name": "Glove_DorsalRibs_L",
+      "verts": 768,
+      "polys": 762,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.842,
+        -0.0227,
+        1.5832
+      ],
+      "bbox_max": [
+        0.8963,
+        0.0266,
+        1.5988
+      ],
+      "materials": [
+        "Mat_Jax_Glove_RubberPad"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Glove_DorsalRibs_R",
+      "data_name": "Glove_DorsalRibs_R",
+      "verts": 768,
+      "polys": 762,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.8963,
+        -0.0227,
+        1.5832
+      ],
+      "bbox_max": [
+        -0.842,
+        0.0266,
+        1.5988
+      ],
+      "materials": [
+        "Mat_Jax_Glove_RubberPad"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Glove_FingerGuards_L",
+      "data_name": "Glove_FingerGuards_L",
+      "verts": 2520,
+      "polys": 2502,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.8942,
+        -0.0847,
+        1.546
+      ],
+      "bbox_max": [
+        1.0177,
+        0.0508,
+        1.5815
+      ],
+      "materials": [
+        "Mat_Jax_Glove_RubberPad"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 9
+    },
+    {
+      "name": "Glove_FingerGuards_R",
+      "data_name": "Glove_FingerGuards_R",
+      "verts": 2520,
+      "polys": 2502,
+      "nm_edges": 0,
+      "bbox_min": [
+        -1.0177,
+        -0.0847,
+        1.546
+      ],
+      "bbox_max": [
+        -0.8942,
+        0.0508,
+        1.5815
+      ],
+      "materials": [
+        "Mat_Jax_Glove_RubberPad"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 9
+    },
+    {
+      "name": "Glove_KnuckleCollar_L",
+      "data_name": "Glove_KnuckleCollar_L",
+      "verts": 464,
+      "polys": 464,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.9029,
+        -0.0459,
+        1.5701
+      ],
+      "bbox_max": [
+        0.9532,
+        0.04,
+        1.5889
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Leather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Glove_KnuckleCollar_R",
+      "data_name": "Glove_KnuckleCollar_R",
+      "verts": 464,
+      "polys": 464,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.9532,
+        -0.0459,
+        1.5701
+      ],
+      "bbox_max": [
+        -0.9029,
+        0.04,
+        1.5889
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Leather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Glove_KnuckleGuard_L",
+      "data_name": "Glove_KnuckleGuard_L",
+      "verts": 1600,
+      "polys": 1598,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.9064,
+        -0.041,
+        1.5722
+      ],
+      "bbox_max": [
+        0.9487,
+        0.0351,
+        1.5995
+      ],
+      "materials": [
+        "Mat_Jax_Glove_KnuckleArmor"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Glove_KnuckleGuard_R",
+      "data_name": "Glove_KnuckleGuard_R",
+      "verts": 1600,
+      "polys": 1598,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.9487,
+        -0.041,
+        1.5722
+      ],
+      "bbox_max": [
+        -0.9064,
+        0.0351,
+        1.5995
+      ],
+      "materials": [
+        "Mat_Jax_Glove_KnuckleArmor"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Glove_KnuckleStitch_L",
+      "data_name": "Glove_KnuckleStitch_L",
+      "verts": 532,
+      "polys": 684,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.9057,
+        -0.0439,
+        1.5735
+      ],
+      "bbox_max": [
+        0.9507,
+        0.0384,
+        1.589
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Stitch"
+      ],
+      "uv_layers": [],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Glove_KnuckleStitch_R",
+      "data_name": "Glove_KnuckleStitch_R",
+      "verts": 532,
+      "polys": 684,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.9507,
+        -0.0439,
+        1.5735
+      ],
+      "bbox_max": [
+        -0.9057,
+        0.0384,
+        1.589
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Stitch"
+      ],
+      "uv_layers": [],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Glove_PalmPads_L",
+      "data_name": "Glove_PalmPads_L",
+      "verts": 1408,
+      "polys": 1400,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.8505,
+        -0.0475,
+        1.5296
+      ],
+      "bbox_max": [
+        0.9532,
+        0.0431,
+        1.5535
+      ],
+      "materials": [
+        "Mat_Jax_Glove_PalmGrip",
+        "Mat_Jax_Glove_Leather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 8
+    },
+    {
+      "name": "Glove_PalmPads_R",
+      "data_name": "Glove_PalmPads_R",
+      "verts": 1408,
+      "polys": 1400,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.9532,
+        -0.0475,
+        1.5296
+      ],
+      "bbox_max": [
+        -0.8505,
+        0.0431,
+        1.5535
+      ],
+      "materials": [
+        "Mat_Jax_Glove_PalmGrip",
+        "Mat_Jax_Glove_Leather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 8
+    },
+    {
+      "name": "Glove_Stitches_L",
+      "data_name": "Glove_Stitches_L",
+      "verts": 2086,
+      "polys": 2682,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.785,
+        -0.0392,
+        1.5307
+      ],
+      "bbox_max": [
+        0.9334,
+        0.0462,
+        1.6091
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Stitch"
+      ],
+      "uv_layers": [],
+      "color_attributes": [],
+      "vg_count": 8
+    },
+    {
+      "name": "Glove_Stitches_R",
+      "data_name": "Glove_Stitches_R",
+      "verts": 2086,
+      "polys": 2682,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.9334,
+        -0.0392,
+        1.5307
+      ],
+      "bbox_max": [
+        -0.785,
+        0.0462,
+        1.6091
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Stitch"
+      ],
+      "uv_layers": [],
+      "color_attributes": [],
+      "vg_count": 8
+    },
+    {
+      "name": "Glove_ThumbCrotch_L",
+      "data_name": "Glove_ThumbCrotch_L",
+      "verts": 426,
+      "polys": 424,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.8894,
+        -0.0706,
+        1.5356
+      ],
+      "bbox_max": [
+        0.9112,
+        -0.0501,
+        1.5463
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Leather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 3
+    },
+    {
+      "name": "Glove_ThumbCrotch_R",
+      "data_name": "Glove_ThumbCrotch_R",
+      "verts": 426,
+      "polys": 424,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.9112,
+        -0.0706,
+        1.5356
+      ],
+      "bbox_max": [
+        -0.8894,
+        -0.0501,
+        1.5463
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Leather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 3
+    },
+    {
+      "name": "Glove_WristStrap_L",
+      "data_name": "Glove_WristStrap_L",
+      "verts": 1906,
+      "polys": 1908,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.7667,
+        -0.0383,
+        1.5337
+      ],
+      "bbox_max": [
+        0.8322,
+        0.0451,
+        1.61
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Neoprene",
+        "Mat_Jax_Glove_VelcroLoop",
+        "Mat_Jax_Glove_RubberPad"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Glove_WristStrap_R",
+      "data_name": "Glove_WristStrap_R",
+      "verts": 1906,
+      "polys": 1908,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.8322,
+        -0.0383,
+        1.5337
+      ],
+      "bbox_max": [
+        -0.7667,
+        0.0451,
+        1.61
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Neoprene",
+        "Mat_Jax_Glove_VelcroLoop",
+        "Mat_Jax_Glove_RubberPad"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_BDU_AnkleCuff_L",
+      "data_name": "Jax_BDU_AnkleCuff_L",
+      "verts": 400,
+      "polys": 400,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1002,
+        -0.0494,
+        0.172
+      ],
+      "bbox_max": [
+        0.2316,
+        0.1025,
+        0.204
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_BDU_AnkleCuff_R",
+      "data_name": "Jax_BDU_AnkleCuff_R",
+      "verts": 400,
+      "polys": 400,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2316,
+        -0.0494,
+        0.172
+      ],
+      "bbox_max": [
+        -0.1002,
+        0.1025,
+        0.204
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_BDU_BeltLoops",
+      "data_name": "Jax_BDU_BeltLoops",
+      "verts": 560,
+      "polys": 546,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2199,
+        -0.1495,
+        1.0167
+      ],
+      "bbox_max": [
+        0.2199,
+        0.148,
+        1.0732
+      ],
+      "materials": [
+        "Mat_Jax_BDU_TrimDark"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_BDU_CargoPants",
+      "data_name": "Jax_BDU_CargoPants",
+      "verts": 10966,
+      "polys": 10968,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.245,
+        -0.1534,
+        0.1705
+      ],
+      "bbox_max": [
+        0.245,
+        0.1471,
+        1.0728
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 8
+    },
+    {
+      "name": "Jax_BDU_CargoPocketFlap_L",
+      "data_name": "Jax_BDU_CargoPocketFlap_L",
+      "verts": 90,
+      "polys": 88,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.2149,
+        -0.0704,
+        0.7819
+      ],
+      "bbox_max": [
+        0.2478,
+        0.0532,
+        0.8199
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_BDU_CargoPocketFlap_R",
+      "data_name": "Jax_BDU_CargoPocketFlap_R",
+      "verts": 90,
+      "polys": 88,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2478,
+        -0.0704,
+        0.7819
+      ],
+      "bbox_max": [
+        -0.2149,
+        0.0532,
+        0.8199
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_BDU_CargoPocket_L",
+      "data_name": "Jax_BDU_CargoPocket_L",
+      "verts": 162,
+      "polys": 160,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.2125,
+        -0.0668,
+        0.6427
+      ],
+      "bbox_max": [
+        0.2433,
+        0.0643,
+        0.8023
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_BDU_CargoPocket_R",
+      "data_name": "Jax_BDU_CargoPocket_R",
+      "verts": 162,
+      "polys": 160,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2433,
+        -0.0668,
+        0.6427
+      ],
+      "bbox_max": [
+        -0.2125,
+        0.0643,
+        0.8023
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_BDU_CuffButton_L",
+      "data_name": "Jax_BDU_CuffButton_L",
+      "verts": 40,
+      "polys": 38,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.7788,
+        0.0268,
+        1.5787
+      ],
+      "bbox_max": [
+        0.7872,
+        0.0326,
+        1.5874
+      ],
+      "materials": [
+        "Mat_Jax_BDU_Button"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_BDU_CuffButton_R",
+      "data_name": "Jax_BDU_CuffButton_R",
+      "verts": 40,
+      "polys": 38,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.7872,
+        0.0268,
+        1.5787
+      ],
+      "bbox_max": [
+        -0.7788,
+        0.0326,
+        1.5874
+      ],
+      "materials": [
+        "Mat_Jax_BDU_Button"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_BDU_FlyBarTack",
+      "data_name": "Jax_BDU_FlyBarTack",
+      "verts": 40,
+      "polys": 38,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0093,
+        -0.1267,
+        0.9571
+      ],
+      "bbox_max": [
+        0.0093,
+        -0.1226,
+        0.9608
+      ],
+      "materials": [
+        "Mat_Jax_BDU_TrimDark"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 4
+    },
+    {
+      "name": "Jax_BDU_FlyPlacket",
+      "data_name": "Jax_BDU_FlyPlacket",
+      "verts": 196,
+      "polys": 194,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.016,
+        -0.1534,
+        0.9329
+      ],
+      "bbox_max": [
+        0.016,
+        -0.1073,
+        1.0605
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 4
+    },
+    {
+      "name": "Jax_BDU_KneePanel_L",
+      "data_name": "Jax_BDU_KneePanel_L",
+      "verts": 144,
+      "polys": 142,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0624,
+        -0.0759,
+        0.4886
+      ],
+      "bbox_max": [
+        0.2267,
+        -0.0043,
+        0.6113
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_BDU_KneePanel_R",
+      "data_name": "Jax_BDU_KneePanel_R",
+      "verts": 144,
+      "polys": 142,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2267,
+        -0.0759,
+        0.4886
+      ],
+      "bbox_max": [
+        -0.0624,
+        -0.0043,
+        0.6113
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_BDU_RearPocketBody_L",
+      "data_name": "Jax_BDU_RearPocketBody_L",
+      "verts": 144,
+      "polys": 142,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.069,
+        0.0998,
+        0.897
+      ],
+      "bbox_max": [
+        0.1625,
+        0.1472,
+        0.9927
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 3
+    },
+    {
+      "name": "Jax_BDU_RearPocketBody_R",
+      "data_name": "Jax_BDU_RearPocketBody_R",
+      "verts": 144,
+      "polys": 142,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1625,
+        0.0998,
+        0.897
+      ],
+      "bbox_max": [
+        -0.069,
+        0.1472,
+        0.9927
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 3
+    },
+    {
+      "name": "Jax_BDU_RearPocketButton_L",
+      "data_name": "Jax_BDU_RearPocketButton_L",
+      "verts": 40,
+      "polys": 38,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1169,
+        0.1335,
+        0.9667
+      ],
+      "bbox_max": [
+        0.1339,
+        0.1454,
+        0.9851
+      ],
+      "materials": [
+        "Mat_Jax_BDU_Button"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_BDU_RearPocketButton_R",
+      "data_name": "Jax_BDU_RearPocketButton_R",
+      "verts": 40,
+      "polys": 38,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1339,
+        0.1335,
+        0.9667
+      ],
+      "bbox_max": [
+        -0.1169,
+        0.1454,
+        0.9851
+      ],
+      "materials": [
+        "Mat_Jax_BDU_Button"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_BDU_RearPocketFlap_L",
+      "data_name": "Jax_BDU_RearPocketFlap_L",
+      "verts": 108,
+      "polys": 106,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0685,
+        0.0979,
+        0.959
+      ],
+      "bbox_max": [
+        0.1657,
+        0.151,
+        1.0088
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 3
+    },
+    {
+      "name": "Jax_BDU_RearPocketFlap_R",
+      "data_name": "Jax_BDU_RearPocketFlap_R",
+      "verts": 108,
+      "polys": 106,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1657,
+        0.0979,
+        0.959
+      ],
+      "bbox_max": [
+        -0.0685,
+        0.151,
+        1.0088
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 3
+    },
+    {
+      "name": "Jax_BDU_SeatPanel",
+      "data_name": "Jax_BDU_SeatPanel",
+      "verts": 300,
+      "polys": 298,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1099,
+        0.117,
+        0.8732
+      ],
+      "bbox_max": [
+        0.1099,
+        0.136,
+        0.938
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 3
+    },
+    {
+      "name": "Jax_BDU_Shirt",
+      "data_name": "Jax_BDU_Shirt",
+      "verts": 21044,
+      "polys": 21048,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.7928,
+        -0.1657,
+        0.9988
+      ],
+      "bbox_max": [
+        0.7928,
+        0.1486,
+        1.6521
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 13
+    },
+    {
+      "name": "Jax_BDU_ShirtPlacket",
+      "data_name": "Jax_BDU_ShirtPlacket",
+      "verts": 216,
+      "polys": 214,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0186,
+        -0.169,
+        1.0612
+      ],
+      "bbox_max": [
+        0.0186,
+        -0.0819,
+        1.6154
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 9
+    },
+    {
+      "name": "Jax_BDU_StubCollar",
+      "data_name": "Jax_BDU_StubCollar",
+      "verts": 896,
+      "polys": 896,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1045,
+        -0.094,
+        1.62
+      ],
+      "bbox_max": [
+        0.1045,
+        0.0794,
+        1.656
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 6
+    },
+    {
+      "name": "Jax_BDU_Waistband",
+      "data_name": "Jax_BDU_Waistband",
+      "verts": 768,
+      "polys": 768,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2153,
+        -0.1568,
+        1.022
+      ],
+      "bbox_max": [
+        0.2153,
+        0.1452,
+        1.074
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_BDU_WristCuff_L",
+      "data_name": "Jax_BDU_WristCuff_L",
+      "verts": 480,
+      "polys": 480,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.773,
+        -0.0288,
+        1.5414
+      ],
+      "bbox_max": [
+        0.793,
+        0.0361,
+        1.5992
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_BDU_WristCuff_R",
+      "data_name": "Jax_BDU_WristCuff_R",
+      "verts": 480,
+      "polys": 480,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.793,
+        -0.0288,
+        1.5414
+      ],
+      "bbox_max": [
+        -0.773,
+        0.0361,
+        1.5992
+      ],
+      "materials": [
+        "Mat_Jax_BDU_UrbanCamo"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "camo_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Balaclava",
+      "data_name": "Jax_Balaclava",
+      "verts": 3278,
+      "polys": 3342,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1036,
+        -0.1625,
+        1.594
+      ],
+      "bbox_max": [
+        0.1035,
+        0.0961,
+        1.9298
+      ],
+      "materials": [
+        "Mat_Jax_BalaclavaKnit"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 3
+    },
+    {
+      "name": "Jax_Boot_CollarPad_L",
+      "data_name": "Jax_Boot_CollarPad_L",
+      "verts": 512,
+      "polys": 512,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1056,
+        -0.0941,
+        0.1457
+      ],
+      "bbox_max": [
+        0.2265,
+        0.113,
+        0.1695
+      ],
+      "materials": [
+        "Mat_Jax_NeoprenePad"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_CollarPad_R",
+      "data_name": "Jax_Boot_CollarPad_R",
+      "verts": 512,
+      "polys": 512,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2265,
+        -0.0941,
+        0.1457
+      ],
+      "bbox_max": [
+        -0.1056,
+        0.113,
+        0.1695
+      ],
+      "materials": [
+        "Mat_Jax_NeoprenePad"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_Eyelets_L",
+      "data_name": "Jax_Boot_Eyelets_L",
+      "verts": 288,
+      "polys": 176,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1513,
+        -0.1235,
+        0.1319
+      ],
+      "bbox_max": [
+        0.2048,
+        -0.0625,
+        0.1575
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_Eyelets_R",
+      "data_name": "Jax_Boot_Eyelets_R",
+      "verts": 288,
+      "polys": 176,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2048,
+        -0.1235,
+        0.1319
+      ],
+      "bbox_max": [
+        -0.1513,
+        -0.0625,
+        0.1575
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_HeelCounter_L",
+      "data_name": "Jax_Boot_HeelCounter_L",
+      "verts": 576,
+      "polys": 574,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1143,
+        0.0827,
+        0.041
+      ],
+      "bbox_max": [
+        0.2019,
+        0.1258,
+        0.1317
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_HeelCounter_R",
+      "data_name": "Jax_Boot_HeelCounter_R",
+      "verts": 576,
+      "polys": 574,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2019,
+        0.0827,
+        0.041
+      ],
+      "bbox_max": [
+        -0.1143,
+        0.1258,
+        0.1317
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_Laces_L",
+      "data_name": "Jax_Boot_Laces_L",
+      "verts": 480,
+      "polys": 300,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1533,
+        -0.123,
+        0.1332
+      ],
+      "bbox_max": [
+        0.2034,
+        -0.0643,
+        0.1589
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_Laces_R",
+      "data_name": "Jax_Boot_Laces_R",
+      "verts": 480,
+      "polys": 300,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2034,
+        -0.123,
+        0.1332
+      ],
+      "bbox_max": [
+        -0.1533,
+        -0.0643,
+        0.1589
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_MetaRivets_L",
+      "data_name": "Jax_Boot_MetaRivets_L",
+      "verts": 144,
+      "polys": 88,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1245,
+        -0.1601,
+        0.1134
+      ],
+      "bbox_max": [
+        0.2321,
+        -0.0864,
+        0.1493
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_MetaRivets_R",
+      "data_name": "Jax_Boot_MetaRivets_R",
+      "verts": 144,
+      "polys": 88,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2321,
+        -0.1601,
+        0.1134
+      ],
+      "bbox_max": [
+        -0.1245,
+        -0.0864,
+        0.1493
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_MetaTabs_L",
+      "data_name": "Jax_Boot_MetaTabs_L",
+      "verts": 48,
+      "polys": 52,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1025,
+        -0.1109,
+        0.1021
+      ],
+      "bbox_max": [
+        0.2625,
+        -0.0881,
+        0.1341
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_MetaTabs_R",
+      "data_name": "Jax_Boot_MetaTabs_R",
+      "verts": 48,
+      "polys": 52,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2625,
+        -0.1109,
+        0.1021
+      ],
+      "bbox_max": [
+        -0.1025,
+        -0.0881,
+        0.1341
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_MetatarsalGuard_L",
+      "data_name": "Jax_Boot_MetatarsalGuard_L",
+      "verts": 1008,
+      "polys": 1006,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1165,
+        -0.1704,
+        0.0986
+      ],
+      "bbox_max": [
+        0.2426,
+        -0.0564,
+        0.1664
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_MetatarsalGuard_R",
+      "data_name": "Jax_Boot_MetatarsalGuard_R",
+      "verts": 1008,
+      "polys": 1006,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2426,
+        -0.1704,
+        0.0986
+      ],
+      "bbox_max": [
+        -0.1165,
+        -0.0564,
+        0.1664
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Boot_Outsole_L",
+      "data_name": "Jax_Boot_Outsole_L",
+      "verts": 1018,
+      "polys": 1028,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0976,
+        -0.2422,
+        0.0
+      ],
+      "bbox_max": [
+        0.2659,
+        0.1282,
+        0.0346
+      ],
+      "materials": [
+        "Mat_Jax_VibramRubber"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_Boot_Outsole_R",
+      "data_name": "Jax_Boot_Outsole_R",
+      "verts": 1018,
+      "polys": 1028,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2659,
+        -0.2422,
+        0.0
+      ],
+      "bbox_max": [
+        -0.0976,
+        0.1282,
+        0.0346
+      ],
+      "materials": [
+        "Mat_Jax_VibramRubber"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_Boot_StormWelt_L",
+      "data_name": "Jax_Boot_StormWelt_L",
+      "verts": 384,
+      "polys": 384,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1002,
+        -0.2396,
+        0.0344
+      ],
+      "bbox_max": [
+        0.2633,
+        0.1256,
+        0.0442
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_Boot_StormWelt_R",
+      "data_name": "Jax_Boot_StormWelt_R",
+      "verts": 384,
+      "polys": 384,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2633,
+        -0.2396,
+        0.0344
+      ],
+      "bbox_max": [
+        -0.1002,
+        0.1256,
+        0.0442
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_Boot_ToeCap_L",
+      "data_name": "Jax_Boot_ToeCap_L",
+      "verts": 840,
+      "polys": 838,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1078,
+        -0.2452,
+        0.04
+      ],
+      "bbox_max": [
+        0.2505,
+        -0.1618,
+        0.1028
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_Boot_ToeCap_R",
+      "data_name": "Jax_Boot_ToeCap_R",
+      "verts": 840,
+      "polys": 838,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2505,
+        -0.2452,
+        0.04
+      ],
+      "bbox_max": [
+        -0.1078,
+        -0.1618,
+        0.1028
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_Boot_Upper_L",
+      "data_name": "Jax_Boot_Upper_L",
+      "verts": 2306,
+      "polys": 2368,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0941,
+        -0.2426,
+        0.0315
+      ],
+      "bbox_max": [
+        0.2689,
+        0.1228,
+        0.194
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_Boot_Upper_R",
+      "data_name": "Jax_Boot_Upper_R",
+      "verts": 2306,
+      "polys": 2368,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2689,
+        -0.2426,
+        0.0315
+      ],
+      "bbox_max": [
+        -0.0941,
+        0.1228,
+        0.194
+      ],
+      "materials": [
+        "Mat_Jax_BootLeather"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_DutyBelt_Buckle",
+      "data_name": "Jax_DutyBelt_Buckle",
+      "verts": 1156,
+      "polys": 1122,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0361,
+        -0.171,
+        1.0083
+      ],
+      "bbox_max": [
+        0.0361,
+        -0.1638,
+        1.0697
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_DutyBelt_Keepers",
+      "data_name": "Jax_DutyBelt_Keepers",
+      "verts": 576,
+      "polys": 624,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2016,
+        -0.1579,
+        1.0107
+      ],
+      "bbox_max": [
+        0.2016,
+        0.1637,
+        1.0673
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_DutyBelt_Padding",
+      "data_name": "Jax_DutyBelt_Padding",
+      "verts": 1152,
+      "polys": 1152,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2303,
+        -0.1684,
+        1.012
+      ],
+      "bbox_max": [
+        0.2303,
+        0.1591,
+        1.066
+      ],
+      "materials": [
+        "Mat_Jax_Belt_CorduraCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_DutyBelt_Webbing",
+      "data_name": "Jax_DutyBelt_Webbing",
+      "verts": 1092,
+      "polys": 1082,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2316,
+        -0.171,
+        1.018
+      ],
+      "bbox_max": [
+        0.2316,
+        0.1627,
+        1.06
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Eyes",
+      "data_name": "Jax_Eyes",
+      "verts": 1068,
+      "polys": 1100,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0492,
+        -0.13,
+        1.7878
+      ],
+      "bbox_max": [
+        0.0492,
+        -0.1026,
+        1.8207
+      ],
+      "materials": [
+        "Mat_Jax_EyeIrisSclera",
+        "Mat_Jax_EyeCornea"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_GasMask_Facepiece",
+      "data_name": "Jax_GasMask_Facepiece",
+      "verts": 2496,
+      "polys": 2494,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0739,
+        -0.1999,
+        1.6556
+      ],
+      "bbox_max": [
+        0.0739,
+        -0.0992,
+        1.7851
+      ],
+      "materials": [
+        "Mat_Jax_GasMaskRubber"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_GasMask_FilterCanister_L",
+      "data_name": "Jax_GasMask_FilterCanister_L",
+      "verts": 1634,
+      "polys": 1668,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0604,
+        -0.2254,
+        1.6584
+      ],
+      "bbox_max": [
+        0.1473,
+        -0.1285,
+        1.749
+      ],
+      "materials": [
+        "Mat_Jax_GasMaskRubber",
+        "Mat_Jax_GasMaskMetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_GasMask_PortCap_R",
+      "data_name": "Jax_GasMask_PortCap_R",
+      "verts": 400,
+      "polys": 456,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0955,
+        -0.176,
+        1.686
+      ],
+      "bbox_max": [
+        -0.0605,
+        -0.1279,
+        1.7357
+      ],
+      "materials": [
+        "Mat_Jax_GasMaskRubber",
+        "Mat_Jax_GasMaskMetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_GasMask_VoiceEmitter",
+      "data_name": "Jax_GasMask_VoiceEmitter",
+      "verts": 1598,
+      "polys": 1642,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0377,
+        -0.2274,
+        1.6643
+      ],
+      "bbox_max": [
+        0.0377,
+        -0.1814,
+        1.778
+      ],
+      "materials": [
+        "Mat_Jax_GasMaskRubber",
+        "Mat_Jax_GasMaskMetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Glove_L",
+      "data_name": "Jax_Glove_L",
+      "verts": 7254,
+      "polys": 7252,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.7719,
+        -0.1073,
+        1.5272
+      ],
+      "bbox_max": [
+        1.0549,
+        0.057,
+        1.6078
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Leather",
+        "Mat_Jax_Glove_Neoprene",
+        "Mat_Jax_Glove_InnerLining"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 17
+    },
+    {
+      "name": "Jax_Glove_R",
+      "data_name": "Jax_Glove_R",
+      "verts": 7254,
+      "polys": 7252,
+      "nm_edges": 0,
+      "bbox_min": [
+        -1.0549,
+        -0.1073,
+        1.5272
+      ],
+      "bbox_max": [
+        -0.7719,
+        0.057,
+        1.6078
+      ],
+      "materials": [
+        "Mat_Jax_Glove_Leather",
+        "Mat_Jax_Glove_Neoprene",
+        "Mat_Jax_Glove_InnerLining"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 17
+    },
+    {
+      "name": "Jax_Goggles_Frame",
+      "data_name": "Jax_Goggles_Frame",
+      "verts": 1376,
+      "polys": 1350,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0969,
+        -0.1711,
+        1.7638
+      ],
+      "bbox_max": [
+        0.0969,
+        -0.1016,
+        1.8455
+      ],
+      "materials": [
+        "Mat_Jax_GoggleTPU",
+        "Mat_Jax_FoamSeal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Goggles_Lens",
+      "data_name": "Jax_Goggles_Lens",
+      "verts": 1664,
+      "polys": 1662,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0885,
+        -0.1708,
+        1.7748
+      ],
+      "bbox_max": [
+        0.0885,
+        -0.1192,
+        1.8345
+      ],
+      "materials": [
+        "Mat_Jax_GoggleLensSmoked"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Goggles_Strap",
+      "data_name": "Jax_Goggles_Strap",
+      "verts": 578,
+      "polys": 584,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1163,
+        -0.1048,
+        1.7875
+      ],
+      "bbox_max": [
+        0.1163,
+        0.1134,
+        1.8273
+      ],
+      "materials": [
+        "Mat_Jax_WebbingStrap"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Greave_Backing_L",
+      "data_name": "Jax_Greave_Backing_L",
+      "verts": 4992,
+      "polys": 4990,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0438,
+        -0.0635,
+        0.1633
+      ],
+      "bbox_max": [
+        0.2577,
+        0.0865,
+        0.504
+      ],
+      "materials": [
+        "Mat_Jax_NeoprenePad"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Greave_Backing_R",
+      "data_name": "Jax_Greave_Backing_R",
+      "verts": 4992,
+      "polys": 4990,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2577,
+        -0.0635,
+        0.1633
+      ],
+      "bbox_max": [
+        -0.0438,
+        0.0865,
+        0.504
+      ],
+      "materials": [
+        "Mat_Jax_NeoprenePad"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Greave_Brackets_L",
+      "data_name": "Jax_Greave_Brackets_L",
+      "verts": 320,
+      "polys": 320,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0519,
+        0.0466,
+        0.204
+      ],
+      "bbox_max": [
+        0.2586,
+        0.0879,
+        0.3906
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Greave_Brackets_R",
+      "data_name": "Jax_Greave_Brackets_R",
+      "verts": 320,
+      "polys": 320,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2586,
+        0.0466,
+        0.204
+      ],
+      "bbox_max": [
+        -0.0519,
+        0.0879,
+        0.3906
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Greave_Buckles_L",
+      "data_name": "Jax_Greave_Buckles_L",
+      "verts": 352,
+      "polys": 368,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1136,
+        0.1178,
+        0.2025
+      ],
+      "bbox_max": [
+        0.1952,
+        0.1536,
+        0.3919
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Greave_Buckles_R",
+      "data_name": "Jax_Greave_Buckles_R",
+      "verts": 352,
+      "polys": 368,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1952,
+        0.1178,
+        0.2025
+      ],
+      "bbox_max": [
+        -0.1136,
+        0.1536,
+        0.3919
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Greave_Rivets_L",
+      "data_name": "Jax_Greave_Rivets_L",
+      "verts": 288,
+      "polys": 176,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0299,
+        0.0263,
+        0.1969
+      ],
+      "bbox_max": [
+        0.2764,
+        0.0589,
+        0.4642
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Greave_Rivets_R",
+      "data_name": "Jax_Greave_Rivets_R",
+      "verts": 288,
+      "polys": 176,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2764,
+        0.0263,
+        0.1969
+      ],
+      "bbox_max": [
+        -0.0299,
+        0.0589,
+        0.4642
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Greave_Shell_L",
+      "data_name": "Jax_Greave_Shell_L",
+      "verts": 4992,
+      "polys": 4990,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0317,
+        -0.0843,
+        0.1633
+      ],
+      "bbox_max": [
+        0.2738,
+        0.0778,
+        0.504
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Greave_Shell_R",
+      "data_name": "Jax_Greave_Shell_R",
+      "verts": 4992,
+      "polys": 4990,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2738,
+        -0.0843,
+        0.1633
+      ],
+      "bbox_max": [
+        -0.0317,
+        0.0778,
+        0.504
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Greave_Straps_L",
+      "data_name": "Jax_Greave_Straps_L",
+      "verts": 432,
+      "polys": 428,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0541,
+        0.0476,
+        0.208
+      ],
+      "bbox_max": [
+        0.2544,
+        0.1501,
+        0.386
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Greave_Straps_R",
+      "data_name": "Jax_Greave_Straps_R",
+      "verts": 432,
+      "polys": 428,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2544,
+        0.0476,
+        0.208
+      ],
+      "bbox_max": [
+        -0.0541,
+        0.1501,
+        0.386
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Helmet_ARCRails",
+      "data_name": "Jax_Helmet_ARCRails",
+      "verts": 908,
+      "polys": 916,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1189,
+        -0.1247,
+        1.7664
+      ],
+      "bbox_max": [
+        0.1189,
+        0.0502,
+        1.8722
+      ],
+      "materials": [
+        "Mat_Jax_HelmetPolymer",
+        "Mat_Jax_HelmetHardware"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Helmet_Earcups",
+      "data_name": "Jax_Helmet_Earcups",
+      "verts": 696,
+      "polys": 792,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1256,
+        -0.0475,
+        1.7385
+      ],
+      "bbox_max": [
+        0.1256,
+        0.026,
+        1.8108
+      ],
+      "materials": [
+        "Mat_Jax_HelmetPolymer",
+        "Mat_Jax_FoamSeal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Helmet_EdgeTrim",
+      "data_name": "Jax_Helmet_EdgeTrim",
+      "verts": 864,
+      "polys": 864,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1123,
+        -0.1729,
+        1.7362
+      ],
+      "bbox_max": [
+        0.1123,
+        0.1151,
+        1.8467
+      ],
+      "materials": [
+        "Mat_Jax_HelmetEdgeRubber"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Helmet_Harness",
+      "data_name": "Jax_Helmet_Harness",
+      "verts": 110,
+      "polys": 116,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0921,
+        -0.0932,
+        1.6865
+      ],
+      "bbox_max": [
+        0.0921,
+        0.0626,
+        1.7664
+      ],
+      "materials": [
+        "Mat_Jax_WebbingStrap"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Helmet_NVGShroud",
+      "data_name": "Jax_Helmet_NVGShroud",
+      "verts": 526,
+      "polys": 538,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0338,
+        -0.1852,
+        1.858
+      ],
+      "bbox_max": [
+        0.0338,
+        -0.1438,
+        1.9216
+      ],
+      "materials": [
+        "Mat_Jax_HelmetPolymer",
+        "Mat_Jax_HelmetHardware"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Helmet_Shell",
+      "data_name": "Jax_Helmet_Shell",
+      "verts": 3314,
+      "polys": 3384,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1101,
+        -0.1704,
+        1.7445
+      ],
+      "bbox_max": [
+        0.1101,
+        0.1121,
+        1.95
+      ],
+      "materials": [
+        "Mat_Jax_HelmetShell"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Helmet_VelcroPanels",
+      "data_name": "Jax_Helmet_VelcroPanels",
+      "verts": 772,
+      "polys": 764,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1112,
+        -0.097,
+        1.79
+      ],
+      "bbox_max": [
+        0.1112,
+        0.1115,
+        1.9294
+      ],
+      "materials": [
+        "Mat_Jax_VelcroLoop"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_KneeCap_Brackets_L",
+      "data_name": "Jax_KneeCap_Brackets_L",
+      "verts": 320,
+      "polys": 320,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0268,
+        0.034,
+        0.484
+      ],
+      "bbox_max": [
+        0.2596,
+        0.0746,
+        0.628
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_KneeCap_Brackets_R",
+      "data_name": "Jax_KneeCap_Brackets_R",
+      "verts": 320,
+      "polys": 320,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2596,
+        0.034,
+        0.484
+      ],
+      "bbox_max": [
+        -0.0268,
+        0.0746,
+        0.628
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_KneeCap_Buckles_L",
+      "data_name": "Jax_KneeCap_Buckles_L",
+      "verts": 352,
+      "polys": 368,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0956,
+        0.1217,
+        0.4825
+      ],
+      "bbox_max": [
+        0.1802,
+        0.1551,
+        0.6295
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_KneeCap_Buckles_R",
+      "data_name": "Jax_KneeCap_Buckles_R",
+      "verts": 352,
+      "polys": 368,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1802,
+        0.1217,
+        0.4825
+      ],
+      "bbox_max": [
+        -0.0956,
+        0.1551,
+        0.6295
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_KneeCap_Rivets_L",
+      "data_name": "Jax_KneeCap_Rivets_L",
+      "verts": 144,
+      "polys": 88,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0464,
+        -0.0473,
+        0.5113
+      ],
+      "bbox_max": [
+        0.2418,
+        -0.0204,
+        0.6047
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_KneeCap_Rivets_R",
+      "data_name": "Jax_KneeCap_Rivets_R",
+      "verts": 144,
+      "polys": 88,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2418,
+        -0.0473,
+        0.5113
+      ],
+      "bbox_max": [
+        -0.0464,
+        -0.0204,
+        0.6047
+      ],
+      "materials": [
+        "Mat_Jax_HardwareGunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_KneeCap_Shell_L",
+      "data_name": "Jax_KneeCap_Shell_L",
+      "verts": 2720,
+      "polys": 2718,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0375,
+        -0.0972,
+        0.486
+      ],
+      "bbox_max": [
+        0.2531,
+        0.0106,
+        0.628
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_KneeCap_Shell_R",
+      "data_name": "Jax_KneeCap_Shell_R",
+      "verts": 2720,
+      "polys": 2718,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2531,
+        -0.0972,
+        0.486
+      ],
+      "bbox_max": [
+        -0.0375,
+        0.0106,
+        0.628
+      ],
+      "materials": [
+        "Mat_Jax_GreavePolymer"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_KneeCap_Straps_L",
+      "data_name": "Jax_KneeCap_Straps_L",
+      "verts": 432,
+      "polys": 428,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0289,
+        0.0323,
+        0.488
+      ],
+      "bbox_max": [
+        0.2569,
+        0.1509,
+        0.624
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_KneeCap_Straps_R",
+      "data_name": "Jax_KneeCap_Straps_R",
+      "verts": 432,
+      "polys": 428,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2569,
+        0.0323,
+        0.488
+      ],
+      "bbox_max": [
+        -0.0289,
+        0.1509,
+        0.624
+      ],
+      "materials": [
+        "Mat_Jax_StrapWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_KneePad_Backing_L",
+      "data_name": "Jax_KneePad_Backing_L",
+      "verts": 2520,
+      "polys": 2518,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0289,
+        -0.0909,
+        0.485
+      ],
+      "bbox_max": [
+        0.2727,
+        0.0708,
+        0.629
+      ],
+      "materials": [
+        "Mat_Jax_NeoprenePad"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_KneePad_Backing_R",
+      "data_name": "Jax_KneePad_Backing_R",
+      "verts": 2520,
+      "polys": 2518,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2727,
+        -0.0909,
+        0.485
+      ],
+      "bbox_max": [
+        -0.0289,
+        0.0708,
+        0.629
+      ],
+      "materials": [
+        "Mat_Jax_NeoprenePad"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_BackPanel",
+      "data_name": "Jax_LeftRig_BackPanel",
+      "verts": 597,
+      "polys": 608,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.225,
+        -0.0782,
+        0.653
+      ],
+      "bbox_max": [
+        0.2562,
+        0.088,
+        0.846
+      ],
+      "materials": [
+        "Mat_Jax_Belt_CorduraCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_BeltCuff",
+      "data_name": "Jax_LeftRig_BeltCuff",
+      "verts": 212,
+      "polys": 204,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.2217,
+        -0.019,
+        1.0087
+      ],
+      "bbox_max": [
+        0.2371,
+        0.027,
+        1.0693
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_DrainGrommet",
+      "data_name": "Jax_LeftRig_DrainGrommet",
+      "verts": 100,
+      "polys": 100,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.2919,
+        -0.0035,
+        0.6535
+      ],
+      "bbox_max": [
+        0.3089,
+        0.0135,
+        0.6575
+      ],
+      "materials": [
+        "Mat_Jax_Hardware_Gunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_HangerBuckle",
+      "data_name": "Jax_LeftRig_HangerBuckle",
+      "verts": 504,
+      "polys": 486,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.2379,
+        -0.0275,
+        0.8861
+      ],
+      "bbox_max": [
+        0.2487,
+        0.0355,
+        0.9389
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_HangerStrap",
+      "data_name": "Jax_LeftRig_HangerStrap",
+      "verts": 276,
+      "polys": 266,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.2116,
+        -0.018,
+        0.805
+      ],
+      "bbox_max": [
+        0.2545,
+        0.026,
+        1.012
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_LeftRig_OliveFlapBuckle",
+      "data_name": "Jax_LeftRig_OliveFlapBuckle",
+      "verts": 336,
+      "polys": 324,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.3499,
+        -0.0169,
+        0.7163
+      ],
+      "bbox_max": [
+        0.3643,
+        0.0269,
+        0.7728
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_OliveFlapStrap",
+      "data_name": "Jax_LeftRig_OliveFlapStrap",
+      "verts": 120,
+      "polys": 100,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.275,
+        -0.009,
+        0.674
+      ],
+      "bbox_max": [
+        0.3646,
+        0.019,
+        0.8624
+      ],
+      "materials": [
+        "Mat_Jax_Olive_Webbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_OlivePouchBody",
+      "data_name": "Jax_LeftRig_OlivePouchBody",
+      "verts": 310,
+      "polys": 336,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.2537,
+        -0.0781,
+        0.654
+      ],
+      "bbox_max": [
+        0.3505,
+        0.0881,
+        0.85
+      ],
+      "materials": [
+        "Mat_Jax_Olive_Cordura"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_OlivePouchFlap",
+      "data_name": "Jax_LeftRig_OlivePouchFlap",
+      "verts": 234,
+      "polys": 241,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.2478,
+        -0.074,
+        0.7415
+      ],
+      "bbox_max": [
+        0.3614,
+        0.084,
+        0.8592
+      ],
+      "materials": [
+        "Mat_Jax_Olive_Cordura"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_OliveSideMOLLE",
+      "data_name": "Jax_LeftRig_OliveSideMOLLE",
+      "verts": 432,
+      "polys": 396,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.2613,
+        -0.079,
+        0.674
+      ],
+      "bbox_max": [
+        0.3416,
+        0.089,
+        0.782
+      ],
+      "materials": [
+        "Mat_Jax_Olive_Webbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_ThighLower_Buckle",
+      "data_name": "Jax_LeftRig_ThighLower_Buckle",
+      "verts": 1044,
+      "polys": 1014,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1282,
+        -0.1106,
+        0.6523
+      ],
+      "bbox_max": [
+        0.1885,
+        -0.0862,
+        0.704
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_ThighLower_RearKeeper",
+      "data_name": "Jax_LeftRig_ThighLower_RearKeeper",
+      "verts": 136,
+      "polys": 146,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1524,
+        0.1004,
+        0.656
+      ],
+      "bbox_max": [
+        0.1871,
+        0.1209,
+        0.6995
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_ThighLower_Strap",
+      "data_name": "Jax_LeftRig_ThighLower_Strap",
+      "verts": 1152,
+      "polys": 1152,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0129,
+        -0.1051,
+        0.657
+      ],
+      "bbox_max": [
+        0.2488,
+        0.1215,
+        0.703
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_ThighUpper_Buckle",
+      "data_name": "Jax_LeftRig_ThighUpper_Buckle",
+      "verts": 1044,
+      "polys": 1014,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1275,
+        -0.1324,
+        0.7123
+      ],
+      "bbox_max": [
+        0.1872,
+        -0.1059,
+        0.764
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_ThighUpper_RearKeeper",
+      "data_name": "Jax_LeftRig_ThighUpper_RearKeeper",
+      "verts": 136,
+      "polys": 146,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1497,
+        0.0968,
+        0.716
+      ],
+      "bbox_max": [
+        0.1845,
+        0.1163,
+        0.7595
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_LeftRig_ThighUpper_Strap",
+      "data_name": "Jax_LeftRig_ThighUpper_Strap",
+      "verts": 1152,
+      "polys": 1152,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0123,
+        -0.1268,
+        0.717
+      ],
+      "bbox_max": [
+        0.2515,
+        0.1182,
+        0.763
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_OrbitalFacePatch",
+      "data_name": "Jax_OrbitalFacePatch",
+      "verts": 3056,
+      "polys": 3054,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.07,
+        -0.1494,
+        1.7693
+      ],
+      "bbox_max": [
+        0.07,
+        -0.0859,
+        1.8505
+      ],
+      "materials": [
+        "Mat_Jax_OrbitalSkin"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_BackPanel",
+      "data_name": "Jax_RightRig_BackPanel",
+      "verts": 598,
+      "polys": 608,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2562,
+        -0.052,
+        0.653
+      ],
+      "bbox_max": [
+        -0.2255,
+        0.06,
+        0.846
+      ],
+      "materials": [
+        "Mat_Jax_Belt_CorduraCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_BeltCuff",
+      "data_name": "Jax_RightRig_BeltCuff",
+      "verts": 212,
+      "polys": 204,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2371,
+        -0.019,
+        1.0087
+      ],
+      "bbox_max": [
+        -0.2217,
+        0.027,
+        1.0693
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_DrainGrommet",
+      "data_name": "Jax_RightRig_DrainGrommet",
+      "verts": 100,
+      "polys": 100,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2881,
+        -0.0032,
+        0.6576
+      ],
+      "bbox_max": [
+        -0.2737,
+        0.0112,
+        0.6614
+      ],
+      "materials": [
+        "Mat_Jax_Hardware_Gunmetal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_HangerBuckle",
+      "data_name": "Jax_RightRig_HangerBuckle",
+      "verts": 504,
+      "polys": 486,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2487,
+        -0.0275,
+        0.8861
+      ],
+      "bbox_max": [
+        -0.2379,
+        0.0355,
+        0.9389
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_HangerStrap",
+      "data_name": "Jax_RightRig_HangerStrap",
+      "verts": 276,
+      "polys": 266,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2545,
+        -0.018,
+        0.805
+      ],
+      "bbox_max": [
+        -0.2116,
+        0.026,
+        1.012
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_RightRig_SlimBody",
+      "data_name": "Jax_RightRig_SlimBody",
+      "verts": 310,
+      "polys": 336,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.3095,
+        -0.0392,
+        0.659
+      ],
+      "bbox_max": [
+        -0.2537,
+        0.0472,
+        0.845
+      ],
+      "materials": [
+        "Mat_Jax_Belt_CorduraCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_SlimFlapBuckle",
+      "data_name": "Jax_RightRig_SlimFlapBuckle",
+      "verts": 336,
+      "polys": 324,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.3216,
+        -0.0186,
+        0.7426
+      ],
+      "bbox_max": [
+        -0.3086,
+        0.0266,
+        0.7944
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_SlimMagInsert",
+      "data_name": "Jax_RightRig_SlimMagInsert",
+      "verts": 224,
+      "polys": 216,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.3029,
+        -0.027,
+        0.824
+      ],
+      "bbox_max": [
+        -0.2629,
+        0.035,
+        0.872
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_SlimRetentionFlap",
+      "data_name": "Jax_RightRig_SlimRetentionFlap",
+      "verts": 108,
+      "polys": 98,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.319,
+        -0.012,
+        0.6999
+      ],
+      "bbox_max": [
+        -0.2557,
+        0.02,
+        0.8778
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_SlimSideMOLLE",
+      "data_name": "Jax_RightRig_SlimSideMOLLE",
+      "verts": 240,
+      "polys": 204,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.3044,
+        -0.0431,
+        0.682
+      ],
+      "bbox_max": [
+        -0.2584,
+        0.0511,
+        0.79
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_ThighLower_Buckle",
+      "data_name": "Jax_RightRig_ThighLower_Buckle",
+      "verts": 1044,
+      "polys": 1014,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1885,
+        -0.1098,
+        0.6527
+      ],
+      "bbox_max": [
+        -0.1282,
+        -0.0862,
+        0.7044
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_ThighLower_RearKeeper",
+      "data_name": "Jax_RightRig_ThighLower_RearKeeper",
+      "verts": 136,
+      "polys": 146,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1871,
+        0.1004,
+        0.656
+      ],
+      "bbox_max": [
+        -0.1524,
+        0.1209,
+        0.6995
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_ThighLower_Strap",
+      "data_name": "Jax_RightRig_ThighLower_Strap",
+      "verts": 1152,
+      "polys": 1152,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2488,
+        -0.1051,
+        0.657
+      ],
+      "bbox_max": [
+        -0.0129,
+        0.1215,
+        0.703
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_ThighUpper_Buckle",
+      "data_name": "Jax_RightRig_ThighUpper_Buckle",
+      "verts": 1044,
+      "polys": 1014,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1872,
+        -0.1317,
+        0.7127
+      ],
+      "bbox_max": [
+        -0.1275,
+        -0.1059,
+        0.7644
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_ThighUpper_RearKeeper",
+      "data_name": "Jax_RightRig_ThighUpper_RearKeeper",
+      "verts": 136,
+      "polys": 146,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1845,
+        0.0968,
+        0.716
+      ],
+      "bbox_max": [
+        -0.1497,
+        0.1163,
+        0.7595
+      ],
+      "materials": [
+        "Mat_Jax_Belt_PolymerBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_RightRig_ThighUpper_Strap",
+      "data_name": "Jax_RightRig_ThighUpper_Strap",
+      "verts": 1152,
+      "polys": 1152,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2515,
+        -0.1268,
+        0.717
+      ],
+      "bbox_max": [
+        -0.0118,
+        0.1182,
+        0.763
+      ],
+      "materials": [
+        "Mat_Jax_Belt_WebbingCharcoal"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_BackDragHandle",
+      "data_name": "Jax_Vest_BackDragHandle",
+      "verts": 380,
+      "polys": 372,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.098,
+        0.1675,
+        1.506
+      ],
+      "bbox_max": [
+        0.098,
+        0.2171,
+        1.552
+      ],
+      "materials": [
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_BackMOLLE",
+      "data_name": "Jax_Vest_BackMOLLE",
+      "verts": 870,
+      "polys": 860,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.146,
+        0.1312,
+        1.263
+      ],
+      "bbox_max": [
+        0.146,
+        0.1984,
+        1.421
+      ],
+      "materials": [
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_BackPouches",
+      "data_name": "Jax_Vest_BackPouches",
+      "verts": 672,
+      "polys": 700,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1597,
+        0.1346,
+        1.096
+      ],
+      "bbox_max": [
+        0.1597,
+        0.2334,
+        1.258
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Cordura",
+        "Mat_Jax_Vest_MOLLE",
+        "Mat_Jax_Vest_Polymer"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_BackVelcroID",
+      "data_name": "Jax_Vest_BackVelcroID",
+      "verts": 128,
+      "polys": 126,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.126,
+        0.1682,
+        1.434
+      ],
+      "bbox_max": [
+        0.126,
+        0.1953,
+        1.496
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Velcro"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_Carabiner_R",
+      "data_name": "Jax_Vest_Carabiner_R",
+      "verts": 526,
+      "polys": 542,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1607,
+        -0.225,
+        1.4604
+      ],
+      "bbox_max": [
+        -0.1066,
+        -0.1721,
+        1.5411
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Carabiner",
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_CarrierBody",
+      "data_name": "Jax_Vest_CarrierBody",
+      "verts": 2112,
+      "polys": 2112,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2455,
+        -0.2135,
+        1.074
+      ],
+      "bbox_max": [
+        0.2455,
+        0.1905,
+        1.578
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Cordura",
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_Collar",
+      "data_name": "Jax_Vest_Collar",
+      "verts": 992,
+      "polys": 990,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1674,
+        -0.1735,
+        1.5629
+      ],
+      "bbox_max": [
+        0.1674,
+        0.1541,
+        1.724
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Cordura",
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_ElbowPad_L",
+      "data_name": "Jax_Vest_ElbowPad_L",
+      "verts": 1040,
+      "polys": 1072,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.4721,
+        -0.1075,
+        1.4721
+      ],
+      "bbox_max": [
+        0.5841,
+        0.0934,
+        1.6545
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Polymer",
+        "Mat_Jax_Vest_Cordura",
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_ElbowPad_R",
+      "data_name": "Jax_Vest_ElbowPad_R",
+      "verts": 1040,
+      "polys": 1072,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.5841,
+        -0.1075,
+        1.4721
+      ],
+      "bbox_max": [
+        -0.4721,
+        0.0934,
+        1.6545
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Polymer",
+        "Mat_Jax_Vest_Cordura",
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_FlankPouch_L",
+      "data_name": "Jax_Vest_FlankPouch_L",
+      "verts": 88,
+      "polys": 86,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.2065,
+        -0.016,
+        1.111
+      ],
+      "bbox_max": [
+        0.2685,
+        0.076,
+        1.255
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Cordura",
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_FlankPouch_R",
+      "data_name": "Jax_Vest_FlankPouch_R",
+      "verts": 88,
+      "polys": 86,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2685,
+        -0.016,
+        1.111
+      ],
+      "bbox_max": [
+        -0.2065,
+        0.076,
+        1.255
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Cordura",
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_FrontMOLLE",
+      "data_name": "Jax_Vest_FrontMOLLE",
+      "verts": 878,
+      "polys": 866,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.118,
+        -0.2202,
+        1.2855
+      ],
+      "bbox_max": [
+        0.118,
+        -0.1661,
+        1.498
+      ],
+      "materials": [
+        "Mat_Jax_Vest_MOLLE",
+        "Mat_Jax_Vest_Velcro"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_FrontMagPouches",
+      "data_name": "Jax_Vest_FrontMagPouches",
+      "verts": 864,
+      "polys": 894,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1429,
+        -0.2647,
+        1.105
+      ],
+      "bbox_max": [
+        0.1429,
+        -0.1587,
+        1.274
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Cordura",
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_GroinFlap",
+      "data_name": "Jax_Vest_GroinFlap",
+      "verts": 1182,
+      "polys": 1174,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.14,
+        -0.2085,
+        0.822
+      ],
+      "bbox_max": [
+        0.14,
+        -0.1522,
+        1.086
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Cordura",
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_Pauldron_L",
+      "data_name": "Jax_Vest_Pauldron_L",
+      "verts": 936,
+      "polys": 932,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1492,
+        -0.1106,
+        1.4706
+      ],
+      "bbox_max": [
+        0.402,
+        0.1284,
+        1.6602
+      ],
+      "materials": [
+        "Mat_Jax_Vest_PauldronCamo",
+        "Mat_Jax_Vest_Cordura",
+        "Mat_Jax_Vest_MOLLE",
+        "Mat_Jax_Vest_Velcro"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_Vest_Pauldron_R",
+      "data_name": "Jax_Vest_Pauldron_R",
+      "verts": 936,
+      "polys": 932,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.402,
+        -0.1106,
+        1.4706
+      ],
+      "bbox_max": [
+        -0.1492,
+        0.1284,
+        1.6602
+      ],
+      "materials": [
+        "Mat_Jax_Vest_PauldronCamo",
+        "Mat_Jax_Vest_Cordura",
+        "Mat_Jax_Vest_MOLLE",
+        "Mat_Jax_Vest_Velcro"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "Jax_Vest_RadioCord_L",
+      "data_name": "Jax_Vest_RadioCord_L",
+      "verts": 1704,
+      "polys": 1700,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.087,
+        -0.1585,
+        1.4
+      ],
+      "bbox_max": [
+        0.1464,
+        0.2149,
+        1.6526
+      ],
+      "materials": [
+        "Mat_Jax_Vest_RadioBody",
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_RadioHandset_L",
+      "data_name": "Jax_Vest_RadioHandset_L",
+      "verts": 296,
+      "polys": 310,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1112,
+        -0.1798,
+        1.5019
+      ],
+      "bbox_max": [
+        0.206,
+        -0.0818,
+        1.6975
+      ],
+      "materials": [
+        "Mat_Jax_Vest_RadioBody",
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_RadioPTT_L",
+      "data_name": "Jax_Vest_RadioPTT_L",
+      "verts": 184,
+      "polys": 178,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0918,
+        -0.2266,
+        1.3681
+      ],
+      "bbox_max": [
+        0.1474,
+        -0.1817,
+        1.5152
+      ],
+      "materials": [
+        "Mat_Jax_Vest_RadioBody",
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_RadioPouch_L",
+      "data_name": "Jax_Vest_RadioPouch_L",
+      "verts": 258,
+      "polys": 292,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1497,
+        -0.1781,
+        1.109
+      ],
+      "bbox_max": [
+        0.2503,
+        -0.0782,
+        1.424
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Cordura",
+        "Mat_Jax_Vest_MOLLE",
+        "Mat_Jax_Vest_RadioBody"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_ShotgunShellStrip",
+      "data_name": "Jax_Vest_ShotgunShellStrip",
+      "verts": 1320,
+      "polys": 1722,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.079,
+        -0.2444,
+        1.378
+      ],
+      "bbox_max": [
+        0.079,
+        -0.2088,
+        1.4466
+      ],
+      "materials": [
+        "Mat_Jax_Vest_MOLLE",
+        "Mat_Jax_Vest_ShellCrimson",
+        "Mat_Jax_Vest_ShellBrass"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_ShoulderPad_L",
+      "data_name": "Jax_Vest_ShoulderPad_L",
+      "verts": 384,
+      "polys": 378,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.101,
+        -0.2206,
+        1.4417
+      ],
+      "bbox_max": [
+        0.163,
+        0.1955,
+        1.6493
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Cordura"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_ShoulderPad_R",
+      "data_name": "Jax_Vest_ShoulderPad_R",
+      "verts": 384,
+      "polys": 378,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1639,
+        -0.2206,
+        1.4418
+      ],
+      "bbox_max": [
+        -0.101,
+        0.1956,
+        1.6493
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Cordura"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_ShoulderStrap_L",
+      "data_name": "Jax_Vest_ShoulderStrap_L",
+      "verts": 416,
+      "polys": 410,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1109,
+        -0.2217,
+        1.4173
+      ],
+      "bbox_max": [
+        0.1543,
+        0.2016,
+        1.6501
+      ],
+      "materials": [
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_ShoulderStrap_R",
+      "data_name": "Jax_Vest_ShoulderStrap_R",
+      "verts": 416,
+      "polys": 410,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1547,
+        -0.2206,
+        1.4181
+      ],
+      "bbox_max": [
+        -0.1109,
+        0.2021,
+        1.6501
+      ],
+      "materials": [
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Jax_Vest_SidePouch_R",
+      "data_name": "Jax_Vest_SidePouch_R",
+      "verts": 160,
+      "polys": 164,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2428,
+        -0.1735,
+        1.112
+      ],
+      "bbox_max": [
+        -0.1492,
+        -0.0808,
+        1.265
+      ],
+      "materials": [
+        "Mat_Jax_Vest_Cordura",
+        "Mat_Jax_Vest_MOLLE"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    }
+  ],
+  "materials": [
+    {
+      "name": "Mat_Jax_BDU_Button",
+      "mesh_users": 4,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "bdu_button_matte_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "bdu_button_matte_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "bdu_button_matte_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:TEX_IMAGE",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.45,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_BDU_TrimDark",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "ATTRIBUTE",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "MATH",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "SEPARATE_COLOR",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "camo_trim_dark_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "camo_trim_dark_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "camo_trim_dark_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.48,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.26,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_BDU_UrbanCamo",
+      "mesh_users": 21,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "ATTRIBUTE",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "MATH",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "SEPARATE_COLOR",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "urban_camo_ripstop_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "urban_camo_ripstop_roughness.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "urban_camo_ripstop_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.48,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.26,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_BalaclavaKnit",
+      "mesh_users": 1,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "balaclava_knit_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "balaclava_knit_rough.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "balaclava_knit_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.26,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Belt_CorduraCharcoal",
+      "mesh_users": 4,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "cordura_charcoal_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "cordura_charcoal_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "cordura_charcoal_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.36,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Belt_PolymerBlack",
+      "mesh_users": 14,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "polymer_buckle_black_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "polymer_buckle_black_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "polymer_buckle_black_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.04,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.08,
+        "Coat Roughness": 0.34,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.5,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Belt_WebbingCharcoal",
+      "mesh_users": 12,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "webbing_molle_charcoal_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "webbing_molle_charcoal_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "webbing_molle_charcoal_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.34,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_BootLeather",
+      "mesh_users": 8,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "HUE_SAT",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "jax_boot_leather_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "jax_boot_leather_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "jax_boot_leather_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.06,
+        "Coat Roughness": 0.44,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.44,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_EyeCornea",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "Roughness": 0.045,
+        "Metallic": 0.0,
+        "Alpha": 0.03,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 1.0,
+        "Coat Roughness": 0.045,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 1.0,
+        "IOR": 1.4
+      }
+    },
+    {
+      "name": "Mat_Jax_EyeIrisSclera",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "HUE_SAT",
+        "OUTPUT_MATERIAL",
+        "TEX_IMAGE",
+        "UVMAP"
+      ],
+      "images": [
+        {
+          "name": "brown_eye.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:HUE_SAT",
+        "Roughness": 0.22,
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.18,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.38,
+        "IOR": 1.4
+      }
+    },
+    {
+      "name": "Mat_Jax_FoamSeal",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "velcro_loop_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "velcro_loop_rough.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "velcro_loop_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.2,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_GasMaskMetal",
+      "mesh_users": 3,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "tpu_polymer_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "tpu_polymer_rough.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "tpu_polymer_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.72,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.05,
+        "Coat Roughness": 0.26,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.56,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_GasMaskRubber",
+      "mesh_users": 4,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "gasmask_rubber_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "gasmask_rubber_rough.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "gasmask_rubber_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.02,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.14,
+        "Coat Roughness": 0.33,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.48,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Glove_InnerLining",
+      "mesh_users": 2,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.008,
+          0.008,
+          0.009,
+          1.0
+        ],
+        "Roughness": 0.92,
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.14,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Glove_KnuckleArmor",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "jax_glove_knuckle_armor_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "jax_glove_knuckle_armor_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "jax_glove_knuckle_armor_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.06,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.14,
+        "Coat Roughness": 0.28,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.48,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Glove_Leather",
+      "mesh_users": 8,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "jax_glove_leather_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "jax_glove_leather_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "jax_glove_leather_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.06,
+        "Coat Roughness": 0.38,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.4,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Glove_Neoprene",
+      "mesh_users": 4,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "jax_glove_neoprene_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "jax_glove_neoprene_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "jax_glove_neoprene_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.48,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.22,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Glove_Nylon",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "jax_glove_nylon_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "jax_glove_nylon_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "jax_glove_nylon_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.28,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Glove_PalmGrip",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "jax_glove_palm_grip_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "jax_glove_palm_grip_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "jax_glove_palm_grip_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.02,
+        "Coat Roughness": 0.44,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.34,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Glove_RubberPad",
+      "mesh_users": 6,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "jax_glove_rubber_pad_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "jax_glove_rubber_pad_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "jax_glove_rubber_pad_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.04,
+        "Coat Roughness": 0.42,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.3,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Glove_Stitch",
+      "mesh_users": 4,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.032,
+          0.033,
+          0.031,
+          1.0
+        ],
+        "Roughness": 0.8,
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.18,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Glove_VelcroLoop",
+      "mesh_users": 2,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.011,
+          0.012,
+          0.011,
+          1.0
+        ],
+        "Roughness": 0.95,
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.12,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_GoggleLensSmoked",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.032,
+          0.036,
+          0.042,
+          1.0
+        ],
+        "Roughness": 0.048,
+        "Metallic": 0.0,
+        "Alpha": 0.66,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 1.0,
+        "Coat Roughness": 0.048,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.9,
+        "IOR": 1.585
+      }
+    },
+    {
+      "name": "Mat_Jax_GoggleTPU",
+      "mesh_users": 1,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "tpu_polymer_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "tpu_polymer_rough.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "tpu_polymer_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.05,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.1,
+        "Coat Roughness": 0.3,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.48,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_GreavePolymer",
+      "mesh_users": 10,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "HUE_SAT",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "jax_greave_polymer_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "jax_greave_polymer_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "jax_greave_polymer_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.04,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.04,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.42,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_HardwareGunmetal",
+      "mesh_users": 12,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "HUE_SAT",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "jax_hardware_gunmetal_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "jax_hardware_gunmetal_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "jax_hardware_gunmetal_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.68,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.08,
+        "Coat Roughness": 0.28,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.55,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Hardware_Gunmetal",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "grommet_gunmetal_albedo.png",
+          "size": [
+            256,
+            256
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "grommet_gunmetal_roughness.png",
+          "size": [
+            256,
+            256
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "grommet_gunmetal_normal.png",
+          "size": [
+            256,
+            256
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.86,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.3,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.55,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_HelmetEdgeRubber",
+      "mesh_users": 1,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "gasmask_rubber_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "gasmask_rubber_rough.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "gasmask_rubber_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.05,
+        "Coat Roughness": 0.4,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.4,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_HelmetHardware",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "tpu_polymer_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "tpu_polymer_rough.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "tpu_polymer_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.68,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.06,
+        "Coat Roughness": 0.26,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.58,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_HelmetPolymer",
+      "mesh_users": 3,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "tpu_polymer_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "tpu_polymer_rough.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "tpu_polymer_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.1,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.1,
+        "Coat Roughness": 0.32,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.5,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_HelmetShell",
+      "mesh_users": 1,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "helmet_polymer_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "helmet_polymer_rough.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "helmet_polymer_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.08,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.1,
+        "Coat Roughness": 0.34,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.48,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_NeoprenePad",
+      "mesh_users": 6,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "HUE_SAT",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "jax_neoprene_pad_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "jax_neoprene_pad_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "jax_neoprene_pad_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.55,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.28,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Olive_Cordura",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "cordura_olive_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "cordura_olive_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "cordura_olive_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.35,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Olive_Webbing",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "cordura_olive_webbing_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "cordura_olive_webbing_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "cordura_olive_webbing_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.35,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_OrbitalSkin",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.088,
+          0.052,
+          0.033,
+          1.0
+        ],
+        "Roughness": 0.54,
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.36,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_StrapWebbing",
+      "mesh_users": 8,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "HUE_SAT",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "jax_strap_webbing_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "jax_strap_webbing_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "jax_strap_webbing_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.55,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.3,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_VelcroLoop",
+      "mesh_users": 1,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "velcro_loop_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "velcro_loop_rough.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "velcro_loop_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.22,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Vest_Carabiner",
+      "mesh_users": 1,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "gunmetal_brushed_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "gunmetal_brushed_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "gunmetal_brushed_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.9,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.7,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Vest_Cordura",
+      "mesh_users": 15,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "cordura_1000d_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "cordura_1000d_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "cordura_1000d_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.34,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Vest_MOLLE",
+      "mesh_users": 23,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "molle_webbing_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "molle_webbing_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "molle_webbing_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.3,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Vest_PauldronCamo",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "pauldron_camo_ripstop_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "pauldron_camo_ripstop_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "pauldron_camo_ripstop_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.32,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Vest_Polymer",
+      "mesh_users": 3,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "armor_polymer_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "armor_polymer_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "armor_polymer_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.06,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.1,
+        "Coat Roughness": 0.28,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.5,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Vest_RadioBody",
+      "mesh_users": 4,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "armor_polymer_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "armor_polymer_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "armor_polymer_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.08,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.1,
+        "Coat Roughness": 0.28,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.48,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Vest_ShellBrass",
+      "mesh_users": 1,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "shell_brass_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "shell_brass_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "shell_brass_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.94,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.8,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Vest_ShellCrimson",
+      "mesh_users": 1,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "shell_crimson_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "shell_crimson_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "shell_crimson_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.24,
+        "Coat Roughness": 0.22,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.52,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_Vest_Velcro",
+      "mesh_users": 4,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "velcro_loop_albedo.png.001",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "velcro_loop_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "velcro_loop_normal.png.001",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.18,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_VibramRubber",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "HUE_SAT",
+        "MAPPING",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "jax_vibram_rubber_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "jax_vibram_rubber_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "jax_vibram_rubber_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.58,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.32,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Jax_WebbingStrap",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "webbing_strap_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "webbing_strap_rough.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "webbing_strap_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.28,
+        "IOR": 1.5
+      }
+    }
+  ]
+}

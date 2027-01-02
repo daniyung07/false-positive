@@ -16,7 +16,7 @@
       "greave_pants_overlaps": 0,
       "collar_head_overlaps": 0,
       "hips_z_m": 1.0586,
-      "crotch_min_z_m": 0.7287,
+      "crotch_min_z_m": 0.7289,
       "crotch_dz_vs_rest_m": -0.0,
       "worst_rigid_drift_mm": 0.00085,
       "rigid_drift_mm": {
@@ -61,7 +61,7 @@
         "Jax_Greave_Shell_L": 0.00059,
         "Jax_Greave_Shell_R": 0.00056
       },
-      "worst_p99_edge_stretch": 1.129,
+      "worst_p99_edge_stretch": 1.126,
       "edge_stretch": {
         "Jax_Balaclava": {
           "max_ratio": 1.0,
@@ -75,7 +75,7 @@
         },
         "Jax_BDU_CargoPants": {
           "max_ratio": 1.507,
-          "p99_ratio": 1.129,
+          "p99_ratio": 1.126,
           "min_ratio": 0.53
         },
         "Jax_Glove_L": {
@@ -109,18 +109,18 @@
     },
     "Combat Idle": {
       "passed": true,
-      "boot_z_min_m": -0.0,
-      "boot_l_z_min_m": 0.02414,
-      "boot_r_z_min_m": -0.0,
+      "boot_z_min_m": 0.0,
+      "boot_l_z_min_m": 0.02417,
+      "boot_r_z_min_m": 0.0,
       "groin_belt_overlaps": 0,
       "groin_pants_overlaps": 0,
       "left_rig_pants_overlaps": 0,
       "right_rig_pants_overlaps": 0,
       "greave_pants_overlaps": 0,
       "collar_head_overlaps": 0,
-      "hips_z_m": 1.1145,
-      "crotch_min_z_m": 0.7742,
-      "crotch_dz_vs_rest_m": -0.0106,
+      "hips_z_m": 1.1144,
+      "crotch_min_z_m": 0.7749,
+      "crotch_dz_vs_rest_m": -0.0099,
       "worst_rigid_drift_mm": 0.00193,
       "rigid_drift_mm": {
         "Jax_Eyes": 0.00029,
@@ -137,32 +137,32 @@
         "Jax_Vest_ShoulderPad_R": 0.00037,
         "Jax_Vest_ShotgunShellStrip": 0.00021,
         "Jax_Vest_Carabiner_R": 0.00038,
-        "Jax_Vest_RadioHandset_L": 0.00037,
+        "Jax_Vest_RadioHandset_L": 0.00038,
         "Jax_Vest_RadioPTT_L": 0.00038,
         "Jax_Vest_RadioPouch_L": 0.00025,
-        "Jax_Vest_BackDragHandle": 0.00025,
+        "Jax_Vest_BackDragHandle": 0.00026,
         "Jax_Vest_BackPouches": 0.00013,
         "Jax_Vest_GroinFlap": 0.00013,
-        "Jax_Vest_Pauldron_L": 0.00065,
-        "Jax_Vest_Pauldron_R": 0.00029,
-        "Jax_Vest_ElbowPad_L": 0.00045,
-        "Jax_Vest_ElbowPad_R": 0.00059,
+        "Jax_Vest_Pauldron_L": 0.00066,
+        "Jax_Vest_Pauldron_R": 0.00026,
+        "Jax_Vest_ElbowPad_L": 0.00043,
+        "Jax_Vest_ElbowPad_R": 0.00055,
         "Jax_DutyBelt_Buckle": 0.00012,
         "Jax_DutyBelt_Padding": 5e-05,
         "Jax_LeftRig_BeltCuff": 0.00013,
         "Jax_RightRig_BeltCuff": 5e-05,
-        "Jax_LeftRig_OlivePouchBody": 0.00147,
-        "Jax_LeftRig_OliveFlapBuckle": 0.00121,
-        "Jax_LeftRig_ThighUpper_Buckle": 0.00039,
-        "Jax_LeftRig_ThighLower_Buckle": 0.0004,
-        "Jax_RightRig_SlimBody": 0.00091,
-        "Jax_RightRig_SlimFlapBuckle": 0.00074,
-        "Jax_RightRig_ThighUpper_Buckle": 0.00143,
-        "Jax_RightRig_ThighLower_Buckle": 0.00122,
+        "Jax_LeftRig_OlivePouchBody": 0.00145,
+        "Jax_LeftRig_OliveFlapBuckle": 0.00118,
+        "Jax_LeftRig_ThighUpper_Buckle": 0.00036,
+        "Jax_LeftRig_ThighLower_Buckle": 0.00037,
+        "Jax_RightRig_SlimBody": 0.00093,
+        "Jax_RightRig_SlimFlapBuckle": 0.00075,
+        "Jax_RightRig_ThighUpper_Buckle": 0.00144,
+        "Jax_RightRig_ThighLower_Buckle": 0.00123,
         "Jax_KneeCap_Shell_L": 0.00111,
         "Jax_KneeCap_Shell_R": 0.00193,
         "Jax_Greave_Shell_L": 0.00088,
-        "Jax_Greave_Shell_R": 0.00151
+        "Jax_Greave_Shell_R": 0.0015
       },
       "worst_p99_edge_stretch": 1.833,
       "edge_stretch": {
@@ -172,14 +172,14 @@
           "min_ratio": 0.939
         },
         "Jax_BDU_Shirt": {
-          "max_ratio": 2.454,
-          "p99_ratio": 1.656,
+          "max_ratio": 2.385,
+          "p99_ratio": 1.647,
           "min_ratio": 0.192
         },
         "Jax_BDU_CargoPants": {
-          "max_ratio": 3.146,
-          "p99_ratio": 1.578,
-          "min_ratio": 0.101
+          "max_ratio": 3.752,
+          "p99_ratio": 1.576,
+          "min_ratio": 0.063
         },
         "Jax_Glove_L": {
           "max_ratio": 3.25,
@@ -233,8 +233,8 @@
       "greave_pants_overlaps": 0,
       "collar_head_overlaps": 0,
       "hips_z_m": 1.0189,
-      "crotch_min_z_m": 0.6777,
-      "crotch_dz_vs_rest_m": -0.0114,
+      "crotch_min_z_m": 0.6783,
+      "crotch_dz_vs_rest_m": -0.0109,
       "worst_rigid_drift_mm": 0.00185,
       "rigid_drift_mm": {
         "Jax_Eyes": 0.00027,
@@ -286,13 +286,13 @@
           "min_ratio": 0.97
         },
         "Jax_BDU_Shirt": {
-          "max_ratio": 2.667,
-          "p99_ratio": 1.683,
-          "min_ratio": 0.181
+          "max_ratio": 2.592,
+          "p99_ratio": 1.675,
+          "min_ratio": 0.133
         },
         "Jax_BDU_CargoPants": {
-          "max_ratio": 4.301,
-          "p99_ratio": 1.848,
+          "max_ratio": 4.471,
+          "p99_ratio": 1.833,
           "min_ratio": 0.279
         },
         "Jax_Glove_L": {
@@ -377,19 +377,19 @@
     },
     "Stride": {
       "passed": true,
-      "boot_z_min_m": 0.0,
-      "boot_l_z_min_m": 0.0,
-      "boot_r_z_min_m": 0.02325,
+      "boot_z_min_m": -0.0,
+      "boot_l_z_min_m": -0.0,
+      "boot_r_z_min_m": 0.02293,
       "groin_belt_overlaps": 0,
       "groin_pants_overlaps": 0,
       "left_rig_pants_overlaps": 0,
       "right_rig_pants_overlaps": 0,
       "greave_pants_overlaps": 0,
       "collar_head_overlaps": 0,
-      "hips_z_m": 1.0441,
-      "crotch_min_z_m": 0.7087,
-      "crotch_dz_vs_rest_m": -0.0055,
-      "worst_rigid_drift_mm": 0.00261,
+      "hips_z_m": 1.0435,
+      "crotch_min_z_m": 0.7091,
+      "crotch_dz_vs_rest_m": -0.0047,
+      "worst_rigid_drift_mm": 0.00256,
       "rigid_drift_mm": {
         "Jax_Eyes": 0.00029,
         "Jax_OrbitalFacePatch": 0.00038,
@@ -402,19 +402,19 @@
         "Jax_Vest_CarrierBody": 0.00036,
         "Jax_Vest_Collar": 0.00036,
         "Jax_Vest_ShoulderPad_L": 0.00037,
-        "Jax_Vest_ShoulderPad_R": 0.00037,
+        "Jax_Vest_ShoulderPad_R": 0.00036,
         "Jax_Vest_ShotgunShellStrip": 0.00037,
         "Jax_Vest_Carabiner_R": 0.00036,
         "Jax_Vest_RadioHandset_L": 0.00036,
         "Jax_Vest_RadioPTT_L": 0.00036,
         "Jax_Vest_RadioPouch_L": 0.00036,
         "Jax_Vest_BackDragHandle": 0.00037,
-        "Jax_Vest_BackPouches": 0.00037,
+        "Jax_Vest_BackPouches": 0.00036,
         "Jax_Vest_GroinFlap": 0.00024,
-        "Jax_Vest_Pauldron_L": 0.0005,
-        "Jax_Vest_Pauldron_R": 0.00032,
-        "Jax_Vest_ElbowPad_L": 0.00053,
-        "Jax_Vest_ElbowPad_R": 0.00062,
+        "Jax_Vest_Pauldron_L": 0.00066,
+        "Jax_Vest_Pauldron_R": 0.00047,
+        "Jax_Vest_ElbowPad_L": 0.00074,
+        "Jax_Vest_ElbowPad_R": 0.00061,
         "Jax_DutyBelt_Buckle": 0.00024,
         "Jax_DutyBelt_Padding": 0.00024,
         "Jax_LeftRig_BeltCuff": 0.00024,
@@ -428,11 +428,11 @@
         "Jax_RightRig_ThighUpper_Buckle": 0.00214,
         "Jax_RightRig_ThighLower_Buckle": 0.00186,
         "Jax_KneeCap_Shell_L": 0.00088,
-        "Jax_KneeCap_Shell_R": 0.00261,
+        "Jax_KneeCap_Shell_R": 0.00256,
         "Jax_Greave_Shell_L": 0.00067,
-        "Jax_Greave_Shell_R": 0.00203
+        "Jax_Greave_Shell_R": 0.00198
       },
-      "worst_p99_edge_stretch": 1.965,
+      "worst_p99_edge_stretch": 1.946,
       "edge_stretch": {
         "Jax_Balaclava": {
           "max_ratio": 1.075,
@@ -440,14 +440,14 @@
           "min_ratio": 0.918
         },
         "Jax_BDU_Shirt": {
-          "max_ratio": 3.081,
-          "p99_ratio": 1.833,
-          "min_ratio": 0.035
+          "max_ratio": 2.986,
+          "p99_ratio": 1.82,
+          "min_ratio": 0.053
         },
         "Jax_BDU_CargoPants": {
-          "max_ratio": 5.397,
-          "p99_ratio": 1.965,
-          "min_ratio": 0.128
+          "max_ratio": 5.814,
+          "p99_ratio": 1.946,
+          "min_ratio": 0.12
         },
         "Jax_Glove_L": {
           "max_ratio": 3.25,
@@ -492,7 +492,7 @@
     "Rifle ADS": {
       "passed": true,
       "boot_z_min_m": -0.0,
-      "boot_l_z_min_m": 0.00309,
+      "boot_l_z_min_m": 0.003,
       "boot_r_z_min_m": -0.0,
       "groin_belt_overlaps": 0,
       "groin_pants_overlaps": 0,
@@ -500,9 +500,9 @@
       "right_rig_pants_overlaps": 0,
       "greave_pants_overlaps": 0,
       "collar_head_overlaps": 0,
-      "hips_z_m": 1.0709,
-      "crotch_min_z_m": 0.728,
-      "crotch_dz_vs_rest_m": -0.0131,
+      "hips_z_m": 1.0703,
+      "crotch_min_z_m": 0.7284,
+      "crotch_dz_vs_rest_m": -0.0122,
       "worst_rigid_drift_mm": 0.0021,
       "rigid_drift_mm": {
         "Jax_Eyes": 0.00048,
@@ -510,11 +510,11 @@
         "Jax_Helmet_Shell": 0.00049,
         "Jax_Goggles_Lens": 0.00048,
         "Jax_Goggles_Frame": 0.00048,
-        "Jax_GasMask_Facepiece": 0.00048,
+        "Jax_GasMask_Facepiece": 0.00049,
         "Jax_GasMask_FilterCanister_L": 0.00048,
         "Jax_GasMask_PortCap_R": 0.00048,
         "Jax_Vest_CarrierBody": 0.00049,
-        "Jax_Vest_Collar": 0.00038,
+        "Jax_Vest_Collar": 0.00039,
         "Jax_Vest_ShoulderPad_L": 0.00049,
         "Jax_Vest_ShoulderPad_R": 0.00048,
         "Jax_Vest_ShotgunShellStrip": 0.00048,
@@ -525,25 +525,25 @@
         "Jax_Vest_BackDragHandle": 0.00039,
         "Jax_Vest_BackPouches": 0.00038,
         "Jax_Vest_GroinFlap": 0.00024,
-        "Jax_Vest_Pauldron_L": 0.00039,
-        "Jax_Vest_Pauldron_R": 0.0002,
-        "Jax_Vest_ElbowPad_L": 0.00039,
-        "Jax_Vest_ElbowPad_R": 0.00044,
+        "Jax_Vest_Pauldron_L": 0.00041,
+        "Jax_Vest_Pauldron_R": 0.00024,
+        "Jax_Vest_ElbowPad_L": 0.00043,
+        "Jax_Vest_ElbowPad_R": 0.00043,
         "Jax_DutyBelt_Buckle": 0.00024,
         "Jax_DutyBelt_Padding": 0.00013,
         "Jax_LeftRig_BeltCuff": 0.00024,
         "Jax_RightRig_BeltCuff": 0.00024,
-        "Jax_LeftRig_OlivePouchBody": 0.00138,
-        "Jax_LeftRig_OliveFlapBuckle": 0.00113,
+        "Jax_LeftRig_OlivePouchBody": 0.0014,
+        "Jax_LeftRig_OliveFlapBuckle": 0.00115,
         "Jax_LeftRig_ThighUpper_Buckle": 0.00032,
         "Jax_LeftRig_ThighLower_Buckle": 0.00034,
-        "Jax_RightRig_SlimBody": 0.00135,
-        "Jax_RightRig_SlimFlapBuckle": 0.00116,
-        "Jax_RightRig_ThighUpper_Buckle": 0.0018,
-        "Jax_RightRig_ThighLower_Buckle": 0.00158,
-        "Jax_KneeCap_Shell_L": 0.00116,
+        "Jax_RightRig_SlimBody": 0.00132,
+        "Jax_RightRig_SlimFlapBuckle": 0.00113,
+        "Jax_RightRig_ThighUpper_Buckle": 0.00177,
+        "Jax_RightRig_ThighLower_Buckle": 0.00155,
+        "Jax_KneeCap_Shell_L": 0.00115,
         "Jax_KneeCap_Shell_R": 0.0021,
-        "Jax_Greave_Shell_L": 0.0009,
+        "Jax_Greave_Shell_L": 0.00089,
         "Jax_Greave_Shell_R": 0.00163
       },
       "worst_p99_edge_stretch": 1.863,
@@ -554,14 +554,14 @@
           "min_ratio": 0.842
         },
         "Jax_BDU_Shirt": {
-          "max_ratio": 2.65,
-          "p99_ratio": 1.767,
-          "min_ratio": 0.029
+          "max_ratio": 2.577,
+          "p99_ratio": 1.756,
+          "min_ratio": 0.039
         },
         "Jax_BDU_CargoPants": {
-          "max_ratio": 4.064,
-          "p99_ratio": 1.734,
-          "min_ratio": 0.118
+          "max_ratio": 4.56,
+          "p99_ratio": 1.728,
+          "min_ratio": 0.111
         },
         "Jax_Glove_L": {
           "max_ratio": 4.589,

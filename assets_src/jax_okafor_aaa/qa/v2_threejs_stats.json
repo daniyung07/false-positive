@@ -1,0 +1,27 @@
+{
+  "meshes": 53,
+  "prims": 53,
+  "aoMapActive": 21,
+  "aoChannels": {
+    "1": 21
+  },
+  "sheenMats": [],
+  "zeroRough": [],
+  "bones": 53,
+  "errors": [],
+  "boundsMin": [
+    -1.0548553685818844,
+    -2.324247908303427e-08,
+    -0.23344086922240587
+  ],
+  "boundsMax": [
+    1.054855377284241,
+    1.9500000290604795,
+    0.26466960710491594
+  ],
+  "drawCallsBefore": 1,
+  "drawCalls": 55,
+  "triangles": 379638,
+  "console_errors": [],
+  "out_png": "assets_src/jax_okafor_aaa/renders/render_13_threejs_neutral_front.png"
+}

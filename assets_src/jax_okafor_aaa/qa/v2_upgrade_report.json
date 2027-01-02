@@ -1,0 +1,62 @@
+{
+  "stage_b": {
+    "boot_slim": {
+      "Jax_Boot_Eyelets_L": 288,
+      "Jax_Boot_Eyelets_R": 288,
+      "Jax_Boot_Laces_L": 480,
+      "Jax_Boot_Laces_R": 480,
+      "Jax_Boot_MetaRivets_L": 144,
+      "Jax_Boot_MetaRivets_R": 144,
+      "Jax_Boot_MetaTabs_L": 48,
+      "Jax_Boot_MetaTabs_R": 48,
+      "Jax_Boot_MetatarsalGuard_L": 1008,
+      "Jax_Boot_MetatarsalGuard_R": 1008,
+      "Jax_Boot_Outsole_L": 691,
+      "Jax_Boot_Outsole_R": 691,
+      "Jax_Boot_StormWelt_L": 384,
+      "Jax_Boot_StormWelt_R": 384,
+      "Jax_Boot_ToeCap_L": 840,
+      "Jax_Boot_ToeCap_R": 840,
+      "Jax_Boot_Upper_L": 754,
+      "Jax_Boot_Upper_R": 754
+    },
+    "boot_zmin_after": 0.0,
+    "greave_rib_verts": {
+      "Jax_Greave_Shell_L": 997,
+      "Jax_Greave_Shell_R": 997
+    },
+    "collar_tapered_verts": 390,
+    "strap_max_z": 1.65012
+  },
+  "stage_c": {
+    "shirt_outer_verts": 10545,
+    "shirt_inner_verts": 10499,
+    "pants_outer_verts": 5571,
+    "pants_inner_verts": 5395,
+    "shirt_folded_verts": 1362,
+    "pants_folded_verts": 1535,
+    "indent": {
+      "Jax_BDU_Shirt": {
+        "indented_verts": 4703
+      },
+      "Jax_BDU_CargoPants": {
+        "indented_verts": 927
+      }
+    },
+    "bdu_bvh_pulled": 0,
+    "shirt_inner_synced": 10499,
+    "shirt_inverted_rays": 97,
+    "pants_inner_synced": 5395,
+    "pants_inverted_rays": 210
+  },
+  "stage_d": {
+    "graded": 40
+  },
+  "rig_topo_audit": {
+    "deform_bones": 53,
+    "has_headtop_end": true,
+    "nm_edges": 0,
+    "world_bad_lr": [],
+    "used_mats": 48
+  }
+}
