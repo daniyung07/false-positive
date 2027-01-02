@@ -1,0 +1,79 @@
+{
+  "hero_dir": "assets_src/marcus_zero_aaa",
+  "gate1_silhouette": {
+    "mask_iou": 0.5755,
+    "boundary_iou": 0.1992,
+    "body_core_iou": 0.6501,
+    "head_helmet_iou": 0.7608,
+    "torso_vest_iou": 0.7416,
+    "legs_boots_iou": 0.5683,
+    "arms_only_iou": 0.1639,
+    "target_mask_iou": 0.9,
+    "target_boundary_iou": 0.72,
+    "target_body_core_iou": 0.8
+  },
+  "gate2_3_perceptual": {
+    "fg_ssim": 0.1528,
+    "edge_cosine": 0.3493,
+    "face_edge_cosine": 0.4589,
+    "fg_color_hist_cosine": 0.8808,
+    "body_core_ssim_90mm": 0.4042,
+    "body_core_edge_cos_90mm": 0.3816,
+    "beauty_source": "assets_src/marcus_zero_aaa/renders/v3_front_90mm.png"
+  },
+  "gate4_micro_sharpness_ratio": {
+    "face": 0.886,
+    "chest_rig": 0.762,
+    "sleeves": 0.396,
+    "legs": 0.719
+  },
+  "gate5_zone_delta_e2000": {
+    "face": 3.45,
+    "chest_rig": 3.7,
+    "sleeves": 11.65,
+    "legs": 3.05
+  },
+  "gate6_glb": {
+    "glb_path": "assets_src/marcus_zero_aaa/dist/marcus_zero_aaa_game.glb",
+    "bytes": 17815232,
+    "mb": 16.99,
+    "sha256": "990fefed52743e82562268b0786fc4770c8f278e18629f6bfdcd718caae44e17",
+    "skins": 1,
+    "joint_count": 53,
+    "has_headtop_end": true,
+    "matches_legacy_53": true,
+    "meshes": 81,
+    "primitives": 93,
+    "materials": 79,
+    "occlusion_texture_mats": 42,
+    "occlusion_texcoords": {
+      "1": 42
+    },
+    "duplicate_material_names": [],
+    "metallic_roughness_texture_mats": 57,
+    "sheen_materials": [],
+    "bad_nodes": [],
+    "bad_meshes": [],
+    "extensions_required": [
+      "EXT_meshopt_compression",
+      "EXT_texture_webp",
+      "KHR_texture_transform"
+    ],
+    "extensions_used": [
+      "EXT_meshopt_compression",
+      "EXT_texture_webp",
+      "KHR_materials_clearcoat",
+      "KHR_materials_ior",
+      "KHR_materials_specular",
+      "KHR_texture_transform"
+    ]
+  },
+  "gate7_threejs_parity": {
+    "threejs_image": "assets_src/marcus_zero_aaa/renders/render_13_threejs_neutral_front.png",
+    "blender_neutral_image": "assets_src/marcus_zero_aaa/renders/v3_neutral_front_90mm.png",
+    "ssim_vs_blender_neutral": 0.9149,
+    "delta_e2000_center": 2.4
+  },
+  "composite_body_fidelity_pct": 77.1,
+  "composite_formula": "30% body_core_iou + 25% fg_color_hist_cosine + 25% mean_clamped_sharpness + 20% threejs_parity_ssim"
+}

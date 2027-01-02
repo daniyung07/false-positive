@@ -1,0 +1,27 @@
+{
+  "meshes": 93,
+  "prims": 93,
+  "aoMapActive": 51,
+  "aoChannels": {
+    "1": 51
+  },
+  "sheenMats": [],
+  "zeroRough": [],
+  "bones": 53,
+  "errors": [],
+  "boundsMin": [
+    -0.9543236684398234,
+    -1.5497018389537015e-08,
+    -0.2515179609188791
+  ],
+  "boundsMax": [
+    0.9543235660037654,
+    1.8853987945558808,
+    0.2163360412960919
+  ],
+  "drawCallsBefore": 1,
+  "drawCalls": 97,
+  "triangles": 433190,
+  "console_errors": [],
+  "out_png": "/tmp/qa_render_13_threejs_loop4.png"
+}

@@ -1,0 +1,311 @@
+{
+  "high_glb_ibm": {
+    "compressed": false,
+    "count": 53,
+    "sha256_16": "031fe27feabe6f85"
+  },
+  "game_glb_ibm": {
+    "compressed": true,
+    "acc": 0,
+    "count": 53,
+    "note": "EXT_meshopt_compression on bufferView; check via gltf-transform or high GLB"
+  },
+  "game_glb_orm": {
+    "unique_orm_textures": 54,
+    "pixel_mean": 0.6579,
+    "pixel_std": 0.2313,
+    "pixel_p05": 0.2196,
+    "pixel_p50": 0.6549,
+    "pixel_p95": 0.9216,
+    "pixel_spread_p95_p05": 0.702,
+    "per_mat_mean_std": 0.2272,
+    "per_mat_spread": 0.6873,
+    "low_rough_mats": [
+      [
+        "Mat_Zipper_Gunmetal",
+        0.205,
+        0.014
+      ],
+      [
+        "Mat_Pants_Hardware",
+        0.219,
+        0.021
+      ],
+      [
+        "Mat_Boot_Metal",
+        0.22,
+        0.017
+      ],
+      [
+        "Mat_Gunmetal_Hardware",
+        0.223,
+        0.015
+      ],
+      [
+        "Mat_Hardware_CobraAnodized",
+        0.241,
+        0.021
+      ],
+      [
+        "Mat_Radio_PRC152",
+        0.292,
+        0.027
+      ],
+      [
+        "Mat_Hardware_Black_Anodized",
+        0.341,
+        0.032
+      ],
+      [
+        "Mat_Glove_Shell",
+        0.386,
+        0.27
+      ]
+    ],
+    "high_rough_mats": [
+      [
+        "Mat_Foam_Black",
+        1.0,
+        0.0
+      ],
+      [
+        "Mat_Helmet_VelcroLoop",
+        0.929,
+        0.0
+      ],
+      [
+        "Mat_CombatShirt_VelcroLoop",
+        0.916,
+        0.009
+      ],
+      [
+        "Mat_CombatShirt_CuffLining",
+        0.905,
+        0.013
+      ],
+      [
+        "Mat_Bandage_BloodiedGauze",
+        0.9,
+        0.018
+      ],
+      [
+        "Mat_Boot_Stitch",
+        0.894,
+        0.018
+      ],
+      [
+        "Mat_CombatShirt_KnitCharcoal",
+        0.893,
+        0.013
+      ],
+      [
+        "Mat_Patch_FireteamZero",
+        0.89,
+        0.043
+      ]
+    ]
+  },
+  "bake_report_keys": [
+    "vcolor_bakes",
+    "procedural_swatches",
+    "flattened_images",
+    "constants",
+    "alpha_blend",
+    "draw_call_consolidation",
+    "contact_ao",
+    "pbr_dispersion_export",
+    "deform_bones",
+    "ctrl_bones_excluded",
+    "has_headtop_end",
+    "high_glb",
+    "high_glb_mb",
+    "textures_written"
+  ],
+  "bake_orm_summary": {},
+  "color_alignment_diag": {
+    "r_box": [
+      40,
+      44,
+      983,
+      988
+    ],
+    "n_box": [
+      94,
+      105,
+      930,
+      920
+    ],
+    "o_box": [
+      69,
+      79,
+      955,
+      963
+    ],
+    "zones": {
+      "face": {
+        "ref_px": 5397,
+        "rnd_px": 4661,
+        "inter_px": 4141,
+        "ref_y_range": [
+          19,
+          107
+        ],
+        "rnd_y_range": [
+          25,
+          107
+        ],
+        "ref_med_rgb": [
+          71.0,
+          64.0,
+          63.0
+        ],
+        "rnd_med_rgb_on_refmask": [
+          66.0,
+          57.0,
+          56.0
+        ],
+        "rnd_med_rgb_on_rndmask": [
+          87.0,
+          77.0,
+          69.0
+        ],
+        "de_buggy_refmask": 3.45,
+        "de_ownmask": 6.21,
+        "de_inter": 4.49,
+        "ref_med_lab": [
+          27.9,
+          0.1,
+          0.4
+        ],
+        "rnd_med_lab_ownmask": [
+          34.3,
+          2.5,
+          2.3
+        ]
+      },
+      "chest_rig": {
+        "ref_px": 14332,
+        "rnd_px": 13168,
+        "inter_px": 11556,
+        "ref_y_range": [
+          108,
+          223
+        ],
+        "rnd_y_range": [
+          108,
+          223
+        ],
+        "ref_med_rgb": [
+          49.0,
+          51.0,
+          58.0
+        ],
+        "rnd_med_rgb_on_refmask": [
+          51.0,
+          47.0,
+          59.0
+        ],
+        "rnd_med_rgb_on_rndmask": [
+          63.0,
+          58.0,
+          65.0
+        ],
+        "de_buggy_refmask": 3.7,
+        "de_ownmask": 4.77,
+        "de_inter": 3.87,
+        "ref_med_lab": [
+          21.5,
+          0.0,
+          -3.0
+        ],
+        "rnd_med_lab_ownmask": [
+          25.2,
+          2.8,
+          -4.1
+        ]
+      },
+      "sleeves": {
+        "ref_px": 3785,
+        "rnd_px": 3359,
+        "inter_px": 2019,
+        "ref_y_range": [
+          102,
+          174
+        ],
+        "rnd_y_range": [
+          100,
+          148
+        ],
+        "ref_med_rgb": [
+          78.0,
+          80.0,
+          82.0
+        ],
+        "rnd_med_rgb_on_refmask": [
+          46.0,
+          46.0,
+          48.0
+        ],
+        "rnd_med_rgb_on_rndmask": [
+          91.0,
+          89.0,
+          95.0
+        ],
+        "de_buggy_refmask": 11.65,
+        "de_ownmask": 4.52,
+        "de_inter": 7.82,
+        "ref_med_lab": [
+          34.4,
+          0.0,
+          -1.8
+        ],
+        "rnd_med_lab_ownmask": [
+          38.4,
+          1.9,
+          -3.5
+        ]
+      },
+      "legs": {
+        "ref_px": 23938,
+        "rnd_px": 17196,
+        "inter_px": 14383,
+        "ref_y_range": [
+          245,
+          449
+        ],
+        "rnd_y_range": [
+          245,
+          449
+        ],
+        "ref_med_rgb": [
+          51.0,
+          55.0,
+          58.0
+        ],
+        "rnd_med_rgb_on_refmask": [
+          51.0,
+          51.0,
+          57.0
+        ],
+        "rnd_med_rgb_on_rndmask": [
+          73.0,
+          74.0,
+          83.0
+        ],
+        "de_buggy_refmask": 3.05,
+        "de_ownmask": 7.78,
+        "de_inter": 6.16,
+        "ref_med_lab": [
+          22.7,
+          -0.5,
+          -1.9
+        ],
+        "rnd_med_lab_ownmask": [
+          31.6,
+          1.7,
+          -5.0
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+prune: Removed types... Accessor (607)
+{
+  "input": "assets_src/marcus_zero_aaa/dist/marcus_zero_aaa_high.glb",
+  "output": "assets_src/marcus_zero_aaa/dist/marcus_zero_aaa_game.glb",
+  "input_mb": 157.07,
+  "output_mb": 16.99,
+  "max_tex": 1024,
+  "hero_max_tex": 1024,
+  "color_quality": 77,
+  "normal_quality": 76,
+  "total_tex_mb": 8.17,
+  "meshes": 81,
+  "primitives": 93,
+  "materials": 79,
+  "textures": 162,
+  "vertices": 389742,
+  "triangles": 426770,
+  "skins_count": 1,
+  "joints_before": 53,
+  "joints_after": 53,
+  "has_headtop_end": true,
+  "ctrl_joints": [],
+  "ibm_sha256_before": "031fe27feabe6f85",
+  "ibm_sha256_after": "031fe27feabe6f85",
+  "ibm_unchanged": true,
+  "extensions_required": [
+    "KHR_texture_transform",
+    "EXT_texture_webp",
+    "EXT_meshopt_compression"
+  ],
+  "extensions_used": [
+    "KHR_materials_clearcoat",
+    "KHR_materials_ior",
+    "KHR_materials_specular",
+    "KHR_texture_transform",
+    "EXT_texture_webp",
+    "EXT_meshopt_compression"
+  ]
+}

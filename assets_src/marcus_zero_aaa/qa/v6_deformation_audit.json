@@ -1,0 +1,60 @@
+{
+  "poses": {
+    "T-Pose": {
+      "passed": true,
+      "boot_min_z": -0.0,
+      "boot_l_min_z": -0.0,
+      "boot_r_min_z": 0.0,
+      "crotch_dz_m": -0.0002,
+      "worst_rigid_drift_mm": 0.0009,
+      "worst_rigid_obj": "Kneepad_Shell_L",
+      "worst_p99_stretch": 1.033,
+      "worst_stretch_obj": "Pants_MainShell"
+    },
+    "Combat Idle": {
+      "passed": true,
+      "boot_min_z": -0.0,
+      "boot_l_min_z": 0.02965,
+      "boot_r_min_z": -0.0,
+      "crotch_dz_m": 0.0013,
+      "worst_rigid_drift_mm": 0.0035,
+      "worst_rigid_obj": "Kneepad_Shell_R",
+      "worst_p99_stretch": 2.004,
+      "worst_stretch_obj": "Marcus_Glove_R"
+    },
+    "Deep Crouch": {
+      "passed": true,
+      "boot_min_z": -0.0,
+      "boot_l_min_z": 0.00028,
+      "boot_r_min_z": -0.0,
+      "crotch_dz_m": -0.0019,
+      "worst_rigid_drift_mm": 0.0034,
+      "worst_rigid_obj": "Holster_Kydex_Shell_R",
+      "worst_p99_stretch": 2.049,
+      "worst_stretch_obj": "Marcus_Glove_R"
+    },
+    "Stride": {
+      "passed": true,
+      "boot_min_z": -0.0,
+      "boot_l_min_z": -0.0,
+      "boot_r_min_z": 0.34733,
+      "crotch_dz_m": 0.0107,
+      "worst_rigid_drift_mm": 0.0043,
+      "worst_rigid_obj": "Holster_Kydex_Shell_R",
+      "worst_p99_stretch": 2.286,
+      "worst_stretch_obj": "Shirt_Sleeve_L"
+    },
+    "Rifle ADS": {
+      "passed": true,
+      "boot_min_z": 0.0,
+      "boot_l_min_z": 0.00889,
+      "boot_r_min_z": 0.0,
+      "crotch_dz_m": 0.002,
+      "worst_rigid_drift_mm": 0.0038,
+      "worst_rigid_obj": "Kneepad_Shell_R",
+      "worst_p99_stretch": 2.018,
+      "worst_stretch_obj": "Marcus_Glove_R"
+    }
+  },
+  "all_passed": true
+}

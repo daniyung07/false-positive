@@ -1,0 +1,48 @@
+{
+  "mesh_count": 387,
+  "deform_bones": 53,
+  "all_bones": 67,
+  "has_headtop_end": true,
+  "min_z": 0.0,
+  "max_z": 1.885399,
+  "world_bad_lr_count": 0,
+  "world_bad_lr_sample": [],
+  "nm_gt2_total": 0,
+  "nm_gt2_objs": [],
+  "data_name_mismatch_count": 0,
+  "data_name_mismatch_sample": [],
+  "bad_names": [],
+  "dup_mat_names": [],
+  "sheen_bad": [],
+  "rough_bad": [],
+  "coat_bad": [],
+  "antenna_info": {
+    "verts": 280,
+    "z_min": 1.3518,
+    "z_max": 1.7021,
+    "x_span": [
+      0.1655,
+      0.1846
+    ],
+    "y_span": [
+      0.1194,
+      0.1365
+    ]
+  },
+  "knee_upper_panels": {
+    "Pants_KneeUpperPanel_L": {
+      "verts": 256,
+      "faces": 254,
+      "mats": [
+        "Mat_Knee_Gusset"
+      ]
+    },
+    "Pants_KneeUpperPanel_R": {
+      "verts": 256,
+      "faces": 254,
+      "mats": [
+        "Mat_Knee_Gusset"
+      ]
+    }
+  }
+}

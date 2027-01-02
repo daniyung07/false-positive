@@ -1,0 +1,63 @@
+{
+  "hero_dir": "assets_src/marcus_zero_aaa",
+  "gate1_silhouette": {
+    "mask_iou": 0.5486,
+    "boundary_iou": 0.2048,
+    "target_mask_iou": 0.9,
+    "target_boundary_iou": 0.72
+  },
+  "gate2_3_perceptual": {
+    "fg_ssim": 0.1615,
+    "edge_cosine": 0.3696,
+    "face_edge_cosine": 0.4645
+  },
+  "gate4_micro_sharpness_ratio": {
+    "face": 0.617,
+    "chest_rig": 0.466,
+    "sleeves": 0.254,
+    "legs": 0.398
+  },
+  "gate5_zone_delta_e2000": {
+    "face": 17.39,
+    "chest_rig": 7.69,
+    "sleeves": 22.52,
+    "legs": 11.79
+  },
+  "gate6_glb": {
+    "glb_path": "public/assets/models/marcus_zero_aaa.glb",
+    "bytes": 17708812,
+    "mb": 16.89,
+    "sha256": "98c241864e7ece7f3253833bbc9818aef59e88adca52b9184bcb9079bd83a502",
+    "skins": 1,
+    "joint_count": 53,
+    "has_headtop_end": true,
+    "matches_legacy_53": true,
+    "meshes": 80,
+    "primitives": 92,
+    "materials": 76,
+    "occlusion_texture_mats": 0,
+    "metallic_roughness_texture_mats": 55,
+    "sheen_materials": [],
+    "bad_nodes": [],
+    "bad_meshes": [],
+    "extensions_required": [
+      "EXT_meshopt_compression",
+      "EXT_texture_webp",
+      "KHR_texture_transform"
+    ],
+    "extensions_used": [
+      "EXT_meshopt_compression",
+      "EXT_texture_webp",
+      "KHR_materials_clearcoat",
+      "KHR_materials_ior",
+      "KHR_materials_specular",
+      "KHR_texture_transform"
+    ]
+  },
+  "gate7_threejs_parity": {
+    "threejs_image": "assets_src/marcus_zero_aaa/renders/baseline_threejs_neutral.png",
+    "blender_neutral_image": "assets_src/marcus_zero_aaa/renders/baseline_neutral_front_90mm.png",
+    "ssim_vs_blender_neutral": 0.3284,
+    "delta_e2000_center": 8.52
+  }
+}

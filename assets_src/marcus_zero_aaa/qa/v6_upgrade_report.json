@@ -1,0 +1,121 @@
+{
+  "proportions": {
+    "modified_objects": 272
+  },
+  "cuffs": {
+    "Shirt_Cuff_Roll_L": 1600,
+    "Shirt_Cuff_Roll_R": 1600
+  },
+  "back_collar": {
+    "raised_verts": 936,
+    "bvh_pushed": 54,
+    "collar_back_z_max": 1.661,
+    "extension_verts": 432
+  },
+  "antenna": {
+    "p0": [
+      0.178,
+      0.126,
+      1.352
+    ],
+    "p1": [
+      0.168,
+      0.134,
+      1.702
+    ],
+    "straight": true
+  },
+  "face_sculpt": {
+    "moved_head_verts": 1456
+  },
+  "boots": {
+    "refined_boot_objs": 26,
+    "outsole_min_z": 0.0
+  },
+  "subdiv_verts_added": {
+    "Pants_MainShell": 20151
+  },
+  "cloth_folds": {
+    "Shirt_Sleeve_L": 3970,
+    "Shirt_Sleeve_R": 3970,
+    "Shirt_Knit_Torso": 3170,
+    "Pants_MainShell": 26820
+  },
+  "knee_upper_panels": {
+    "created": [
+      "Pants_KneeUpperPanel_L",
+      "Pants_KneeUpperPanel_R"
+    ]
+  },
+  "strap_indent_and_resnap": {
+    "indent": {
+      "indented_verts": 4715,
+      "per_obj": {
+        "Pants_MainShell": 4433,
+        "Shirt_Knit_Torso": 198,
+        "Shirt_Sleeve_L": 37,
+        "Shirt_Sleeve_R": 47
+      }
+    },
+    "resnapped": {
+      "Pants_Rear_HorseshoeSaddle": 1254,
+      "Pants_Inseam_L": 416,
+      "Pants_Inseam_R": 416,
+      "Pants_Outseam_L": 576,
+      "Pants_Outseam_R": 576,
+      "Holster_BeltDropHanger_R": 29,
+      "Holster_LegStrap_Upper_R": 8,
+      "Holster_LegStrap_Lower_R": 15,
+      "Kneepad_StrapUpper_R": 2,
+      "Pants_KneeUpperPanel_L": 44,
+      "Pants_KneeUpperPanel_R": 44
+    },
+    "smoothed_sleeve_iters": 43992
+  },
+  "head_skin_v6": {
+    "ok": true,
+    "clean_skin_srgb": [
+      145,
+      108,
+      80
+    ],
+    "rough_range": [
+      0.401,
+      0.805
+    ],
+    "beard_erase_frac": 0.0351
+  },
+  "eyes_v6": {
+    "ok": true
+  },
+  "gauze_v6": {
+    "ok": true
+  },
+  "materials_v6": {
+    "graded_count": 31
+  },
+  "world_bad_lr_fixed": 2439,
+  "pbr_dispersion": {
+    "ok": true,
+    "materials_audited": 77,
+    "roughness_mean": 0.6509,
+    "roughness_std": 0.2207,
+    "roughness_p05": 0.2353,
+    "roughness_p95": 0.902,
+    "roughness_spread_p95_p05": 0.6667,
+    "dielectric_albedo_p02_min": 0.0,
+    "dielectric_albedo_p98_max": 176.0
+  },
+  "rig_and_topo": {
+    "mesh_count": 387,
+    "total_tris": 423828,
+    "deform_bones": 53,
+    "has_headtop_end": true,
+    "non_manifold_gt2": 58,
+    "bad_names": [],
+    "min_z": 0.0,
+    "max_z": 1.8854,
+    "world_bad_lr_count": 0,
+    "world_bad_lr_sample": []
+  }
+}

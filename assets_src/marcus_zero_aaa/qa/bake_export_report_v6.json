@@ -1,0 +1,651 @@
+{
+  "vcolor_bakes": {
+    "Mat_Glove_Shell": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_shell_baked_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_shell_baked_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_shell_baked_normal.png",
+      "res": 2048,
+      "objects": [
+        "Marcus_Glove_L",
+        "Marcus_Glove_R"
+      ]
+    },
+    "Mat_Knee_Shell": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_shell_baked_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_shell_baked_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_shell_baked_normal.png",
+      "res": 1024,
+      "objects": [
+        "Kneepad_Shell_L",
+        "Kneepad_Shell_R"
+      ]
+    }
+  },
+  "procedural_swatches": {
+    "Mat_Helmet_Slate": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_helmet_slate_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_helmet_slate_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_helmet_slate_normal.png",
+      "res": 1024,
+      "plane_size_m": 0.3,
+      "uv_created": 0
+    },
+    "Mat_ComTac_Olive": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_comtac_olive_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_comtac_olive_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_comtac_olive_normal.png",
+      "res": 1024,
+      "plane_size_m": 0.2,
+      "uv_created": 0
+    },
+    "Mat_Goggle_Frame": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_goggle_frame_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_goggle_frame_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_goggle_frame_normal.png",
+      "res": 512,
+      "plane_size_m": 0.2,
+      "uv_created": 0
+    },
+    "Mat_Rail_Polymer": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_rail_polymer_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_rail_polymer_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_rail_polymer_normal.png",
+      "res": 512,
+      "plane_size_m": 0.2,
+      "uv_created": 8
+    },
+    "Mat_Black_Rubber": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_black_rubber_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_black_rubber_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_black_rubber_normal.png",
+      "res": 512,
+      "plane_size_m": 0.2,
+      "uv_created": 2
+    },
+    "Mat_ChinCup_Leather": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_chincup_leather_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_chincup_leather_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_chincup_leather_normal.png",
+      "res": 512,
+      "plane_size_m": 0.16,
+      "uv_created": 0
+    },
+    "Mat_Chinstrap_Webbing": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_chinstrap_webbing_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_chinstrap_webbing_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_chinstrap_webbing_normal.png",
+      "res": 512,
+      "plane_size_m": 0.14,
+      "uv_created": 8
+    },
+    "Mat_Elastic_Strap": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_elastic_strap_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_elastic_strap_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_elastic_strap_normal.png",
+      "res": 512,
+      "plane_size_m": 0.16,
+      "uv_created": 0
+    },
+    "Mat_Foam_Black": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_foam_black_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_foam_black_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_foam_black_normal.png",
+      "res": 512,
+      "plane_size_m": 0.12,
+      "uv_created": 0
+    },
+    "Mat_Gunmetal_Hardware": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_gunmetal_hardware_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_gunmetal_hardware_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_gunmetal_hardware_normal.png",
+      "res": 512,
+      "plane_size_m": 0.14,
+      "uv_created": 2
+    },
+    "Mat_Helmet_VelcroLoop": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_helmet_velcroloop_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_helmet_velcroloop_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_helmet_velcroloop_normal.png",
+      "res": 512,
+      "plane_size_m": 0.14,
+      "uv_created": 0
+    },
+    "Mat_Zipper_Gunmetal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_zipper_gunmetal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_zipper_gunmetal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_zipper_gunmetal_normal.png",
+      "res": 512,
+      "plane_size_m": 0.14,
+      "uv_created": 0
+    },
+    "Mat_Zipper_Tape": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_zipper_tape_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_zipper_tape_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_zipper_tape_normal.png",
+      "res": 512,
+      "plane_size_m": 0.14,
+      "uv_created": 0
+    },
+    "Mat_Boot_Metal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_metal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_metal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_metal_normal.png",
+      "res": 512,
+      "plane_size_m": 0.14,
+      "uv_created": 0
+    },
+    "Mat_Boot_Stitch": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_stitch_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_stitch_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_stitch_normal.png",
+      "res": 512,
+      "plane_size_m": 0.12,
+      "uv_created": 0
+    }
+  },
+  "flattened_images": {
+    "Mat_Bandage_BloodiedGauze": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_bandage_bloodiedgauze_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_bandage_bloodiedgauze_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_bandage_bloodiedgauze_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Belt_CorduraWebbing": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_belt_cordurawebbing_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_belt_cordurawebbing_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_belt_cordurawebbing_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Boot_Lace": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_lace_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_lace_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_lace_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Boot_Midsole": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_midsole_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_midsole_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_midsole_normal.png",
+      "uv_scale": [
+        3.4000000953674316,
+        3.4000000953674316
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Boot_Nylon": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_nylon_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_nylon_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_nylon_normal.png",
+      "uv_scale": [
+        3.200000047683716,
+        3.200000047683716
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Boot_Rubber": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_rubber_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_rubber_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_rubber_normal.png",
+      "uv_scale": [
+        4.0,
+        4.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Boot_Suede": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_suede_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_suede_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_boot_suede_normal.png",
+      "uv_scale": [
+        4.800000190734863,
+        4.800000190734863
+      ],
+      "metallic": 0.0
+    },
+    "Mat_CombatShirt_CuffLining": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_cufflining_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_cufflining_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_cufflining_normal.png",
+      "uv_scale": [
+        2.5999999046325684,
+        2.5999999046325684
+      ],
+      "metallic": 0.0
+    },
+    "Mat_CombatShirt_KnitCharcoal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_knitcharcoal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_knitcharcoal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_knitcharcoal_normal.png",
+      "uv_scale": [
+        2.4000000953674316,
+        2.4000000953674316
+      ],
+      "metallic": 0.0
+    },
+    "Mat_CombatShirt_RipstopBlue": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_ripstopblue_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_ripstopblue_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_ripstopblue_normal.png",
+      "uv_scale": [
+        2.5999999046325684,
+        2.5999999046325684
+      ],
+      "metallic": 0.0
+    },
+    "Mat_CombatShirt_RipstopPlain": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_ripstopplain_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_ripstopplain_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_ripstopplain_normal.png",
+      "uv_scale": [
+        2.5999999046325684,
+        2.5999999046325684
+      ],
+      "metallic": 0.0
+    },
+    "Mat_CombatShirt_RipstopSeam": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_ripstopseam_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_ripstopseam_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_ripstopseam_normal.png",
+      "uv_scale": [
+        3.4000000953674316,
+        3.4000000953674316
+      ],
+      "metallic": 0.0
+    },
+    "Mat_CombatShirt_VelcroLoop": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_velcroloop_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_velcroloop_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_combatshirt_velcroloop_normal.png",
+      "uv_scale": [
+        2.5,
+        2.5
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Cordura_Navy_1000D": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_cordura_navy_1000d_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_cordura_navy_1000d_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_cordura_navy_1000d_normal.png",
+      "uv_scale": [
+        5.5,
+        5.5
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Cordura_Trim_Navy": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_cordura_trim_navy_albedo.png",
+      "orm": null,
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_cordura_trim_navy_normal.png",
+      "uv_scale": [
+        6.0,
+        6.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Forearm_WeatheredSkin": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_forearm_weatheredskin_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_forearm_weatheredskin_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_forearm_weatheredskin_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Glove_KnuckleArmor": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_knucklearmor_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_knucklearmor_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_knucklearmor_normal.png",
+      "uv_scale": [
+        2.4000000953674316,
+        2.4000000953674316
+      ],
+      "metallic": 0.03999999910593033
+    },
+    "Mat_Glove_Leather": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_leather_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_leather_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_leather_normal.png",
+      "uv_scale": [
+        1.7999999523162842,
+        1.7999999523162842
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Glove_PalmGrip": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_palmgrip_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_palmgrip_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_palmgrip_normal.png",
+      "uv_scale": [
+        2.200000047683716,
+        2.200000047683716
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Glove_TPR": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_tpr_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_tpr_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_glove_tpr_normal.png",
+      "uv_scale": [
+        2.200000047683716,
+        2.200000047683716
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Hardware_Black_Anodized": {
+      "albedo": null,
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_hardware_black_anodized_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_hardware_black_anodized_normal.png",
+      "uv_scale": [
+        10.0,
+        10.0
+      ],
+      "metallic": 0.7799999713897705
+    },
+    "Mat_Hardware_CobraAnodized": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_hardware_cobraanodized_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_hardware_cobraanodized_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_hardware_cobraanodized_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.8799999952316284
+    },
+    "Mat_Hardware_PolymerBlack": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_hardware_polymerblack_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_hardware_polymerblack_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_hardware_polymerblack_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.05000000074505806
+    },
+    "Mat_Holster_ElasticStrap": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_holster_elasticstrap_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_holster_elasticstrap_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_holster_elasticstrap_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Holster_KydexBlack": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_holster_kydexblack_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_holster_kydexblack_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_holster_kydexblack_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.03999999910593033
+    },
+    "Mat_Knee_Gusset": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_gusset_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_gusset_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_gusset_normal.png",
+      "uv_scale": [
+        2.200000047683716,
+        2.200000047683716
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Knee_Hardware": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_hardware_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_hardware_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_hardware_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.05999999865889549
+    },
+    "Mat_Knee_Strap": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_strap_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_strap_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_knee_strap_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Mag_Polymer": {
+      "albedo": null,
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_mag_polymer_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_mag_polymer_normal.png",
+      "uv_scale": [
+        12.0,
+        12.0
+      ],
+      "metallic": 0.03999999910593033
+    },
+    "Mat_Marcus_EyeIrisSclera": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_marcus_eyeirissclera_albedo.png",
+      "orm": null,
+      "normal": null,
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Marcus_HeadSkin": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_marcus_headskin_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_marcus_headskin_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_marcus_headskin_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_MOLLE_Webbing_Navy": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_molle_webbing_navy_albedo.png",
+      "orm": null,
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_molle_webbing_navy_normal.png",
+      "uv_scale": [
+        8.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Pants_Hardware": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_hardware_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_hardware_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_hardware_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.9200000166893005
+    },
+    "Mat_Pants_Reinforced": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_reinforced_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_reinforced_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_reinforced_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Pants_Ripstop": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_ripstop_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_ripstop_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_ripstop_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Pants_Stitch": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_stitch_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_stitch_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pants_stitch_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Patch_FireteamZero": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_patch_fireteamzero_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_patch_fireteamzero_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_patch_fireteamzero_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Patch_ID_Olive": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_patch_id_olive_albedo.png",
+      "orm": null,
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_patch_id_olive_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Pouch_NavyCordura": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pouch_navycordura_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pouch_navycordura_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pouch_navycordura_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Pouch_OliveCordura": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pouch_olivecordura_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pouch_olivecordura_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_pouch_olivecordura_normal.png",
+      "uv_scale": [
+        1.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Radio_PRC152": {
+      "albedo": null,
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_radio_prc152_orm.png",
+      "normal": null,
+      "uv_scale": [
+        14.0,
+        14.0
+      ],
+      "metallic": 0.41999998688697815
+    },
+    "Mat_Vest_VelcroLoop": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_vest_velcroloop_albedo.png",
+      "orm": null,
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_vest_velcroloop_normal.png",
+      "uv_scale": [
+        10.0,
+        10.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Webbing_Black": {
+      "albedo": null,
+      "orm": null,
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_webbing_black_normal.png",
+      "uv_scale": [
+        8.0,
+        1.0
+      ],
+      "metallic": 0.0
+    },
+    "Mat_Webbing_BlackNylon": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_webbing_blacknylon_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_webbing_blacknylon_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/mat_webbing_blacknylon_normal.png",
+      "uv_scale": [
+        1.2000000476837158,
+        1.2000000476837158
+      ],
+      "metallic": 0.0
+    }
+  },
+  "constants": [
+    "Mat_Belt_StitchThread",
+    "Mat_Glove_InnerLining",
+    "Mat_Glove_Stitch",
+    "Mat_Glove_VelcroLoop",
+    "Mat_Goggle_Interior",
+    "Mat_Knee_Piping",
+    "Mat_Knee_Stitch",
+    "Mat_Marcus_Eyebrows(alpha_tex)",
+    "Mat_Marcus_Eyelashes(alpha_tex)",
+    "Mat_Marcus_Teeth",
+    "Mat_Marcus_Tongue",
+    "Mat_Pants_PocketCavity",
+    "Mat_Rubber_Black",
+    "Mat_Stitch_Navy"
+  ],
+  "alpha_blend": [
+    "Mat_Goggle_Lens",
+    "Mat_Marcus_EyeCornea"
+  ],
+  "draw_call_consolidation": {
+    "before_meshes": 387,
+    "after_meshes": 81,
+    "merged_groups": 53
+  },
+  "contact_ao": {
+    "ok": true,
+    "ao_path": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/textures/marcus_contact_ao_960.png",
+    "res": 960,
+    "samples": 96,
+    "distance_m": 0.16,
+    "target_meshes": 46,
+    "skipped_meshes": 35,
+    "isolated_no_ao_mats": 2,
+    "isolated_no_ao_slots": 4,
+    "target_materials": 42,
+    "raw_ao_p01": 0.0,
+    "raw_ao_p05": 0.0,
+    "raw_ao_mean": 0.424,
+    "raw_ao_p95": 1.0,
+    "shaped_ao_min": 0.22,
+    "shaped_ao_p05": 0.22,
+    "shaped_ao_p50": 0.2641,
+    "shaped_ao_mean": 0.503,
+    "frac_le_030": 0.5151,
+    "post_lift_p50": 0.6019,
+    "post_lift_mean": 0.7315
+  },
+  "pbr_dispersion_export": {
+    "ok": true,
+    "materials_audited": 79,
+    "roughness_mean": 0.6483,
+    "roughness_std": 0.2282,
+    "roughness_p05": 0.2196,
+    "roughness_p95": 0.9137,
+    "roughness_spread_p95_p05": 0.6941
+  },
+  "deform_bones": 53,
+  "ctrl_bones_excluded": 14,
+  "has_headtop_end": true,
+  "high_glb": "/home/antigravity/daniyung07/false-positive/assets_src/marcus_zero_aaa/dist/marcus_zero_aaa_high.glb",
+  "high_glb_mb": 157.07,
+  "textures_written": 174
+}
