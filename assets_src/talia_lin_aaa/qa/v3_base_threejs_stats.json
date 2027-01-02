@@ -1,0 +1,25 @@
+{
+  "meshes": 41,
+  "prims": 41,
+  "aoMapActive": 0,
+  "aoChannels": {},
+  "sheenMats": [],
+  "zeroRough": [],
+  "bones": 53,
+  "errors": [],
+  "boundsMin": [
+    -0.8363001615615716,
+    -1.9577937255230486e-07,
+    -0.31792161634409716
+  ],
+  "boundsMax": [
+    0.8363001423776069,
+    1.700199916746108,
+    0.1991997348689349
+  ],
+  "drawCallsBefore": 1,
+  "drawCalls": 85,
+  "triangles": 638756,
+  "console_errors": [],
+  "out_png": "assets_src/talia_lin_aaa/renders/v3_base_threejs_front.png"
+}

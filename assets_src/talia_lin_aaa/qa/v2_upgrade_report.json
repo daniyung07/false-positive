@@ -1,0 +1,45 @@
+{
+  "stage_b": {
+    "shoulder_broadened_objs": 15,
+    "boot_slim": {
+      "HazmatBoot_FoxingRim_L": 654,
+      "HazmatBoot_FoxingRim_R": 654,
+      "HazmatBoot_Outsole_L": 487,
+      "HazmatBoot_Outsole_R": 487,
+      "HazmatBoot_TyvekCover_L": 3658,
+      "HazmatBoot_TyvekCover_R": 3658
+    },
+    "boot_zmin_after": 0.0,
+    "head_orbital_verts": 1148,
+    "strap_max_z": 1.41151,
+    "suit_sh_max_z": 1.40365,
+    "strap_horn_delta_mm": 7.86
+  },
+  "stage_c": {
+    "suit_outer_verts": 18011,
+    "suit_inner_verts": 18007,
+    "hood_outer_verts": 7388,
+    "hood_inner_verts": 7076,
+    "suit_crinkled_verts": 12598,
+    "hood_crinkled_verts": 4747,
+    "indent": {
+      "indented_verts": 2039
+    },
+    "left_belt_pouch_cleared_objs": 10,
+    "suit_bvh_pulled": 326,
+    "suit_inner_synced": 18007,
+    "suit_inverted_rays": 74,
+    "hood_inner_synced": 7076,
+    "hood_inverted_rays": 3
+  },
+  "stage_d": {
+    "graded": 28
+  },
+  "rig_topo_audit": {
+    "deform_bones": 53,
+    "has_headtop_end": true,
+    "nm_edges": 0,
+    "world_bad_lr": [],
+    "used_mats": 40
+  }
+}

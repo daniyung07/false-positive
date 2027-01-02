@@ -1,0 +1,6051 @@
+{
+  "blend": "assets_src/talia_lin_aaa/dist/talia_lin_v1_backup.blend",
+  "armature": "TALIA_RIG",
+  "deform_bones": 53,
+  "ctrl_bones": 14,
+  "has_headtop_end": true,
+  "mesh_count": 156,
+  "total_verts": 159044,
+  "total_polys": 160234,
+  "total_nm_edges": 0,
+  "world_bad_lr": [],
+  "height_m": 1.7002,
+  "z_min": 0.0,
+  "z_max": 1.7002,
+  "slices_12": [
+    {
+      "band": 0,
+      "z_frac": [
+        0.0,
+        0.083
+      ],
+      "width_x_ratio": 0.2685,
+      "depth_y_ratio": 0.1704,
+      "width_x_m": 0.4564,
+      "depth_y_m": 0.2896
+    },
+    {
+      "band": 1,
+      "z_frac": [
+        0.083,
+        0.167
+      ],
+      "width_x_ratio": 0.2578,
+      "depth_y_ratio": 0.085,
+      "width_x_m": 0.4383,
+      "depth_y_m": 0.1445
+    },
+    {
+      "band": 2,
+      "z_frac": [
+        0.167,
+        0.25
+      ],
+      "width_x_ratio": 0.258,
+      "depth_y_ratio": 0.0894,
+      "width_x_m": 0.4387,
+      "depth_y_m": 0.152
+    },
+    {
+      "band": 3,
+      "z_frac": [
+        0.25,
+        0.333
+      ],
+      "width_x_ratio": 0.2461,
+      "depth_y_ratio": 0.1081,
+      "width_x_m": 0.4185,
+      "depth_y_m": 0.1838
+    },
+    {
+      "band": 4,
+      "z_frac": [
+        0.333,
+        0.417
+      ],
+      "width_x_ratio": 0.3713,
+      "depth_y_ratio": 0.1845,
+      "width_x_m": 0.6313,
+      "depth_y_m": 0.3136
+    },
+    {
+      "band": 5,
+      "z_frac": [
+        0.417,
+        0.5
+      ],
+      "width_x_ratio": 0.346,
+      "depth_y_ratio": 0.1901,
+      "width_x_m": 0.5883,
+      "depth_y_m": 0.3231
+    },
+    {
+      "band": 6,
+      "z_frac": [
+        0.5,
+        0.583
+      ],
+      "width_x_ratio": 0.3779,
+      "depth_y_ratio": 0.2549,
+      "width_x_m": 0.6426,
+      "depth_y_m": 0.4334
+    },
+    {
+      "band": 7,
+      "z_frac": [
+        0.583,
+        0.667
+      ],
+      "width_x_ratio": 0.2154,
+      "depth_y_ratio": 0.273,
+      "width_x_m": 0.3662,
+      "depth_y_m": 0.4642
+    },
+    {
+      "band": 8,
+      "z_frac": [
+        0.667,
+        0.75
+      ],
+      "width_x_ratio": 0.2355,
+      "depth_y_ratio": 0.2797,
+      "width_x_m": 0.4004,
+      "depth_y_m": 0.4756
+    },
+    {
+      "band": 9,
+      "z_frac": [
+        0.75,
+        0.833
+      ],
+      "width_x_ratio": 0.9838,
+      "depth_y_ratio": 0.2606,
+      "width_x_m": 1.6726,
+      "depth_y_m": 0.443
+    },
+    {
+      "band": 10,
+      "z_frac": [
+        0.833,
+        0.917
+      ],
+      "width_x_ratio": 0.1321,
+      "depth_y_ratio": 0.1512,
+      "width_x_m": 0.2246,
+      "depth_y_m": 0.2571
+    },
+    {
+      "band": 11,
+      "z_frac": [
+        0.917,
+        1.0
+      ],
+      "width_x_ratio": 0.1354,
+      "depth_y_ratio": 0.1372,
+      "width_x_m": 0.2302,
+      "depth_y_m": 0.2332
+    }
+  ],
+  "material_count_used": 40,
+  "meshes": [
+    {
+      "name": "HazmatBoot_ElasticBand_L",
+      "data_name": "HazmatBoot_ElasticBand_L",
+      "verts": 2688,
+      "polys": 2688,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1123,
+        -0.0216,
+        0.157
+      ],
+      "bbox_max": [
+        0.1977,
+        0.0713,
+        0.1735
+      ],
+      "materials": [
+        "Mat_Talia_Boot_ElasticBand"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "HazmatBoot_ElasticBand_R",
+      "data_name": "HazmatBoot_ElasticBand_R",
+      "verts": 2688,
+      "polys": 2688,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1977,
+        -0.0216,
+        0.157
+      ],
+      "bbox_max": [
+        -0.1123,
+        0.0713,
+        0.1735
+      ],
+      "materials": [
+        "Mat_Talia_Boot_ElasticBand"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "HazmatBoot_FoxingRim_L",
+      "data_name": "HazmatBoot_FoxingBase_L",
+      "verts": 824,
+      "polys": 892,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1045,
+        -0.1978,
+        0.0142
+      ],
+      "bbox_max": [
+        0.2272,
+        0.0882,
+        0.0302
+      ],
+      "materials": [
+        "Mat_Talia_Boot_FoxingRim"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "HazmatBoot_FoxingRim_R",
+      "data_name": "HazmatBoot_FoxingRim_R",
+      "verts": 824,
+      "polys": 892,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2272,
+        -0.1978,
+        0.0142
+      ],
+      "bbox_max": [
+        -0.1045,
+        0.0882,
+        0.0302
+      ],
+      "materials": [
+        "Mat_Talia_Boot_FoxingRim"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "HazmatBoot_Outsole_L",
+      "data_name": "HazmatBoot_OutsoleBase_L",
+      "verts": 848,
+      "polys": 818,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1035,
+        -0.1992,
+        0.0
+      ],
+      "bbox_max": [
+        0.2282,
+        0.0904,
+        0.02
+      ],
+      "materials": [
+        "Mat_Talia_Boot_VibramSole"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "HazmatBoot_Outsole_R",
+      "data_name": "HazmatBoot_Outsole_R",
+      "verts": 848,
+      "polys": 818,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2282,
+        -0.1992,
+        0.0
+      ],
+      "bbox_max": [
+        -0.1035,
+        0.0904,
+        0.02
+      ],
+      "materials": [
+        "Mat_Talia_Boot_VibramSole"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "HazmatBoot_SeamTape_L",
+      "data_name": "HazmatBoot_SeamTape_L",
+      "verts": 392,
+      "polys": 390,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.142,
+        0.0688,
+        0.028
+      ],
+      "bbox_max": [
+        0.1561,
+        0.09,
+        0.1581
+      ],
+      "materials": [
+        "Mat_Talia_Boot_SeamTape"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "HazmatBoot_SeamTape_R",
+      "data_name": "HazmatBoot_SeamTape_R",
+      "verts": 392,
+      "polys": 390,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1561,
+        0.0688,
+        0.028
+      ],
+      "bbox_max": [
+        -0.142,
+        0.09,
+        0.1581
+      ],
+      "materials": [
+        "Mat_Talia_Boot_SeamTape"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 2
+    },
+    {
+      "name": "HazmatBoot_TyvekCover_L",
+      "data_name": "HazmatBoot_TyvekCover_L",
+      "verts": 12288,
+      "polys": 12288,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1062,
+        -0.1971,
+        0.0235
+      ],
+      "bbox_max": [
+        0.2238,
+        0.0888,
+        0.175
+      ],
+      "materials": [
+        "Mat_Talia_Boot_TyvekCover"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 3
+    },
+    {
+      "name": "HazmatBoot_TyvekCover_R",
+      "data_name": "HazmatBoot_TyvekCover_R",
+      "verts": 12288,
+      "polys": 12288,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2238,
+        -0.1971,
+        0.0235
+      ],
+      "bbox_max": [
+        -0.1062,
+        0.0888,
+        0.175
+      ],
+      "materials": [
+        "Mat_Talia_Boot_TyvekCover"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 3
+    },
+    {
+      "name": "Talia_CalfBand_L",
+      "data_name": "Talia_CalfBand_L",
+      "verts": 896,
+      "polys": 896,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0975,
+        -0.0275,
+        0.248
+      ],
+      "bbox_max": [
+        0.209,
+        0.0954,
+        0.262
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_CalfBand_R",
+      "data_name": "Talia_CalfBand_R",
+      "verts": 896,
+      "polys": 896,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.209,
+        -0.0275,
+        0.248
+      ],
+      "bbox_max": [
+        -0.0975,
+        0.0954,
+        0.262
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_CrossbodySling_Front",
+      "data_name": "Talia_CrossbodySling_Front",
+      "verts": 432,
+      "polys": 430,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2174,
+        -0.1537,
+        0.9081
+      ],
+      "bbox_max": [
+        0.1422,
+        0.1246,
+        1.4115
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 4
+    },
+    {
+      "name": "Talia_CrossbodySling_FrontClip",
+      "data_name": "Talia_CrossbodySling_FrontClip",
+      "verts": 328,
+      "polys": 402,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2492,
+        -0.108,
+        0.8705
+      ],
+      "bbox_max": [
+        -0.1932,
+        -0.0825,
+        0.9308
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_CrossbodySling_FrontTab",
+      "data_name": "Talia_CrossbodySling_FrontTab",
+      "verts": 40,
+      "polys": 38,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2187,
+        -0.1094,
+        0.9063
+      ],
+      "bbox_max": [
+        -0.1846,
+        -0.0815,
+        0.9382
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_CrossbodySling_Rear",
+      "data_name": "Talia_CrossbodySling_Rear",
+      "verts": 272,
+      "polys": 270,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.247,
+        0.0594,
+        0.8998
+      ],
+      "bbox_max": [
+        0.1301,
+        0.1222,
+        1.3901
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 4
+    },
+    {
+      "name": "Talia_CrossbodySling_RearClip",
+      "data_name": "Talia_CrossbodySling_RearClip",
+      "verts": 328,
+      "polys": 402,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2864,
+        0.0867,
+        0.8699
+      ],
+      "bbox_max": [
+        -0.2241,
+        0.1125,
+        0.9226
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_CrossbodySling_RearTab",
+      "data_name": "Talia_CrossbodySling_RearTab",
+      "verts": 40,
+      "polys": 38,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2484,
+        0.0825,
+        0.8978
+      ],
+      "bbox_max": [
+        -0.2129,
+        0.1148,
+        0.9249
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_CrossbodySling_TriGlide",
+      "data_name": "Talia_CrossbodySling_TriGlide",
+      "verts": 160,
+      "polys": 150,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0264,
+        -0.1577,
+        1.1444
+      ],
+      "bbox_max": [
+        0.0246,
+        -0.1472,
+        1.1922
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Eyebrows",
+      "data_name": "Talia_Eyebrows_Mesh",
+      "verts": 960,
+      "polys": 956,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0554,
+        -0.1134,
+        1.5772
+      ],
+      "bbox_max": [
+        0.0554,
+        -0.0941,
+        1.5938
+      ],
+      "materials": [
+        "Mat_Talia_Eyebrows"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Eyelashes",
+      "data_name": "Talia_Eyelashes_Mesh",
+      "verts": 84,
+      "polys": 80,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0454,
+        -0.111,
+        1.5669
+      ],
+      "bbox_max": [
+        0.0454,
+        -0.1002,
+        1.5705
+      ],
+      "materials": [
+        "Mat_Talia_Eyelashes"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Eyes",
+      "data_name": "Talia_Eyes_Mesh",
+      "verts": 1068,
+      "polys": 1100,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0482,
+        -0.1059,
+        1.5506
+      ],
+      "bbox_max": [
+        0.0482,
+        -0.0833,
+        1.5808
+      ],
+      "materials": [
+        "Mat_Talia_EyeIrisSclera",
+        "Mat_Talia_EyeCornea"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_HairBangs",
+      "data_name": "Talia_HairBangs_Mesh",
+      "verts": 1536,
+      "polys": 1528,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0776,
+        -0.1102,
+        1.5673
+      ],
+      "bbox_max": [
+        0.0774,
+        -0.0454,
+        1.6436
+      ],
+      "materials": [
+        "Mat_Talia_HairBangs"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_DRingTab_L",
+      "data_name": "Talia_Harness_DRingTab_L",
+      "verts": 56,
+      "polys": 54,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1145,
+        -0.0663,
+        1.3515
+      ],
+      "bbox_max": [
+        0.1408,
+        -0.0441,
+        1.3748
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_DRingTab_R",
+      "data_name": "Talia_Harness_DRingTab_R",
+      "verts": 56,
+      "polys": 54,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1408,
+        -0.0663,
+        1.3515
+      ],
+      "bbox_max": [
+        -0.1145,
+        -0.0441,
+        1.3748
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_Keeper_L_0",
+      "data_name": "Talia_Harness_Keeper_L_0",
+      "verts": 56,
+      "polys": 54,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0994,
+        -0.0866,
+        1.3296
+      ],
+      "bbox_max": [
+        0.1559,
+        -0.069,
+        1.3416
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_Keeper_L_1",
+      "data_name": "Talia_Harness_Keeper_L_1",
+      "verts": 56,
+      "polys": 54,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1009,
+        -0.1262,
+        1.2795
+      ],
+      "bbox_max": [
+        0.1577,
+        -0.1036,
+        1.2928
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_Keeper_L_2",
+      "data_name": "Talia_Harness_Keeper_L_2",
+      "verts": 56,
+      "polys": 54,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1051,
+        -0.1507,
+        1.2186
+      ],
+      "bbox_max": [
+        0.1619,
+        -0.1246,
+        1.2319
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_Keeper_R_0",
+      "data_name": "Talia_Harness_Keeper_R_0",
+      "verts": 56,
+      "polys": 54,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1559,
+        -0.0866,
+        1.3296
+      ],
+      "bbox_max": [
+        -0.0994,
+        -0.069,
+        1.3416
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_Keeper_R_1",
+      "data_name": "Talia_Harness_Keeper_R_1",
+      "verts": 56,
+      "polys": 54,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1577,
+        -0.1262,
+        1.2795
+      ],
+      "bbox_max": [
+        -0.1009,
+        -0.1036,
+        1.2928
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_Keeper_R_2",
+      "data_name": "Talia_Harness_Keeper_R_2",
+      "verts": 56,
+      "polys": 54,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1619,
+        -0.1507,
+        1.2186
+      ],
+      "bbox_max": [
+        -0.1051,
+        -0.1246,
+        1.2319
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_RearHBar",
+      "data_name": "Talia_Harness_RearHBar",
+      "verts": 152,
+      "polys": 150,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1241,
+        0.0753,
+        1.1998
+      ],
+      "bbox_max": [
+        0.1241,
+        0.1102,
+        1.2285
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_RearSideAnchor_L",
+      "data_name": "Talia_Harness_RearSideAnchor_L",
+      "verts": 112,
+      "polys": 110,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0977,
+        0.0346,
+        0.9291
+      ],
+      "bbox_max": [
+        0.1649,
+        0.071,
+        1.0883
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_RearSideAnchor_R",
+      "data_name": "Talia_Harness_RearSideAnchor_R",
+      "verts": 112,
+      "polys": 110,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1649,
+        0.0346,
+        0.9291
+      ],
+      "bbox_max": [
+        -0.0977,
+        0.071,
+        1.0883
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_ShoulderPad_L",
+      "data_name": "Talia_Harness_ShoulderPad_L",
+      "verts": 384,
+      "polys": 382,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.09,
+        -0.1473,
+        1.0691
+      ],
+      "bbox_max": [
+        0.1581,
+        0.1179,
+        1.4104
+      ],
+      "materials": [
+        "Mat_Talia_OliveCordura",
+        "Mat_Talia_OliveAirMesh"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_ShoulderPad_R",
+      "data_name": "Talia_Harness_ShoulderPad_R",
+      "verts": 384,
+      "polys": 382,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1581,
+        -0.1473,
+        1.0691
+      ],
+      "bbox_max": [
+        -0.09,
+        0.1179,
+        1.4104
+      ],
+      "materials": [
+        "Mat_Talia_OliveCordura",
+        "Mat_Talia_OliveAirMesh"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_ShoulderWeb_L",
+      "data_name": "Talia_Harness_ShoulderWeb_L",
+      "verts": 384,
+      "polys": 382,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1003,
+        -0.1476,
+        1.0702
+      ],
+      "bbox_max": [
+        0.1503,
+        0.1159,
+        1.411
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_ShoulderWeb_R",
+      "data_name": "Talia_Harness_ShoulderWeb_R",
+      "verts": 384,
+      "polys": 382,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1503,
+        -0.1476,
+        1.0702
+      ],
+      "bbox_max": [
+        -0.1003,
+        0.1159,
+        1.411
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_SideAdjuster_L",
+      "data_name": "Talia_Harness_SideAdjuster_L",
+      "verts": 160,
+      "polys": 150,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1375,
+        -0.1018,
+        1.0696
+      ],
+      "bbox_max": [
+        0.1553,
+        -0.06,
+        1.1114
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_SideAdjuster_R",
+      "data_name": "Talia_Harness_SideAdjuster_R",
+      "verts": 160,
+      "polys": 150,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1553,
+        -0.1018,
+        1.0696
+      ],
+      "bbox_max": [
+        -0.1375,
+        -0.06,
+        1.1114
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_SideStabilizer_L",
+      "data_name": "Talia_Harness_SideStabilizer_L",
+      "verts": 144,
+      "polys": 142,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1187,
+        -0.1434,
+        0.9264
+      ],
+      "bbox_max": [
+        0.1751,
+        0.0171,
+        1.1757
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_SideStabilizer_R",
+      "data_name": "Talia_Harness_SideStabilizer_R",
+      "verts": 144,
+      "polys": 142,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1751,
+        -0.1434,
+        0.9264
+      ],
+      "bbox_max": [
+        -0.1187,
+        0.0171,
+        1.1757
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_SternumBuckle",
+      "data_name": "Talia_Harness_SternumBuckle",
+      "verts": 448,
+      "polys": 420,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.05,
+        -0.1486,
+        1.232
+      ],
+      "bbox_max": [
+        -0.0049,
+        -0.1292,
+        1.2638
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_SternumStrap",
+      "data_name": "Talia_Harness_SternumStrap",
+      "verts": 200,
+      "polys": 198,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1394,
+        -0.1463,
+        1.2368
+      ],
+      "bbox_max": [
+        0.1394,
+        -0.1068,
+        1.259
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_UpperDRing_L",
+      "data_name": "Talia_Harness_UpperDRing_L",
+      "verts": 170,
+      "polys": 170,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1122,
+        -0.075,
+        1.3454
+      ],
+      "bbox_max": [
+        0.1431,
+        -0.0556,
+        1.3654
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Harness_UpperDRing_R",
+      "data_name": "Talia_Harness_UpperDRing_R",
+      "verts": 170,
+      "polys": 170,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1431,
+        -0.075,
+        1.3454
+      ],
+      "bbox_max": [
+        -0.1122,
+        -0.0556,
+        1.3654
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_HeadFace",
+      "data_name": "Talia_HeadFace_Mesh",
+      "verts": 4460,
+      "polys": 4482,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0941,
+        -0.1262,
+        1.39
+      ],
+      "bbox_max": [
+        0.0941,
+        0.0787,
+        1.68
+      ],
+      "materials": [
+        "Mat_Talia_HeadSkin"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 3
+    },
+    {
+      "name": "Talia_LeftBeltPouch_BeltLoop_0",
+      "data_name": "Talia_LeftBeltPouch_BeltLoop_0",
+      "verts": 24,
+      "polys": 22,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1778,
+        -0.023,
+        0.8821
+      ],
+      "bbox_max": [
+        0.1974,
+        -0.001,
+        0.9492
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_LeftBeltPouch_BeltLoop_1",
+      "data_name": "Talia_LeftBeltPouch_BeltLoop_1",
+      "verts": 24,
+      "polys": 22,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1778,
+        0.025,
+        0.8821
+      ],
+      "bbox_max": [
+        0.1974,
+        0.047,
+        0.9492
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_LeftBeltPouch_Body",
+      "data_name": "Talia_LeftBeltPouch_Body",
+      "verts": 394,
+      "polys": 420,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1795,
+        -0.0327,
+        0.8558
+      ],
+      "bbox_max": [
+        0.2488,
+        0.0567,
+        0.9743
+      ],
+      "materials": [
+        "Mat_Talia_OliveCordura"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_LeftBeltPouch_ClosureTab",
+      "data_name": "Talia_LeftBeltPouch_ClosureTab",
+      "verts": 24,
+      "polys": 22,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.2428,
+        0.001,
+        0.8918
+      ],
+      "bbox_max": [
+        0.2551,
+        0.023,
+        0.928
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_LeftBeltPouch_Flap",
+      "data_name": "Talia_LeftBeltPouch_Flap",
+      "verts": 136,
+      "polys": 134,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1774,
+        -0.034,
+        0.9077
+      ],
+      "bbox_max": [
+        0.247,
+        0.058,
+        0.9783
+      ],
+      "materials": [
+        "Mat_Talia_OliveCordura"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_LeftBeltPouch_Gusset_B",
+      "data_name": "Talia_LeftBeltPouch_Gusset_B",
+      "verts": 48,
+      "polys": 46,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1997,
+        0.0549,
+        0.8647
+      ],
+      "bbox_max": [
+        0.2345,
+        0.0581,
+        0.946
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_LeftBeltPouch_Gusset_F",
+      "data_name": "Talia_LeftBeltPouch_Gusset_F",
+      "verts": 48,
+      "polys": 46,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1997,
+        -0.0341,
+        0.8647
+      ],
+      "bbox_max": [
+        0.2345,
+        -0.0309,
+        0.946
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_LeftBeltPouch_Pipe_B",
+      "data_name": "Talia_LeftBeltPouch_Pipe_B",
+      "verts": 138,
+      "polys": 144,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1775,
+        0.0557,
+        0.9077
+      ],
+      "bbox_max": [
+        0.2467,
+        0.0603,
+        0.978
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_LeftBeltPouch_Pipe_F",
+      "data_name": "Talia_LeftBeltPouch_Pipe_F",
+      "verts": 138,
+      "polys": 144,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1775,
+        -0.0363,
+        0.9077
+      ],
+      "bbox_max": [
+        0.2467,
+        -0.0317,
+        0.978
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_LeftBeltPouch_Snap",
+      "data_name": "Talia_LeftBeltPouch_Snap",
+      "verts": 30,
+      "polys": 42,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.2491,
+        0.0052,
+        0.8991
+      ],
+      "bbox_max": [
+        0.2566,
+        0.0188,
+        0.9123
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_N95_Cup",
+      "data_name": "Talia_N95_Cup_Mesh",
+      "verts": 2882,
+      "polys": 2944,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0563,
+        -0.1529,
+        1.4474
+      ],
+      "bbox_max": [
+        0.0563,
+        -0.0948,
+        1.5538
+      ],
+      "materials": [
+        "Mat_Talia_N95_Cup"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_N95_NoseClip",
+      "data_name": "Talia_N95_NoseClip_Mesh",
+      "verts": 202,
+      "polys": 208,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0279,
+        -0.1337,
+        1.5296
+      ],
+      "bbox_max": [
+        0.0279,
+        -0.124,
+        1.5471
+      ],
+      "materials": [
+        "Mat_Talia_N95_Aluminum"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_N95_Staples",
+      "data_name": "Talia_N95_Staples_Mesh",
+      "verts": 72,
+      "polys": 96,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0499,
+        -0.1105,
+        1.4717
+      ],
+      "bbox_max": [
+        0.0499,
+        -0.1059,
+        1.5195
+      ],
+      "materials": [
+        "Mat_Talia_N95_Aluminum"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_N95_Straps",
+      "data_name": "Talia_N95_Straps_Mesh",
+      "verts": 1544,
+      "polys": 1568,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0827,
+        -0.1099,
+        1.4629
+      ],
+      "bbox_max": [
+        0.0827,
+        0.0815,
+        1.6121
+      ],
+      "materials": [
+        "Mat_Talia_N95_YellowStrap"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_N95_Valve",
+      "data_name": "Talia_N95_Valve_Mesh",
+      "verts": 502,
+      "polys": 628,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0146,
+        -0.1601,
+        1.4701
+      ],
+      "bbox_max": [
+        0.0145,
+        -0.141,
+        1.4978
+      ],
+      "materials": [
+        "Mat_Talia_N95_Valve",
+        "Mat_Talia_N95_ValveBaffle"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_NitrileGlove_L",
+      "data_name": "Talia_NitrileGlove_L",
+      "verts": 7254,
+      "polys": 7252,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.6151,
+        -0.0722,
+        1.3165
+      ],
+      "bbox_max": [
+        0.8363,
+        0.0567,
+        1.372
+      ],
+      "materials": [
+        "Mat_Talia_NitrileGlove"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 17
+    },
+    {
+      "name": "Talia_NitrileGlove_R",
+      "data_name": "Talia_NitrileGlove_L.001",
+      "verts": 7254,
+      "polys": 7252,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.8363,
+        -0.0722,
+        1.3165
+      ],
+      "bbox_max": [
+        -0.6151,
+        0.0567,
+        1.372
+      ],
+      "materials": [
+        "Mat_Talia_NitrileGlove"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 17
+    },
+    {
+      "name": "Talia_Pack_BackPiping",
+      "data_name": "Talia_Pack_BackPiping",
+      "verts": 704,
+      "polys": 704,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1287,
+        0.102,
+        0.9537
+      ],
+      "bbox_max": [
+        0.1287,
+        0.1448,
+        1.3842
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_Canister_L",
+      "data_name": "Talia_Pack_Canister_L",
+      "verts": 1570,
+      "polys": 1624,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1198,
+        0.1378,
+        1.01
+      ],
+      "bbox_max": [
+        0.1702,
+        0.1882,
+        1.224
+      ],
+      "materials": [
+        "Mat_Pack_CanisterGreyOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_Canister_R",
+      "data_name": "Talia_Pack_Canister_R",
+      "verts": 1570,
+      "polys": 1624,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1702,
+        0.1378,
+        1.01
+      ],
+      "bbox_max": [
+        -0.1198,
+        0.1882,
+        1.224
+      ],
+      "materials": [
+        "Mat_Pack_CanisterGreyOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_FrontFastex_L",
+      "data_name": "Talia_Pack_FrontFastex_L",
+      "verts": 224,
+      "polys": 210,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0285,
+        0.306,
+        1.104
+      ],
+      "bbox_max": [
+        0.0615,
+        0.3179,
+        1.1489
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_FrontFastex_R",
+      "data_name": "Talia_Pack_FrontFastex_R",
+      "verts": 224,
+      "polys": 210,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0615,
+        0.306,
+        1.104
+      ],
+      "bbox_max": [
+        -0.0285,
+        0.3179,
+        1.1489
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_FrontKeeper_L",
+      "data_name": "Talia_Pack_FrontKeeper_L",
+      "verts": 16,
+      "polys": 14,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.032,
+        0.3019,
+        1.079
+      ],
+      "bbox_max": [
+        0.058,
+        0.3074,
+        1.089
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_FrontKeeper_R",
+      "data_name": "Talia_Pack_FrontKeeper_R",
+      "verts": 16,
+      "polys": 14,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.058,
+        0.3019,
+        1.079
+      ],
+      "bbox_max": [
+        -0.032,
+        0.3074,
+        1.089
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_FrontPiping",
+      "data_name": "Talia_Pack_FrontPiping",
+      "verts": 704,
+      "polys": 704,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1287,
+        0.2064,
+        0.9536
+      ],
+      "bbox_max": [
+        0.1287,
+        0.2361,
+        1.3842
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_FrontStrapBot_L",
+      "data_name": "Talia_Pack_FrontStrapBot_L",
+      "verts": 56,
+      "polys": 54,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0345,
+        0.2329,
+        0.972
+      ],
+      "bbox_max": [
+        0.0555,
+        0.3113,
+        1.1163
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_FrontStrapBot_R",
+      "data_name": "Talia_Pack_FrontStrapBot_R",
+      "verts": 56,
+      "polys": 54,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0555,
+        0.2329,
+        0.972
+      ],
+      "bbox_max": [
+        -0.0345,
+        0.3113,
+        1.1163
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_FrontStrapTop_L",
+      "data_name": "Talia_Pack_FrontStrapTop_L",
+      "verts": 48,
+      "polys": 46,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0345,
+        0.2515,
+        1.132
+      ],
+      "bbox_max": [
+        0.0555,
+        0.3126,
+        1.216
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_FrontStrapTop_R",
+      "data_name": "Talia_Pack_FrontStrapTop_R",
+      "verts": 48,
+      "polys": 46,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0555,
+        0.2515,
+        1.132
+      ],
+      "bbox_max": [
+        -0.0345,
+        0.3126,
+        1.216
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_GrabHandle",
+      "data_name": "Talia_Pack_GrabHandle",
+      "verts": 168,
+      "polys": 166,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0541,
+        0.1598,
+        1.3744
+      ],
+      "bbox_max": [
+        0.0541,
+        0.1768,
+        1.4046
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_HandlePad_L",
+      "data_name": "Talia_Pack_HandlePad_L",
+      "verts": 16,
+      "polys": 14,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0437,
+        0.1553,
+        1.3725
+      ],
+      "bbox_max": [
+        0.0623,
+        0.1813,
+        1.3795
+      ],
+      "materials": [
+        "Mat_Pack_StitchOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_HandlePad_R",
+      "data_name": "Talia_Pack_HandlePad_R",
+      "verts": 16,
+      "polys": 14,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0623,
+        0.1553,
+        1.3725
+      ],
+      "bbox_max": [
+        -0.0437,
+        0.1813,
+        1.3795
+      ],
+      "materials": [
+        "Mat_Pack_StitchOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_LowerPiping",
+      "data_name": "Talia_Pack_LowerPiping",
+      "verts": 576,
+      "polys": 576,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1011,
+        0.2639,
+        0.9863
+      ],
+      "bbox_max": [
+        0.1011,
+        0.2949,
+        1.2016
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_LowerPocket",
+      "data_name": "Talia_Pack_LowerPocket",
+      "verts": 1538,
+      "polys": 1536,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1076,
+        0.2145,
+        0.9792
+      ],
+      "bbox_max": [
+        0.1076,
+        0.306,
+        1.2088
+      ],
+      "materials": [
+        "Mat_Pack_CorduraStone"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "pack_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_LowerZipper",
+      "data_name": "Talia_Pack_LowerZipper",
+      "verts": 320,
+      "polys": 318,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.108,
+        0.2525,
+        1.1071
+      ],
+      "bbox_max": [
+        0.108,
+        0.2813,
+        1.209
+      ],
+      "materials": [
+        "Mat_Pack_ZipperTrack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_MainBody",
+      "data_name": "Talia_Pack_MainBody",
+      "verts": 1538,
+      "polys": 1536,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1298,
+        0.0945,
+        0.954
+      ],
+      "bbox_max": [
+        0.1298,
+        0.2604,
+        1.384
+      ],
+      "materials": [
+        "Mat_Pack_CorduraStone"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "pack_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_MainZipPull_L",
+      "data_name": "Talia_Pack_MainZipPull_L",
+      "verts": 34,
+      "polys": 40,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0099,
+        0.1894,
+        1.3759
+      ],
+      "bbox_max": [
+        0.0172,
+        0.1936,
+        1.3969
+      ],
+      "materials": [
+        "Mat_Pack_Paracord"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_MainZipPull_R",
+      "data_name": "Talia_Pack_MainZipPull_R",
+      "verts": 34,
+      "polys": 40,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0172,
+        0.1894,
+        1.3759
+      ],
+      "bbox_max": [
+        0.0099,
+        0.1936,
+        1.3969
+      ],
+      "materials": [
+        "Mat_Pack_Paracord"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_MainZipSlider_L",
+      "data_name": "Talia_Pack_MainZipSlider_L",
+      "verts": 96,
+      "polys": 90,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0095,
+        0.1851,
+        1.3844
+      ],
+      "bbox_max": [
+        0.0238,
+        0.1966,
+        1.3919
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_MainZipSlider_R",
+      "data_name": "Talia_Pack_MainZipSlider_R",
+      "verts": 96,
+      "polys": 90,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0238,
+        0.1851,
+        1.3844
+      ],
+      "bbox_max": [
+        -0.0095,
+        0.1966,
+        1.3919
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_MainZipper",
+      "data_name": "Talia_Pack_MainZipper",
+      "verts": 512,
+      "polys": 510,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1317,
+        0.1822,
+        1.2393
+      ],
+      "bbox_max": [
+        0.1317,
+        0.2132,
+        1.3877
+      ],
+      "materials": [
+        "Mat_Pack_ZipperTrack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_MolleBarTacks",
+      "data_name": "Talia_Pack_MolleBarTack_1_0",
+      "verts": 540,
+      "polys": 720,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0986,
+        0.2716,
+        1.0028
+      ],
+      "bbox_max": [
+        0.0986,
+        0.3105,
+        1.1772
+      ],
+      "materials": [
+        "Mat_Pack_StitchOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_MolleRow_1",
+      "data_name": "Talia_Pack_MolleRow_1",
+      "verts": 248,
+      "polys": 246,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0981,
+        0.2684,
+        1.0017
+      ],
+      "bbox_max": [
+        0.0981,
+        0.2941,
+        1.0222
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_MolleRow_2",
+      "data_name": "Talia_Pack_MolleRow_2",
+      "verts": 248,
+      "polys": 246,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0981,
+        0.2726,
+        1.0408
+      ],
+      "bbox_max": [
+        0.0981,
+        0.3002,
+        1.0612
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_MolleRow_3",
+      "data_name": "Talia_Pack_MolleRow_3",
+      "verts": 248,
+      "polys": 246,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0981,
+        0.2797,
+        1.0798
+      ],
+      "bbox_max": [
+        0.0981,
+        0.3079,
+        1.1003
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_MolleRow_4",
+      "data_name": "Talia_Pack_MolleRow_4",
+      "verts": 248,
+      "polys": 246,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0981,
+        0.2851,
+        1.1188
+      ],
+      "bbox_max": [
+        0.0981,
+        0.3127,
+        1.1393
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_MolleRow_5",
+      "data_name": "Talia_Pack_MolleRow_5",
+      "verts": 248,
+      "polys": 246,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0981,
+        0.2846,
+        1.1578
+      ],
+      "bbox_max": [
+        0.0981,
+        0.3105,
+        1.1782
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_PocketElastic_L",
+      "data_name": "Talia_Pack_PocketElastic_L",
+      "verts": 224,
+      "polys": 222,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.119,
+        0.129,
+        1.1269
+      ],
+      "bbox_max": [
+        0.179,
+        0.1966,
+        1.1411
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_PocketElastic_R",
+      "data_name": "Talia_Pack_PocketElastic_R",
+      "verts": 224,
+      "polys": 222,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.179,
+        0.129,
+        1.1269
+      ],
+      "bbox_max": [
+        -0.119,
+        0.1966,
+        1.1411
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_PocketFloor_L",
+      "data_name": "Talia_Pack_PocketFloor_L",
+      "verts": 42,
+      "polys": 60,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.115,
+        0.148,
+        0.987
+      ],
+      "bbox_max": [
+        0.145,
+        0.178,
+        0.995
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_PocketFloor_R",
+      "data_name": "Talia_Pack_PocketFloor_R",
+      "verts": 42,
+      "polys": 60,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.145,
+        0.148,
+        0.987
+      ],
+      "bbox_max": [
+        -0.115,
+        0.178,
+        0.995
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_SideBuckleLo_L",
+      "data_name": "Talia_Pack_SideBuckleLo_L",
+      "verts": 224,
+      "polys": 210,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1041,
+        0.2386,
+        1.0452
+      ],
+      "bbox_max": [
+        0.1332,
+        0.2684,
+        1.0749
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_SideBuckleLo_R",
+      "data_name": "Talia_Pack_SideBuckleLo_R",
+      "verts": 224,
+      "polys": 210,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1332,
+        0.2386,
+        1.0452
+      ],
+      "bbox_max": [
+        -0.1041,
+        0.2684,
+        1.0749
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_SideBuckleUp_L",
+      "data_name": "Talia_Pack_SideBuckleUp_L",
+      "verts": 224,
+      "polys": 210,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0932,
+        0.2589,
+        1.2737
+      ],
+      "bbox_max": [
+        0.12,
+        0.2863,
+        1.3023
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_SideBuckleUp_R",
+      "data_name": "Talia_Pack_SideBuckleUp_R",
+      "verts": 224,
+      "polys": 210,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.12,
+        0.2589,
+        1.2737
+      ],
+      "bbox_max": [
+        -0.0932,
+        0.2863,
+        1.3023
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_SidePocket_L",
+      "data_name": "Talia_Pack_SidePocket_L",
+      "verts": 480,
+      "polys": 478,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0967,
+        0.1305,
+        0.976
+      ],
+      "bbox_max": [
+        0.1769,
+        0.1939,
+        1.132
+      ],
+      "materials": [
+        "Mat_Pack_CorduraStone"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "pack_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_SidePocket_R",
+      "data_name": "Talia_Pack_SidePocket_R",
+      "verts": 480,
+      "polys": 478,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1769,
+        0.1305,
+        0.976
+      ],
+      "bbox_max": [
+        -0.0967,
+        0.1939,
+        1.132
+      ],
+      "materials": [
+        "Mat_Pack_CorduraStone"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "pack_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_SideStrapLo_L",
+      "data_name": "Talia_Pack_SideStrapLo_L",
+      "verts": 48,
+      "polys": 46,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0988,
+        0.1157,
+        1.0495
+      ],
+      "bbox_max": [
+        0.1831,
+        0.2618,
+        1.0705
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_SideStrapLo_R",
+      "data_name": "Talia_Pack_SideStrapLo_R",
+      "verts": 48,
+      "polys": 46,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1831,
+        0.1157,
+        1.0495
+      ],
+      "bbox_max": [
+        -0.0988,
+        0.2618,
+        1.0705
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_SideStrapUp_L",
+      "data_name": "Talia_Pack_SideStrapUp_L",
+      "verts": 40,
+      "polys": 38,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0907,
+        0.151,
+        1.278
+      ],
+      "bbox_max": [
+        0.128,
+        0.2798,
+        1.298
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_SideStrapUp_R",
+      "data_name": "Talia_Pack_SideStrapUp_R",
+      "verts": 40,
+      "polys": 38,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.128,
+        0.151,
+        1.278
+      ],
+      "bbox_max": [
+        -0.0907,
+        0.2798,
+        1.298
+      ],
+      "materials": [
+        "Mat_Pack_MolleOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_UpperPiping",
+      "data_name": "Talia_Pack_UpperPiping",
+      "verts": 512,
+      "polys": 512,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0943,
+        0.2669,
+        1.2341
+      ],
+      "bbox_max": [
+        0.0943,
+        0.2932,
+        1.3519
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_UpperPocket",
+      "data_name": "Talia_Pack_UpperPocket",
+      "verts": 1538,
+      "polys": 1536,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1005,
+        0.2201,
+        1.2305
+      ],
+      "bbox_max": [
+        0.1005,
+        0.3098,
+        1.3555
+      ],
+      "materials": [
+        "Mat_Pack_CorduraStone"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "pack_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_UpperZipFlap",
+      "data_name": "Talia_Pack_UpperZipFlap",
+      "verts": 152,
+      "polys": 150,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0846,
+        0.2765,
+        1.3285
+      ],
+      "bbox_max": [
+        0.0846,
+        0.2947,
+        1.3385
+      ],
+      "materials": [
+        "Mat_Pack_CorduraTrim"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_UpperZipPull",
+      "data_name": "Talia_Pack_UpperZipPull",
+      "verts": 34,
+      "polys": 40,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.071,
+        0.2905,
+        1.3049
+      ],
+      "bbox_max": [
+        0.0819,
+        0.297,
+        1.3271
+      ],
+      "materials": [
+        "Mat_Pack_Paracord"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_UpperZipSlider",
+      "data_name": "Talia_Pack_UpperZipSlider",
+      "verts": 96,
+      "polys": 90,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0618,
+        0.2866,
+        1.321
+      ],
+      "bbox_max": [
+        0.0742,
+        0.2929,
+        1.331
+      ],
+      "materials": [
+        "Mat_Pack_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_UpperZipper",
+      "data_name": "Talia_Pack_UpperZipper",
+      "verts": 152,
+      "polys": 150,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0844,
+        0.2798,
+        1.3205
+      ],
+      "bbox_max": [
+        0.0844,
+        0.2973,
+        1.3315
+      ],
+      "materials": [
+        "Mat_Pack_ZipperTrack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_VelcroPanel",
+      "data_name": "Talia_Pack_VelcroPanel",
+      "verts": 1178,
+      "polys": 1176,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.079,
+        0.2889,
+        1.244
+      ],
+      "bbox_max": [
+        0.079,
+        0.3121,
+        1.312
+      ],
+      "materials": [
+        "Mat_Pack_VelcroLoop"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Pack_VelcroStitch",
+      "data_name": "Talia_Pack_VelcroStitch",
+      "verts": 882,
+      "polys": 1134,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0751,
+        0.2939,
+        1.2465
+      ],
+      "bbox_max": [
+        0.0751,
+        0.307,
+        1.3095
+      ],
+      "materials": [
+        "Mat_Pack_StitchOlive"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_BodyTub",
+      "data_name": "Talia_RightPelican_BodyTub",
+      "verts": 48,
+      "polys": 50,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.3766,
+        -0.1478,
+        0.6302
+      ],
+      "bbox_max": [
+        -0.2092,
+        0.14,
+        0.8518
+      ],
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "pelican_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_DRing_F",
+      "data_name": "Talia_RightPelican_DRing_F",
+      "verts": 170,
+      "polys": 170,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2661,
+        -0.0979,
+        0.8502
+      ],
+      "bbox_max": [
+        -0.2389,
+        -0.0888,
+        0.8775
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_DRing_R",
+      "data_name": "Talia_RightPelican_DRing_R",
+      "verts": 170,
+      "polys": 170,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.3,
+        0.0891,
+        0.8506
+      ],
+      "bbox_max": [
+        -0.2728,
+        0.0982,
+        0.8778
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_GasketRim",
+      "data_name": "Talia_RightPelican_GasketRim",
+      "verts": 48,
+      "polys": 50,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.3866,
+        -0.1464,
+        0.6518
+      ],
+      "bbox_max": [
+        -0.279,
+        0.1242,
+        0.8519
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_Handle",
+      "data_name": "Talia_RightPelican_Handle",
+      "verts": 160,
+      "polys": 150,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.3118,
+        -0.0765,
+        0.8436
+      ],
+      "bbox_max": [
+        -0.2445,
+        0.0737,
+        0.9015
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_Hinges",
+      "data_name": "Talia_RightPelican_Hinges",
+      "verts": 68,
+      "polys": 84,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.398,
+        0.1073,
+        0.6603
+      ],
+      "bbox_max": [
+        -0.3159,
+        0.144,
+        0.8438
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_Latches",
+      "data_name": "Talia_RightPelican_Latches",
+      "verts": 392,
+      "polys": 464,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.3513,
+        -0.1761,
+        0.6675
+      ],
+      "bbox_max": [
+        -0.2647,
+        -0.1364,
+        0.8356
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_Lid",
+      "data_name": "Talia_RightPelican_Lid",
+      "verts": 48,
+      "polys": 50,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.4226,
+        -0.1563,
+        0.6515
+      ],
+      "bbox_max": [
+        -0.2887,
+        0.1258,
+        0.8644
+      ],
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "pelican_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_LidLip",
+      "data_name": "Talia_RightPelican_LidLip",
+      "verts": 48,
+      "polys": 50,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.3974,
+        -0.1558,
+        0.6468
+      ],
+      "bbox_max": [
+        -0.2854,
+        0.1304,
+        0.8614
+      ],
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "pelican_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_MountLug_F",
+      "data_name": "Talia_RightPelican_MountLug_F",
+      "verts": 24,
+      "polys": 26,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2645,
+        -0.1076,
+        0.8424
+      ],
+      "bbox_max": [
+        -0.2328,
+        -0.0777,
+        0.8636
+      ],
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "pelican_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_MountLug_R",
+      "data_name": "Talia_RightPelican_MountLug_R",
+      "verts": 24,
+      "polys": 26,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2984,
+        0.0794,
+        0.8428
+      ],
+      "bbox_max": [
+        -0.2667,
+        0.1093,
+        0.8639
+      ],
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "pelican_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_PressureValve",
+      "data_name": "Talia_RightPelican_PressureValve",
+      "verts": 60,
+      "polys": 84,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.3196,
+        -0.1596,
+        0.7382
+      ],
+      "bbox_max": [
+        -0.2931,
+        -0.1408,
+        0.7639
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_Ribs",
+      "data_name": "Talia_RightPelican_Ribs",
+      "verts": 448,
+      "polys": 420,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.4311,
+        -0.1381,
+        0.6251
+      ],
+      "bbox_max": [
+        -0.2084,
+        0.1034,
+        0.8567
+      ],
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "pelican_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_RightPelican_TubLip",
+      "data_name": "Talia_RightPelican_TubLip",
+      "verts": 48,
+      "polys": 50,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.3803,
+        -0.1527,
+        0.6422
+      ],
+      "bbox_max": [
+        -0.2683,
+        0.1335,
+        0.8568
+      ],
+      "materials": [
+        "Mat_Talia_PelicanCase"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "pelican_wear"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_SafetyGlasses_Frame",
+      "data_name": "Talia_SafetyGlasses_Frame_Mesh",
+      "verts": 1552,
+      "polys": 1600,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0877,
+        -0.1335,
+        1.5469
+      ],
+      "bbox_max": [
+        0.0884,
+        -0.0014,
+        1.5817
+      ],
+      "materials": [
+        "Mat_Talia_SafetyGlassesFrame",
+        "Mat_Talia_SafetyGlassesNosePads"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_SafetyGlasses_Lens",
+      "data_name": "Talia_SafetyGlasses_Lens_Mesh",
+      "verts": 1856,
+      "polys": 1854,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0703,
+        -0.1329,
+        1.5478
+      ],
+      "bbox_max": [
+        0.0703,
+        -0.0935,
+        1.58
+      ],
+      "materials": [
+        "Mat_Talia_SafetyGlassesLens"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Teeth",
+      "data_name": "Talia_Teeth_Mesh",
+      "verts": 3902,
+      "polys": 4112,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0331,
+        -0.1053,
+        1.4623
+      ],
+      "bbox_max": [
+        0.0331,
+        -0.034,
+        1.5141
+      ],
+      "materials": [
+        "Mat_Talia_Teeth"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_Tongue",
+      "data_name": "Talia_Tongue_Mesh",
+      "verts": 226,
+      "polys": 224,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0227,
+        -0.0959,
+        1.4806
+      ],
+      "bbox_max": [
+        0.0227,
+        -0.0254,
+        1.5066
+      ],
+      "materials": [
+        "Mat_Talia_Tongue"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_TyvekHood",
+      "data_name": "Talia_TyvekHood_Mesh",
+      "verts": 14464,
+      "polys": 14464,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.115,
+        -0.1177,
+        1.414
+      ],
+      "bbox_max": [
+        0.1152,
+        0.0997,
+        1.7002
+      ],
+      "materials": [
+        "Mat_Talia_TyvekHood"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 3
+    },
+    {
+      "name": "Talia_TyvekSuit_BackSeam",
+      "data_name": "Talia_TyvekSuit_BackSeam",
+      "verts": 496,
+      "polys": 494,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.01,
+        0.0398,
+        0.7413
+      ],
+      "bbox_max": [
+        0.0107,
+        0.1303,
+        1.4284
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 11
+    },
+    {
+      "name": "Talia_TyvekSuit_Body",
+      "data_name": "Talia_TyvekSuit_Body",
+      "verts": 36018,
+      "polys": 36024,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.6567,
+        -0.1389,
+        0.1493
+      ],
+      "bbox_max": [
+        0.6567,
+        0.1481,
+        1.4351
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSuit"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 17
+    },
+    {
+      "name": "Talia_TyvekSuit_ChestSeam_L",
+      "data_name": "Talia_TyvekSuit_ChestSeam_L",
+      "verts": 224,
+      "polys": 222,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0042,
+        -0.1344,
+        1.1436
+      ],
+      "bbox_max": [
+        0.1529,
+        -0.0164,
+        1.1523
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 3
+    },
+    {
+      "name": "Talia_TyvekSuit_ChestSeam_R",
+      "data_name": "Talia_TyvekSuit_ChestSeam_R",
+      "verts": 224,
+      "polys": 222,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1529,
+        -0.1344,
+        1.1436
+      ],
+      "bbox_max": [
+        -0.0042,
+        -0.0164,
+        1.1523
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 3
+    },
+    {
+      "name": "Talia_TyvekSuit_CollarTrim",
+      "data_name": "Talia_TyvekSuit_CollarTrim",
+      "verts": 288,
+      "polys": 288,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0637,
+        -0.0452,
+        1.4136
+      ],
+      "bbox_max": [
+        0.0637,
+        0.0668,
+        1.4352
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 4
+    },
+    {
+      "name": "Talia_TyvekSuit_FlyBarTack",
+      "data_name": "Talia_TyvekSuit_FlyBarTack",
+      "verts": 64,
+      "polys": 62,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0155,
+        -0.0896,
+        0.7525
+      ],
+      "bbox_max": [
+        0.0155,
+        -0.0876,
+        0.7577
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 3
+    },
+    {
+      "name": "Talia_TyvekSuit_FrontPlacket",
+      "data_name": "Talia_TyvekSuit_FrontPlacket",
+      "verts": 496,
+      "polys": 494,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0185,
+        -0.1407,
+        0.7441
+      ],
+      "bbox_max": [
+        0.0184,
+        -0.0397,
+        1.4184
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSuit"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 11
+    },
+    {
+      "name": "Talia_TyvekSuit_LegOutseam_L",
+      "data_name": "Talia_TyvekSuit_LegOutseam_L",
+      "verts": 448,
+      "polys": 446,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.1408,
+        -0.0017,
+        0.2637
+      ],
+      "bbox_max": [
+        0.2165,
+        0.0191,
+        1.266
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 8
+    },
+    {
+      "name": "Talia_TyvekSuit_LegOutseam_R",
+      "data_name": "Talia_TyvekSuit_LegOutseam_R",
+      "verts": 448,
+      "polys": 446,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.2165,
+        -0.0017,
+        0.2637
+      ],
+      "bbox_max": [
+        -0.1408,
+        0.0191,
+        1.266
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 8
+    },
+    {
+      "name": "Talia_TyvekSuit_RaglanBack_L",
+      "data_name": "Talia_TyvekSuit_RaglanBack_L",
+      "verts": 176,
+      "polys": 174,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0478,
+        0.0604,
+        1.2753
+      ],
+      "bbox_max": [
+        0.1907,
+        0.1047,
+        1.4242
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 5
+    },
+    {
+      "name": "Talia_TyvekSuit_RaglanBack_R",
+      "data_name": "Talia_TyvekSuit_RaglanBack_R",
+      "verts": 176,
+      "polys": 174,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1907,
+        0.0604,
+        1.2753
+      ],
+      "bbox_max": [
+        -0.0478,
+        0.1047,
+        1.4242
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 5
+    },
+    {
+      "name": "Talia_TyvekSuit_RaglanFront_L",
+      "data_name": "Talia_TyvekSuit_RaglanFront_L",
+      "verts": 176,
+      "polys": 174,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.0476,
+        -0.0697,
+        1.2753
+      ],
+      "bbox_max": [
+        0.1907,
+        -0.0029,
+        1.4175
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 5
+    },
+    {
+      "name": "Talia_TyvekSuit_RaglanFront_R",
+      "data_name": "Talia_TyvekSuit_RaglanFront_R",
+      "verts": 176,
+      "polys": 174,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1907,
+        -0.0697,
+        1.2753
+      ],
+      "bbox_max": [
+        -0.0476,
+        -0.0029,
+        1.4175
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 5
+    },
+    {
+      "name": "Talia_TyvekSuit_SleeveSeam_L",
+      "data_name": "Talia_TyvekSuit_SleeveSeam_L",
+      "verts": 192,
+      "polys": 190,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.2195,
+        0.0102,
+        1.2863
+      ],
+      "bbox_max": [
+        0.6162,
+        0.0245,
+        1.3203
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 5
+    },
+    {
+      "name": "Talia_TyvekSuit_SleeveSeam_R",
+      "data_name": "Talia_TyvekSuit_SleeveSeam_R",
+      "verts": 192,
+      "polys": 190,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.6162,
+        0.0102,
+        1.2863
+      ],
+      "bbox_max": [
+        -0.2195,
+        0.0245,
+        1.3203
+      ],
+      "materials": [
+        "Mat_Talia_TyvekSeam"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 5
+    },
+    {
+      "name": "Talia_WaistBelt_CenterBuckle",
+      "data_name": "Talia_WaistBelt_CenterBuckle",
+      "verts": 448,
+      "polys": 420,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.0364,
+        -0.1367,
+        0.8913
+      ],
+      "bbox_max": [
+        0.0364,
+        -0.1204,
+        0.9527
+      ],
+      "materials": [
+        "Mat_Talia_HardwareBlack"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_WaistBelt_OuterWebbing",
+      "data_name": "Talia_WaistBelt_OuterWebbing",
+      "verts": 776,
+      "polys": 774,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1897,
+        -0.1312,
+        0.8991
+      ],
+      "bbox_max": [
+        0.1897,
+        0.1381,
+        0.9479
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_WaistBelt_Pad",
+      "data_name": "Talia_WaistBelt_Pad",
+      "verts": 960,
+      "polys": 960,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1835,
+        -0.1241,
+        0.8971
+      ],
+      "bbox_max": [
+        0.1835,
+        0.1336,
+        0.9516
+      ],
+      "materials": [
+        "Mat_Talia_OliveCordura",
+        "Mat_Talia_OliveAirMesh"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_WaistBelt_WebRungs",
+      "data_name": "Talia_WaistBelt_WebRungs",
+      "verts": 408,
+      "polys": 442,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.1897,
+        -0.1257,
+        0.8972
+      ],
+      "bbox_max": [
+        0.1898,
+        0.1321,
+        0.9513
+      ],
+      "materials": [
+        "Mat_Talia_OliveWebbing"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_WristTape_L",
+      "data_name": "Talia_WristTape_L",
+      "verts": 1792,
+      "polys": 1792,
+      "nm_edges": 0,
+      "bbox_min": [
+        0.617,
+        -0.0167,
+        1.3183
+      ],
+      "bbox_max": [
+        0.6528,
+        0.0506,
+        1.3805
+      ],
+      "materials": [
+        "Mat_Talia_DuctTape"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 1
+    },
+    {
+      "name": "Talia_WristTape_R",
+      "data_name": "Talia_WristTape_R",
+      "verts": 1792,
+      "polys": 1792,
+      "nm_edges": 0,
+      "bbox_min": [
+        -0.6528,
+        -0.0167,
+        1.3183
+      ],
+      "bbox_max": [
+        -0.617,
+        0.0506,
+        1.3805
+      ],
+      "materials": [
+        "Mat_Talia_DuctTape"
+      ],
+      "uv_layers": [
+        "UVMap"
+      ],
+      "color_attributes": [
+        "suit_grime"
+      ],
+      "vg_count": 1
+    }
+  ],
+  "materials": [
+    {
+      "name": "Mat_Pack_CanisterGreyOlive",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MATH",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "canister_grey_olive_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "canister_grey_olive_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "canister_grey_olive_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MATH",
+        "Metallic": 0.06,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.1,
+        "Coat Roughness": 0.32,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.5,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Pack_CorduraStone",
+      "mesh_users": 5,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "ATTRIBUTE",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MATH",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "cordura_stone_grey_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "cordura_stone_grey_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "cordura_stone_grey_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MATH",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.35,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Pack_CorduraTrim",
+      "mesh_users": 9,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MATH",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "cordura_stone_trim_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "cordura_stone_trim_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "cordura_stone_trim_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MATH",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.34,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Pack_HardwareBlack",
+      "mesh_users": 9,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MATH",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "hardware_matte_black_albedo.png.001",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "hardware_matte_black_roughness.png.001",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "hardware_matte_black_normal.png.001",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MATH",
+        "Metallic": 0.08,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.14,
+        "Coat Roughness": 0.24,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.56,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Pack_MolleOlive",
+      "mesh_users": 16,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MATH",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "molle_olive_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "molle_olive_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "molle_olive_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MATH",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.34,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Pack_Paracord",
+      "mesh_users": 3,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MATH",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "paracord_olive_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "paracord_olive_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "paracord_olive_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MATH",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.3,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Pack_StitchOlive",
+      "mesh_users": 4,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.0513,
+          0.0467,
+          0.0343,
+          1.0
+        ],
+        "Roughness": 0.88,
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.45,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.25,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Pack_VelcroLoop",
+      "mesh_users": 1,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MATH",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "velcro_loop_stone_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "velcro_loop_stone_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "velcro_loop_stone_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MATH",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.48,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.22,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Pack_ZipperTrack",
+      "mesh_users": 3,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MATH",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "zipper_track_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "zipper_track_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "zipper_track_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MATH",
+        "Metallic": 0.14,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.05,
+        "Coat Roughness": 0.32,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.48,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_Boot_ElasticBand",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "HUE_SAT",
+        "MAPPING",
+        "MAP_RANGE",
+        "MATH",
+        "MIX",
+        "NEW_GEOMETRY",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "SEPXYZ",
+        "TEX_COORD",
+        "TEX_IMAGE",
+        "TEX_NOISE"
+      ],
+      "images": [
+        {
+          "name": "elastic_band_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "elastic_band_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "elastic_band_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.26,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_Boot_FoxingRim",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "HUE_SAT",
+        "MAPPING",
+        "MAP_RANGE",
+        "MATH",
+        "MIX",
+        "NEW_GEOMETRY",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "SEPXYZ",
+        "TEX_COORD",
+        "TEX_IMAGE",
+        "TEX_NOISE"
+      ],
+      "images": [
+        {
+          "name": "vibram_sole_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "vibram_sole_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "vibram_sole_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.26,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_Boot_SeamTape",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "COMBXYZ",
+        "HUE_SAT",
+        "MAPPING",
+        "MAP_RANGE",
+        "MATH",
+        "MIX",
+        "NEW_GEOMETRY",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "SEPXYZ",
+        "TEX_COORD",
+        "TEX_IMAGE",
+        "TEX_NOISE",
+        "VALTORGB"
+      ],
+      "images": [
+        {
+          "name": "tyvek_overboot_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "tyvek_overboot_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "tyvek_overboot_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "tyvek_mud_grime_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "tyvek_mud_grime_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "tyvek_mud_grime_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.32,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_Boot_TyvekCover",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "COMBXYZ",
+        "HUE_SAT",
+        "MAPPING",
+        "MAP_RANGE",
+        "MATH",
+        "MIX",
+        "NEW_GEOMETRY",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "SEPXYZ",
+        "TEX_COORD",
+        "TEX_IMAGE",
+        "TEX_NOISE",
+        "VALTORGB"
+      ],
+      "images": [
+        {
+          "name": "tyvek_overboot_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "tyvek_overboot_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "tyvek_overboot_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "tyvek_mud_grime_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "tyvek_mud_grime_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "tyvek_mud_grime_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.32,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_Boot_VibramSole",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "HUE_SAT",
+        "MAPPING",
+        "MAP_RANGE",
+        "MATH",
+        "MIX",
+        "NEW_GEOMETRY",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "SEPXYZ",
+        "TEX_COORD",
+        "TEX_IMAGE",
+        "TEX_NOISE"
+      ],
+      "images": [
+        {
+          "name": "vibram_sole_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "vibram_sole_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "vibram_sole_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.28,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_DuctTape",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "ATTRIBUTE",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "SEPARATE_COLOR",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "duct_tape_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "duct_tape_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "duct_tape_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.29,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.22,
+        "Coat Roughness": 0.24,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.56,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_EyeCornea",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "Roughness": 0.045,
+        "Metallic": 0.0,
+        "Alpha": 0.03,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 1.0,
+        "Coat Roughness": 0.045,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 1.0,
+        "IOR": 1.4
+      }
+    },
+    {
+      "name": "Mat_Talia_EyeIrisSclera",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "brown_eye_talia.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:TEX_IMAGE",
+        "Roughness": 0.2,
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.18,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.38,
+        "IOR": 1.4
+      }
+    },
+    {
+      "name": "Mat_Talia_Eyebrows",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "eyebrow_talia.png",
+          "size": [
+            1024,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:TEX_IMAGE",
+        "Roughness": 0.68,
+        "Metallic": 0.0,
+        "Alpha": "LINKED:TEX_IMAGE",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.48,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.2,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_Eyelashes",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "eyelash_talia.png",
+          "size": [
+            1024,
+            256
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:TEX_IMAGE",
+        "Roughness": 0.56,
+        "Metallic": 0.0,
+        "Alpha": "LINKED:TEX_IMAGE",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.48,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.22,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_HairBangs",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "hair_bangs_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "hair_bangs_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "hair_bangs_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:TEX_IMAGE",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.0,
+        "Alpha": "LINKED:TEX_IMAGE",
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.52,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.2,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_HardwareBlack",
+      "mesh_users": 17,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "hardware_matte_black_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "hardware_matte_black_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "hardware_matte_black_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.14,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.08,
+        "Coat Roughness": 0.3,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.5,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_HeadSkin",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "head_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "head_roughness.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "head_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:TEX_IMAGE",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.02,
+        "Coat Roughness": 0.38,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.36,
+        "IOR": 1.4
+      }
+    },
+    {
+      "name": "Mat_Talia_N95_Aluminum",
+      "mesh_users": 2,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.4793,
+          0.5029,
+          0.5271,
+          1.0
+        ],
+        "Roughness": 0.28,
+        "Metallic": 0.88,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.35,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.5,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_N95_Cup",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "n95_cup_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "n95_cup_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "n95_cup_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:TEX_IMAGE",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.48,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.25,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_N95_Valve",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.6654,
+          0.6654,
+          0.6308,
+          1.0
+        ],
+        "Roughness": 0.42,
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.08,
+        "Coat Roughness": 0.32,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.45,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_N95_ValveBaffle",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.0976,
+          0.0999,
+          0.1046,
+          1.0
+        ],
+        "Roughness": 0.76,
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.48,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.5,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_N95_YellowStrap",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "n95_strap_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "n95_strap_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:TEX_IMAGE",
+        "Roughness": 0.76,
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.24,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_NitrileGlove",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "nitrile_glove_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "nitrile_glove_roughness.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "nitrile_glove_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.15,
+        "Coat Roughness": 0.22,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.36,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_OliveAirMesh",
+      "mesh_users": 3,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "olive_airmesh_albedo.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "olive_airmesh_roughness.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "olive_airmesh_normal.png",
+          "size": [
+            512,
+            512
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.5,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.28,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_OliveCordura",
+      "mesh_users": 5,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "olive_cordura_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "olive_cordura_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "olive_cordura_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.48,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.34,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_OliveWebbing",
+      "mesh_users": 29,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "olive_webbing_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "olive_webbing_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "olive_webbing_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.0,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.36,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_PelicanCase",
+      "mesh_users": 7,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "ATTRIBUTE",
+        "BSDF_PRINCIPLED",
+        "MAPPING",
+        "MAP_RANGE",
+        "MATH",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "pelican_polymer_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "pelican_polymer_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "pelican_polymer_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:MAP_RANGE",
+        "Metallic": 0.04,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.1,
+        "Coat Roughness": 0.34,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.48,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_SafetyGlassesFrame",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.92,
+          0.95,
+          0.99,
+          1.0
+        ],
+        "Roughness": 0.048,
+        "Metallic": 0.0,
+        "Alpha": 0.19,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 1.0,
+        "Coat Roughness": 0.048,
+        "Transmission Weight": 0.96,
+        "Specular IOR Level": 0.85,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_SafetyGlassesLens",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.93,
+          0.96,
+          0.99,
+          1.0
+        ],
+        "Roughness": 0.048,
+        "Metallic": 0.0,
+        "Alpha": 0.14,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 1.0,
+        "Coat Roughness": 0.048,
+        "Transmission Weight": 0.96,
+        "Specular IOR Level": 0.8,
+        "IOR": 1.49
+      }
+    },
+    {
+      "name": "Mat_Talia_SafetyGlassesNosePads",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.9,
+          0.92,
+          0.94,
+          1.0
+        ],
+        "Roughness": 0.24,
+        "Metallic": 0.0,
+        "Alpha": 0.28,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.15,
+        "Coat Roughness": 0.22,
+        "Transmission Weight": 0.78,
+        "Specular IOR Level": 0.48,
+        "IOR": 1.44
+      }
+    },
+    {
+      "name": "Mat_Talia_Teeth",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.78,
+          0.75,
+          0.67,
+          1.0
+        ],
+        "Roughness": 0.26,
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.35,
+        "Coat Roughness": 0.085,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.5,
+        "IOR": 1.54
+      }
+    },
+    {
+      "name": "Mat_Talia_Tongue",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "OUTPUT_MATERIAL"
+      ],
+      "images": [],
+      "bsdf": {
+        "Base Color": [
+          0.36,
+          0.12,
+          0.12,
+          1.0
+        ],
+        "Roughness": 0.4,
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.22,
+        "Coat Roughness": 0.11,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.5,
+        "IOR": 1.38
+      }
+    },
+    {
+      "name": "Mat_Talia_TyvekHood",
+      "mesh_users": 1,
+      "nodes": [
+        "BSDF_PRINCIPLED",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "tyvek_hood_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "tyvek_hood_roughness.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "tyvek_hood_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:TEX_IMAGE",
+        "Roughness": "LINKED:TEX_IMAGE",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.03,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.36,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_TyvekSeam",
+      "mesh_users": 15,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "ATTRIBUTE",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "MATH",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "SEPARATE_COLOR",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "tyvek_seam_albedo.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "tyvek_seam_roughness.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "tyvek_seam_normal.png",
+          "size": [
+            1024,
+            1024
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.02,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.34,
+        "IOR": 1.5
+      }
+    },
+    {
+      "name": "Mat_Talia_TyvekSuit",
+      "mesh_users": 2,
+      "nodes": [
+        "AMBIENT_OCCLUSION",
+        "ATTRIBUTE",
+        "BSDF_PRINCIPLED",
+        "CLAMP",
+        "MATH",
+        "MIX",
+        "NORMAL_MAP",
+        "OUTPUT_MATERIAL",
+        "SEPARATE_COLOR",
+        "TEX_COORD",
+        "TEX_IMAGE"
+      ],
+      "images": [
+        {
+          "name": "tyvek_suit_albedo.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "sRGB",
+          "packed": true
+        },
+        {
+          "name": "tyvek_suit_roughness.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        },
+        {
+          "name": "tyvek_suit_normal.png",
+          "size": [
+            2048,
+            2048
+          ],
+          "colorspace": "Non-Color",
+          "packed": true
+        }
+      ],
+      "bsdf": {
+        "Base Color": "LINKED:MIX",
+        "Roughness": "LINKED:CLAMP",
+        "Metallic": 0.0,
+        "Alpha": 1.0,
+        "Sheen Weight": 0.0,
+        "Coat Weight": 0.03,
+        "Coat Roughness": 0.46,
+        "Transmission Weight": 0.0,
+        "Specular IOR Level": 0.36,
+        "IOR": 1.5
+      }
+    }
+  ]
+}

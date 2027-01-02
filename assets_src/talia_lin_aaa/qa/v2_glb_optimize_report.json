@@ -1,0 +1,95 @@
+prune: Removed types... Accessor (266)
+{
+  "input": "assets_src/talia_lin_aaa/dist/talia_lin_aaa_high.glb",
+  "output": "assets_src/talia_lin_aaa/dist/talia_lin_aaa_game.glb",
+  "input_bytes": 93341640,
+  "input_mb": 89.02,
+  "input_sha256": "04ede7a2f2dd4383cdabd0286a08aaf9e190043199baf1acec16cda8fd63fbea",
+  "output_bytes": 11825928,
+  "output_mb": 11.28,
+  "output_sha256": "6bcc42f8bfe63c173e18614e346fb5f6d463e82f2c852ff2b968f0cf8002da64",
+  "max_tex": 1024,
+  "hero_max_tex": 1024,
+  "color_quality": 82,
+  "normal_quality": 86,
+  "total_tex_mb": 5.7,
+  "meshes": 40,
+  "primitives": 41,
+  "materials": 40,
+  "textures": 83,
+  "vertices": 231495,
+  "triangles": 315988,
+  "color0_primitives": 5,
+  "skins_count": 1,
+  "joints_before": 53,
+  "joints_after": 53,
+  "has_headtop_end": true,
+  "ctrl_joints": [],
+  "ibm_sha256_high": "7a27cf70196c84b81ef30a6868947bf28fbc6734951e46c8b33ab05d190f059c",
+  "ibm_sha256_game_mem": "7a27cf70196c84b81ef30a6868947bf28fbc6734951e46c8b33ab05d190f059c",
+  "ibm_sha256_game_decoded": "7a27cf70196c84b81ef30a6868947bf28fbc6734951e46c8b33ab05d190f059c",
+  "ibm_unchanged": true,
+  "extensions_required": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_texture_transform"
+  ],
+  "extensions_used": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_materials_clearcoat",
+    "KHR_materials_ior",
+    "KHR_materials_specular",
+    "KHR_texture_transform"
+  ],
+  "glass_and_cornea_materials": [
+    {
+      "name": "Mat_Talia_EyeCornea",
+      "alphaMode": "BLEND",
+      "baseColorFactor": [
+        0,
+        0,
+        0,
+        0.03
+      ],
+      "roughnessFactor": 0.055,
+      "transmissionFactor": 0
+    },
+    {
+      "name": "Mat_Talia_SafetyGlassesNosePads",
+      "alphaMode": "BLEND",
+      "baseColorFactor": [
+        0.72,
+        0.75,
+        0.78,
+        0.35
+      ],
+      "roughnessFactor": 0.24,
+      "transmissionFactor": 0
+    },
+    {
+      "name": "Mat_Talia_SafetyGlassesFrame",
+      "alphaMode": "BLEND",
+      "baseColorFactor": [
+        0.68,
+        0.72,
+        0.76,
+        0.28
+      ],
+      "roughnessFactor": 0.12,
+      "transmissionFactor": 0
+    },
+    {
+      "name": "Mat_Talia_SafetyGlassesLens",
+      "alphaMode": "BLEND",
+      "baseColorFactor": [
+        0.14,
+        0.18,
+        0.22,
+        0.11
+      ],
+      "roughnessFactor": 0.06,
+      "transmissionFactor": 0
+    }
+  ]
+}
