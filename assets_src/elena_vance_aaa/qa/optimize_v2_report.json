@@ -1,0 +1,120 @@
+prune: Removed types... Accessor (358)
+{
+  "input": "assets_src/elena_vance_aaa/dist/elena_vance_aaa_high.glb",
+  "output": "assets_src/elena_vance_aaa/dist/elena_vance_aaa_game.glb",
+  "input_bytes": 308903388,
+  "input_mb": 294.59,
+  "input_sha256": "3108182dd9d08ee922ce14359ff4466487be51263d7a22e0ce285751517798c1",
+  "output_bytes": 17878352,
+  "output_mb": 17.05,
+  "output_sha256": "8ae2137b420d97163985efb30c30aabd4c0817420af40d9ddd132df2fc0a2e0c",
+  "max_tex": 512,
+  "hero_max_tex": 1024,
+  "color_quality": 74,
+  "normal_quality": 80,
+  "total_tex_mb": 5.78,
+  "meshes": 53,
+  "primitives": 54,
+  "materials": 50,
+  "textures": 114,
+  "vertices": 428963,
+  "triangles": 560922,
+  "color0_primitives": 7,
+  "occlusion_texture_mats": 29,
+  "occlusion_texcoords": {
+    "1": 29
+  },
+  "duplicate_material_names": [],
+  "sheen_materials": [],
+  "bad_meshes": [],
+  "bad_nodes": [],
+  "skins_count": 1,
+  "joints_before": 53,
+  "joints_after": 53,
+  "has_headtop_end": true,
+  "ctrl_joints": [],
+  "ibm_sha256_high": "24e828692a2f4ea671256954422b64a7cb2af8a14c276adfbc90b49ffc644dd3",
+  "ibm_sha256_game_mem": "24e828692a2f4ea671256954422b64a7cb2af8a14c276adfbc90b49ffc644dd3",
+  "ibm_sha256_game_decoded": "24e828692a2f4ea671256954422b64a7cb2af8a14c276adfbc90b49ffc644dd3",
+  "ibm_expected": "24e828692a2f4ea671256954422b64a7cb2af8a14c276adfbc90b49ffc644dd3",
+  "ibm_unchanged": true,
+  "extensions_required": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_texture_transform"
+  ],
+  "extensions_used": [
+    "EXT_meshopt_compression",
+    "EXT_texture_webp",
+    "KHR_materials_clearcoat",
+    "KHR_materials_ior",
+    "KHR_materials_specular",
+    "KHR_texture_transform"
+  ],
+  "translucent_materials": [
+    {
+      "name": "Mat_Elena_Eyebrows",
+      "alphaMode": "BLEND",
+      "alphaCutoff": 0.5,
+      "doubleSided": true,
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "roughnessFactor": 0.58,
+      "hasBaseColorTex": true,
+      "clearcoatFactor": 0,
+      "clearcoatRoughnessFactor": 0.3
+    },
+    {
+      "name": "Mat_Elena_Eyelashes",
+      "alphaMode": "BLEND",
+      "alphaCutoff": 0.5,
+      "doubleSided": true,
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "roughnessFactor": 0.52,
+      "hasBaseColorTex": true,
+      "clearcoatFactor": 0,
+      "clearcoatRoughnessFactor": 0.3
+    },
+    {
+      "name": "Mat_Elena_EyeCornea",
+      "alphaMode": "BLEND",
+      "alphaCutoff": 0.5,
+      "doubleSided": true,
+      "baseColorFactor": [
+        0,
+        0,
+        0,
+        0.03
+      ],
+      "roughnessFactor": 0.045,
+      "hasBaseColorTex": false,
+      "clearcoatFactor": 1,
+      "clearcoatRoughnessFactor": 0.045
+    },
+    {
+      "name": "Mat_Elena_HairCards",
+      "alphaMode": "MASK",
+      "alphaCutoff": 0.45,
+      "doubleSided": true,
+      "baseColorFactor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "roughnessFactor": 1,
+      "hasBaseColorTex": true,
+      "clearcoatFactor": 0.06,
+      "clearcoatRoughnessFactor": 0.38
+    }
+  ]
+}

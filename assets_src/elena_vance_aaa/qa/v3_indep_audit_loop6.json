@@ -1,0 +1,41 @@
+{
+  "deform_bones": 53,
+  "HeadTop_End": true,
+  "mesh_count": 222,
+  "bad_data_names": [],
+  "nm_total": 0,
+  "nm_gt2": 0,
+  "za_total": 0,
+  "ngon_total": 10,
+  "ngon_gt12": 0,
+  "world_bad_lr_05": 0,
+  "sheen": [],
+  "low_rough": [],
+  "min_z": 0.0,
+  "max_z": 1.740528,
+  "left_mag": [
+    "Elena_Belt_LeftMagPouch_1_Body",
+    "Elena_Belt_LeftMagPouch_2_Body",
+    "Elena_Belt_LeftMagPouch_3_Body"
+  ],
+  "left_cargo": [
+    "Elena_CBRN_LeftFrontCargoPocket",
+    "Elena_CBRN_LeftSideCargoPocket"
+  ],
+  "right_cargo": [],
+  "left_holster": [],
+  "right_holster_count": 16,
+  "shell_hulls": [
+    [
+      "Elena_Belt_ShotgunShells_CrimsonHulls",
+      4
+    ]
+  ],
+  "shell_brass": [
+    [
+      "Elena_Belt_ShotgunShells_BrassHeads",
+      4
+    ]
+  ],
+  "pony_can_min_mm": 32.37
+}

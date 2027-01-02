@@ -1,0 +1,201 @@
+{
+  "waist_relax": {
+    "soft_changed": {
+      "Elena_CBRN_Jacket": 7872,
+      "Elena_CBRN_Pants": 4538,
+      "Elena_CBRN_FrontZip_Tape": 185,
+      "Elena_CBRN_FrontZip_Teeth": 644,
+      "Elena_CBRN_YellowPrincessSeam_L": 230,
+      "Elena_CBRN_YellowPrincessSeam_R": 230,
+      "Elena_CBRN_YellowBackSeam_L": 180,
+      "Elena_CBRN_YellowBackSeam_R": 180,
+      "Elena_DutyBelt_Padding": 1152,
+      "Elena_DutyBelt_Webbing": 1092,
+      "Elena_DutyBelt_Keepers": 288,
+      "Elena_Harness_SideStrapLower_L": 362,
+      "Elena_Harness_SideStrapLower_R": 362,
+      "Elena_Harness_SideStrapUpper_L": 362,
+      "Elena_Harness_SideStrapUpper_R": 362,
+      "Elena_RightHolster_HangerStrap": 324,
+      "Elena_RightHolster_BeltCuff": 48
+    },
+    "rigid_moved_count": 31,
+    "crotch_gusset_verts": 1364
+  },
+  "boots": {
+    "modified": [
+      {
+        "name": "Elena_Boot_Eyestay_Lat_L",
+        "verts": 73
+      },
+      {
+        "name": "Elena_Boot_Eyestay_Lat_R",
+        "verts": 73
+      },
+      {
+        "name": "Elena_Boot_Eyestay_Med_L",
+        "verts": 80
+      },
+      {
+        "name": "Elena_Boot_Eyestay_Med_R",
+        "verts": 80
+      },
+      {
+        "name": "Elena_Boot_Hardware_L",
+        "verts": 288
+      },
+      {
+        "name": "Elena_Boot_Hardware_R",
+        "verts": 288
+      },
+      {
+        "name": "Elena_Boot_HeelCounter_L",
+        "verts": 308
+      },
+      {
+        "name": "Elena_Boot_HeelCounter_R",
+        "verts": 308
+      },
+      {
+        "name": "Elena_Boot_Laces_L",
+        "verts": 353
+      },
+      {
+        "name": "Elena_Boot_Laces_R",
+        "verts": 353
+      },
+      {
+        "name": "Elena_Boot_Stitches_L",
+        "verts": 1935
+      },
+      {
+        "name": "Elena_Boot_Stitches_R",
+        "verts": 1935
+      },
+      {
+        "name": "Elena_Boot_ToeCap_L",
+        "verts": 1152
+      },
+      {
+        "name": "Elena_Boot_ToeCap_R",
+        "verts": 1152
+      },
+      {
+        "name": "Elena_Boot_Tongue_L",
+        "verts": 130
+      },
+      {
+        "name": "Elena_Boot_Tongue_R",
+        "verts": 130
+      },
+      {
+        "name": "Elena_Boot_Upper_L",
+        "verts": 845
+      },
+      {
+        "name": "Elena_Boot_Upper_R",
+        "verts": 845
+      }
+    ],
+    "cx_l": 0.1466,
+    "cx_r": -0.1466,
+    "vamp_crease_verts": 668,
+    "outsole_min_z": {
+      "L": 0.0,
+      "R": 0.0
+    }
+  },
+  "face_sculpt": {
+    "ok": true,
+    "head_verts_sculpted": 2940
+  },
+  "hair_v2": {
+    "ok": true,
+    "verts": 2946,
+    "polys": 2860,
+    "z_range": [
+      1.5001,
+      1.6543
+    ],
+    "y_range": [
+      0.045,
+      0.1858
+    ],
+    "x_range": [
+      -0.0564,
+      0.0547
+    ],
+    "canister_max_z": 1.477,
+    "clearance_above_canisters_mm": 23.06,
+    "atlas_opaque_pct_45": 55.2
+  },
+  "suit_folds": {
+    "ok": true,
+    "jacket_verts": [
+      18140,
+      72563
+    ],
+    "pants_verts": [
+      11054,
+      44213
+    ],
+    "jacket_folded": 66296,
+    "pants_folded": 38799,
+    "indent": {
+      "indented_verts": 15607,
+      "per_obj": {
+        "Elena_CBRN_Jacket": 8640,
+        "Elena_CBRN_Pants": 6967
+      }
+    },
+    "piping_snapped": {
+      "Elena_CBRN_FlyBarTack": 40,
+      "Elena_CBRN_FlyPlacket": 147,
+      "Elena_CBRN_FrontZip_Tape": 177,
+      "Elena_CBRN_YellowBackSeam_L": 179,
+      "Elena_CBRN_YellowBackSeam_R": 180,
+      "Elena_CBRN_YellowKneeArcLower_L": 240,
+      "Elena_CBRN_YellowKneeArcLower_R": 234,
+      "Elena_CBRN_YellowKneeArcUpper_L": 240,
+      "Elena_CBRN_YellowKneeArcUpper_R": 240,
+      "Elena_CBRN_YellowPrincessSeam_L": 235,
+      "Elena_CBRN_YellowPrincessSeam_R": 235,
+      "Elena_CBRN_YellowSleeveBack_L": 280,
+      "Elena_CBRN_YellowSleeveBack_R": 280,
+      "Elena_CBRN_YellowSleeveFront_L": 280,
+      "Elena_CBRN_YellowSleeveFront_R": 280
+    }
+  },
+  "face_eyes_pbr": {
+    "head_skin": {
+      "albedo_p50": [
+        0.473,
+        0.352,
+        0.284
+      ]
+    },
+    "eyes_updated": true
+  },
+  "materials_v2": {
+    "ok": true
+  },
+  "hygiene": {
+    "deform_bones": 53,
+    "has_headtop_end": true,
+    "boot_min_z_m": 0.0,
+    "shell_brass_max_x": -0.0951,
+    "shell_brass_min_z": 1.06,
+    "shell_hull_max_z": 1.061,
+    "pbr_dispersion_master": {
+      "ok": true,
+      "materials_audited": 50,
+      "roughness_mean": 0.6552,
+      "roughness_std": 0.2428,
+      "roughness_p05": 0.2235,
+      "roughness_p95": 0.949,
+      "roughness_spread_p95_p05": 0.7255,
+      "dielectric_albedo_p02_min": 5.0,
+      "dielectric_albedo_p98_max": 141.0
+    }
+  }
+}

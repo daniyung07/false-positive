@@ -1,0 +1,124 @@
+{
+  "deform_bones": 53,
+  "ctrl_bones": 14,
+  "HeadTop_End": true,
+  "mesh_count": 222,
+  "bad_data_names": [],
+  "nm_total": 0,
+  "nm_gt2": 0,
+  "za_total": 0,
+  "ngon_total": 1,
+  "ngon_gt12": 0,
+  "world_bad_lr_count": 43,
+  "world_bad_lr_sample": [
+    [
+      "Elena_CBRN_Pants",
+      -0.025,
+      "mixamorig:LeftUpLeg",
+      0.014
+    ],
+    [
+      "Elena_CBRN_Pants",
+      -0.0251,
+      "mixamorig:LeftUpLeg",
+      0.012
+    ],
+    [
+      "Elena_CBRN_Pants",
+      -0.0261,
+      "mixamorig:LeftUpLeg",
+      0.013
+    ],
+    [
+      "Elena_CBRN_Pants",
+      0.0284,
+      "mixamorig:RightUpLeg",
+      0.011
+    ],
+    [
+      "Elena_CBRN_Pants",
+      -0.0284,
+      "mixamorig:LeftUpLeg",
+      0.011
+    ],
+    [
+      "Elena_CBRN_Pants",
+      0.0251,
+      "mixamorig:RightUpLeg",
+      0.012
+    ],
+    [
+      "Elena_CBRN_Pants",
+      0.0261,
+      "mixamorig:RightUpLeg",
+      0.013
+    ],
+    [
+      "Elena_CBRN_Pants",
+      -0.0274,
+      "mixamorig:LeftUpLeg",
+      0.013
+    ],
+    [
+      "Elena_CBRN_Pants",
+      0.0274,
+      "mixamorig:RightUpLeg",
+      0.012
+    ],
+    [
+      "Elena_CBRN_Pants",
+      -0.0256,
+      "mixamorig:LeftUpLeg",
+      0.011
+    ]
+  ],
+  "sheen": [],
+  "low_rough": [],
+  "min_z": 0.0,
+  "max_z": 1.744,
+  "left_mag_pouches": [
+    "Elena_Belt_LeftMagPouch_1_Body",
+    "Elena_Belt_LeftMagPouch_2_Body",
+    "Elena_Belt_LeftMagPouch_3_Body"
+  ],
+  "left_cargo_pockets": [
+    "Elena_CBRN_LeftFrontCargoPocket",
+    "Elena_CBRN_LeftSideCargoPocket"
+  ],
+  "right_cargo_pockets": [],
+  "left_holster": [],
+  "right_holster_count": 16,
+  "shell_hulls_islands": [
+    [
+      "Elena_Belt_ShotgunShells_CrimsonHulls",
+      4
+    ]
+  ],
+  "shell_brass_islands": [
+    [
+      "Elena_Belt_ShotgunShells_BrassHeads",
+      4
+    ]
+  ],
+  "canister_max_z": 1.473,
+  "pony_haircards_min_z": 1.4975,
+  "pony_only_min_z": 1.5611,
+  "pony_can_min_mm": 33.87,
+  "haircards_info": {
+    "verts": 3228,
+    "polys": 3128,
+    "min_z": 1.4975,
+    "max_z": 1.6761,
+    "min_y": -0.0913,
+    "max_y": 0.1701
+  },
+  "hair_objs": [
+    "Elena_HairCards",
+    "Elena_HairScalpCap",
+    "Elena_HairTie",
+    "Elena_PonytailCore"
+  ],
+  "waistbelt_objs": [
+    "Elena_DutyBelt_Webbing"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "meshes": 54,
+  "prims": 54,
+  "aoMapActive": 0,
+  "aoChannels": {},
+  "sheenMats": [],
+  "zeroRough": [],
+  "bones": 53,
+  "errors": [],
+  "boundsMin": [
+    -0.7910004290579131,
+    3.30814725740243e-07,
+    -0.20575498644743553
+  ],
+  "boundsMax": [
+    0.7910006190664055,
+    1.7431807924472293,
+    0.19932142058705396
+  ],
+  "drawCallsBefore": 1,
+  "drawCalls": 58,
+  "triangles": 395038,
+  "console_errors": [],
+  "out_png": "/tmp/elena_v1_threejs.png"
+}

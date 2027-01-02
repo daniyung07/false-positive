@@ -1,0 +1,27 @@
+{
+  "meshes": 54,
+  "prims": 54,
+  "aoMapActive": 31,
+  "aoChannels": {
+    "1": 31
+  },
+  "sheenMats": [],
+  "zeroRough": [],
+  "bones": 53,
+  "errors": [],
+  "boundsMin": [
+    -0.7910004290579131,
+    3.30814725740243e-07,
+    -0.20575498644743553
+  ],
+  "boundsMax": [
+    0.7910006190664055,
+    1.740528027581242,
+    0.19932142163772634
+  ],
+  "drawCallsBefore": 1,
+  "drawCalls": 57,
+  "triangles": 564198,
+  "console_errors": [],
+  "out_png": "assets_src/elena_vance_aaa/renders/render_13_threejs_neutral_front.png"
+}

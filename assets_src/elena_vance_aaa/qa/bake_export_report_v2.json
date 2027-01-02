@@ -1,0 +1,348 @@
+{
+  "multi_mat_splits": 6,
+  "native_tiled_color0": {
+    "Mat_Elena_CBRN_Jacket": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_jacket_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_jacket_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_jacket_normal.png",
+      "color0_attr": "suit_wear",
+      "objects": 6,
+      "rough_range": [
+        0.725,
+        0.84
+      ]
+    },
+    "Mat_Elena_CBRN_Pants": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_pants_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_pants_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_pants_normal.png",
+      "color0_attr": "suit_wear",
+      "objects": 19,
+      "rough_range": [
+        0.745,
+        0.85
+      ]
+    },
+    "Mat_Elena_CBRN_YellowTrim": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_yellowtrim_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_yellowtrim_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_yellowtrim_normal.png",
+      "color0_attr": "suit_wear",
+      "objects": 12,
+      "rough_range": [
+        0.682,
+        0.8
+      ]
+    },
+    "Mat_Elena_CBRN_TrimDark": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_trimdark_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_trimdark_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_trimdark_normal.png",
+      "color0_attr": "suit_wear",
+      "objects": 5,
+      "rough_range": [
+        0.882,
+        0.9
+      ]
+    },
+    "Mat_Elena_BootLeather": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_bootleather_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_bootleather_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_bootleather_normal.png",
+      "color0_attr": "boot_wear",
+      "objects": 14,
+      "rough_range": [
+        0.58,
+        0.66
+      ]
+    },
+    "Mat_Elena_BootSoleRubber": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_bootsolerubber_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_bootsolerubber_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_bootsolerubber_normal.png",
+      "color0_attr": "boot_wear",
+      "objects": 4,
+      "rough_range": [
+        0.74,
+        0.86
+      ]
+    },
+    "Mat_Elena_KneepadShell": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_kneepadshell_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_kneepadshell_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_kneepadshell_normal.png",
+      "color0_attr": "boot_wear",
+      "objects": 2,
+      "rough_range": [
+        0.52,
+        0.64
+      ]
+    }
+  },
+  "vcolor_bakes": {
+    "Mat_Elena_GloveShell": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_gloveshell_baked_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_gloveshell_baked_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_gloveshell_baked_normal.png",
+      "res": 1024,
+      "objects": [
+        "Elena_Glove_Shell_L.001",
+        "Elena_Glove_Shell_R.001"
+      ]
+    },
+    "Mat_Elena_HandSkin": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_handskin_baked_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_handskin_baked_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_handskin_baked_normal.png",
+      "res": 1024,
+      "objects": [
+        "Elena_Hand_Skin_L",
+        "Elena_Hand_Skin_R"
+      ]
+    }
+  },
+  "alpha_tex": {
+    "Mat_Elena_HairCards": {
+      "rgba": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_haircards_rgba.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_haircards_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_haircards_normal.png",
+      "alpha_mode": "MASK",
+      "cutoff": 0.45
+    },
+    "Mat_Elena_Eyebrows": {
+      "rgba": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_eyebrows_rgba.png",
+      "alpha_mode": "BLEND"
+    },
+    "Mat_Elena_Eyelashes": {
+      "rgba": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_eyelashes_rgba.png",
+      "alpha_mode": "BLEND"
+    }
+  },
+  "alpha_blend": [
+    "Mat_Elena_EyeCornea"
+  ],
+  "flattened_images": {
+    "Mat_Elena_Belt_CorduraOlive": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_corduraolive_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_corduraolive_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_corduraolive_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_Belt_DeconDark": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_decondark_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_decondark_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_decondark_normal.png",
+      "metallic": 0.18000000715255737
+    },
+    "Mat_Elena_Belt_ElasticCharcoal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_elasticcharcoal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_elasticcharcoal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_elasticcharcoal_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_Belt_PolymerBlack": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_polymerblack_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_polymerblack_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_polymerblack_normal.png",
+      "metallic": 0.03999999910593033
+    },
+    "Mat_Elena_Belt_WebbingOlive": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_webbingolive_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_webbingolive_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_belt_webbingolive_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_BootCordura": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_bootcordura_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_bootcordura_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_bootcordura_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_BootLace": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_bootlace_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_bootlace_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_bootlace_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_Buckle_AcetalBlack": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_buckle_acetalblack_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_buckle_acetalblack_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_buckle_acetalblack_normal.png",
+      "metallic": 0.03999999910593033
+    },
+    "Mat_Elena_Canister_Steel": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_canister_steel_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_canister_steel_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_canister_steel_normal.png",
+      "metallic": 0.9100000262260437
+    },
+    "Mat_Elena_Canister_YellowBand": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_canister_yellowband_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_canister_yellowband_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_canister_yellowband_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_CBRN_ZipMetal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_zipmetal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_zipmetal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_cbrn_zipmetal_normal.png",
+      "metallic": 0.7200000286102295
+    },
+    "Mat_Elena_EyeIrisSclera": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_eyeirissclera_albedo.png",
+      "orm": null,
+      "normal": null,
+      "metallic": 0.0
+    },
+    "Mat_Elena_ForearmSkin": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_forearmskin_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_forearmskin_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_forearmskin_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_GloveCordura": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_glovecordura_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_glovecordura_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_glovecordura_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_GloveKnuckle": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_gloveknuckle_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_gloveknuckle_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_gloveknuckle_normal.png",
+      "metallic": 0.019999999552965164
+    },
+    "Mat_Elena_GlovePalm": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_glovepalm_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_glovepalm_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_glovepalm_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_GloveTrim": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_glovetrim_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_glovetrim_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_glovetrim_normal.png",
+      "metallic": 0.019999999552965164
+    },
+    "Mat_Elena_HairCap": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_haircap_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_haircap_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_haircap_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_Hardware_Gunmetal": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_hardware_gunmetal_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_hardware_gunmetal_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_hardware_gunmetal_normal.png",
+      "metallic": 0.8799999952316284
+    },
+    "Mat_Elena_Harness_OliveCordura": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_harness_olivecordura_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_harness_olivecordura_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_harness_olivecordura_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_Harness_OliveTrim": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_harness_olivetrim_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_harness_olivetrim_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_harness_olivetrim_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_HeadSkin": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_headskin_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_headskin_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_headskin_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_Hose_RubberBlack": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_hose_rubberblack_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_hose_rubberblack_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_hose_rubberblack_normal.png",
+      "metallic": 0.019999999552965164
+    },
+    "Mat_Elena_KneepadPad": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_kneepadpad_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_kneepadpad_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_kneepadpad_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_Shell_Brass": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_shell_brass_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_shell_brass_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_shell_brass_normal.png",
+      "metallic": 0.8999999761581421
+    },
+    "Mat_Elena_Shell_Crimson": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_shell_crimson_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_shell_crimson_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_shell_crimson_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_StrapOlive": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_strapolive_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_strapolive_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_strapolive_normal.png",
+      "metallic": 0.0
+    },
+    "Mat_Elena_Valve_DarkSteel": {
+      "albedo": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_valve_darksteel_albedo.png",
+      "orm": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_valve_darksteel_orm.png",
+      "normal": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/mat_elena_valve_darksteel_normal.png",
+      "metallic": 0.8999999761581421
+    }
+  },
+  "constants": [
+    "Mat_Elena_FingerNail",
+    "Mat_Elena_GloveLining",
+    "Mat_Elena_GloveStitch",
+    "Mat_Elena_GloveVelcro",
+    "Mat_Elena_HairTie",
+    "Mat_Elena_HardwareGunmetal",
+    "Mat_Elena_StitchThread",
+    "Mat_Elena_Teeth",
+    "Mat_Elena_Tongue"
+  ],
+  "draw_call_consolidation": {
+    "before_meshes": 230,
+    "after_meshes": 53,
+    "merged_groups": 34
+  },
+  "contact_ao": {
+    "ok": true,
+    "ao_path": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/textures/elena_contact_ao_960.png",
+    "res": 960,
+    "samples": 96,
+    "distance_m": 0.14,
+    "target_meshes": 31,
+    "skipped_meshes": 18,
+    "isolated_no_ao_mats": 0,
+    "isolated_no_ao_slots": 0,
+    "target_materials": 29,
+    "raw_ao_p01": 0.0,
+    "raw_ao_p05": 0.0,
+    "raw_ao_mean": 0.4903,
+    "raw_ao_p95": 1.0,
+    "shaped_ao_min": 0.22,
+    "shaped_ao_p05": 0.22,
+    "shaped_ao_p50": 0.4444,
+    "shaped_ao_mean": 0.5553,
+    "frac_le_030": 0.4482,
+    "post_lift_p50": 0.7661,
+    "post_lift_mean": 0.8132
+  },
+  "pbr_dispersion_export": {
+    "ok": true,
+    "materials_audited": 50,
+    "roughness_mean": 0.6317,
+    "roughness_std": 0.2275,
+    "roughness_p05": 0.2353,
+    "roughness_p95": 0.949,
+    "roughness_spread_p95_p05": 0.7137
+  },
+  "deform_bones": 53,
+  "ctrl_bones_excluded": 14,
+  "has_headtop_end": true,
+  "high_glb": "/home/antigravity/daniyung07/false-positive/assets_src/elena_vance_aaa/dist/elena_vance_aaa_high.glb",
+  "high_glb_mb": 294.59,
+  "textures_written": 115
+}
